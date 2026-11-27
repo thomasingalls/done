@@ -240,7 +240,8 @@ function automatic(input: unknown): AutomaticHistoryStatus {
   const v = input as AutomaticHistoryStatus;
   if (
     !phases.includes(v.phase) ||
-    (v.reason !== undefined && !['peer', 'stale', 'connection', 'owner-error'].includes(v.reason))
+    (v.reason !== undefined &&
+      !['peer', 'stale', 'connection', 'raced', 'owner-error'].includes(v.reason))
   )
     throw fail();
   return Object.freeze({ ...v, ...(v.history ? { history: history(v.history) } : {}) });

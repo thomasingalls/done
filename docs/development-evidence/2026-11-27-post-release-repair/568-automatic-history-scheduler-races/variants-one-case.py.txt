@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Apply one variant from variants.py, run one node case by name, keep its spec output, restore
+the file and check its sha256. Usage: onecase.py VARIANT 'name pattern' OUT.log"""
+import hashlib, os, subprocess, sys
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'variants.py')).read()
+ns = {}
+exec(src.replace('\nmain()\n', '\n'), ns)
+W, V = ns['W'], ns['V']
+name, pattern, out = sys.argv[1:4]
+_, target, edits = V[name]
+path = os.path.join(W, target)
+saved = open(path, 'rb').read()
+try:
+    s = saved.decode()
+    for old, new in edits:
+        assert s.count(old) == 1
+        s = s.replace(old, new)
+    open(path, 'w').write(s)
+    p = subprocess.run(['node', '--test', '--test-timeout=120000', '--test-reporter=spec',
+                        '--test-name-pattern=' + pattern, 'test/account-history/automation.test.mjs'],
+                       cwd=W, capture_output=True, text=True, timeout=600)
+    open(out, 'w').write(p.stdout + p.stderr)
+finally:
+    open(path, 'wb').write(saved)
+    assert hashlib.sha256(open(path, 'rb').read()).digest() == hashlib.sha256(saved).digest()
+    print('restored', target)

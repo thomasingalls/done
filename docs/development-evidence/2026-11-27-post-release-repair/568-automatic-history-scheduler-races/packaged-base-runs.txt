@@ -1,0 +1,32 @@
+Phase 568: the packaged automatic-history spec on the base product (e74b9ce2f), transcribed from the
+session's terminal output (these three runs were not teed to files). Output directories were under
+the agent's scratch folder and have been deleted.
+
+1. The spec as at e74b9ce2f, with only its diagnostics changed to read the Worker's globals through
+   page.workers() (the transform still in the build's top-level `plugins`). First case only.
+   22:52, load averages 3.11 3.45 3.88, no other test processes.
+
+     Automatic diagnostic [{}] [ 'read', 'read', 'read', 'read', 'read' ]
+     ✘  1 ... experimental scoped owner creates once, coordinates manual work, prunes two
+        snapshots and reopens offline (48.1s)
+     Error: expect(received).toBe(expected)   Expected: 1   Received: 0
+     - Timeout 45000ms exceeded while waiting on the predicate     (count(db, true))
+     1 failed; 54.1 s with the build
+
+   One Worker, none of the probes set: the transform never reached it. The five history reads were
+   the Worker's checks (the flag reached the Worker through `define`; its scheduler kept 1,024).
+
+2. The same, with the transform also in `worker: { plugins }` (counted hits: page 1, worker 5).
+   No product change. First case. 22:54, load averages 4.37 3.85 3.98.
+
+     ✓  1 ... experimental scoped owner creates once, ... reopens offline (26.3s)
+     1 passed (31.7s)
+
+3. As 2, second case. 22:55, load averages 5.15 4.16 4.09.
+
+     ✓  1 ... a multi-device proposal waits, then the independent native peer admits it
+        automatically (37.3s)
+     1 passed (42.4s)
+
+The investigation's own run of the unchanged spec (568i/runs/packaged-auto.log) failed both cases
+the same way: no admitted snapshot within 45 s, diagnostics `undefined`.

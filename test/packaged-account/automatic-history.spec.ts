@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { build } from 'vite';
+import { build, type Plugin } from 'vite';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createdAccount } from '../device-enrollment/helpers';
@@ -8,44 +8,62 @@ import { add, openSaved, pairedEditors } from './devices';
 import { startService, stopService } from './server';
 
 let app: string;
+/** Test-only changes to the scheduler: one record is enough growth, and probes on its global. Each
+ * anchor must occur exactly once, so a moved anchor fails the build instead of a silent no-op. */
+const PROBES: [string, string][] = [
+  ['SERVICE_HISTORY_MIN_RECORDS = 1024;', 'SERVICE_HISTORY_MIN_RECORDS = 1;'],
+  [
+    'const value = options.observe(),',
+    'const value = (globalThis as any).__historyObservation = options.observe(),',
+  ],
+  [
+    'const { answer, own } = capture(await options.run(command));',
+    '((globalThis as any).__historyCommands ??= []).push(command); const { answer, own } = capture(await options.run(command));',
+  ],
+  [
+    'note(command, answer, own);',
+    'note(command, answer, own); (globalThis as any).__historyAnswer = answer;',
+  ],
+  [
+    '} catch (cause) {',
+    '} catch (cause) { (globalThis as any).__historyFailure = [String(cause), (cause as any)?.code];',
+  ],
+  [
+    'status = Object.freeze({ phase, reason, ...(history ? { history } : {}) });',
+    'status = Object.freeze({ phase, reason, ...(history ? { history } : {}) }); (globalThis as any).__historyStatus = phase + ":" + reason;',
+  ],
+];
 test.beforeAll(async ({ browserName }, info) => {
   expect(browserName).toBe('chromium');
   app = info.outputPath('automatic-history-app');
-  let hits = 0;
+  const hits = { page: 0, worker: 0 };
+  // Since the owner moved into the Account Worker, the scheduler runs in the Worker bundle. A
+  // Vite build applies top-level `plugins` to the page only; workers take `worker.plugins`. The
+  // page's copy has already been through the React compiler's Babel pass, which re-prints it, so
+  // only the growth constant is changed there.
+  const growthOnly = (bundle: keyof typeof hits): Plugin => ({
+    name: 'automatic-history-growth-only',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.endsWith('/src/account/automaticHistoryMaintenance.ts')) return;
+      hits[bundle]++;
+      for (const [needle, replacement] of bundle === 'worker' ? PROBES : PROBES.slice(0, 1)) {
+        expect(code.split(needle), needle).toHaveLength(2);
+        code = code.replace(needle, replacement);
+      }
+      return code;
+    },
+  });
   await build({
     configFile: resolve('vite.config.ts'),
     mode: 'test',
     logLevel: 'error',
     define: { 'import.meta.env.VITE_ACCOUNT_HISTORY_AUTO': JSON.stringify('1') },
-    plugins: [
-      {
-        name: 'automatic-history-growth-only',
-        enforce: 'pre',
-        transform(code, id) {
-          if (!id.endsWith('/src/account/automaticHistoryMaintenance.ts')) return;
-          const needle = 'SERVICE_HISTORY_MIN_RECORDS = 1024;';
-          expect(code.split(needle)).toHaveLength(2);
-          hits++;
-          return code
-            .replace(needle, 'SERVICE_HISTORY_MIN_RECORDS = 1;')
-            .replace(
-              'const value = options.observe(),',
-              'const value = (globalThis as any).__historyObservation = options.observe(),',
-            )
-            .replace(
-              'history = answer;',
-              'history = answer; (globalThis as any).__historyAnswer = answer;',
-            )
-            .replace(
-              '} catch (cause) {',
-              '} catch (cause) { (globalThis as any).__historyFailure = String(cause);',
-            );
-        },
-      },
-    ],
+    plugins: [growthOnly('page')],
+    worker: { plugins: () => [growthOnly('worker')] },
     build: { outDir: app, emptyOutDir: true },
   });
-  expect(hits).toBe(1);
+  expect(hits.worker).toBeGreaterThan(0);
 });
 const panel = (page: Page) =>
   page.getByRole('region', { name: 'History maintenance', exact: true });
@@ -56,6 +74,36 @@ async function inspect(page: Page) {
   await expect(
     panel(page).getByRole('button', { name: 'Check history', exact: true }),
   ).toBeEnabled();
+}
+/** The scheduler runs in the Account Worker, so its probes are read there, not from the page. */
+async function diagnostic(page: Page) {
+  const read = () => {
+    const x = globalThis as unknown as Record<string, unknown>;
+    return {
+      observation: x['__historyObservation'],
+      answer: x['__historyAnswer'],
+      failure: x['__historyFailure'],
+      commands: x['__historyCommands'],
+      status: x['__historyStatus'],
+    };
+  };
+  return Promise.all(page.workers().map((w) => w.evaluate(read).catch(() => null)));
+}
+/** The commands the scheduler ran after its latest Create, once no turn is running. */
+async function afterCreate(page: Page) {
+  const probe = (await diagnostic(page)).find((d) => Array.isArray(d?.commands));
+  const commands = (probe?.commands ?? []) as string[];
+  if (String(probe?.status).startsWith('running') || !commands.includes('create')) return null;
+  return commands.slice(commands.lastIndexOf('create') + 1);
+}
+/** History route actions a page (and its Worker) sent. */
+function historyActions(page: Page) {
+  const actions: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/account/history/v1/checkpoint'))
+      actions.push(r.postDataJSON().action as string);
+  });
+  return actions;
 }
 const count = (db: DatabaseSync, admitted: boolean) =>
   Number(
@@ -71,11 +119,7 @@ test('experimental scoped owner creates once, coordinates manual work, prunes tw
 }, info) => {
   const state = info.outputPath('service'),
     service = await startService(state, app, true, true);
-  const actions: string[] = [];
-  page.on('request', (r) => {
-    if (r.url().endsWith('/account/history/v1/checkpoint'))
-      actions.push(r.postDataJSON().action as string);
-  });
+  const actions = historyActions(page);
   const db = new DatabaseSync(resolve(state, 'account.sqlite'), { readOnly: true });
   try {
     const first = await createdAccount(page);
@@ -83,22 +127,7 @@ test('experimental scoped owner creates once, coordinates manual work, prunes tw
     try {
       await expect.poll(() => count(db, true), { timeout: 45000 }).toBe(1);
     } catch (cause) {
-      console.log(
-        'Automatic diagnostic',
-        await page.evaluate(() => {
-          const x = window as unknown as {
-            __historyObservation: unknown;
-            __historyAnswer: unknown;
-            __historyFailure: unknown;
-          };
-          return {
-            observation: x.__historyObservation,
-            answer: x.__historyAnswer,
-            failure: x.__historyFailure,
-          };
-        }),
-        actions,
-      );
+      console.log('Automatic diagnostic', JSON.stringify(await diagnostic(page)), actions);
       throw cause;
     }
     expect(actions).toContain('publish');
@@ -134,6 +163,8 @@ test('a multi-device proposal waits, then the independent native peer admits it 
   const state = info.outputPath('service'),
     service = await startService(state, app, true, true);
   const db = new DatabaseSync(resolve(state, 'account.sqlite'), { readOnly: true });
+  const sent = historyActions(page);
+  const publishes = () => sent.filter((a) => a === 'publish').length;
   let pair: Awaited<ReturnType<typeof pairedEditors>> | undefined;
   try {
     pair = await pairedEditors(page, browser, true, {
@@ -153,6 +184,13 @@ test('a multi-device proposal waits, then the independent native peer admits it 
     await expect.poll(() => count(db, false), { timeout: 45000 }).toBe(1);
     // A producer cannot admit while the independent peer is hidden.
     expect(count(db, true)).toBe(0);
+    // The producer's own publish notifies it too. Its next check reads its proposal as waiting
+    // and sends nothing again (phase 568); at e74b9ce2f it resumed and sent the whole snapshot.
+    await expect
+      .poll(async () => (await afterCreate(page))?.includes('inspect') ?? false, { timeout: 30000 })
+      .toBe(true);
+    expect(await afterCreate(page)).not.toContain('resume');
+    expect(publishes()).toBe(1);
     await pair.second.evaluate(() => {
       (
         window as unknown as { __historyVisibility: { hidden: boolean } }
@@ -177,6 +215,8 @@ test('a multi-device proposal waits, then the independent native peer admits it 
     await expect(page.locator('.shell')).toContainText('Peer writing after automatic admission', {
       timeout: 15000,
     });
+    // Its proposal, and at most the resend that finishes it after the peer's verification.
+    expect(publishes()).toBeLessThanOrEqual(2);
   } finally {
     db.close();
     await pair?.other.close();

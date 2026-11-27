@@ -56,7 +56,10 @@ The agents' reports behind these items are kept in
 - **HIST-PRUNE-READERS — a prune cannot know who is behind.** The service stores no record of how far
   each device has read and the pruning device sees only the roster. A hard refusal would let one
   lost phone block pruning for ever; a warning is the only sensible use of such a record, and a
-  service-kept reader mark would be a new data class.
+  service-kept reader mark would be a new data class. **Decided on 2026-11-27:** automatic pruning
+  is conditioned on the snapshot (two verified, the newest installable), not on what each device
+  has read ("Yes, snapshot-based"; decisions, 2026-11-27). A device that has missed two snapshots
+  gets a notice, not a block. No reader record is to be built.
 - **HIST-CANNOT-CATCH-UP — a named "this device cannot catch up" state with a guided re-sync that
   carries unsent writing.** Proposed in place of any limit on how far behind a device may fall.
   Catching up costs one snapshot install however long the device was away, and unsent writing
@@ -85,8 +88,8 @@ The agents' reports behind these items are kept in
 - **HIST-OTHER — smaller observations.** Snapshots with equal heads are allowed, so one covering no
   new positions is possible (unmeasured). A single-device snapshot replays its history twice. A
   custody-refresh failure after any history command closes the whole account session. The
-  `test/account-history` client, service and pruning node tests and
-  `test/packaged-account/automatic-history.spec.ts` are not in CI. A device joined by handoff may
+  `test/account-history` client, service, pruning and automation node tests and
+  `test/packaged-account/automatic-history.spec.ts` (repaired in phase 568) are not in CI. A device joined by handoff may
   be shown an account-wide position count larger than its own replay, so Create can be hidden for
   it when it could still make the snapshot (phase 547). (A discard whose reply is lost, followed by
   another device publishing, no longer leaves the client resending a refused cancellation: phase
@@ -103,17 +106,51 @@ production. Pruning the log does not shrink the document; see compaction below.
   manual-flow correctness (phases 546 and 547; the scoped service cache wipe, done in phase 553). Stage 2, automatic
   create and verify triggered by positions accepted since the latest snapshot, provisionally 1,024,
   not by local records and an hourly clock. Stage 3, automatic prune once per snapshot by the
-  admitting device. Stage 4, on by default.
-- **AUTO-HIST-DECISIONS — what the operator would rule on.** *decision.* Keep second-device
-  admission (recommended; automation removes the clicks, not the wait for another device). Let
-  automation discard its own stale, oversized or definitely refused proposals, which amends the
-  phase 126 rule of no automatic discard. Change the trigger metric. Phones verify but never create
-  when another device can. A service-side switch for automatic clients.
+  admitting device. Stage 4, on by default. Investigation 568i (2026-11-27) re-cut the path as
+  H1 (make the scheduler safe to leave running), H2 (trigger on uploads), H5 (automatic discard),
+  H3 (the producer stops parking its own reduction), H6 (status and progress), H4 (stop pausing
+  sync), H8 (automatic prune; asked on 2026-11-27 whether to condition it on the snapshot instead
+  of on what each device has read, the operator answered "Yes, snapshot-based"), H9 (on by
+  default).
+- **AUTO-HIST-H1 — the device side is done (phase 568), the service side is not.** Done, flag still
+  off: an ordinary race between devices (another device admitted a snapshot, or the carried sources
+  changed, between two of this device's reads) no longer halts the scheduler for the session; it
+  looks again on a later event under the same backoff as a connection failure. A Create, Verify or
+  Resume refused as too large to install or past the replay bound is kept in the scheduler's status
+  and not run again until the catalog's sequence or pending state changes. The producer's own
+  proposal waiting for another device reads as waiting once the owner has said so, so account
+  notifications no longer resend it; it still resends a proposal the service does not hold and
+  still finishes after verification. `test/packaged-account/automatic-history.spec.ts` runs again
+  (its test-only transform never reached the Worker bundle) and checks the waiting producer sends
+  nothing more. Open from H1: a no-op prune that writes nothing and retires no tips (service, needs
+  a security review); inspect from the catalog alone instead of downloading the latest and pending
+  snapshots on every account notification.
+- **AUTO-HIST-H1-LEFT — what phase 568 found and left.** Each still halts or repeats, at
+  `e74b9ce2f` and after: a delivery read that times out or is refused inside Create's or Verify's
+  replay halts the scheduler for the session (a `HistoryRefusal` with a connection code, not a
+  race); a latest snapshot too large for this build halts it through the unconfirmed-prune check; a
+  checkpoint signed under a membership this device does not know yet halts it (a membership race
+  cannot be told from an unknown authority). A Create that threw (for example a lost publish
+  reply) never counts as made, so once its proposal is resumed and finished another Create starts
+  at once. A reopened scheduler cannot tell a single-device account from a multi-device one, so
+  it resends its own waiting proposal once per opening before it reads it as waiting. The scheduler
+  still counts local records and a per-session hour (H2).
+- **AUTO-HIST-DECISIONS — what the operator would rule on.** *decision.* Decided on 2026-11-27
+  (decisions, same date): the prune condition is on the snapshot, not on devices; the trigger is
+  1,024 uploads since the last verified snapshot, provisionally ("feels arbitrary, but fine");
+  maintenance the app starts by itself must not put an unskippable pause on input; and the pause
+  fix (H4) comes next, before the other steps. Still open: keep second-device admission
+  (recommended; automation removes the clicks, not the wait for another device); let automation
+  discard its own stale, oversized or definitely refused proposals, which amends the phase 126
+  rule of no automatic discard; let the producer clear its saved step once the service shows its
+  snapshot waiting; phones verify but never create when another device can; a service-side switch
+  for automatic clients.
 - **AUTO-HIST-GAPS — known gaps beyond the stages.** Create and verify run inside the storage queue
-  for 6 to 14 s per 1,024 positions at 0 to 50 ms round trip (phase 332), probably delaying edits
-  typed meanwhile (unmeasured). Every device prunes once per owner lifetime, re-downloading
-  snapshots each open. The automatic status reaches the page but nothing shows it. No metered,
-  battery or session-length guard on phones.
+  for 6 to 14 s per 1,024 positions at 0 to 50 ms round trip (phase 332); investigation 568i
+  measured that edits typed meanwhile are saved and shown at once but not sent until the command
+  ends (10.3 to 10.7 s at 2,207 uploads with no delay, 20.5 s at 50 ms). Every device prunes once
+  per owner lifetime, re-downloading snapshots each open. The automatic status reaches the page but
+  nothing shows it. No metered, battery or session-length guard on phones.
 
 ### Document growth
 
@@ -378,6 +415,12 @@ a stall. What it left:
 - **TEST-BROWSER-BASELINE — `pnpm test:local-baseline` is required by the release policy, is not in
   CI, and failed on main** since the owner moved into a Worker. A repair exists uncommitted on
   another branch. Until it lands, phase 542's larger carrier has no real-browser coverage.
+- **TEST-RECOVERY-SCHEMA — two `test/account-recovery` node cases fail on the service's schema
+  number** (found in phase 568, which does not touch the service). `commit.test.mjs` ("schema 22
+  requires an explicit upgrade…") and `login.test.mjs` ("schema 23 upgrade is explicit…") expect
+  the upgraded store at schema 25 and read 26. Nothing in hosted CI runs them. The repair is
+  probably the expected number, after checking that the upgrade to 26 preserves what each case
+  asserts.
 - **TEST-LEDGER-CONTROLS — `test/incremental-ledger/controls.test.mjs` fails and nothing runs it**
   (found in phase 567). Its "late" fault anchor occurs twice in `src/crdt/verifiedRecords.ts`
   (lines 215 and 228 at `49b41e631`), so its fixture build refuses. It is in neither CI nor

@@ -46,6 +46,7 @@ import { unhex } from '../../account-protocol/recovery';
 import { Y, genesisCoverage, genesisCoverageParts, hasPendingUpdates, type YDoc } from './yjs';
 import { actors } from './promotionGenesis';
 import { HISTORY_REPLAY_EVENTS, HistoryReplayLimit } from '../account/historyReplayBound';
+import { HistoryAccountMoved } from '../account/historyFailure';
 export { HISTORY_REPLAY_EVENTS };
 export const HISTORY_REPLAY_BYTES = 64 * 1024 * 1024;
 export interface HistorySourceInput {
@@ -340,8 +341,15 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
       guard();
       const page = await verifyHistoryCheckpointPage(await exchange(request), request, p.pin);
       guard();
+      // The carried sources this replay was given came from an earlier signed page; the service's
+      // differ now, so they changed meanwhile (phase 568). The page's code stays the catch-all one
+      // a plain failure here always had, so a page-requested command says the same as before.
+      if (!same(page.sources, sources))
+        throw new HistoryAccountMoved(
+          'history-failed',
+          'History source inventory changed during replay',
+        );
       if (
-        !same(page.sources, sources) ||
         !same(page.source?.ref, ref) ||
         (await historySourceHash(ref.kind, page.source!.checkpoint)) !== ref.hash
       )

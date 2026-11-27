@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import {
   createAutomaticServiceHistory,
   hasAutomaticServiceHistory,
@@ -45,6 +46,7 @@ function fixture() {
       return answer(c);
     },
     retryable: (e) => e === 'network',
+    raced: (e) => e === 'raced',
   });
   return {
     run,
@@ -302,4 +304,240 @@ it('keeps status snapshots isolated and observer failures outside the owner', as
   expect(f.run.status.history?.sequence).toBe(1);
   expect(Object.isFrozen(f.run.status.history)).toBe(true);
   f.run.dispose();
+});
+
+// Phase 568: an ordinary race between devices, refused outcomes, and the producer's own proposal.
+const own = (
+  sequence: number,
+  value: HistoryMaintenanceStatus['pending'],
+  saved?: HistoryMaintenanceStatus['saved'],
+): HistoryMaintenanceStatus => ({
+  sequence,
+  pending: value,
+  canDiscard: true,
+  ...(saved ? { saved } : {}),
+});
+it('looks again on a later event after the account moved, under the same backoff, and never halts', async () => {
+  const f = fixture();
+  f.hint({ revision: 0, records: 0 });
+  let moves = 2;
+  f.answer(async () => {
+    if (moves-- > 0) throw 'raced';
+    return none(1);
+  });
+  f.run.refresh();
+  await f.tick(QUIET);
+  expect(f.run.status).toMatchObject({ phase: 'idle', reason: 'raced' });
+  await f.tick(RETRY * 10);
+  expect(f.commands).toEqual(['inspect']);
+  // The other device's notification arrives after the first backoff step: a fresh inspection.
+  f.run.hint();
+  await f.tick(0);
+  expect(f.commands).toHaveLength(2);
+  expect(f.run.status).toMatchObject({ phase: 'idle', reason: 'raced' });
+  // A second race escalates exactly as a connection failure would.
+  f.run.hint();
+  await f.tick(RETRY * 2 - 1);
+  expect(f.commands).toHaveLength(2);
+  await f.tick(1);
+  expect(f.commands).toEqual(['inspect', 'inspect', 'inspect']);
+  expect(f.run.status).toMatchObject({ phase: 'idle', reason: undefined });
+  expect(f.run.status.history?.sequence).toBe(1);
+  // Anything not classified as a race still halts.
+  f.answer(async () => {
+    throw Error('integrity');
+  });
+  f.run.hint();
+  await f.tick(0);
+  expect(f.run.status).toMatchObject({ phase: 'halted', reason: 'owner-error' });
+  f.run.dispose();
+});
+it('keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes', async () => {
+  for (const outcome of [
+    { replay: { snapshot: 'new', needed: 4097, allowed: 4096 } },
+    { tooLarge: { snapshot: 'new', needed: 2_000_000, allowed: 1_400_000 } },
+  ] as const) {
+    const f = fixture();
+    let sequence = 0;
+    f.answer(async (c) =>
+      c === 'create' ? { ...none(sequence), ...structuredClone(outcome) } : none(sequence),
+    );
+    f.run.refresh();
+    await f.tick(QUIET);
+    expect(f.commands).toEqual(['inspect', 'create']);
+    expect(f.run.status.history).toMatchObject(outcome);
+    // Growth and the hour would otherwise start the same Create on the next event.
+    f.hint({ revision: 0, records: MIN * 8 });
+    await f.tick(INTERVAL);
+    for (let i = 0; i < 3; i++) {
+      f.run.hint();
+      await f.tick(0);
+    }
+    expect(f.commands).toEqual(['inspect', 'create', 'inspect', 'inspect', 'inspect']);
+    expect(f.run.status.history).toMatchObject(outcome);
+    // The catalog changes and changes back (another device's proposal went stale and was then
+    // discarded): the refusal is no longer shown, and creating may be tried once more.
+    let state: HistoryMaintenanceStatus['pending'] = 'stale';
+    f.answer(async (c) =>
+      c === 'create'
+        ? { ...none(sequence), ...structuredClone(outcome) }
+        : { ...none(sequence), pending: state },
+    );
+    f.run.hint();
+    await f.tick(0);
+    expect(f.commands.slice(5)).toEqual(['inspect']);
+    expect(f.run.status.history).toEqual({ sequence: 0, pending: 'stale', canDiscard: false });
+    state = 'none';
+    f.run.hint();
+    await f.tick(0);
+    expect(f.commands.slice(6)).toEqual(['inspect', 'create']);
+    expect(f.run.status.history).toMatchObject(outcome);
+    // Another device's snapshot is admitted: a new sequence ends the park too.
+    sequence = 1;
+    f.hint({ revision: 0, records: MIN * 16 });
+    await f.tick(INTERVAL);
+    f.run.hint();
+    await f.tick(0);
+    expect(f.commands.slice(8)).toEqual(['inspect', 'create']);
+    f.run.dispose();
+  }
+});
+it('does not repeat a verify or resume refused for the same catalog, within a turn or on later events', async () => {
+  for (const [command, outcome] of [
+    ['verify', { tooLarge: { snapshot: 'pending', needed: 2_000_000, allowed: 1_400_000 } }],
+    ['verify', { replay: { snapshot: 'pending', needed: 4097, allowed: 4096 } }],
+    ['resume', { tooLarge: { snapshot: 'saved', needed: 2_000_000, allowed: 1_400_000 } }],
+  ] as const) {
+    const f = fixture();
+    f.hint({ revision: 0, records: 0 });
+    let catalog = own(0, command);
+    f.answer(async (c) => (c === command ? { ...catalog, ...structuredClone(outcome) } : catalog));
+    f.run.refresh();
+    await f.tick(QUIET);
+    f.run.hint();
+    await f.tick(0);
+    expect(f.commands).toEqual(['inspect', command, 'inspect']);
+    expect(f.run.status.history).toMatchObject(outcome);
+    catalog = own(1, command);
+    f.run.hint();
+    await f.tick(0);
+    expect(f.commands.slice(3)).toEqual(['inspect', command]);
+    f.run.dispose();
+  }
+});
+it('reads its own pending proposal as waiting once the owner said so, and still resumes a lost or verified one', async () => {
+  const f = fixture();
+  let catalog = own(0, 'resume', 'waiting');
+  // The first check finds nothing pending; Create's own answer says its proposal waits.
+  f.answer(async (c) => {
+    if (c === 'create') return own(0, 'waiting', 'waiting');
+    if (c === 'inspect') return f.commands.length === 1 ? none() : catalog;
+    return catalog.sequence ? none(1) : own(0, 'waiting', 'waiting');
+  });
+  f.run.refresh();
+  await f.tick(QUIET);
+  expect(f.commands).toEqual(['inspect', 'create']);
+  expect(f.run.status.reason).toBe('peer');
+  // Three account notifications while the other device has not verified: nothing is sent again.
+  for (let i = 0; i < 3; i++) {
+    f.run.hint();
+    await f.tick(0);
+  }
+  expect(f.commands).toEqual(['inspect', 'create', 'inspect', 'inspect', 'inspect']);
+  expect(f.run.status.reason).toBe('peer');
+  // The service does not hold it (a lost request): it is sent again.
+  catalog = own(0, 'resume', 'sendable');
+  f.run.hint();
+  await f.tick(0);
+  expect(f.commands.slice(5)).toEqual(['inspect', 'resume']);
+  expect(f.run.status.reason).toBe('peer');
+  // The other device verified it: resuming finishes it.
+  catalog = own(1, 'resume');
+  f.run.hint();
+  await f.tick(0);
+  expect(f.commands.slice(7)).toEqual(['inspect', 'resume']);
+  expect(f.run.status.history).toMatchObject({ sequence: 1, pending: 'none' });
+  f.run.dispose();
+});
+it('resumes its own pending proposal found by a first check: one device admits it, two devices then wait', async () => {
+  for (const devices of [1, 2]) {
+    const f = fixture();
+    f.hint({ revision: 0, records: 0 });
+    let admitted = false;
+    f.answer(async (c) => {
+      if (c === 'resume' && devices === 1) admitted = true;
+      return admitted ? none(1) : c === 'resume' ? own(0, 'waiting') : own(0, 'resume', 'waiting');
+    });
+    f.run.refresh();
+    await f.tick(QUIET);
+    f.run.hint();
+    await f.tick(0);
+    expect(f.commands).toEqual(['inspect', 'resume', 'inspect']);
+    expect(f.run.status.history?.pending).toBe(devices === 1 ? 'none' : 'resume');
+    expect(f.run.status.reason).toBe(devices === 1 ? undefined : 'peer');
+    f.run.hint();
+    await f.tick(0);
+    expect(f.commands).toHaveLength(4);
+    f.run.dispose();
+  }
+});
+it('halts on a saved, too-large or replay field outside its closed list', async () => {
+  for (const extra of [
+    { saved: 'elsewhere' },
+    { tooLarge: { snapshot: 'new', needed: -1, allowed: 1 } },
+    { replay: { snapshot: 'latest', needed: 1, allowed: 1 } },
+  ]) {
+    const f = fixture();
+    f.answer(async () => ({ ...none(), ...extra }) as HistoryMaintenanceStatus);
+    f.run.refresh();
+    await f.tick(QUIET);
+    expect(f.run.status).toEqual({ phase: 'halted', reason: 'owner-error' });
+    f.run.dispose();
+  }
+});
+it('a race during Create leaves creation due: the same catalog is tried again on a later event (phase 568, at review)', async () => {
+  // The race case above races an inspection. A Create that raced was refused before anything was
+  // saved or sent, and some races (the carried sources changing) leave the catalog as it was, so
+  // nothing may count that Create as made or park it.
+  const f = fixture();
+  let races = 1;
+  f.answer(async (c) => {
+    if (c !== 'create') return none();
+    if (races-- > 0) throw 'raced';
+    return { ...none(), pending: 'waiting' };
+  });
+  f.run.refresh();
+  await f.tick(QUIET);
+  expect(f.commands).toEqual(['inspect', 'create']);
+  expect(f.run.status).toMatchObject({ phase: 'idle', reason: 'raced' });
+  f.run.hint();
+  await f.tick(RETRY);
+  expect(f.commands).toEqual(['inspect', 'create', 'inspect', 'create']);
+  expect(f.run.status.reason).toBe('peer');
+  expect(f.run.status.history).toMatchObject({ sequence: 0, pending: 'waiting' });
+  f.run.dispose();
+});
+it('the live owner names only its own account-moved refusals a race, and preparation names only a moved latest snapshot one (source text; phase 568, at review)', () => {
+  // The wiring in accountReceive.ts and the preparation race in historyOwner.ts run only inside a
+  // native owner, which no unit or node test drives. This pins their text and nothing more.
+  const owner = readFileSync(new URL('../src/crdt/accountReceive.ts', import.meta.url), 'utf8');
+  expect(owner.match(/\braced:/g)).toHaveLength(1);
+  expect(/^\s*raced: \(cause\) => cause instanceof HistoryAccountMoved,$/m.test(owner)).toBe(true);
+  expect(
+    /retryable: \(cause\) =>\s+cause instanceof HistoryTransportUnavailable \|\| cause instanceof HistoryReceivePending,/.test(
+      owner,
+    ),
+  ).toBe(true);
+  const preparation = readFileSync(new URL('../src/crdt/historyOwner.ts', import.meta.url), 'utf8');
+  expect(preparation.match(/new HistoryAccountMoved\(/g)).toHaveLength(1);
+  expect(
+    /if \(page\.catalog\.latest !== hash\)\s+throw new HistoryAccountMoved\(\s+'history-advanced',/.test(
+      preparation,
+    ),
+  ).toBe(true);
+  expect(
+    /if \(\(page\.checkpoint === null\) !== \(hash === EMPTY_HISTORY_CHECKPOINT\)\)\s+throw new HistoryRefusal\(/.test(
+      preparation,
+    ),
+  ).toBe(true);
 });

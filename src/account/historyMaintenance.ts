@@ -36,7 +36,7 @@ import {
   HistoryReplayLimit,
   historyReplayPositions,
 } from './historyReplayBound';
-import { HistoryRefusal, namedHistoryFailure } from './historyFailure';
+import { HistoryAccountMoved, HistoryRefusal, namedHistoryFailure } from './historyFailure';
 
 export interface HistoryMaintenanceProgress {
   v: 1;
@@ -534,7 +534,7 @@ export async function runHistoryMaintenance(
     pending.catalog.latest !== latest.catalog.latest ||
     pending.catalog.sequence !== latest.catalog.sequence
   )
-    throw new HistoryRefusal(
+    throw new HistoryAccountMoved(
       'history-advanced',
       'History advanced while reading; retry against its new baseline',
     );
@@ -549,14 +549,17 @@ export async function runHistoryMaintenance(
       );
     const latest = await exchange('read', 'latest'),
       previous = await exchange('read', 'previous');
+    // The catalog moved between the two signed reads: another device admitted a snapshot. With
+    // the same catalog, the service keeps both admitted snapshots, so a missing one is not a race.
     if (
-      !latest.checkpoint ||
-      !latest.admission ||
-      !previous.checkpoint ||
-      !previous.admission ||
       latest.catalog.latest !== previous.catalog.latest ||
       latest.catalog.previous !== previous.catalog.previous
     )
+      throw new HistoryAccountMoved(
+        'history-prune-unchanged',
+        'Pruning requires two unchanged admitted snapshots',
+      );
+    if (!latest.checkpoint || !latest.admission || !previous.checkpoint || !previous.admission)
       throw new HistoryRefusal(
         'history-prune-unchanged',
         'Pruning requires two unchanged admitted snapshots',

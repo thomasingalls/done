@@ -1,0 +1,556 @@
+{
+  "TIP": {
+    "what": "every product file as at e74b9ce2f (the code before this phase)",
+    "file": "tip",
+    "unit": {
+      "passed": 32,
+      "failed": [
+        "accountSessionBridge.test.ts › carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)",
+        "automaticServiceHistory.test.ts › looks again on a later event after the account moved, under the same backoff, and never halts",
+        "automaticServiceHistory.test.ts › keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes",
+        "automaticServiceHistory.test.ts › does not repeat a verify or resume refused for the same catalog, within a turn or on later events",
+        "automaticServiceHistory.test.ts › reads its own pending proposal as waiting once the owner said so, and still resumes a lost or verified one",
+        "automaticServiceHistory.test.ts › resumes its own pending proposal found by a first check: one device admits it, two devices then wait",
+        "automaticServiceHistory.test.ts › halts on a saved, too-large or replay field outside its closed list"
+      ],
+      "loadErrors": [],
+      "seconds": 2.0
+    },
+    "node": {
+      "passed": 9,
+      "failed": [
+        "B verifies between two of A’s reads: A does not halt, and finishes its snapshot on a later event",
+        "C’s snapshot is admitted between two of A’s prune reads: A does not halt, and prunes the new pair later",
+        "a page-requested command that meets the same races ends with the same code, sentence and message as before",
+        "three account notifications while A’s proposal waits for B: A sends nothing again",
+        "  the request is lost",
+        "  the reply is lost",
+        "a lost publish: A still gets its proposal to the service, then waits without sending it again",
+        "a Create refused past the replay bound is not started again until the catalog changes",
+        "carried sources that changed on the service during a replay are named as the account moving; a changed source is not (phase 568)"
+      ],
+      "seconds": 25.2,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "R1": {
+    "what": "scheduler: a race is not consulted, so it halts as before",
+    "file": "src/account/automaticHistoryMaintenance.ts",
+    "unit": {
+      "passed": 37,
+      "failed": [
+        "accountSessionBridge.test.ts › carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)",
+        "automaticServiceHistory.test.ts › looks again on a later event after the account moved, under the same backoff, and never halts"
+      ],
+      "loadErrors": [],
+      "seconds": 1.8
+    },
+    "node": {
+      "passed": 16,
+      "failed": [
+        "B verifies between two of A’s reads: A does not halt, and finishes its snapshot on a later event",
+        "C’s snapshot is admitted between two of A’s prune reads: A does not halt, and prunes the new pair later"
+      ],
+      "seconds": 32.7,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "R2": {
+    "what": "scheduler: a race is retried at once, outside the backoff",
+    "file": "src/account/automaticHistoryMaintenance.ts",
+    "unit": {
+      "passed": 38,
+      "failed": [
+        "automaticServiceHistory.test.ts › looks again on a later event after the account moved, under the same backoff, and never halts"
+      ],
+      "loadErrors": [],
+      "seconds": 1.9
+    },
+    "node": {
+      "passed": 18,
+      "failed": [],
+      "seconds": 32.6,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "M1": {
+    "what": "owner: \"advanced while reading\" is not named a race",
+    "file": "src/account/historyMaintenance.ts",
+    "unit": {
+      "passed": 39,
+      "failed": [],
+      "loadErrors": [],
+      "seconds": 1.8
+    },
+    "node": {
+      "passed": 16,
+      "failed": [
+        "B verifies between two of A’s reads: A does not halt, and finishes its snapshot on a later event",
+        "a page-requested command that meets the same races ends with the same code, sentence and message as before"
+      ],
+      "seconds": 34.3,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "M2": {
+    "what": "owner: a catalog that moved between the prune reads is not named a race",
+    "file": "src/account/historyMaintenance.ts",
+    "unit": {
+      "passed": 39,
+      "failed": [],
+      "loadErrors": [],
+      "seconds": 1.8
+    },
+    "node": {
+      "passed": 17,
+      "failed": [
+        "C’s snapshot is admitted between two of A’s prune reads: A does not halt, and prunes the new pair later"
+      ],
+      "seconds": 33.0,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "M3": {
+    "what": "owner: a missing snapshot at prune is named a race too",
+    "file": "src/account/historyMaintenance.ts",
+    "unit": {
+      "passed": 39,
+      "failed": [],
+      "loadErrors": [],
+      "seconds": 1.9
+    },
+    "node": {
+      "passed": 17,
+      "failed": [
+        "a page-requested command that meets the same races ends with the same code, sentence and message as before"
+      ],
+      "seconds": 32.7,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "M4": {
+    "what": "owner: the race keeps its type but gets another code (the page would say another sentence)",
+    "file": "src/account/historyMaintenance.ts",
+    "unit": {
+      "passed": 39,
+      "failed": [],
+      "loadErrors": [],
+      "seconds": 1.8
+    },
+    "node": {
+      "passed": 17,
+      "failed": [
+        "a page-requested command that meets the same races ends with the same code, sentence and message as before"
+      ],
+      "seconds": 31.7,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "S1": {
+    "what": "replay: carried sources that changed are not named a race",
+    "file": "src/crdt/historySource.ts",
+    "unit": {
+      "passed": 39,
+      "failed": [],
+      "loadErrors": [],
+      "seconds": 1.8
+    },
+    "node": {
+      "passed": 17,
+      "failed": [
+        "carried sources that changed on the service during a replay are named as the account moving; a changed source is not (phase 568)"
+      ],
+      "seconds": 31.0,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "O1": {
+    "what": "preparation: a latest snapshot that moved is not named a race",
+    "file": "src/crdt/historyOwner.ts",
+    "unit": {
+      "passed": 39,
+      "failed": [],
+      "loadErrors": [],
+      "seconds": 1.8
+    },
+    "node": {
+      "passed": 18,
+      "failed": [],
+      "seconds": 35.4,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "P1": {
+    "what": "scheduler: refused outcomes are dropped from what it keeps",
+    "file": "src/account/automaticHistoryMaintenance.ts",
+    "unit": {
+      "passed": 36,
+      "failed": [
+        "accountSessionBridge.test.ts › carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)",
+        "automaticServiceHistory.test.ts › keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes",
+        "automaticServiceHistory.test.ts › does not repeat a verify or resume refused for the same catalog, within a turn or on later events"
+      ],
+      "loadErrors": [],
+      "seconds": 1.8
+    },
+    "node": {
+      "passed": 17,
+      "failed": [
+        "a Create refused past the replay bound is not started again until the catalog changes"
+      ],
+      "seconds": 29.4,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "P2": {
+    "what": "scheduler: a park ends at the next answer, whatever the catalog",
+    "file": "src/account/automaticHistoryMaintenance.ts",
+    "unit": {
+      "passed": 36,
+      "failed": [
+        "accountSessionBridge.test.ts › carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)",
+        "automaticServiceHistory.test.ts › keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes",
+        "automaticServiceHistory.test.ts › does not repeat a verify or resume refused for the same catalog, within a turn or on later events"
+      ],
+      "loadErrors": [],
+      "seconds": 1.7
+    },
+    "node": {
+      "passed": 17,
+      "failed": [
+        "a Create refused past the replay bound is not started again until the catalog changes"
+      ],
+      "seconds": 34.0,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "P3": {
+    "what": "scheduler: a park never ends when the catalog changes",
+    "file": "src/account/automaticHistoryMaintenance.ts",
+    "unit": {
+      "passed": 38,
+      "failed": [
+        "automaticServiceHistory.test.ts › keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes"
+      ],
+      "loadErrors": [],
+      "seconds": 1.7
+    },
+    "node": {
+      "passed": 18,
+      "failed": [],
+      "seconds": 39.3,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "P4": {
+    "what": "scheduler: only Create parks; verify and resume repeat",
+    "file": "src/account/automaticHistoryMaintenance.ts",
+    "unit": {
+      "passed": 38,
+      "failed": [
+        "automaticServiceHistory.test.ts › does not repeat a verify or resume refused for the same catalog, within a turn or on later events"
+      ],
+      "loadErrors": [],
+      "seconds": 1.7
+    },
+    "node": {
+      "passed": 17,
+      "failed": [
+        "a Create refused past the replay bound is not started again until the catalog changes"
+      ],
+      "seconds": 29.9,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "P5": {
+    "what": "scheduler: the parked outcome is not kept beside later answers",
+    "file": "src/account/automaticHistoryMaintenance.ts",
+    "unit": {
+      "passed": 36,
+      "failed": [
+        "accountSessionBridge.test.ts › carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)",
+        "automaticServiceHistory.test.ts › keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes",
+        "automaticServiceHistory.test.ts › does not repeat a verify or resume refused for the same catalog, within a turn or on later events"
+      ],
+      "loadErrors": [],
+      "seconds": 1.7
+    },
+    "node": {
+      "passed": 17,
+      "failed": [
+        "a Create refused past the replay bound is not started again until the catalog changes"
+      ],
+      "seconds": 28.9,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "W1": {
+    "what": "scheduler: its own pending proposal is resumed again (what \"waiting\" meant is ignored)",
+    "file": "src/account/automaticHistoryMaintenance.ts",
+    "unit": {
+      "passed": 37,
+      "failed": [
+        "automaticServiceHistory.test.ts › reads its own pending proposal as waiting once the owner said so, and still resumes a lost or verified one",
+        "automaticServiceHistory.test.ts › resumes its own pending proposal found by a first check: one device admits it, two devices then wait"
+      ],
+      "loadErrors": [],
+      "seconds": 1.8
+    },
+    "node": {
+      "passed": 14,
+      "failed": [
+        "three account notifications while A’s proposal waits for B: A sends nothing again",
+        "  the request is lost",
+        "  the reply is lost",
+        "a lost publish: A still gets its proposal to the service, then waits without sending it again"
+      ],
+      "seconds": 32.0,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "W2": {
+    "what": "scheduler: its own pending proposal always reads as waiting, even before the owner said so",
+    "file": "src/account/automaticHistoryMaintenance.ts",
+    "unit": {
+      "passed": 38,
+      "failed": [
+        "automaticServiceHistory.test.ts › resumes its own pending proposal found by a first check: one device admits it, two devices then wait"
+      ],
+      "loadErrors": [],
+      "seconds": 1.8
+    },
+    "node": {
+      "passed": 15,
+      "failed": [
+        "three account notifications while A’s proposal waits for B: A sends nothing again",
+        "  the reply is lost",
+        "a lost publish: A still gets its proposal to the service, then waits without sending it again"
+      ],
+      "seconds": 34.2,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "W3": {
+    "what": "scheduler: any saved own proposal counts as pending on the service",
+    "file": "src/account/automaticHistoryMaintenance.ts",
+    "unit": {
+      "passed": 38,
+      "failed": [
+        "automaticServiceHistory.test.ts › reads its own pending proposal as waiting once the owner said so, and still resumes a lost or verified one"
+      ],
+      "loadErrors": [],
+      "seconds": 1.7
+    },
+    "node": {
+      "passed": 18,
+      "failed": [],
+      "seconds": 34.7,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "B1": {
+    "what": "bridge: the race reason does not cross",
+    "file": "src/crdt/accountSessionBridge.ts",
+    "unit": {
+      "passed": 38,
+      "failed": [
+        "accountSessionBridge.test.ts › carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)"
+      ],
+      "loadErrors": [],
+      "seconds": 1.7
+    },
+    "node": {
+      "passed": 18,
+      "failed": [],
+      "seconds": 34.3,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  },
+  "NONE": {
+    "what": "as built, no variant",
+    "file": "src/account/automaticHistoryMaintenance.ts",
+    "unit": {
+      "passed": 39,
+      "failed": [],
+      "loadErrors": [],
+      "seconds": 1.7
+    },
+    "node": {
+      "passed": 18,
+      "failed": [],
+      "seconds": 32.9,
+      "from": "the earlier full run (node files unchanged since)"
+    },
+    "restored": {
+      "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+      "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+      "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+      "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+      "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5",
+      "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+      "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    }
+  }
+}

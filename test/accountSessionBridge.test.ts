@@ -11,6 +11,10 @@ import {
   type AccountSessionSource,
 } from '../src/crdt/accountSessionBridge';
 import type { SyncStatus } from '../src/crdt/accountSyncDriver';
+import {
+  createAutomaticServiceHistory,
+  SERVICE_HISTORY_QUIET_MS,
+} from '../src/account/automaticHistoryMaintenance';
 const gate = () => {
   let resolve!: () => void;
   const promise = new Promise<void>((r) => (resolve = r));
@@ -623,5 +627,60 @@ it('carries why a lane got no result beside network-unavailable, and drops it an
     const s = captureAccountSessionState(state(send)).sync!;
     expect('refusal' in s.send, why).toBe(false);
     expect(s.send.reason, why).toBe('reason' in send ? send.reason : 'network-unavailable');
+  }
+});
+it('carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)', async () => {
+  vi.useFakeTimers();
+  try {
+    const state = (automatic: unknown) => ({
+      login: 'remembered',
+      sync: null,
+      local: null,
+      automatic,
+      devices: { remove: false, history: true, detached: false },
+    });
+    const controller = new AbortController();
+    let moved = true;
+    const scheduler = createAutomaticServiceHistory({
+      signal: controller.signal,
+      observe: () => ({ ready: true, hint: { revision: 0, records: 4096 } }),
+      run: async (command) => {
+        if (moved) throw 'moved';
+        return command === 'create'
+          ? {
+              sequence: 0,
+              pending: 'none',
+              canDiscard: false,
+              replay: { snapshot: 'new', needed: 4097, allowed: 4096 },
+            }
+          : { sequence: 0, pending: 'none', canDiscard: false, saved: 'waiting' };
+      },
+      retryable: () => false,
+      raced: (e) => e === 'moved',
+    });
+    scheduler.refresh();
+    await vi.advanceTimersByTimeAsync(SERVICE_HISTORY_QUIET_MS);
+    expect(captureAccountSessionState(state(scheduler.status)).automatic).toEqual({
+      phase: 'idle',
+      reason: 'raced',
+    });
+    moved = false;
+    scheduler.hint();
+    await vi.advanceTimersByTimeAsync(60 * 60000);
+    scheduler.hint();
+    await vi.advanceTimersByTimeAsync(0);
+    // The parked Create's refusal is kept beside a later check's answer, in the shape the bridge checks.
+    const kept = captureAccountSessionState(state(scheduler.status)).automatic!;
+    expect(kept).toEqual(scheduler.status);
+    expect(kept.history).toEqual({
+      sequence: 0,
+      pending: 'none',
+      canDiscard: false,
+      replay: { snapshot: 'new', needed: 4097, allowed: 4096 },
+    });
+    expect(() => captureAccountSessionState(state({ phase: 'idle', reason: 'moved' }))).toThrow();
+    controller.abort();
+  } finally {
+    vi.useRealTimers();
   }
 });

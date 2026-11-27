@@ -525,7 +525,7 @@
     },
     {
       "path": "src/account/automaticHistoryMaintenance.ts",
-      "sha256": "a3cdeb041bc859597418b69df907c2352bc0377b55f8e0f4e752a8f688eef98a"
+      "sha256": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f"
     },
     {
       "path": "src/account/bootstrapHttp.ts",
@@ -605,7 +605,7 @@
     },
     {
       "path": "src/account/historyFailure.ts",
-      "sha256": "414bfc795c73cd77b90a0d0d70b48c107b40fa9cddbe4f944b11f7600119ab46"
+      "sha256": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb"
     },
     {
       "path": "src/account/historyFailureCodes.ts",
@@ -617,7 +617,7 @@
     },
     {
       "path": "src/account/historyMaintenance.ts",
-      "sha256": "a668941a7c3e25973237f839f01a04a81f9eae91cd5d32428fb9a1f2dcd72c17"
+      "sha256": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782"
     },
     {
       "path": "src/account/historyReadRetry.ts",
@@ -849,7 +849,7 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "e9783ca383d76fd42b50bf7b570213f2e0a6587842e258eaf40da8df7f1c31b0"
+      "sha256": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",
@@ -861,7 +861,7 @@
     },
     {
       "path": "src/crdt/accountSessionBridge.ts",
-      "sha256": "5817b23e0903b4056c7d121547872c794d7a2a1d60bef5dcc1f0ed728bb1434a"
+      "sha256": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5"
     },
     {
       "path": "src/crdt/accountSpool.ts",
@@ -1113,7 +1113,7 @@
     },
     {
       "path": "src/crdt/historyOwner.ts",
-      "sha256": "f8ca53802e5aa8ba2266a00ee0d2a346262f063f0b457afd0e9b998aa8163339"
+      "sha256": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436"
     },
     {
       "path": "src/crdt/historyReceiveFence.ts",
@@ -1121,7 +1121,7 @@
     },
     {
       "path": "src/crdt/historySource.ts",
-      "sha256": "66e687834175bd3da9f4d9d035aef1b8575c421636bc0809e09039f02a2315f9"
+      "sha256": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833"
     },
     {
       "path": "src/crdt/inboundLedger.ts",
@@ -2587,7 +2587,7 @@
         },
         {
           "path": "src/crdt/historySource.ts",
-          "line": 282
+          "line": 283
         },
         {
           "path": "src/crdt/promotionGenesis.ts",

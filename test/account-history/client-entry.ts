@@ -10,6 +10,8 @@ export { historyMembership } from '../../account-protocol/admissionHistory';
 export { Y, sameDocState, hasPendingUpdates, genesisCoverageParts } from '../../src/crdt/yjs';
 
 export * from '../../src/account/historyMaintenance';
+// Phase 568: the automatic scheduler, driving the real owner in automation.test.mjs.
+export * from '../../src/account/automaticHistoryMaintenance';
 export { historySourcesDigest } from '../../account-protocol/historySources';
 export {
   createHistoryTransport,

@@ -30,7 +30,11 @@ import {
 } from '../account/historyMaintenance';
 import { hex, random } from './custodyCrypto';
 import type { ScopedAccess } from '../account/scopedTransport';
-import { HistoryRefusal, type HistoryFailureCode } from '../account/historyFailure';
+import {
+  HistoryAccountMoved,
+  HistoryRefusal,
+  type HistoryFailureCode,
+} from '../account/historyFailure';
 import type { Diagnostic } from '../../account-protocol/diagnostics';
 
 /** Why a read of accepted writing returned nothing, from the transport's own closed diagnostic
@@ -136,10 +140,13 @@ export async function runNativeHistoryMaintenance(
       request.signature = await source.sign(await historyExchangeMessage(request));
       const page = await exchange(request);
       guard();
-      if (
-        page.catalog.latest !== hash ||
-        (page.checkpoint === null) !== (hash === EMPTY_HISTORY_CHECKPOINT)
-      )
+      // Another device admitted a snapshot since this command read the catalog (phase 568).
+      if (page.catalog.latest !== hash)
+        throw new HistoryAccountMoved(
+          'history-advanced',
+          'History advanced during preparation. Retry against its new baseline.',
+        );
+      if ((page.checkpoint === null) !== (hash === EMPTY_HISTORY_CHECKPOINT))
         throw new HistoryRefusal(
           'history-advanced',
           'History advanced during preparation. Retry against its new baseline.',

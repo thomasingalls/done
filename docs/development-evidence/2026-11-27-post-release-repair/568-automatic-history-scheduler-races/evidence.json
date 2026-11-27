@@ -1,0 +1,534 @@
+{
+  "phase": 568,
+  "date": "2026-11-27",
+  "slug": "568-automatic-history-scheduler-races",
+  "title": "The automatic history scheduler looks again after a race, parks a refused command, and does not resend its own waiting snapshot",
+  "base": {
+    "commit": "e74b9ce2f01d467415f13475b5063ef9c4adc136",
+    "tree": "de4cbb73874d3235d92e017967b69540efad67e8",
+    "description": "phase 567; built in the worktree l2-onboarding-863db1 on branch claude/history-size-and-sending; nothing staged, committed or pushed"
+  },
+  "operatorWords": {
+    "priority": "I keep saying - maybe not here, but i feel like i've been saying this for months now - that we need automatic history reduction for synced devices to be a priority. right now you have to take two snapshots and then click a button to confirm. this feels like it could be done automatically at least when each device in the device list is known to be recently, completely synced",
+    "condition": "to be clear, i made this statement on a hunch, not a rigorous analysis of technical requirements. if there's another condition with better properties that would accomplish the goal, we should at least consider it",
+    "pruneCondition": {
+      "asked": "Condition automatic pruning on the snapshot instead of on what each device has read?",
+      "answered": "Yes, snapshot-based",
+      "concerns": "a later step (H8), not this phase; recorded in docs/decisions.md by the coordinating session"
+    },
+    "unanswered": "Start building automatic service history with its first step?",
+    "whoStartedThisStep": "the coordinating session, on the operator's stated priority, because it needs none of the open decisions and leaves the flag off; the operator did not approve this step"
+  },
+  "investigation": {
+    "id": "568i",
+    "date": "2026-11-27",
+    "report": "investigation.md, filed by the coordinating session at review from the investigating agent's hand-back",
+    "labSourcesFiled": [
+      "lab-auto1-history-actions.txt"
+    ]
+  },
+  "scopeSetBy": "the coordinating session: the four changes, device side only, the tests asked for; no account-service change, catalog-only inspect, trigger change, automatic discard, clearing the producer's saved attempt, UI or product string, pruning condition, or flag on outside tests and lab builds",
+  "flag": "VITE_ACCOUNT_HISTORY_AUTO stays 0 in production; nothing the released devices do changes",
+  "productCodeChanged": true,
+  "accountServiceChanged": false,
+  "storedOrWireFormatChanged": false,
+  "serviceMessageChanged": false,
+  "productStringsChanged": false,
+  "manualFlowChanged": false,
+  "triggersChanged": false,
+  "sessionBridge": "the closed list of automatic status reasons gains 'raced'; the history shapes it accepts are unchanged",
+  "changes": {
+    "races": {
+      "before": "any failure retryable() did not accept (only HistoryTransportUnavailable and HistoryReceivePending) halted the scheduler with owner-error until reopen; device-raised refusals had codes but the codes were shared between race and non-race branches",
+      "after": "HistoryAccountMoved extends HistoryRefusal, same code and message, thrown on four race branches; the scheduler's new raced() classifier sends it down the connection path (events plus the shared 1, 2, 4, 8, 16 minute backoff) with reason 'raced'",
+      "raceBranches": [
+        "historyMaintenance.ts: 'History advanced while reading' (history-advanced), latest/pending catalogs differ",
+        "historyMaintenance.ts: prune, 'Pruning requires two unchanged admitted snapshots' (history-prune-unchanged), latest/previous catalogs differ (new branch)",
+        "historyOwner.ts previous(): 'History advanced during preparation' (history-advanced), latest moved (new branch)",
+        "historySource.ts: 'History source inventory changed during replay', the service's source list differs from the one given (new branch; code history-failed, the code a plain failure there had)"
+      ],
+      "notRaces": [
+        "prune with an unchanged catalog but a missing snapshot or admission",
+        "previous() checkpoint presence disagreeing with the expected hash (unreachable after page verification)",
+        "a carried source that does not match its reference",
+        "'History catalog sequence changed' (history-advanced): a read page's snapshot disagrees with its own signed catalog",
+        "history-local-progress, history-reply-unverified, history-finish-saved, 'Prepared history source changed', 'History admitting actor changed', 'Retained history attempt belongs to another actor'",
+        "'Unknown history checkpoint authority', 'History source has unknown membership'",
+        "delivery-read failures inside the replay (HistoryRefusal with history-timeout, history-unreachable, history-refused and others)",
+        "'Invalid history scheduling result', 'History prune was not confirmed'"
+      ],
+      "manualFlow": "historyCommandFailure takes the error's own code and message, both unchanged for every race branch, so the page shows the same sentence"
+    },
+    "parking": {
+      "howItArrives": "only as a status field: runHistoryMaintenance catches HistoryReplayLimit in prepare and in admit and returns replay; tooLarge is always a field",
+      "before": "capture() kept sequence, pending, canDiscard and pruned; a refused Create ran again after the next 1,024 records and hour; a refused Verify or Resume ran up to three times per turn and again on every notification",
+      "after": "capture() keeps tooLarge and replay (role word and two counts, validated); a Create, Verify or Resume whose own answer carries one is parked with the catalog sequence and pending state it met and not run again until an answer shows another; the refusal stays in status.history while parked; Inspect never parks; an unconfirmed prune still halts"
+    },
+    "ownWaitingProposal": {
+      "before": "describe() reports this device's own published, unverified proposal as resume (historyMaintenance.ts line 420 at the base); every non-content account notification led to Inspect and then Resume, which re-sent the whole proposal",
+      "twoMeanings": "resume = finish or recover (the proposal is latest after another device's verification, or the service never received it: saved undefined or sendable) and, for the proposal the service holds as pending (saved waiting), re-send on a multi-device account but admit on a single-device account",
+      "after": "the scheduler keeps the sequence at which the owner answered waiting (only for this device's proposal on a multi-device account); a later resume with saved waiting at that sequence is waiting; sendable and verified proposals are still resumed; a reopened scheduler resumes once before it knows",
+      "manualFlowUnchanged": true
+    },
+    "packagedSpec": {
+      "cause": "its test-only transform (SERVICE_HISTORY_MIN_RECORDS 1024 to 1, and the probes) was a top-level Vite plugin, which a build applies to the page bundle only; since the owner moved into the Account Worker the Worker's scheduler kept 1,024, so one card never made Create due; the diagnostics read page globals the Worker never set",
+      "productDefect": false,
+      "repair": "the plugin also in worker.plugins (5 Worker entries); every probe anchor must occur exactly once; only the threshold on the page's Babel-printed copy; diagnostics read page.workers(); case 2 also requires that the waiting producer runs no Resume and sends one publish, at most two by the end"
+    }
+  },
+  "reportDifferences": [
+    "the race refusals had codes (phase 551) but shared them with non-race branches, so a type was needed",
+    "the own waiting proposal is reported as resume at historyMaintenance.ts line 420; lines 399-400 are the moot test",
+    "a refused Create was retried once per hour of growth, not immediately; a refused Verify or Resume was repeated three times per turn and on every notification",
+    "HistoryReplayLimit never reaches the scheduler as a thrown error",
+    "the packaged spec failed because the transform never reached the Worker bundle, not because of the diagnostics",
+    "a re-send causes no further notification: the service notifies only when the catalog row changed",
+    "'History catalog sequence changed' carries history-advanced but is not a race"
+  ],
+  "decisionsAmended": [
+    "2026-10-27 phase 126: 'network failures require events plus backoff and unknown/integrity failures halt' (device race refusals now take events plus backoff)",
+    "2026-11-12 phase 547: 'No automatic discard, jitter or scheduler policy change; the scheduler drops the new fields like `tooLarge`' (the scheduler keeps tooLarge and replay and parks)"
+  ],
+  "decidedWithoutAsking": [
+    "a subclass of HistoryRefusal with the existing codes, not new codes (new codes need new sentences)",
+    "the source-list race keeps history-failed; the type also reaches the replacement path, which reads neither type nor code",
+    "split branches with the same code and message",
+    "unknown membership or authority, the in-page catalog mismatch, local progress and delivery-read failures are not races",
+    "a new reason 'raced' and the bridge's list extended",
+    "races share the failure counter with connection failures",
+    "parking covers Verify and Resume as well as Create",
+    "the kept refusal includes its role word, because the session bridge requires it",
+    "the park ends on a different sequence or pending state",
+    "item 3 learns from the owner's waiting answer, at the cost of one confirming re-send per opening and after a lost reply",
+    "packaged spec anchors must match once; probes only in the Worker copy; a browser check of change 3",
+    "the node test skews a mocked Date.now with real timers",
+    "real size for the replay bound (4,097 uploads), units for too large"
+  ],
+  "foundAndLeft": [
+    "a delivery read that fails inside Create's or Verify's replay halts the scheduler for the session (HistoryRefusal with a connection code)",
+    "a Create that threw never counts as made, so after its proposal is resumed and finished another Create starts at once",
+    "a latest snapshot too large for this build halts the scheduler through the unconfirmed-prune check",
+    "a checkpoint under a membership this device has not received halts it",
+    "one confirming re-send per opening while waiting",
+    "Inspect downloads the latest and pending snapshots on every non-content notification",
+    "a reopened scheduler counts the whole local suffix as growth (phase 126; H2)"
+  ],
+  "notRun": [
+    "the full unit suite (operator's rule since 2026-11-27)",
+    "anything on the operator's devices, a phone, or production",
+    "a race made in a browser",
+    "a test that drives historyOwner.ts's preparation race (variant O1 is caught by nothing)"
+  ],
+  "tests": {
+    "everyday": {
+      "test/automaticServiceHistory.test.ts": {
+        "cases": "16 -> 22",
+        "new": 6,
+        "time": "0.02 s as built"
+      },
+      "test/accountSessionBridge.test.ts": {
+        "cases": "16 -> 17",
+        "new": 1,
+        "time": "0.02 s as built"
+      },
+      "newCasesTotal": "8 ms"
+    },
+    "byHand": {
+      "test/account-history/automation.test.mjs": {
+        "cases": 6,
+        "subcases": 2,
+        "time": "31-36 s",
+        "invocation": "node --test test/account-history/automation.test.mjs",
+        "clock": "mocked Date.now skew, real timers; account notifications are hint(); every turn wait bounded at 30 s",
+        "retryable": "HistoryTransportUnavailable or the in-process fixture refusal class (the HTTP transport throws HistoryTransportUnavailable for every refusal)"
+      }
+    },
+    "ci": {
+      "test/account-history/source.test.mjs": {
+        "cases": "9 -> 10",
+        "new": 1
+      }
+    },
+    "browser": {
+      "test/packaged-account/automatic-history.spec.ts": {
+        "cases": 2,
+        "result": "2 passed as built",
+        "time": "26.5 s and 37.3 s; 1 min 10.6 s with the build",
+        "inCI": false
+      }
+    }
+  },
+  "runs": [
+    {
+      "command": "packaged spec at the base, diagnostics reading the Worker, case 1",
+      "result": "failed (no admitted snapshot; no probe in the Worker)",
+      "time": "48.1 s (54.1 s with build)"
+    },
+    {
+      "command": "packaged spec with the transform also in worker.plugins, product at the base",
+      "result": "case 1 passed; case 2 passed",
+      "time": "26.3 s; 37.3 s"
+    },
+    {
+      "command": "pnpm exec playwright test --config playwright.packaged-account.config.ts test/packaged-account/automatic-history.spec.ts",
+      "result": "2 passed",
+      "time": "26.5 s and 37.3 s; 70.6 s with build"
+    },
+    {
+      "command": "the same, case 2, variant W1",
+      "result": "failed as intended",
+      "time": "25.1 s"
+    },
+    {
+      "command": "pnpm exec vitest run on 10 unit files importing a changed module",
+      "result": "10 files, 89 passed",
+      "time": "102 s wall (retentionSliceBudget.test.ts 100.2 s)"
+    },
+    {
+      "command": "node --test test/account-history/automation.test.mjs",
+      "result": "8 passed",
+      "time": "31-36 s"
+    },
+    {
+      "command": "node --test test/account-history/{source,multi-page-source,client,race,refusals,delivery-refusals,replay-bound,cache-scope}.test.mjs",
+      "result": "10, 7, 17, 6, 13, 7, 6, 6 passed",
+      "time": "3, 2, 28, 9, 17, 8, 186, 102 s"
+    },
+    {
+      "command": "node --test test/account-recovery/{source,history,detachment,install-native,coordinator-native}.test.mjs",
+      "result": "4, 5, 1, 1, 2 passed",
+      "time": "1-5 s each"
+    },
+    {
+      "command": "node --test test/account-recovery/{commit,login}.test.mjs",
+      "result": "21 passed, 2 failed; the same 2 fail with every product file at the base (schema 26 read, 25 expected)",
+      "time": "3 s"
+    },
+    {
+      "command": "variants.py (18 variants and NONE), then --unit-only",
+      "result": "as in variants",
+      "time": "about 1 min per variant"
+    },
+    {
+      "command": "pnpm exec tsc -b --noEmit --force",
+      "result": "exit 0",
+      "time": "2.2 s"
+    },
+    {
+      "command": "pnpm exec oxfmt --check and pnpm exec oxlint --react-plugin on the 13 changed or added source and test files",
+      "result": "pass"
+    },
+    {
+      "command": "contract checks, validation:inventory with plan.mjs and adapters, pnpm build, pnpm trace:check",
+      "result": "run last, after these records; results in the hand-back"
+    }
+  ],
+  "overlap": "another agent's Playwright run (worktree agent-ad3c923b7947a0156, 8-13 headless Chromium processes) from about 23:12 to the end; load averages 3.1-7.4; the first three packaged runs had nothing else running",
+  "bookkeeping": {
+    "runtimeCensus": "seven changed sources hashes moved; one domain-site line moved (historySource.ts done/checkpoint/v1, 282 -> 283); 527 sources, 201 labels or templates, 36 groups, 15 manual entrypoints; pnpm account:crypto-prep 6 passed",
+    "constructionRegistry": "genesis-checkpoint-key sourceSites historySource.ts line 282 -> 283; registry.test.mjs 11 passed 1 failed before, 12 passed after",
+    "planningInventory": "testFiles 775 -> 776, required 769 -> 770 (automation.test.mjs, 6 declarations); declarations automaticServiceHistory 16 -> 22, accountSessionBridge 16 -> 17, account-history/source 9 -> 10; recorded twice (a stray output folder from this agent's control run was deleted first; it held no test file)",
+    "manifest": "obligations 1139 -> 1140, unresolved 562 -> 563 (the automation obligation, blocked pending review; it joins the release selection)",
+    "denominator": "unchanged at 3137; no reviewed selection file changed",
+    "decision": "docs/decisions.md, 2026-11-27 phase 568 entry",
+    "backlog": [
+      "AUTO-HIST-STAGES gains the 568i H-plan",
+      "AUTO-HIST-H1 (done, and open from H1)",
+      "AUTO-HIST-H1-LEFT",
+      "AUTO-HIST-GAPS: the sync pause measured by 568i",
+      "HIST-OTHER: automation node file and the repaired spec not in CI"
+    ],
+    "leftToCoordinator": [
+      "docs/progress.md",
+      "docs/completed.md",
+      "investigation.md",
+      "the snapshot-based pruning decision in docs/decisions.md"
+    ]
+  },
+  "docsTouched": [
+    "docs/decisions.md",
+    "docs/product-backlog.md",
+    "docs/account-crypto/census.json",
+    "docs/account-crypto/constructions.json",
+    "docs/release-validation-graph.json",
+    "docs/release-validation-manifest.json",
+    "docs/progress.md (at review)"
+  ],
+  "deployed": false,
+  "variants": {
+    "driver": "variants.py.txt",
+    "results": "variants.json",
+    "summary": {
+      "TIP": {
+        "what": "every product file as at e74b9ce2f (the code before this phase)",
+        "file": "tip",
+        "unitFailed": [
+          "accountSessionBridge.test.ts › carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)",
+          "automaticServiceHistory.test.ts › looks again on a later event after the account moved, under the same backoff, and never halts",
+          "automaticServiceHistory.test.ts › keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes",
+          "automaticServiceHistory.test.ts › does not repeat a verify or resume refused for the same catalog, within a turn or on later events",
+          "automaticServiceHistory.test.ts › reads its own pending proposal as waiting once the owner said so, and still resumes a lost or verified one",
+          "automaticServiceHistory.test.ts › resumes its own pending proposal found by a first check: one device admits it, two devices then wait",
+          "automaticServiceHistory.test.ts › halts on a saved, too-large or replay field outside its closed list"
+        ],
+        "nodeFailed": [
+          "B verifies between two of A’s reads: A does not halt, and finishes its snapshot on a later event",
+          "C’s snapshot is admitted between two of A’s prune reads: A does not halt, and prunes the new pair later",
+          "a page-requested command that meets the same races ends with the same code, sentence and message as before",
+          "three account notifications while A’s proposal waits for B: A sends nothing again",
+          "  the request is lost",
+          "  the reply is lost",
+          "a lost publish: A still gets its proposal to the service, then waits without sending it again",
+          "a Create refused past the replay bound is not started again until the catalog changes",
+          "carried sources that changed on the service during a replay are named as the account moving; a changed source is not (phase 568)"
+        ]
+      },
+      "R1": {
+        "what": "scheduler: a race is not consulted, so it halts as before",
+        "file": "src/account/automaticHistoryMaintenance.ts",
+        "unitFailed": [
+          "accountSessionBridge.test.ts › carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)",
+          "automaticServiceHistory.test.ts › looks again on a later event after the account moved, under the same backoff, and never halts"
+        ],
+        "nodeFailed": [
+          "B verifies between two of A’s reads: A does not halt, and finishes its snapshot on a later event",
+          "C’s snapshot is admitted between two of A’s prune reads: A does not halt, and prunes the new pair later"
+        ]
+      },
+      "R2": {
+        "what": "scheduler: a race is retried at once, outside the backoff",
+        "file": "src/account/automaticHistoryMaintenance.ts",
+        "unitFailed": [
+          "automaticServiceHistory.test.ts › looks again on a later event after the account moved, under the same backoff, and never halts"
+        ],
+        "nodeFailed": []
+      },
+      "M1": {
+        "what": "owner: \"advanced while reading\" is not named a race",
+        "file": "src/account/historyMaintenance.ts",
+        "unitFailed": [],
+        "nodeFailed": [
+          "B verifies between two of A’s reads: A does not halt, and finishes its snapshot on a later event",
+          "a page-requested command that meets the same races ends with the same code, sentence and message as before"
+        ]
+      },
+      "M2": {
+        "what": "owner: a catalog that moved between the prune reads is not named a race",
+        "file": "src/account/historyMaintenance.ts",
+        "unitFailed": [],
+        "nodeFailed": [
+          "C’s snapshot is admitted between two of A’s prune reads: A does not halt, and prunes the new pair later"
+        ]
+      },
+      "M3": {
+        "what": "owner: a missing snapshot at prune is named a race too",
+        "file": "src/account/historyMaintenance.ts",
+        "unitFailed": [],
+        "nodeFailed": [
+          "a page-requested command that meets the same races ends with the same code, sentence and message as before"
+        ]
+      },
+      "M4": {
+        "what": "owner: the race keeps its type but gets another code (the page would say another sentence)",
+        "file": "src/account/historyMaintenance.ts",
+        "unitFailed": [],
+        "nodeFailed": [
+          "a page-requested command that meets the same races ends with the same code, sentence and message as before"
+        ]
+      },
+      "S1": {
+        "what": "replay: carried sources that changed are not named a race",
+        "file": "src/crdt/historySource.ts",
+        "unitFailed": [],
+        "nodeFailed": [
+          "carried sources that changed on the service during a replay are named as the account moving; a changed source is not (phase 568)"
+        ]
+      },
+      "O1": {
+        "what": "preparation: a latest snapshot that moved is not named a race",
+        "file": "src/crdt/historyOwner.ts",
+        "unitFailed": [],
+        "nodeFailed": []
+      },
+      "P1": {
+        "what": "scheduler: refused outcomes are dropped from what it keeps",
+        "file": "src/account/automaticHistoryMaintenance.ts",
+        "unitFailed": [
+          "accountSessionBridge.test.ts › carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)",
+          "automaticServiceHistory.test.ts › keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes",
+          "automaticServiceHistory.test.ts › does not repeat a verify or resume refused for the same catalog, within a turn or on later events"
+        ],
+        "nodeFailed": [
+          "a Create refused past the replay bound is not started again until the catalog changes"
+        ]
+      },
+      "P2": {
+        "what": "scheduler: a park ends at the next answer, whatever the catalog",
+        "file": "src/account/automaticHistoryMaintenance.ts",
+        "unitFailed": [
+          "accountSessionBridge.test.ts › carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)",
+          "automaticServiceHistory.test.ts › keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes",
+          "automaticServiceHistory.test.ts › does not repeat a verify or resume refused for the same catalog, within a turn or on later events"
+        ],
+        "nodeFailed": [
+          "a Create refused past the replay bound is not started again until the catalog changes"
+        ]
+      },
+      "P3": {
+        "what": "scheduler: a park never ends when the catalog changes",
+        "file": "src/account/automaticHistoryMaintenance.ts",
+        "unitFailed": [
+          "automaticServiceHistory.test.ts › keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes"
+        ],
+        "nodeFailed": []
+      },
+      "P4": {
+        "what": "scheduler: only Create parks; verify and resume repeat",
+        "file": "src/account/automaticHistoryMaintenance.ts",
+        "unitFailed": [
+          "automaticServiceHistory.test.ts › does not repeat a verify or resume refused for the same catalog, within a turn or on later events"
+        ],
+        "nodeFailed": [
+          "a Create refused past the replay bound is not started again until the catalog changes"
+        ]
+      },
+      "P5": {
+        "what": "scheduler: the parked outcome is not kept beside later answers",
+        "file": "src/account/automaticHistoryMaintenance.ts",
+        "unitFailed": [
+          "accountSessionBridge.test.ts › carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)",
+          "automaticServiceHistory.test.ts › keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes",
+          "automaticServiceHistory.test.ts › does not repeat a verify or resume refused for the same catalog, within a turn or on later events"
+        ],
+        "nodeFailed": [
+          "a Create refused past the replay bound is not started again until the catalog changes"
+        ]
+      },
+      "W1": {
+        "what": "scheduler: its own pending proposal is resumed again (what \"waiting\" meant is ignored)",
+        "file": "src/account/automaticHistoryMaintenance.ts",
+        "unitFailed": [
+          "automaticServiceHistory.test.ts › reads its own pending proposal as waiting once the owner said so, and still resumes a lost or verified one",
+          "automaticServiceHistory.test.ts › resumes its own pending proposal found by a first check: one device admits it, two devices then wait"
+        ],
+        "nodeFailed": [
+          "three account notifications while A’s proposal waits for B: A sends nothing again",
+          "  the request is lost",
+          "  the reply is lost",
+          "a lost publish: A still gets its proposal to the service, then waits without sending it again"
+        ]
+      },
+      "W2": {
+        "what": "scheduler: its own pending proposal always reads as waiting, even before the owner said so",
+        "file": "src/account/automaticHistoryMaintenance.ts",
+        "unitFailed": [
+          "automaticServiceHistory.test.ts › resumes its own pending proposal found by a first check: one device admits it, two devices then wait"
+        ],
+        "nodeFailed": [
+          "three account notifications while A’s proposal waits for B: A sends nothing again",
+          "  the reply is lost",
+          "a lost publish: A still gets its proposal to the service, then waits without sending it again"
+        ]
+      },
+      "W3": {
+        "what": "scheduler: any saved own proposal counts as pending on the service",
+        "file": "src/account/automaticHistoryMaintenance.ts",
+        "unitFailed": [
+          "automaticServiceHistory.test.ts › reads its own pending proposal as waiting once the owner said so, and still resumes a lost or verified one"
+        ],
+        "nodeFailed": []
+      },
+      "B1": {
+        "what": "bridge: the race reason does not cross",
+        "file": "src/crdt/accountSessionBridge.ts",
+        "unitFailed": [
+          "accountSessionBridge.test.ts › carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)"
+        ],
+        "nodeFailed": []
+      },
+      "NONE": {
+        "what": "as built, no variant",
+        "file": "src/account/automaticHistoryMaintenance.ts",
+        "unitFailed": [],
+        "nodeFailed": []
+      }
+    },
+    "method": "each variant applied to one product file (TIP: all seven from e74b9ce2f), the four changed test files run, every product file restored and its sha256 checked; after the first full run found P3 uncaught, the Create case was strengthened and the unit files rerun under every variant (--unit-only; node files unchanged)",
+    "uncaught": [
+      "O1: preparation race in historyOwner.ts; no test runs a native owner"
+    ],
+    "onlyTip": [
+      "U6: invalid fields halt"
+    ],
+    "baseNodeFailures": "variants-base-node.log.gz: N1 and N2 halted owner-error; N4, N5a, N5b resume on each of three notifications; N6 fails first on the dropped refusal; N3 TypeError (class absent)",
+    "singleCases": "variants-P2-P4-replay-case.log.gz: P2 creates on each hourly event; P4 verifies three times in one turn",
+    "packagedControl": "case 2 with W1 failed in 25.1 s: Received [\"inspect\",\"resume\"] (packaged-control-W1.log.gz)"
+  },
+  "sourceSha256": {
+    "src/account/automaticHistoryMaintenance.ts": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f",
+    "src/account/historyFailure.ts": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb",
+    "src/account/historyMaintenance.ts": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782",
+    "src/crdt/historyOwner.ts": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436",
+    "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+    "src/crdt/accountReceive.ts": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50",
+    "src/crdt/accountSessionBridge.ts": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5"
+  },
+  "testSha256": {
+    "test/automaticServiceHistory.test.ts": "220a513b1e9c5b3bed815f9998ca8c673d58a7167f5a222dd157b80f836cb912",
+    "test/accountSessionBridge.test.ts": "c51a1d4fce3a5c139e93e9587a7c854c1a13883cd5ed56e3551d6c8ec42cd8fa",
+    "test/account-history/automation.test.mjs": "ccfcd36e0de3a039115b86e60818c6419fa1aa499a3b1948f3bb2c776e26bf67",
+    "test/account-history/source.test.mjs": "e983b1b3c5e775a2597f8f02c9eafe26fc16ff8cb9939fca40922e8ea743cff5",
+    "test/account-history/client-entry.ts": "e84dedc1580b9d9e1014fb73da88f432b84f1b306c7b1c10674a067070304e1e",
+    "test/packaged-account/automatic-history.spec.ts": "59137fb75a64114f8b860f29c56f2e177ed572efeaf7b2fbad43c49b1acb68aa"
+  },
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-28",
+    "diffRead": "seven product files line by line against e74b9ce2f; the account service, the manual flow and every product string untouched; VITE_ACCOUNT_HISTORY_AUTO still 0 in the Dockerfile",
+    "deliveredTestsRunAgain": {
+      "unit": "test/automaticServiceHistory.test.ts and test/accountSessionBridge.test.ts: 39 passed, 1 s",
+      "node": "automation, source, race, refusals and client in test/account-history: 54 passed, 87 s (review-node.log.gz)",
+      "browser": "test/packaged-account/automatic-history.spec.ts: 2 passed, 26.0 and 37.8 s, 70 s with the build (review-packaged.log.gz)"
+    },
+    "ownVariants": {
+      "files": [
+        "review-controls.py.txt",
+        "review-controls.json"
+      ],
+      "caughtByDeliveredTests": {
+        "C2": "the replay no longer compares carried sources",
+        "C3": "prune no longer refuses a missing admitted snapshot",
+        "C9": "the bridge lets any status reason cross"
+      },
+      "notCaughtByDeliveredTests": {
+        "C1": "the live owner's wiring calls every error a race",
+        "C10": "a Create that raced is parked as if refused"
+      },
+      "added": [
+        "test/automaticServiceHistory.test.ts: 'a race during Create leaves creation due: the same catalog is tried again on a later event (phase 568, at review)'; C10 fails it",
+        "test/automaticServiceHistory.test.ts: 'the live owner names only its own account-moved refusals a race, and preparation names only a moved latest snapshot one (source text; phase 568, at review)'; C1 fails it; text only"
+      ],
+      "afterAdditions": "C1 and C10 each fail one case; every product file restored with its sha256 checked"
+    },
+    "limits": [
+      "the scheduler is not yet safe to leave running: a delivery read that times out inside Create's or Verify's replay still halts it for the session (AUTO-HIST-H1-LEFT); left to the sync-pause step, which restructures those reads",
+      "the live owner's wiring and the preparation race in historyOwner.ts are pinned by source text only; no test makes a race inside a native owner or in a browser",
+      "nothing has run on a phone or on the operator's devices; the flag is off"
+    ],
+    "preExistingFailuresConfirmed": [
+      "test/account-recovery/commit.test.mjs and login.test.mjs each fail one case expecting service schema 25 and reading 26 (review-recovery-base-failures.log.gz); TEST-RECOVERY-SCHEMA"
+    ],
+    "recordEdits": [
+      "investigation.md filed",
+      "the operator's decisions of 2026-11-27 on the automatic-history plan recorded in docs/decisions.md and the backlog",
+      "TEST-RECOVERY-SCHEMA filed",
+      "docs/progress.md"
+    ],
+    "finalCounts": {
+      "automaticServiceHistory": 24,
+      "unitCasesInTheTwoFiles": 41
+    },
+    "checks": "formatting, lint, typecheck, build, the ten contract checks, the release inventory and plan, the release adapters, the crypto-prep check and the trace check are run by the land script after this file was last written; it commits only if every one passes",
+    "fullUnitSuite": "not run for this phase; by the operator's decision it runs once before merge"
+  }
+}

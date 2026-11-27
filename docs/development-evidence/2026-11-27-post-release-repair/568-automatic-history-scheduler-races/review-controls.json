@@ -1,0 +1,97 @@
+{
+  "deliveredTests": {
+    "C1": {
+      "file": "src/crdt/accountReceive.ts",
+      "unitExit": 0,
+      "nodeExit": 0,
+      "failed": [],
+      "restored": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    },
+    "C2": {
+      "file": "src/crdt/historySource.ts",
+      "unitExit": 0,
+      "nodeExit": 1,
+      "failed": [
+        "node :: carried sources that changed on the service during a replay are named as the account moving; a changed source is not (phase 568)",
+        "node :: failing tests:"
+      ],
+      "restored": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833"
+    },
+    "C3": {
+      "file": "src/account/historyMaintenance.ts",
+      "unitExit": 0,
+      "nodeExit": 1,
+      "failed": [
+        "node :: a page-requested command that meets the same races ends with the same code, sentence and message as before",
+        "node :: failing tests:"
+      ],
+      "restored": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782"
+    },
+    "C9": {
+      "file": "src/crdt/accountSessionBridge.ts",
+      "unitExit": 1,
+      "nodeExit": 0,
+      "failed": [
+        "unit :: carries the automatic scheduler\u2019s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)"
+      ],
+      "restored": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5"
+    },
+    "C10": {
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "unitExit": 0,
+      "nodeExit": 0,
+      "failed": [],
+      "restored": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f"
+    }
+  },
+  "finalTests": {
+    "C2": {
+      "file": "src/crdt/historySource.ts",
+      "unitExit": 0,
+      "nodeExit": 1,
+      "failed": [
+        "node :: carried sources that changed on the service during a replay are named as the account moving; a changed source is not (phase 568)",
+        "node :: failing tests:"
+      ],
+      "restored": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833"
+    },
+    "C3": {
+      "file": "src/account/historyMaintenance.ts",
+      "unitExit": 0,
+      "nodeExit": 1,
+      "failed": [
+        "node :: a page-requested command that meets the same races ends with the same code, sentence and message as before",
+        "node :: failing tests:"
+      ],
+      "restored": "b284e4799ba1be8edfabe81ebab3cab9c9fb9486a1f40bf1ed5c10599eab8782"
+    },
+    "C9": {
+      "file": "src/crdt/accountSessionBridge.ts",
+      "unitExit": 1,
+      "nodeExit": 0,
+      "failed": [
+        "unit :: carries the automatic scheduler\u2019s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)"
+      ],
+      "restored": "1bbd74a7fae9d260ab382416561c124b7738936888c37edc346bb47b268e8ac5"
+    },
+    "C1": {
+      "file": "src/crdt/accountReceive.ts",
+      "unitExit": 1,
+      "nodeExit": 0,
+      "failed": [
+        "unit :: the live owner names only its own account-moved refusals a race, and preparation names only a moved latest snapshot one (source text; phase "
+      ],
+      "restored": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+    },
+    "C10": {
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "unitExit": 1,
+      "nodeExit": 0,
+      "failed": [
+        "unit :: a race during Create leaves creation due: the same catalog is tried again on a later event (phase 568, at review)"
+      ],
+      "restored": "8f46a78b57a6680f1fa279e02afa1b3cea13476bc45f38dff3e18bf20a0c757f"
+    }
+  },
+  "note": "C2, C3 and C9 were not run again on the final tests; their failing cases are unchanged by the review additions."
+}

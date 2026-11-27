@@ -210,6 +210,44 @@ test('handoff substitution and owner cancellation refuse before returning plaint
   await assert.rejects(c.readHistorySource(x.input), /Locked/);
 });
 
+test('carried sources that changed on the service during a replay are named as the account moving; a changed source is not (phase 568)', async (t) => {
+  const x = await fixture(t),
+    exchange = x.input.exchange,
+    later = {
+      epoch: x.ref.epoch + 2,
+      head: 'ab'.repeat(32),
+      kind: 'replacement',
+      hash: 'cd'.repeat(32),
+    };
+  // Another device's handoff added a carried source after this replay read the catalog.
+  x.input.exchange = async (request) => {
+    const page = await exchange(request);
+    page.sources = [x.ref, later];
+    page.signature = signed(x.f.x.f.f.keys.authority, await historyCheckpointPageMessage(page));
+    return page;
+  };
+  await assert.rejects(
+    c.readHistorySource(x.input),
+    (e) =>
+      e instanceof c.HistoryAccountMoved &&
+      e.code === 'history-failed' &&
+      e.message === 'History source inventory changed during replay',
+  );
+  // The service's source no longer matches its reference: an integrity failure, never a race.
+  x.input.exchange = async (request) => {
+    const page = await exchange(request);
+    page.source = {
+      ...page.source,
+      checkpoint: { ...page.source.checkpoint, ct: 'ef'.repeat(40) },
+    };
+    page.signature = signed(x.f.x.f.f.keys.authority, await historyCheckpointPageMessage(page));
+    return page;
+  };
+  await assert.rejects(
+    c.readHistorySource(x.input),
+    (e) => e instanceof Error && !(e instanceof c.HistoryAccountMoved),
+  );
+});
 test('a single-device account replays only the suffix after its admitted epoch-one checkpoint', async (t) => {
   const f = await sourceFixture({ client: c });
   t.after(() => f.cleanup());

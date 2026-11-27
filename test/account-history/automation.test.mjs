@@ -1,0 +1,317 @@
+// Phase 568: the automatic scheduler itself drives each device's real history owner against the real
+// in-process service, with a real credential per device (the fixtures of race.test.mjs). Three ways
+// automation stopped or repeated itself at e74b9ce2f: a race with another device halted it for the
+// session, its own waiting proposal was sent again on every account notification, and a Create
+// refused past the replay bound was started again every hour. A lost publish must still recover.
+//
+// The scheduler's clock is real time plus a skew this file moves past the quiet window, the backoff
+// and the hour; its timers are real. An account notification is the scheduler's `hint()`, which is
+// what the notification stream calls. Runs by hand: node --test test/account-history/automation.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { devices } from './devices-fixture.mjs';
+import { client as c } from './client.mjs';
+
+const QUIET = c.SERVICE_HISTORY_QUIET_MS,
+  RETRY = c.SERVICE_HISTORY_RETRY_MS,
+  HOUR = c.SERVICE_HISTORY_INTERVAL_MS,
+  MIN = c.SERVICE_HISTORY_MIN_RECORDS;
+const zero = '00'.repeat(32);
+const publishes = (d) => d.sent.filter((s) => s.startsWith('publish')).length;
+const settled = (s) => ({ phase: s.phase, reason: s.reason });
+
+function clock(t) {
+  const real = Date.now.bind(Date);
+  let skew = 0;
+  t.mock.method(Date, 'now', () => real() + skew);
+  return (ms) => {
+    skew += ms;
+  };
+}
+
+/** The scheduler for one device, as accountReceive wires it, with the test's own command log. */
+function automate(t, device, records = MIN) {
+  const commands = [],
+    controller = new AbortController();
+  let growth = records;
+  t.after(() => controller.abort());
+  const auto = c.createAutomaticServiceHistory({
+    signal: controller.signal,
+    observe: () => ({ ready: true, hint: { revision: 0, records: growth } }),
+    run: (command) => {
+      commands.push(command);
+      return device.run(command);
+    },
+    // In the product: HistoryTransportUnavailable or HistoryReceivePending. The HTTP transport
+    // throws HistoryTransportUnavailable for every service refusal; the in-process fixture throws
+    // its own Refused (with `refusal`) for them instead.
+    retryable: (e) => e instanceof c.HistoryTransportUnavailable || typeof e?.refusal === 'string',
+    raced: (e) => e instanceof c.HistoryAccountMoved,
+  });
+  /** Start one turn and wait for it to end, at most 30 s. */
+  const turn = (start) =>
+    new Promise((resolve, reject) => {
+      let began = false;
+      const timer = setTimeout(() => {
+        stop();
+        reject(Error('No finished scheduler turn: ' + JSON.stringify(settled(auto.status))));
+      }, 30000);
+      const stop = auto.onStatus(() => {
+        if (auto.status.phase === 'running') began = true;
+        else if (began) {
+          clearTimeout(timer);
+          stop();
+          resolve(auto.status);
+        }
+      });
+      start();
+    });
+  return {
+    auto,
+    commands,
+    since: (n) => commands.slice(n),
+    grow: (n) => {
+      growth += n;
+    },
+    turn,
+    notified: () => turn(() => auto.hint()),
+    dispose: () => controller.abort(),
+  };
+}
+
+/** A's own proposal is published by the scheduler and waits for B. */
+async function waiting(t, f) {
+  const [A] = f.devices;
+  const advance = clock(t);
+  const a = automate(t, A);
+  advance(QUIET);
+  await a.turn(() => a.auto.refresh());
+  assert.deepEqual(a.commands, ['inspect', 'create']);
+  assert.deepEqual(settled(a.auto.status), { phase: 'idle', reason: 'peer' });
+  assert.equal(publishes(A), 1);
+  return { a, advance };
+}
+
+test('B verifies between two of A’s reads: A does not halt, and finishes its snapshot on a later event', async (t) => {
+  const f = await devices(t, 2);
+  await f.upload(2);
+  const [A, B] = f.devices;
+  const { a, advance } = await waiting(t, f);
+  // B verifies A's proposal in the moment between A's read of the latest snapshot and of the
+  // pending one, on the account notification that starts A's next turn.
+  let raced = false;
+  A.beforeSend(async (r) => {
+    if (r.action !== 'read' || r.payload !== 'pending' || raced) return;
+    raced = true;
+    assert.equal((await B.run('verify')).sequence, 1);
+  });
+  await a.notified();
+  assert(raced);
+  assert.deepEqual(a.since(2), ['inspect']);
+  assert.deepEqual(settled(a.auto.status), { phase: 'idle', reason: 'raced' });
+  A.beforeSend(null);
+  assert(A.saved().attempt, 'nothing was cleared by the race');
+  // B's admission notification, after the first backoff step: A resumes and finishes.
+  advance(RETRY);
+  await a.notified();
+  assert.deepEqual(a.since(3), ['inspect', 'resume']);
+  assert.deepEqual(settled(a.auto.status), { phase: 'idle', reason: undefined });
+  assert.deepEqual(
+    { sequence: a.auto.status.history.sequence, pending: a.auto.status.history.pending },
+    { sequence: 1, pending: 'none' },
+  );
+  assert.equal(A.saved().attempt, null);
+});
+
+test('C’s snapshot is admitted between two of A’s prune reads: A does not halt, and prunes the new pair later', async (t) => {
+  const f = await devices(t, 3);
+  const [A, B, C] = f.devices;
+  for (const sequence of [1, 2]) {
+    await f.upload(1);
+    assert.equal((await A.run('create')).pending, 'waiting');
+    assert.equal((await B.run('verify')).sequence, sequence);
+    assert.equal((await A.run('resume')).pending, 'none');
+  }
+  await f.upload(1);
+  const advance = clock(t);
+  const a = automate(t, A, 0);
+  let raced = false;
+  A.beforeSend(async (r) => {
+    if (r.action !== 'read' || r.payload !== 'previous' || raced) return;
+    raced = true;
+    assert.equal((await C.run('create')).pending, 'waiting');
+    assert.equal((await B.run('verify')).sequence, 3);
+  });
+  advance(QUIET);
+  await a.turn(() => a.auto.refresh());
+  assert(raced);
+  assert.deepEqual(a.commands, ['inspect', 'prune']);
+  assert.deepEqual(settled(a.auto.status), { phase: 'idle', reason: 'raced' });
+  A.beforeSend(null);
+  advance(RETRY);
+  await a.notified();
+  assert.deepEqual(a.since(2), ['inspect', 'prune']);
+  assert.equal(a.auto.status.history.pruned, true);
+  assert.equal(a.auto.status.history.sequence, 3);
+  assert.deepEqual(settled(a.auto.status), { phase: 'idle', reason: undefined });
+});
+
+test('a page-requested command that meets the same races ends with the same code, sentence and message as before', async (t) => {
+  const f = await devices(t, 2);
+  await f.upload(2);
+  const [A, B] = f.devices;
+  const shown = async (promise) => {
+    const cause = await promise.then(
+      () => assert.fail('refused'),
+      (e) => e,
+    );
+    const page = c.historyCommandFailure(cause);
+    return {
+      cause,
+      code: page.code,
+      message: page.message,
+      sentence: c.historyFailureMessage(page),
+    };
+  };
+  // Pruning before two snapshots exist is refused as always, and is not a race.
+  const early = await shown(A.run('prune'));
+  assert(
+    early.cause instanceof c.HistoryRefusal && !(early.cause instanceof c.HistoryAccountMoved),
+  );
+  assert.equal(early.code, 'history-prune-unchanged');
+  assert.equal(early.message, 'Pruning requires two unchanged admitted snapshots');
+  assert.equal((await A.run('create')).pending, 'waiting');
+  A.beforeSend(async (r) => {
+    if (r.action !== 'read' || r.payload !== 'pending') return;
+    A.beforeSend(null);
+    assert.equal((await B.run('verify')).sequence, 1);
+  });
+  const moved = await shown(A.run('inspect'));
+  assert(moved.cause instanceof c.HistoryAccountMoved && moved.cause instanceof c.HistoryRefusal);
+  assert.deepEqual(
+    { code: moved.code, message: moved.message, sentence: moved.sentence },
+    {
+      code: 'history-advanced',
+      message: 'History advanced while reading; retry against its new baseline',
+      sentence: c.HISTORY_FAILURE_MESSAGES['history-advanced'],
+    },
+  );
+  assert.equal((await A.run('resume')).pending, 'none');
+});
+
+test('three account notifications while A’s proposal waits for B: A sends nothing again', async (t) => {
+  const f = await devices(t, 2);
+  await f.upload(2);
+  const [A, B] = f.devices;
+  const { a, advance } = await waiting(t, f);
+  for (let i = 0; i < 3; i++) {
+    await a.notified();
+    assert.deepEqual(settled(a.auto.status), { phase: 'idle', reason: 'peer' });
+  }
+  assert.deepEqual(a.since(2), ['inspect', 'inspect', 'inspect']);
+  assert.equal(publishes(A), 1);
+  // Reopened while it waits: the first check cannot tell this account from a single-device one,
+  // where resuming admits, so it resumes once; the owner's answer then says it waits. (No new
+  // local records here: a reopened scheduler counts the whole local suffix as growth.)
+  a.dispose();
+  const again = automate(t, A, 0);
+  advance(QUIET);
+  await again.turn(() => again.auto.refresh());
+  assert.deepEqual(again.commands, ['inspect', 'resume']);
+  for (let i = 0; i < 3; i++) await again.notified();
+  assert.deepEqual(again.since(2), ['inspect', 'inspect', 'inspect']);
+  assert.equal(publishes(A), 2);
+  // B verifies; on its notification A finishes.
+  assert.equal((await B.run('verify')).sequence, 1);
+  await again.notified();
+  assert.deepEqual(again.since(5), ['inspect', 'resume']);
+  assert.equal(A.saved().attempt, null);
+  assert.equal(again.auto.status.history.pending, 'none');
+});
+
+test('a lost publish: A still gets its proposal to the service, then waits without sending it again', async (t) => {
+  for (const lost of ['request', 'reply']) {
+    await t.test(`the ${lost} is lost`, async (t) => {
+      const f = await devices(t, 2);
+      await f.upload(2);
+      const [A, B] = f.devices;
+      const advance = clock(t);
+      const a = automate(t, A);
+      const drop = (r) => {
+        if (r.action !== 'publish') return;
+        A.beforeSend(null);
+        A.afterSend(null);
+        throw new c.HistoryTransportUnavailable('History service is unavailable');
+      };
+      if (lost === 'request') A.beforeSend(drop);
+      else A.afterSend(drop);
+      advance(QUIET);
+      await a.turn(() => a.auto.refresh());
+      assert.deepEqual(a.commands, ['inspect', 'create']);
+      assert.deepEqual(settled(a.auto.status), { phase: 'idle', reason: 'connection' });
+      const hash = await c.historyCheckpointHash(A.saved().attempt.checkpoint);
+      assert.equal(f.catalog()?.pending ?? zero, lost === 'request' ? zero : hash);
+      advance(RETRY);
+      await a.notified();
+      assert.deepEqual(a.since(2), ['inspect', 'resume']);
+      assert.equal(f.catalog().pending, hash);
+      for (let i = 0; i < 3; i++) await a.notified();
+      assert.deepEqual(a.since(4), ['inspect', 'inspect', 'inspect']);
+      assert.deepEqual(settled(a.auto.status), { phase: 'idle', reason: 'peer' });
+      assert.equal(publishes(A), 2);
+      assert.equal((await B.run('verify')).sequence, 1);
+      await a.notified();
+      // Finished: its snapshot is the latest. The Create that threw never counted as made, so with
+      // the same local growth another is due at once. That was so at e74b9ce2f too; the phase 568
+      // record reports it, and this phase does not change it.
+      assert.deepEqual(a.since(7), ['inspect', 'resume', 'create']);
+      assert.deepEqual([f.catalog().sequence, f.catalog().latest], [1, hash]);
+      assert.equal(a.auto.status.history.pending, 'waiting');
+    });
+  }
+});
+
+test('a Create refused past the replay bound is not started again until the catalog changes', async (t) => {
+  const f = await devices(t, 2);
+  await f.upload(4097);
+  const [A, B] = f.devices;
+  const advance = clock(t);
+  const a = automate(t, A);
+  const replay = (snapshot) => ({ snapshot, needed: 4097, allowed: 4096 });
+  advance(QUIET);
+  await a.turn(() => a.auto.refresh());
+  assert.deepEqual(a.commands, ['inspect', 'create']);
+  assert.deepEqual(a.auto.status.history.replay, replay('new'));
+  // Every hour more local records arrive: each would start the same refused Create again.
+  for (let i = 0; i < 3; i++) {
+    a.grow(MIN);
+    advance(HOUR);
+    await a.notified();
+  }
+  assert.deepEqual(a.since(2), ['inspect', 'inspect', 'inspect']);
+  assert.deepEqual(a.auto.status.history.replay, replay('new'), 'kept while parked');
+  assert.equal(A.stats().prepares, 0);
+  assert.equal(A.saved()?.attempt ?? null, null);
+  // The catalog changes: B, whose replay starts one position later, publishes a snapshot. A may
+  // act again, and verifying it meets the same bound once.
+  B.replayFrom([{ credentialId: A.id, position: 1, link: '' }]);
+  assert.equal((await B.run('create')).pending, 'waiting');
+  await a.notified();
+  assert.deepEqual(a.since(5), ['inspect', 'verify']);
+  assert.deepEqual(a.auto.status.history.replay, replay('pending'));
+  for (let i = 0; i < 3; i++) {
+    a.grow(MIN);
+    advance(HOUR);
+    await a.notified();
+  }
+  assert.deepEqual(a.since(7), ['inspect', 'inspect', 'inspect']);
+  assert.equal(A.stats().admits, 0);
+  // B discards it: the catalog changed again, so A tries Create once more and parks again.
+  assert.equal((await B.run('discard')).pending, 'none');
+  await a.notified();
+  assert.deepEqual(a.since(10), ['inspect', 'create']);
+  assert.deepEqual(a.auto.status.history.replay, replay('new'));
+  await a.notified();
+  assert.deepEqual(a.since(12), ['inspect']);
+  assert.equal(A.stats().prepares, 0);
+});

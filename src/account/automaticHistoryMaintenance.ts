@@ -11,7 +11,11 @@ export const hasAutomaticServiceHistory = () =>
   import.meta.env?.['VITE_ACCOUNT_HISTORY_AUTO'] === '1';
 export interface AutomaticHistoryStatus {
   readonly phase: 'idle' | 'waiting' | 'running' | 'halted' | 'closed';
-  readonly reason: 'peer' | 'stale' | 'connection' | 'owner-error' | undefined;
+  /** `raced`: one of this device's own refusals said the account changed while it worked, so it
+   * looks again on a later event, under the same backoff as `connection` (phase 568). */
+  readonly reason: 'peer' | 'stale' | 'connection' | 'raced' | 'owner-error' | undefined;
+  /** The last owner answer. While a command is parked (phase 568), the snapshot too large to
+   * install or the replay bound that parked it stays here until the catalog changes. */
   readonly history?: Readonly<HistoryMaintenanceStatus>;
 }
 export interface AutomaticHistoryRuntime {
@@ -19,11 +23,30 @@ export interface AutomaticHistoryRuntime {
   onStatus(listener: () => void): () => void;
 }
 type AutomaticCommand = Exclude<HistoryMaintenanceCommand, 'discard'>;
+type Pending = HistoryMaintenanceStatus['pending'];
+const SAVED = ['sendable', 'waiting', 'blocked', 'superseded', 'stale', 'cancelling'];
+const count = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+/** A too-large or replay-bound outcome, copied as its role and two counts, or invalid. */
+function bound<T extends { snapshot: string; needed: number; allowed: number }>(
+  value: T | undefined,
+  roles: readonly string[],
+): Readonly<T> | undefined | null {
+  if (value === undefined) return undefined;
+  if (!value || !roles.includes(value.snapshot) || !count(value.needed) || !count(value.allowed))
+    return null;
+  return Object.freeze({
+    snapshot: value.snapshot,
+    needed: value.needed,
+    allowed: value.allowed,
+  }) as T;
+}
 export function createAutomaticServiceHistory(options: {
   signal: AbortSignal;
   observe(): { ready: boolean; hint: LocalRetentionHint | undefined };
   run(command: AutomaticCommand): Promise<HistoryMaintenanceStatus>;
   retryable(cause: unknown): boolean;
+  /** One of this device's own refusals meaning the account changed while it worked (phase 568). */
+  raced(cause: unknown): boolean;
 }) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false,
@@ -41,6 +64,21 @@ export function createAutomaticServiceHistory(options: {
   let failures = 0,
     waitForEvent = false;
   let history: Readonly<HistoryMaintenanceStatus> | undefined;
+  /** A command whose own answer was a snapshot too large to install or past the replay bound, and
+   * the catalog state it met. It is not run again until an answer shows another sequence or
+   * pending state, since until then the same outcome would recur (phase 568). */
+  let parked:
+    | {
+        command: AutomaticCommand;
+        sequence: number;
+        pending: Pending;
+        outcome: Pick<HistoryMaintenanceStatus, 'tooLarge' | 'replay'>;
+      }
+    | undefined;
+  /** The sequence at which the owner answered `waiting`: this device's own proposal is pending and
+   * waits for another device. Later checks say `resume` for that same proposal, because on a
+   * single-device account resuming admits it; here that would only send it again (phase 568). */
+  let waitingAt: number | undefined;
   let reason: AutomaticHistoryStatus['reason'];
   let status: AutomaticHistoryStatus = Object.freeze({ phase: 'idle', reason: undefined });
   const listeners = new Set<() => void>();
@@ -92,13 +130,19 @@ export function createAutomaticServiceHistory(options: {
       hint,
     };
   };
+  /** Whether this command met its outcome at exactly the catalog state of this answer. */
+  const parks = (command: AutomaticCommand, answer: Readonly<HistoryMaintenanceStatus>) =>
+    parked?.command === command &&
+    parked.sequence === answer.sequence &&
+    parked.pending === answer.pending;
   const canCreate = () => {
     observe();
     // History inspection refreshes custody and invalidates the live ledger hint. Previously
     // observed growth still schedules a fresh owner command; it never grants proof or authority.
     return (
       growthRecords - createdGrowth >= SERVICE_HISTORY_MIN_RECORDS &&
-      Date.now() >= lastCreate + SERVICE_HISTORY_INTERVAL_MS
+      Date.now() >= lastCreate + SERVICE_HISTORY_INTERVAL_MS &&
+      !(history && parks('create', history))
     );
   };
   const eligible = () => !closed && !halted && !waitForEvent && observe().ready;
@@ -126,22 +170,63 @@ export function createAutomaticServiceHistory(options: {
     publish();
   };
   const capture = (value: HistoryMaintenanceStatus) => {
-    const { sequence, pending, canDiscard, pruned } = value;
+    const { sequence, pending, canDiscard, pruned, saved } = value;
+    const tooLarge = bound(value.tooLarge, ['new', 'saved', 'pending', 'latest']),
+      replay = bound(value.replay, ['new', 'pending']);
     if (
       !Number.isSafeInteger(sequence) ||
       sequence < 0 ||
       !['none', 'resume', 'verify', 'waiting', 'stale'].includes(pending) ||
       typeof canDiscard !== 'boolean' ||
-      (pruned !== undefined && pruned !== true)
+      (pruned !== undefined && pruned !== true) ||
+      (saved !== undefined && !SAVED.includes(saved)) ||
+      tooLarge === null ||
+      replay === null
     )
       throw Error('Invalid history scheduling result');
-    // No object, writing, identifier, error message or authority capability is retained.
-    return Object.freeze({
-      sequence,
-      pending,
-      canDiscard,
-      ...(pruned ? { pruned: true as const } : {}),
-    });
+    // No object, writing, identifier, error message or authority capability is retained. A
+    // refused snapshot is kept as the closed-list role the session bridge checks and two counts.
+    return {
+      answer: Object.freeze({
+        sequence,
+        pending,
+        canDiscard,
+        ...(pruned ? { pruned: true as const } : {}),
+        ...(tooLarge ? { tooLarge } : {}),
+        ...(replay ? { replay } : {}),
+      }),
+      /** This device's own saved proposal is the one the service holds as pending. */
+      own: saved === 'waiting',
+    };
+  };
+  /** Keeps a parked command's outcome until the catalog changes, and what `waiting` meant. */
+  const note = (
+    command: AutomaticCommand,
+    answer: Readonly<HistoryMaintenanceStatus>,
+    own: boolean,
+  ) => {
+    if (parked && (parked.sequence !== answer.sequence || parked.pending !== answer.pending))
+      parked = undefined;
+    // Inspection never parks: it is how a changed catalog is seen. An unconfirmed prune halts.
+    if (command !== 'inspect' && (answer.tooLarge || answer.replay))
+      parked = {
+        command,
+        sequence: answer.sequence,
+        pending: answer.pending,
+        outcome: {
+          ...(answer.tooLarge ? { tooLarge: answer.tooLarge } : {}),
+          ...(answer.replay ? { replay: answer.replay } : {}),
+        },
+      };
+    waitingAt =
+      answer.pending === 'waiting' ||
+      (answer.pending === 'resume' && own && waitingAt === answer.sequence)
+        ? answer.sequence
+        : undefined;
+    history =
+      parked && !answer.tooLarge && !answer.replay
+        ? Object.freeze({ ...answer, ...parked.outcome })
+        : answer;
   };
   const attempt = async () => {
     if (running || !eligible()) return;
@@ -165,23 +250,29 @@ export function createAutomaticServiceHistory(options: {
         }
         observe();
         const growthAtStart = growthRecords;
-        const answer = capture(await options.run(command));
+        const { answer, own } = capture(await options.run(command));
         if (closed) return;
         if (command === 'prune' && (!answer.pruned || answer.pending !== 'none'))
           throw Error('History prune was not confirmed');
-        history = answer;
+        note(command, answer, own);
         if (command === 'create') {
           createdGrowth = growthAtStart;
           lastCreate = Date.now();
         }
         if (command === 'prune' && answer.pruned) prunedSequence = answer.sequence;
         publish();
-        if (answer.pending === 'waiting' || answer.pending === 'stale') {
-          reason = answer.pending === 'waiting' ? 'peer' : 'stale';
+        // The owner already said this device's own pending proposal waits for another device.
+        // Resuming it would only send the whole snapshot again; a proposal the service does not
+        // hold, or one another device has verified, is not `own` and is still resumed.
+        const pending = waitingAt === answer.sequence ? 'waiting' : answer.pending;
+        if (pending === 'waiting' || pending === 'stale') {
+          reason = pending === 'waiting' ? 'peer' : 'stale';
           break;
         }
-        if (answer.pending === 'resume' || answer.pending === 'verify') command = answer.pending;
-        else if (answer.sequence >= 2 && answer.sequence > prunedSequence) command = 'prune';
+        if (pending === 'resume' || pending === 'verify') {
+          if (parks(pending, answer)) break;
+          command = pending;
+        } else if (answer.sequence >= 2 && answer.sequence > prunedSequence) command = 'prune';
         else if (canCreate()) command = 'create';
         else break;
       }
@@ -189,8 +280,10 @@ export function createAutomaticServiceHistory(options: {
     } catch (cause) {
       if (!closed) {
         needsInspect = true;
-        if (options.retryable(cause)) {
-          reason = 'connection';
+        const retryable = options.retryable(cause);
+        if (retryable || options.raced(cause)) {
+          // A race is not a fault: the next event's inspection starts from the moved catalog.
+          reason = retryable ? 'connection' : 'raced';
           failures = Math.min(failures + 1, 5);
           notBefore = Date.now() + SERVICE_HISTORY_RETRY_MS * 2 ** (failures - 1);
           // Events, not a periodic retry scan, re-arm failed work. Hints never reset this clock.
