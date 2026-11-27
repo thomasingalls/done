@@ -8811,3 +8811,20 @@ The operator watched the "History on this device" panel for a day on two real de
 **Unchanged:** every refusal and capacity sentence (also while a reduction is in progress); when and whether reduction runs; no stored format, wire format, service message or limit. The status that crosses from the Worker gains one optional field, `reduction`, admitted only when well formed.
 
 Tests: a new pure-function file of 23 cases, including replays of lab runs r06 and r07 from phase 564 with a stated convergence tolerance; a real-owner case through the real scheduler across a saved slice and a cut; 15 rendered panel states. 31 recorded mutations each fail at least one new case. The packaged application on the 2,000-position seed, offline, left alone and with a card added mid-check, gives the transcript the operator can read. The full unit suite was not run for this phase. [Evidence and the full list of new product strings](development-evidence/2026-11-27-post-release-repair/565-reduction-progress-display/README.md).
+
+
+### 2026-11-27 — Check history shows the latest verified snapshot's install size against the limit (phase 566)
+
+A workspace whose document state passes about 1.33 MiB can no longer get a service history snapshot (HIST-INSTALL-LIMIT), and until now the History maintenance view showed a size only in a refusal, after the limit was passed. Every Check history already computed the latest verified snapshot's install bytes and discarded them while they were within the limit. The coordinating session asked the operator "Add a line to Check history showing snapshot size against its limit?"; the operator answered "go ahead".
+
+**Decision.** When Check history (or a Discard that describes the state again) finds a latest verified snapshot that devices running this version can install, the status paragraph ends with "The latest verified snapshot needs {size} to install on a device; this version installs snapshots of up to 4.0 MiB." The size is in MiB to one decimal, or "less than 0.1 MiB", "just under 4.0 MiB" or "exactly 4.0 MiB" where one decimal would mislead. Past three quarters of the limit it adds "Past that size, no new snapshot could be made, so older service history could not be removed. Your writing would not be affected." The three-quarter sentence, the three wordings and the placement are the agent's choices, not the operator's or the coordinating session's. Shown the sentences with those additions named, the operator answered "this is all fine, text-wise".
+
+**Honesty rules, each tested against a deliberately wrong variant:**
+- The figure is the latest verified snapshot's install bytes (`historyInstallBytes`) and the limit is `HISTORY_INSTALL_LIMIT`; the sentence names the snapshot and claims nothing about the workspace now.
+- Nothing is added without a verified snapshot, and nothing beside any too-large refusal, which stays word for word.
+- No request, download or replay is added: Check history reads exactly what it read before.
+- The status crossing from the Worker gains one optional field, `latestSize`. The session bridge admits it only as two non-negative safe integers with the size at most the limit, and otherwise drops it so the page shows no size, phase 543's rule for presentation details.
+
+**Unchanged:** every existing sentence and action; automatic maintenance; Create, Verify, Resume and Prune results; no stored format, wire format, service message, limit or scheduling change.
+
+Tests: three new view cases, one session-bridge case with 15 malformed values, and one case through the real maintenance path against the real service and real checkpoints (the reported figure equals `historyInstallBytes` of the stored snapshot; the largest installable snapshot is reported, one character more gives the refusal only). 24 recorded variants each fail at least one new case. The full unit suite was not run for this phase. [Evidence and the new product strings](development-evidence/2026-11-27-post-release-repair/566-snapshot-size-line/README.md).

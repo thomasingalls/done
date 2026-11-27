@@ -362,6 +362,118 @@ test('pruning is refused while the latest snapshot is too large to install', asy
   });
   assert(!f.sent.slice(n).some((r) => r.action === 'prune'));
 });
+test('checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)', async (t) => {
+  const f = await client(t);
+  const reads = (from) => f.sent.slice(from).map((r) => r.action + ':' + r.payload);
+  // No verified snapshot: no size.
+  assert.deepEqual(await f.run('inspect'), {
+    positions: { since: 0, allowed: 4096 },
+    sequence: 0,
+    pending: 'none',
+    canDiscard: false,
+  });
+  await f.run('create');
+  const first = JSON.parse(f.f.rows('history_checkpoint_records')[0].checkpoint);
+  const work = f.stats();
+  let n = f.sent.length;
+  assert.deepEqual(await f.run('inspect'), {
+    positions: { since: 0, allowed: 4096 },
+    latestSize: { needed: c.historyInstallBytes(first), allowed: c.HISTORY_INSTALL_LIMIT },
+    sequence: 1,
+    pending: 'none',
+    canDiscard: false,
+  });
+  // The two reads checking history always made; nothing prepared, admitted or replayed for it.
+  assert.deepEqual(reads(n), ['read:latest', 'read:pending']);
+  assert.deepEqual(f.stats(), work);
+  // The largest snapshot devices can install, as the latest: its exact size, within the limit.
+  const largest = await largestInstallable(f);
+  const top = await f.sized(largest, first);
+  await f.legacy([{ ...top, admitted: true }], {
+    sequence: 2,
+    latest: top.hash,
+    previous: await c.historyCheckpointHash(first),
+  });
+  n = f.sent.length;
+  const within = await f.run('inspect');
+  assert.deepEqual(reads(n), ['read:latest', 'read:pending']);
+  assert.deepEqual(within.latestSize, {
+    needed: c.historyInstallBytes(top.cp),
+    allowed: c.HISTORY_INSTALL_LIMIT,
+  });
+  assert(within.latestSize.needed <= c.HISTORY_INSTALL_LIMIT);
+  assert(within.latestSize.needed > c.HISTORY_INSTALL_LIMIT - 3);
+  assert.equal(within.tooLarge, undefined);
+  // One character more is just over: the refusal as before, and no size.
+  const over = await f.sized(largest + 1, top.cp);
+  await f.legacy([{ ...over, admitted: true }], {
+    sequence: 3,
+    latest: over.hash,
+    previous: top.hash,
+  });
+  assert(c.historyInstallBytes(over.cp) > c.HISTORY_INSTALL_LIMIT);
+  assert.deepEqual(await f.run('inspect'), {
+    tooLarge: {
+      snapshot: 'latest',
+      needed: c.historyInstallBytes(over.cp),
+      allowed: c.HISTORY_INSTALL_LIMIT,
+    },
+    positions: { since: 0, allowed: 4096 },
+    sequence: 3,
+    pending: 'none',
+    canDiscard: false,
+  });
+});
+test('the size reported is the latest verified snapshot’s, not that of a larger snapshot waiting for verification (phase 566)', async (t) => {
+  const f = await client(t);
+  await f.run('create');
+  const first = JSON.parse(f.f.rows('history_checkpoint_records')[0].checkpoint);
+  // A snapshot 300,000 characters larger, still installable, waits for verification.
+  const waiting = await f.sized(300_000, first);
+  await f.legacy([waiting], {
+    sequence: 1,
+    latest: await c.historyCheckpointHash(first),
+    pending: waiting.hash,
+  });
+  assert(c.historyInstallBytes(waiting.cp) > c.historyInstallBytes(first) + 800_000);
+  assert(c.historyInstallBytes(waiting.cp) < c.HISTORY_INSTALL_LIMIT);
+  const status = await f.run('inspect');
+  assert.equal(status.sequence, 1);
+  assert.equal(status.pending, 'verify');
+  assert.equal(status.tooLarge, undefined);
+  assert.deepEqual(status.latestSize, {
+    needed: c.historyInstallBytes(first),
+    allowed: c.HISTORY_INSTALL_LIMIT,
+  });
+});
+test('a latest snapshot that needs exactly the limit is installable: its size is reported and nothing is refused (phase 566)', async (t) => {
+  const f = await client(t);
+  // Install bytes move by three for each character, so the distance from a probe to the limit
+  // says whether, and with how many more characters, a snapshot lands exactly on it. With a
+  // one-digit sequence number this fixture falls a byte short; the tenth snapshot does not.
+  let parent = null;
+  for (let n = 1; n < 10; n++) parent = await f.sized(1, parent?.cp ?? null);
+  const probe = await f.sized(1_000_000, parent.cp);
+  const short = c.HISTORY_INSTALL_LIMIT - c.historyInstallBytes(probe.cp);
+  assert.equal(short % 3, 0);
+  const exact = await f.sized(1_000_000 + short / 3, parent.cp);
+  assert.equal(exact.cp.manifest.sequence, 10);
+  assert.equal(c.historyInstallBytes(exact.cp), c.HISTORY_INSTALL_LIMIT);
+  await f.legacy(
+    [
+      { ...parent, admitted: true },
+      { ...exact, admitted: true },
+    ],
+    { sequence: 10, latest: exact.hash, previous: parent.hash },
+  );
+  assert.deepEqual(await f.run('inspect'), {
+    positions: { since: 0, allowed: 4096 },
+    latestSize: { needed: c.HISTORY_INSTALL_LIMIT, allowed: c.HISTORY_INSTALL_LIMIT },
+    sequence: 10,
+    pending: 'none',
+    canDiscard: false,
+  });
+});
 test('a saved snapshot left behind by a membership change is named stale, offered for discard and cancelled (phase 547)', async (t) => {
   const f = await client(t);
   const original = f.io.exchange;

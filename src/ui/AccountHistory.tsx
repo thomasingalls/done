@@ -5,6 +5,7 @@ import type {
   HistoryMaintenanceStatus,
   HistoryPositions,
   HistoryReplayRefused,
+  HistorySnapshotSize,
   HistorySnapshotTooLarge,
 } from '../account/historyMaintenance';
 import { historyFailureMessage } from './historyFailureMessages';
@@ -43,6 +44,25 @@ export function historyPositionsMessage(p: HistoryPositions, verified: boolean) 
   if (p.since * 4 > p.allowed * 3)
     return `${accepted}. A snapshot can cover at most ${count(p.allowed)}, so make one soon: past that, no snapshot can be made and older service history can never be removed.`;
   return `${accepted}.`;
+}
+
+/** The latest verified snapshot's install size against what this version installs, while it is
+ * within that limit (phase 566). One too large keeps its refusal sentence instead. */
+export function historySnapshotSizeMessage(s: HistorySnapshotSize) {
+  // Sizes that round alike still read as within the limit; a tiny one never reads as nothing.
+  const needed =
+    s.needed === s.allowed
+      ? `exactly ${mib(s.allowed)}`
+      : mib(s.needed) === mib(s.allowed)
+        ? `just under ${mib(s.allowed)}`
+        : mib(s.needed) === mib(0)
+          ? 'less than 0.1 MiB'
+          : mib(s.needed);
+  const size = `The latest verified snapshot needs ${needed} to install on a device; this version installs snapshots of up to ${mib(s.allowed)}.`;
+  // Past three quarters of the limit, as for positions; only what would happen, nothing to do.
+  return s.needed * 4 > s.allowed * 3
+    ? `${size} Past that size, no new snapshot could be made, so older service history could not be removed. Your writing would not be affected.`
+    : size;
 }
 
 /** A snapshot this device would have to replay past the bound to make or verify (phase 547). */
@@ -101,6 +121,9 @@ export function historyStatusMessage(status: HistoryMaintenanceStatus) {
   if (status.canDiscard && saved !== 'cancelling') parts.push(HISTORY_DISCARD_EFFECT);
   if (status.positions && !status.replay)
     parts.push(historyPositionsMessage(status.positions, status.sequence > 0));
+  // Never beside a refusal of a snapshot too large to install (phase 566).
+  if (status.latestSize && !status.tooLarge)
+    parts.push(historySnapshotSizeMessage(status.latestSize));
   return parts.join(' ');
 }
 

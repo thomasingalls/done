@@ -617,7 +617,7 @@
     },
     {
       "path": "src/account/historyMaintenance.ts",
-      "sha256": "03dc6c4502de2f36884807dfe04a00e57aaf4567cb221014d45891e8c15b3a5a"
+      "sha256": "a668941a7c3e25973237f839f01a04a81f9eae91cd5d32428fb9a1f2dcd72c17"
     },
     {
       "path": "src/account/historyReadRetry.ts",
@@ -861,7 +861,7 @@
     },
     {
       "path": "src/crdt/accountSessionBridge.ts",
-      "sha256": "e36657674c1eb710eb18d00daf61d572310f93f5d4f6f3bd8f9a1f60c63044b9"
+      "sha256": "5817b23e0903b4056c7d121547872c794d7a2a1d60bef5dcc1f0ed728bb1434a"
     },
     {
       "path": "src/crdt/accountSpool.ts",
@@ -1885,7 +1885,7 @@
     },
     {
       "path": "src/ui/AccountHistory.tsx",
-      "sha256": "4edf30820edf49dba3fc61ef62196c4e2010a1ea06cdd2867a58b245e78119e8"
+      "sha256": "589ea48550cc1dee8a3c95479d29bc289b08f7d45480e7c6f5cc5d1a679fcd3c"
     },
     {
       "path": "src/ui/AccountIdentity.tsx",

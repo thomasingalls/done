@@ -485,6 +485,78 @@ it('carries where a saved snapshot stands, positions since the last one and a re
   ])
     expect(() => captureAccountSessionState(state(bad))).toThrow();
 });
+it('carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)', async () => {
+  const state = (history: unknown) => ({
+    login: 'remembered',
+    sync: null,
+    local: null,
+    automatic: { phase: 'idle', reason: 'peer', history },
+    devices: { remove: false, history: true, detached: false },
+  });
+  const latestSize = { needed: 1_258_291, allowed: 4_194_304 };
+  const history = {
+    sequence: 1,
+    pending: 'none',
+    canDiscard: false,
+    positions: { since: 12, allowed: 4096 },
+    latestSize,
+  };
+  const { latestSize: _size, ...without } = history;
+  const capture = (status: unknown) =>
+    captureAccountSessionState(state(status)).automatic!.history!;
+  const kept = capture(history);
+  expect(kept).toEqual(history);
+  expect(kept.latestSize).not.toBe(latestSize);
+  expect(Object.isFrozen(kept.latestSize)).toBe(true);
+  // Exactly at its limit is a size.
+  const full = { needed: 4_194_304, allowed: 4_194_304 };
+  expect(capture({ ...history, latestSize: full }).latestSize).toEqual(full);
+  const accessor = { allowed: 4_194_304 };
+  Object.defineProperty(accessor, 'needed', { get: () => 1, enumerable: true });
+  const malformed: unknown[] = [
+    { ...latestSize, needed: -1 },
+    { ...latestSize, needed: 1.5 },
+    { ...latestSize, needed: Number.NaN },
+    { ...latestSize, needed: '1258291' },
+    { ...latestSize, allowed: -4_194_304 },
+    { ...latestSize, allowed: Number.MAX_SAFE_INTEGER + 1 },
+    // Past its limit it would be a refusal, which never arrives as a size.
+    { ...latestSize, needed: 4_194_305 },
+    { ...latestSize, extra: 1 },
+    { needed: 1 },
+    accessor,
+    Object.assign(Object.create(null), latestSize),
+    [1_258_291, 4_194_304],
+    '1.2 MiB',
+    null,
+    undefined,
+  ];
+  for (const bad of malformed) {
+    const page = capture({ ...history, latestSize: bad });
+    expect(page).toEqual(without);
+    expect(Object.hasOwn(page, 'latestSize')).toBe(false);
+  }
+  // Through the command the page sends: the size arrives, or the status arrives without it.
+  const f = fixture(),
+    failed = vi.fn(),
+    rpc = vi.fn(async (_method: string, input: unknown) =>
+      executeAccountSessionCommand(f.source, input, () => {}),
+    ),
+    window = createWindowAccountSession({ request: rpc as any }, f.stop.signal, failed);
+  const p = publishAccountSession(f.source, f.stop.signal, async (h) => window.update(h), failed);
+  await p.ready;
+  let reply: unknown = history;
+  f.source.devices.history = async () => reply as never;
+  expect(await window.ports.devices.history!('inspect')).toEqual(history);
+  for (const bad of malformed) {
+    reply = { ...history, latestSize: bad };
+    const page = await window.ports.devices.history!('inspect');
+    expect(page).toEqual(without);
+    expect(Object.hasOwn(page, 'latestSize')).toBe(false);
+  }
+  expect(failed).not.toHaveBeenCalled();
+  f.stop.abort();
+});
 it('carries why the last sign-in attempt failed to the page, and refuses an unknown reason (phase 551)', async () => {
   const state = (extra: object) => ({
     login: 'disconnected',

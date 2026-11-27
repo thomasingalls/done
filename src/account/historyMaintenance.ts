@@ -138,6 +138,14 @@ export interface HistorySnapshotTooLarge {
   /** HISTORY_INSTALL_LIMIT. */
   allowed: number;
 }
+/** What installing the latest verified snapshot takes while devices running this build can install
+ * it (phase 566). Display only: nothing is decided from it. */
+export interface HistorySnapshotSize {
+  /** Bytes a device's installation needs, per `historyInstallBytes`; at most `allowed`. */
+  needed: number;
+  /** HISTORY_INSTALL_LIMIT. */
+  allowed: number;
+}
 /** This device's own saved snapshot that no device has admitted, or its unfinished cancellation
  * (phase 547). `sendable`: nothing on the service stands in its way. `waiting`: it is the snapshot
  * waiting for verification. `blocked`: another device's snapshot is waiting for verification, so
@@ -177,6 +185,9 @@ export interface HistoryMaintenanceStatus {
   replay?: HistoryReplayRefused;
   /** Creating found another device's snapshot after preparing this one: nothing was saved or sent. */
   raced?: true;
+  /** Reported with `positions` when there is a latest verified snapshot that devices running this
+   * build can install (phase 566). A snapshot too large to install is reported as `tooLarge`. */
+  latestSize?: HistorySnapshotSize;
 }
 /** Null when every device running this build can install the checkpoint. */
 export function historySnapshotTooLarge(
@@ -187,6 +198,12 @@ export function historySnapshotTooLarge(
   return needed > HISTORY_INSTALL_LIMIT
     ? { snapshot, needed, allowed: HISTORY_INSTALL_LIMIT }
     : null;
+}
+/** Null when the checkpoint is too large for devices running this build: exactly when
+ * `historySnapshotTooLarge` is not null (phase 566). */
+export function historySnapshotSize(checkpoint: HistoryCheckpoint): HistorySnapshotSize | null {
+  const needed = historyInstallBytes(checkpoint);
+  return needed > HISTORY_INSTALL_LIMIT ? null : { needed, allowed: HISTORY_INSTALL_LIMIT };
 }
 /** One serial owner operation. An unavailable/untrusted reply never erases the retained attempt. */
 export async function runHistoryMaintenance(
@@ -367,9 +384,12 @@ export async function runHistoryMaintenance(
     latest?: HistoryCheckpoint | null,
   ): Promise<HistoryMaintenanceStatus> => {
     const cp = page.checkpoint;
+    // A latest snapshot with a size is within the limit, so its install bytes are not computed
+    // again to refuse it (phase 566).
+    const latestSize = latest ? historySnapshotSize(latest) : null;
     const tooLarge =
       (cp && historySnapshotTooLarge('pending', cp)) ||
-      (latest && historySnapshotTooLarge('latest', latest));
+      (latest && !latestSize && historySnapshotTooLarge('latest', latest));
     const saved = await savedState(page);
     // The saved attempt is the proposal this device is cancelling, kept while another device's
     // snapshot waits: it can never be sent, so it does not make the state "resume" (phase 551).
@@ -389,6 +409,7 @@ export async function runHistoryMaintenance(
             },
           }
         : {}),
+      ...(latestSize ? { latestSize } : {}),
       sequence: page.catalog.sequence,
       pending: !cp
         ? retained?.attempt || retained?.discard

@@ -1,0 +1,415 @@
+{
+  "phase": 566,
+  "date": "2026-11-27",
+  "base": {
+    "commit": "60413e4c89fe6e673a248828ab111ec94f5a8861",
+    "tree": "81cdb141cebd60dc8b74fad4fdf847ab201d885e",
+    "description": "main after PR 66; built in the worktree l2-onboarding-863db1 on branch claude/history-size-and-sending; nothing staged, committed or pushed"
+  },
+  "requested": [
+    "coordinating session to the operator, 2026-11-27, verbatim: \"Add a line to Check history showing snapshot size against its limit?\"",
+    "operator, 2026-11-27, verbatim: \"go ahead\"",
+    "coordinating session, 2026-11-27: phase 566; draft sentence; the figure is the latest verified snapshot's and says so; nothing without a verified snapshot; refusals unchanged and no second size sentence; no new request, download or replay; a malformed size dropped at every boundary; display only; message-level cases at every boundary, a real-path case, a boundary case, each failed by a recorded variant; full unit suite and browser suites not run"
+  ],
+  "productCodeChanged": true,
+  "storedOrWireFormatChanged": false,
+  "serviceMessageChanged": false,
+  "limitsChanged": false,
+  "schedulingChanged": false,
+  "networkRequestsAdded": 0,
+  "statusFieldsAdded": {
+    "HistoryMaintenanceStatus.latestSize (optional; HistorySnapshotSize { needed, allowed }; reported only when needed <= allowed; admitted by snapshotSize in accountSessionBridge.ts, malformed dropped)": [
+      "needed",
+      "allowed"
+    ]
+  },
+  "newProductStrings": [
+    "The latest verified snapshot needs {size} to install on a device; this version installs snapshots of up to {limit}.",
+    "{size}: '{n} MiB' (one decimal) | 'less than 0.1 MiB' (below 52,429 bytes) | 'just under {limit}' (4,141,876 to 4,194,303 bytes) | 'exactly {limit}' (4,194,304 bytes)",
+    "{limit}: '4.0 MiB' (HISTORY_INSTALL_LIMIT, from the status)",
+    "past three quarters of the limit (more than 3,145,728 bytes), appended: 'Past that size, no new snapshot could be made, so older service history could not be removed. Your writing would not be affected.'"
+  ],
+  "rewordedProductStrings": [],
+  "reusedProductStrings": [],
+  "shownOn": [
+    "Check history (inspect)",
+    "a Discard that ends by describing the state again (blocked, superseded or stale saved snapshot; cancellation kept for later)"
+  ],
+  "notShownOn": [
+    "no verified snapshot",
+    "any too-large refusal (latest: not reported; pending: reported, not shown)",
+    "Create, Verify, Resume and Prune results",
+    "automatic maintenance (its scheduler keeps only sequence, pending, canDiscard and pruned)"
+  ],
+  "boundaries": [
+    "src/account/historyMaintenance.ts describe (produces it, Worker)",
+    "historyOwner.ts and accountReceive.ts devices.history and runHistory (pass through, no copy)",
+    "Worker channel structured clone, then accountSessionBridge.ts history() via createWindowAccountSession devices.history (the only copier before AccountHistory)",
+    "captureAccountSessionState automatic() -> history() (same admission; never carried)"
+  ],
+  "changes": {
+    "src/account/historyMaintenance.ts": [
+      "HistorySnapshotSize; historySnapshotSize(checkpoint), null exactly when historySnapshotTooLarge is not; describe reports latestSize for a latest snapshot within the limit and computes the latest refusal only when there is no size"
+    ],
+    "src/crdt/accountSessionBridge.ts": [
+      "snapshotSize: plain object with exactly needed and allowed, non-negative safe integers, needed <= allowed, copied and frozen; otherwise dropped; latestSize optional in history()"
+    ],
+    "src/ui/AccountHistory.tsx": [
+      "historySnapshotSizeMessage; historyStatusMessage appends it last, never beside tooLarge"
+    ]
+  },
+  "decisionsAmended": [],
+  "unchanged": [
+    "every existing sentence, including the four too-large refusals and the three positions tiers",
+    "the actions offered",
+    "Check history's two reads (read:latest, read:pending); nothing prepared, admitted or replayed for it",
+    "automatic maintenance",
+    "the bridge refuses a malformed tooLarge, positions or replay",
+    "no stored format, wire format, service message, limit or scheduling change"
+  ],
+  "tests": {
+    "new": {
+      "test/accountHistory.test.tsx": {
+        "cases": 3,
+        "names": [
+          "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)",
+          "adds the size after the existing sentences, and never without a verified snapshot or beside a refusal (phase 566)",
+          "shows the size in the status after Check history and offers the same actions (phase 566)"
+        ]
+      },
+      "test/accountSessionBridge.test.ts": {
+        "cases": 1,
+        "names": [
+          "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)"
+        ],
+        "malformedValues": 15
+      },
+      "test/account-history/client.test.mjs": {
+        "cases": 1,
+        "names": [
+          "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)"
+        ],
+        "observed": {
+          "firstSnapshotInstallBytes": 2491,
+          "asserted": "latestSize equals historyInstallBytes of the stored checkpoint and HISTORY_INSTALL_LIMIT; reads exactly read:latest, read:pending; prepares and admits unchanged; largest installable reported within 3 bytes of the limit; one character more reported as the existing refusal with no size"
+        }
+      }
+    },
+    "changedAssertions": 0,
+    "denominatorAssertionsMoved": "3134 -> 3137 in test/release-validation/general-tests.test.mjs (title and count) and generated-tests.test.mjs",
+    "mutations": {
+      "recorded": 24,
+      "allRestoredWithHashCheck": true,
+      "everyVariantFailedANewCase": true,
+      "everyNewCaseFailedBySome": true,
+      "producerVariantsRan": "only the phase 566 case of client.test.mjs (--test-name-pattern=phase 566)",
+      "asBuilt": {
+        "test/accountHistory.test.tsx": {
+          "passed": 10,
+          "failed": 0
+        },
+        "test/accountSessionBridge.test.ts": {
+          "passed": 16,
+          "failed": 0
+        },
+        "test/account-history/client.test.mjs": {
+          "passed": 15,
+          "failed": 0
+        },
+        "test/account-history/client.test.mjs (phase 566 only)": {
+          "passed": 1,
+          "failed": 0
+        }
+      },
+      "byId": {
+        "U1": {
+          "variant": "no \"just under\": a figure that rounds to the limit's reads as the limit",
+          "file": "src/ui/AccountHistory.tsx",
+          "failedNewCases": [
+            "size sentence"
+          ]
+        },
+        "U2": {
+          "variant": "no \"exactly\": at the limit reads \"just under\"",
+          "file": "src/ui/AccountHistory.tsx",
+          "failedNewCases": [
+            "size sentence"
+          ]
+        },
+        "U3": {
+          "variant": "close-to-the-limit sentence from three quarters inclusive",
+          "file": "src/ui/AccountHistory.tsx",
+          "failedNewCases": [
+            "size sentence"
+          ]
+        },
+        "U4": {
+          "variant": "close-to-the-limit sentence one byte late",
+          "file": "src/ui/AccountHistory.tsx",
+          "failedNewCases": [
+            "size sentence",
+            "rendered"
+          ]
+        },
+        "U5": {
+          "variant": "no close-to-the-limit sentence",
+          "file": "src/ui/AccountHistory.tsx",
+          "failedNewCases": [
+            "size sentence",
+            "rendered"
+          ]
+        },
+        "U6": {
+          "variant": "a small snapshot reads \"0.0 MiB\"",
+          "file": "src/ui/AccountHistory.tsx",
+          "failedNewCases": [
+            "size sentence"
+          ]
+        },
+        "U7": {
+          "variant": "the sentence names the workspace instead of the latest verified snapshot",
+          "file": "src/ui/AccountHistory.tsx",
+          "failedNewCases": [
+            "size sentence",
+            "composition",
+            "rendered"
+          ]
+        },
+        "U8": {
+          "variant": "the size shown beside a too-large refusal",
+          "file": "src/ui/AccountHistory.tsx",
+          "failedNewCases": [
+            "composition"
+          ]
+        },
+        "U9": {
+          "variant": "the size placed before the positions sentence",
+          "file": "src/ui/AccountHistory.tsx",
+          "failedNewCases": [
+            "composition",
+            "rendered"
+          ]
+        },
+        "U10": {
+          "variant": "the size never shown in the status",
+          "file": "src/ui/AccountHistory.tsx",
+          "failedNewCases": [
+            "composition",
+            "rendered"
+          ]
+        },
+        "B1": {
+          "variant": "latestSize not admitted: the whole status refused",
+          "file": "src/crdt/accountSessionBridge.ts",
+          "failedNewCases": [
+            "bridge"
+          ]
+        },
+        "B2": {
+          "variant": "a malformed size refuses the whole status instead of being dropped",
+          "file": "src/crdt/accountSessionBridge.ts",
+          "failedNewCases": [
+            "bridge"
+          ]
+        },
+        "B3": {
+          "variant": "the size copied and frozen but not checked (rerun alone after sharpening)",
+          "file": "src/crdt/accountSessionBridge.ts",
+          "failedNewCases": [
+            "bridge"
+          ]
+        },
+        "B4": {
+          "variant": "a size past its limit admitted",
+          "file": "src/crdt/accountSessionBridge.ts",
+          "failedNewCases": [
+            "bridge"
+          ]
+        },
+        "B5": {
+          "variant": "the size neither copied nor frozen",
+          "file": "src/crdt/accountSessionBridge.ts",
+          "failedNewCases": [
+            "bridge"
+          ]
+        },
+        "B6": {
+          "variant": "only the type of each figure checked",
+          "file": "src/crdt/accountSessionBridge.ts",
+          "failedNewCases": [
+            "bridge"
+          ]
+        },
+        "B7": {
+          "variant": "any object admitted: extra fields, accessors, other prototypes",
+          "file": "src/crdt/accountSessionBridge.ts",
+          "failedNewCases": [
+            "bridge"
+          ]
+        },
+        "M1": {
+          "variant": "the size never reported",
+          "file": "src/account/historyMaintenance.ts",
+          "failedNewCases": [
+            "real path"
+          ]
+        },
+        "M2": {
+          "variant": "the plaintext reported instead of the install bytes",
+          "file": "src/account/historyMaintenance.ts",
+          "failedNewCases": [
+            "real path"
+          ]
+        },
+        "M3": {
+          "variant": "the size also reported past the limit, beside the refusal",
+          "file": "src/account/historyMaintenance.ts",
+          "failedNewCases": [
+            "real path"
+          ]
+        },
+        "M4": {
+          "variant": "the size reported in place of the refusal",
+          "file": "src/account/historyMaintenance.ts",
+          "failedNewCases": [
+            "real path"
+          ]
+        },
+        "M5": {
+          "variant": "a decimal 4 MB reported as the limit",
+          "file": "src/account/historyMaintenance.ts",
+          "failedNewCases": [
+            "real path"
+          ]
+        },
+        "M6": {
+          "variant": "a size reported when there is no verified snapshot",
+          "file": "src/account/historyMaintenance.ts",
+          "failedNewCases": [
+            "real path"
+          ]
+        },
+        "M7": {
+          "variant": "checking history reads the latest snapshot again to report its size",
+          "file": "src/account/historyMaintenance.ts",
+          "failedNewCases": [
+            "real path"
+          ]
+        }
+      }
+    }
+  },
+  "bookkeeping": {
+    "runtimeCensus": "recorded after review: exactly the three changed product sources' hashes moved; 527 sources, 201 labels/templates, 36 groups, 15 entrypoints; no domain changed",
+    "planningInventory": "recorded twice (after the test edits and again after the denominator edits): accountHistory 7->10, accountSessionBridge 15->16, account-history/client 13->14 declarations; testFiles 774 and requiredTestFiles 768 unchanged",
+    "manifest": "recorded twice; obligations 1138, unresolved 561 unchanged; accountHistory stage expects 10 cases",
+    "denominator": "3134 -> 3137; reviewed Vitest files 124, general stages 309, vitest-reviewed stages 143 unchanged",
+    "constructionRegistry": "unchanged",
+    "decision": "docs/decisions.md, 2026-11-27 phase 566 entry",
+    "backlog": [
+      "HIST-INSTALL-LIMIT: the size is now shown; what remains"
+    ],
+    "untouched": [
+      "docs/progress.md",
+      "docs/completed.md"
+    ]
+  },
+  "checks": {
+    "unitRelated": "6 files, 60 passed (unit-neighbours.log.gz); base: the five direct importers 53 passed",
+    "accountHistoryClient": "test/account-history/client.test.mjs 15 passed (base 14)",
+    "typecheck": "tsc -b --noEmit --force exit 0",
+    "format": "oxfmt --check pass (two new test cases reflowed by oxfmt first); oxlint --react-plugin pass (8 changed source and test files)",
+    "accountCryptoPrep": "6 passed",
+    "releaseValidationCheck": "check.mjs passed; plan.mjs 1,138 obligations, 561 unresolved, exit 0",
+    "validationInventory": "10 passed",
+    "releaseAdapters": "178 passed (3,137 denominator)",
+    "contractChecks": "vectors, retention, status, limit, authority, recipient, admission, remediation, debts, wasm: all exit 0",
+    "build": "see the hand-back (run last)",
+    "traceCheck": "see the hand-back (run last)"
+  },
+  "overlap": "another agent's timed ledger-bound Vitest runs in a different worktree were running during most of this phase's runs, including every mutation run (recorded per run in mutations.json); results here are pass or fail, no timeout was reached",
+  "notRun": [
+    "full unit suite",
+    "browser suites and the packaged application",
+    "other test/account-history node files (race, refusals, replay-bound, cache-scope, ...): they compare only projections of a status"
+  ],
+  "sourceSha256": {
+    "src/account/historyMaintenance.ts": "a668941a7c3e25973237f839f01a04a81f9eae91cd5d32428fb9a1f2dcd72c17",
+    "src/crdt/accountSessionBridge.ts": "5817b23e0903b4056c7d121547872c794d7a2a1d60bef5dcc1f0ed728bb1434a",
+    "src/ui/AccountHistory.tsx": "589ea48550cc1dee8a3c95479d29bc289b08f7d45480e7c6f5cc5d1a679fcd3c"
+  },
+  "testSha256": {
+    "test/accountHistory.test.tsx": "785c85d0c0745cb7c4ed0be99cdb6ea1fd5027159f76355de48702f97db2348d",
+    "test/accountSessionBridge.test.ts": "ac0f71f029fa48d45fcf901dfb3330407a07a2a5d600efcc98cfb3c8046ba734",
+    "test/account-history/client.test.mjs": "732521bedcdd96f1d8f8e5ce3bf57a96e99346f48bc1b4a882179700fd6d2d0d",
+    "test/release-validation/general-tests.test.mjs": "84780bc73b371d2b528e2d3332431b52bcc65a70138109e7fa218187dc5b351f",
+    "test/release-validation/generated-tests.test.mjs": "b84c59de1d2c2f27dee075207d75f359e7bed75751b7aff36bc5e735519dc1db"
+  },
+  "deployed": false,
+  "coordinatorReview": {
+    "by": "coordinating session, 2026-11-27",
+    "supersedes": "where a figure here differs from one above, this one stands",
+    "independentControls": [
+      {
+        "variant": "the size reported is the pending snapshot's when one is waiting for verification",
+        "file": "src/account/historyMaintenance.ts",
+        "result": "no case failed as delivered; the added real-path case fails"
+      },
+      {
+        "variant": "a snapshot exactly at the limit gets neither a size nor a refusal",
+        "file": "src/account/historyMaintenance.ts",
+        "result": "no case failed as delivered; the second added real-path case fails"
+      },
+      {
+        "variant": "the size sentence is shown beside a too-large refusal",
+        "file": "src/ui/AccountHistory.tsx",
+        "result": "the composition case fails"
+      },
+      {
+        "variant": "the bridge copies the two figures swapped",
+        "file": "src/crdt/accountSessionBridge.ts",
+        "result": "the bridge case fails"
+      }
+    ],
+    "allRestoredWithHashCheck": true,
+    "unitFiles": {
+      "vitest": {
+        "files": 6,
+        "passed": 60,
+        "failed": 0
+      },
+      "node": {
+        "file": "test/account-history/client.test.mjs",
+        "passed": 17,
+        "failed": 0
+      }
+    },
+    "whereRealPathCasesRun": "test/account-history/client.test.mjs is a planning obligation of paused release validation; hosted CI does not name it; run by hand here",
+    "caseDenominator": 3137,
+    "overlap": "a second agent took timed measurements in another worktree during these runs; results here are pass or fail only",
+    "notRepeated": "the agent's 24 variants",
+    "notRun": [
+      "full unit suite",
+      "browser suites",
+      "the change in a browser or the packaged application"
+    ],
+    "wording": "put to the operator before the commit with the agent's additions named; the operator answered \"this is all fine, text-wise\"",
+    "casesAdded": [
+      {
+        "file": "test/account-history/client.test.mjs",
+        "case": "the size reported is the latest verified snapshot's, not that of a larger snapshot waiting for verification"
+      },
+      {
+        "file": "test/account-history/client.test.mjs",
+        "case": "a latest snapshot that needs exactly the limit is installable: its size is reported and nothing is refused",
+        "how": "the tenth snapshot of a chain: a two-digit sequence number supplies the byte a one-digit one lacks, so install bytes equal HISTORY_INSTALL_LIMIT",
+        "asked": "the operator asked whether the open boundary merited a little work"
+      }
+    ],
+    "clientFile": {
+      "cases": 17,
+      "inventoryDeclarations": 16,
+      "seconds": 28
+    }
+  }
+}

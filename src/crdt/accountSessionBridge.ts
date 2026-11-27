@@ -4,6 +4,7 @@ import type { DeviceRoster, DeviceRosterSnapshot } from '../account/deviceRoster
 import type {
   HistoryMaintenanceCommand,
   HistoryMaintenanceStatus,
+  HistorySnapshotSize,
 } from '../account/historyMaintenance';
 import type { AutomaticHistoryStatus } from '../account/automaticHistoryMaintenance';
 import type { LocalRetentionStatus } from './automaticLocalRetention';
@@ -68,11 +69,24 @@ const loginStates = [
 const loginProblems = ['unreachable', 'busy', 'unavailable', 'outdated', 'refused'];
 const commands = ['inspect', 'create', 'resume', 'verify', 'discard', 'prune'];
 const savedSnapshots = ['sendable', 'waiting', 'blocked', 'superseded', 'stale', 'cancelling'];
+/** Phase 566: presentation only. Unlike the rest of a history status, a malformed size is dropped
+ * and the page shows no size sentence. A size past its limit is a refusal, never a size. */
+function snapshotSize(input: unknown): HistorySnapshotSize | undefined {
+  try {
+    fields(input, ['needed', 'allowed']);
+  } catch {
+    return undefined;
+  }
+  const s = input as HistorySnapshotSize;
+  return number(s.needed) && number(s.allowed) && s.needed <= s.allowed
+    ? Object.freeze({ needed: s.needed, allowed: s.allowed })
+    : undefined;
+}
 function history(input: unknown): HistoryMaintenanceStatus {
   fields(
     input,
     ['sequence', 'pending', 'canDiscard'],
-    ['pruned', 'tooLarge', 'saved', 'positions', 'replay', 'raced'],
+    ['pruned', 'tooLarge', 'saved', 'positions', 'replay', 'raced', 'latestSize'],
   );
   const v = input as HistoryMaintenanceStatus;
   if (
@@ -109,6 +123,11 @@ function history(input: unknown): HistoryMaintenanceStatus {
     if (!['new', 'pending'].includes(r.snapshot) || !number(r.needed) || !number(r.allowed))
       throw fail();
     out.replay = Object.freeze({ ...r });
+  }
+  if (Object.hasOwn(v, 'latestSize')) {
+    const size = snapshotSize(v.latestSize);
+    if (size) out.latestSize = size;
+    else delete out.latestSize;
   }
   return Object.freeze(out);
 }

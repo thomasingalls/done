@@ -7,6 +7,7 @@ import {
   HISTORY_DISCARD_EFFECT,
   historyPositionsMessage,
   historyReplayMessage,
+  historySnapshotSizeMessage,
   historyStatusMessage,
   historyTooLargeMessage,
 } from '../src/ui/AccountHistory';
@@ -399,6 +400,123 @@ it('says what each failure is and what to do; only no answer says to check the c
     failure = null;
     await check();
     expect(alert()).toBeUndefined();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+// Phase 566: Check history says how much the latest verified snapshot needs to install, against
+// what this version installs, while it is within that limit.
+const MiB = 1024 * 1024;
+const sizeLine = (needed: string) =>
+  `The latest verified snapshot needs ${needed} to install on a device; this version installs snapshots of up to 4.0 MiB.`;
+const pastLimit =
+  'Past that size, no new snapshot could be made, so older service history could not be removed. Your writing would not be affected.';
+it('says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)', () => {
+  const size = (needed: number) => historySnapshotSizeMessage({ needed, allowed });
+  // Far under the limit.
+  expect(size(Math.round(1.2 * MiB))).toBe(sizeLine('1.2 MiB'));
+  // A small snapshot never reads as nothing: 52,429 bytes is the first that reads 0.1 MiB.
+  expect(size(1800)).toBe(sizeLine('less than 0.1 MiB'));
+  expect(size(52_428)).toBe(sizeLine('less than 0.1 MiB'));
+  expect(size(52_429)).toBe(sizeLine('0.1 MiB'));
+  // Three quarters of the limit exactly, then one byte past it.
+  expect(size(3 * MiB)).toBe(sizeLine('3.0 MiB'));
+  expect(size(3 * MiB + 1)).toBe(`${sizeLine('3.0 MiB')} ${pastLimit}`);
+  // Where the figure first rounds to the limit's, it reads as just under it, not as the limit.
+  expect(size(4_141_875)).toBe(`${sizeLine('3.9 MiB')} ${pastLimit}`);
+  expect(size(4_141_876)).toBe(`${sizeLine('just under 4.0 MiB')} ${pastLimit}`);
+  expect(size(allowed - 1)).toBe(`${sizeLine('just under 4.0 MiB')} ${pastLimit}`);
+  // Exactly at the limit is still within it.
+  expect(size(allowed)).toBe(`${sizeLine('exactly 4.0 MiB')} ${pastLimit}`);
+});
+
+it('adds the size after the existing sentences, and never without a verified snapshot or beside a refusal (phase 566)', () => {
+  const latestSize = { needed: Math.round(1.2 * MiB), allowed };
+  const positions = { since: 12, allowed: bound };
+  const accepted =
+    'The service has accepted 12 positions (uploads from your devices) since the last verified snapshot.';
+  expect(
+    historyStatusMessage({
+      sequence: 3,
+      pending: 'none',
+      canDiscard: false,
+      positions,
+      latestSize,
+    }),
+  ).toBe(`Verified snapshot 3 is saved. ${accepted} ${sizeLine('1.2 MiB')}`);
+  // Another device's snapshot waiting for verification: the size is still the verified one's.
+  expect(
+    historyStatusMessage({
+      sequence: 3,
+      pending: 'verify',
+      canDiscard: false,
+      positions,
+      latestSize,
+    }),
+  ).toBe(`A snapshot is ready for this device to verify. ${accepted} ${sizeLine('1.2 MiB')}`);
+  // No verified snapshot: nothing new.
+  expect(historyStatusMessage({ sequence: 0, pending: 'none', canDiscard: false, positions })).toBe(
+    'No verified history snapshot yet. The service has accepted 12 positions (uploads from your devices) since this account began.',
+  );
+  // Just over the limit: the existing refusal, exactly as before, and no size sentence.
+  const over = { snapshot: 'latest', needed: allowed + 1, allowed } as const;
+  expect(
+    historyStatusMessage({
+      sequence: 2,
+      pending: 'none',
+      canDiscard: false,
+      positions,
+      tooLarge: over,
+    }),
+  ).toBe(
+    `The latest verified snapshot is too large for devices to install (just over 4.0 MiB; this version installs snapshots of up to 4.0 MiB). Covered service history cannot be removed while it is the latest snapshot. Your writing is unchanged. ${accepted}`,
+  );
+  // A pending snapshot too large to verify beside a latest one within the limit: the refusal only.
+  const pending = { snapshot: 'pending', needed: 4_800_000, allowed } as const;
+  expect(
+    historyStatusMessage({
+      sequence: 2,
+      pending: 'verify',
+      canDiscard: true,
+      positions,
+      tooLarge: pending,
+      latestSize,
+    }),
+  ).toBe(`${historyTooLargeMessage(pending, true)} ${HISTORY_DISCARD_EFFECT} ${accepted}`);
+});
+
+it('shows the size in the status after Check history and offers the same actions (phase 566)', async () => {
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const plain: HistoryMaintenanceStatus = {
+    sequence: 2,
+    pending: 'none',
+    canDiscard: false,
+    positions: { since: 12, allowed: bound },
+  };
+  let next = plain;
+  const run = vi.fn(async (_command: HistoryMaintenanceCommand) => next);
+  const buttons = () => [...host.querySelectorAll('button')].map((b) => b.textContent);
+  const check = async () =>
+    act(async () =>
+      [...host.querySelectorAll('button')].find((b) => b.textContent === 'Check history')!.click(),
+    );
+  const status = () => host.querySelector('[role="status"]')!.textContent;
+  try {
+    await act(async () => root.render(<AccountHistory run={run} />));
+    await act(async () => host.querySelector('button')!.click());
+    await check();
+    const before = buttons();
+    expect(status()).toBe(historyStatusMessage(plain));
+    next = { ...plain, latestSize: { needed: 3 * MiB + 1, allowed } };
+    await check();
+    expect(status()).toBe(`${historyStatusMessage(plain)} ${sizeLine('3.0 MiB')} ${pastLimit}`);
+    expect(buttons()).toEqual(before);
+    expect(run.mock.calls.every(([command]) => command === 'inspect')).toBe(true);
   } finally {
     await act(async () => root.unmount());
     host.remove();

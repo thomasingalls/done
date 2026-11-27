@@ -26,7 +26,9 @@ The agents' reports behind these items are kept in
   reduction at about the same document size under phase 542's 8 MiB baseline ceiling. Candidate: an
   install event without the ciphertext, re-sealed on replay, which lifts the bound to nearly 4 MiB
   and halves the baseline cost; it changes a stored format and the replay proof. Alternatives: a
-  larger batch for installation only, or a chunked install with a resumable journal.
+  larger batch for installation only, or a chunked install with a resumable journal. Since phase
+  566, Check history shows the latest verified snapshot's install size against the limit. The
+  limit is unchanged, and growth since that snapshot still shows only when a new one is refused.
 - **HIST-SKIP-UNINSTALLABLE — a device that meets an uninstallable latest snapshot halts receive for
   good.** *decision.* The halt has been deliberate since 2026-10-09. Phase 544 stops new ones being
   published, admitted or pruned past; an account that already holds one stays halted. Skipping it,

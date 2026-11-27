@@ -1,0 +1,646 @@
+{
+ "asBuiltBefore": {
+  "ui": {
+   "command": "pnpm exec vitest run test/accountHistory.test.tsx",
+   "exit": 0,
+   "seconds": 2.0,
+   "passed": 10,
+   "failed": [],
+   "failureMessages": {},
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  "bridge": {
+   "command": "pnpm exec vitest run test/accountSessionBridge.test.ts",
+   "exit": 0,
+   "seconds": 1.8,
+   "passed": 16,
+   "failed": [],
+   "failureMessages": {},
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  "client": {
+   "command": "node --test --test-timeout=120000 --test-reporter=tap test/account-history/client.test.mjs",
+   "exit": 0,
+   "seconds": 25.1,
+   "passed": 15,
+   "failed": [],
+   "failureMessages": {},
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  "client566": {
+   "command": "node --test --test-timeout=120000 --test-reporter=tap --test-name-pattern=phase 566 test/account-history/client.test.mjs",
+   "exit": 0,
+   "seconds": 6.5,
+   "passed": 1,
+   "failed": [],
+   "failureMessages": {},
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  }
+ },
+ "mutations": [
+  {
+   "id": "U1",
+   "file": "src/ui/AccountHistory.tsx",
+   "variant": "no \"just under\": a figure that rounds to the limit's reads as the limit",
+   "command": "pnpm exec vitest run test/accountHistory.test.tsx",
+   "exit": 1,
+   "seconds": 1.9,
+   "passed": 9,
+   "failed": [
+    "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)"
+   ],
+   "failureMessages": {
+    "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)": "AssertionError: expected 'The latest verified snapshot needs 4.…' to be 'The latest verified snapshot needs ju…' // Object.is equality\n    at test/accountHistory.test.tsx:429:27"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "U2",
+   "file": "src/ui/AccountHistory.tsx",
+   "variant": "no \"exactly\": a snapshot exactly at the limit reads as just under it",
+   "command": "pnpm exec vitest run test/accountHistory.test.tsx",
+   "exit": 1,
+   "seconds": 1.6,
+   "passed": 9,
+   "failed": [
+    "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)"
+   ],
+   "failureMessages": {
+    "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)": "AssertionError: expected 'The latest verified snapshot needs ju…' to be 'The latest verified snapshot needs ex…' // Object.is equality\n    at test/accountHistory.test.tsx:432:25"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "U3",
+   "file": "src/ui/AccountHistory.tsx",
+   "variant": "the close-to-the-limit sentence from three quarters inclusive",
+   "command": "pnpm exec vitest run test/accountHistory.test.tsx",
+   "exit": 1,
+   "seconds": 1.6,
+   "passed": 9,
+   "failed": [
+    "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)"
+   ],
+   "failureMessages": {
+    "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)": "AssertionError: expected 'The latest verified snapshot needs 3.…' to be 'The latest verified snapshot needs 3.…' // Object.is equality\n    at test/accountHistory.test.tsx:425:25"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "U4",
+   "file": "src/ui/AccountHistory.tsx",
+   "variant": "the close-to-the-limit sentence one byte late",
+   "command": "pnpm exec vitest run test/accountHistory.test.tsx",
+   "exit": 1,
+   "seconds": 1.7,
+   "passed": 8,
+   "failed": [
+    "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)",
+    "shows the size in the status after Check history and offers the same actions (phase 566)"
+   ],
+   "failureMessages": {
+    "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)": "AssertionError: expected 'The latest verified snapshot needs 3.…' to be 'The latest verified snapshot needs 3.…' // Object.is equality\n    at test/accountHistory.test.tsx:426:29",
+    "shows the size in the status after Check history and offers the same actions (phase 566)": "AssertionError: expected 'Verified snapshot 2 is saved. The ser…' to be 'Verified snapshot 2 is saved. The ser…' // Object.is equality\n    at test/accountHistory.test.tsx:517:22"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "U5",
+   "file": "src/ui/AccountHistory.tsx",
+   "variant": "no close-to-the-limit sentence",
+   "command": "pnpm exec vitest run test/accountHistory.test.tsx",
+   "exit": 1,
+   "seconds": 1.7,
+   "passed": 8,
+   "failed": [
+    "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)",
+    "shows the size in the status after Check history and offers the same actions (phase 566)"
+   ],
+   "failureMessages": {
+    "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)": "AssertionError: expected 'The latest verified snapshot needs 3.…' to be 'The latest verified snapshot needs 3.…' // Object.is equality\n    at test/accountHistory.test.tsx:426:29",
+    "shows the size in the status after Check history and offers the same actions (phase 566)": "AssertionError: expected 'Verified snapshot 2 is saved. The ser…' to be 'Verified snapshot 2 is saved. The ser…' // Object.is equality\n    at test/accountHistory.test.tsx:517:22"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "U6",
+   "file": "src/ui/AccountHistory.tsx",
+   "variant": "a small snapshot reads \"0.0 MiB\"",
+   "command": "pnpm exec vitest run test/accountHistory.test.tsx",
+   "exit": 1,
+   "seconds": 1.6,
+   "passed": 9,
+   "failed": [
+    "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)"
+   ],
+   "failureMessages": {
+    "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)": "AssertionError: expected 'The latest verified snapshot needs 0.…' to be 'The latest verified snapshot needs le…' // Object.is equality\n    at test/accountHistory.test.tsx:421:22"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "U7",
+   "file": "src/ui/AccountHistory.tsx",
+   "variant": "the sentence names the workspace instead of the latest verified snapshot",
+   "command": "pnpm exec vitest run test/accountHistory.test.tsx",
+   "exit": 1,
+   "seconds": 1.6,
+   "passed": 7,
+   "failed": [
+    "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)",
+    "adds the size after the existing sentences, and never without a verified snapshot or beside a refusal (phase 566)",
+    "shows the size in the status after Check history and offers the same actions (phase 566)"
+   ],
+   "failureMessages": {
+    "says the latest verified snapshot’s install size against the limit, and past three quarters only what would happen (phase 566)": "AssertionError: expected 'This workspace needs 1.2 MiB to insta…' to be 'The latest verified snapshot needs 1.…' // Object.is equality\n    at test/accountHistory.test.tsx:419:39",
+    "adds the size after the existing sentences, and never without a verified snapshot or beside a refusal (phase 566)": "AssertionError: expected 'Verified snapshot 3 is saved. The ser…' to be 'Verified snapshot 3 is saved. The ser…' // Object.is equality\n    at test/accountHistory.test.tsx:448:5",
+    "shows the size in the status after Check history and offers the same actions (phase 566)": "AssertionError: expected 'Verified snapshot 2 is saved. The ser…' to be 'Verified snapshot 2 is saved. The ser…' // Object.is equality\n    at test/accountHistory.test.tsx:517:22"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "U8",
+   "file": "src/ui/AccountHistory.tsx",
+   "variant": "the size shown beside a too-large refusal",
+   "command": "pnpm exec vitest run test/accountHistory.test.tsx",
+   "exit": 1,
+   "seconds": 1.6,
+   "passed": 9,
+   "failed": [
+    "adds the size after the existing sentences, and never without a verified snapshot or beside a refusal (phase 566)"
+   ],
+   "failureMessages": {
+    "adds the size after the existing sentences, and never without a verified snapshot or beside a refusal (phase 566)": "AssertionError: expected 'The snapshot waiting for verification…' to be 'The snapshot waiting for verification…' // Object.is equality\n    at test/accountHistory.test.tsx:487:5"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "U9",
+   "file": "src/ui/AccountHistory.tsx",
+   "variant": "the size placed before the positions sentence",
+   "command": "pnpm exec vitest run test/accountHistory.test.tsx",
+   "exit": 1,
+   "seconds": 1.6,
+   "passed": 8,
+   "failed": [
+    "adds the size after the existing sentences, and never without a verified snapshot or beside a refusal (phase 566)",
+    "shows the size in the status after Check history and offers the same actions (phase 566)"
+   ],
+   "failureMessages": {
+    "adds the size after the existing sentences, and never without a verified snapshot or beside a refusal (phase 566)": "AssertionError: expected 'Verified snapshot 3 is saved. The lat…' to be 'Verified snapshot 3 is saved. The ser…' // Object.is equality\n    at test/accountHistory.test.tsx:448:5",
+    "shows the size in the status after Check history and offers the same actions (phase 566)": "AssertionError: expected 'Verified snapshot 2 is saved. The lat…' to be 'Verified snapshot 2 is saved. The ser…' // Object.is equality\n    at test/accountHistory.test.tsx:517:22"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "U10",
+   "file": "src/ui/AccountHistory.tsx",
+   "variant": "the size never shown in the status",
+   "command": "pnpm exec vitest run test/accountHistory.test.tsx",
+   "exit": 1,
+   "seconds": 1.6,
+   "passed": 8,
+   "failed": [
+    "adds the size after the existing sentences, and never without a verified snapshot or beside a refusal (phase 566)",
+    "shows the size in the status after Check history and offers the same actions (phase 566)"
+   ],
+   "failureMessages": {
+    "adds the size after the existing sentences, and never without a verified snapshot or beside a refusal (phase 566)": "AssertionError: expected 'Verified snapshot 3 is saved. The ser…' to be 'Verified snapshot 3 is saved. The ser…' // Object.is equality\n    at test/accountHistory.test.tsx:448:5",
+    "shows the size in the status after Check history and offers the same actions (phase 566)": "AssertionError: expected 'Verified snapshot 2 is saved. The ser…' to be 'Verified snapshot 2 is saved. The ser…' // Object.is equality\n    at test/accountHistory.test.tsx:517:22"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "B1",
+   "file": "src/crdt/accountSessionBridge.ts",
+   "variant": "latestSize not admitted: the whole status is refused",
+   "command": "pnpm exec vitest run test/accountSessionBridge.test.ts",
+   "exit": 1,
+   "seconds": 1.8,
+   "passed": 15,
+   "failed": [
+    "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)"
+   ],
+   "failureMessages": {
+    "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)": "Error: Worker session presentation changed\n    at fail (src/crdt/accountSessionBridge.ts:40:20)\n    at fields (src/crdt/accountSessionBridge.ts:51:11)\n    at history (src/crdt/accountSession"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "B2",
+   "file": "src/crdt/accountSessionBridge.ts",
+   "variant": "a malformed size refuses the whole status instead of being dropped",
+   "command": "pnpm exec vitest run test/accountSessionBridge.test.ts",
+   "exit": 1,
+   "seconds": 1.8,
+   "passed": 15,
+   "failed": [
+    "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)"
+   ],
+   "failureMessages": {
+    "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)": "Error: Worker session presentation changed\n    at fail (src/crdt/accountSessionBridge.ts:40:20)\n    at history (src/crdt/accountSessionBridge.ts:130:16)\n    at automatic (src/crdt/accountSes"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "B3",
+   "file": "src/crdt/accountSessionBridge.ts",
+   "variant": "the size copied and frozen but not checked",
+   "command": "pnpm exec vitest run test/accountSessionBridge.test.ts",
+   "exit": 1,
+   "seconds": 1.6,
+   "passed": 15,
+   "failed": [
+    "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)"
+   ],
+   "failureMessages": {
+    "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)": "AssertionError: expected { sequence: 1, pending: 'none', …(3) } to deeply equal { sequence: 1, pending: 'none', …(2) }\n    at test/accountSessionBridge.test.ts:536:18"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 0,
+    "what": []
+   }
+  },
+  {
+   "id": "B4",
+   "file": "src/crdt/accountSessionBridge.ts",
+   "variant": "a size past its limit admitted",
+   "command": "pnpm exec vitest run test/accountSessionBridge.test.ts",
+   "exit": 1,
+   "seconds": 1.8,
+   "passed": 15,
+   "failed": [
+    "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)"
+   ],
+   "failureMessages": {
+    "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)": "AssertionError: expected { sequence: 1, pending: 'none', …(3) } to deeply equal { sequence: 1, pending: 'none', …(2) }\n    at test/accountSessionBridge.test.ts:536:18"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "B5",
+   "file": "src/crdt/accountSessionBridge.ts",
+   "variant": "the size neither copied nor frozen",
+   "command": "pnpm exec vitest run test/accountSessionBridge.test.ts",
+   "exit": 1,
+   "seconds": 1.8,
+   "passed": 15,
+   "failed": [
+    "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)"
+   ],
+   "failureMessages": {
+    "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)": "AssertionError: expected { needed: 1258291, allowed: 4194304 } not to be { needed: 1258291, allowed: 4194304 } // Object.is equality\n    at test/accountSessionBridge.test.ts:509:31"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "B6",
+   "file": "src/crdt/accountSessionBridge.ts",
+   "variant": "only the type of each figure checked",
+   "command": "pnpm exec vitest run test/accountSessionBridge.test.ts",
+   "exit": 1,
+   "seconds": 1.8,
+   "passed": 15,
+   "failed": [
+    "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)"
+   ],
+   "failureMessages": {
+    "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)": "AssertionError: expected { sequence: 1, pending: 'none', …(3) } to deeply equal { sequence: 1, pending: 'none', …(2) }\n    at test/accountSessionBridge.test.ts:536:18"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 5,
+    "what": [
+     "another worktree: ledger-bound vitest (timed measurements)"
+    ]
+   }
+  },
+  {
+   "id": "B7",
+   "file": "src/crdt/accountSessionBridge.ts",
+   "variant": "any object admitted: extra fields, accessors, other prototypes",
+   "command": "pnpm exec vitest run test/accountSessionBridge.test.ts",
+   "exit": 1,
+   "seconds": 1.7,
+   "passed": 15,
+   "failed": [
+    "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)"
+   ],
+   "failureMessages": {
+    "carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)": "AssertionError: expected { sequence: 1, pending: 'none', …(3) } to deeply equal { sequence: 1, pending: 'none', …(2) }\n    at test/accountSessionBridge.test.ts:536:18"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 0,
+    "what": []
+   }
+  },
+  {
+   "id": "M1",
+   "file": "src/account/historyMaintenance.ts",
+   "variant": "the size never reported",
+   "command": "node --test --test-timeout=120000 --test-reporter=tap --test-name-pattern=phase 566 test/account-history/client.test.mjs",
+   "exit": 1,
+   "seconds": 0.7,
+   "passed": 0,
+   "failed": [
+    "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)"
+   ],
+   "failureMessages": {
+    "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)": "---\nduration_ms: 125.399083\ntype: 'test'\nlocation: 'test/account-history/client.test.mjs:365:1'\nfailureType: 'testCodeFailure'\nerror: |-\nExpected values to be strictly deep-equal:\n+ actual - expected\n\n{\ncanDiscard: false,\n-   latestSize: {\n-     allowed: 4194304,\n-     needed: 2491\n-   },\npending: 'none',\npositions: {\nallowed: 4096,\nsince: 0\n},\n\ncode: 'ERR_ASSERTION'\nname: 'AssertionError'\nexpected:\npositions:\nsince: 0\nallowed: 4096\nlatestSize:\nneeded: 2491\nallowed: 4194304\nsequence: 1\npending: 'none'\ncanDiscard: false\nactua"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 0,
+    "what": []
+   }
+  },
+  {
+   "id": "M2",
+   "file": "src/account/historyMaintenance.ts",
+   "variant": "the plaintext reported instead of the install bytes",
+   "command": "node --test --test-timeout=120000 --test-reporter=tap --test-name-pattern=phase 566 test/account-history/client.test.mjs",
+   "exit": 1,
+   "seconds": 0.6,
+   "passed": 0,
+   "failed": [
+    "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)"
+   ],
+   "failureMessages": {
+    "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)": "---\nduration_ms: 123.320708\ntype: 'test'\nlocation: 'test/account-history/client.test.mjs:365:1'\nfailureType: 'testCodeFailure'\nerror: |-\nExpected values to be strictly deep-equal:\n+ actual - expected\n\n{\ncanDiscard: false,\nlatestSize: {\nallowed: 4194304,\n+     needed: 148\n-     needed: 2491\n},\npending: 'none',\npositions: {\nallowed: 4096,\nsince: 0\n\ncode: 'ERR_ASSERTION'\nname: 'AssertionError'\nexpected:\npositions:\nsince: 0\nallowed: 4096\nlatestSize:\nneeded: 2491\nallowed: 4194304\nsequence: 1\npending: 'none'\ncanDiscard: false\nactu"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 0,
+    "what": []
+   }
+  },
+  {
+   "id": "M3",
+   "file": "src/account/historyMaintenance.ts",
+   "variant": "the size also reported past the limit, beside the refusal",
+   "command": "node --test --test-timeout=120000 --test-reporter=tap --test-name-pattern=phase 566 test/account-history/client.test.mjs",
+   "exit": 1,
+   "seconds": 6.1,
+   "passed": 0,
+   "failed": [
+    "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)"
+   ],
+   "failureMessages": {
+    "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)": "---\nduration_ms: 5563.062458\ntype: 'test'\nlocation: 'test/account-history/client.test.mjs:365:1'\nfailureType: 'testCodeFailure'\nerror: |-\nExpected values to be strictly deep-equal:\n+ actual - expected\n\n{\ncanDiscard: false,\n+   latestSize: {\n+     allowed: 4194304,\n+     needed: 4194305\n+   },\npending: 'none',\npositions: {\nallowed: 4096,\nsince: 0\n},\n\ncode: 'ERR_ASSERTION'\nname: 'AssertionError'\nexpected:\ntooLarge:\nsnapshot: 'latest'\nneeded: 4194305\nallowed: 4194304\npositions:\nsince: 0\nallowed: 4096\nsequence: 3\npending: 'none'"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 0,
+    "what": []
+   }
+  },
+  {
+   "id": "M4",
+   "file": "src/account/historyMaintenance.ts",
+   "variant": "the size reported in place of the refusal",
+   "command": "node --test --test-timeout=120000 --test-reporter=tap --test-name-pattern=phase 566 test/account-history/client.test.mjs",
+   "exit": 1,
+   "seconds": 6.0,
+   "passed": 0,
+   "failed": [
+    "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)"
+   ],
+   "failureMessages": {
+    "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)": "---\nduration_ms: 5504.870958\ntype: 'test'\nlocation: 'test/account-history/client.test.mjs:365:1'\nfailureType: 'testCodeFailure'\nerror: |-\nExpected values to be strictly deep-equal:\n+ actual - expected\n\n{\ncanDiscard: false,\n+   latestSize: {\n+     allowed: 4194304,\n+     needed: 4194306\n+   },\npending: 'none',\npositions: {\nallowed: 4096,\nsince: 0\n},\nsequence: 3,\n-   tooLarge: {\n-     allowed: 4194304,\n-     needed: 4194306,\n-     snapshot: 'latest'\n-   }\n}\n\ncode: 'ERR_ASSERTION'\nname: 'AssertionError'\nexpected:\ntooLarge:\nsnap"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 0,
+    "what": []
+   }
+  },
+  {
+   "id": "M5",
+   "file": "src/account/historyMaintenance.ts",
+   "variant": "a decimal 4 MB reported as the limit",
+   "command": "node --test --test-timeout=120000 --test-reporter=tap --test-name-pattern=phase 566 test/account-history/client.test.mjs",
+   "exit": 1,
+   "seconds": 0.6,
+   "passed": 0,
+   "failed": [
+    "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)"
+   ],
+   "failureMessages": {
+    "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)": "---\nduration_ms: 123.850708\ntype: 'test'\nlocation: 'test/account-history/client.test.mjs:365:1'\nfailureType: 'testCodeFailure'\nerror: |-\nExpected values to be strictly deep-equal:\n+ actual - expected\n\n{\ncanDiscard: false,\nlatestSize: {\n+     allowed: 4000000,\n-     allowed: 4194304,\nneeded: 2491\n},\npending: 'none',\npositions: {\nallowed: 4096,\n\ncode: 'ERR_ASSERTION'\nname: 'AssertionError'\nexpected:\npositions:\nsince: 0\nallowed: 4096\nlatestSize:\nneeded: 2491\nallowed: 4194304\nsequence: 1\npending: 'none'\ncanDiscard: false\nactual:"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 0,
+    "what": []
+   }
+  },
+  {
+   "id": "M6",
+   "file": "src/account/historyMaintenance.ts",
+   "variant": "a size reported when there is no verified snapshot",
+   "command": "node --test --test-timeout=120000 --test-reporter=tap --test-name-pattern=phase 566 test/account-history/client.test.mjs",
+   "exit": 1,
+   "seconds": 0.6,
+   "passed": 0,
+   "failed": [
+    "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)"
+   ],
+   "failureMessages": {
+    "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)": "---\nduration_ms: 64.731542\ntype: 'test'\nlocation: 'test/account-history/client.test.mjs:365:1'\nfailureType: 'testCodeFailure'\nerror: |-\nExpected values to be strictly deep-equal:\n+ actual - expected\n\n{\ncanDiscard: false,\n+   latestSize: {\n+     allowed: 4194304,\n+     needed: 0\n+   },\npending: 'none',\npositions: {\nallowed: 4096,\nsince: 0\n},\n\ncode: 'ERR_ASSERTION'\nname: 'AssertionError'\nexpected:\npositions:\nsince: 0\nallowed: 4096\nsequence: 0\npending: 'none'\ncanDiscard: false\nactual:\npositions:\nsince: 0\nallowed: 4096\nlatestSiz"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 0,
+    "what": []
+   }
+  },
+  {
+   "id": "M7",
+   "file": "src/account/historyMaintenance.ts",
+   "variant": "checking history reads the latest snapshot again to report its size",
+   "command": "node --test --test-timeout=120000 --test-reporter=tap --test-name-pattern=phase 566 test/account-history/client.test.mjs",
+   "exit": 1,
+   "seconds": 0.7,
+   "passed": 0,
+   "failed": [
+    "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)"
+   ],
+   "failureMessages": {
+    "checking history reports the latest verified snapshot’s install size against the limit, from what it already read, and none past the limit (phase 566)": "---\nduration_ms: 140.081833\ntype: 'test'\nlocation: 'test/account-history/client.test.mjs:365:1'\nfailureType: 'testCodeFailure'\nerror: |-\nExpected values to be strictly deep-equal:\n+ actual - expected\n\n[\n'read:latest',\n'read:pending',\n+   'read:latest'\n]\n\ncode: 'ERR_ASSERTION'\nname: 'AssertionError'\nexpected:\n0: 'read:latest'\n1: 'read:pending'\nactual:\n0: 'read:latest'\n1: 'read:pending'\n2: 'read:latest'\noperator: 'deepStrictEqual'\nstack: |-\nTestContext.<anonymous> (<truncated path>"
+   },
+   "restoredSha256Matches": true,
+   "otherTestProcessesAtStart": {
+    "count": 0,
+    "what": []
+   }
+  }
+ ],
+ "asBuiltAfter": {
+  "ui": {
+   "command": "pnpm exec vitest run test/accountHistory.test.tsx",
+   "exit": 0,
+   "seconds": 1.5,
+   "passed": 10,
+   "failed": [],
+   "failureMessages": {},
+   "otherTestProcessesAtStart": {
+    "count": 0,
+    "what": []
+   }
+  },
+  "bridge": {
+   "command": "pnpm exec vitest run test/accountSessionBridge.test.ts",
+   "exit": 0,
+   "seconds": 1.7,
+   "passed": 16,
+   "failed": [],
+   "failureMessages": {},
+   "otherTestProcessesAtStart": {
+    "count": 0,
+    "what": []
+   }
+  },
+  "client": {
+   "command": "node --test --test-timeout=120000 --test-reporter=tap test/account-history/client.test.mjs",
+   "exit": 0,
+   "seconds": 24.0,
+   "passed": 15,
+   "failed": [],
+   "failureMessages": {},
+   "otherTestProcessesAtStart": {
+    "count": 0,
+    "what": []
+   }
+  },
+  "client566": {
+   "command": "node --test --test-timeout=120000 --test-reporter=tap --test-name-pattern=phase 566 test/account-history/client.test.mjs",
+   "exit": 0,
+   "seconds": 6.0,
+   "passed": 1,
+   "failed": [],
+   "failureMessages": {},
+   "otherTestProcessesAtStart": {
+    "count": 0,
+    "what": []
+   }
+  }
+ },
+ "sourceSha256": {
+  "src/ui/AccountHistory.tsx": "589ea48550cc1dee8a3c95479d29bc289b08f7d45480e7c6f5cc5d1a679fcd3c",
+  "src/crdt/accountSessionBridge.ts": "5817b23e0903b4056c7d121547872c794d7a2a1d60bef5dcc1f0ed728bb1434a",
+  "src/account/historyMaintenance.ts": "a668941a7c3e25973237f839f01a04a81f9eae91cd5d32428fb9a1f2dcd72c17"
+ },
+ "sourceSha256After": {
+  "src/ui/AccountHistory.tsx": "589ea48550cc1dee8a3c95479d29bc289b08f7d45480e7c6f5cc5d1a679fcd3c",
+  "src/crdt/accountSessionBridge.ts": "5817b23e0903b4056c7d121547872c794d7a2a1d60bef5dcc1f0ed728bb1434a",
+  "src/account/historyMaintenance.ts": "a668941a7c3e25973237f839f01a04a81f9eae91cd5d32428fb9a1f2dcd72c17"
+ },
+ "notes": "B3 was sharpened after the first full run (it had passed the input through, which the copy assertion caught first) and rerun alone with ONLY=B3; its entry here is that rerun.",
+ "driver": "mutations.py.txt (run from the worktree root: python3 -I mutations.py <out.json>; ONLY=<ids> reruns named variants without the as-built runs)"
+}
