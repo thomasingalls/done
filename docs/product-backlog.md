@@ -209,21 +209,24 @@ a stall. What it left:
   checks are 265 ms, the speculative check 280, the compares 342 (unchanged-load 228, prefix 114),
   the adoption erase 144, selection clones 123, the expected-position chain 73 and source selection
   58. F2 and F3 reach at most about 250 ms of it, so the target needs these steps too.
-- **SEND-ROW-BOUND — the 32,768-row index bound is still a cliff after phase 538.** Estimated at
-  2,000 to 4,000 positions per device (unmeasured). Past it every ledger change runs the full check
-  until the device reduces. Phase 554's fixture writes one source per position, the fewest rows a
-  position can have, and holds 7.2 physical rows per own position (21,602 at 3,000), so on that
-  shape the bound sits near 4,500 own positions; positions with more sources reach it sooner.
-  **On the affected account (2026-11-27):** the desktop holds 35,379 rows, past the bound, and the
-  operator saw minutes per sent position there; the phone holds 32,644, 124 rows (about 17 sent
-  positions) below it. Phase 564's lab measured six ledger checks per sent position: with the bound
-  forced to 8,000 rows at 14,402, one card took 10.0 s (six full checks of 1.2 s) against 1.3 to
-  1.4 s indexed, and on a full-check device phase 539's hold also parks a new card while a
-  reduction attempt runs (23.8 s in the lab, until the reduction finished). The other conditions
-  that drop the indexes (`incrementalAccountLedger.ts`): more than 32 MiB of plaintext, more than
-  32,768 logical rows (each receipt's extent counted) or sources, receipt extents without a
-  proof-byte observation, and `LEDGER=reference`. The fixed bound itself is a candidate for the
-  operator's 2026-11-27 rule (phase 564 record, bounds table).
+- **SEND-ROW-BOUND — resolved in phase 567.** Past 32,768 rows, 32 MiB of record bytes, 32,768
+  logical rows or 32,768 sources, a device lost its ledger indexes and every ledger change ran the
+  complete check: six per sent position and two proposal fallbacks, minutes per card on the
+  affected desktop (35,379 rows), and phase 539's hold parked new cards while a reduction attempt
+  ran. Phase 567
+  ([record](development-evidence/2026-11-27-post-release-repair/567-ledger-index-bounds/README.md)),
+  approved by the operator on 2026-11-27, removes the four bounds and replaces them with nothing:
+  on a signed 44,900-row, 34 MB ledger a sent position runs no complete check and no proposal
+  fallback. What remains: a sent position still costs more as history grows (about 0.6 s of
+  validation at 44,900 rows and 2 s at 72,000 in Node; SEND-FURTHER); the opening check is a
+  complete check (16 to 17 s at 44,900 rows in Node) and so is each background reference audit
+  (about 9 s there, since it reuses remembered signature results; every 256 rows, 1,024 positions
+  or 5 minutes, yielding to input), which such a device did not run before because every change
+  was already a complete check; nothing runs the owner itself past 32,768 rows in a test, so the
+  affected desktop is the first observation of it; a device still stays on the complete check for structural reasons
+  (counter version 1, receipt extents without a proof-byte observation, `LEDGER=reference`), where
+  the hold still applies; and a history installation or an own-publisher receipt still takes one
+  complete check, which rebuilds the indexes. Not yet seen on the affected account.
 - **SEND-REDUCED-300 — a reduced device's 300-position seed costs 266 ms per sent position**, against
   190 ms at 1,000 and 3,000, because its shape check takes 84 ms per send instead of 15 (phase 554,
   both builds). Not investigated; it is the one size where the reduced device misses 250 ms.
@@ -375,6 +378,12 @@ a stall. What it left:
 - **TEST-BROWSER-BASELINE — `pnpm test:local-baseline` is required by the release policy, is not in
   CI, and failed on main** since the owner moved into a Worker. A repair exists uncommitted on
   another branch. Until it lands, phase 542's larger carrier has no real-browser coverage.
+- **TEST-LEDGER-CONTROLS — `test/incremental-ledger/controls.test.mjs` fails and nothing runs it**
+  (found in phase 567). Its "late" fault anchor occurs twice in `src/crdt/verifiedRecords.ts`
+  (lines 215 and 228 at `49b41e631`), so its fixture build refuses. It is in neither CI nor
+  `package.json`. Its three controls (stale success after abort, late reinstatement, a changed old
+  row classified as an append) have no other home; the repair is to name which of the two sites
+  the fault belongs to.
 - **TEST-MOCK-CYCLE — an import cycle through `src/crdt/inboundLedger.ts` can leave a test's mock of
   it silently unapplied** (found in phase 545). Tests that mock it should assert the mock ran.
 - **TEST-NODE-VERSION — local Node is 26; CI pins 24.22.1.**

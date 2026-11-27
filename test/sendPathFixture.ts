@@ -34,15 +34,26 @@ import { entry, A, ZERO } from './account-inbound/fixtures';
 import { context } from './account-inbound-codecs/oracle';
 
 const digest = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
-/** The live owner's recheck after replay: the row-bounds gate since phase 554, before it the
- * reporting call. Resolved by name so the same fixture runs on the phase 553 source. */
-const recheck = ((ledger as Record<string, unknown>)['accountLedgerIndexBounds'] ??
-  ledger.accountLedgerIndexUsage) as (
-  view: AccountLedgerView,
-  records: readonly OpenedRecord[],
-  proofBytes: number,
-  mode: 'shared',
-) => { eligible: boolean };
+/** The live owner's step after replay: since phase 567 a validation that never drops the indexes
+ * (`accountLedgerLogicalRows`); from phase 554 the row-bounds gate; before it the reporting call.
+ * Resolved by name so the same fixture runs on the phase 553 and 554 to 566 sources. True keeps
+ * the indexes. */
+const named = ledger as Record<string, unknown>;
+const recheck = (view: AccountLedgerView, records: readonly OpenedRecord[], proofBytes: number) => {
+  type Gate = (
+    view: AccountLedgerView,
+    records: readonly OpenedRecord[],
+    proofBytes: number,
+    mode: 'shared',
+  ) => unknown;
+  const validate = named['accountLedgerLogicalRows'] as Gate | undefined;
+  if (validate) {
+    validate(view, records, proofBytes, 'shared');
+    return true;
+  }
+  const gate = (named['accountLedgerIndexBounds'] ?? named['accountLedgerIndexUsage']) as Gate;
+  return (gate(view, records, proofBytes, 'shared') as { eligible: boolean }).eligible;
+};
 const lifetime = { assertCurrent() {} };
 export async function sendHistory(positions: number) {
   const base = context(),
@@ -212,7 +223,7 @@ export async function sendHistory(positions: number) {
     );
     const adopted: AccountLedgerView = { ...result, inbound };
     // The live owner's recheck after replay (accountReceive's validate callback).
-    if (!recheck(adopted, records, memo.ownedBytes(), 'shared').eligible) delete adopted.indexes;
+    if (!recheck(adopted, records, memo.ownedBytes())) delete adopted.indexes;
     return { view: adopted, records };
   };
   return {

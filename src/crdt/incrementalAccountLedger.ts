@@ -89,44 +89,40 @@ export interface AccountLedgerView {
   inbound: InboundState;
   indexes?: AccountLedgerIndexes;
 }
-// Bound the additional semantic indexes. The existing byte-owning carrier/view remains unchanged.
-// Large views use the reference, rather than accumulate an additional unbounded cache.
-const INDEX_MAX_ROWS = 32768,
-  INDEX_MAX_BYTES = 32 * 1024 * 1024;
+// No history size gates the semantic indexes (phase 567, decisions 2026-11-27). They hold one
+// entry per own source capsule, source, consumed source and own position, which the verified
+// view already retains, and nothing per received position; each receipt's extent stays bounded
+// by its own fixed header (at most READ_COUNT_LIMIT entries in at most INBOUND_RECORD_LIMIT bytes).
 export type AccountRecordOwnership = 'shared' | 'cloned';
-/** The index gate (phase 554): the logical and physical row bounds only, with no graph walk.
- * Since phase 538 retained bytes are reported, never a gate; the raw record byte bound stays in
- * the callers. Inputs are validated exactly as the reporting call validates them. */
-export function accountLedgerIndexBounds(
+/** Logical rows of a verified view: physical rows plus each receipt's admitted extent minus one.
+ * The observation inputs and every census extent are validated exactly as when this was the
+ * index gate (phases 554 to 566). The count is reported only: since phase 567 nothing compares it,
+ * the physical rows, the raw record bytes or the indexed sources with a bound. */
+export function accountLedgerLogicalRows(
   view: AccountLedgerView,
   records: readonly OpenedRecord[],
   proofBytes = 0,
   recordOwnership: AccountRecordOwnership = 'shared',
-): { logicalRows: number; eligible: boolean } {
+): number {
   if (recordOwnership !== 'shared' && recordOwnership !== 'cloned')
     captureError('Invalid record ownership observation');
   if (!Number.isSafeInteger(proofBytes) || proofBytes < 0)
     captureError('Invalid index byte observation');
   let logicalRows = records.length;
-  if (logicalRows > INDEX_MAX_ROWS) return { logicalRows, eligible: false };
-  for (const entry of view.census.entries) {
-    logicalRows += inboundEntryExtent(entry).count - 1;
-    if (logicalRows > INDEX_MAX_ROWS) return { logicalRows, eligible: false };
-  }
-  return { logicalRows, eligible: true };
+  for (const entry of view.census.entries) logicalRows += inboundEntryExtent(entry).count - 1;
+  return logicalRows;
 }
-/** Retained ownership on request (tests and diagnostics; decisions 2026-11-12): the gate above,
- * then one walk of the retained graph. Retained buffer capacity only. Object/string overhead and
- * transient task copies are not RAM. The caller supplies the separately owned proof memo charge;
- * raw aliases in this graph count once. A row refusal skips the walk, so ownedBytes is absent. */
+/** Retained ownership on request (tests and diagnostics; decisions 2026-11-12): the validation
+ * above, then one walk of the retained graph. Retained buffer capacity only. Object/string
+ * overhead and transient task copies are not RAM. The caller supplies the separately owned proof
+ * memo charge; raw aliases in this graph count once. */
 export function accountLedgerIndexUsage(
   view: AccountLedgerView,
   records: readonly OpenedRecord[],
   proofBytes = 0,
   recordOwnership: AccountRecordOwnership = 'shared',
-): { logicalRows: number; ownedBytes?: number; eligible: boolean } {
-  const bounds = accountLedgerIndexBounds(view, records, proofBytes, recordOwnership);
-  if (!bounds.eligible) return bounds;
+): { logicalRows: number; ownedBytes: number } {
+  const logicalRows = accountLedgerLogicalRows(view, records, proofBytes, recordOwnership);
   // The non-owning cache structured-clones the value and independently slice-copies each
   // record. Shared mode adopts this exact graph, including aliases, after exact comparison.
   const at = ledgerWorkStart(),
@@ -136,7 +132,7 @@ export function accountLedgerIndexUsage(
       ? ownedByteCapacity(view, walked) + records.reduce((n, row) => n + row.bytes.length, 0)
       : ownedByteCapacity([records, view], walked)) + proofBytes;
   measureLedgerWork('indexUsage', at);
-  return { ...bounds, ownedBytes }; // reported, not a gate: decisions 2026-11-11
+  return { logicalRows, ownedBytes }; // reported, not a gate: decisions 2026-11-11
 }
 const text = new TextDecoder('utf-8', { fatal: true });
 const fields = (r: OpenedRecord): unknown[] => {
@@ -221,22 +217,16 @@ export async function indexVerifiedLedger(
   // A binary view also needs the owner's separately retained proof-byte observation. Syntax
   // and smaller physical rows alone never establish a complete ownership charge.
   if (view.census.entries.some((entry) => entry.extent) && proofBytes === undefined) return;
-  if (
-    counter.v !== 2 ||
-    records.length > INDEX_MAX_ROWS ||
-    records.reduce((n, r) => n + r.bytes.length, 0) > INDEX_MAX_BYTES
-  )
-    return;
-  if (!accountLedgerIndexBounds(view, records, proofBytes, recordOwnership).eligible) return;
+  if (counter.v !== 2) return;
+  accountLedgerLogicalRows(view, records, proofBytes, recordOwnership); // validation only
   const spool = view.census.delivery.spool;
   const sources = new Map<string, SourceIndex>();
-  let sourceCount = 0;
+  let sourceCount = 0; // a count, not a gate (phase 567)
   for (const row of spool.sourceRecords)
     if (row.kind === 'outbound') {
       const x = sourceIndex(row.bytes, row.seq, route);
       if (!sources.has(x.id)) {
         sourceCount += x.index.sources.length;
-        if (sourceCount > INDEX_MAX_ROWS) return;
         sources.set(x.id, x.index);
       }
     }
@@ -339,28 +329,18 @@ async function extendLedgerContinuation(
     if (!added || !equivalentContent?.()) return;
   }
   const old = previous.indexes;
-  if (
-    !old ||
-    !added ||
-    counter.v !== 2 ||
-    records.length > INDEX_MAX_ROWS ||
-    records.reduce((n, r) => n + r.bytes.length, 0) > INDEX_MAX_BYTES
-  )
-    return;
-  const usage = accountLedgerIndexBounds(
+  if (!old || !added || counter.v !== 2) return;
+  // Validation only: the observation inputs and every retained extent, as before phase 567.
+  accountLedgerLogicalRows(
     previous,
     records,
     reuse.memo.ownedBytes?.() ?? 0,
     reuse.recordOwnership,
   );
-  if (!usage.eligible) return;
-  let logicalWork = usage.logicalRows;
-  // Fixed header only, before expanding or decoding any new signed request/page.
-  for (const row of added)
-    if (!content(row)) {
-      logicalWork += inboundReceiptByteWork(row.bytes, base) - 1;
-      if (logicalWork > INDEX_MAX_ROWS) return;
-    }
+  // Fixed header only, before expanding or decoding any new signed request/page: a malformed or
+  // over-limit extent (more than READ_COUNT_LIMIT entries) is refused here. Since phase 567 the
+  // counts are not added to a cumulative bound; each row's work stays bounded by its header.
+  for (const row of added) if (!content(row)) inboundReceiptByteWork(row.bytes, base);
   const incoming = new Map<
     OpenedRecord,
     NonNullable<ReturnType<typeof captureInboundLedgerRecord>>
@@ -435,7 +415,6 @@ async function extendLedgerContinuation(
         spool.sourceRecords.push(row);
         if (!indexes.sources.has(x.id)) {
           indexes.sourceCount += x.index.sources.length;
-          if (indexes.sourceCount > INDEX_MAX_ROWS) return;
           indexes.sources.set(x.id, x.index);
         }
         continue;

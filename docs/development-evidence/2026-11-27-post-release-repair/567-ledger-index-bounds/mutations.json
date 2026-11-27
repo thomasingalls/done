@@ -1,0 +1,342 @@
+{
+ "phase": 567,
+ "driver": "mutate.py.txt",
+ "unitFiles": [
+  "test/accountLedgerIndexBudget.test.ts",
+  "test/accountLedgerCloneBudget.test.ts",
+  "test/inboundAppendIndex.test.ts",
+  "test/inboundAppendTurn.test.ts",
+  "test/sendPathWalks.test.ts"
+ ],
+ "unit": [
+  {
+   "variant": "L1",
+   "what": "index build: physical-row bound back (records.length > 32768)",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 6.5,
+   "othersRunning": 11,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "failed": [
+    "physical rows far past the old 32,768 keep the real index (phase 567)",
+    "an append past the old physical, byte and expanded-work bounds stays incremental and equals independent full replay (phase 567)",
+    "past the old bounds, a changed, a removed and a reordered old row past index 32,768 are each refused (phase 567)",
+    "a received page costs the same signature checks and ledger decoding at 1 and at 40,000 history rows, at most 2 + 2 x 7 for its seven positions (phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 4
+  },
+  {
+   "variant": "L2",
+   "what": "index build: raw-byte bound back (> 32 MiB)",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 6.9,
+   "othersRunning": 11,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "failed": [
+    "the real legacy index stays available when raw record bytes pass the old 32 MiB three times over (phase 567)",
+    "an append past the old physical, byte and expanded-work bounds stays incremental and equals independent full replay (phase 567)",
+    "past the old bounds, a changed, a removed and a reordered old row past index 32,768 are each refused (phase 567)",
+    "a received page costs the same signature checks and ledger decoding at 1 and at 40,000 history rows, at most 2 + 2 x 7 for its seven positions (phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 4
+  },
+  {
+   "variant": "L3",
+   "what": "index build: logical-row bound back (> 32768)",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 6.8,
+   "othersRunning": 11,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "failed": [
+    "the default remains the shared-record calculation, and either mode counts logical rows past the old ceiling and keeps the real index (phase 567)",
+    "logical rows far past the old 32,768 through range extents are counted and keep the real index (phase 567)",
+    "physical rows far past the old 32,768 keep the real index (phase 567)",
+    "a member's receipts at the maximum extent add no index entries; the index keeps five per own position and no buffers (phase 567)",
+    "an append past the old physical, byte and expanded-work bounds stays incremental and equals independent full replay (phase 567)",
+    "past the old bounds, a changed, a removed and a reordered old row past index 32,768 are each refused (phase 567)",
+    "a received page costs the same signature checks and ledger decoding at 1 and at 40,000 history rows, at most 2 + 2 x 7 for its seven positions (phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 7
+  },
+  {
+   "variant": "L4",
+   "what": "index build: source bound back (sourceCount > 32768)",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 8.3,
+   "othersRunning": 11,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "failed": [
+    "indexed sources far past the old 32,768 keep the real index, at the build and in the continuation (phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 1
+  },
+  {
+   "variant": "L5",
+   "what": "continuation: physical-row bound back",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 7.3,
+   "othersRunning": 11,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "failed": [
+    "an append past the old physical, byte and expanded-work bounds stays incremental and equals independent full replay (phase 567)",
+    "a received page costs the same signature checks and ledger decoding at 1 and at 40,000 history rows, at most 2 + 2 x 7 for its seven positions (phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 2
+  },
+  {
+   "variant": "L6",
+   "what": "continuation: raw-byte bound back",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 7.2,
+   "othersRunning": 11,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "failed": [
+    "an append past the old physical, byte and expanded-work bounds stays incremental and equals independent full replay (phase 567)",
+    "a received page costs the same signature checks and ledger decoding at 1 and at 40,000 history rows, at most 2 + 2 x 7 for its seven positions (phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 2
+  },
+  {
+   "variant": "L7",
+   "what": "continuation: logical-row bound back on the retained view",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 7.2,
+   "othersRunning": 4,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "failed": [
+    "an append past the old physical, byte and expanded-work bounds stays incremental and equals independent full replay (phase 567)",
+    "a received page costs the same signature checks and ledger decoding at 1 and at 40,000 history rows, at most 2 + 2 x 7 for its seven positions (phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 2
+  },
+  {
+   "variant": "L8",
+   "what": "continuation: phase 405 cumulative expanded-work bound back",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 7.1,
+   "othersRunning": 8,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "failed": [
+    "an append past the old physical, byte and expanded-work bounds stays incremental and equals independent full replay (phase 567)",
+    "a received page costs the same signature checks and ledger decoding at 1 and at 40,000 history rows, at most 2 + 2 x 7 for its seven positions (phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 2
+  },
+  {
+   "variant": "L9",
+   "what": "continuation: source bound back",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 8.4,
+   "othersRunning": 8,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "failed": [
+    "indexed sources far past the old 32,768 keep the real index, at the build and in the continuation (phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 1
+  },
+  {
+   "variant": "R1",
+   "what": "owner: recheck after replay drops the indexes past 32768 logical rows",
+   "file": "src/crdt/accountReceive.ts",
+   "exit": 1,
+   "seconds": 8.3,
+   "othersRunning": 8,
+   "sha256Restored": "e9783ca383d76fd42b50bf7b570213f2e0a6587842e258eaf40da8df7f1c31b0",
+   "failed": [
+    "the live owner validates its continuation with no size gate and no retained-graph walk (F1, phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 1
+  },
+  {
+   "variant": "K1",
+   "what": "kept check removed: the continuation fixed-header loop",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 8.4,
+   "othersRunning": 8,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "failed": [
+    "a malformed or over-limit page extent is still refused before any full signed-frame decode (phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 1
+  },
+  {
+   "variant": "K2",
+   "what": "kept check removed: validation at the index build",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 8.0,
+   "othersRunning": 8,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "failed": [
+    "logical rows far past the old 32,768 through range extents are counted and keep the real index (phase 567)",
+    "the index build still rejects an invalid proof-byte or ownership observation (phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 2
+  },
+  {
+   "variant": "K3",
+   "what": "kept check removed: validation in the continuation",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 8.5,
+   "othersRunning": 8,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "failed": [
+    "the continuation still rejects an invalid proof-byte observation (phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 1
+  },
+  {
+   "variant": "K4",
+   "what": "kept check removed: the owner validation after replay",
+   "file": "src/crdt/accountReceive.ts",
+   "exit": 1,
+   "seconds": 8.4,
+   "othersRunning": 11,
+   "sha256Restored": "e9783ca383d76fd42b50bf7b570213f2e0a6587842e258eaf40da8df7f1c31b0",
+   "failed": [
+    "the live owner validates its continuation with no size gate and no retained-graph walk (F1, phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 1
+  },
+  {
+   "variant": "K5",
+   "what": "kept check removed: the proof-byte observation check in the validation itself",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 8.3,
+   "othersRunning": 11,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "failed": [
+    "owned bytes past32MiB are reported without refusing the index, and invalid proof-byte observations are rejected",
+    "the index build still rejects an invalid proof-byte or ownership observation (phase 567)",
+    "the continuation still rejects an invalid proof-byte observation (phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 3
+  },
+  {
+   "variant": "C1",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "failed": [
+    "the default remains the shared-record calculation, and either mode counts logical rows past the old ceiling and keeps the real index (phase 567)",
+    "logical work counts each admitted position without expanding it into physical witness rows",
+    "logical rows far past the old 32,768 through range extents are counted and keep the real index (phase 567)",
+    "a member's receipts at the maximum extent add no index entries; the index keeps five per own position and no buffers (phase 567)",
+    "an append past the old physical, byte and expanded-work bounds stays incremental and equals independent full replay (phase 567)",
+    "successful append keeps logical work, actual ownership bounds and the predecessor unmodified",
+    "an appended interior page shares one parse across classification, epoch and saved verification with exact full agreement"
+   ],
+   "total": 40,
+   "numFailed": 7,
+   "note": "summary line printed by the driver (exit, time, restored hash); the run then stopped on a malformed K5 definition before writing its file, so the failed cases are taken from this variant's reporter output; K5 was fixed and ran alone",
+   "what": "logical count: each extent counted without the row it occupies",
+   "seconds": 7.5,
+   "othersRunning": 11,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31"
+  },
+  {
+   "variant": "C2",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "failed": [
+    "the default remains the shared-record calculation, and either mode counts logical rows past the old ceiling and keeps the real index (phase 567)",
+    "the verified view includes separately owned receipt frames and retained originals in its byte charge",
+    "logical work counts each admitted position without expanding it into physical witness rows",
+    "logical rows far past the old 32,768 through range extents are counted and keep the real index (phase 567)",
+    "a member's receipts at the maximum extent add no index entries; the index keeps five per own position and no buffers (phase 567)",
+    "an append past the old physical, byte and expanded-work bounds stays incremental and equals independent full replay (phase 567)",
+    "successful append keeps logical work, actual ownership bounds and the predecessor unmodified",
+    "an appended interior page shares one parse across classification, epoch and saved verification with exact full agreement"
+   ],
+   "total": 40,
+   "numFailed": 8,
+   "note": "summary line printed by the driver (exit, time, restored hash); the run then stopped on a malformed K5 definition before writing its file, so the failed cases are taken from this variant's reporter output; K5 was fixed and ran alone",
+   "what": "reporting: usage no longer returns the logical count",
+   "seconds": 7.4,
+   "othersRunning": 11,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31"
+  },
+  {
+   "variant": "H1",
+   "what": "hidden-dependence style: prefix comparison stops at row 32,768",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 7.2,
+   "othersRunning": 11,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "failed": [
+    "past the old bounds, a changed, a removed and a reordered old row past index 32,768 are each refused (phase 567)"
+   ],
+   "total": 40,
+   "numFailed": 1
+  }
+ ],
+ "realSize": [
+  {
+   "variant": "NONE",
+   "what": "as built, no variant",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 0,
+   "seconds": 47.5,
+   "othersRunning": 11,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "lines": [
+    "LEDGER-REAL-SIZE history {\"rows\":44900,\"rawBytes\":34158746,\"receipts\":1100,\"buildMs\":5927}",
+    "LEDGER-REAL-SIZE open {\"ms\":16407,\"adopted\":true,\"logicalRows\":52600,\"indexSizes\":{\"capsules\":5000,\"sources\":5000,\"used\":5000,\"expected\":5000,\"envelopes\":5000}}",
+    "LEDGER-REAL-SIZE send {\"steps\":[121,106,104,96,97,103],\"full\":0,\"extended\":6,\"proposals\":2,\"fallbacks\":0}",
+    "LEDGER-REAL-SIZE send {\"steps\":[101,97,113,99,116,98],\"full\":0,\"extended\":6,\"proposals\":2,\"fallbacks\":0}",
+    "LEDGER-REAL-SIZE receive {\"ms\":173,\"full\":0,\"extended\":1}",
+    "LEDGER-REAL-SIZE receive {\"ms\":174,\"full\":0,\"extended\":1}",
+    "LEDGER-REAL-SIZE replay {\"ms\":16548,\"equal\":true,\"rows\":44932}",
+    "LEDGER-REAL-SIZE refusals {\"envelope\":32772,\"attempt\":32771,\"changed\":\"Unreadable spool entry: Error: Malformed network envelope\",\"removed\":\"Envelope lacks latest invocation grant\",\"reordered\":\"Spool transition without open position\"}",
+    "LEDGER-REAL-SIZE total {\"ms\":46103}"
+   ]
+  },
+  {
+   "variant": "OLD",
+   "what": "all nine ledger bounds put back (L1-L9) for the real-size case",
+   "file": "src/crdt/incrementalAccountLedger.ts",
+   "exit": 1,
+   "seconds": 88.9,
+   "othersRunning": 11,
+   "sha256Restored": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+   "lines": [
+    "LEDGER-REAL-SIZE history {\"rows\":44900,\"rawBytes\":34158753,\"receipts\":1100,\"buildMs\":5810}",
+    "LEDGER-REAL-SIZE open {\"ms\":15987,\"adopted\":false,\"logicalRows\":52600,\"indexSizes\":{}}",
+    "LEDGER-REAL-SIZE send {\"steps\":[2520,2476,2499,2516,2498,2540],\"full\":6,\"extended\":0,\"proposals\":2,\"fallbacks\":2}",
+    "LEDGER-REAL-SIZE send {\"steps\":[2491,2541,2475,2470,2533,2514],\"full\":6,\"extended\":0,\"proposals\":2,\"fallbacks\":2}",
+    "LEDGER-REAL-SIZE receive {\"ms\":2519,\"full\":1,\"extended\":0}",
+    "LEDGER-REAL-SIZE receive {\"ms\":2501,\"full\":1,\"extended\":0}",
+    "LEDGER-REAL-SIZE replay {\"ms\":16160,\"equal\":true,\"rows\":44932}",
+    "LEDGER-REAL-SIZE refusals {\"envelope\":32772,\"attempt\":32771,\"changed\":\"Unreadable spool entry: Error: Malformed network envelope\",\"removed\":\"Envelope lacks latest invocation grant\",\"reordered\":\"Spool transition without open position\"}",
+    "LEDGER-REAL-SIZE total {\"ms\":87374}"
+   ]
+  }
+ ],
+ "realSizeNote": "Run on the final bytes of test/ledger-real-size/ledger.real-size.ts (sha256 8476fe48...). Earlier runs of both, before a type-annotation-only edit to that file, gave the same counts."
+}

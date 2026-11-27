@@ -849,7 +849,7 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "ddfb6b2c3768f22a6f581f4ba85b8232a51a024302d6b4bfa63efa5118cc7e4a"
+      "sha256": "e9783ca383d76fd42b50bf7b570213f2e0a6587842e258eaf40da8df7f1c31b0"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",
@@ -1137,7 +1137,7 @@
     },
     {
       "path": "src/crdt/incrementalAccountLedger.ts",
-      "sha256": "dc32d4cb066091f09ff78f6fee3c17794effe3ab850f13f68081a7a56b331108"
+      "sha256": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31"
     },
     {
       "path": "src/crdt/index.ts",
@@ -2211,15 +2211,15 @@
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 291
+          "line": 281
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 384
+          "line": 364
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 464
+          "line": 443
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",
@@ -2289,7 +2289,7 @@
       "sites": [
         {
           "path": "src/crdt/accountReceive.ts",
-          "line": 974
+          "line": 971
         }
       ]
     },
@@ -2423,15 +2423,15 @@
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 247
+          "line": 237
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 290
+          "line": 280
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 384
+          "line": 364
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",
@@ -4249,11 +4249,11 @@
       "sites": [
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 384
+          "line": 364
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 428
+          "line": 408
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",

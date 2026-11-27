@@ -146,7 +146,7 @@ import { createVerificationMemo } from './verificationMemo';
 import {
   extendAccountLedger,
   indexVerifiedLedger,
-  accountLedgerIndexBounds,
+  accountLedgerLogicalRows,
   sameAccountLedger,
   type AccountLedgerView,
 } from './incrementalAccountLedger';
@@ -858,7 +858,8 @@ async function openAccountReceiveOwner(
           }
           syntaxTurn.complete(result);
           if (!audit) resetSemanticAudit();
-          // A refused index (bounds at indexVerifiedLedger) puts every later change on this path.
+          // A refused index (a structural condition at indexVerifiedLedger, never a size since
+          // phase 567) puts every later change on this path.
           if (incremental && !audit) adoptedIndexes = !!result.indexes;
           return result;
         } finally {
@@ -924,13 +925,9 @@ async function openAccountReceiveOwner(
                       previous.delivery.acceptedThrough,
                     );
                   const result = { ...next, inbound };
-                  // Recheck the fresh retained graph after replay adds originals/proofs. Dropping
-                  // indexes preserves the verified state and selects the full reference next turn.
-                  if (
-                    !accountLedgerIndexBounds(result, records, memo.ownedBytes(), recordOwnership)
-                      .eligible
-                  )
-                    delete result.indexes;
+                  // Validate the fresh retained graph's observation inputs and extents after
+                  // replay adds originals/proofs. Since phase 567 no size drops the indexes here.
+                  accountLedgerLogicalRows(result, records, memo.ownedBytes(), recordOwnership);
                   sinceAudit += records.filter((r) => r.seq > (before.at(-1)?.seq ?? 0)).length;
                   sinceAuditPositions = Math.min(
                     WARM_AUDIT_FORCE_POSITIONS,

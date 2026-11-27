@@ -1,0 +1,24 @@
+// Phase 567 run recipe: complete the served build's identity record as the spec verifies it.
+import { readFileSync, writeFileSync, readdirSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+const [record, build] = process.argv.slice(2);
+const files = (directory, prefix = '') =>
+  readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = prefix + entry.name;
+    if (entry.isSymbolicLink()) throw Error('symlink');
+    if (entry.isDirectory()) return files(join(directory, entry.name), path + '/');
+    return path === 'index-ceiling-identity.json' ? [] : [path];
+  });
+const assets = files(build).sort().map((path) => {
+  const bytes = readFileSync(join(build, path));
+  return [path, createHash('sha256').update(bytes).digest('hex'), bytes.length];
+});
+const identity = JSON.parse(readFileSync(record, 'utf8'));
+Object.assign(identity, {
+  servedDirectory: realpathSync(build),
+  assetDigest: createHash('sha256').update(JSON.stringify(assets)).digest('hex'),
+  assetCount: assets.length,
+});
+writeFileSync(join(build, 'index-ceiling-identity.json'), JSON.stringify(identity, null, 2) + '\n');
+console.log(JSON.stringify({ assetCount: assets.length, assetDigest: identity.assetDigest, served: identity.servedDirectory }));

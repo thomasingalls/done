@@ -52,9 +52,9 @@ is permitted after retirement.
 New protocol events retain their exact expected epoch, signatures, witness extension, source ordering,
 delivery and inbound checks. New unallocated capsules also require durable content coverage, matching
 the full baseline reader. Positive coverage reuse cannot turn a failed coverage check into success.
-Checkpoint installation, legacy own-inbound events, changed old rows, or exceeded index bounds take
-full replay. Current index limits remain 32,768 rows/sources and 32 MiB; this adapter does not remove
-the existing large-suffix fallback. It does not enable generic content compaction on reduced stores.
+Checkpoint installation, legacy own-inbound events or changed old rows take full replay. Since
+phase 567 no history size does: the index limits of 32,768 rows/sources and 32 MiB were removed
+(decisions, 2026-11-27). It does not enable generic content compaction on reduced stores.
 
 The private verifier owns its buffers; caller projections remain detached. Selection leases still
 bind to the complete validated view. Incremental replacement uses the existing alias-safe ownership

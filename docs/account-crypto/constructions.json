@@ -2461,13 +2461,13 @@
       "sourceSites": [
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 384,
+          "line": 364,
           "label": "done/source-capture/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 428,
+          "line": 408,
           "label": "done/source-capture/v1",
           "kind": "literal"
         },
@@ -2562,19 +2562,19 @@
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 247,
+          "line": 237,
           "label": "done/account-spool/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 290,
+          "line": 280,
           "label": "done/account-spool/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 384,
+          "line": 364,
           "label": "done/account-spool/v1",
           "kind": "literal"
         },
@@ -2695,19 +2695,19 @@
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 291,
+          "line": 281,
           "label": "done/account-delivery/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 384,
+          "line": 364,
           "label": "done/account-delivery/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 464,
+          "line": 443,
           "label": "done/account-delivery/v1",
           "kind": "literal"
         },
@@ -4511,7 +4511,7 @@
         },
         {
           "path": "src/crdt/accountReceive.ts",
-          "line": 974,
+          "line": 971,
           "label": "done/account-ledger-reference-mismatch",
           "kind": "literal"
         },
