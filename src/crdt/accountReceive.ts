@@ -215,6 +215,7 @@ import {
 import {
   createInboundReceiptTurn,
   verifyInboundPage,
+  verifySelfReconciliationPage,
   prepareInboundPage,
   InboundError,
   type InboundContext,
@@ -2218,7 +2219,8 @@ async function openAccountReceiveOwner(
           // Own successful plaintext before wait's final lifetime check can reject it.
           try {
             await task.wait(async () => {
-              result = await verifyInboundPage(
+              const verify = selfOnly ? verifySelfReconciliationPage : verifyInboundPage;
+              result = await verify(
                 contextAt(
                   publisherContext(base, r.publisher),
                   publisherState(s, base, r.publisher),

@@ -1,0 +1,15 @@
+// Scratch config for probe 573b only. Root stays the worktree so its dependencies resolve.
+import { defineConfig } from 'vitest/config';
+const WT = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1';
+const HERE = '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/573b/probe';
+export default defineConfig({
+  root: WT,
+  server: { fs: { strict: false, allow: [WT, HERE, '/private/tmp', '/tmp'] } },
+  test: {
+    dir: HERE,
+    include: ['**/*.probe.test.ts'],
+    environment: 'node',
+    setupFiles: [WT + '/test/setup.ts'],
+    testTimeout: 60000,
+  },
+});

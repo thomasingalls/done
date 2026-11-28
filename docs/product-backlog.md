@@ -632,6 +632,14 @@ a stall. What it left:
   snapshot carried that device's own document". That premise was false: the packaged test's waits
   caught the app's automatic uploads, so the two edits it called accepted were never accepted; with
   the test waiting for real acceptance, recovery from exact snapshots restores them (571j).
+  Phase 573 fixes the self-read on this branch. Both the preceding and repaired readers reopened
+  the same reduced stores. The old build still reports its receive refusal after rollback.
+  [Implementation and focused checks](./development-evidence/2026-11-27-post-release-repair/573-recovered-device-receiving/README.md).
+- **Recovered-device local reduction.** In phase 573, immediately after successful direct and
+  paired-account recoveries, the predecessor's local reducer returned `durable-attempt` with
+  confirmed writing. The retained, completed recovery was still in the approval progress slot.
+  Determine when that ceremony can safely count as settled. Phase 573's fixture sets it aside
+  only on a disposable device to exercise reduced-store compatibility.
 - **HIST-DELETED-CONTENT-GAP — snapshot equality does not compare content deleted on both sides**
   (found in phase 571, by test). `sameDocState` falls back to comparing both documents normalised
   through a collecting Yjs document, which keeps deleted items' identifiers and lengths and drops

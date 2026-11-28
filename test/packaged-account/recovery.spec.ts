@@ -15,6 +15,7 @@ import {
 import { startService, stopService } from './server';
 import { pending, compared, unlock, createdAccount } from '../device-enrollment/helpers';
 import { DatabaseSync } from 'node:sqlite';
+import { confirmBySelfRead, openSavedRecovery } from './recovered-receive';
 
 test('packaged recovery resumes, detaches old devices and supports enrollment, rotation and recovery again', async ({
   page,
@@ -169,14 +170,7 @@ test('packaged recovery resumes, detaches old devices and supports enrollment, r
       await openMenuSection(old, 'Account');
       await old.getByRole('button', { name: 'Lock workspace', exact: true }).click();
     }
-    const openRecovered = async () => {
-      await next.goto('/accounts');
-      await next.getByRole('button', { name: /^Open saved recovery, account/ }).click();
-      await next.getByLabel('Unlock code', { exact: true }).fill(code);
-      await next.getByRole('button', { name: 'Unlock saved recovery', exact: true }).click();
-      await next.getByRole('button', { name: 'Open recovered writing', exact: true }).click();
-      await expect(next.locator('.shell')).toBeVisible();
-    };
+    const openRecovered = () => openSavedRecovery(next, code);
     await openRecovered();
     await openMenuSection(next, 'Account');
     await next.getByRole('button', { name: 'Devices', exact: true }).click();
@@ -480,6 +474,7 @@ test('a never-paired account recovers and admits its next device without an orig
       [recovered],
       'Writing after first-device-only recovery',
     );
+    await confirmBySelfRead(next, dbPath, 2, 'Confirmed by a recovery self-read');
     // This owner holds only generation two. Its recovery intent must establish the older
     // snapshot and handoff coverage before it can produce a new current-key snapshot.
     await openMenuSection(next, 'Data');
@@ -505,6 +500,13 @@ test('a never-paired account recovers and admits its next device without an orig
     );
     await expect(joining.locator('.shell')).toContainText(ACCEPTED[1]);
     await expect(joining.locator('.shell')).not.toContainText(UNSENT);
+    // Reopen the original recovery installation after its authority advanced through enrollment.
+    await openSavedRecovery(next, code);
+    await expect(next.locator('.shell')).toContainText('Confirmed by a recovery self-read');
+    await openMenuSection(next, 'Sync');
+    await expect(next.locator('.sync-details')).toContainText(/Last successful receive check: \d/, {
+      timeout: 30000,
+    });
   } finally {
     try {
       await Promise.allSettled([later.close(), replacement.close()]);
