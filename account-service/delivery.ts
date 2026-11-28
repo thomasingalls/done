@@ -808,16 +808,38 @@ async function verifyLedgerWitness(
   }
   if (commitment !== (witness?.hash ?? ZERO_LEDGER)) throw Error('Delivery ledger commitment');
 }
-export async function census(s: Snapshot, auth: Authority, reuse?: DeliveryVerification) {
-  const prefix = reuse?.tips?.prefix(s);
-  let count = prefix?.count ?? 0,
-    commitment = prefix?.commitment ?? ZERO_LEDGER,
-    through = prefix?.through ?? 0,
-    previous = prefix?.previous ?? ZERO_REFUSAL;
-  const accepted = new Map<number, Bytes>(),
-    refused = new Map<string, Bytes>(),
-    issued = new Map<string, number>(),
-    closedPositions = new Set<number>();
+/** A census's complete result: the verified end of a ledger and the maps its later rows are checked
+ * against. `census(s, auth, reuse, from)` continues one (phase 570). */
+export interface LedgerCensus {
+  count: number;
+  commitment: string;
+  through: number;
+  previous: string;
+  accepted: Map<number, Bytes>;
+  refused: Map<string, Bytes>;
+  issued: Map<string, number>;
+  closedPositions: Set<number>;
+}
+export async function census(
+  s: Snapshot,
+  auth: Authority,
+  reuse?: DeliveryVerification,
+  from?: LedgerCensus,
+) {
+  // `from` (phase 570): a complete census of the rows before `s.rows`, which then holds only the
+  // rows after them. Its maps are copied, so each later row is checked exactly as one census of the
+  // whole ledger would check it, and the witness `s` carries must match the end. The quarantine
+  // check in `prefix` still applies; a verified-tip prefix is never combined with it.
+  const prefix = reuse?.tips?.prefix(s),
+    start = from ?? prefix;
+  let count = start?.count ?? 0,
+    commitment = start?.commitment ?? ZERO_LEDGER,
+    through = start?.through ?? 0,
+    previous = start?.previous ?? ZERO_REFUSAL;
+  const accepted = new Map<number, Bytes>(from?.accepted),
+    refused = new Map<string, Bytes>(from?.refused),
+    issued = new Map<string, number>(from?.issued),
+    closedPositions = new Set<number>(from?.closedPositions);
   const witness =
     (s.publisher ? s.publisherWitness : s.promotion.delivery_witness) == null
       ? null
@@ -951,12 +973,18 @@ export async function census(s: Snapshot, auth: Authority, reuse?: DeliveryVerif
     issued,
     closedPositions,
   };
-  reuse?.tips?.remember(s, auth, result);
+  // A continued census's rows are not the whole ledger, so it never becomes a verified tip.
+  if (!from) reuse?.tips?.remember(s, auth, result);
   return result;
 }
-export async function verifiedCensus(s: Snapshot, auth: Authority, reuse?: DeliveryVerification) {
+export async function verifiedCensus(
+  s: Snapshot,
+  auth: Authority,
+  reuse?: DeliveryVerification,
+  from?: LedgerCensus,
+) {
   try {
-    return await census(s, auth, reuse);
+    return await census(s, auth, reuse, from);
   } catch (cause) {
     if (reuse?.tips && !(cause instanceof LedgerIntegrityError)) reuse.tips.failure(s);
     throw cause;

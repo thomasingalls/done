@@ -160,6 +160,18 @@ census and honor the same quarantine. Operator diagnostics always use `ledger-in
 delivery and history-read responses use that unsigned reason. Older closed lifecycle refusal
 envelopes retain their generic unavailable/storage refusal. No refusal grants client remint authority.
 
+### A continued census for history mutations (2026-11-28, phase 570)
+
+Not deployed; its security review is pending. `census(s, auth, reuse, from)` takes `from`, a
+complete census of a ledger's rows before `s.rows`, with its maps (accepted, refused, issued
+refusals, closed positions), and `s.rows` holds only the rows after them. It checks each of those
+rows exactly as one census of the whole ledger would, then the event count and chain hash against
+the witness `s` carries. It is never remembered as a verified tip, and the quarantine check still
+applies. Only the history checkpoint's publish, admit, discard and prune use it, to prove an
+append that landed after their capture (see the 2026-11-28 follow-up in
+[account history management](./account-history-management.md)). Delivery, reads and every other
+caller are unchanged: without `from` the census is the one above.
+
 ## Evidence and following boundary
 
 Independent Node/OpenSSL fixtures construct and verify envelope/wrapper/response bytes; 80 generated

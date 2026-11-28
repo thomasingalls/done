@@ -582,6 +582,8 @@ export async function devices(t, count = 2, { http = false } = {}) {
       return r ? JSON.parse(r.value) : null;
     },
     devices: roles.map(device),
+    /** Each device's credential and signing key, for `upload(n, role)` (phase 570). */
+    roles,
     positions: () => [...positions].map(([credentialId, position]) => ({ credentialId, position })),
   };
 }

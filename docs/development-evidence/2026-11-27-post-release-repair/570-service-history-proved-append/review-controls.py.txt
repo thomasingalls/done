@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Reviewer's controls for phase 570. Each variant edits one service file, runs the named node test
+files, restores the file and checks its sha256. Usage: controls.py [--wide] [names...]"""
+import hashlib, json, re, subprocess, sys, pathlib
+
+ROOT = pathlib.Path('/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1')
+OUT = pathlib.Path(__file__).parent
+NEW = ['test/account-history/proved-append.test.mjs']
+WIDE = NEW + ['test/account-history/service.test.mjs', 'test/account-history/pruning.test.mjs',
+              'test/account-history/race.test.mjs', 'test/account-history/cache-scope.test.mjs']
+HC = 'account-service/historyCheckpoint.ts'
+VARIANTS = {
+    # The round commits on the look alone: the complete capture is never compared.
+    'Q2': (HC, "          held = !!seen && !added && view.current() === want;\n",
+               "          held = !!seen && !added;\n"),
+    # The original stream's proved witness is not carried into the expected capture.
+    'Q3': (HC, "        const witness = proved.has(original)\n          ? proved.get(original)!.witness\n          : before.original.promotion.delivery_witness;\n",
+               "        const witness = before.original.promotion.delivery_witness;\n"),
+    # A proved suffix keeps the witness from before it.
+    'Q4': (HC, "          proved.set(id, { ...p, ledger, rows: [...p.rows, ...s.rows], witness: witnessOf(s) });\n",
+               "          proved.set(id, { ...p, ledger, rows: [...p.rows, ...s.rows], witness: p.witness });\n"),
+    # Every round is proved from the attempt's first census, not from the last proved end.
+    'Q5': (HC, "          const ledger = await verifiedCensus(s, p.authority, reuse, p.ledger);\n",
+               "          const ledger = await verifiedCensus(s, p.authority, reuse, ledgers.get(id)!);\n"),
+    # The look reads past the captured rows, not past what is proved.
+    'Q6': (HC, "            p ? p.ledger.count : s.rows.length,\n",
+               "            s.rows.length,\n"),
+    # Every stream's suffix is proved under the original device's authority.
+    'Q9': (HC, "        proved.set(id, { authority, ledger, rows: [], witness: witnessOf(s) });\n",
+               "        proved.set(id, { authority: authorities.get(original)!, ledger, rows: [], witness: witnessOf(s) });\n"),
+    # The complete comparison ignores the catalog, the retained records, the discard row and the
+    # source inventory: another device's history mutation landing mid-way is tolerated.
+    'Q22': (HC, "        return now ? captureBytes({ ...now, streams: [...now.streams].sort(byPublisher) }) : null;\n",
+                "        return now\n          ? captureBytes({\n              ...now,\n              catalog: before.catalog,\n              records: before.records,\n              discard: before.discard,\n              handoffs: before.handoffs,\n              streams: [...now.streams].sort(byPublisher),\n            })\n          : null;\n"),
+}
+
+def sha(p):
+    return hashlib.sha256((ROOT / p).read_bytes()).hexdigest()
+
+def run(files):
+    n = subprocess.run(['node', '--test', '--test-concurrency=1', *files], cwd=ROOT,
+                       capture_output=True, text=True, timeout=1500)
+    out = n.stdout + n.stderr
+    failed = []
+    for line in out.split('\n'):
+        m = re.match(r'^✖ (.*?)( \([0-9.]+ms\))?$', line)
+        if m and m.group(1)[:150] not in failed:
+            failed.append(m.group(1)[:150])
+    tests = re.search(r'ℹ tests (\d+)', out)
+    return n.returncode, failed, int(tests.group(1)) if tests else None
+
+args = sys.argv[1:]
+files = WIDE if '--wide' in args else NEW
+names = [a for a in args if a != '--wide'] or list(VARIANTS)
+results = {}
+for name in names:
+    if name == 'NONE':
+        code, failed, tests = run(files)
+        results[name] = {'exit': code, 'tests': tests, 'failed': failed}
+        print(name, 'exit', code, 'tests', tests, 'failed', len(failed), flush=True)
+        continue
+    path, old, new = VARIANTS[name]
+    original = (ROOT / path).read_text()
+    before = sha(path)
+    assert original.count(old) == 1, (name, 'anchor count', original.count(old))
+    try:
+        (ROOT / path).write_text(original.replace(old, new))
+        code, failed, tests = run(files)
+    finally:
+        (ROOT / path).write_text(original)
+    assert sha(path) == before, (name, 'not restored')
+    results[name] = {'file': path, 'exit': code, 'tests': tests, 'failed': failed, 'restored': before}
+    print(name, 'exit', code, 'tests', tests, 'failed', len(failed), flush=True)
+    for f in failed[:6]:
+        print('   ', f, flush=True)
+    if len(failed) > 6:
+        print('    … and', len(failed) - 6, 'more', flush=True)
+tag = ('wide-' if '--wide' in args else '') + '-'.join(names)[:70]
+(OUT / ('controls-' + tag + '.json')).write_text(json.dumps(results, indent=2))

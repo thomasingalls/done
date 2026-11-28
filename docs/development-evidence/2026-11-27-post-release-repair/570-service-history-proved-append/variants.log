@@ -1,0 +1,42 @@
+BASE caught by {'proved-append.test.mjs': 17}
+PROTO caught by {'proved-append.test.mjs': 25}
+PROTO-M caught by {'proved-append.test.mjs': 23}
+W1 caught by {'proved-append.test.mjs': 5}
+P1 caught by {'proved-append.test.mjs': 18}
+P2 caught by {'proved-append.test.mjs': 12}
+P3 caught by {'proved-append.test.mjs': 20}
+M1 caught by {'proved-append.test.mjs': 2}
+R1 caught by {'proved-append.test.mjs': 2}
+S1 caught by {'proved-append.test.mjs': 1}
+Traceback (most recent call last):
+  File "/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/570/variants.py", line 215, in <module>
+    main()
+    ~~~~^^
+  File "/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/570/variants.py", line 201, in main
+    results[name] = {'what': V[name][0], 'file': V[name][1], 'tests': run_tests()}
+                                                                      ~~~~~~~~~^^
+  File "/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/570/variants.py", line 160, in run_tests
+    p = subprocess.run(['node', '--test', '--test-reporter=tap', '--test-timeout=120000', f], cwd=W,
+                       capture_output=True, text=True, timeout=900)
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/subprocess.py", line 671, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/subprocess.py", line 1395, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/subprocess.py", line 2412, in _communicate
+    new_offset, completed = _communicate_io_posix(
+                            ~~~~~~~~~~~~~~~~~~~~~^
+        selector,
+        ^^^^^^^^^
+    ...<4 lines>...
+        endtime,
+        ^^^^^^^^
+        close_on_eof=True)
+        ^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/subprocess.py", line 291, in _communicate_io_posix
+    ready = selector.select(remaining)
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/selectors.py", line 398, in select
+    fd_event_list = self._selector.poll(timeout)
+KeyboardInterrupt
+exit 130

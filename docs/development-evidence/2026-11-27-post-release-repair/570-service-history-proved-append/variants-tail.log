@@ -1,0 +1,6 @@
+F1 caught by {'cache-scope.test.mjs': 1}
+T1 caught by nothing
+S2 caught by nothing
+NONE caught by nothing
+restored, hashes checked
+exit 0

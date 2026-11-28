@@ -13,6 +13,21 @@ device from opening. Witness comparisons, full re-verification, four-attempt lim
 integrity refusals remain. See the [reproduction and repair evidence](./performance-experiments/2026-10-11-enrollment-history-race/README.md).
 That snapshot-race repair is deployed in `203a0655`; the older deployment chronology below remains historical.
 
+2026-11-28 follow-up (phase 570; not deployed; its security review is pending): publish, admit,
+discard and prune no longer start over when an upload lands while they are being verified. An
+upload appends decisions to one publisher's ledger and moves that ledger's witness, and nothing
+else. The service now commits across it only once it has proved it: the rows past the verified
+end are checked by continuing that ledger's census under the same authority, through the exact
+current ordinal, commitment and witness, outside the write transaction; inside it, the complete
+capture must be exactly the verified view plus the proved rows and witnesses (the authority
+header, the publishers by identity, every earlier row in order, every unchanged witness, the
+catalog, retained records, the discard row and the sources). A publisher's first decision (a new
+stream), any other change, or a ledger still moving after eight proving rounds starts the attempt
+over as before, at most four times, then `state-changed`. Missing, stale or mismatched witnesses
+refuse. Reads keep the exact comparison above. A committed mutation's signed reply names each
+publisher's tip as verified, which can be older than at commit; the released client only checks
+those heads against the roster. See the [phase 570 record](./development-evidence/2026-11-27-post-release-repair/570-service-history-proved-append/README.md).
+
 2026-10-09. Bounded product implementation, with unsigned intermediate commits authorized.
 Release validation remains paused until after a version is published and the operator resumes it.
 The retained :8443 installation now serves `95433108`, schema 26. The personal history walkthrough is deferred.
@@ -87,7 +102,9 @@ explicit offline upgrade; the retained development service remains schema 24 unt
 The catalog distinguishes latest, previous and one pending proposal. Admission advances it atomically
 against the exact parent. Publication does not block ordinary writes; proposed cuts are verified
 prefixes of complete authenticated ledgers, so later accepted edits remain suffixes. Missing catalog,
-checkpoint or ledger evidence refuses rather than reconstructing a plausible replacement.
+checkpoint or ledger evidence refuses rather than reconstructing a plausible replacement. Since
+phase 570 a publish, admit, discard or prune commits across such later edits only once it has
+proved them, and restarts on any other change (2026-11-28 follow-up above).
 
 `/account/history/v1/checkpoint` requires a remembered session's workspace grant and the current
 certified device signature. Requests are nonce-bound and short-lived; responses and catalog pointers
@@ -437,7 +454,9 @@ The signed maintenance request names the exact latest/previous snapshot pair. Th
 both admissions against historical membership, their ancestry, all publisher decision chains and the
 actual accepted cuts before preparing any removal. The commit compares the complete captured state
 and rechecks the live workspace grant; stale authority, a changed snapshot pair or lost authorization
-refuses. Publication, admission and pruning remain explicit Account-menu actions.
+refuses. (Since phase 570 that state may differ only by uploads the prune has proved; they convert
+nothing, because every accepted position they add lies above the verified tips and so above the
+older snapshot's cut.) Publication, admission and pruning remain explicit Account-menu actions.
 
 For accepted positions covered by the older retained snapshot, ciphertext is replaced by a bounded,
 service-signed conversion record. It retains the publisher's envelope/header and submission signatures,

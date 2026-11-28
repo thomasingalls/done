@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Phase 570: run one command with both service files as at the base (36b7c39d2), then restore
+them and check their sha256. Usage: at-base.py LOG -- COMMAND ...
+The command's stdout and stderr go to LOG; its exit code is appended."""
+import hashlib, os, subprocess, sys, time
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+BASE = '36b7c39d2'
+FILES = ['account-service/historyCheckpoint.ts', 'account-service/delivery.ts']
+
+
+def sha(path):
+    return hashlib.sha256(open(os.path.join(W, path), 'rb').read()).hexdigest()
+
+
+def main():
+    log = sys.argv[1]
+    assert sys.argv[2] == '--'
+    cmd = sys.argv[3:]
+    before = {f: sha(f) for f in FILES}
+    saved = {f: open(os.path.join(W, f), 'rb').read() for f in FILES}
+    t = time.time()
+    try:
+        for f in FILES:
+            src = subprocess.run(['git', 'show', f'{BASE}:{f}'], cwd=W, capture_output=True, check=True).stdout
+            open(os.path.join(W, f), 'wb').write(src)
+        with open(log, 'w') as out:
+            p = subprocess.run(cmd, cwd=W, stdout=out, stderr=subprocess.STDOUT, timeout=3600)
+        code = p.returncode
+    finally:
+        for f, b in saved.items():
+            open(os.path.join(W, f), 'wb').write(b)
+        assert {f: sha(f) for f in FILES} == before, 'restore failed'
+    with open(log, 'a') as out:
+        out.write(f'\nexit {code}; {round(time.time() - t, 1)} s; both service files restored, sha256 checked\n')
+    print('exit', code, 'restored and checked')
+
+
+main()

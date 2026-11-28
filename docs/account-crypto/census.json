@@ -269,7 +269,7 @@
     },
     {
       "path": "account-service/delivery.ts",
-      "sha256": "306f710a9a5ff2fbf4777b97e5b9a2c8dfaf38163fb80ac9e3d55c7c5e83e1aa"
+      "sha256": "e6094853c1e6802e2ab1bd0b05ded848c052fdf7adcb804db959a4cec0546f7f"
     },
     {
       "path": "account-service/deliveryVerification.ts",
@@ -309,7 +309,7 @@
     },
     {
       "path": "account-service/historyCheckpoint.ts",
-      "sha256": "9751180cc61f1a6f798cc768f07a4415677d058b6ef426ae3f1c25fb018abb3e"
+      "sha256": "ebda324a4cbc80bab696f7df303155807a8f92bb5614615abba50ac5236eaf29"
     },
     {
       "path": "account-service/historySources.ts",

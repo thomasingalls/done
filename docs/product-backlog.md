@@ -114,7 +114,12 @@ production. Pruning the log does not shrink the document; see compaction below.
   default). Investigation 569i (2026-11-27) planned H4 as S1 (service: new uploads stop restarting
   publish, admit and prune), S2 (the command as short storage steps, still on one task), S3 (run
   it beside sync), S4 (pace history reads), S5 (progress text), S6 (the scheduler starts under
-  continuous typing), S7 (a lab gate), S8 (optional fetch-ahead). S2 is done (phase 569).
+  continuous typing), S7 (a lab gate), S8 (optional fetch-ahead). S2 is done (phase 569). S1 is
+  built (phase 570, to the plan review below): publish, admit, discard and prune commit across an
+  upload they have proved, and restart as before on anything else. Not deployed, and it needs a
+  service rollout. Its security review is pending (the operator: "i'll probably have codex take a
+  look at this stage, remind me when we get there"). On 2026-11-28 the operator added a
+  step between S1 and S3: new snapshots hold exactly the checked uploads (HIST-SNAPSHOT-CONTRACT).
 - **AUTO-HIST-H1 — the device side is done (phase 568), the service side is not.** Done, flag still
   off: an ordinary race between devices (another device admitted a snapshot, or the carried sources
   changed, between two of this device's reads) no longer halts the scheduler for the session; it
@@ -167,6 +172,8 @@ production. Pruning the log does not shrink the document; see compaction below.
   while the catalog stays the same, since the failed attempt saved it.
   Phase 569 keeps the behaviour exactly (the opening step's "pin"). Repair, probably: compare with
   the record as history last wrote it, which S3's custody fence will carry anyway.
+  The exact-snapshot step (HIST-SNAPSHOT-CONTRACT) removes this read from Create, which closes
+  this item when it lands.
 
 ### Document growth
 
@@ -443,7 +450,15 @@ a stall. What it left:
   (verified outside the write transaction, its endpoint compared inside), otherwise today's retry;
   the relaxed rule for the four mutations only; streams compared by publisher, not by position.
   Controls owed: both missing-witness cases, a joined publisher's first upload, an appended
-  refusal, a competing prune, loss of the grant at commit. **Device (S3):** (1) the existing retry
+  refusal, a competing prune, loss of the grant at commit. *Built in phase 570* to these points,
+  with each control (`test/account-history/proved-append.test.mjs`, and
+  `append-size.node.mjs` by hand at 2,207 covered uploads); not deployed, security review
+  pending. Still open from the review's service part: reads (`read`, `source`) keep the exact
+  comparison, so steady uploads can still exhaust a read's four attempts (seen in-process with
+  an upload about every 20 ms; not at the lab's 0.4 s), and the final comparison still reads the
+  whole history in the write transaction (held 20 to 54 ms at 2,207 uploads on a desktop;
+  the 1.5 to 2.2 s moment the lab saw is not this, and its cause is still not established).
+  **Device (S3):** (1) the existing retry
   (`afterReceivedHandoffs`) runs the whole command again when receiving is busy, which in a split
   command can start a fresh Create after an admission committed (reproduced; Resume recovered): a
   busy write must wait for its own reserved turn and never start over, and an uncertain admission
@@ -458,27 +473,51 @@ a stall. What it left:
   are bound to the owner and the command and erased on every exit (phase 569 covers the window
   while the opening step hands them over). No corrupt baseline, stale membership or lost writing
   was observed for the device findings; they are gaps in the argument.
-- **HIST-SNAPSHOT-CONTRACT — what a verified snapshot may contain: two kinds of extra writing are
-  permitted; who proves it is still open** (the operator's two decisions of 2026-11-28,
-  `docs/decisions.md`). A snapshot contains at least everything accepted up to its signed
-  positions, which the verifying device proves (`src/crdt/historyCheckpoint.ts`
-  `admitHistoryCheckpoint` checks that nothing it replayed is missing, not that nothing is
-  extra). Decision 1: it may also contain this device's own authenticated, durably saved edits,
-  accepted or not, as the producer includes today. Decision 2: it may also contain other devices'
-  edits the service has accepted that arrived after Create chose its positions, which running
-  beside sync (S3) makes possible. Neither kind may advance a replay or pruning position, and
-  every receiver still processes the receipt of an edit it already holds. Builders are to be
-  given exactly that, not "as today". What the outside review established is narrow: the paths
-  it examined take positions from the signed cut, and replaying the one later edit it tested was
-  idempotent. A later deletion can make a restored snapshot say "after" where the independently
-  checked history says "before"; that is visible behaviour, and the decisions accept it.
-  **Open:** whether the verifier must independently prove the extra writing is only of these two
-  kinds, or trusts the producer (today it trusts the producer; the coverage check cannot tell the
-  kinds apart). **Owed:** S3's tests must show a receipt for an early-included edit is still
-  processed and no position moves; and
-  `docs/review/remediation/decisions/P-8-checkpoint-and-creation-authority.md` item 3 ("An extra
-  operation present in the snapshot but not accepted fails"), which nothing enforced, needs
-  amending to match.
+- **HIST-SNAPSHOT-CONTRACT — new snapshots are to hold exactly the uploads a second device
+  checked; not built** (the operator, 2026-11-28: "ok yes, we're adopting the updated direction,
+  reversing the previous two yesses"; `docs/decisions.md`). Today the producer merges its own
+  local document into the snapshot (`createHistoryCheckpoint`) and the verifier checks only that
+  nothing it replayed is missing (`admitHistoryCheckpoint`), so a second device will certify a
+  snapshot holding edits, deletions included, that the service never accepted. To build, as the
+  next phase, before S3 (investigation 571i, filed in the phase 570 record): Create builds from
+  the accepted replay alone, which removes the own-writing storage step, its pin and
+  `readNativeHistoryLocal`; the verifier requires `sameDocState` with its own replay; no service
+  or format change. Tests owed, each failing on today's code: an extra deletion, an extra
+  insertion and rewritten content are refused; an exact snapshot is admitted; the producer's
+  unsent edit is absent from its snapshot, survives the producer's own install and reduction,
+  uploads afterwards and reaches the other device; a snapshot built on an older one inherits what
+  that holds; the mixed-version cases. Four packaged specs prove "came through the snapshot" by
+  blocking the producer's uploads and must be redesigned (`history.spec.ts` case 2, both
+  `recovery.spec.ts` cases, `membership-connection.spec.ts`, `receiver-compatibility.spec.ts`).
+  What it costs, which the operator accepted: an edit that existed only on a device lost, wiped
+  or removed before upload, or on a device whose sending has stopped for good, is no longer
+  rescued by a snapshot that device made. Not yet put to the operator: the sentence for a named
+  refusal ("holds writing that was not accepted": discard on the device that made it, then create
+  again), and one run of the released build against an updated device before release. P-8 item 3
+  becomes true and enforced for new snapshots; `docs/account-history-management.md` (the
+  sentences about owners adding their originals) and `docs/TRD.md` near 1453 need amending then.
+- **HIST-HANDOFF-UNSENT — the add-a-device handoff still carries the source device's unsent
+  writing into shared state** (the operator, 2026-11-28: "Ok to leave the add-a-device handoff
+  for now, but I'll want that on the to-do list we have going"). When a device is added, the
+  existing device builds the handoff snapshot from the accepted replay merged with its own local
+  document (`src/crdt/replacementCheckpoint.ts`, through `prepareNativeReplacement`), and every
+  later history snapshot lists it as a source. So a faulty or compromised source device can still
+  change what other devices restore through that snapshot alone, which is what
+  HIST-SNAPSHOT-CONTRACT closes for history snapshots. It is a manual step the person starts on
+  the device in their hand. Closing it is separate work on the add-a-device flow: build the
+  handoff from accepted writing only and have the joining device, or a second existing one, check
+  it; the same own-writing read also still runs unreduced there (see AUTO-HIST-LOCAL-UNREDUCED).
+- **AUTO-HIST-APPEND-ROUNDS — the service's bound on proving appends is a judgement, unmeasured at
+  the affected account's size** (phase 570; raised at its review). A publish, admit, discard or
+  prune now looks up to 8 times per attempt, 4 attempts, each look proving what landed during the
+  last; it gives up with `state-changed` only if an upload lands in every one of 32 rounds. A
+  round took 24 to 47 ms at 2,207 uploads on a desktop, in-process. Each round still serializes
+  the whole history, so its length grows with the ledger: perhaps 0.4 to 0.75 s at 35,000 rows
+  (an estimate by proportion, not a run), which a card every 0.4 s could keep up with. The
+  operator's rule is that a limit comes from measurement and may slow this work but never block
+  it. Measure a round at 35,000 rows; then either bound the rounds by the request's lifetime in
+  place of a count, or stop re-serializing the whole history each round. Reads have the same
+  exposure and no relief yet (AUTO-HIST-PLAN-REVIEW).
 - **AUTO-HIST-LOCAL-UNREDUCED — the own-writing step is unmeasured on an unreduced device**
   (raised by the outside review, 2026-11-28). After S3 one storage step still holds the queue for
   its whole length: reading this device's own saved writing. The lab timed it at 0.14 to 0.21 s on
@@ -486,6 +525,8 @@ a stall. What it left:
   ledger and replays the document inside the step; the affected devices had 32,644 and 35,379
   local records. Measure typing to durable, delivery both ways and completion on a representative
   unreduced history before the lab gate (S7); a remote arrival time alone does not show it.
+  The exact-snapshot step (HIST-SNAPSHOT-CONTRACT) removes this read from history commands, so
+  the measurement is then owed only for the add-a-device handoff, which keeps it.
 - **TEST-HISTORY-SPEC-FAULT — the history spec's second case fails at the base** (found in phase
   569). `test/packaged-account/history.spec.ts` "two native device owners independently admit
   snapshots and keep two-way delivery" times out at line 136 waiting for its page-side IndexedDB
@@ -504,6 +545,13 @@ a stall. What it left:
   `package.json`. Its three controls (stale success after abort, late reinstatement, a changed old
   row classified as an append) have no other home; the repair is to name which of the two sites
   the fault belongs to.
+- **TEST-LIVENESS-ANCHOR — six `test/account-liveness` cases fail** (found in phase 570, which
+  does not touch what they measure; the same at its base `36b7c39d2`). Five stop at "Unsupported
+  function anchor": `test/account-liveness/instrument.mjs` treats every variable named `state` in
+  `src/crdt/accountReceive.ts` as a function to instrument, and that file has non-function ones
+  (the same declarations are there at phase 568). The sixth, `service-cache.test.mjs` with a
+  64 KiB checkpoint, counts 116 signature checks between a cold and a warm inbound read where it
+  expects 105. Not in CI; the `pnpm account:liveness` campaign runs some of them. Not investigated.
 - **TEST-MOCK-CYCLE — an import cycle through `src/crdt/inboundLedger.ts` can leave a test's mock of
   it silently unapplied** (found in phase 545). Tests that mock it should assert the mock ran.
 - **TEST-NODE-VERSION — local Node is 26; CI pins 24.22.1.**

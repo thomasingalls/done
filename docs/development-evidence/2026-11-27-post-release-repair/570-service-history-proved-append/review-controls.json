@@ -1,0 +1,155 @@
+{
+  "deliveredTestsNewFile": {
+    "NONE": {
+      "exit": 0,
+      "tests": 43,
+      "failed": []
+    },
+    "Q2": {
+      "file": "account-service/historyCheckpoint.ts",
+      "exit": 1,
+      "tests": 43,
+      "failed": [
+        "an earlier row changed during publish, beside a valid upload, is never committed against: the attempt starts over and is refused",
+        "a competing prune that rewrites an earlier row in place during prune, beside a valid upload: this prune starts over and converts nothing more",
+        "failing tests:"
+      ],
+      "restored": "ebda324a4cbc80bab696f7df303155807a8f92bb5614615abba50ac5236eaf29"
+    },
+    "Q3": {
+      "file": "account-service/historyCheckpoint.ts",
+      "exit": 1,
+      "tests": 43,
+      "failed": [
+        "an ordinary upload landing during publish is proved, and publish commits on its first attempt",
+        "an ordinary upload landing during admit is proved, and admit commits on its first attempt",
+        "an ordinary upload landing during discard is proved, and discard commits on its first attempt",
+        "an ordinary upload landing during prune is proved, and prune commits on its first attempt",
+        "uploads landing during every attempt of publish: it commits on its first (before phase 570, state-changed after four)",
+        "uploads landing during every attempt of admit: it commits on its first (before phase 570, state-changed after four)",
+        "uploads landing during every attempt of discard: it commits on its first (before phase 570, state-changed after four)",
+        "uploads landing during every attempt of prune: it commits on its first (before phase 570, state-changed after four)",
+        "a refusal decision appended during publish is proved with the ledger: the ordinal advances, the accepted position does not, and publish commits on its",
+        "an upload during publish that answers a refusal from before the capture is proved with that refusal\u2019s issue: publish commits on its first attempt",
+        "uploads by both devices during publish, on the original stream and a joined one, are proved together: publish commits on its first attempt",
+        "nothing else runs while the write transaction is held: a microtask queued as it opens finds it closed",
+        "an upload landing while the first append is proved is proved in a second round of the same attempt",
+        "a refusal proved in one round is the parent of a retry proved in the next",
+        "a grant lost while an append is being proved refuses at commit: the grant is checked in the final transaction",
+        "through the real client and HTTP route: while B uploads steadily, A creates, B verifies and A resumes, twice, then A prunes; nothing is refused",
+        "failing tests:"
+      ],
+      "restored": "ebda324a4cbc80bab696f7df303155807a8f92bb5614615abba50ac5236eaf29"
+    },
+    "Q4": {
+      "file": "account-service/historyCheckpoint.ts",
+      "exit": 1,
+      "tests": 43,
+      "failed": [
+        "an ordinary upload landing during publish is proved, and publish commits on its first attempt",
+        "an ordinary upload landing during admit is proved, and admit commits on its first attempt",
+        "an ordinary upload landing during discard is proved, and discard commits on its first attempt",
+        "an ordinary upload landing during prune is proved, and prune commits on its first attempt",
+        "uploads landing during every attempt of publish: it commits on its first (before phase 570, state-changed after four)",
+        "uploads landing during every attempt of admit: it commits on its first (before phase 570, state-changed after four)",
+        "uploads landing during every attempt of discard: it commits on its first (before phase 570, state-changed after four)",
+        "uploads landing during every attempt of prune: it commits on its first (before phase 570, state-changed after four)",
+        "a refusal decision appended during publish is proved with the ledger: the ordinal advances, the accepted position does not, and publish commits on its",
+        "an upload during publish that answers a refusal from before the capture is proved with that refusal\u2019s issue: publish commits on its first attempt",
+        "uploads by both devices during publish, on the original stream and a joined one, are proved together: publish commits on its first attempt",
+        "nothing else runs while the write transaction is held: a microtask queued as it opens finds it closed",
+        "an upload landing while the first append is proved is proved in a second round of the same attempt",
+        "a refusal proved in one round is the parent of a retry proved in the next",
+        "a grant lost while an append is being proved refuses at commit: the grant is checked in the final transaction",
+        "through the real client and HTTP route: while B uploads steadily, A creates, B verifies and A resumes, twice, then A prunes; nothing is refused",
+        "failing tests:"
+      ],
+      "restored": "ebda324a4cbc80bab696f7df303155807a8f92bb5614615abba50ac5236eaf29"
+    },
+    "Q5": {
+      "file": "account-service/historyCheckpoint.ts",
+      "exit": 1,
+      "tests": 43,
+      "failed": [
+        "an upload landing while the first append is proved is proved in a second round of the same attempt",
+        "a refusal proved in one round is the parent of a retry proved in the next",
+        "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight rounds",
+        "failing tests:"
+      ],
+      "restored": "ebda324a4cbc80bab696f7df303155807a8f92bb5614615abba50ac5236eaf29"
+    },
+    "Q6": {
+      "file": "account-service/historyCheckpoint.ts",
+      "exit": 1,
+      "tests": 43,
+      "failed": [
+        "an ordinary upload landing during publish is proved, and publish commits on its first attempt",
+        "an ordinary upload landing during admit is proved, and admit commits on its first attempt",
+        "an ordinary upload landing during discard is proved, and discard commits on its first attempt",
+        "an ordinary upload landing during prune is proved, and prune commits on its first attempt",
+        "uploads landing during every attempt of publish: it commits on its first (before phase 570, state-changed after four)",
+        "uploads landing during every attempt of admit: it commits on its first (before phase 570, state-changed after four)",
+        "uploads landing during every attempt of discard: it commits on its first (before phase 570, state-changed after four)",
+        "uploads landing during every attempt of prune: it commits on its first (before phase 570, state-changed after four)",
+        "a refusal decision appended during publish is proved with the ledger: the ordinal advances, the accepted position does not, and publish commits on its",
+        "an upload during publish that answers a refusal from before the capture is proved with that refusal\u2019s issue: publish commits on its first attempt",
+        "a competing prune that rewrites an earlier row in place during prune, beside a valid upload: this prune starts over and converts nothing more",
+        "uploads by both devices during publish, on the original stream and a joined one, are proved together: publish commits on its first attempt",
+        "a grant lost at commit, beside a valid upload, refuses publish as before: nothing is stored",
+        "nothing else runs while the write transaction is held: a microtask queued as it opens finds it closed",
+        "an upload landing while the first append is proved is proved in a second round of the same attempt",
+        "a refusal proved in one round is the parent of a retry proved in the next",
+        "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight rounds",
+        "a grant lost while an append is being proved refuses at commit: the grant is checked in the final transaction",
+        "a request that expires while an append is being proved is refused at commit: its lifetime is checked in the final transaction",
+        "through the real client and HTTP route: while B uploads steadily, A creates, B verifies and A resumes, twice, then A prunes; nothing is refused",
+        "failing tests:"
+      ],
+      "restored": "ebda324a4cbc80bab696f7df303155807a8f92bb5614615abba50ac5236eaf29"
+    },
+    "Q9": {
+      "file": "account-service/historyCheckpoint.ts",
+      "exit": 1,
+      "tests": 43,
+      "failed": [
+        "uploads by both devices during publish, on the original stream and a joined one, are proved together: publish commits on its first attempt",
+        "failing tests:"
+      ],
+      "restored": "ebda324a4cbc80bab696f7df303155807a8f92bb5614615abba50ac5236eaf29"
+    },
+    "Q22": {
+      "file": "account-service/historyCheckpoint.ts",
+      "exit": 0,
+      "tests": 43,
+      "failed": [],
+      "restored": "ebda324a4cbc80bab696f7df303155807a8f92bb5614615abba50ac5236eaf29"
+    }
+  },
+  "deliveredTestsFiveFiles": {
+    "Q22": {
+      "file": "account-service/historyCheckpoint.ts",
+      "exit": 0,
+      "tests": 80,
+      "failed": [],
+      "restored": "ebda324a4cbc80bab696f7df303155807a8f92bb5614615abba50ac5236eaf29"
+    }
+  },
+  "finalTestsNewFile": {
+    "NONE": {
+      "exit": 0,
+      "tests": 45,
+      "failed": []
+    },
+    "Q22": {
+      "file": "account-service/historyCheckpoint.ts",
+      "exit": 1,
+      "tests": 45,
+      "failed": [
+        "another publish landing during publish, beside a valid upload, is not overwritten: this publish starts over and is refused as busy (phase 570, at revi",
+        "a discard of the pending snapshot landing during its admit, beside a valid upload: the admit starts over and admits nothing (phase 570, at review)",
+        "failing tests:"
+      ],
+      "restored": "ebda324a4cbc80bab696f7df303155807a8f92bb5614615abba50ac5236eaf29"
+    }
+  }
+}
