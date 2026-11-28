@@ -1,0 +1,129 @@
+// Phase 569 scratch harness (never committed): the ordered service requests each history command
+// sends, recorded in the browser from the page's own request events. Same flow as the third case
+// of test/packaged-account/history.spec.ts (Create on A, Verify on B, Resume on A, twice, then
+// Prune on A). REC_BUILD names the packaged build; REC_OUT the JSON written.
+import { test, expect, type Page, type Request } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { openMenuSection } from '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/geometry/openApp';
+import {
+  pairedEditors,
+  add,
+} from '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/packaged-account/devices';
+import {
+  startService,
+  stopService,
+} from '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/packaged-account/server';
+
+const panel = (p: Page) => p.getByRole('region', { name: 'History maintenance', exact: true });
+async function inspect(p: Page) {
+  await openMenuSection(p, 'Data');
+  await p.getByRole('button', { name: 'History maintenance', exact: true }).click();
+  await panel(p).getByRole('button', { name: 'Check history', exact: true }).click();
+  await expect(panel(p).getByRole('button', { name: 'Check history', exact: true })).toBeEnabled();
+}
+type Entry = { device: string; t: number; path: string; what?: string };
+function describe(r: Request) {
+  const path = new URL(r.url()).pathname;
+  if (path === '/account/history/v1/checkpoint') {
+    const j = r.postDataJSON();
+    return {
+      path,
+      what:
+        j.action +
+        (j.action === 'read' ? ':' + j.payload : j.action === 'source' ? ':(head)' : '') +
+        ' by=' +
+        String(j.credentialId).slice(0, 8),
+    };
+  }
+  if (path === '/account/delivery/read-v2') {
+    try {
+      const a = JSON.parse(r.postDataBuffer()!.toString());
+      return {
+        path,
+        what: `after=${a[10]} limit=${a[11]} publisher=${String(a[6]).slice(0, 8)} by=${String(a[5]).slice(0, 8)}`,
+      };
+    } catch {
+      return { path, what: 'unparsed' };
+    }
+  }
+  return { path };
+}
+test('history command requests', async ({ page, browser }, info) => {
+  test.setTimeout(300000);
+  const build = process.env['REC_BUILD']!;
+  expect(build).toBeTruthy();
+  const service = await startService(info.outputPath('service'), build, true, true);
+  const log: Entry[] = [],
+    marks: { device: string; label: string; start: number; end?: number }[] = [];
+  const watch = (p: Page, device: string) =>
+    p.on('request', (r) => {
+      const path = new URL(r.url()).pathname;
+      if (path.startsWith('/account/')) log.push({ device, t: Date.now(), ...describe(r) });
+    });
+  const command = async (p: Page, device: string, label: string, button: string, text: string) => {
+    const region = await panel(p).elementHandle();
+    expect(await region!.evaluate((el, t) => el.textContent!.includes(t), text)).toBe(false);
+    // The result is watched every animation frame in the page, so each command's end is timed to
+    // a frame rather than to Playwright's expect polling (100, 250, 500, 1000 ms).
+    const seen = p.waitForFunction(
+      ([el, t]) => (el as Element).textContent!.includes(t as string) && performance.now(),
+      [region, text] as const,
+      { polling: 'raf', timeout: 30000 },
+    );
+    const m: (typeof marks)[number] = { device, label, start: Date.now() };
+    marks.push(m);
+    const clickedAt = await p.evaluate(() => performance.now());
+    await panel(p).getByRole('button', { name: button, exact: true }).click();
+    const endedAt = (await (await seen).jsonValue()) as number;
+    m.end = Date.now();
+    (m as { pageMs?: number }).pageMs = Math.round(endedAt - clickedAt);
+  };
+  let pair: Awaited<ReturnType<typeof pairedEditors>> | undefined;
+  try {
+    pair = await pairedEditors(page, browser, true);
+    const second = pair.second;
+    watch(page, 'A');
+    watch(second, 'B');
+    await second.route('**/account/history/v1/checkpoint', (route) =>
+      route.request().postDataJSON().payload === 'catalog' ? route.abort() : route.continue(),
+    );
+    const db = new DatabaseSync(info.outputPath('service/account.sqlite'), { readOnly: true });
+    try {
+      for (let i = 1; i <= 2; i++) {
+        const accepted = () =>
+          Number(
+            db.prepare("SELECT count(*) AS n FROM delivery_decisions WHERE kind='accepted'").get()![
+              'n'
+            ],
+          );
+        const before = accepted();
+        await add(page, 'Covered remote writing ' + i);
+        await expect.poll(accepted, { timeout: 15000 }).toBeGreaterThan(before);
+        if (i === 1) await inspect(page);
+        await command(page, 'A', 'create' + i, 'Create history snapshot',
+          'Snapshot saved. Verify it from another approved device.');
+        if (i === 1) await inspect(second);
+        else {
+          await panel(second).getByRole('button', { name: 'Check history', exact: true }).click();
+          await expect(
+            panel(second).getByRole('button', { name: 'Check history', exact: true }),
+          ).toBeEnabled();
+        }
+        await command(second, 'B', 'verify' + i, 'Verify history snapshot', `Verified snapshot ${i} is saved.`);
+        await panel(page).getByRole('button', { name: 'Check history', exact: true }).click();
+        await expect(
+          panel(page).getByRole('button', { name: 'Resume history snapshot', exact: true }),
+        ).toBeVisible();
+        await command(page, 'A', 'resume' + i, 'Resume history snapshot', `Verified snapshot ${i} is saved.`);
+      }
+      await command(page, 'A', 'prune', 'Prune covered history', 'Covered service history removed.');
+    } finally {
+      db.close();
+    }
+  } finally {
+    writeFileSync(process.env['REC_OUT']!, JSON.stringify({ marks, log }, null, 1));
+    await pair?.other.close();
+    await stopService(service);
+  }
+});

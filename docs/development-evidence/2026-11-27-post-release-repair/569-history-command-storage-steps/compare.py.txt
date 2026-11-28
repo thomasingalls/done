@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Phase 569: compare each history command's own service requests across recorder runs.
+Own requests: from the command's first history exchange to its last (publish, admit, prune or a
+read), the receive owner's catalog reads left out; delivery reads before the first exchange or after
+the last are the device's ordinary receiving, which waits for the command. Within a run of consecutive replay reads the
+order follows the account's credential ids, which differ per generated account, so each such run
+is compared as a sorted list. Usage: compare.py BASE.json... -- TIP.json..."""
+import json, re, sys
+def own(path):
+    d = json.load(open(path))
+    names = {}
+    for e in d['log']:
+        m = re.search(r'by=(\w+)', e.get('what', ''))
+        if m and e['path'] == '/account/history/v1/checkpoint':
+            names.setdefault(m.group(1), e['device'])
+    norm = lambda t: re.sub(r'(publisher|by)=(\w+)', lambda m: m.group(1) + '=' + names.get(m.group(2), '?'), t)
+    out = {}
+    for m in d['marks']:
+        w = [norm(e['what']) for e in d['log'] if e['device'] == m['device'] and m['start'] <= e['t'] <= m['end']
+             and e['path'] in ('/account/history/v1/checkpoint', '/account/delivery/read-v2')
+             and not e['what'].startswith('read:catalog')]
+        first = min(i for i, x in enumerate(w) if not x.startswith('after='))
+        last = max(i for i, x in enumerate(w) if not x.startswith('after='))
+        w = w[first:last + 1]
+        seq, block = [], []
+        for x in w + ['END']:
+            if x.startswith('after='): block.append(x); continue
+            if block: seq.append('reads[' + '; '.join(sorted(block)) + ']'); block = []
+            if x != 'END': seq.append(x)
+        out[m['label']] = seq
+    return out
+args = sys.argv[1:]; cut = args.index('--')
+base, tip = [own(p) for p in args[:cut]], [own(p) for p in args[cut + 1:]]
+ref = base[0]
+for label in ref:
+    same = all(r[label] == ref[label] for r in base + tip)
+    print(f"{label}: {'EQUAL' if same else 'DIFFERENT'} in {len(base)} base and {len(tip)} tip runs; {len(ref[label])} entries")
+    for x in ref[label]: print('    ', x)
+    if not same:
+        for i, r in enumerate(base + tip):
+            if r[label] != ref[label]: print('   run', i, r[label])

@@ -849,7 +849,7 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "817bf28a43b41f5fa4b3c8e45de004aeaab2ee38509ca6a4f3ae2406f6f4bb50"
+      "sha256": "1b0b8f2ad627633b805e0c7b6a8c2184dd0fb845cbdcc58c5106f7f5589c0985"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",
@@ -1104,6 +1104,10 @@
       "sha256": "aa898ec8fcd3ec93d1c4258575e48f0270318fc13d78eb256890b623a836f398"
     },
     {
+      "path": "src/crdt/historyCommand.ts",
+      "sha256": "7b93ea3c5645b771f73434a609324d5c8cf4b5f663b07485b5fb7382d867e597"
+    },
+    {
       "path": "src/crdt/historyCustody.ts",
       "sha256": "9f124d433659252fdb1402a895a2395ed61f94aacf0132307bfbb0473493aba2"
     },
@@ -1113,7 +1117,7 @@
     },
     {
       "path": "src/crdt/historyOwner.ts",
-      "sha256": "c94d509c869b79b92c952e962e38045e148ca294e4e5faf02bc9f88fa915a436"
+      "sha256": "a423382a6a6f8fd89a3d06346b3bc73be7b846eaa1d63f0138eedbc67fd5e1a7"
     },
     {
       "path": "src/crdt/historyReceiveFence.ts",
@@ -1337,7 +1341,7 @@
     },
     {
       "path": "src/crdt/membershipSource.ts",
-      "sha256": "9341811cef65e87c01b8d4a45501235e3ffe4d85ea66202a4d296422360e84b8"
+      "sha256": "ef482e3430f626c1d1908ded3bbdb5d1828056cf493fe0c83ef204ddaab87a2a"
     },
     {
       "path": "src/crdt/moves.ts",

@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { client as c } from './test/account-history/client.mjs';
+import { setup } from './test/account-history/service-fixture.mjs';
+import { fixture, signed } from './test/account-membership/fixtures.mjs';
+import { afterReceivedHandoffs, HistoryReceivePending } from './src/crdt/historyReceiveFence.ts';
+
+test('post-effect receive wait is incorrectly retried as a fresh Create', async t => {
+  const f = await setup(t);
+  const owner = {
+    authority: f.membership, credentialId: f.credential, sign: f.signer,
+    authorityAt: async () => f.membership,
+    prepare: (prev, heads) => f.create(prev, heads),
+    admit: cp => f.admit(cp)
+  };
+  let saved = null, afterAdmission = false, injected = false, calls = 0;
+  const sent = [];
+  const io = {
+    signal: new AbortController().signal, now: () => 1000,
+    load: async () => structuredClone(saved),
+    replace: async (before, next) => {
+      assert.deepEqual(before, saved);
+      if (afterAdmission && !injected) {
+        injected = true;
+        throw new HistoryReceivePending();
+      }
+      saved = structuredClone(next);
+    },
+    exchange: async request => {
+      const reply = await f.exchange(request);
+      assert(reply.ok);
+      sent.push(request.action);
+      if (request.action === 'admit') afterAdmission = true;
+      return reply.page;
+    }
+  };
+  await assert.rejects(afterReceivedHandoffs(async () => {}, () => {
+    calls++;
+    return c.runHistoryMaintenance(owner, 'create', io);
+  }), error => {
+    console.log(JSON.stringify({calls, code:error.code, sent, savedAdmission:!!saved.attempt?.admission}));
+    return error.code === 'history-finish-saved';
+  });
+  assert.equal(calls, 2);
+  assert.equal(f.f.rows('history_checkpoint_records').filter(r => r.admission !== null).length, 1);
+  assert(saved.attempt.admission);
+  assert.equal((await c.runHistoryMaintenance(owner, 'resume', io)).sequence, 1);
+  assert.equal(saved.attempt, null);
+});
+
+test('a second credential admits an authenticated snapshot containing a post-cut edit and deletion', async t => {
+  const f = fixture();
+  const authority = await c.verifyMembershipAnchor(f.f.base,f.f.successor,f.certification,f.anchor);
+  const p = c.membershipState(authority);
+  const doc = new c.Y.Doc({gc:false}), peer = new c.Y.Doc({gc:false});
+  t.after(() => { doc.destroy(); peer.destroy(); });
+  doc.getMap('meta').set('schemaVersion',4);
+  doc.getMap('meta').set('actor:' + p.principalId,{kind:'human',name:'Writer',color:'blue'});
+  doc.getText('master').insert(0,'before');
+  c.Y.applyUpdate(peer,c.Y.encodeStateAsUpdate(doc));
+  const vector = c.Y.encodeStateVector(doc);
+  peer.getText('master').delete(0,6);
+  peer.getText('master').insert(0,'after');
+  const suffix = c.Y.encodeStateAsUpdate(peer,vector);
+  const key = new Uint8Array(32).fill(47);
+  const cp = await c.createHistoryCheckpoint(doc,peer,key,authority,f.context.existing.id,p.heads,null,b => signed(f.keys.existing,b));
+  const admission = await c.admitHistoryCheckpoint(cp,key,authority,f.context.candidate.id,doc,b => signed(f.keys.new,b));
+  const opened = await c.openHistoryCheckpoint(cp,key,authority);
+  t.after(() => { opened.destroy(); key.fill(0); });
+  assert.equal(admission.selfAdmitted,0);
+  assert.deepEqual(p.heads,cp.heads);
+  assert.equal(opened.getText('master').toString(),'after');
+  c.Y.applyUpdate(opened,suffix);
+  assert.equal(opened.getText('master').toString(),'after');
+  assert(c.sameDocState(opened,peer));
+  console.log(JSON.stringify({checkedCutText:'before',restoredText:'after',cutAdvanced:false,suffixIdempotent:true}));
+});

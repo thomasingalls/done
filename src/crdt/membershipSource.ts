@@ -1,5 +1,5 @@
 import { hasBaselineReader, hasBaselineVerifier } from './localBaselineMode';
-import { recordEqual } from './custodyRecord';
+import { recordEqual, type CustodyRecord } from './custodyRecord';
 /** Read the actual certified slot under its exclusive permit. No editor document or caller key. */
 import { readPromotion, withPromotionRoot } from './promotionRecord';
 import {
@@ -55,24 +55,67 @@ import { reportEnrollmentProgress, type ReplacementProgress } from '../lib/enrol
 
 type Proofs = ReturnType<typeof parseMembershipChain>;
 type SourceArgs = { task: SessionTask; kind: 'promotion' | 'joined'; slotId: string; code: string };
+type NativeSource = {
+  base: SuccessorBase;
+  proofs: Proofs | null;
+  earlySuccessor: unknown;
+  binding: BindingProof;
+  history: NonNullable<Awaited<ReturnType<typeof heldCaptureRoute>>['history']>;
+  keys: ReadonlyMap<number, Bytes>;
+  generation: number;
+  producer: string;
+  sign(bytes: Bytes): Promise<string>;
+  snapshot: Parameters<typeof openReplacementSource>[0]['checkpoint'] | null;
+  installed?: Parameters<typeof openReplacementSource>[0]['installed'];
+  local(): Promise<InstanceType<typeof Y.Doc>>;
+  subtle: SubtleCrypto;
+};
+/** The slot's marker and record as a history command's opening step read them (phase 569). */
+export interface NativeHistoryPin {
+  marker: unknown;
+  record: CustodyRecord;
+}
+type NativeHistoryHold = { signing: CryptoKey; pin(): NativeHistoryPin };
 
-export async function withNativeHistorySource<T>(
+export function withNativeHistorySource<T>(
   input: SourceArgs,
-  work: (source: {
-    base: SuccessorBase;
-    proofs: Proofs | null;
-    earlySuccessor: unknown;
-    binding: BindingProof;
-    history: NonNullable<Awaited<ReturnType<typeof heldCaptureRoute>>['history']>;
-    keys: ReadonlyMap<number, Bytes>;
-    generation: number;
-    producer: string;
-    sign(bytes: Bytes): Promise<string>;
-    snapshot: Parameters<typeof openReplacementSource>[0]['checkpoint'] | null;
-    installed?: Parameters<typeof openReplacementSource>[0]['installed'];
-    local(): Promise<InstanceType<typeof Y.Doc>>;
-    subtle: SubtleCrypto;
-  }) => Promise<T>,
+  work: (source: NativeSource) => Promise<T>,
+) {
+  return openNativeSource(input, (source) => work(source));
+}
+
+/** The history command's opening step only (phase 569). Besides the source, it is given this
+ * device's non-extractable signing key, which the command holds until it ends, and the authority
+ * the source was opened under, for `readNativeHistoryLocal`. */
+export function openNativeHistorySource<T>(
+  input: SourceArgs,
+  work: (source: NativeSource, hold: NativeHistoryHold) => Promise<T>,
+) {
+  return openNativeSource(input, work);
+}
+
+/** The history command's own-writing step (phase 569): opens the source again in this step and
+ * reads this device's saved writing, handing the document to `keep` as soon as it exists. A local
+ * baseline is checked against `pin`, the authority the command's opening step read, exactly as
+ * when the opened source read it itself. */
+export function readNativeHistoryLocal(
+  input: SourceArgs,
+  pin: NativeHistoryPin,
+  keep: (doc: InstanceType<typeof Y.Doc>) => unknown,
+) {
+  return openNativeSource(
+    input,
+    async (source) => {
+      keep(await source.local());
+    },
+    pin,
+  );
+}
+
+async function openNativeSource<T>(
+  input: SourceArgs,
+  work: (source: NativeSource, hold: NativeHistoryHold) => Promise<T>,
+  pinned?: NativeHistoryPin,
 ) {
   const { task, kind, slotId, code } = input,
     original = kind === 'promotion' ? await readPromotion(task, slotId, code) : null,
@@ -157,7 +200,7 @@ export async function withNativeHistorySource<T>(
         ]),
         signing = await openCredential(scope, root, credentials[1], subtle),
         guard = () => task.step(() => {});
-      return await work({
+      const source: NativeSource = {
         base,
         proofs:
           membership?.proofs ??
@@ -249,8 +292,8 @@ export async function withNativeHistorySource<T>(
                         ? await readPromotion(_task, slotId, code)
                         : await readJoinedAccount(_task, slotId, code);
                       if (
-                        !same(current.marker, state.marker) ||
-                        !recordEqual(current.record, state.record)
+                        !same(current.marker, pinned ? pinned.marker : state.marker) ||
+                        !recordEqual(current.record, pinned ? pinned.record : state.record)
                       )
                         throw Error('Baseline history authority changed');
                       return {
@@ -310,6 +353,13 @@ export async function withNativeHistorySource<T>(
               },
             },
           ),
+      };
+      return await work(source, {
+        signing,
+        pin: () => ({
+          marker: structuredClone(state.marker),
+          record: structuredClone(state.record),
+        }),
       });
     } finally {
       first?.fill(0);

@@ -1,0 +1,393 @@
+{
+ "BASE": {
+  "what": "every product file as at 5dcce8a60 (the code before this phase)",
+  "file": "base",
+  "unit": {
+   "passed": 40,
+   "failed": [
+    "automaticServiceHistory.test.ts \u203a the live owner names only its own account-moved refusals a race, and preparation names only a moved latest snapshot one (source text; phase 568, at review)"
+   ],
+   "loadErrors": [
+    "historyCommandSteps.test.ts: Cannot find module '../src/crdt/historyCommand' imported from /Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/historyCommandSteps.test.ts"
+   ]
+  },
+  "seconds": 1.9,
+  "restored": "sha256 of all product files checked"
+ },
+ "S1": {
+  "what": "a progress load runs outside a step, on the opening step's task",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 43,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+    "historyCommandSteps.test.ts \u203a keeps the number of storage steps the same however many pages the replay reads (2,207 positions)",
+    "historyCommandSteps.test.ts \u203a erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+    "historyCommandSteps.test.ts \u203a destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+    "historyCommandSteps.test.ts \u203a every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it",
+    "historyCommandSteps.test.ts \u203a a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+    "historyCommandSteps.test.ts \u203a a liveness failure between steps ends the command, and no storage step runs after it",
+    "historyCommandSteps.test.ts \u203a queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+    "historyCommandSteps.test.ts \u203a queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 12.3,
+  "restored": "sha256 of all product files checked"
+ },
+ "S2": {
+  "what": "a progress save runs outside a step, on the opening step's task",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 43,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+    "historyCommandSteps.test.ts \u203a keeps the number of storage steps the same however many pages the replay reads (2,207 positions)",
+    "historyCommandSteps.test.ts \u203a erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+    "historyCommandSteps.test.ts \u203a destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+    "historyCommandSteps.test.ts \u203a every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it",
+    "historyCommandSteps.test.ts \u203a a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+    "historyCommandSteps.test.ts \u203a a liveness failure between steps ends the command, and no storage step runs after it",
+    "historyCommandSteps.test.ts \u203a queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+    "historyCommandSteps.test.ts \u203a queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 12.4,
+  "restored": "sha256 of all product files checked"
+ },
+ "S3": {
+  "what": "a progress save runs in a read step",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 43,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+    "historyCommandSteps.test.ts \u203a keeps the number of storage steps the same however many pages the replay reads (2,207 positions)",
+    "historyCommandSteps.test.ts \u203a erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+    "historyCommandSteps.test.ts \u203a destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+    "historyCommandSteps.test.ts \u203a every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it",
+    "historyCommandSteps.test.ts \u203a a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+    "historyCommandSteps.test.ts \u203a a liveness failure between steps ends the command, and no storage step runs after it",
+    "historyCommandSteps.test.ts \u203a queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+    "historyCommandSteps.test.ts \u203a queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 12.4,
+  "restored": "sha256 of all product files checked"
+ },
+ "S4": {
+  "what": "the own-writing read runs outside a step, on the opening step's task",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 45,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+    "historyCommandSteps.test.ts \u203a keeps the number of storage steps the same however many pages the replay reads (2,207 positions)",
+    "historyCommandSteps.test.ts \u203a erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+    "historyCommandSteps.test.ts \u203a destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+    "historyCommandSteps.test.ts \u203a a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+    "historyCommandSteps.test.ts \u203a queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+    "historyCommandSteps.test.ts \u203a queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 2.7,
+  "restored": "sha256 of all product files checked"
+ },
+ "E1": {
+  "what": "nothing is erased when the command ends",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 43,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+    "historyCommandSteps.test.ts \u203a erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+    "historyCommandSteps.test.ts \u203a destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+    "historyCommandSteps.test.ts \u203a a refused custody step ends the command with the same refusal, and nothing is saved after it",
+    "historyCommandSteps.test.ts \u203a every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it",
+    "historyCommandSteps.test.ts \u203a a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+    "historyCommandSteps.test.ts \u203a a liveness failure between steps ends the command, and no storage step runs after it",
+    "historyCommandSteps.test.ts \u203a queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+    "historyCommandSteps.test.ts \u203a queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 5.1,
+  "restored": "sha256 of all product files checked"
+ },
+ "E2": {
+  "what": "keys are erased on success only",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 46,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+    "historyCommandSteps.test.ts \u203a destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+    "historyCommandSteps.test.ts \u203a a refused custody step ends the command with the same refusal, and nothing is saved after it",
+    "historyCommandSteps.test.ts \u203a every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it",
+    "historyCommandSteps.test.ts \u203a a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+    "historyCommandSteps.test.ts \u203a a liveness failure between steps ends the command, and no storage step runs after it"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 5.3,
+  "restored": "sha256 of all product files checked"
+ },
+ "E3": {
+  "what": "the signing key is kept after the command",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 43,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+    "historyCommandSteps.test.ts \u203a erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+    "historyCommandSteps.test.ts \u203a destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+    "historyCommandSteps.test.ts \u203a a refused custody step ends the command with the same refusal, and nothing is saved after it",
+    "historyCommandSteps.test.ts \u203a every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it",
+    "historyCommandSteps.test.ts \u203a a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+    "historyCommandSteps.test.ts \u203a a liveness failure between steps ends the command, and no storage step runs after it",
+    "historyCommandSteps.test.ts \u203a queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+    "historyCommandSteps.test.ts \u203a queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 5.1,
+  "restored": "sha256 of all product files checked"
+ },
+ "X1": {
+  "what": "a storage scope that fails after making its value leaves it unerased and undestroyed",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 50,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+    "historyCommandSteps.test.ts \u203a destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 5.6,
+  "restored": "sha256 of all product files checked"
+ },
+ "X2": {
+  "what": "the own-writing document is taken only once its step has returned",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 51,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 5.7,
+  "restored": "sha256 of all product files checked"
+ },
+ "C1": {
+  "what": "the opening step's keys are not copied: the command holds the source's own arrays",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 44,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+    "historyCommandSteps.test.ts \u203a keeps the number of storage steps the same however many pages the replay reads (2,207 positions)",
+    "historyCommandSteps.test.ts \u203a erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+    "historyCommandSteps.test.ts \u203a destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+    "historyCommandSteps.test.ts \u203a a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+    "historyCommandSteps.test.ts \u203a a liveness failure between steps ends the command, and no storage step runs after it",
+    "historyCommandSteps.test.ts \u203a queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+    "historyCommandSteps.test.ts \u203a queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 12.4,
+  "restored": "sha256 of all product files checked"
+ },
+ "E4": {
+  "what": "the opened source is taken only once its step has returned",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 51,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 5.7,
+  "restored": "sha256 of all product files checked"
+ },
+ "L1": {
+  "what": "the command never checks liveness between steps",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 49,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+    "historyCommandSteps.test.ts \u203a a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+    "historyCommandSteps.test.ts \u203a a liveness failure between steps ends the command, and no storage step runs after it"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 5.8,
+  "restored": "sha256 of all product files checked"
+ },
+ "L2": {
+  "what": "no liveness check once the maintenance work has settled",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 51,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 5.7,
+  "restored": "sha256 of all product files checked"
+ },
+ "A1": {
+  "what": "the custody step does not check whose custody it opened",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 51,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a a refused custody step ends the command with the same refusal, and nothing is saved after it"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 5.8,
+  "restored": "sha256 of all product files checked"
+ },
+ "A2": {
+  "what": "later custody steps do not check whose custody they opened",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 51,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 5.7,
+  "restored": "sha256 of all product files checked"
+ },
+ "Q1": {
+  "what": "each replay read is made inside a storage step",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 49,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+    "historyCommandSteps.test.ts \u203a keeps the number of storage steps the same however many pages the replay reads (2,207 positions)",
+    "historyCommandSteps.test.ts \u203a queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 7.7,
+  "restored": "sha256 of all product files checked"
+ },
+ "K1": {
+  "what": "the exchanges' signer also checks liveness after signing (one signer shape)",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 52,
+   "failed": [],
+   "loadErrors": []
+  },
+  "seconds": 5.9,
+  "restored": "sha256 of all product files checked"
+ },
+ "R1": {
+  "what": "the moved-latest race is a plain refusal again",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 51,
+   "failed": [
+    "automaticServiceHistory.test.ts \u203a the live owner names only its own account-moved refusals a race, and preparation names only a moved latest snapshot one (source text; phase 568, at review)"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 5.8,
+  "restored": "sha256 of all product files checked"
+ },
+ "W1": {
+  "what": "live wiring: each step its own queued storage task (arm A)",
+  "file": "src/crdt/accountReceive.ts",
+  "unit": {
+   "passed": 51,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a the live owner runs every history step on the one task it holds: arm B (source text)"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 5.7,
+  "restored": "sha256 of all product files checked"
+ },
+ "W2": {
+  "what": "live wiring: the command runs as a network task",
+  "file": "src/crdt/accountReceive.ts",
+  "unit": {
+   "passed": 51,
+   "failed": [
+    "historyCommandSteps.test.ts \u203a the live owner runs every history step on the one task it holds: arm B (source text)"
+   ],
+   "loadErrors": []
+  },
+  "seconds": 5.8,
+  "restored": "sha256 of all product files checked"
+ },
+ "N1": {
+  "what": "native binding: the own-writing step ignores the opening step's authority",
+  "file": "src/crdt/membershipSource.ts",
+  "unit": {
+   "passed": 52,
+   "failed": [],
+   "loadErrors": []
+  },
+  "seconds": 5.8,
+  "restored": "sha256 of all product files checked"
+ },
+ "N2": {
+  "what": "native binding: custody steps do not check whose custody they opened",
+  "file": "src/crdt/historyOwner.ts",
+  "unit": {
+   "passed": 52,
+   "failed": [],
+   "loadErrors": []
+  },
+  "seconds": 5.7,
+  "restored": "sha256 of all product files checked"
+ },
+ "N3": {
+  "what": "native binding: the opening step returns its copies through the source's result, not keptFrom",
+  "file": "src/crdt/historyOwner.ts",
+  "unit": {
+   "passed": 52,
+   "failed": [],
+   "loadErrors": []
+  },
+  "seconds": 5.7,
+  "restored": "sha256 of all product files checked"
+ },
+ "N4": {
+  "what": "native binding: the own-writing document is returned through the source's result, not keptFrom",
+  "file": "src/crdt/membershipSource.ts",
+  "unit": {
+   "passed": 52,
+   "failed": [],
+   "loadErrors": []
+  },
+  "seconds": 5.8,
+  "restored": "sha256 of all product files checked"
+ },
+ "NONE": {
+  "what": "as built, no variant",
+  "file": "src/crdt/historyCommand.ts",
+  "unit": {
+   "passed": 52,
+   "failed": [],
+   "loadErrors": []
+  },
+  "seconds": 5.8,
+  "restored": "sha256 of all product files checked"
+ }
+}

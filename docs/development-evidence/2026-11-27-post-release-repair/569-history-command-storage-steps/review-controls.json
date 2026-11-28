@@ -1,0 +1,102 @@
+{
+  "NONE": {
+    "unitExit": 0,
+    "failed": []
+  },
+  "V1": {
+    "file": "src/crdt/historyCommand.ts",
+    "unitExit": 1,
+    "failed": [
+      "a save checks whose custody it opened even when every load before it agreed: it refuses and saves nothing (phase 569, at review)"
+    ],
+    "restored": "7b93ea3c5645b771f73434a609324d5c8cf4b5f663b07485b5fb7382d867e597"
+  },
+  "V2": {
+    "file": "src/crdt/historyCommand.ts",
+    "unitExit": 1,
+    "failed": [
+      "an exchange is not signed or sent once the command may no longer continue (phase 569, at review)"
+    ],
+    "restored": "7b93ea3c5645b771f73434a609324d5c8cf4b5f663b07485b5fb7382d867e597"
+  },
+  "V3": {
+    "file": "src/crdt/historyCommand.ts",
+    "unitExit": 1,
+    "failed": [
+      "a request signed for the replay is not sent if the command could no longer continue once it was signed (phase 569, at review)"
+    ],
+    "restored": "7b93ea3c5645b771f73434a609324d5c8cf4b5f663b07485b5fb7382d867e597"
+  },
+  "V4": {
+    "file": "src/crdt/historyCommand.ts",
+    "unitExit": 1,
+    "failed": [
+      "a source whose own authority differs from the verified timeline is refused before custody is opened (phase 569, at review)"
+    ],
+    "restored": "7b93ea3c5645b771f73434a609324d5c8cf4b5f663b07485b5fb7382d867e597"
+  },
+  "V7": {
+    "file": "src/crdt/historyCommand.ts",
+    "unitExit": 1,
+    "failed": [
+      "a replay read that returns nothing once the command may no longer continue ends with that failure, not with a refusal (phase 569, at review)"
+    ],
+    "restored": "7b93ea3c5645b771f73434a609324d5c8cf4b5f663b07485b5fb7382d867e597"
+  },
+  "V11": {
+    "file": "src/crdt/historyCommand.ts",
+    "unitExit": 1,
+    "failed": [
+      "custody that names this device's credential under another membership of the account is refused (phase 569, at review)"
+    ],
+    "restored": "7b93ea3c5645b771f73434a609324d5c8cf4b5f663b07485b5fb7382d867e597"
+  },
+  "V13": {
+    "file": "src/crdt/historyCommand.ts",
+    "unitExit": 1,
+    "failed": [
+      "erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay"
+    ],
+    "restored": "7b93ea3c5645b771f73434a609324d5c8cf4b5f663b07485b5fb7382d867e597"
+  },
+  "N1r": {
+    "file": "src/crdt/membershipSource.ts",
+    "unitExit": 1,
+    "failed": [
+      "the native binding erases or destroys what a storage step made if its scope fails, checks every custody owner, and reads own writing against the openi"
+    ],
+    "restored": "ef482e3430f626c1d1908ded3bbdb5d1828056cf493fe0c83ef204ddaab87a2a"
+  },
+  "N2r": {
+    "file": "src/crdt/historyOwner.ts",
+    "unitExit": 1,
+    "failed": [
+      "the native binding erases or destroys what a storage step made if its scope fails, checks every custody owner, and reads own writing against the openi"
+    ],
+    "restored": "a423382a6a6f8fd89a3d06346b3bc73be7b846eaa1d63f0138eedbc67fd5e1a7"
+  },
+  "N3r": {
+    "file": "src/crdt/historyOwner.ts",
+    "unitExit": 1,
+    "failed": [
+      "the native binding erases or destroys what a storage step made if its scope fails, checks every custody owner, and reads own writing against the openi"
+    ],
+    "restored": "a423382a6a6f8fd89a3d06346b3bc73be7b846eaa1d63f0138eedbc67fd5e1a7"
+  },
+  "N4r": {
+    "file": "src/crdt/historyOwner.ts",
+    "unitExit": 1,
+    "failed": [
+      "the native binding erases or destroys what a storage step made if its scope fails, checks every custody owner, and reads own writing against the openi"
+    ],
+    "restored": "a423382a6a6f8fd89a3d06346b3bc73be7b846eaa1d63f0138eedbc67fd5e1a7"
+  },
+  "N5r": {
+    "file": "src/crdt/membershipSource.ts",
+    "unitExit": 1,
+    "failed": [
+      "the native binding erases or destroys what a storage step made if its scope fails, checks every custody owner, and reads own writing against the openi"
+    ],
+    "restored": "ef482e3430f626c1d1908ded3bbdb5d1828056cf493fe0c83ef204ddaab87a2a"
+  }
+}

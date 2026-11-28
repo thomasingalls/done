@@ -1,0 +1,420 @@
+/** One history-maintenance command apart from the storage it needs (phase 569). Its storage work is
+ * a few short steps that each open what they need; timeline checks, exchanges, the cold replay,
+ * signing and the checkpoint work run between them with only the signal and the liveness check.
+ * Storage is injected, so this module imports no browser storage; historyOwner.ts binds it. */
+import { readHistorySource, historyReplayStart } from './historySource';
+import { createHistoryCheckpoint, admitHistoryCheckpoint } from './historyCheckpoint';
+import { createHistoryTransport } from '../account/historyHttp';
+import {
+  privateDeliveryPost,
+  recordPrivateTransportDiagnostic,
+} from '../account/privateDeliveryHttp';
+import { READ_PAGE_LIMIT } from '../../account-protocol/deliveryTransport';
+import { verifyCheckpointTimeline } from '../../account-protocol/checkpointTimeline';
+import { historyMembership, type AdmissionHistory } from '../../account-protocol/admissionHistory';
+import { membershipState, type VerifiedMembership } from '../../account-protocol/membership';
+import { same } from '../../account-protocol/admission';
+import {
+  historyCheckpointHash,
+  EMPTY_HISTORY_CHECKPOINT,
+  verifyHistoryCheckpointAdmission,
+  type HistoryCheckpoint,
+} from '../../account-protocol/historyCheckpoint';
+import {
+  historyExchangeMessage,
+  HISTORY_EXCHANGE_REQUEST_LIFETIME_MS,
+  parseHistoryExchange,
+} from '../../account-protocol/historyExchange';
+import type { parseMembershipChain } from '../../account-protocol/membershipLocator';
+import type { SuccessorBase } from '../../account-protocol/successor';
+import type { BindingProof } from '../../account-protocol/slot';
+import type { ReplacementCheckpointAdmission } from '../../account-protocol/replacementCheckpoint';
+import {
+  runHistoryMaintenance,
+  type HistoryMaintenanceCommand,
+  type HistoryMaintenanceProgress,
+  type HistoryMaintenanceStatus,
+} from '../account/historyMaintenance';
+import { hex, random, type Bytes } from './custodyCrypto';
+import type { YDoc } from './yjs';
+import type { openReplacementSource } from './replacementSource';
+import type { ScopedAccess } from '../account/scopedTransport';
+import {
+  HistoryAccountMoved,
+  HistoryRefusal,
+  type HistoryFailureCode,
+} from '../account/historyFailure';
+import type { Diagnostic } from '../../account-protocol/diagnostics';
+
+/** How the command reaches storage. A step's task is valid only inside that step. */
+export interface HistoryCommandSteps<Task> {
+  /** Stops the command's requests and its replay. */
+  readonly signal: AbortSignal;
+  /** Throws once the command may no longer continue. Called wherever the command checked its
+   * storage task before phase 569; a step itself adds no check. */
+  guard(): void;
+  /** A short step that reads storage. */
+  read<T>(work: (task: Task) => Promise<T>): Promise<T>;
+  /** A short step that writes this device's history progress. */
+  write<T>(work: (task: Task) => Promise<T>): Promise<T>;
+}
+
+/** What the opening step copies out of the source. `keys` and `signing` belong to the command
+ * from then on, which erases the keys and drops the signing key when it ends. */
+export interface HeldHistorySource {
+  base: SuccessorBase;
+  proofs: ReturnType<typeof parseMembershipChain> | null;
+  earlySuccessor: unknown;
+  binding: BindingProof;
+  /** The source's own current authority, compared with the verified timeline. */
+  current: AdmissionHistory['current'];
+  producer: string;
+  keys: Map<number, Bytes>;
+  /** This device's non-extractable signing key. */
+  signing: CryptoKey | null;
+  snapshot: Parameters<typeof openReplacementSource>[0]['checkpoint'] | null;
+  installed?: { admission: ReplacementCheckpointAdmission };
+}
+
+/** The fields of an open native source the opening step copies. */
+export interface OpenHistorySource {
+  base: SuccessorBase;
+  proofs: ReturnType<typeof parseMembershipChain> | null;
+  earlySuccessor: unknown;
+  binding: BindingProof;
+  history: { current: AdmissionHistory['current'] };
+  producer: string;
+  keys: ReadonlyMap<number, Bytes>;
+  snapshot: HeldHistorySource['snapshot'];
+  installed?: { admission: ReplacementCheckpointAdmission } | undefined;
+}
+
+/** The command's own copy of an open source. The keys are copied last, after every clone that
+ * could throw, so a copy that fails leaves no key copy behind. */
+export function copyHistorySource(
+  source: OpenHistorySource,
+  signing: CryptoKey,
+): HeldHistorySource {
+  const held: HeldHistorySource = {
+    base: structuredClone(source.base),
+    proofs: structuredClone(source.proofs),
+    earlySuccessor: structuredClone(source.earlySuccessor),
+    binding: structuredClone(source.binding),
+    current: structuredClone(source.history.current),
+    producer: source.producer,
+    keys: new Map(),
+    signing,
+    snapshot: structuredClone(source.snapshot),
+    ...(source.installed
+      ? { installed: { admission: structuredClone(source.installed.admission) } }
+      : {}),
+  };
+  for (const [generation, key] of source.keys) held.keys.set(generation, key.slice());
+  return held;
+}
+
+/** Zeroes every key copy, clears the map and drops the signing key. */
+export function eraseHistorySource(held: HeldHistorySource) {
+  for (const key of held.keys.values()) key.fill(0);
+  held.keys.clear();
+  held.signing = null;
+}
+
+/** Runs a storage `scope` that passes what it makes (the copied source, this device's own writing)
+ * to `keep` as soon as it exists, and returns it once the scope has settled. If the scope fails
+ * after `keep` was called, for example on a check an enclosing scope makes as it ends, `discard`
+ * erases or destroys it before the failure leaves. */
+export async function keptFrom<T>(
+  scope: (keep: (value: T) => T) => Promise<unknown>,
+  discard: (value: T) => void,
+): Promise<T> {
+  let kept: { value: T } | undefined;
+  try {
+    await scope((value) => {
+      kept = { value };
+      return value;
+    });
+  } catch (cause) {
+    if (kept) discard(kept.value);
+    throw cause;
+  }
+  if (!kept) throw Error('History storage step returned nothing');
+  return kept.value;
+}
+
+/** Who saved history progress belongs to, as a custody step opened it. */
+export interface HistoryCustodyOwner {
+  authority: VerifiedMembership;
+  credentialId: string;
+}
+
+/** The storage operations, each run inside one step on that step's task. Every custody
+ * operation opens custody afresh and calls `agree` with its owner before it reads or writes. */
+export interface HistoryCommandStorage<Task> {
+  open(task: Task): Promise<HeldHistorySource>;
+  custody(task: Task, agree: (owner: HistoryCustodyOwner) => void): Promise<void>;
+  load(
+    task: Task,
+    agree: (owner: HistoryCustodyOwner) => void,
+  ): Promise<HistoryMaintenanceProgress | null>;
+  replace(
+    task: Task,
+    agree: (owner: HistoryCustodyOwner) => void,
+    before: HistoryMaintenanceProgress | null,
+    next: HistoryMaintenanceProgress,
+  ): Promise<void>;
+  /** This device's own saved writing, as a document the caller destroys. */
+  local(task: Task): Promise<YDoc>;
+}
+
+/** Why a read of accepted writing returned nothing, from the transport's own closed diagnostic
+ * vocabulary (phase 551). A named service hint is unsigned and only chooses the sentence. */
+function readFailure(code: Diagnostic['code'] | undefined): HistoryFailureCode {
+  switch (code) {
+    case 'timeout':
+      return 'history-timeout';
+    case 'aborted':
+      return 'history-stopped';
+    case 'ledger-integrity':
+      return 'history-ledger-integrity';
+    case 'storage-unavailable':
+      return 'history-storage-unavailable';
+    case 'invalid-request':
+    case 'envelope-size':
+      return 'history-malformed';
+    case 'unavailable':
+    case 'state-changed':
+    case 'unsupported-epoch':
+    case 'out-of-order':
+    case 'parent-required':
+    case 'unissued-parent':
+    case 'removal-pending':
+      return 'history-refused';
+    default:
+      return 'history-unreachable';
+  }
+}
+
+export async function runHistoryCommand<Task>(
+  steps: HistoryCommandSteps<Task>,
+  storage: HistoryCommandStorage<Task>,
+  command: HistoryMaintenanceCommand,
+  access: ScopedAccess,
+): Promise<HistoryMaintenanceStatus> {
+  const guard = () => steps.guard();
+  // Held from the moment the opening step's storage returns it, so that it is erased even if the
+  // step itself then fails. Until then the storage operation erases it (`keptFrom`).
+  let held: HeldHistorySource | undefined;
+  try {
+    await steps.read(async (task) => {
+      held = await storage.open(task);
+    });
+    const source = held!,
+      timeline = await verifyCheckpointTimeline(source.base, source.proofs, source.earlySuccessor),
+      authority = historyMembership(timeline.history),
+      p = membershipState(authority);
+    if (!same(timeline.history.current, source.current))
+      throw new HistoryRefusal('history-authority-changed', 'History source authority changed');
+    const authorityAt = async (epoch: number, head: string) => {
+      const state = timeline.states.get(epoch);
+      if (!state || state.current.head !== head)
+        throw new HistoryRefusal(
+          'history-authority-changed',
+          'Unknown history checkpoint authority',
+        );
+      return historyMembership(state);
+    };
+    // One key signs for the replay, the checkpoints and the exchanges below. Before phase 569 the
+    // exchanges were signed by custody's copy of the same stored credential (see decisions.md).
+    // The replay's signer checks liveness before and after signing; the exchanges' before only.
+    const sign = async (bytes: Bytes) => {
+      guard();
+      const signature = hex(
+        new Uint8Array(await crypto.subtle.sign('Ed25519', source.signing!, bytes)),
+      );
+      guard();
+      return signature;
+    };
+    const signExchange = async (bytes: Bytes) => {
+      guard();
+      return hex(new Uint8Array(await crypto.subtle.sign('Ed25519', source.signing!, bytes)));
+    };
+    const exchange = createHistoryTransport(authority, access, steps.signal);
+    const read = async (request: Uint8Array<ArrayBuffer>) => {
+      let seen: Diagnostic['code'] | undefined;
+      const page = await privateDeliveryPost(
+        p.pin,
+        access,
+        'read-v2',
+        request,
+        READ_PAGE_LIMIT,
+        steps.signal,
+        (d) => {
+          seen = d.code;
+          recordPrivateTransportDiagnostic(d);
+        },
+        true,
+      );
+      guard();
+      if (!page)
+        throw new HistoryRefusal(
+          readFailure(seen),
+          'Accepted writing is unavailable. Retry history maintenance when connected.',
+        );
+      return page;
+    };
+    // A proposal alone never establishes the baseline: independently retrieve its admission.
+    const previous = async (expected: HistoryCheckpoint | string | null) => {
+      const hash =
+        expected === null
+          ? EMPTY_HISTORY_CHECKPOINT
+          : typeof expected === 'string'
+            ? expected
+            : await historyCheckpointHash(expected);
+      const request = parseHistoryExchange({
+        v: 1,
+        kind: 'history-checkpoint-request',
+        workspaceId: p.workspaceId,
+        lineageId: p.lineageId,
+        epoch: p.epoch,
+        head: p.head,
+        credentialId: source.producer,
+        nonce: hex(random(32)),
+        expiresAt: Date.now() + HISTORY_EXCHANGE_REQUEST_LIFETIME_MS,
+        action: 'read',
+        payload: 'latest',
+        signature: '00'.repeat(64),
+      });
+      request.signature = await sign(await historyExchangeMessage(request));
+      const page = await exchange(request);
+      guard();
+      // Another device admitted a snapshot since this command read the catalog (phase 568).
+      if (page.catalog.latest !== hash)
+        throw new HistoryAccountMoved(
+          'history-advanced',
+          'History advanced during preparation. Retry against its new baseline.',
+        );
+      if ((page.checkpoint === null) !== (hash === EMPTY_HISTORY_CHECKPOINT))
+        throw new HistoryRefusal(
+          'history-advanced',
+          'History advanced during preparation. Retry against its new baseline.',
+        );
+      if (!page.checkpoint) return null;
+      if (!page.admission)
+        throw new HistoryRefusal('history-reply-unverified', 'History baseline has no admission');
+      const cp = page.checkpoint;
+      await verifyHistoryCheckpointAdmission(
+        page.admission,
+        cp,
+        await authorityAt(cp.manifest.epoch, cp.manifest.epochHead),
+      );
+      return { checkpoint: cp, admission: page.admission };
+    };
+    const replay = async (
+      prior: Awaited<ReturnType<typeof previous>>,
+      heads: HistoryCheckpoint['heads'],
+      sources: HistoryCheckpoint['sources'],
+    ) =>
+      readHistorySource({
+        base: source.base,
+        proofs: source.proofs,
+        earlySuccessor: source.earlySuccessor,
+        binding: source.binding,
+        producer: source.producer,
+        keys: source.keys,
+        heads,
+        sources,
+        previous: prior,
+        ...(source.snapshot?.kind === 'recovery-reading' ? { recovery: source.snapshot } : {}),
+        ...(source.snapshot?.kind === 'replacement-checkpoint' && source.installed
+          ? { replacement: { checkpoint: source.snapshot, admission: source.installed.admission } }
+          : {}),
+        lifetime: { assertCurrent: guard },
+        sign,
+        read,
+        exchange,
+      });
+    // Every custody step reopens custody and confirms it is still this source's.
+    const agree = (custody: HistoryCustodyOwner) => {
+      if (custody.credentialId !== source.producer || !same(membershipState(custody.authority), p))
+        throw new HistoryRefusal('history-authority-changed', 'History custody and source differ');
+    };
+    await steps.read((task) => storage.custody(task, agree));
+    const status = await runHistoryMaintenance(
+      {
+        authority,
+        credentialId: source.producer,
+        authorityAt,
+        sign: signExchange,
+        prepare: async (prior, heads, sources) => {
+          const accepted = await replay(await previous(prior), heads, sources);
+          let local: YDoc | undefined;
+          try {
+            await steps.read(async (task) => {
+              local = await storage.local(task);
+            });
+            guard();
+            return await createHistoryCheckpoint(
+              accepted,
+              local!,
+              source.keys.get(p.generation)!,
+              authority,
+              source.producer,
+              heads,
+              prior,
+              sign,
+              sources,
+            );
+          } finally {
+            local?.destroy();
+            accepted.destroy();
+          }
+        },
+        admit: async (checkpoint) => {
+          const accepted = await replay(
+            await previous(checkpoint.manifest.parent),
+            checkpoint.heads,
+            checkpoint.sources,
+          );
+          try {
+            guard();
+            return await admitHistoryCheckpoint(
+              checkpoint,
+              source.keys.get(p.generation)!,
+              authority,
+              source.producer,
+              accepted,
+              sign,
+            );
+          } finally {
+            accepted.destroy();
+          }
+        },
+        // The same start the replay above chooses, so the bound is checked before it runs.
+        replayStart: (prior) =>
+          historyReplayStart({
+            previous: prior,
+            keys: source.keys,
+            ...(source.snapshot?.kind === 'recovery-reading' ? { recovery: source.snapshot } : {}),
+            ...(source.snapshot?.kind === 'replacement-checkpoint' && source.installed
+              ? { replacement: { checkpoint: source.snapshot } }
+              : {}),
+          }),
+      },
+      command,
+      {
+        signal: steps.signal,
+        load: () => steps.read((task) => storage.load(task, agree)),
+        replace: (before, next) =>
+          steps.write((task) => storage.replace(task, agree, before, next)),
+        exchange,
+      },
+    );
+    // Before phase 569 this work ran inside the source's and custody's root scopes, each of which
+    // checked the task once the work had settled.
+    guard();
+    return status;
+  } finally {
+    if (held) eraseHistorySource(held);
+  }
+}

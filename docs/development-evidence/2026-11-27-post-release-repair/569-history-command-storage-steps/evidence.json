@@ -1,0 +1,956 @@
+{
+  "phase": 569,
+  "date": "2026-11-28",
+  "slug": "569-history-command-storage-steps",
+  "title": "A history command's storage work is a few short steps; production still runs them all on one task",
+  "base": {
+    "commit": "5dcce8a60155622e93270145ddb448ea3c8770bc",
+    "tree": "93ad608efc457e3ccac484cb1b724c611a769e43",
+    "description": "phase 568; built in the worktree l2-onboarding-863db1 on branch claude/history-size-and-sending; nothing staged, committed or pushed"
+  },
+  "operatorWords": {
+    "priority": {
+      "date": "2026-11-27",
+      "words": "we need automatic history reduction for synced devices to be a priority"
+    },
+    "condition": {
+      "date": "2026-11-27",
+      "words": "it's important to me that we don't create an unskippable pause on user input if we're running maintenance tasks automatically"
+    },
+    "order": {
+      "date": "2026-11-27",
+      "asked": "Fix the sync pause right after step 1, before any other automatic-history step?",
+      "answered": "Yes, pause fix next"
+    },
+    "recommendationsAdopted": {
+      "date": "2026-11-28",
+      "asked": "five questions with the coordinating session's recommendations: the service change so new uploads stop restarting this work (yes; needs a security review and a service rollout); content keys and the signing key held outside the shared queue during a snapshot, as receiving does, with the root held for less time (yes); slower background snapshots on fast connections (yes); the remaining 1.5 to 2.2 s moment accepted for now (yes, and note it); reading several pages ahead (not until a phone timing)",
+      "answered": "i'm happy to adopt these recommendations",
+      "when": "after this phase was started"
+    },
+    "orderAdopted": {
+      "date": "2026-11-28",
+      "asked": "the proposed order: the service change; this restructuring; running it beside sync; pacing the reads; progress text; the scheduler starting under continuous typing; a lab gate before anything is switched on",
+      "answered": "looks good to me",
+      "when": "after this phase was started"
+    },
+    "stillOpen": "prune's 10 s deadline at the operator's account size (not asked)",
+    "whoStartedThisStep": "the coordinating session, before the operator had answered the open design questions, because the step is needed whichever way the service question goes, changes no behaviour and holds the unlock-derived root for less time; the operator adopted the recommendations and the order afterwards, on 2026-11-28; the coordinating session records those decisions in its own decisions.md entry"
+  },
+  "investigation": {
+    "id": "569i",
+    "date": "2026-11-27",
+    "report": "investigation.md, filed by the coordinating session at review",
+    "step": "S2 of S1 to S8: extract the history command runner with explicit storage steps, still run inside one task, so behaviour is unchanged",
+    "prototype": "scratch diff out-of-queue-and-pacing.diff (runOutsideHistoryMaintenance, hop, write, a held copy of the source); the idea was taken, not the code"
+  },
+  "scopeSetBy": "the coordinating session: the runner with a steps interface, the storage steps and only those touching storage, production read/write on the one held task, the orchestrator/native-binding split, key lifetimes, the two signers, the listed tests; no fence, single-flight, pacing, fetch-ahead, progress text, scheduler change, product string, stored or wire format change, service change or runNetworkTask for history",
+  "flag": "VITE_ACCOUNT_HISTORY_AUTO stays 0",
+  "productCodeChanged": true,
+  "accountServiceChanged": false,
+  "storedOrWireFormatChanged": false,
+  "serviceMessageChanged": false,
+  "productStringsChanged": false,
+  "manualFlowChanged": false,
+  "triggersChanged": false,
+  "behaviour": "unchanged except time: each custody step reopens custody (about 20 to 35 ms a step on this Mac), so a command takes 0.15 to 0.4 s longer, all inside the held storage queue in this phase",
+  "changes": {
+    "runner": {
+      "file": "src/crdt/historyCommand.ts (new)",
+      "function": "runHistoryCommand(steps, storage, command, access)",
+      "steps": "signal; guard(); read(work); write(work)",
+      "storage": "open, custody, load, replace, local; each run inside one step on that step's task; every custody operation calls agree(owner) before it reads or writes",
+      "inStorageSteps": [
+        "opening the source and copying out (keys sliced, signing key, base, proofs, binding, current authority, producer, snapshot, replacement admission)",
+        "opening custody and checking it agrees with the source",
+        "loading progress",
+        "saving progress (write step: custody load, save, load)",
+        "reading this device's own saved writing (source opened again)"
+      ],
+      "betweenSteps": [
+        "checkpoint timeline verification and the source-authority check",
+        "every history exchange, including previous-snapshot reads",
+        "every replay read, page check, decryption and Yjs apply (readHistorySource unchanged)",
+        "signing",
+        "createHistoryCheckpoint, admitHistoryCheckpoint, runHistoryMaintenance (unchanged)"
+      ]
+    },
+    "binding": {
+      "file": "src/crdt/historyOwner.ts",
+      "what": "runNativeHistoryMaintenance(steps, slot, command, access) supplies the five operations from openNativeHistorySource, readNativeHistoryLocal and withHistoryCustody to the same runner"
+    },
+    "membershipSource": {
+      "file": "src/crdt/membershipSource.ts",
+      "what": "the body is now a private openNativeSource; withNativeHistorySource(input, work) unchanged for its callers; openNativeHistorySource (history opening only) also hands over the signing CryptoKey and the pin (marker and record as read); readNativeHistoryLocal(input, pin) opens again and checks a local baseline against the pin"
+    },
+    "wiring": {
+      "file": "src/crdt/accountReceive.ts",
+      "what": "signal: task.signal, guard: () => task.step(() => {}), read and write call their work with the one held task; runCaptureTask, the pending-receipt check, refreshCustody once in finally and the lazy import unchanged; no runNetworkTask"
+    },
+    "keyLifetimes": {
+      "rootBefore": "two copies for the whole command (source and custody withPromotionRoot); custody opened the credential from it per exchange",
+      "rootAfter": "derived inside each storage step, erased when it ends",
+      "generationKeys": "the opening step's own arrays erased when it ends; copies held by the command until it ends; the own-writing step's erased when it ends",
+      "signingKey": "one non-extractable CryptoKey from the opening step held until the command ends, then dropped",
+      "erasure": "finally in runHistoryCommand: fill(0) every copied key, clear the map, signing = null; on success, refusal, thrown error, abort, and a step that fails after the opening step returned"
+    },
+    "signers": {
+      "sameKey": true,
+      "how": "both open credentials[1] of the same slot with openCredential under the same claim scope and a root from the same claim, seal and code, read in the same storage task with nothing written between; custody's vault cannot be built without marker credentials on an original device; openCredential checks the private key against the public key; the command already refuses unless custody's credential id is the producer and both certificates are equal; Ed25519 is deterministic",
+      "kept": "two signer shapes over one key: the exchanges' checks liveness before signing only, the replay's before and after"
+    },
+    "checks": {
+      "refusals": "same class, code and message, same order (source, timeline, source authority, service identity, custody and agreement, runHistoryMaintenance)",
+      "guards": "every guard() call where it was; custody load and replace keep their task.step checks",
+      "settle": "one guard() after runHistoryMaintenance returns stands for the two root scopes' checks on settling",
+      "added": "each step's own root scope and custody open check the task again; each custody step checks its owner again (existing refusal); neither can change an outcome in this phase"
+    },
+    "sourceTextCheck": "test/automaticServiceHistory.test.ts's phase 568 check now reads historyCommand.ts for the preparation race and checks historyOwner.ts names no history refusal; it pins the same thing"
+  },
+  "tests": {
+    "everyday": {
+      "test/historyCommandSteps.test.ts": {
+        "cases": 11,
+        "new": 11,
+        "time": "about 4 s; the 2,207-position case 2.5 to 2.9 s",
+        "what": "the real runner, transports, replay, checkpoint work and runHistoryMaintenance on a real single-device account with signed service pages; only storage fake, each operation refusing outside a live step of the right kind"
+      },
+      "test/automaticServiceHistory.test.ts": {
+        "cases": "24 (unchanged)",
+        "changed": "one source-text check"
+      },
+      "test/accountSessionBridge.test.ts": {
+        "cases": 17,
+        "changed": false
+      },
+      "run": "3 files, 52 passed (11, 24, 17), 4.6 s"
+    },
+    "browser": {
+      "base": {
+        "cases": [
+          {
+            "case": "automatic-history.spec.ts:117 experimental scoped owner creates once, coordinates manual work, prunes two snapshots and reopens offline",
+            "status": "passed",
+            "seconds": 26.1
+          },
+          {
+            "case": "automatic-history.spec.ts:159 a multi-device proposal waits, then the independent native peer admits it automatically",
+            "status": "passed",
+            "seconds": 37.5
+          },
+          {
+            "case": "history.spec.ts:15 sole device creates repeated native snapshots, retries lost publication and keeps editing",
+            "status": "passed",
+            "seconds": 6.4
+          },
+          {
+            "case": "history.spec.ts:56 two native device owners independently admit snapshots and keep two-way delivery",
+            "status": "failed",
+            "seconds": 36.7
+          },
+          {
+            "case": "history.spec.ts:200 a returning editor installs admitted cuts after service pruning and keeps its local writing",
+            "status": "passed",
+            "seconds": 26.5
+          },
+          {
+            "case": "membership-connection.spec.ts:7 joined device invites a third through packaged UI; all three retain and exchange writing",
+            "status": "passed",
+            "seconds": 39.7
+          },
+          {
+            "case": "membership-connection.spec.ts:167 pending connection cancellation recovers after losing its reply and reopening native custody",
+            "status": "passed",
+            "seconds": 30.4
+          },
+          {
+            "case": "membership-connection.spec.ts:236 first joining device opens an admitted sole-device history baseline and reopens offline",
+            "status": "passed",
+            "seconds": 15.6
+          },
+          {
+            "case": "receiver-compatibility.spec.ts:6 a legacy session host receives both ways across restart without requesting unsupported history",
+            "status": "passed",
+            "seconds": 18.9
+          },
+          {
+            "case": "receiver-compatibility.spec.ts:71 a false capability hint and history outage cannot bypass cold retained history before ordinary receive",
+            "status": "passed",
+            "seconds": 18.3
+          },
+          {
+            "case": "recovery.spec.ts:8 packaged recovery resumes, detaches old devices and supports enrollment, rotation and recovery again",
+            "status": "passed",
+            "seconds": 60.1
+          },
+          {
+            "case": "recovery.spec.ts:275 a never-paired account recovers and admits its next device without an original handoff checkpoint",
+            "status": "passed",
+            "seconds": 14.2
+          }
+        ],
+        "passed": 11,
+        "failed": 1,
+        "minutes": 5.6
+      },
+      "tipFirst": {
+        "cases": [
+          {
+            "case": "automatic-history.spec.ts:117 experimental scoped owner creates once, coordinates manual work, prunes two snapshots and reopens offline",
+            "status": "passed",
+            "seconds": 25.9
+          },
+          {
+            "case": "automatic-history.spec.ts:159 a multi-device proposal waits, then the independent native peer admits it automatically",
+            "status": "passed",
+            "seconds": 38.8
+          },
+          {
+            "case": "history.spec.ts:15 sole device creates repeated native snapshots, retries lost publication and keeps editing",
+            "status": "passed",
+            "seconds": 7.2
+          },
+          {
+            "case": "history.spec.ts:56 two native device owners independently admit snapshots and keep two-way delivery",
+            "status": "failed",
+            "seconds": 37.3
+          },
+          {
+            "case": "history.spec.ts:200 a returning editor installs admitted cuts after service pruning and keeps its local writing",
+            "status": "passed",
+            "seconds": 30.6
+          },
+          {
+            "case": "membership-connection.spec.ts:7 joined device invites a third through packaged UI; all three retain and exchange writing",
+            "status": "passed",
+            "seconds": 41.1
+          },
+          {
+            "case": "membership-connection.spec.ts:167 pending connection cancellation recovers after losing its reply and reopening native custody",
+            "status": "passed",
+            "seconds": 30.8
+          },
+          {
+            "case": "membership-connection.spec.ts:236 first joining device opens an admitted sole-device history baseline and reopens offline",
+            "status": "passed",
+            "seconds": 17.1
+          },
+          {
+            "case": "receiver-compatibility.spec.ts:6 a legacy session host receives both ways across restart without requesting unsupported history",
+            "status": "passed",
+            "seconds": 19.7
+          },
+          {
+            "case": "receiver-compatibility.spec.ts:71 a false capability hint and history outage cannot bypass cold retained history before ordinary receive",
+            "status": "passed",
+            "seconds": 21.6
+          },
+          {
+            "case": "recovery.spec.ts:8 packaged recovery resumes, detaches old devices and supports enrollment, rotation and recovery again",
+            "status": "passed",
+            "seconds": 61.2
+          },
+          {
+            "case": "recovery.spec.ts:275 a never-paired account recovers and admits its next device without an original handoff checkpoint",
+            "status": "passed",
+            "seconds": 15.8
+          }
+        ],
+        "passed": 11,
+        "failed": 1,
+        "minutes": 5.9,
+        "code": "before keptFrom"
+      },
+      "tipFinal": {
+        "cases": [
+          {
+            "case": "automatic-history.spec.ts:117 experimental scoped owner creates once, coordinates manual work, prunes two snapshots and reopens offline",
+            "status": "passed",
+            "seconds": 25.7
+          },
+          {
+            "case": "automatic-history.spec.ts:159 a multi-device proposal waits, then the independent native peer admits it automatically",
+            "status": "passed",
+            "seconds": 38.8
+          },
+          {
+            "case": "history.spec.ts:15 sole device creates repeated native snapshots, retries lost publication and keeps editing",
+            "status": "passed",
+            "seconds": 7.3
+          },
+          {
+            "case": "history.spec.ts:56 two native device owners independently admit snapshots and keep two-way delivery",
+            "status": "failed",
+            "seconds": 38.6
+          },
+          {
+            "case": "history.spec.ts:200 a returning editor installs admitted cuts after service pruning and keeps its local writing",
+            "status": "passed",
+            "seconds": 30.6
+          },
+          {
+            "case": "membership-connection.spec.ts:7 joined device invites a third through packaged UI; all three retain and exchange writing",
+            "status": "passed",
+            "seconds": 41.7
+          },
+          {
+            "case": "membership-connection.spec.ts:167 pending connection cancellation recovers after losing its reply and reopening native custody",
+            "status": "passed",
+            "seconds": 30.8
+          },
+          {
+            "case": "membership-connection.spec.ts:236 first joining device opens an admitted sole-device history baseline and reopens offline",
+            "status": "passed",
+            "seconds": 16.4
+          },
+          {
+            "case": "receiver-compatibility.spec.ts:6 a legacy session host receives both ways across restart without requesting unsupported history",
+            "status": "passed",
+            "seconds": 19.0
+          },
+          {
+            "case": "receiver-compatibility.spec.ts:71 a false capability hint and history outage cannot bypass cold retained history before ordinary receive",
+            "status": "passed",
+            "seconds": 20.2
+          },
+          {
+            "case": "recovery.spec.ts:8 packaged recovery resumes, detaches old devices and supports enrollment, rotation and recovery again",
+            "status": "passed",
+            "seconds": 61.0
+          },
+          {
+            "case": "recovery.spec.ts:275 a never-paired account recovers and admits its next device without an original handoff checkpoint",
+            "status": "passed",
+            "seconds": 16.4
+          }
+        ],
+        "passed": 11,
+        "failed": 1,
+        "minutes": 5.9,
+        "code": "as handed back"
+      },
+      "preExistingFailure": "history.spec.ts:56 fails at line 136 at the base and at both tips (TEST-HISTORY-SPEC-FAULT)"
+    },
+    "node": {
+      "command": "node --test test/account-history/*.test.mjs",
+      "files": 15,
+      "cases": 123,
+      "subcases": 2,
+      "passed": 125,
+      "failed": 0,
+      "seconds": 195,
+      "note": "run at the first tip (before keptFrom) only; none of these files imports a changed module"
+    },
+    "sameRequests": {
+      "harness": "requests.spec.ts.txt, scratch, the third history.spec.ts case with request recording (Create A, Verify B, Resume A, twice, then Prune A)",
+      "runs": {
+        "base": 4,
+        "tipFirst": 4,
+        "tipFinal": 2
+      },
+      "comparison": "compare.py.txt: each command from its first history exchange to its last, receive catalog reads left out, consecutive replay reads compared sorted (their order follows per-account credential ids)",
+      "result": "all seven commands equal in all ten runs",
+      "output": "requests-compare.txt"
+    },
+    "size": {
+      "steps": {
+        "positions3": {
+          "steps": 27,
+          "replayReads": 2
+        },
+        "positions2207": {
+          "steps": 27,
+          "replayReads": 552
+        },
+        "kinds": "1 open, 1 custody, 18 loads, 6 saves, 1 own-writing read (single-device Create)",
+        "growsWithSize": false
+      },
+      "timeMs": {
+        "how": "frame-timed recorder runs 3 and 4",
+        "create": {
+          "base": [
+            490,
+            488
+          ],
+          "tip": [
+            894,
+            865
+          ]
+        },
+        "verify": {
+          "base": [
+            465,
+            478
+          ],
+          "tip": [
+            838,
+            838
+          ]
+        },
+        "resume": {
+          "base": [
+            180,
+            179
+          ],
+          "tip": [
+            332,
+            339
+          ]
+        },
+        "create2": {
+          "base": [
+            459,
+            437
+          ],
+          "tip": [
+            823,
+            796
+          ]
+        },
+        "verify2": {
+          "base": [
+            428,
+            408
+          ],
+          "tip": [
+            761,
+            842
+          ]
+        },
+        "resume2": {
+          "base": [
+            189,
+            184
+          ],
+          "tip": [
+            370,
+            342
+          ]
+        },
+        "prune": {
+          "base": [
+            402,
+            394
+          ],
+          "tip": [
+            585,
+            553
+          ]
+        },
+        "perCustodyStep": "about 20 to 35 ms on this Mac",
+        "tipFinal": {
+          "create": [
+            835,
+            834
+          ],
+          "verify": [
+            797,
+            821
+          ],
+          "resume": [
+            341,
+            333
+          ],
+          "create2": [
+            778,
+            754
+          ],
+          "verify2": [
+            741,
+            743
+          ],
+          "resume2": [
+            339,
+            324
+          ],
+          "prune": [
+            529,
+            537
+          ]
+        }
+      },
+      "lab": {
+        "ran": false,
+        "why": "the 569i harness ran from scripts/performance/lab569/ inside another worktree; a scratch copy loaded account-service TypeScript as CommonJS (import.meta), and as a module its config could not resolve @playwright/test; stopped after two attempts as asked, builds deleted",
+        "file": "lab-attempt.txt"
+      }
+    }
+  },
+  "variants": {
+    "driver": "variants.py.txt",
+    "results": "variants.json (final code)",
+    "firstRun": "variants-first.json (before keptFrom, 21 variants)",
+    "log": "variants.log",
+    "method": "each variant applied to the named product file (BASE: every product file as at 5dcce8a60, historyCommand.ts removed), the three unit files run, every product file restored and its sha256 checked",
+    "summary": {
+      "BASE": {
+        "what": "every product file as at 5dcce8a60 (the code before this phase)",
+        "file": "base",
+        "failed": [
+          "automaticServiceHistory.test.ts › the live owner names only its own account-moved refusals a race, and preparation names only a moved latest snapshot one (source text; phase 568, at review)"
+        ],
+        "loadErrors": [
+          "historyCommandSteps.test.ts: Cannot find module '../src/crdt/historyCommand' imported from /Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/historyCommandSteps.test.ts"
+        ],
+        "passed": 40
+      },
+      "S1": {
+        "what": "a progress load runs outside a step, on the opening step's task",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+          "historyCommandSteps.test.ts › keeps the number of storage steps the same however many pages the replay reads (2,207 positions)",
+          "historyCommandSteps.test.ts › erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+          "historyCommandSteps.test.ts › destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+          "historyCommandSteps.test.ts › every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it",
+          "historyCommandSteps.test.ts › a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+          "historyCommandSteps.test.ts › a liveness failure between steps ends the command, and no storage step runs after it",
+          "historyCommandSteps.test.ts › queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+          "historyCommandSteps.test.ts › queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end"
+        ],
+        "loadErrors": [],
+        "passed": 43
+      },
+      "S2": {
+        "what": "a progress save runs outside a step, on the opening step's task",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+          "historyCommandSteps.test.ts › keeps the number of storage steps the same however many pages the replay reads (2,207 positions)",
+          "historyCommandSteps.test.ts › erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+          "historyCommandSteps.test.ts › destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+          "historyCommandSteps.test.ts › every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it",
+          "historyCommandSteps.test.ts › a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+          "historyCommandSteps.test.ts › a liveness failure between steps ends the command, and no storage step runs after it",
+          "historyCommandSteps.test.ts › queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+          "historyCommandSteps.test.ts › queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end"
+        ],
+        "loadErrors": [],
+        "passed": 43
+      },
+      "S3": {
+        "what": "a progress save runs in a read step",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+          "historyCommandSteps.test.ts › keeps the number of storage steps the same however many pages the replay reads (2,207 positions)",
+          "historyCommandSteps.test.ts › erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+          "historyCommandSteps.test.ts › destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+          "historyCommandSteps.test.ts › every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it",
+          "historyCommandSteps.test.ts › a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+          "historyCommandSteps.test.ts › a liveness failure between steps ends the command, and no storage step runs after it",
+          "historyCommandSteps.test.ts › queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+          "historyCommandSteps.test.ts › queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end"
+        ],
+        "loadErrors": [],
+        "passed": 43
+      },
+      "S4": {
+        "what": "the own-writing read runs outside a step, on the opening step's task",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+          "historyCommandSteps.test.ts › keeps the number of storage steps the same however many pages the replay reads (2,207 positions)",
+          "historyCommandSteps.test.ts › erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+          "historyCommandSteps.test.ts › destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+          "historyCommandSteps.test.ts › a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+          "historyCommandSteps.test.ts › queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+          "historyCommandSteps.test.ts › queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end"
+        ],
+        "loadErrors": [],
+        "passed": 45
+      },
+      "E1": {
+        "what": "nothing is erased when the command ends",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+          "historyCommandSteps.test.ts › erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+          "historyCommandSteps.test.ts › destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+          "historyCommandSteps.test.ts › a refused custody step ends the command with the same refusal, and nothing is saved after it",
+          "historyCommandSteps.test.ts › every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it",
+          "historyCommandSteps.test.ts › a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+          "historyCommandSteps.test.ts › a liveness failure between steps ends the command, and no storage step runs after it",
+          "historyCommandSteps.test.ts › queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+          "historyCommandSteps.test.ts › queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end"
+        ],
+        "loadErrors": [],
+        "passed": 43
+      },
+      "E2": {
+        "what": "keys are erased on success only",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+          "historyCommandSteps.test.ts › destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+          "historyCommandSteps.test.ts › a refused custody step ends the command with the same refusal, and nothing is saved after it",
+          "historyCommandSteps.test.ts › every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it",
+          "historyCommandSteps.test.ts › a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+          "historyCommandSteps.test.ts › a liveness failure between steps ends the command, and no storage step runs after it"
+        ],
+        "loadErrors": [],
+        "passed": 46
+      },
+      "E3": {
+        "what": "the signing key is kept after the command",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+          "historyCommandSteps.test.ts › erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+          "historyCommandSteps.test.ts › destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+          "historyCommandSteps.test.ts › a refused custody step ends the command with the same refusal, and nothing is saved after it",
+          "historyCommandSteps.test.ts › every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it",
+          "historyCommandSteps.test.ts › a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+          "historyCommandSteps.test.ts › a liveness failure between steps ends the command, and no storage step runs after it",
+          "historyCommandSteps.test.ts › queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+          "historyCommandSteps.test.ts › queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end"
+        ],
+        "loadErrors": [],
+        "passed": 43
+      },
+      "X1": {
+        "what": "a storage scope that fails after making its value leaves it unerased and undestroyed",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+          "historyCommandSteps.test.ts › destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure"
+        ],
+        "loadErrors": [],
+        "passed": 50
+      },
+      "X2": {
+        "what": "the own-writing document is taken only once its step has returned",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure"
+        ],
+        "loadErrors": [],
+        "passed": 51
+      },
+      "C1": {
+        "what": "the opening step's keys are not copied: the command holds the source's own arrays",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+          "historyCommandSteps.test.ts › keeps the number of storage steps the same however many pages the replay reads (2,207 positions)",
+          "historyCommandSteps.test.ts › erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+          "historyCommandSteps.test.ts › destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+          "historyCommandSteps.test.ts › a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+          "historyCommandSteps.test.ts › a liveness failure between steps ends the command, and no storage step runs after it",
+          "historyCommandSteps.test.ts › queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+          "historyCommandSteps.test.ts › queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end"
+        ],
+        "loadErrors": [],
+        "passed": 44
+      },
+      "E4": {
+        "what": "the opened source is taken only once its step has returned",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay"
+        ],
+        "loadErrors": [],
+        "passed": 51
+      },
+      "L1": {
+        "what": "the command never checks liveness between steps",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure",
+          "historyCommandSteps.test.ts › a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+          "historyCommandSteps.test.ts › a liveness failure between steps ends the command, and no storage step runs after it"
+        ],
+        "loadErrors": [],
+        "passed": 49
+      },
+      "L2": {
+        "what": "no liveness check once the maintenance work has settled",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling"
+        ],
+        "loadErrors": [],
+        "passed": 51
+      },
+      "A1": {
+        "what": "the custody step does not check whose custody it opened",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › a refused custody step ends the command with the same refusal, and nothing is saved after it"
+        ],
+        "loadErrors": [],
+        "passed": 51
+      },
+      "A2": {
+        "what": "later custody steps do not check whose custody they opened",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it"
+        ],
+        "loadErrors": [],
+        "passed": 51
+      },
+      "Q1": {
+        "what": "each replay read is made inside a storage step",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+          "historyCommandSteps.test.ts › keeps the number of storage steps the same however many pages the replay reads (2,207 positions)",
+          "historyCommandSteps.test.ts › queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending"
+        ],
+        "loadErrors": [],
+        "passed": 49
+      },
+      "K1": {
+        "what": "the exchanges' signer also checks liveness after signing (one signer shape)",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [],
+        "loadErrors": [],
+        "passed": 52
+      },
+      "R1": {
+        "what": "the moved-latest race is a plain refusal again",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [
+          "automaticServiceHistory.test.ts › the live owner names only its own account-moved refusals a race, and preparation names only a moved latest snapshot one (source text; phase 568, at review)"
+        ],
+        "loadErrors": [],
+        "passed": 51
+      },
+      "W1": {
+        "what": "live wiring: each step its own queued storage task (arm A)",
+        "file": "src/crdt/accountReceive.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › the live owner runs every history step on the one task it holds: arm B (source text)"
+        ],
+        "loadErrors": [],
+        "passed": 51
+      },
+      "W2": {
+        "what": "live wiring: the command runs as a network task",
+        "file": "src/crdt/accountReceive.ts",
+        "failed": [
+          "historyCommandSteps.test.ts › the live owner runs every history step on the one task it holds: arm B (source text)"
+        ],
+        "loadErrors": [],
+        "passed": 51
+      },
+      "N1": {
+        "what": "native binding: the own-writing step ignores the opening step's authority",
+        "file": "src/crdt/membershipSource.ts",
+        "failed": [],
+        "loadErrors": [],
+        "passed": 52
+      },
+      "N2": {
+        "what": "native binding: custody steps do not check whose custody they opened",
+        "file": "src/crdt/historyOwner.ts",
+        "failed": [],
+        "loadErrors": [],
+        "passed": 52
+      },
+      "N3": {
+        "what": "native binding: the opening step returns its copies through the source's result, not keptFrom",
+        "file": "src/crdt/historyOwner.ts",
+        "failed": [],
+        "loadErrors": [],
+        "passed": 52
+      },
+      "N4": {
+        "what": "native binding: the own-writing document is returned through the source's result, not keptFrom",
+        "file": "src/crdt/membershipSource.ts",
+        "failed": [],
+        "loadErrors": [],
+        "passed": 52
+      },
+      "NONE": {
+        "what": "as built, no variant",
+        "file": "src/crdt/historyCommand.ts",
+        "failed": [],
+        "loadErrors": [],
+        "passed": 52
+      }
+    },
+    "counts": {
+      "variants": 25,
+      "caught": 20
+    },
+    "uncaught": [
+      "K1: the exchanges' signer also checks liveness after signing; only which error object a command dying during that signature ends with could differ",
+      "N1: the native own-writing step ignores the pin; no browser case makes a reduced device save before reading its own writing",
+      "N2: native custody steps do not check their owner; no browser case changes custody mid-command",
+      "N3: the native opening step returns its copy through the source's result instead of keptFrom; no browser case makes a native scope fail just after its work returned",
+      "N4: the native own-writing document returned through the source's result instead of keptFrom; the same"
+    ],
+    "packagedControl": {
+      "run": "first, on the code before keptFrom",
+      "variant": "the binding hands the command the source's own key arrays (now C1 in historyCommand.ts, caught by the unit file)",
+      "driver": "variants-packaged.py.txt",
+      "log": "variants-packaged-N3.log.gz",
+      "result": "history.spec.ts sole-device case failed in 7.9 s: expected \"Verified snapshot 1 is saved.\", the panel said \"History maintenance could not finish\"; file restored, sha256 checked, tip rebuilt"
+    }
+  },
+  "reportDifferences": [
+    "devices.history is at accountReceive.ts 3472 to 3540 at the base (the report read an older commit)",
+    "source and custody cannot be one opening step without moving custody's refusals ahead of the timeline's; two steps here",
+    "the prototype used one signer without showing they are the same key",
+    "the prototype's own-writing hop dropped the pin, which would change when a reduced device's read is refused",
+    "the prototype's later custody steps did not check their owner",
+    "nothing in the prototype checked the task where the two enclosing root scopes did on settling",
+    "the prototype could leave key copies unerased if the opening step's task failed between making them and the code that erases them (raised by an outside reviewer); closed here from both sides"
+  ],
+  "decisionsAmended": [],
+  "decidedWithoutAsking": [
+    "the runner as a new module, historyOwner.ts as the binding; the 568 source-text check moved with the code",
+    "two opening steps with the timeline check between them",
+    "every custody step checks its owner with the existing refusal",
+    "one settle guard() for the two root scopes' checks",
+    "two signer shapes over one key",
+    "the pin carried in the binding to the own-writing step (records and markers only)",
+    "openNativeHistorySource and readNativeHistoryLocal as the narrow routes",
+    "the source object assigned to a constant to keep the membershipSource.ts diff small",
+    "the unit size case at 2,207 positions (about 2.5 s)",
+    "request comparison by device and cursor with replay runs sorted",
+    "no attempt to reduce the reopen cost",
+    "the opened source and the own-writing document taken from inside their steps",
+    "keptFrom, copyHistorySource and eraseHistorySource as shared helpers used by the binding and by the fakes; readNativeHistoryLocal takes a keep callback",
+    "two internal errors, \"History source is not open\" and \"History storage step returned nothing\", both unreachable"
+  ],
+  "foundAndLeft": [
+    "TEST-HISTORY-SPEC-FAULT: history.spec.ts \"two native device owners independently admit snapshots and keep two-way delivery\" fails at line 136 at the base and the tip; its page-side IndexedDB fault never fires (likely because installation runs in the Account Worker; not investigated)",
+    "AUTO-HIST-LOCAL-PIN: a reduced device's Create that saves progress before preparing is refused by its own-writing read (\"Baseline history authority changed\"), by code reading, not run; kept exactly",
+    "every command is slower by the reopen cost while the queue is still held"
+  ],
+  "notRun": [
+    "the full unit suite (operator's rule since 2026-11-27)",
+    "the 569i lab harness at 2,207 uploads (above)",
+    "anything on the operator's devices, a phone, or production",
+    "a browser case that makes custody change mid-command or a reduced device save before its own-writing read",
+    "the account-history node files after keptFrom (they do not reach the changed modules)"
+  ],
+  "overlap": "no other agent's Playwright, Chromium, vitest or node --test run was seen in ps before or after any run (10:56 to 12:05); only the operator's own Chrome; this agent's runs ran one at a time; load averages 1.9 to 6.2",
+  "bookkeeping": {
+    "runtimeCensus": "node scripts/account-crypto-prep/run.mjs --record, then pnpm account:crypto-prep 6 passed; historyCommand.ts added as a source, hashes of historyOwner.ts, membershipSource.ts and accountReceive.ts moved, no domain-site line moved; 527 -> 528 sources, 201 labels or templates, 36 groups, 15 manual entrypoints; recorded again after keptFrom (same counts)",
+    "constructionRegistry": "unchanged; registry.test.mjs 12 passed",
+    "planningInventory": "node scripts/release-validation/check.mjs --record: testFiles 776 -> 777, required 770 -> 771 (test/historyCommandSteps.test.ts, 11 declarations); automaticServiceHistory.test.ts hash (24 declarations unchanged); pnpm validation:inventory 10 passed; recorded again after keptFrom",
+    "manifest": "node scripts/release-validation/plan.mjs --record: obligations 1140 -> 1141, unresolved 563 -> 564 (the new file, blocked until review)",
+    "denominator": "see the hand-back (adapters run last)",
+    "decision": "docs/decisions.md, 2026-11-28 phase 569 entry",
+    "backlog": [
+      "AUTO-HIST-STAGES gains the 569i S-plan, S2 done",
+      "AUTO-HIST-GAPS: what this phase changed about the pause and its cost",
+      "AUTO-HIST-LOCAL-PIN (new)",
+      "TEST-HISTORY-SPEC-FAULT (new)"
+    ],
+    "leftToCoordinator": [
+      "docs/progress.md",
+      "investigation.md",
+      "the README's At review section",
+      "coordinatorReview in this file",
+      "the operator's 2026-11-28 decisions entry in docs/decisions.md"
+    ]
+  },
+  "docsTouched": [
+    "docs/decisions.md",
+    "docs/product-backlog.md",
+    "docs/account-crypto/census.json",
+    "docs/release-validation-graph.json",
+    "docs/release-validation-manifest.json"
+  ],
+  "deployed": false,
+  "sourceSha256": {
+    "src/crdt/historyCommand.ts": "7b93ea3c5645b771f73434a609324d5c8cf4b5f663b07485b5fb7382d867e597",
+    "src/crdt/historyOwner.ts": "a423382a6a6f8fd89a3d06346b3bc73be7b846eaa1d63f0138eedbc67fd5e1a7",
+    "src/crdt/membershipSource.ts": "ef482e3430f626c1d1908ded3bbdb5d1828056cf493fe0c83ef204ddaab87a2a",
+    "src/crdt/accountReceive.ts": "1b0b8f2ad627633b805e0c7b6a8c2184dd0fb845cbdcc58c5106f7f5589c0985"
+  },
+  "testSha256": {
+    "test/historyCommandSteps.test.ts": "9bf8ec35c10d7e843c57744d5213caac81759511323421db7de289f01d308c2e",
+    "test/automaticServiceHistory.test.ts": "513515a0840643a7cee06f2fdcec0b75cec8c90cfa8fbdd85a547753add500cd"
+  },
+  "windows": {
+    "raisedBy": "an outside reviewer of the lab prototype, relayed by the coordinating session during this phase",
+    "prototypeWindow": "copies made inside the opening step; only code after the step's await erased them; a task failing in between left them",
+    "closedInside": "copyHistorySource hands the copy to keptFrom as soon as it exists; if the storage scope then fails (the native root scope's task.wait check on settling, openNativeSource's own cleanup), keptFrom erases it before the failure leaves; keys are copied after every clone that could throw",
+    "closedOutside": "the runner assigns held inside the step's own work, so a step failing after its storage returned leaves the copies to the runner's finally",
+    "document": "the own-writing document: keptFrom destroys it if the native scope fails after making it; the runner takes it inside the step and destroys it in finally on every exit; the opening step makes no document",
+    "tests": [
+      "U3 (erasure): the opening step's storage scope failing after it made the copies; the opening step failing after its storage returned them",
+      "U4: the own-writing document destroyed after success, a failing scope, a failing step and a later liveness failure"
+    ],
+    "variants": [
+      "X1 (keptFrom does not discard): caught by U3 and U4",
+      "E4 (opened source taken from the step result): caught by U3",
+      "X2 (own-writing document taken from the step result): caught by U4",
+      "N3, N4 (the native binding and membershipSource.ts bypass keptFrom): not caught; no browser case makes a native scope fail just after its work returned"
+    ]
+  },
+  "finalBuild": "the final tip packaged run and recorder used a build of exactly these sources",
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-28",
+    "diffRead": "historyCommand.ts (new), historyOwner.ts, membershipSource.ts and the wiring in accountReceive.ts line by line against 5dcce8a60; runHistoryMaintenance, readHistorySource and the account service untouched; the two-signer statement and the old signer's liveness checks (guardedSubtle: before each crypto operation, not after) confirmed in approvalVault.ts, membershipSource.ts and custodyCrypto.ts",
+    "deliveredTestsRunAgain": {
+      "unit": "the three unit files as delivered: 52 passed",
+      "browser": "the five packaged files after pnpm build: 11 passed, 1 failed, 5.9 min (review-packaged.log.gz); the failure is history.spec.ts:56 at line 136, as in the building agent's base log, which was read and not run again",
+      "notRunAgain": [
+        "the account-history node files",
+        "the request recorder and its comparison",
+        "the frame timings"
+      ]
+    },
+    "ownVariants": {
+      "files": [
+        "review-controls.py.txt",
+        "review-controls.json"
+      ],
+      "caughtByDeliveredTests": {
+        "V13": "replay reads run under a signal the command cannot stop"
+      },
+      "notCaughtByDeliveredTests": {
+        "V1": "a save does not check whose custody it opened",
+        "V2": "the exchanges' signer makes no liveness check",
+        "V3": "the replay's signer does not check liveness after signing",
+        "V4": "the source's own authority is not compared with the verified timeline",
+        "V7": "a replay read does not check liveness when its page arrives",
+        "V11": "custody agreement compares the credential only",
+        "N1r": "native: the own-writing read is not given the opening step's authority",
+        "N2r": "native: custody steps do not check their owner",
+        "N3r": "native: the opening step's copies are not erased if its scope fails",
+        "N4r": "native: the own-writing document is not destroyed if its scope fails",
+        "N5r": "native: a local baseline is checked against the reopened state, not the pin"
+      },
+      "added": [
+        "a save checks whose custody it opened even when every load before it agreed (V1)",
+        "custody that names this device's credential under another membership of the account is refused (V11)",
+        "a source whose own authority differs from the verified timeline is refused before custody is opened (V4)",
+        "an exchange is not signed or sent once the command may no longer continue (V2)",
+        "a request signed for the replay is not sent if the command could no longer continue once it was signed (V3)",
+        "a replay read that returns nothing once the command may no longer continue ends with that failure, not with a refusal (V7)",
+        "the native binding, as source text (N1r to N5r); text only"
+      ],
+      "afterAdditions": "all twelve variants fail one case each; every product file restored with its sha256 checked"
+    },
+    "cost": "each command is 0.15 to 0.4 s longer on a desktop (the building agent's frame-timed runs, not measured again), all inside the storage queue this phase still holds; 25 of 27 steps in a single-device Create open custody, 18 of them progress loads; a phone was not measured. Condition recorded: released before the run-beside-sync step, every manual history command pauses sync a little longer than today",
+    "limits": [
+      "the native binding is pinned by source text only; no unit or node test reaches it and no browser case makes its failure paths run",
+      "the request comparison and every timing are the building agent's runs",
+      "nothing ran at 2,207 uploads in a browser, on a phone or on the operator's devices",
+      "history.spec.ts:56 fails before and after at line 136, so what it would cover past that line is covered by neither (TEST-HISTORY-SPEC-FAULT)",
+      "AUTO-HIST-LOCAL-PIN was read, not run"
+    ],
+    "recordEdits": [
+      "investigation.md filed",
+      "plan-review-brief.md, plan-review-codex.md and plan-review-evidence/ filed",
+      "the operator's decisions of 2026-11-28 and the outcome of the plan review recorded in docs/decisions.md",
+      "AUTO-HIST-PLAN-REVIEW, HIST-SNAPSHOT-CONTRACT and AUTO-HIST-LOCAL-UNREDUCED filed in docs/product-backlog.md",
+      "docs/progress.md"
+    ],
+    "finalCounts": {
+      "historyCommandSteps": "18 cases (11 delivered, 7 at review)",
+      "unitFiles": "3 files, 59 passed, about 6 s"
+    },
+    "checks": "formatting, lint, typecheck, the ten contract checks, pnpm build, the release inventory and plan, the release adapters, the crypto-prep check and the trace check, run on the final tree before the commit",
+    "fullUnitSuite": "not run for this phase; by the operator's decision it runs once before merge"
+  }
+}

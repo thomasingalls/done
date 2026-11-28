@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Phase 569 packaged control: apply variant N3 (the native opening step hands the command the
+source's own key arrays, which that step erases when it ends), build, run one packaged case, then
+restore the file, check its sha256 and rebuild the tip. Usage: variants-packaged.py OUT.log"""
+import hashlib, os, subprocess, sys
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+F = 'src/crdt/historyOwner.ts'
+OLD = "          for (const [generation, key] of source.keys) keys.set(generation, key.slice());\n"
+NEW = "          for (const [generation, key] of source.keys) keys.set(generation, key);\n"
+saved = open(os.path.join(W, F), 'rb').read()
+before = hashlib.sha256(saved).hexdigest()
+out = open(sys.argv[1], 'w')
+try:
+    s = saved.decode()
+    assert s.count(OLD) == 1
+    open(os.path.join(W, F), 'w').write(s.replace(OLD, NEW))
+    b = subprocess.run(['pnpm', 'build'], cwd=W, capture_output=True, text=True, timeout=600)
+    out.write('build exit %d\n' % b.returncode)
+    p = subprocess.run(['pnpm', 'exec', 'playwright', 'test', '--config', 'playwright.packaged-account.config.ts',
+                        'test/packaged-account/history.spec.ts', '-g', 'sole device creates repeated native snapshots',
+                        '--global-timeout=300000'], cwd=W, capture_output=True, text=True, timeout=400)
+    out.write(p.stdout[-6000:] + p.stderr[-2000:])
+finally:
+    open(os.path.join(W, F), 'wb').write(saved)
+    assert hashlib.sha256(open(os.path.join(W, F), 'rb').read()).hexdigest() == before
+    r = subprocess.run(['pnpm', 'build'], cwd=W, capture_output=True, text=True, timeout=600)
+    out.write('\nrestored, sha256 checked; tip rebuilt, exit %d\n' % r.returncode)
+    out.close()

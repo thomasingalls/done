@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { setup } from './test/account-history/service-fixture.mjs';
+import { exchangeHistoryCheckpoint } from './account-service/historyCheckpoint.ts';
+import { enableMembershipStore } from './account-service/membershipStore.ts';
+import { isPrunedDecision } from './account-service/prunedDecision.ts';
+import { createDeliveryVerification } from './account-service/deliveryVerification.ts';
+
+const narrow = process.env.LAB569_SVC_NARROW === '1';
+for (const race of ['append', 'witness-only', 'append-with-lost-witness', 'epoch']) {
+  test(race, async t => {
+    const f = await setup(t);
+    const first = await f.upload(1, 'a');
+    const cp = await f.create(null, [first]);
+    const r = await f.makeRequest('publish', cp);
+    const db = new DatabaseSync(f.f.path);
+    enableMembershipStore(db);
+    t.after(() => db.close());
+    const issuer = f.options.authority.owner.exchangeHistoryCheckpoint({
+      exchangeHistoryCheckpoint: (_input, issuer) => issuer
+    }, {});
+    let tries = 0;
+    const hooked = {
+      ...issuer,
+      async historyPage(page) {
+        const signed = await issuer.historyPage(page);
+        if (++tries === 1) {
+          if (race === 'append' || race === 'append-with-lost-witness') await f.upload(2, 'b');
+          if (race === 'witness-only' || race === 'append-with-lost-witness')
+            db.prepare('UPDATE promotions SET delivery_witness=NULL WHERE workspace_id=?').run(r.workspaceId);
+          if (race === 'epoch') await f.advance();
+        }
+        return signed;
+      }
+    };
+    const result = await exchangeHistoryCheckpoint(db, r, hooked, () => 1000, () => {});
+    if (result.ok) await f.check(r, result);
+    const stored = Number(db.prepare('SELECT count(*) AS n FROM history_checkpoint_records').get().n);
+    assert(tries > 0);
+    const heads = result.page?.heads.map(h => h.position);
+    console.log(JSON.stringify({narrow, race, tries, ok: result.ok, refusal: result.refusal, heads, stored}));
+    const passes = race === 'append' || (narrow && race !== 'epoch');
+    assert.equal(result.ok, passes);
+    assert.equal(stored, Number(passes));
+    if (race === 'append') assert.deepEqual(heads, [narrow ? 1 : 2]);
+  });
+}
+
+for (const damage of [false, true]) {
+  test('prune with a real append, witness lost=' + damage, async t => {
+    const f = await setup(t);
+    const db = new DatabaseSync(f.f.path);
+    enableMembershipStore(db);
+    const reuse = createDeliveryVerification({db,path:f.f.path,signal:() => {}});
+    t.after(() => { reuse.close(); db.close(); });
+    let prior = null;
+    for (let n = 1; n <= 2; n++) {
+      const head = await f.upload(n, 'v'+n);
+      const cp = await f.create(prior,[head]);
+      for (const [action, payload] of [['publish',cp],['admit',await f.admit(cp)]]) {
+        const r = await f.makeRequest(action,payload);
+        assert((await f.exchange(r)).ok);
+      }
+      prior = cp;
+    }
+    const cat = JSON.parse(db.prepare('SELECT value FROM history_checkpoint_catalog').get().value);
+    const r = await f.makeRequest('prune', {latest:cat.latest,previous:cat.previous});
+    const issuer = f.options.authority.owner.exchangeHistoryCheckpoint({
+      exchangeHistoryCheckpoint: (_input, issuer) => issuer
+    }, {});
+    let tries = 0;
+    const hooked = {...issuer, async historyPage(value) {
+      const signed = await issuer.historyPage(value);
+      if (++tries === 1) {
+        await f.upload(3,'v3');
+        if (damage) db.prepare('UPDATE promotions SET delivery_witness=NULL WHERE workspace_id=?').run(r.workspaceId);
+      }
+      return signed;
+    }};
+    const result = await exchangeHistoryCheckpoint(db,r,hooked,() => 1000,() => {},reuse);
+    if (result.ok) await f.check(r,result);
+    const compacted = db.prepare('SELECT position,submission FROM delivery_decisions ORDER BY ordinal')
+      .all().filter(v => isPrunedDecision(v.submission)).map(v => v.position);
+    console.log(JSON.stringify({narrow,action:'prune',damage,ok:result.ok,compacted}));
+    assert(tries > 0);
+    assert.equal(result.ok, !damage || narrow);
+    assert.deepEqual(compacted, result.ok ? [1] : []);
+  });
+}

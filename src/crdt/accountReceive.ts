@@ -3524,9 +3524,16 @@ async function openAccountReceiveOwner(
                 };
                 try {
                   const { runNativeHistoryMaintenance } = await import('./historyOwner');
+                  // Every storage step of the command runs on this one task, so sending and
+                  // receiving still wait for the whole command (phase 569).
                   return await runNativeHistoryMaintenance(
                     {
-                      task,
+                      signal: task.signal,
+                      guard: () => task.step(() => {}),
+                      read: (work) => work(task),
+                      write: (work) => work(task),
+                    },
+                    {
                       kind: joined ? 'joined' : 'promotion',
                       slotId: options.slotId,
                       code: options.code,

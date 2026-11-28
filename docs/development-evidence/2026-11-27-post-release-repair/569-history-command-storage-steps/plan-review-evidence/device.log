@@ -1,0 +1,14 @@
+(node:88664) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"calls":2,"code":"history-finish-saved","sent":["read","read","read","publish","admit","read","read"],"savedAdmission":true}
+✔ post-effect receive wait is incorrectly retried as a fresh Create (148.374125ms)
+{"checkedCutText":"before","restoredText":"after","cutAdvanced":false,"suffixIdempotent":true}
+✔ a second credential admits an authenticated snapshot containing a post-cut edit and deletion (25.116125ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 674.877375

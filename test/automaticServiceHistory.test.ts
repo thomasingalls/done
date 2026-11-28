@@ -518,8 +518,9 @@ it('a race during Create leaves creation due: the same catalog is tried again on
   f.run.dispose();
 });
 it('the live owner names only its own account-moved refusals a race, and preparation names only a moved latest snapshot one (source text; phase 568, at review)', () => {
-  // The wiring in accountReceive.ts and the preparation race in historyOwner.ts run only inside a
-  // native owner, which no unit or node test drives. This pins their text and nothing more.
+  // The wiring in accountReceive.ts and the preparation race run only inside a native owner, which
+  // no unit or node test drives. This pins their text and nothing more. Since phase 569 the race is
+  // in historyCommand.ts, which historyOwner.ts binds to storage; the binding names no race.
   const owner = readFileSync(new URL('../src/crdt/accountReceive.ts', import.meta.url), 'utf8');
   expect(owner.match(/\braced:/g)).toHaveLength(1);
   expect(/^\s*raced: \(cause\) => cause instanceof HistoryAccountMoved,$/m.test(owner)).toBe(true);
@@ -528,7 +529,12 @@ it('the live owner names only its own account-moved refusals a race, and prepara
       owner,
     ),
   ).toBe(true);
-  const preparation = readFileSync(new URL('../src/crdt/historyOwner.ts', import.meta.url), 'utf8');
+  const binding = readFileSync(new URL('../src/crdt/historyOwner.ts', import.meta.url), 'utf8');
+  expect(binding).not.toMatch(/HistoryAccountMoved|HistoryRefusal/);
+  const preparation = readFileSync(
+    new URL('../src/crdt/historyCommand.ts', import.meta.url),
+    'utf8',
+  );
   expect(preparation.match(/new HistoryAccountMoved\(/g)).toHaveLength(1);
   expect(
     /if \(page\.catalog\.latest !== hash\)\s+throw new HistoryAccountMoved\(\s+'history-advanced',/.test(

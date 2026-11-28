@@ -111,7 +111,10 @@ production. Pruning the log does not shrink the document; see compaction below.
   H3 (the producer stops parking its own reduction), H6 (status and progress), H4 (stop pausing
   sync), H8 (automatic prune; asked on 2026-11-27 whether to condition it on the snapshot instead
   of on what each device has read, the operator answered "Yes, snapshot-based"), H9 (on by
-  default).
+  default). Investigation 569i (2026-11-27) planned H4 as S1 (service: new uploads stop restarting
+  publish, admit and prune), S2 (the command as short storage steps, still on one task), S3 (run
+  it beside sync), S4 (pace history reads), S5 (progress text), S6 (the scheduler starts under
+  continuous typing), S7 (a lab gate), S8 (optional fetch-ahead). S2 is done (phase 569).
 - **AUTO-HIST-H1 — the device side is done (phase 568), the service side is not.** Done, flag still
   off: an ordinary race between devices (another device admitted a snapshot, or the carried sources
   changed, between two of this device's reads) no longer halts the scheduler for the session; it
@@ -148,9 +151,22 @@ production. Pruning the log does not shrink the document; see compaction below.
 - **AUTO-HIST-GAPS — known gaps beyond the stages.** Create and verify run inside the storage queue
   for 6 to 14 s per 1,024 positions at 0 to 50 ms round trip (phase 332); investigation 568i
   measured that edits typed meanwhile are saved and shown at once but not sent until the command
-  ends (10.3 to 10.7 s at 2,207 uploads with no delay, 20.5 s at 50 ms). Every device prunes once
-  per owner lifetime, re-downloading snapshots each open. The automatic status reaches the page but
-  nothing shows it. No metered, battery or session-length guard on phones.
+  ends (10.3 to 10.7 s at 2,207 uploads with no delay, 20.5 s at 50 ms). Phase 569 split the
+  command into short storage steps but still runs them all on one task, so the pause is unchanged,
+  plus each step's custody reopen: about 20 to 35 ms a step on a desktop, 0.15 to 0.4 s a command
+  (27 steps in a single-device Create, the same at 3 and 2,207 uploads). Running the steps beside
+  sync (S3) is what removes the pause. Every device prunes once per owner lifetime, re-downloading
+  snapshots each open. The automatic status reaches the page but nothing shows it. No metered,
+  battery or session-length guard on phones.
+- **AUTO-HIST-LOCAL-PIN — a reduced device's Create can be refused after saving progress**
+  (found in phase 569, by reading; not run). The read of this device's own writing checks a local
+  baseline against the slot's marker and record as they were when the command opened its source.
+  Create saves progress first whenever its first reads bring a catalog that differs from the saved
+  one, and that save changes the record and the marker's copy of its MAC, so the read throws
+  "Baseline history authority changed". A Check just before Create avoids it, and so does a retry
+  while the catalog stays the same, since the failed attempt saved it.
+  Phase 569 keeps the behaviour exactly (the opening step's "pin"). Repair, probably: compare with
+  the record as history last wrote it, which S3's custody fence will carry anyway.
 
 ### Document growth
 
@@ -415,6 +431,67 @@ a stall. What it left:
 - **TEST-BROWSER-BASELINE — `pnpm test:local-baseline` is required by the release policy, is not in
   CI, and failed on main** since the owner moved into a Worker. A repair exists uncommitted on
   another branch. Until it lands, phase 542's larger carrier has no real-browser coverage.
+- **AUTO-HIST-PLAN-REVIEW — S1 and S3 are to be built to the outside review of 2026-11-28, not to
+  the lab prototypes** (`plan-review-codex.md` in the phase 569 record; the operator asked for a
+  review of the plan before coding). The review keeps the order and the approach. **Service (S1):**
+  a real upload arriving during a publish, admit, discard or prune is safe, and the released app
+  is unaffected by the older heads in the reply; but the prototype ignored witnesses, so with a
+  witness missing from the database it published and pruned where today's code refuses
+  (reproduced by the reviewer on the real service fixture; no lost writing shown). Build instead:
+  the exact witness for every unchanged stream; for a stream that grew, proof of a valid extension
+  from the captured rows to the current ordinal, commitment and witness under the same authority
+  (verified outside the write transaction, its endpoint compared inside), otherwise today's retry;
+  the relaxed rule for the four mutations only; streams compared by publisher, not by position.
+  Controls owed: both missing-witness cases, a joined publisher's first upload, an appended
+  refusal, a competing prune, loss of the grant at commit. **Device (S3):** (1) the existing retry
+  (`afterReceivedHandoffs`) runs the whole command again when receiving is busy, which in a split
+  command can start a fresh Create after an admission committed (reproduced; Resume recovered): a
+  busy write must wait for its own reserved turn and never start over, and an uncertain admission
+  must never become a new Create; (2) a fence of `handoff`, `base` and `expectedRecord` does not
+  see local reduction retiring the read era, manual commands are counted (`historyFlights`) but
+  not excluded from each other or from reduction, and membership installation writes its marker
+  before it replaces `base`: use an owner-scoped command lifetime that is retired before an
+  authority handoff can yield, and per-owner arbitration for every manual and automatic entry;
+  (3) an authority change needs the scheduler's recoverable account-moved outcome (phase 568),
+  not a refusal that halts it; (4) stopping the command must reach the waits for pacing, tokens
+  and capacity, and a request already sent must be reconciled, not assumed lost; (5) key copies
+  are bound to the owner and the command and erased on every exit (phase 569 covers the window
+  while the opening step hands them over). No corrupt baseline, stale membership or lost writing
+  was observed for the device findings; they are gaps in the argument.
+- **HIST-SNAPSHOT-CONTRACT — what a verified snapshot may contain: two kinds of extra writing are
+  permitted; who proves it is still open** (the operator's two decisions of 2026-11-28,
+  `docs/decisions.md`). A snapshot contains at least everything accepted up to its signed
+  positions, which the verifying device proves (`src/crdt/historyCheckpoint.ts`
+  `admitHistoryCheckpoint` checks that nothing it replayed is missing, not that nothing is
+  extra). Decision 1: it may also contain this device's own authenticated, durably saved edits,
+  accepted or not, as the producer includes today. Decision 2: it may also contain other devices'
+  edits the service has accepted that arrived after Create chose its positions, which running
+  beside sync (S3) makes possible. Neither kind may advance a replay or pruning position, and
+  every receiver still processes the receipt of an edit it already holds. Builders are to be
+  given exactly that, not "as today". What the outside review established is narrow: the paths
+  it examined take positions from the signed cut, and replaying the one later edit it tested was
+  idempotent. A later deletion can make a restored snapshot say "after" where the independently
+  checked history says "before"; that is visible behaviour, and the decisions accept it.
+  **Open:** whether the verifier must independently prove the extra writing is only of these two
+  kinds, or trusts the producer (today it trusts the producer; the coverage check cannot tell the
+  kinds apart). **Owed:** S3's tests must show a receipt for an early-included edit is still
+  processed and no position moves; and
+  `docs/review/remediation/decisions/P-8-checkpoint-and-creation-authority.md` item 3 ("An extra
+  operation present in the snapshot but not accepted fails"), which nothing enforced, needs
+  amending to match.
+- **AUTO-HIST-LOCAL-UNREDUCED — the own-writing step is unmeasured on an unreduced device**
+  (raised by the outside review, 2026-11-28). After S3 one storage step still holds the queue for
+  its whole length: reading this device's own saved writing. The lab timed it at 0.14 to 0.21 s on
+  reduced owners. On an unreduced device it reads the journal and content, authenticates the
+  ledger and replays the document inside the step; the affected devices had 32,644 and 35,379
+  local records. Measure typing to durable, delivery both ways and completion on a representative
+  unreduced history before the lab gate (S7); a remote arrival time alone does not show it.
+- **TEST-HISTORY-SPEC-FAULT — the history spec's second case fails at the base** (found in phase
+  569). `test/packaged-account/history.spec.ts` "two native device owners independently admit
+  snapshots and keep two-way delivery" times out at line 136 waiting for its page-side IndexedDB
+  fault (`historyFault.aborted`), at `5dcce8a60` and after phase 569. Likely cause, not
+  investigated: the installation it interrupts runs in the Account Worker, which a patch of
+  `IDBObjectStore.prototype.add` in the page does not reach. Not in CI.
 - **TEST-RECOVERY-SCHEMA — two `test/account-recovery` node cases fail on the service's schema
   number** (found in phase 568, which does not touch the service). `commit.test.mjs` ("schema 22
   requires an explicit upgrade…") and `login.test.mjs` ("schema 23 upgrade is explicit…") expect
