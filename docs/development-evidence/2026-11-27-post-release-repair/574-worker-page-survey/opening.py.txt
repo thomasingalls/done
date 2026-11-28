@@ -1,0 +1,30 @@
+"""Opening segments per run from Worker milestones on the page clock (true click to second frame)."""
+import json, sys
+def seg(run, role):
+    d = json.load(open(f'{run}/{role}-page.json'))
+    metrics = json.load(open(f'{run}/{role}-metrics.json'))
+    notes = json.load(open(f'{run}/notes.json'))
+    frame_at = [float(x[1].split('@')[1]) for x in d['marks'] if x[1].startswith('frame@')][0]
+    c2f = [e['clickToFrameMs'] for e in notes['events'] if e['what'] == role + ' opened'][0]
+    click = frame_at - c2f
+    fr = [x for x in metrics if x['name'] == 'frame'][0]
+    ms = {}
+    for w in fr['workers']:
+        if w and w.get('milestones'):
+            for k, v in w['milestones'].items():
+                ms[k] = w['timeOrigin'] + v['at'] - d['timeOrigin'] - click
+    m = {x[1]: x for x in d['marks']}
+    perf = {x['name']: x['perf'] for x in metrics}
+    task = (perf['frame']['TaskDuration'] - perf['click']['TaskDuration']) * 1000
+    out = {'clickToFrame': c2f, 'task': task}
+    if ms:
+        out.update({'toAuthorized': ms['authorized'], 'passA': ms['classified'] - ms['authorized'], 'passB': ms['owner'] - ms['classified'],
+                    'ownerToEditor': ms['editor'] - ms['owner'], 'editorToFrame': c2f - ms['editor']})
+    return out
+print('| Run | Device | Click to authorized | Pass A | Pass B | Owner to editor | Editor to frame | Click to frame | Page main-thread task ms |')
+print('|---|---|---:|---:|---:|---:|---:|---:|---:|')
+for arg in sys.argv[1:]:
+    run, role = arg.split(':')
+    s = seg(run, role)
+    f = lambda k: ('%.0f' % s[k]) if k in s else 'n/a'
+    print('| %s | %s | %s | %s | %s | %s | %s | %s | %s |' % (run.split('/')[-1], role, f('toAuthorized'), f('passA'), f('passB'), f('ownerToEditor'), f('editorToFrame'), f('clickToFrame'), f('task')))

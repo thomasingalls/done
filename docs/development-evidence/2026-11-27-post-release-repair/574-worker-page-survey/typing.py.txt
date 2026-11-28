@@ -1,0 +1,45 @@
+"""Per-key view of typing during a reduction commit: python3 -I typing.py <run>"""
+import json, sys
+run = sys.argv[1]
+d = json.load(open(f'{run}/A-page.json'))
+x = json.load(open(f'{run}/A-extra.json'))
+k = x['keys']
+journal = [e for e in d.get('lsLog', []) if 'pending-update' in e[1]]
+fences = []
+for a in x['attempts']:
+    if a.get('found') and a['fence']:
+        fences.append((a['fence']['at'], a['fence'].get('endAt')))
+# every fenced flight seen in the page log
+log = [e for e in d['log'] if e[4] in ('workspaceFence', 'workspaceCommit', 'workspaceContext', 'activity') and not e[1].startswith('page-mc1')]
+print('fence-related crossings:')
+for e in log:
+    if e[4] == 'activity' and not any(f[0] - 50 <= e[0] <= (f[1] or f[0]) + 50 for f in fences):
+        continue
+    print('  %10.1f %-4s %-6s %s' % (e[0], e[2], e[3], e[4]))
+def wl(c):
+    return (c or {}).get('waitLocal') or {'calls': 0, 'totalMs': 0, 'maxMs': 0}
+b0, b1 = wl(x['baseline']['costsBefore']), wl(x['baseline']['costsAfter'])
+print('baseline waitLocal: calls %d, total %.1f ms, max %.1f ms' % (b1['calls'] - b0['calls'], b1['totalMs'] - b0['totalMs'], b1['maxMs']))
+for a in x['attempts']:
+    if not a.get('found'):
+        print('attempt', a['attempt'], 'no fence'); continue
+    c0, c1 = wl(a['costsBefore']), wl(a['costsAfter'])
+    f = a['fence']
+    print('attempt %d: fence %.1f to %s (%s ms); waitLocal calls %d, total %.1f ms, max so far %.1f ms; rows %s -> %s; baselineWarmReuses %s' % (
+        a['attempt'], f['at'], f.get('endAt'), round(f['endAt'] - f['at'], 1) if f.get('endAt') else None,
+        c1['calls'] - c0['calls'], c1['totalMs'] - c0['totalMs'], c1['maxMs'], a.get('rowsBefore'), a.get('rowsAfter'), a.get('baselineWarmReuses')))
+print('keys:')
+paints = list(k['paints'])
+js = list(journal)
+for t, key in k['downs']:
+    p = next((p for p in paints if p[0] >= t), None)
+    if p: paints.remove(p)
+    j = next((j for j in js if j[0] >= t), None)
+    if j: js.remove(j)
+    inside = [i for i, f in enumerate(fences) if f[0] <= t <= (f[1] or 1e18)]
+    print('  key %r at %10.1f %-14s mutation +%6.1f ms, painted +%6.1f ms, journal write +%s ms' % (
+        key, t, ('inside fence %d' % (inside[0] + 1)) if inside else 'outside', (p[0] - t) if p else -1, (p[2] - t) if p else -1,
+        ('%.1f' % (j[0] - t)) if j else 'none'))
+print('notices:')
+for n in k['notices']:
+    print('  ', n)

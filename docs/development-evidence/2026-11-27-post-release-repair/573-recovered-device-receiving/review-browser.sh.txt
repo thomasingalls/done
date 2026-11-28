@@ -1,0 +1,35 @@
+#!/bin/zsh
+# Reviewer's browser runs for phase 573: the tip, then two wrong builds. Restores every file.
+set -u
+C=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/573r
+cd /Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1 || exit 2
+test -z "$(git status --short)" || { echo "tree not clean"; exit 2; }
+export VITE_ACCOUNT_LEDGER=incremental VITE_ACCOUNT_RANGE_RECEIVE=1 VITE_ACCOUNT_RETENTION_AUTO=1 VITE_ACCOUNT_RETENTION_RESUME=1
+export RECOVERY_PREVIOUS_BUILD=/private/tmp/done-573.irm5qE/previous RECOVERY_SEED_BUILD=/private/tmp/done-573.irm5qE/seed
+build() { pnpm exec vite build > $C/build-$1.log 2>&1; echo "build $1 exit=$?"; }
+pw() { local name=$1; shift; pnpm exec playwright test --config playwright.packaged-account.config.ts "$@" > $C/browser-$name.log 2>&1; echo "$name exit=$?"; grep -E "^\s+(✓|✘|-)\s|passed|failed|skipped|flaky" $C/browser-$name.log | cut -c1-200; }
+date +%H:%M:%S
+build tip
+pw tip recovered-baseline-rollback.spec.ts recovery.spec.ts
+# B1: the unsafe relabel. A recovery marker's live baseline is called recovery-checkpoint.
+python3 - <<'PY'
+import pathlib
+p = pathlib.Path('src/crdt/joinedAccount.ts'); t = p.read_text()
+old = "    baseline: { kind: 'content-checkpoint', id: await joinedBaselineHash(marker) },\n"
+assert t.count(old) == 1
+p.write_text(t.replace(old, "    baseline: {\n      kind: marker.v === 3 ? 'recovery-checkpoint' : 'content-checkpoint',\n      id: await joinedBaselineHash(marker),\n    },\n"))
+PY
+build b1
+pw b1 recovered-baseline-rollback.spec.ts
+git show HEAD:src/crdt/joinedAccount.ts > src/crdt/joinedAccount.ts
+test -z "$(git status --short)" || { echo "B1 not restored"; exit 3; }
+# B2: the fix removed. The three product files as before phase 573.
+for f in account-protocol/admissionHistory.ts src/crdt/accountInbound.ts src/crdt/accountReceive.ts; do git show f6142f6b1:$f > $f; done
+build b2
+pw b2 recovery.spec.ts -g "never-paired account recovers"
+for f in account-protocol/admissionHistory.ts src/crdt/accountInbound.ts src/crdt/accountReceive.ts; do git show HEAD:$f > $f; done
+test -z "$(git status --short)" || { echo "B2 not restored"; exit 3; }
+unset VITE_ACCOUNT_LEDGER VITE_ACCOUNT_RANGE_RECEIVE VITE_ACCOUNT_RETENTION_AUTO VITE_ACCOUNT_RETENTION_RESUME
+pnpm build > $C/build-final.log 2>&1; echo "final default build exit=$?"
+git status --short | wc -l
+date +%H:%M:%S

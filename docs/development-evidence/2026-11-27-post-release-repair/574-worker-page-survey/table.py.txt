@@ -1,0 +1,24 @@
+"""Markdown tables from summary.json files: python3 -I table.py <run>:<size label> ..."""
+import json, sys, collections
+rows = []
+methods = collections.defaultdict(dict)
+for arg in sys.argv[1:]:
+    run, size = arg.split(':', 1)
+    s = json.load(open(f'{run}/summary.json'))
+    for role, wins in s.items():
+        for name, w in wins.items():
+            t = w['totals']
+            pg = w.get('page') or {}
+            wk = next(iter((pg.get('workers') or {}).values()), {})
+            rows.append((name, role, size, w['spanMs'], t['toWorker'][0], t['toWorker'][1], t['toPage'][0], t['toPage'][1], t['handlerMs'], pg.get('TaskDuration'), wk.get('idbTx'), len(w['longTasks'])))
+            c = collections.Counter()
+            for r in w['rows']:
+                c[(r['method'] or r['kind'])] += r['n']
+            methods[(name, role, size)] = c
+print('| Window | Device | Size | Span ms | To Worker msgs | To Worker bytes | To page msgs | To page bytes | Page handler ms | Page main-thread task ms | Worker IndexedDB tx | Long tasks |')
+print('|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
+for r in rows:
+    print('| %s | %s | %s | %s | %d | %d | %d | %d | %.1f | %s | %s | %d |' % (r[0], r[1], r[2], 'n/a' if r[3] is None else round(r[3]), r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11]))
+print()
+for k, c in methods.items():
+    print('%s %s %s: %s' % (k[0], k[1], k[2], ', '.join('%s %d' % kv for kv in sorted(c.items(), key=lambda kv: -kv[1]))))

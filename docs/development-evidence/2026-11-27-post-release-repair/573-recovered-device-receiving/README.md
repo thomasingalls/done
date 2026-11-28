@@ -41,3 +41,45 @@ RECOVERY_PREVIOUS_BUILD=/absolute/path/previous RECOVERY_SEED_BUILD=/absolute/pa
 ```
 
 The comparison runs against locally generated accounts with virtual passkeys. No live device or service participated.
+
+## At review
+
+By the coordinating session, 2026-11-28, on `aa2ff4e5b`. Codex designed and built this phase. Asked "Should I review Codex's recovered-device fix the way I review my own builders' work?", the operator answered "Yes, review it". This is the only review by anyone but its author so far, and it is not a second security review. No finding here asks for a change before the fix ships.
+
+**Read.** The product change is 41 lines in three files.
+
+- **The exception is as narrow as the record says.** `captureContext` refuses a `content-checkpoint` baseline below epoch 3 unless all of these hold: the caller is the self-reconciliation verifier, the epoch is 2, the reader is the publisher, and the recovery checkpoint digest kept for the verified membership at that epoch equals the baseline's id (`src/crdt/accountInbound.ts` 178 to 190). `historyAuthority` has already bound the request's epoch and head to the verified history by then (177), and `historyReader` still checks the reader afterwards.
+- **Nothing else gets the exception.** The new verification mode is passed only by `verifySelfReconciliationPage`. Every branch on the mode inside `verify` tests for the stored or the physical kinds and none tests for `live`, so the new mode behaves as `live` everywhere but in the context check.
+- **No inbound receipt is stored for these reads.** In the composed owner every read of the device's own stream takes the self-only path (`src/crdt/accountReceive.ts` 3924 to 3947), which returns the signed decision to the delivery owner and writes no receipt (2270 to 2283).
+- **The digest is recorded in one place,** where a recovery proof is verified into a history (`account-protocol/admissionHistory.ts` 291, 312 to 313), from the parsed proof and not from the caller's object. Later histories carry the same membership objects forward (370), which is why a lookup by epoch still finds it after the account moves on, and why a cold open rebuilds it the same way.
+
+**Own variants,** none of them Codex's two (`review-controls.py.txt`, `review-controls.json`, `review-browser.sh.txt`, and the logs beside them). Unit variants ran seven unit files (50 cases; this record does not name its seven, so they may differ): `recoveredSelfRead`, `accountSelfReceive`, `accountInboundControls`, `inboundReceiptContext`, `accountWorkerReceive`, `inboundStoredReceipt`, `accountTransportContract`.
+
+| Variant | What | Result |
+|---|---|---|
+| V1 | the exception no longer requires the reader to be the publisher | caught: "keeps ordinary admission, another digest, the wrong reader, publisher and authority head ineligible" |
+| V2 | the recovery is looked up at the history's current epoch, not the request's | caught: "accepts the exact historical recovery… including after a later admission" |
+| V3 | the digest is kept from the caller's object, not from the parsed proof | caught: both cases |
+| V4 | the first investigation's relaxation: a content checkpoint accepted from epoch 2 for anyone | caught: both cases |
+| V5 | the composed owner verifies every read in the self-reconciliation mode | **not caught** by these files |
+| V6 | the exception does not name epoch 2 | not caught, and changes nothing: only a recovery membership has a digest, and below epoch 3 that is epoch 2 |
+| B1 | the unsafe relabel: a recovery marker's live baseline is called `recovery-checkpoint` (built, then the upgrade-and-rollback spec) | caught: both cases of the upgrade-and-rollback spec fail. When the relabelled build opens the reduced store, the workspace never appears (spec line 172). This is the whole-device result nobody had run: the relabel stops a reduced recovered device from opening, for a never-paired and for a paired-account recovery |
+| B2 | the fix removed: the three product files as at `f6142f6b1` (built, then the never-paired recovery case) | caught: the case fails where it confirms the edit by the device's own signed read (`recovered-receive.ts` 50) |
+
+**Run again on `aa2ff4e5b`.**
+
+- The seven unit files: 50 passed.
+- The four packaged browser cases, on a build with the flags this record gives, against Codex's `previous` and `seed` builds still on disk in its run folder (`/private/tmp/done-573.irm5qE/`; not rebuilt here, so that they are what the record says is taken on trust): 4 passed in 2.2 min.
+- `test/account-recovery/read.test.mjs`, the failing case: it fails the same way with the service and protocol files as at `8e17c2dbe`, `36b7c39d2` and `60413e4c8` (the release merge). So it is older than the service change (TEST-RECOVERY-READ in the backlog).
+
+Not run again: TypeScript, the other Node recovery checks, lint.
+
+**Findings.** None is a defect in the fix.
+
+1. **V5: nothing fails if the owner uses the self-reconciliation verifier for every read.** The product cannot reach a difference: in the composed owner every read of the device's own stream already takes the self-only path, and a read of another publisher fails the reader-is-publisher condition. A non-composed session (tests and the send-cost driver only) would accept an ordinary read of its own stream at epoch 2 and store a receipt the previous build cannot open. The record's "the ordinary inbound receipt writer and reader retain their epoch floor" is tested at the verifier, not at the owner.
+2. **The upgrade-and-rollback spec skips unless two builds from outside the repository are supplied** (`test.skip(!previous, …)`). It is the only control that catches the unsafe relabel (B1), and nothing runs it by default. After a reboot clears `/private/tmp`, repeating it needs a disposable checkout of the previous commit, as this record describes.
+3. **The seven unit files of "Checks run" are not named,** so that run cannot be repeated exactly.
+4. **The commit left three bookkeeping records stale.** At `aa2ff4e5b`, `pnpm account:crypto-prep` (the runtime census), `pnpm validation:inventory` (the planning inventory) and `pnpm authority:check` (the construction registry) fail. Three source hashes moved; one registered source site moved a line (`src/crdt/accountReceive.ts` 975 to 976, from the added import); and two new test files (`test/recoveredSelfRead.test.ts`, `test/packaged-account/recovered-baseline-rollback.spec.ts`) were not in the inventory. The coordinating session reviewed those changes (no label, template, group or entry point changed) and recorded all three with phase 574's commit: 1,147 obligations and 570 unresolved, from 1,145 and 568.
+5. **A freshly recovered device does not reduce** (`durable-attempt`; this record's own finding, filed as "Recovered-device local reduction"). Phase 574's survey makes that matter more: a device that has not reduced takes 6.1 s to open at 2,000 positions, and one that has takes 0.43 s.
+
+**Limits.** One Mac, desktop headless Chromium, generated accounts and virtual passkeys. The previous and seed builds are Codex's. Nothing ran on a phone, on a real device or against production.

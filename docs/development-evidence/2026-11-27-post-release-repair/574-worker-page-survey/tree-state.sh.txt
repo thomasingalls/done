@@ -1,0 +1,9 @@
+#!/bin/sh
+# Prints a fingerprint of the worktree state that the runs depend on.
+WT=/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+cd $WT || exit 2
+echo "HEAD $(git rev-parse HEAD)"
+echo "status:"; git status --short
+echo "dist:"; shasum -a 256 dist/index.html dist/assets/*.js | shasum -a 256
+echo "dist newest: $(find dist -type f -newer dist/index.html | wc -l | tr -d ' ') files newer than index.html; index mtime $(stat -f '%Sm' dist/index.html)"
+echo "tracked diff vs HEAD:"; git diff --stat HEAD | tail -1

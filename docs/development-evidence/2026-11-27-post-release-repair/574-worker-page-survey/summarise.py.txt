@@ -1,0 +1,196 @@
+"""WORKER-PAGE-SURVEY summariser: per-window crossing counts, bytes and page main-thread cost.
+
+python3 -I summarise.py <run-dir> [<run-dir> ...]  -> prints tables, writes <run-dir>/summary.json
+"""
+import json
+import sys
+import collections
+import os
+
+PAGE_METRICS = ['TaskDuration', 'ScriptDuration', 'LayoutDuration', 'RecalcStyleDuration']
+
+
+def load(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+def channel_names(dump):
+    names = {}
+    for label, link in dump.get('portLinks', {}).items():
+        base = label.rsplit('.', 1)[0]
+        role = {
+            ('firstDeviceBootstrap', 'port'): 'setup-root',
+            ('firstDeviceBootstrap', 'controlPort'): 'setup-control',
+            ('enrollmentBootstrap', 'port'): 'setup-root',
+            ('enrollmentBootstrap', 'controlPort'): 'setup-control',
+            ('accountBootstrap', 'port'): 'account',
+            ('localStartupBootstrap', 'port'): 'local-startup',
+        }.get((link.get('kind'), link.get('field')), '%s.%s' % (link.get('kind'), link.get('field')))
+        names[base + '.p1'] = role
+        names[base + '.p2'] = role
+    return names
+
+
+def chan_of(entry, names):
+    c = entry[1]
+    if c.startswith('worker:'):
+        return 'worker-global'
+    if c.startswith('bc:'):
+        return c
+    if c == 'sw':
+        return 'service-worker'
+    return names.get(c, 'other-port(' + c + ')')
+
+
+def window_entries(dump, start_mark, end_mark):
+    marks = {m[1]: m for m in dump['marks']}
+    if start_mark is None:
+        lo = 0
+    else:
+        lo = marks[start_mark][2]
+    hi = marks[end_mark][2] if end_mark else len(dump['log'])
+    return dump['log'][lo:hi], marks.get(start_mark), marks.get(end_mark)
+
+
+def bytes_of(e):
+    # bufBytes (ArrayBuffer bytes the structured clone copies) + string characters (one byte each
+    # for the ASCII payloads seen here) + 8 per number is not tracked; nodes give shape.
+    return e[7] + e[8]
+
+
+def summarise_window(dump, start, end, names):
+    entries, sm, em = window_entries(dump, start, end)
+    rows = collections.OrderedDict()
+    totals = {'toWorker': [0, 0], 'toPage': [0, 0], 'viewBytes': 0, 'bufBytes': 0, 'handlerMs': 0.0}
+    other = collections.Counter()
+    for e in entries:
+        ch = chan_of(e, names)
+        if ch.startswith('other-port'):
+            other[ch] += 1
+            continue
+        d = 'toWorker' if e[2] == 'out' else 'toPage'
+        key = (ch, d, e[3], e[4])
+        r = rows.setdefault(key, {'n': 0, 'bytes': 0, 'view': 0, 'buf': 0, 'maxBytes': 0, 'handlerMs': 0.0, 'maxHandlerMs': 0.0})
+        b = bytes_of(e)
+        r['n'] += 1
+        r['bytes'] += b
+        r['view'] += e[6]
+        r['buf'] += e[7]
+        r['maxBytes'] = max(r['maxBytes'], b)
+        if e[10] >= 0:
+            r['handlerMs'] += e[10]
+            r['maxHandlerMs'] = max(r['maxHandlerMs'], e[10])
+            totals['handlerMs'] += e[10]
+        totals[d][0] += 1
+        totals[d][1] += b
+        totals['viewBytes'] += e[6]
+        totals['bufBytes'] += e[7]
+    span = (em[0] - sm[0]) if (sm and em) else None
+    misc = None
+    if sm and em and len(sm) > 3 and len(em) > 3:
+        a, b = sm[3], em[3]
+        misc = {k: (b[k] - a[k]) for k in a if isinstance(a[k], (int, float))}
+        misc['idbStores'] = {k: b['idbStores'].get(k, 0) - a['idbStores'].get(k, 0) for k in b['idbStores'] if b['idbStores'].get(k, 0) != a['idbStores'].get(k, 0)}
+        misc['locks'] = {k: b['locks'].get(k, 0) - a['locks'].get(k, 0) for k in b['locks'] if b['locks'].get(k, 0) != a['locks'].get(k, 0)}
+    long = []
+    if sm and em:
+        long = [lt for lt in dump.get('longtasks', []) if sm[0] <= lt[0] <= em[0]]
+    return {
+        'spanMs': span,
+        'totals': totals,
+        'rows': [{'channel': k[0], 'dir': k[1], 'kind': k[2], 'method': k[3], **v} for k, v in rows.items()],
+        'otherPorts': dict(other),
+        'pageMisc': misc,
+        'longTasks': long,
+    }
+
+
+def perf_delta(metrics, start, end):
+    m = {x['name']: x for x in metrics}
+    if start not in m or end not in m:
+        return None
+    a, b = m[start], m[end]
+    out = {k: round((b['perf'].get(k, 0) - a['perf'].get(k, 0)) * 1000, 1) for k in PAGE_METRICS}
+    wa = {w['url']: w for w in a['workers'] if w}
+    wb = {w['url']: w for w in b['workers'] if w}
+    ws = {}
+    for url, w in wb.items():
+        if url not in wa or not w.get('snap') or not wa[url].get('snap'):
+            continue
+        x, y = wa[url]['snap']['misc'], w['snap']['misc']
+        ws[url.split('/')[-1]] = {
+            'idbTx': y['idbTx'] - x['idbTx'],
+            'idbTxRw': y['idbTxRw'] - x['idbTxRw'],
+            'fetch': y['fetch'] - x['fetch'],
+            'locks': sum(y['locks'].values()) - sum(x['locks'].values()),
+            'sends': w['snap']['n'] - wa[url]['snap']['n'],
+        }
+        la, lb = wa[url].get('ledger'), w.get('ledger')
+        if la and lb:
+            ws[url.split('/')[-1]]['ledgerWork'] = {k: lb['work'].get(k, 0) - la['work'].get(k, 0) for k in lb.get('work', {}) if lb['work'].get(k, 0) != la['work'].get(k, 0)}
+    out['workers'] = ws
+    return out
+
+
+def windows_for(dump):
+    names = [m[1] for m in dump['marks']]
+    wins = []
+    if 'form' in names:
+        wins.append(('load', None, 'form'))
+    if 'click' in names and 'frame' in names:
+        wins.append(('open', 'click', 'frame'))
+    if 'frame' in names and 'settled' in names:
+        wins.append(('settle', 'frame', 'settled'))
+    for n in names:
+        if n.endswith(':start'):
+            base = n[:-6]
+            if base + ':end' in names:
+                wins.append((base, n, base + ':end'))
+    return wins
+
+
+def run(path):
+    result = {}
+    for role in ['A', 'B']:
+        p = os.path.join(path, role + '-page.json')
+        if not os.path.exists(p):
+            continue
+        dump = load(p)
+        metrics = load(os.path.join(path, role + '-metrics.json'))
+        names = channel_names(dump)
+        res = {}
+        for name, s, e in windows_for(dump):
+            w = summarise_window(dump, s, e, names)
+            w['page'] = perf_delta(metrics, s or 'form', e) if s else None
+            res[name] = w
+        result[role] = res
+    with open(os.path.join(path, 'summary.json'), 'w') as f:
+        json.dump(result, f, indent=1)
+    return result
+
+
+def show(path, result, detail):
+    print('=' * 100)
+    print(path)
+    for role, res in result.items():
+        for name, w in res.items():
+            t = w['totals']
+            pg = w.get('page') or {}
+            print('%s %-10s span %7s ms | to Worker %4d msgs %9d B | to page %4d msgs %9d B | page handlers %7.1f ms | task %s script %s ms | long %s' % (
+                role, name, None if w['spanMs'] is None else round(w['spanMs']), t['toWorker'][0], t['toWorker'][1], t['toPage'][0], t['toPage'][1], t['handlerMs'],
+                pg.get('TaskDuration'), pg.get('ScriptDuration'), [x[1] for x in w['longTasks']]))
+            if pg.get('workers'):
+                print('      worker:', json.dumps(pg['workers'])[:400])
+            if w.get('pageMisc'):
+                pm = w['pageMisc']
+                print('      page misc: lsSet %s (%s chars) lsGet %s idbTx %s locks %s' % (pm.get('lsSet'), pm.get('lsSetChars'), pm.get('lsGet'), pm.get('idbTx'), pm.get('locks')))
+            if detail:
+                for r in sorted(w['rows'], key=lambda r: (r['channel'], r['method'], r['dir'])):
+                    print('        %-14s %-8s %-6s %-26s n=%4d bytes=%9d max=%8d handler=%7.2f ms' % (r['channel'], r['dir'], r['kind'][:6], r['method'] or '-', r['n'], r['bytes'], r['maxBytes'], r['handlerMs']))
+
+
+if __name__ == '__main__':
+    detail = '--detail' in sys.argv
+    for p in [a for a in sys.argv[1:] if not a.startswith('--')]:
+        show(p, run(p), detail)

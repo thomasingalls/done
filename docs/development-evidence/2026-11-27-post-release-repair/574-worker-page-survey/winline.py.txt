@@ -1,0 +1,11 @@
+"""Ordered crossings in one window: python3 -I winline.py <run> <role> <window>"""
+import json, sys
+run, role, win = sys.argv[1:4]
+d = json.load(open(f'{run}/{role}-page.json'))
+net = json.load(open(f'{run}/{role}-net.json'))
+m = {x[1]: x for x in d['marks']}
+s, e = m[win + ':start'], m[win + ':end']
+for x in d['log'][s[2]:e[2]]:
+    if x[1].startswith('page-mc1'):
+        continue
+    print('%8.1f %-4s %-6s %-18s %6d B h=%.2f' % (x[0] - s[0], 'in' if x[2] == 'in' else 'out', x[3][:6], x[4] or x[3], x[7] + x[8], x[10]))

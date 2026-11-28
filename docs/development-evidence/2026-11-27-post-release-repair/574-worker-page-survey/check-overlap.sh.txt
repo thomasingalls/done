@@ -1,0 +1,8 @@
+#!/bin/sh
+# Records other agents' timed or heavy runs (Playwright, headless Chromium, Vitest, node --test, vite build).
+W=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/wps
+LABEL="${1:-check}"
+FOUND=$(ps -Ao pid,etime,command | grep -E "playwright test|ms-playwright|chrome-headless-shell|Chromium.app|vitest|node --test|vite build|tsc -b|cli.js test" | grep -v -E "grep|check-overlap|$W" | cut -c1-220)
+LOAD=$(uptime | sed 's/.*load averages: //')
+{ echo "$(date '+%Y-%m-%d %H:%M:%S') [$LABEL] load $LOAD"; if [ -n "$FOUND" ]; then echo "$FOUND" | sed 's/^/  other: /'; else echo "  none"; fi; } >> $W/overlap-log.txt
+tail -n $(( $(echo "$FOUND" | grep -c . ) + 1 )) $W/overlap-log.txt

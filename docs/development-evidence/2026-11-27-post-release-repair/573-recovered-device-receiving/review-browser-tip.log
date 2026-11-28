@@ -1,0 +1,9 @@
+
+Running 4 tests using 1 worker
+
+  ✓  1 test/packaged-account/recovered-baseline-rollback.spec.ts:55:3 › a reduced recovery from a never-paired account cold-opens across upgrade and rollback (13.6s)
+  ✓  2 test/packaged-account/recovered-baseline-rollback.spec.ts:55:3 › a reduced recovery from a paired account cold-opens across upgrade and rollback (27.0s)
+  ✓  3 test/packaged-account/recovery.spec.ts:20:1 › packaged recovery resumes, detaches old devices and supports enrollment, rotation and recovery again (1.1m)
+  ✓  4 test/packaged-account/recovery.spec.ts:352:1 › a never-paired account recovers and admits its next device without an original handoff checkpoint (21.5s)
+
+  4 passed (2.2m)

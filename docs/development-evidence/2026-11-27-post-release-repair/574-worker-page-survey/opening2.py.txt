@@ -1,0 +1,35 @@
+"""Segment table for per-open dumps: python3 -I opening2.py <run> <role> <n opens>"""
+import json, sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import summarise as S
+run, role, n = sys.argv[1], sys.argv[2], int(sys.argv[3])
+notes = json.load(open(f'{run}/notes.json'))
+opened = [e['clickToFrameMs'] for e in notes['events'] if e['what'] == role + ' opened']
+print('| Open | Click to authorized | Pass A | Pass B | Owner to editor | Editor to frame | Click to frame | Page task ms | Msgs to page | Bytes to page | Recovery pages | Recovery bytes | Msgs to Worker | Bytes to Worker | Rows |')
+print('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
+for i in range(n):
+    name = f'{run}/{role}-open{i}'
+    if not os.path.exists(name + '-page.json'):
+        continue
+    d = json.load(open(name + '-page.json'))
+    metrics = json.load(open(name + '-metrics.json'))
+    extra = json.load(open(name + '-extra.json')) if os.path.exists(name + '-extra.json') else {}
+    frame_at = [float(x[1].split('@')[1]) for x in d['marks'] if x[1].startswith('frame@')][0]
+    c2f = opened[i]
+    click = frame_at - c2f
+    fr = [x for x in metrics if x['name'] == 'frame'][0]
+    ms = {}
+    for w in fr['workers']:
+        if w and w.get('milestones'):
+            for k, v in w['milestones'].items():
+                ms[k] = w['timeOrigin'] + v['at'] - d['timeOrigin'] - click
+    perf = {x['name']: x['perf'] for x in metrics}
+    task = (perf['frame']['TaskDuration'] - perf['click']['TaskDuration']) * 1000
+    names = S.channel_names(d)
+    w = S.summarise_window(d, 'click', 'frame', names)
+    rec = [r for r in w['rows'] if r['method'] == 'recoveryPage' and r['dir'] == 'toPage']
+    rows = extra.get('rowsBefore') if i == 0 else extra.get('rows')
+    print('| %d%s | %.0f | %.0f | %.0f | %.0f | %.0f | %.0f | %.0f | %d | %d | %d | %d | %d | %d | %s |' % (
+        i, ' (unreduced)' if i == 0 else '', ms['authorized'], ms['classified'] - ms['authorized'], ms['owner'] - ms['classified'],
+        ms['editor'] - ms['owner'], c2f - ms['editor'], c2f, task, w['totals']['toPage'][0], w['totals']['toPage'][1],
+        sum(r['n'] for r in rec), sum(r['bytes'] for r in rec), w['totals']['toWorker'][0], w['totals']['toWorker'][1], rows))

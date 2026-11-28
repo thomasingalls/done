@@ -244,6 +244,13 @@ a stall. What it left:
   that control, or build one owner and keep the fallback coverage check once at open on the live
   verified census (estimated a few hundred ms, unmeasured), or keep the pass
   ([record](development-evidence/2026-11-11-release-repair/555-startup-pass-a/README.md)).
+  *2026-11-28 (phase 574's survey):* this is worth less than it looked. At 2,000 positions an
+  unreduced original device opens in 6.1 s (the two passes 2.9 and 2.8 s), and the same device
+  after local reduction opens in 0.43 s (0.17 and 0.04 s); a joined device 5.1 s and 0.45 s. The
+  released build reduces by itself, so the saving applies only until a device's first reduction
+  completes, or where reduction does not complete: the affected account as last reported, and a
+  freshly recovered device ("Recovered-device local reduction"). Not measured: a reduced device
+  that has written since its reduction.
 - **START-JOINED — the second slice of the start-up fix.** A joined device's pre-verification
   (`src/crdt/joinedAccount.ts`) has the same shape as the original device's and needs its own change.
   Also deferred: streaming one encoded state to the page in place of paged records, and marking the
@@ -368,7 +375,9 @@ a stall. What it left:
   the page's admission queue holds a non-flush job (`admissionQueue.ts`, `pendingItems`): each
   reduction progress save and commit (through the page's input queue), and for about 0.1 s at every
   routine receive pass (lab, phase 564: every 16 to 18 s on an idle online device). Related to
-  REDUCE-FURTHER's "count only input jobs".
+  REDUCE-FURTHER's "count only input jobs". *Phase 574's survey:* at a routine pass the notice
+  shows for 2.3 to 2.7 ms (an empty handoff, 11 messages each way); during a reduction commit it
+  shows for the whole commit, and there it is true (REDUCE-COMMIT-FENCE).
 - **REDUCE-COMPACTION-STALE — content compaction can discard saved reduction progress.** *code,
   not observed.* The admission queue compacts content after 128 changes and 750 ms of idle; a
   compaction rewrites rows below a saved preparation checkpoint's prefix, so the next attempt reads
@@ -672,6 +681,23 @@ a stall. What it left:
   the upgraded store at schema 25 and read 26. Nothing in hosted CI runs them. The repair is
   probably the expected number, after checking that the upgrade to 26 preserves what each case
   asserts.
+- **TEST-PACKAGED-FLAGS — the packaged browser tests run a build without the released flags**
+  (noticed in phase 574's survey). `pnpm build` leaves local reduction and range receive off; the
+  released build compiles in retention with its automation and resume, the incremental ledger,
+  coordinated batches and range receive (the table of compiled values in
+  `docs/account-release-repair-publication.md`). So the five packaged files most phases run
+  "after `pnpm build`" do not exercise the released configuration unless a phase sets the flags
+  itself, as phase 573's comparison did. Decide whether the packaged config should build with the
+  released flags, or run both.
+- **TEST-RECOVERY-READ — one `test/account-recovery/read.test.mjs` case fails, at the release too**
+  (reported by Codex in phase 573; traced by the coordinating session). "a competing valid
+  membership head invalidates recovery read; corrupt accepted history cannot be hidden" deletes a
+  service row, restores it, admits a device and expects `state-changed`; the service answers
+  `unavailable`. It fails the same way with the service and protocol files as at `8e17c2dbe`
+  (before phase 572), `36b7c39d2` (before phase 570) and `60413e4c8` (the release merge), so the
+  service change did not cause it. Cause not established; possibly the quarantine that outlives
+  restored bytes, which would make the case's expectation stale. Nothing in hosted CI runs it, and
+  phases 570 and 572 did not run this file.
 - **TEST-LEDGER-CONTROLS — `test/incremental-ledger/controls.test.mjs` fails and nothing runs it**
   (found in phase 567). Its "late" fault anchor occurs twice in `src/crdt/verifiedRecords.ts`
   (lines 215 and 228 at `49b41e631`), so its fixture build refuses. It is in neither CI nor
@@ -795,6 +821,43 @@ parallel job and are run locally before a release ([decision](decisions.md)).
   stay on the page. First step: profile-only counters of every crossing per user action (key
   press, card move, open, send, receive, one reduction slice) with payload sizes, in the style of
   phase 554's timers, before any structure is proposed.
+  *Surveyed on 2026-11-28, with no code change* ([phase 574](development-evidence/2026-11-27-post-release-repair/574-worker-page-survey/README.md)). The operator asked to
+  start it while Codex reviewed other work. By count, size and page time the boundary is cheap: a
+  key press, card move, send or receive is 28 to 40 small messages each way (3 to 7 KB) and under
+  5 ms of page handler time, the same at 0 and at 2,000 positions; the page works about 115 ms of
+  a 6.0 s open. There are no Worker-to-Worker channels on this path. Of the candidates above: the
+  page's replica costs about 140 ms an open at 2,000 positions and is still needed while the
+  journal lives in `localStorage`; the two start-up verifications are Worker work, not traffic
+  (START-ONE-OWNER); the handoff slot is in use 0.02% of idle time; the send path's copies are
+  inside the Worker (SEND-FURTHER). What it did find is filed as REDUCE-COMMIT-FENCE,
+  SEND-EMPTY-FLUSH and SESSION-UNUSED-METHODS. Not seen from the page, and left for an
+  instrumented phase if one is wanted: time inside the Worker per message, and time the Worker
+  waits for the page (the record lists the places).
+- **REDUCE-COMMIT-FENCE — typing does not appear while a local-reduction commit runs.** *measured
+  at 2,000 positions on a desktop; in the released app* (phase 574's survey). The commit of a
+  reduction runs inside a fence the page enters by taking the head of its own input queue
+  (`src/crdt/workerWorkspaceQueues.ts`, `withFence`; `src/crdt/admissionQueue.ts`, `pump`), so
+  input waits behind the Worker's whole commit. Keys pressed in that window showed nothing for
+  0.4 to 0.6 s, then appeared together; "Input is waiting to be saved." showed throughout;
+  nothing was lost, and the typing did not cut the commit short. Two attempts, fences of 0.50 and
+  0.60 s, and 0.69 s in an earlier untyped run. A phone and a larger history were not measured;
+  by reading, the work inside the fence grows with history. This is automatic work holding up
+  input, which the operator ruled out on 2026-11-27 for maintenance the app starts by itself.
+  The fence is needed to switch the page's journal to new key material with no input in between;
+  whether the heavy part of the commit must also run inside it is the design question. Not
+  measured: progress saves, which use the same queue (none happened at this size).
+- **SEND-EMPTY-FLUSH — two of the three journal flushes on every send are empty** (phase 574's
+  survey; small). Preparing an envelope asks the page to make its journal durable twice
+  (`workspaceDurable`), and each ask runs a flush with its own three-call journal read even when
+  the page has nothing unsaved. That is 10 of a key press's 29 messages each way; under 1 ms of
+  page time each. The page already tracks whether its journal is dirty. Not tried.
+- **SESSION-UNUSED-METHODS — session methods and channel modules with no caller in the product**
+  (phase 574's survey; read, no run-time cost). About 16 non-composed session methods
+  (`receiveFetch` to `receiveApply`, `baselineStart`, `authorityStart`, `baselineFinish`,
+  `status`, `baselineStatus`, the four `composition…` methods) are called only by tests and
+  `scripts/performance/send-cost/driver.ts`, since the product opens the session only in composed
+  mode; the Worker still registers their handlers. `workspaceChannel.ts` and `textChannel.ts` have
+  no importer and are not in the production bundle.
 - **SETUP-CLOSING-STUCK — resolved in phase 563.** A sync setup whose local data was removed in
   another tab stayed on "Locking and finishing storage operations…" with "Your writing stays in this
   workspace." until Back or a reload. Phase 563

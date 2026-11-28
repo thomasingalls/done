@@ -1,0 +1,68 @@
+
+Running 2 tests using 1 worker
+
+  ✘  1 test/packaged-account/recovered-baseline-rollback.spec.ts:55:3 › a reduced recovery from a never-paired account cold-opens across upgrade and rollback (14.4s)
+  ✘  2 test/packaged-account/recovered-baseline-rollback.spec.ts:55:3 › a reduced recovery from a paired account cold-opens across upgrade and rollback (26.8s)
+
+
+  1) test/packaged-account/recovered-baseline-rollback.spec.ts:55:3 › a reduced recovery from a never-paired account cold-opens across upgrade and rollback 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: locator('.shell')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" with timeout 5000ms
+      - waiting for locator('.shell')
+
+
+       at recovered-receive.ts:12
+
+      10 |   await page.getByRole('button', { name: 'Unlock saved recovery', exact: true }).click();
+      11 |   await page.getByRole('button', { name: 'Open recovered writing', exact: true }).click();
+    > 12 |   await expect(page.locator('.shell')).toBeVisible();
+         |                                        ^
+      13 | }
+      14 |
+      15 | export async function confirmBySelfRead(page: Page, dbPath: string, epoch: number, text: string) {
+        at openSavedRecovery (/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/packaged-account/recovered-receive.ts:12:40)
+        at changeReader (/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/packaged-account/recovered-baseline-rollback.spec.ts:157:9)
+        at /Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/packaged-account/recovered-baseline-rollback.spec.ts:172:7
+
+    Error Context: test-results/packaged-account/artifacts/recovered-baseline-rollbac-109cb-across-upgrade-and-rollback/error-context.md
+
+  2) test/packaged-account/recovered-baseline-rollback.spec.ts:55:3 › a reduced recovery from a paired account cold-opens across upgrade and rollback 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: locator('.shell')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" with timeout 5000ms
+      - waiting for locator('.shell')
+
+
+       at recovered-receive.ts:12
+
+      10 |   await page.getByRole('button', { name: 'Unlock saved recovery', exact: true }).click();
+      11 |   await page.getByRole('button', { name: 'Open recovered writing', exact: true }).click();
+    > 12 |   await expect(page.locator('.shell')).toBeVisible();
+         |                                        ^
+      13 | }
+      14 |
+      15 | export async function confirmBySelfRead(page: Page, dbPath: string, epoch: number, text: string) {
+        at openSavedRecovery (/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/packaged-account/recovered-receive.ts:12:40)
+        at changeReader (/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/packaged-account/recovered-baseline-rollback.spec.ts:157:9)
+        at /Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/packaged-account/recovered-baseline-rollback.spec.ts:172:7
+
+    Error Context: test-results/packaged-account/artifacts/recovered-baseline-rollbac-7e0c1-across-upgrade-and-rollback/error-context.md
+
+  2 failed
+    test/packaged-account/recovered-baseline-rollback.spec.ts:55:3 › a reduced recovery from a never-paired account cold-opens across upgrade and rollback 
+    test/packaged-account/recovered-baseline-rollback.spec.ts:55:3 › a reduced recovery from a paired account cold-opens across upgrade and rollback 

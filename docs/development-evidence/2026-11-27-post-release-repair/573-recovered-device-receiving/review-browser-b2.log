@@ -1,0 +1,32 @@
+
+Running 1 test using 1 worker
+
+  ✘  1 test/packaged-account/recovery.spec.ts:352:1 › a never-paired account recovers and admits its next device without an original handoff checkpoint (43.2s)
+
+
+  1) test/packaged-account/recovery.spec.ts:352:1 › a never-paired account recovers and admits its next device without an original handoff checkpoint 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: undefined
+
+    Call Log:
+    - Timeout 30000ms exceeded while waiting on the predicate
+
+       at recovered-receive.ts:50
+
+      48 |     await expect
+      49 |       .poll(() => positions.get(edit.credential)?.has(edit.position), { timeout: 30000 })
+    > 50 |       .toBe(true);
+         |        ^
+      51 |     expect(lostReplies).toBeGreaterThan(0);
+      52 |     await expect
+      53 |       .poll(
+        at confirmBySelfRead (/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/packaged-account/recovered-receive.ts:50:8)
+        at /Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/packaged-account/recovery.spec.ts:477:5
+
+    Error Context: test-results/packaged-account/artifacts/recovery-a-never-paired-ac-a5310-original-handoff-checkpoint/error-context.md
+
+  1 failed
+    test/packaged-account/recovery.spec.ts:352:1 › a never-paired account recovers and admits its next device without an original handoff checkpoint 

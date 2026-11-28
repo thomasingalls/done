@@ -1,0 +1,72 @@
+// Attributes page CPU profile self time to original sources through the build's source maps.
+// node attribute.mjs <build-dir> <profile.json> [topN]
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { SourceMap } from 'node:module';
+
+const [build, file, topArg] = process.argv.slice(2);
+const top = Number(topArg ?? 15);
+const profile = JSON.parse(readFileSync(file, 'utf8'));
+const maps = new Map();
+const mapFor = (url) => {
+  if (!url) return null;
+  let path;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    return null;
+  }
+  if (maps.has(path)) return maps.get(path);
+  const f = join(build, path + '.map');
+  const m = existsSync(f) ? new SourceMap(JSON.parse(readFileSync(f, 'utf8'))) : null;
+  maps.set(path, m);
+  return m;
+};
+const self = new Map();
+const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+for (let i = 0; i < profile.samples.length; i++) {
+  const dt = profile.timeDeltas[i + 1] ?? 0;
+  self.set(profile.samples[i], (self.get(profile.samples[i]) ?? 0) + dt);
+}
+const bySource = new Map(),
+  byFn = new Map();
+let total = 0,
+  idle = 0;
+const area = (src) => {
+  if (!src) return '?';
+  const s = src.replace(/^.*?\/(src|node_modules|account-protocol)\//, '$1/');
+  if (s.startsWith('node_modules/')) {
+    const parts = s.split('/');
+    const i = parts.lastIndexOf('node_modules');
+    const pkg = parts[i + 1].startsWith('@') ? parts[i + 1] + '/' + parts[i + 2] : parts[i + 1];
+    return 'pkg:' + pkg;
+  }
+  return s;
+};
+for (const [id, us] of self) {
+  const n = byId.get(id);
+  const cf = n.callFrame;
+  total += us;
+  if (cf.functionName === '(idle)') {
+    idle += us;
+    continue;
+  }
+  let src = cf.url ? new URL(cf.url).pathname : cf.functionName;
+  let name = cf.functionName || '(anonymous)';
+  const m = mapFor(cf.url);
+  if (m && cf.lineNumber >= 0) {
+    const e = m.findEntry(cf.lineNumber, cf.columnNumber);
+    if (e && e.originalSource) {
+      src = area(e.originalSource);
+      name = (e.name || name) + ' ' + src.split('/').pop() + ':' + (e.originalLine + 1);
+    }
+  }
+  bySource.set(src, (bySource.get(src) ?? 0) + us);
+  byFn.set(name, (byFn.get(name) ?? 0) + us);
+}
+const ms = (us) => (us / 1000).toFixed(1);
+console.log(`${file.split('/').pop()}: sampled ${ms(total)} ms, idle ${ms(idle)} ms, busy ${ms(total - idle)} ms`);
+console.log('  by source:');
+for (const [k, v] of [...bySource].sort((a, b) => b[1] - a[1]).slice(0, top)) console.log(`    ${ms(v).padStart(8)} ms  ${k}`);
+console.log('  by function:');
+for (const [k, v] of [...byFn].sort((a, b) => b[1] - a[1]).slice(0, top)) console.log(`    ${ms(v).padStart(8)} ms  ${k}`);
