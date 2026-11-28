@@ -438,7 +438,10 @@ export async function devices(t, count = 2, { http = false } = {}) {
       before = null,
       after = null,
       prepareFault = null,
-      admitFault = null;
+      admitFault = null,
+      // Phase 571: this device as the released build (dc6003f2d) behaves, frozen in test code.
+      releaseLocal = null,
+      releaseVerifier = false;
     const sent = [],
       refusals = [],
       signer = async (bytes) => signed(role.key, bytes),
@@ -456,8 +459,19 @@ export async function devices(t, count = 2, { http = false } = {}) {
         prepares++;
         await gate?.();
         if (prepareFault) throw prepareFault;
+        if (releaseLocal)
+          return c.release.createHistoryCheckpoint(
+            doc,
+            releaseLocal,
+            generationKey,
+            membership,
+            role.id,
+            heads,
+            previous,
+            signer,
+            sources,
+          );
         return c.createHistoryCheckpoint(
-          doc,
           doc,
           generationKey,
           membership,
@@ -471,7 +485,14 @@ export async function devices(t, count = 2, { http = false } = {}) {
       async admit(cp) {
         admits++;
         if (admitFault) throw admitFault;
-        return c.admitHistoryCheckpoint(cp, generationKey, membership, role.id, doc, signer);
+        return (releaseVerifier ? c.release : c).admitHistoryCheckpoint(
+          cp,
+          generationKey,
+          membership,
+          role.id,
+          doc,
+          signer,
+        );
       },
     };
     const io = {
@@ -536,6 +557,15 @@ export async function devices(t, count = 2, { http = false } = {}) {
       failAdmit(error) {
         admitFault = error;
       },
+      /** Prepare as the released producer did: the account's accepted writing merged with `local`,
+       * this device's own document (phase 571). `null` returns to this build's producer. */
+      prepareAsReleased(local) {
+        releaseLocal = local;
+      },
+      /** Verify as the released verifier did: only that nothing accepted is missing (phase 571). */
+      verifyAsReleased(on = true) {
+        releaseVerifier = on;
+      },
       /** Run before each request reaches the service; throwing loses the request. */
       beforeSend(fn) {
         before = fn;
@@ -574,6 +604,9 @@ export async function devices(t, count = 2, { http = false } = {}) {
     x,
     p,
     membership,
+    /** The writing every device's replay stands for (this fixture's accepted replay), and its key. */
+    doc,
+    generationKey,
     network,
     upload,
     rows,

@@ -14,10 +14,12 @@ async function setup(t) {
   doc
     .getMap('meta')
     .set('actor:' + p.principalId, { kind: 'human', name: 'Writer', color: 'blue' });
+  // Writing never uploaded separately: this snapshot stands for one an earlier build admitted, which
+  // installs as it always did (phase 571 refuses such a snapshot only when it is new).
   doc.getText('master').insert(0, 'snapshot-only writing');
   const producer = f.context.existing.id,
     sign = async (bytes) => signed(f.keys.existing, bytes),
-    cp = await c.createHistoryCheckpoint(doc, doc, key, authority, producer, p.heads, null, sign),
+    cp = await c.createHistoryCheckpoint(doc, key, authority, producer, p.heads, null, sign),
     admission = await c.admitHistoryCheckpoint(cp, key, authority, producer, doc, sign),
     base = {
       baseline: { kind: 'promotion-genesis', id: 'ab'.repeat(32) },
@@ -48,7 +50,7 @@ async function setup(t) {
 const lifetime = { assertCurrent() {} };
 const row = (kind, bytes, seq) => ({ kind, bytes, seq, gen: 1 });
 
-test('installed proof cold-replays with local originals and compaction, without advancing receive cuts', async (t) => {
+test('installed proof cold-replays with local originals and compaction, without advancing receive cuts; its snapshot holds writing only a snapshot an earlier build admitted can', async (t) => {
   const f = await setup(t),
     local = new c.Y.Doc({ gc: false });
   t.after(() => local.destroy());
@@ -143,7 +145,6 @@ test('duplicate, regression and immediate parent fork refuse; cancellation erase
   f.doc.getText('master').insert(0, 'new snapshot:');
   const cp = await c.createHistoryCheckpoint(
       f.doc,
-      f.doc,
       f.key,
       f.authority,
       f.producer,
@@ -189,7 +190,6 @@ test('combined proof and plaintext refuse the native admission bound before publ
   const f = await setup(t);
   f.doc.getText('master').insert(0, 'x'.repeat(1450 * 1024));
   const cp = await c.createHistoryCheckpoint(
-      f.doc,
       f.doc,
       f.key,
       f.authority,

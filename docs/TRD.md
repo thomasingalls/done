@@ -1454,7 +1454,9 @@ mismatch that reads as corruption.
 Establishing that the head vector did not advance past the snapshot requires the accepted events, which is
 exactly what trim removes. An eligible client that checked it signs a `SemanticAdmission` before any
 pre-checkpoint envelope may be trimmed, and **a fresh restorer's confidence in that baseline is exactly its
-confidence in the admitting credential**. The design says so rather than implying the head proves it.
+confidence in the admitting credential**. The design says so rather than implying the head proves it. Since phase 571 (2026-11-28) the admitting
+client also requires the snapshot to equal its own replay of accepted writing through those heads, so an
+admission certifies that the snapshot holds exactly that writing, not only that the heads stop at it.
 
 **A producer may admit its own proposal, and the record says when it did.** §13.5 selects single-owner client
 authority, so the only eligible client may be the producer itself. Requiring a second admitter would leave a

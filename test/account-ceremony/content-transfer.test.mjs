@@ -5952,7 +5952,6 @@ test('replacement publication binds admitted history and source inventory while 
     const page = await exchange('read', 'latest');
     const cp = await c.createHistoryCheckpoint(
       doc,
-      doc,
       key,
       parent,
       x.e.context.existing.id,
@@ -6392,7 +6391,6 @@ test('history maintenance preserves admitted ancestry across rotation and rechec
   }
   let first = await c.createHistoryCheckpoint(
     doc,
-    doc,
     key,
     authority,
     x.context.existing.id,
@@ -6434,7 +6432,6 @@ test('history maintenance preserves admitted ancestry across rotation and rechec
   assert.equal((await exchange('existing', 'publish', first)).refusal, 'checkpoint-cancelled');
   first = await c.createHistoryCheckpoint(
     doc,
-    doc,
     key,
     authority,
     x.context.existing.id,
@@ -6474,7 +6471,6 @@ test('history maintenance preserves admitted ancestry across rotation and rechec
       })),
     ].sort((a, b) => a.credentialId.localeCompare(b.credentialId));
   const second = await c.createHistoryCheckpoint(
-    doc,
     doc,
     key,
     authority,
@@ -6564,7 +6560,6 @@ test('retained generation-one reader adopts admitted history across interrupted 
   const publish = async (previous) => {
     const page = await exchange('read', 'latest');
     const cp = await c.createHistoryCheckpoint(
-      source,
       source,
       new Uint8Array(kg),
       authority,
@@ -7520,12 +7515,15 @@ async function nativeHistoryEvidenceFixture(t) {
   const { x } = await openingHistoryFixture(t);
   const request = membershipLocatorRequests(x).bootstrap();
   let issuer;
-  const answer = await x.authority.owner.membershipBootstrap({
-    membershipBootstrap(input, value) {
-      issuer = value;
-      return x.f.core.membershipBootstrap(input, value);
+  const answer = await x.authority.owner.membershipBootstrap(
+    {
+      membershipBootstrap(input, value) {
+        issuer = value;
+        return x.f.core.membershipBootstrap(input, value);
+      },
     },
-  }, request);
+    request,
+  );
   assert.equal(answer.kind, 'membership-bootstrap');
   const { snapshot, verifyWorkspaceAuthorityWithHistory } =
     await import('../../account-service/delivery.ts');
@@ -7542,26 +7540,61 @@ async function nativeHistoryEvidenceFixture(t) {
 }
 
 for (const fault of [
-  'recovery-draft', 'recovery-confirmation', 'activation', 'native-credential',
-  'workspace', 'request-digest', 'offer', 'successor-row', 'transfer-row',
-  'retained-delivery', 'successor-signature', 'certification-signature', 'pending-delivery',
+  'recovery-draft',
+  'recovery-confirmation',
+  'activation',
+  'native-credential',
+  'workspace',
+  'request-digest',
+  'offer',
+  'successor-row',
+  'transfer-row',
+  'retained-delivery',
+  'successor-signature',
+  'certification-signature',
+  'pending-delivery',
 ])
   test(`single history producer refuses ${fault} damage before exposing verified evidence`, async (t) => {
-    const f = await nativeHistoryEvidenceFixture(t), s = structuredClone(f.s);
-    const alter = (row, key, mutate) => { const value = JSON.parse(row[key]); mutate(value); row[key] = JSON.stringify(value); };
-    if (fault === 'recovery-draft') alter(s.recovery, 'draft', v => { v.principalId = 'ee'.repeat(16); });
-    if (fault === 'recovery-confirmation') alter(s.recovery, 'result', v => { v.recoveryStateDigest = 'ee'.repeat(32); });
-    if (fault === 'activation') alter(s.promotion, 'activation', v => { v.challenge.context.credentialId = 'ee'.repeat(16); });
+    const f = await nativeHistoryEvidenceFixture(t),
+      s = structuredClone(f.s);
+    const alter = (row, key, mutate) => {
+      const value = JSON.parse(row[key]);
+      mutate(value);
+      row[key] = JSON.stringify(value);
+    };
+    if (fault === 'recovery-draft')
+      alter(s.recovery, 'draft', (v) => {
+        v.principalId = 'ee'.repeat(16);
+      });
+    if (fault === 'recovery-confirmation')
+      alter(s.recovery, 'result', (v) => {
+        v.recoveryStateDigest = 'ee'.repeat(32);
+      });
+    if (fault === 'activation')
+      alter(s.promotion, 'activation', (v) => {
+        v.challenge.context.credentialId = 'ee'.repeat(16);
+      });
     if (fault === 'native-credential') s.credential.id = 'ee'.repeat(16);
     if (fault === 'workspace') s.promotion.workspace_id = 'ee'.repeat(16);
     if (fault === 'request-digest') s.promotion.request_digest = 'ee'.repeat(32);
-    if (fault === 'offer') alter(s.promotion, 'offer', v => { v.head = 'ee'.repeat(32); });
+    if (fault === 'offer')
+      alter(s.promotion, 'offer', (v) => {
+        v.head = 'ee'.repeat(32);
+      });
     if (fault === 'successor-row') s.successor.preparation_id = 'ee'.repeat(16);
     if (fault === 'transfer-row') s.transfer.workspace_id = 'ee'.repeat(16);
     if (fault === 'retained-delivery' || fault === 'pending-delivery')
-      alter(s.transfer, 'delivery', v => { v.certificate.signature = '00'.repeat(64); });
-    if (fault === 'successor-signature') alter(s.successor, 'artifact', v => { v.signature = '00'.repeat(64); });
-    if (fault === 'certification-signature') alter(s.transfer, 'artifact', v => { v.signature = '00'.repeat(64); });
+      alter(s.transfer, 'delivery', (v) => {
+        v.certificate.signature = '00'.repeat(64);
+      });
+    if (fault === 'successor-signature')
+      alter(s.successor, 'artifact', (v) => {
+        v.signature = '00'.repeat(64);
+      });
+    if (fault === 'certification-signature')
+      alter(s.transfer, 'artifact', (v) => {
+        v.signature = '00'.repeat(64);
+      });
     if (fault === 'pending-delivery') {
       s.transfer.artifact = null;
       s.transfer.boundary_witness = null;
@@ -7582,7 +7615,11 @@ test('single history producer retains protocol brands and the original standalon
   assert.equal(historyMembershipAt(result.history, 3).state.epoch, 3);
   assert.throws(() => historyMembershipAt(structuredClone(result.history), 1), /Unverified/);
   const again = await f.verify(f.s, f.issuer);
-  assert.notStrictEqual(again.history, result.history, 'this phase never retains cross-request evidence');
+  assert.notStrictEqual(
+    again.history,
+    result.history,
+    'this phase never retains cross-request evidence',
+  );
 });
 for (const later of [false, true])
   test(`publication authority reuse keeps independent joined and original streams under ${later ? 'continued' : 'certified'} membership`, async (t) => {

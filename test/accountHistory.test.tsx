@@ -344,6 +344,8 @@ const SHIPPED: Record<HistoryFailureCode, string> = {
     'Sync is finishing on this device. Your writing and saved progress are kept. Try again in a moment.',
   'history-local-progress':
     'This device could not save its history progress. Your writing is kept. Lock and reopen this workspace, then check history.',
+  'history-unaccepted-writing':
+    'This snapshot holds writing the account service never accepted, so this device did not verify it. Your writing and saved progress are kept. On the device that made the snapshot, discard it, then create it again once that device’s writing has been sent.',
   'history-failed':
     'History maintenance could not finish. Your writing and saved progress are kept. Check history, then try again.',
 };

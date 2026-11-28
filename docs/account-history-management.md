@@ -28,6 +28,22 @@ refuse. Reads keep the exact comparison above. A committed mutation's signed rep
 publisher's tip as verified, which can be older than at commit; the released client only checks
 those heads against the roster. See the [phase 570 record](./development-evidence/2026-11-27-post-release-repair/570-service-history-proved-append/README.md).
 
+2026-11-28 follow-up (phase 571; not released): a new history snapshot holds exactly what the
+service accepted up to its signed cuts, on top of the previous admitted snapshot and the handoff
+sources it names. Create builds it from the independent accepted replay alone and no longer reads
+this device's own saved writing; that writing stays on the device and uploads as usual. The
+verifying device still refuses a proposal that omits accepted writing, and now also one whose state
+differs from its own replay (`sameDocState`: the same insertions and deletions and the same content
+under them; content deleted on both sides is not compared). That refusal has its own code and
+sentence (`history-unaccepted-writing`). Snapshots admitted before stay valid and a snapshot built
+on one inherits what it holds. The add-a-device handoff still merges the source device's own
+document. Sections below that describe owners adding local originals to a snapshot, or
+snapshot-only writing surviving the loss of every device, describe snapshots made before this
+change. A finding first reported with this phase, that recovering a never-paired account lost
+accepted writing, came from the test's own timing (investigation 571j); what is real is a separate
+receiving refusal on such a recovered device, in the release too (HIST-RECOVERED-EPOCH2-RECEIVE in
+the backlog). See the [phase 571 record](./development-evidence/2026-11-27-post-release-repair/571-exact-history-snapshots/README.md).
+
 2026-10-09. Bounded product implementation, with unsigned intermediate commits authorized.
 Release validation remains paused until after a version is published and the operator resumes it.
 The retained :8443 installation now serves `95433108`, schema 26. The personal history walkthrough is deferred.
@@ -89,7 +105,7 @@ single-device accounts. Finalized publisher cuts cannot advance or disappear.
 
 The content helpers capture their inputs before asynchronous work, refuse pending dependencies,
 reopen their own ciphertext, and require the admitter's independent accepted replay to be contained
-in the snapshot. They do not authenticate how the owner obtained that replay/cut pair; the upcoming
+in the snapshot (since phase 571, to equal it). They do not authenticate how the owner obtained that replay/cut pair; the upcoming
 native owner must derive it from verified durable state and accepted streams. They grant no install
 or trim permission. Six focused tests pass, including genuinely signed false coverage, both
 self-admission flag directions, deletions, missing accepted content and finalized publishers.
@@ -193,7 +209,8 @@ every newly covered handoff ciphertext and every accepted stream prefix through 
 It returns plaintext only after complete Yjs integration and actor validation. Removed publishers and
 deletions remain part of the replay. A subsequent admitted history checkpoint permits replaying only
 its suffix and newly covered handoffs; it does not permit ignoring unaccepted local originals.
-Owners will add those originals only after this independent accepted-source pass succeeds.
+Owners will add those originals only after this independent accepted-source pass succeeds (until
+phase 571; since then no owner adds local originals to a history snapshot).
 
 The reader retains explicit event/byte bounds and erases temporary key/plain buffers on failure.
 Four focused source checks pass, including handoff-only writing, finalized publisher updates,
@@ -215,7 +232,8 @@ none of the new checkpoints yet authorizes deleting accepted ciphertext or gener
 The Account menu now exposes explicit history inspection, creation, peer verification, exact resume
 and cancellation in the development build. The owner holds the actual slot permit, obtains installed
 keys and the verified membership timeline, independently retrieves the prior snapshot's admission,
-replays accepted writing and retained handoffs, and adds authenticated journal-inclusive local writing.
+replays accepted writing and retained handoffs, and adds authenticated journal-inclusive local writing
+(until phase 571; since then it adds nothing to the replay).
 The admitting device performs its own accepted-source replay. No editor document or UI-supplied key,
 publisher cut, membership credential or installation claim enters that preparation.
 
@@ -246,7 +264,8 @@ passkey/recovery-code bootstrap. The bounded response contains the exact proposa
 service and client verify historical membership, identity and admission. The client cold-opens that
 snapshot, skips its authenticated accepted prefixes and covered handoffs, then merges the suffix and
 new handoffs. Pending proposals are not recovery baselines. Snapshot-only originals and deletions
-therefore survive loss of all devices without needing separate update uploads.
+therefore survive loss of all devices without needing separate update uploads. (Since phase 571 this
+holds only for snapshots admitted before that change; a new snapshot holds no snapshot-only writing.)
 
 The recovery preparation fence now includes the retained history catalog and admitted records. A
 changed snapshot requires fresh preparation. Recovery intents additionally sign the exact history
@@ -404,7 +423,8 @@ New `history-install/v2` events commit snapshot content and its receive starting
 one native witness. Cold replay preserves existing receipts and later suffixes, rejects overlapping
 link conflicts, and verifies this device's skipped prefix against the exact locally retained upload
 attempts that existed at installation. Upload acknowledgements/refusals remain independently verified;
-checkpoint installation never creates an outbound acceptance or removes an unsent original.
+checkpoint installation never creates an outbound acceptance or removes an unsent original. Since
+phase 571 this is what keeps a producer's unsent writing: its own snapshot no longer carries it.
 
 Version-one additive events keep their original semantics. An existing v1 installation can append a
 v2 installation for the same authenticated checkpoint exactly once; it is not silently reinterpreted.

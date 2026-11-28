@@ -43,6 +43,9 @@ export const HISTORY_FAILURES = [
   'history-not-producer',
   'history-receive-pending',
   'history-local-progress',
+  // Another device's snapshot holds writing the service did not accept, so this device refused to
+  // verify it (phase 571). Only the device that made it can discard it.
+  'history-unaccepted-writing',
   // Anything else.
   'history-failed',
 ] as const;

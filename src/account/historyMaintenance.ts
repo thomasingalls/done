@@ -96,13 +96,15 @@ export interface HistoryMaintenanceOwner {
   /** Resolve only from the actual slot's verified membership chain. */
   authorityAt(epoch: number, head: string): Promise<VerifiedMembership>;
   sign(message: Bytes): Promise<string>;
-  /** Native owner cold-replays admitted sources and exact accepted cuts, then adds local originals. */
+  /** Native owner cold-replays admitted sources and exact accepted cuts, and adds nothing else: no
+   * local original that the service has not accepted (phase 571). */
   prepare(
     previous: HistoryCheckpoint | null,
     heads: HistoryCheckpoint['heads'],
     sources: HistoryCheckpoint['sources'],
   ): Promise<HistoryCheckpoint>;
-  /** Independent cold replay; never sign merely because the producer or service signed. */
+  /** Independent cold replay; never sign merely because the producer or service signed. The
+   * proposal must equal that replay (phase 571). */
   admit(checkpoint: HistoryCheckpoint): Promise<HistoryCheckpointAdmission>;
   /** The cuts this device's replay would start from after `previous`, only to count positions
    * against the replay bound before any replay (phase 547). Defaults to `previous`'s cuts, or

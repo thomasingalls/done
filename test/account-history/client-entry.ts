@@ -1,4 +1,6 @@
 export * from '../../src/crdt/historyCheckpoint';
+// Phase 571: the released build's producer and verifier, frozen in test code (mixed versions).
+export * as release from './release-checkpoint';
 export * from '../../account-protocol/historyCheckpoint';
 export {
   verifyEarlyMembership,

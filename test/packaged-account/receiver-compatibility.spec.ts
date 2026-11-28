@@ -1,6 +1,6 @@
 import { openMenuSection } from '../geometry/openApp';
 import { test, expect, type Page } from '@playwright/test';
-import { pairedEditors, openSaved, add } from './devices';
+import { pairedEditors, openSaved, add, watchStorage, watchSeals, unsentText } from './devices';
 import { startService, stopService, startBackend, stopProcess } from './server';
 
 test('a legacy session host receives both ways across restart without requesting unsupported history', async ({
@@ -82,8 +82,16 @@ test('a false capability hint and history outage cannot bypass cold retained his
   try {
     pair = await pairedEditors(page, browser, true);
     const second = pair.second;
+    // Phase 571: a snapshot holds only accepted writing, so this unsent edit is in none; before, it
+    // arrived on the second device only through the admitted snapshot, which showed that device had
+    // installed it. That it installed the snapshot now shows in its storage (a received-content
+    // commit while there is nothing else to receive) and below, where only installed history makes
+    // it check history before reading the ordinary way once the hint says history is off.
+    const dbPath = info.outputPath('service/account.sqlite');
+    const seals = watchSeals(page, ['First device writing not yet sent']);
     await page.route('**/account/delivery/submit', (route) => route.abort());
-    await add(page, 'This writing arrives only in authenticated history');
+    await add(page, 'First device writing not yet sent');
+    const installation = watchStorage(second);
     await inspectHistory(page);
     await historyPanel(page)
       .getByRole('button', { name: 'Create history snapshot', exact: true })
@@ -99,10 +107,11 @@ test('a false capability hint and history outage cannot bypass cold retained his
     await expect(historyPanel(second)).toContainText('Verified snapshot 1 is saved.', {
       timeout: 15000,
     });
-    await expect(second.locator('.shell')).toContainText(
-      'This writing arrives only in authenticated history',
-      { timeout: 20000 },
-    );
+    await expect.poll(() => installation.seen.committed, { timeout: 20000 }).toBeGreaterThan(0);
+    installation.stop();
+    // Checked on the service's rows, not taken from the route block (phase 571, after 571j).
+    unsentText(dbPath, [seals], 'First device writing not yet sent');
+    await expect(second.locator('.shell')).not.toContainText('First device writing not yet sent');
     await openMenuSection(second, 'Account');
     await second.getByRole('button', { name: 'Lock workspace', exact: true }).click();
     await second.evaluate(() => localStorage.setItem('done.account-service.membership.v2', '0'));
@@ -127,9 +136,7 @@ test('a false capability hint and history outage cannot bypass cold retained his
     });
     await second.goto('/');
     await openSaved(second, pair.next.code, true);
-    await expect(second.locator('.shell')).toContainText(
-      'This writing arrives only in authenticated history',
-    );
+    await expect(second.locator('.shell')).not.toContainText('First device writing not yet sent');
     await expect.poll(() => historyAttempts, { timeout: 20000 }).toBeGreaterThanOrEqual(1);
     await add(second, 'Local writing remains available during history outage');
     await expect(second.locator('.shell')).toContainText(
@@ -152,6 +159,10 @@ test('a false capability hint and history outage cannot bypass cold retained his
       'Ordinary delivery resumes after authenticated history returns',
       { timeout: 20000 },
     );
+    // The first device's earlier edit went out with its uploads and arrived the ordinary way.
+    await expect(second.locator('.shell')).toContainText('First device writing not yet sent', {
+      timeout: 20000,
+    });
     expect(ordinaryReads).toBeGreaterThan(0);
   } finally {
     await pair?.other.close();

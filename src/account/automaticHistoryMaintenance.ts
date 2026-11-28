@@ -12,8 +12,18 @@ export const hasAutomaticServiceHistory = () =>
 export interface AutomaticHistoryStatus {
   readonly phase: 'idle' | 'waiting' | 'running' | 'halted' | 'closed';
   /** `raced`: one of this device's own refusals said the account changed while it worked, so it
-   * looks again on a later event, under the same backoff as `connection` (phase 568). */
-  readonly reason: 'peer' | 'stale' | 'connection' | 'raced' | 'owner-error' | undefined;
+   * looks again on a later event, under the same backoff as `connection` (phase 568). `refused`:
+   * this device refused to verify the pending snapshot because it holds writing the service did not
+   * accept; only the device that made it can discard it, so it is not verified again until the
+   * catalog's sequence or pending state changes (phase 571). */
+  readonly reason:
+    | 'peer'
+    | 'stale'
+    | 'connection'
+    | 'raced'
+    | 'refused'
+    | 'owner-error'
+    | undefined;
   /** The last owner answer. While a command is parked (phase 568), the snapshot too large to
    * install or the replay bound that parked it stays here until the catalog changes. */
   readonly history?: Readonly<HistoryMaintenanceStatus>;
@@ -47,6 +57,10 @@ export function createAutomaticServiceHistory(options: {
   retryable(cause: unknown): boolean;
   /** One of this device's own refusals meaning the account changed while it worked (phase 568). */
   raced(cause: unknown): boolean;
+  /** This device's refusal to admit the pending snapshot because it holds writing the service did
+   * not accept (phase 571). The same snapshot would be refused again; only its producer can
+   * discard it. */
+  refused(cause: unknown): boolean;
 }) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false,
@@ -66,13 +80,19 @@ export function createAutomaticServiceHistory(options: {
   let history: Readonly<HistoryMaintenanceStatus> | undefined;
   /** A command whose own answer was a snapshot too large to install or past the replay bound, and
    * the catalog state it met. It is not run again until an answer shows another sequence or
-   * pending state, since until then the same outcome would recur (phase 568). */
+   * pending state, since until then the same outcome would recur (phase 568). A Verify or Resume
+   * refused because the pending snapshot holds writing the service did not accept is parked the
+   * same way, at the state of the answer that started it (`refused`, phase 571). Its answer cannot
+   * tell one pending snapshot from the next at the same sequence, so a snapshot made again after a
+   * discard this device did not see is verified only once the state changes or the scheduler
+   * reopens. */
   let parked:
     | {
         command: AutomaticCommand;
         sequence: number;
         pending: Pending;
         outcome: Pick<HistoryMaintenanceStatus, 'tooLarge' | 'replay'>;
+        refused?: true;
       }
     | undefined;
   /** The sequence at which the owner answered `waiting`: this device's own proposal is pending and
@@ -270,7 +290,10 @@ export function createAutomaticServiceHistory(options: {
           break;
         }
         if (pending === 'resume' || pending === 'verify') {
-          if (parks(pending, answer)) break;
+          if (parks(pending, answer)) {
+            if (parked?.refused) reason = 'refused';
+            break;
+          }
           command = pending;
         } else if (answer.sequence >= 2 && answer.sequence > prunedSequence) command = 'prune';
         else if (canCreate()) command = 'create';
@@ -278,7 +301,24 @@ export function createAutomaticServiceHistory(options: {
       }
       failures = 0;
     } catch (cause) {
-      if (!closed) {
+      if (
+        !closed &&
+        (command === 'verify' || command === 'resume') &&
+        history?.pending === command &&
+        options.refused(cause)
+      ) {
+        // The answer that started this command named the pending snapshot it refused. Nothing was
+        // admitted or saved; another check would refuse it again (phase 571).
+        parked = {
+          command,
+          sequence: history.sequence,
+          pending: history.pending,
+          outcome: {},
+          refused: true,
+        };
+        reason = 'refused';
+        failures = 0;
+      } else if (!closed) {
         needsInspect = true;
         const retryable = options.retryable(cause);
         if (retryable || options.raced(cause)) {

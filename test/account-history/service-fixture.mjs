@@ -92,7 +92,7 @@ export async function setup(t, hook = () => {}) {
       return successor;
     },
     create: (previous = null, heads = p.heads) =>
-      c.createHistoryCheckpoint(doc, doc, key, membership, x.credential, heads, previous, signer),
+      c.createHistoryCheckpoint(doc, key, membership, x.credential, heads, previous, signer),
     admit: (cp) => c.admitHistoryCheckpoint(cp, key, membership, x.credential, doc, signer),
     /** A snapshot of this writing plus `chars` more characters; the fixture's document is unchanged. */
     async sized(chars, previous = null, heads = p.heads) {
@@ -103,7 +103,6 @@ export async function setup(t, hook = () => {}) {
         c.Y.applyUpdate(copy, c.Y.encodeStateAsUpdate(doc));
         copy.getText('sized').insert(0, 'x'.repeat(chars));
         const cp = await c.createHistoryCheckpoint(
-          copy,
           copy,
           key,
           membership,

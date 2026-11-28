@@ -1,7 +1,8 @@
 /** One history-maintenance command apart from the storage it needs (phase 569). Its storage work is
  * a few short steps that each open what they need; timeline checks, exchanges, the cold replay,
  * signing and the checkpoint work run between them with only the signal and the liveness check.
- * Storage is injected, so this module imports no browser storage; historyOwner.ts binds it. */
+ * Storage is injected, so this module imports no browser storage; historyOwner.ts binds it. Since
+ * phase 571 no step reads this device's own saved writing: a new snapshot is the accepted replay. */
 import { readHistorySource, historyReplayStart } from './historySource';
 import { createHistoryCheckpoint, admitHistoryCheckpoint } from './historyCheckpoint';
 import { createHistoryTransport } from '../account/historyHttp';
@@ -36,7 +37,6 @@ import {
   type HistoryMaintenanceStatus,
 } from '../account/historyMaintenance';
 import { hex, random, type Bytes } from './custodyCrypto';
-import type { YDoc } from './yjs';
 import type { openReplacementSource } from './replacementSource';
 import type { ScopedAccess } from '../account/scopedTransport';
 import {
@@ -120,8 +120,8 @@ export function eraseHistorySource(held: HeldHistorySource) {
   held.signing = null;
 }
 
-/** Runs a storage `scope` that passes what it makes (the copied source, this device's own writing)
- * to `keep` as soon as it exists, and returns it once the scope has settled. If the scope fails
+/** Runs a storage `scope` that passes what it makes (the copied source) to `keep` as soon as it
+ * exists, and returns it once the scope has settled. If the scope fails
  * after `keep` was called, for example on a check an enclosing scope makes as it ends, `discard`
  * erases or destroys it before the failure leaves. */
 export async function keptFrom<T>(
@@ -163,8 +163,6 @@ export interface HistoryCommandStorage<Task> {
     before: HistoryMaintenanceProgress | null,
     next: HistoryMaintenanceProgress,
   ): Promise<void>;
-  /** This device's own saved writing, as a document the caller destroys. */
-  local(task: Task): Promise<YDoc>;
 }
 
 /** Why a read of accepted writing returned nothing, from the transport's own closed diagnostic
@@ -346,17 +344,15 @@ export async function runHistoryCommand<Task>(
         credentialId: source.producer,
         authorityAt,
         sign: signExchange,
+        // Exactly the accepted replay (phase 571). This device's own writing that the service has
+        // not accepted stays on this device and uploads as usual; a verifying device refuses a
+        // snapshot that holds anything its own replay does not.
         prepare: async (prior, heads, sources) => {
           const accepted = await replay(await previous(prior), heads, sources);
-          let local: YDoc | undefined;
           try {
-            await steps.read(async (task) => {
-              local = await storage.local(task);
-            });
             guard();
             return await createHistoryCheckpoint(
               accepted,
-              local!,
               source.keys.get(p.generation)!,
               authority,
               source.producer,
@@ -366,7 +362,6 @@ export async function runHistoryCommand<Task>(
               sources,
             );
           } finally {
-            local?.destroy();
             accepted.destroy();
           }
         },

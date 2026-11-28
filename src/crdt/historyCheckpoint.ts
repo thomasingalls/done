@@ -25,6 +25,7 @@ import { GENESIS_LIMIT } from '../../account-protocol/genesis';
 import { fields, hkdf, hex, random, type Bytes } from './custodyCrypto';
 import { Y, genesisCoverageParts, sameDocState, hasPendingUpdates, type YDoc } from './yjs';
 import { actors } from './promotionGenesis';
+import { HistoryRefusal } from '../account/historyFailure';
 
 const keyFor = (key: Bytes, c: HistoryCheckpoint) =>
   hkdf(
@@ -57,10 +58,13 @@ const apply = (target: YDoc, source: YDoc) => {
 function requireComplete(doc: YDoc) {
   if (hasPendingUpdates(doc)) throw Error('History checkpoint dependencies are incomplete');
 }
-/** Does not admit, install, or authorize deletion. The caller retains exact bytes before publication. */
+/** Does not admit, install, or authorize deletion. The caller retains exact bytes before publication.
+ * `accepted` is the independent replay of exactly what the service accepted through `heads`, on top
+ * of `previous` and the handoff `sources`, and nothing else: since phase 571 a snapshot holds exactly
+ * that, and a verifying device refuses any other. This device's own writing that has not been
+ * accepted stays on this device and uploads as usual; it is never added here. */
 export async function createHistoryCheckpoint(
   accepted: YDoc,
-  local: YDoc,
   key: Bytes,
   authority: VerifiedMembership,
   producer: string,
@@ -76,14 +80,12 @@ export async function createHistoryCheckpoint(
   if (!p.certificate.members.some((m) => m.id === producer))
     throw Error('Uncertified checkpoint producer');
   requireComplete(accepted);
-  requireComplete(local);
   const held = copyKey(key),
     doc = new Y.Doc({ gc: false });
   let bytes: Bytes | undefined;
   try {
-    // Capture both sources before the first asynchronous boundary.
+    // Capture the replay before the first asynchronous boundary.
     apply(doc, accepted);
-    apply(doc, local);
     requireComplete(doc);
     actors(doc, p.principalId, producer);
     bytes = new Uint8Array(Y.encodeStateAsUpdate(doc));
@@ -177,7 +179,12 @@ export async function openHistoryCheckpoint(
   }
 }
 /** `accepted` must be reconstructed independently through exactly these cuts, including the previous
- * admitted baseline and durable handoff snapshots. Merely opening the proposed snapshot is insufficient. */
+ * admitted baseline and durable handoff snapshots. Merely opening the proposed snapshot is insufficient.
+ * The proposal must hold everything in that replay and, since phase 571, nothing else: its state must
+ * equal the replay's (`sameDocState`: the same insertions and deletions, and the same content under
+ * them). What that comparison does not see is content that is deleted on both sides; see the phase
+ * 571 record. A snapshot an earlier build admitted keeps whatever it holds, and a later replay that
+ * starts from it carries the same, so a snapshot built on it is equal here too. */
 export async function admitHistoryCheckpoint(
   input: unknown,
   key: Bytes,
@@ -199,6 +206,12 @@ export async function admitHistoryCheckpoint(
     apply(check, baseline);
     requireComplete(check);
     if (!sameDocState(doc, check)) throw Error('History checkpoint omits accepted writing');
+    // Nothing the replay lacks: no insertion, deletion or other content under an accepted identifier.
+    if (!sameDocState(doc, baseline))
+      throw new HistoryRefusal(
+        'history-unaccepted-writing',
+        'History checkpoint holds writing that was not accepted',
+      );
     const a = await historyCheckpointAdmissionBody(c, credential);
     // Construct from decrypted coverage, never a claimed coverage pair.
     const parts = genesisCoverageParts(doc);

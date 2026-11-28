@@ -75,7 +75,11 @@ import { accountLedgerMode } from './accountLedgerMode';
 import { accountBatchPolicy } from './accountBatchPolicy';
 import { originalMembershipBoundaries } from './accountSuccessor';
 import { createHistoryTransport, HistoryTransportUnavailable } from '../account/historyHttp';
-import { HistoryAccountMoved, historyCommandFailure } from '../account/historyFailure';
+import {
+  HistoryAccountMoved,
+  HistoryRefusal,
+  historyCommandFailure,
+} from '../account/historyFailure';
 import { createRefusalNote, type DeliveryRefusal } from '../account/syncRefusal';
 import {
   historyExchangeMessage,
@@ -4301,6 +4305,8 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
         retryable: (cause) =>
           cause instanceof HistoryTransportUnavailable || cause instanceof HistoryReceivePending,
         raced: (cause) => cause instanceof HistoryAccountMoved,
+        refused: (cause) =>
+          cause instanceof HistoryRefusal && cause.code === 'history-unaccepted-writing',
       });
       automaticHistory = maintenance;
       const changed = workspace.subscribe(maintenance.activity);

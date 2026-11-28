@@ -268,7 +268,13 @@ test('creation refuses a snapshot devices cannot install before saving or sendin
   assert.equal(f.f.rows('history_checkpoint_records').length, 0);
   snapshot = await f.sized(largest);
   f.owner.prepare = async () => snapshot.cp;
+  // Phase 571: this device admits only a snapshot equal to its own replay. The added characters
+  // stand for accepted writing here, so its replay is the snapshot's own document, whose admission
+  // `sized` already made.
+  const admit = f.owner.admit;
+  f.owner.admit = async () => snapshot.admission;
   assert.deepEqual(await f.run('create'), { sequence: 1, pending: 'none', canDiscard: false });
+  f.owner.admit = admit;
   assert.equal(f.f.rows('history_checkpoint_records').length, 1);
   assert.equal(f.saved().attempt, null);
 });

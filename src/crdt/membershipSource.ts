@@ -1,5 +1,5 @@
 import { hasBaselineReader, hasBaselineVerifier } from './localBaselineMode';
-import { recordEqual, type CustodyRecord } from './custodyRecord';
+import { recordEqual } from './custodyRecord';
 /** Read the actual certified slot under its exclusive permit. No editor document or caller key. */
 import { readPromotion, withPromotionRoot } from './promotionRecord';
 import {
@@ -70,12 +70,7 @@ type NativeSource = {
   local(): Promise<InstanceType<typeof Y.Doc>>;
   subtle: SubtleCrypto;
 };
-/** The slot's marker and record as a history command's opening step read them (phase 569). */
-export interface NativeHistoryPin {
-  marker: unknown;
-  record: CustodyRecord;
-}
-type NativeHistoryHold = { signing: CryptoKey; pin(): NativeHistoryPin };
+type NativeHistoryHold = { signing: CryptoKey };
 
 export function withNativeHistorySource<T>(
   input: SourceArgs,
@@ -85,8 +80,9 @@ export function withNativeHistorySource<T>(
 }
 
 /** The history command's opening step only (phase 569). Besides the source, it is given this
- * device's non-extractable signing key, which the command holds until it ends, and the authority
- * the source was opened under, for `readNativeHistoryLocal`. */
+ * device's non-extractable signing key, which the command holds until it ends. Since phase 571 the
+ * command never reads this device's own writing (the source's `local` read); the add-a-device
+ * handoff does. */
 export function openNativeHistorySource<T>(
   input: SourceArgs,
   work: (source: NativeSource, hold: NativeHistoryHold) => Promise<T>,
@@ -94,28 +90,9 @@ export function openNativeHistorySource<T>(
   return openNativeSource(input, work);
 }
 
-/** The history command's own-writing step (phase 569): opens the source again in this step and
- * reads this device's saved writing, handing the document to `keep` as soon as it exists. A local
- * baseline is checked against `pin`, the authority the command's opening step read, exactly as
- * when the opened source read it itself. */
-export function readNativeHistoryLocal(
-  input: SourceArgs,
-  pin: NativeHistoryPin,
-  keep: (doc: InstanceType<typeof Y.Doc>) => unknown,
-) {
-  return openNativeSource(
-    input,
-    async (source) => {
-      keep(await source.local());
-    },
-    pin,
-  );
-}
-
 async function openNativeSource<T>(
   input: SourceArgs,
   work: (source: NativeSource, hold: NativeHistoryHold) => Promise<T>,
-  pinned?: NativeHistoryPin,
 ) {
   const { task, kind, slotId, code } = input,
     original = kind === 'promotion' ? await readPromotion(task, slotId, code) : null,
@@ -292,8 +269,8 @@ async function openNativeSource<T>(
                         ? await readPromotion(_task, slotId, code)
                         : await readJoinedAccount(_task, slotId, code);
                       if (
-                        !same(current.marker, pinned ? pinned.marker : state.marker) ||
-                        !recordEqual(current.record, pinned ? pinned.record : state.record)
+                        !same(current.marker, state.marker) ||
+                        !recordEqual(current.record, state.record)
                       )
                         throw Error('Baseline history authority changed');
                       return {
@@ -354,13 +331,7 @@ async function openNativeSource<T>(
             },
           ),
       };
-      return await work(source, {
-        signing,
-        pin: () => ({
-          marker: structuredClone(state.marker),
-          record: structuredClone(state.record),
-        }),
-      });
+      return await work(source, { signing });
     } finally {
       first?.fill(0);
       eraseRotationKeys(active);

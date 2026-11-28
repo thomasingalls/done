@@ -1,0 +1,48 @@
+{
+  "NONE": {
+    "unitExit": 0,
+    "nodeExit": 0,
+    "unitTests": 77,
+    "nodeTests": 24,
+    "failed": []
+  },
+  "X2": {
+    "file": "src/crdt/historyCheckpoint.ts",
+    "unitExit": 0,
+    "nodeExit": 1,
+    "failed": [
+      "node :: a second device and a sole device refuse a snapshot holding an extra deletion, an extra insertion or text changed beyond its cut, which the ",
+      "node :: rewritten text under identifiers the service accepted is refused: the same insertions and deletions, other content, under and over 32 charac",
+      "node :: failing tests:"
+    ],
+    "restored": "f983ba43ac8aa46d08d7980a9d1e8d17272443900761b8367641d0821a340e0f"
+  },
+  "X4": {
+    "file": "src/crdt/historyCheckpoint.ts",
+    "unitExit": 0,
+    "nodeExit": 1,
+    "failed": [
+      "node :: independent accepted replay prevents admitting missing insertions or deletions",
+      "node :: failing tests:"
+    ],
+    "restored": "f983ba43ac8aa46d08d7980a9d1e8d17272443900761b8367641d0821a340e0f"
+  },
+  "X5": {
+    "file": "src/account/automaticHistoryMaintenance.ts",
+    "unitExit": 1,
+    "nodeExit": 0,
+    "failed": [
+      "unit :: does not verify or resume again a pending snapshot it refused for holding writing the service did not accept, until the catalog changes (pha"
+    ],
+    "restored": "86394c18f328b8df48d88d305a5058d74923927a5f79f0bd89a49dc8e8a2f693"
+  },
+  "X8": {
+    "file": "src/crdt/accountReceive.ts",
+    "unitExit": 1,
+    "nodeExit": 0,
+    "failed": [
+      "unit :: the live owner names only its own account-moved refusals a race, and preparation names only a moved latest snapshot one (source text; phase "
+    ],
+    "restored": "d028a18983280e152d247c49b5e728f974c069ef74edabe5f67959eb99dcda52"
+  }
+}

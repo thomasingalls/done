@@ -118,8 +118,10 @@ production. Pruning the log does not shrink the document; see compaction below.
   built (phase 570, to the plan review below): publish, admit, discard and prune commit across an
   upload they have proved, and restart as before on anything else. Not deployed, and it needs a
   service rollout. Its security review is pending (the operator: "i'll probably have codex take a
-  look at this stage, remind me when we get there"). On 2026-11-28 the operator added a
+  look at this stage, remind me when we get there"). Codex reviewed it on 2026-11-28: one fix is
+  required before it is deployed (AUTO-HIST-S1-REVIEW-FIXES). On 2026-11-28 the operator added a
   step between S1 and S3: new snapshots hold exactly the checked uploads (HIST-SNAPSHOT-CONTRACT).
+  Built in phase 571 (a finding first reported against it was the test's own timing; 571j).
 - **AUTO-HIST-H1 — the device side is done (phase 568), the service side is not.** Done, flag still
   off: an ordinary race between devices (another device admitted a snapshot, or the carried sources
   changed, between two of this device's reads) no longer halts the scheduler for the session; it
@@ -164,6 +166,9 @@ production. Pruning the log does not shrink the document; see compaction below.
   snapshots each open. The automatic status reaches the page but nothing shows it. No metered,
   battery or session-length guard on phones.
 - **AUTO-HIST-LOCAL-PIN — a reduced device's Create can be refused after saving progress**
+  *Closed in phase 571:* Create no longer reads this device's own writing, so the read and its pin
+  are gone (`readNativeHistoryLocal`, `NativeHistoryPin` and the `pinned` comparison removed; the
+  baseline check is against the opened slot again). Kept for the record:
   (found in phase 569, by reading; not run). The read of this device's own writing checks a local
   baseline against the slot's marker and record as they were when the command opened its source.
   Create saves progress first whenever its first reads bring a catalog that differs from the saved
@@ -473,8 +478,22 @@ a stall. What it left:
   are bound to the owner and the command and erased on every exit (phase 569 covers the window
   while the opening step hands them over). No corrupt baseline, stale membership or lost writing
   was observed for the device findings; they are gaps in the argument.
+  The review's row 2.4 (this device's own saved writing entering Create, so a peer's newly
+  committed writing could enter early) is gone with phase 571: Create no longer reads own writing,
+  and a verifying device requires the snapshot to equal its own replay.
 - **HIST-SNAPSHOT-CONTRACT — new snapshots are to hold exactly the uploads a second device
-  checked; not built** (the operator, 2026-11-28: "ok yes, we're adopting the updated direction,
+  checked; built in phase 571.** (First recorded here as not shippable until HIST-NEVER-PAIRED-RECOVERY
+  was answered; investigation 571j showed that finding was the test's own timing, so it is withdrawn.)
+  *Built:* Create builds from the accepted replay alone; the verifier also requires the proposal
+  to equal its own replay (`sameDocState`), refusing with its own code and sentence
+  (`history-unaccepted-writing`, wording not yet seen by the operator); the scheduler parks a
+  Verify or Resume refused that way; no service or format change
+  ([evidence](development-evidence/2026-11-27-post-release-repair/571-exact-history-snapshots/README.md)).
+  Still open from this entry: one run of the released build against an updated device; the
+  deleted-content limit (HIST-DELETED-CONTENT-GAP). During the update, a released device's snapshot
+  is refused when its local merge holds a change beyond the signed cut, even if that change uploads
+  before the other device verifies; the remedy is a fresh snapshot at a cut that covers it. The text below is as written before the build.
+  (the operator, 2026-11-28: "ok yes, we're adopting the updated direction,
   reversing the previous two yesses"; `docs/decisions.md`). Today the producer merges its own
   local document into the snapshot (`createHistoryCheckpoint`) and the verifier checks only that
   nothing it replayed is missing (`admitHistoryCheckpoint`), so a second device will certify a
@@ -507,6 +526,20 @@ a stall. What it left:
   the device in their hand. Closing it is separate work on the add-a-device flow: build the
   handoff from accepted writing only and have the joining device, or a second existing one, check
   it; the same own-writing read also still runs unreduced there (see AUTO-HIST-LOCAL-UNREDUCED).
+- **AUTO-HIST-S1-REVIEW-FIXES — the service change (phase 570) is not to be deployed until its
+  security review's fixes land** (Codex, 2026-11-28, filed in the phase 570 record as
+  `security-review-codex.md`; the coordinating session read the code for each point and agrees).
+  (1) Required: a publisher's ledger quarantine lives in the verification owner's memory and is
+  consulted when a mutation verifies that ledger, not when it commits; since phase 570 another
+  device's upload mid-way no longer starts the mutation over, so it can commit against a ledger
+  quarantined in the meantime. Re-check every publisher the mutation used, synchronously, inside
+  the final transaction, with a test of that in-flight ordering, with and without an upload.
+  (2) The eighth proving round's proof is discarded: count the budget in proofs and allow one last
+  comparison. (3) The continued census accepts a warm census's result, whose maps cover only the
+  suffix: make its input obtainable only from a complete verification of that ledger, bound to its
+  publisher and authority. (4) From the coordinating session's review: when the append view cannot
+  be built, fall back to the exact comparison. The next phase. Reads being starved by steady
+  uploads is separate (AUTO-HIST-PLAN-REVIEW).
 - **AUTO-HIST-APPEND-ROUNDS — the service's bound on proving appends is a judgement, unmeasured at
   the affected account's size** (phase 570; raised at its review). A publish, admit, discard or
   prune now looks up to 8 times per attempt, 4 attempts, each look proving what landed during the
@@ -519,6 +552,8 @@ a stall. What it left:
   place of a count, or stop re-serializing the whole history each round. Reads have the same
   exposure and no relief yet (AUTO-HIST-PLAN-REVIEW).
 - **AUTO-HIST-LOCAL-UNREDUCED — the own-writing step is unmeasured on an unreduced device**
+  *Closed for history commands in phase 571* (they no longer read this device's own writing); the
+  measurement is still owed for the add-a-device handoff, which keeps the read (HIST-HANDOFF-UNSENT).
   (raised by the outside review, 2026-11-28). After S3 one storage step still holds the queue for
   its whole length: reading this device's own saved writing. The lab timed it at 0.14 to 0.21 s on
   reduced owners. On an unreduced device it reads the journal and content, authenticates the
@@ -527,12 +562,60 @@ a stall. What it left:
   unreduced history before the lab gate (S7); a remote arrival time alone does not show it.
   The exact-snapshot step (HIST-SNAPSHOT-CONTRACT) removes this read from history commands, so
   the measurement is then owed only for the add-a-device handoff, which keeps it.
-- **TEST-HISTORY-SPEC-FAULT — the history spec's second case fails at the base** (found in phase
+- **TEST-HISTORY-SPEC-FAULT — the history spec's second case fails at the base** *Repaired in phase
+  571:* the fault and an observer now run in the page's Workers and report through the Worker's
+  console, and the interrupted installation is the producer's own, so the case runs to its end.
+  Found while repairing it: the joined device's session can end right after it verifies a snapshot
+  (the page returns to the account chooser), which also stopped the old case (TEST-JOINED-SESSION-ENDS).
+  As first found (in phase
   569). `test/packaged-account/history.spec.ts` "two native device owners independently admit
   snapshots and keep two-way delivery" times out at line 136 waiting for its page-side IndexedDB
   fault (`historyFault.aborted`), at `5dcce8a60` and after phase 569. Likely cause, not
   investigated: the installation it interrupts runs in the Account Worker, which a patch of
   `IDBObjectStore.prototype.add` in the page does not reach. Not in CI.
+- **HIST-RECOVERED-EPOCH2-RECEIVE — a recovered never-paired account stops receiving with an integrity
+  refusal** (found in phase 571; cause established by investigation 571j). What a person sees on the
+  recovered browser: Sync shows "Receiving: blocked", "Reason: receive:integrity" and a "Retry
+  receiving" button that fails again. Their writing still shows and still uploads; nothing is lost.
+  Cause: a recovered device's receive context always uses baseline kind `content-checkpoint`
+  (`src/crdt/joinedAccount.ts:652`), and inbound verification refuses that kind below epoch 3
+  (`src/crdt/accountInbound.ts:167`, `(baseline.kind === 'content-checkpoint' && (!input.history ||
+  a.tip < 3))`); a never-paired account's recovery is epoch 2 (`account-service/lostDeviceRecovery.ts`
+  creates `p.epoch + 1`). Paired accounts recover at epoch 4 or later and pass. It is in the release
+  (`dc6003f2d` has the same line) and is unchanged by phase 571. It clears once another device is
+  added and the app is reopened (571j, run F). The fix is inbound verification, so it is
+  security-sensitive and gets its own phase and review; 571j's one-line relaxation was a probe, not a
+  proposed fix. History of this entry: it was first filed in phase 571 as HIST-NEVER-PAIRED-RECOVERY,
+  "recovering an account whose only device was never paired restores none of its writing unless a
+  snapshot carried that device's own document". That premise was false: the packaged test's waits
+  caught the app's automatic uploads, so the two edits it called accepted were never accepted; with
+  the test waiting for real acceptance, recovery from exact snapshots restores them (571j).
+- **HIST-DELETED-CONTENT-GAP — snapshot equality does not compare content deleted on both sides**
+  (found in phase 571, by test). `sameDocState` falls back to comparing both documents normalised
+  through a collecting Yjs document, which keeps deleted items' identifiers and lengths and drops
+  their content, so a proposal that rewrites only text the verifier's replay also holds deleted is
+  admitted. Nothing in the product shows deleted content today. The same normalisation keeps an
+  honest proposal admissible when its deleted text is held as placeholders, so a plain
+  non-collecting comparison would refuse honest snapshots (variant V10 in the phase 571 record).
+  Closing it needs a comparison of deleted content where both sides still hold it.
+- **AUTO-HIST-REFUSED-PARK-IDENTITY — the scheduler cannot tell one pending snapshot from the next**
+  (phase 571, by design and test). A Verify refused for unaccepted writing is parked until an answer
+  shows another catalog sequence or pending state. A snapshot discarded and made again between two
+  of this device's looks gives the same answers, so it is verified only once the state changes or
+  the scheduler reopens. Fixing it needs an identity of the pending snapshot in the owner's answer.
+- **TEST-ACCEPTANCE-WAITS — packaged tests took "a submit reply came back" as "this text was accepted"**
+  (found in phase 571 by investigation 571j; repaired there for the five packaged history files).
+  After an account opens, the app first uploads small automatic changes, so the first reply usually
+  answers one of those. `test/packaged-account/devices.ts` now has `watchSeals`, `acceptedText`,
+  `underCut` and `unsentText`, which tie a text to the service's decision row whose stored envelope
+  carries it. Other browser specs that refer to `/account/delivery/submit`
+  (`test/packaged-account/generation-retry.spec.ts`, `non-overlapping-sessions.spec.ts`,
+  `test/device-enrollment/flow.spec.ts`) were not audited.
+- **TEST-JOINED-SESSION-ENDS — a joined device's session can end right after it verifies a snapshot**
+  (found in phase 571 in the packaged history spec; not investigated). Sometimes within about 0.15 s
+  of "Verified snapshot 1 is saved." the page returns to the account chooser, and once it did so
+  again right after reopening. The page's fallback for an unexpected storage closure does this.
+  Not seen in every run.
 - **TEST-RECOVERY-SCHEMA — two `test/account-recovery` node cases fail on the service's schema
   number** (found in phase 568, which does not touch the service). `commit.test.mjs` ("schema 22
   requires an explicit upgrade…") and `login.test.mjs` ("schema 23 upgrade is explicit…") expect

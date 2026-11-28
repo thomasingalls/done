@@ -241,7 +241,7 @@ function automatic(input: unknown): AutomaticHistoryStatus {
   if (
     !phases.includes(v.phase) ||
     (v.reason !== undefined &&
-      !['peer', 'stale', 'connection', 'raced', 'owner-error'].includes(v.reason))
+      !['peer', 'stale', 'connection', 'raced', 'refused', 'owner-error'].includes(v.reason))
   )
     throw fail();
   return Object.freeze({ ...v, ...(v.history ? { history: history(v.history) } : {}) });

@@ -63,7 +63,6 @@ async function fixture(t, total, at = 0) {
       const heads = [{ credentialId: input.producer, position: at, link: rows[at - 1].link }];
       const checkpoint = await c.createHistoryCheckpoint(
         expected,
-        expected,
         input.keys.get(1),
         authority,
         input.producer,

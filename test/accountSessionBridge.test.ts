@@ -657,6 +657,7 @@ it('carries the automatic scheduler’s own status: a race reason and a parked r
       },
       retryable: () => false,
       raced: (e) => e === 'moved',
+      refused: () => false,
     });
     scheduler.refresh();
     await vi.advanceTimersByTimeAsync(SERVICE_HISTORY_QUIET_MS);
@@ -679,6 +680,42 @@ it('carries the automatic scheduler’s own status: a race reason and a parked r
       replay: { snapshot: 'new', needed: 4097, allowed: 4096 },
     });
     expect(() => captureAccountSessionState(state({ phase: 'idle', reason: 'moved' }))).toThrow();
+    controller.abort();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it('carries a parked refusal of a snapshot holding writing the service did not accept (phase 571)', async () => {
+  vi.useFakeTimers();
+  try {
+    const state = (automatic: unknown) => ({
+      login: 'remembered',
+      sync: null,
+      local: null,
+      automatic,
+      devices: { remove: false, history: true, detached: false },
+    });
+    const controller = new AbortController();
+    const scheduler = createAutomaticServiceHistory({
+      signal: controller.signal,
+      observe: () => ({ ready: true, hint: { revision: 0, records: 0 } }),
+      run: async (command) => {
+        if (command === 'verify') throw 'unaccepted';
+        return { sequence: 2, pending: 'verify', canDiscard: false };
+      },
+      retryable: () => false,
+      raced: () => false,
+      refused: (e) => e === 'unaccepted',
+    });
+    scheduler.refresh();
+    await vi.advanceTimersByTimeAsync(SERVICE_HISTORY_QUIET_MS);
+    expect(scheduler.status).toEqual({
+      phase: 'idle',
+      reason: 'refused',
+      history: { sequence: 2, pending: 'verify', canDiscard: false },
+    });
+    // The page receives it in the shape the bridge checks; at 0976dd619 this reason was refused.
+    expect(captureAccountSessionState(state(scheduler.status)).automatic).toEqual(scheduler.status);
     controller.abort();
   } finally {
     vi.useRealTimers();

@@ -47,6 +47,8 @@ function automate(t, device, records = MIN) {
     // its own Refused (with `refusal`) for them instead.
     retryable: (e) => e instanceof c.HistoryTransportUnavailable || typeof e?.refusal === 'string',
     raced: (e) => e instanceof c.HistoryAccountMoved,
+    // Phase 571: as accountReceive wires it.
+    refused: (e) => e instanceof c.HistoryRefusal && e.code === 'history-unaccepted-writing',
   });
   /** Start one turn and wait for it to end, at most 30 s. */
   const turn = (start) =>
@@ -314,4 +316,46 @@ test('a Create refused past the replay bound is not started again until the cata
   await a.notified();
   assert.deepEqual(a.since(12), ['inspect']);
   assert.equal(A.stats().prepares, 0);
+});
+
+test('B refuses A’s snapshot holding writing the service never accepted, then does not check it again on later events; once A discards it and creates again, B verifies that one (phase 571)', async (t) => {
+  const f = await devices(t, 2);
+  await f.upload(2);
+  const [A, B] = f.devices;
+  // A is still on the release, with an edit its uploads have not carried yet.
+  const local = new c.Y.Doc({ gc: false });
+  t.after(() => local.destroy());
+  c.Y.applyUpdate(local, c.Y.encodeStateAsUpdate(f.doc));
+  local.getText('master').insert(local.getText('master').length, ' unsent on A');
+  A.prepareAsReleased(local);
+  assert.equal((await A.run('create')).pending, 'waiting');
+  const advance = clock(t);
+  const b = automate(t, B, 0);
+  advance(QUIET);
+  await b.turn(() => b.auto.refresh());
+  assert.deepEqual(b.commands, ['inspect', 'verify']);
+  // At 0976dd619 the refusal halted B's scheduler for the session ('owner-error').
+  assert.deepEqual(settled(b.auto.status), { phase: 'idle', reason: 'refused' });
+  assert.equal(B.stats().admits, 1);
+  // Account notifications, the backoff and the hour: each only looks.
+  for (let i = 0; i < 3; i++) {
+    advance(HOUR);
+    await b.notified();
+  }
+  assert.deepEqual(b.since(2), ['inspect', 'inspect', 'inspect']);
+  assert.equal(B.stats().admits, 1);
+  assert.deepEqual(settled(b.auto.status), { phase: 'idle', reason: 'refused' });
+  // A discards it (its notification reaches B), its writing reaches the service, and it creates
+  // again (the next notification): B checks the new snapshot and admits it.
+  assert.equal((await A.run('discard')).pending, 'none');
+  await b.notified();
+  assert.deepEqual(b.since(5), ['inspect']);
+  assert.deepEqual(settled(b.auto.status), { phase: 'idle', reason: undefined });
+  c.Y.applyUpdate(f.doc, c.Y.encodeStateAsUpdate(local));
+  await f.upload(1);
+  assert.equal((await A.run('create')).pending, 'waiting');
+  await b.notified();
+  assert.deepEqual(b.since(6), ['inspect', 'verify']);
+  assert.equal(b.auto.status.history.sequence, 1);
+  assert.deepEqual(settled(b.auto.status), { phase: 'idle', reason: undefined });
 });

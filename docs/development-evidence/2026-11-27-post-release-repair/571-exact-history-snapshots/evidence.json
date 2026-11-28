@@ -1,0 +1,448 @@
+{
+  "phase": 571,
+  "date": "2026-11-28",
+  "slug": "571-exact-history-snapshots",
+  "title": "A new history snapshot holds exactly the accepted writing, and a verifying device refuses one that holds more",
+  "base": {
+    "commit": "0976dd6194398ad51f6452d441682aa22ae42842",
+    "tree": "c6a487c022fccb729d4b85f9f2ed704b222159e2",
+    "description": "phase 570; built in the worktree l2-onboarding-863db1 on branch claude/history-size-and-sending; nothing staged, committed or pushed"
+  },
+  "findingWithdrawn": {
+    "firstReported": {
+      "id": "HIST-NEVER-PAIRED-RECOVERY",
+      "summary": "in the packaged never-paired recovery case, a device recovered after two exact snapshots and a prune showed none of the account writing, including two accepted edits; at the base, whose snapshots also held the producer document, it showed them; with no snapshot at all it showed none either",
+      "tip": {
+        "snapshotWriters": 2,
+        "changes": [
+          4,
+          6
+        ],
+        "recordCharacters": 2020,
+        "recovered": "no edits; receive blocked, integrity"
+      },
+      "base": {
+        "snapshotWriters": 3,
+        "changes": [
+          4,
+          76,
+          42
+        ],
+        "recordCharacters": 4310,
+        "recovered": "all three edits including the unsent one; receive blocked, integrity"
+      },
+      "noSnapshotTip": "no edits (temporary spec edit; log not kept)",
+      "receiveFailure": "AdmissionError receive-refused, Inbound verification refused: unsupported (temporary log line in accountSyncDriver.ts, restored and sha256 checked)",
+      "cause": "not established",
+      "test": "test/packaged-account/recovery.spec.ts case 2 fails at the tip at line 425",
+      "logs": [
+        "never-paired-tip-sizes.log.gz",
+        "never-paired-base-sizes.log.gz",
+        "packaged-tip.log.gz"
+      ]
+    },
+    "withdrawnBy": "investigation 571j (2026-11-28; eleven browser runs with content-level tracing; report filed in this record by the coordinating session)",
+    "whatWasTrue": "the two edits the test called accepted were never accepted: each wait caught an automatic upload (device name, owner actor record, today day structure); the cards sat in position 4, which the test route block stopped; the snapshots were cut at position 3 (genesis plus three automatic writes: 2,020 characters, writers 4 and 6); the base 76 and 42 changes were those never-accepted cards carried by its merge",
+    "replay": "omits no accepted writing: each accepted position decodes to what the producer sealed (571j)",
+    "finding4": "stands",
+    "mixedVersionInferenceWithdrawn": "a released producer with nothing beyond the cut is not refused (571j run E2)",
+    "separateDefect": "HIST-RECOVERED-EPOCH2-RECEIVE: recovered never-paired account shows Receiving blocked, receive:integrity; src/crdt/joinedAccount.ts:652 (baseline kind content-checkpoint) with src/crdt/accountInbound.ts:167 (refused below epoch 3); never-paired recovery is epoch 2; in the release; nothing lost; clears once a device is added and the app reopened; its own security-sensitive phase",
+    "testRepaired": "recovery.spec.ts case 2 waits for each text own accepted decision and checks cuts and the unsent edit on the service; passes at the tip; fails against a base build at its unsent-edit check (line 475)"
+  },
+  "operatorWords": {
+    "decision": {
+      "date": "2026-11-28",
+      "words": "ok yes, we're adopting the updated direction, reversing the previous two yesses"
+    },
+    "handoff": {
+      "date": "2026-11-28",
+      "words": "Ok to leave the add-a-device handoff for now, but I'll want that on the to-do list we have going"
+    }
+  },
+  "investigation": {
+    "id": "571i",
+    "report": "investigation-571i-exact-snapshots.md in the phase 570 record",
+    "kind": "read-only reading of the code"
+  },
+  "review": {
+    "by": "Codex",
+    "date": "2026-11-28",
+    "file": "plan-review-codex.md in the phase 569 record",
+    "found": "the verifier check is a coverage test that passes when visible text changed through later insertions or deletions; a second credential admitted a snapshot whose text changed from before to after beyond its cut (plan-review-evidence/device-probe.mjs.txt)"
+  },
+  "scopeSetBy": "the coordinating session (the brief): producer, verifier, named refusal, scheduler, phase 569 tests, the listed tests, four packaged specs and history case 2; no service, stored or wire format, or logging change; the handoff unchanged",
+  "flag": "VITE_ACCOUNT_HISTORY_AUTO stays 0",
+  "deployed": false,
+  "productCodeChanged": true,
+  "accountServiceChanged": false,
+  "storedOrWireFormatChanged": false,
+  "serviceMessageChanged": false,
+  "serviceRouteOrSchemaChanged": false,
+  "productStringsChanged": "one new sentence (history-unaccepted-writing), for the operator review",
+  "deviceCodeChanged": true,
+  "manualFlowChanged": "only by the new refusal",
+  "loggingAdded": false,
+  "behaviour": "Create builds a snapshot from the accepted replay alone and reads no own writing; the verifier also requires sameDocState(proposal, replay) and refuses with history-unaccepted-writing; the scheduler parks a Verify or Resume refused that way until the catalog sequence or pending state changes, status reason refused; snapshots admitted before stay valid and are inherited",
+  "changes": {
+    "producer": {
+      "files": [
+        "src/crdt/historyCheckpoint.ts",
+        "src/crdt/historyCommand.ts",
+        "src/crdt/historyOwner.ts",
+        "src/crdt/membershipSource.ts"
+      ],
+      "removed": [
+        "createHistoryCheckpoint local parameter",
+        "HistoryCommandStorage.local and the own-writing step",
+        "historyOwner local operation and pin",
+        "readNativeHistoryLocal",
+        "NativeHistoryPin",
+        "hold.pin",
+        "pinned"
+      ],
+      "kept": "source.local() for prepareNativeReplacement",
+      "steps": {
+        "base": 27,
+        "tip": 26,
+        "positions": [
+          3,
+          2207
+        ]
+      }
+    },
+    "verifier": {
+      "file": "src/crdt/historyCheckpoint.ts",
+      "added": "after omits: if (!sameDocState(doc, baseline)) throw HistoryRefusal(history-unaccepted-writing)",
+      "equal": "equal Yjs snapshots (state vector and delete set), equal pending state, equal encoded content exactly or after normalising both through a collecting Yjs document",
+      "sees": [
+        "extra insertion",
+        "extra deletion with unchanged state vector",
+        "other content under accepted identifiers, under and over 32 characters"
+      ],
+      "doesNotSee": [
+        "content deleted on both sides (HIST-DELETED-CONTENT-GAP)"
+      ],
+      "splitItems": "cannot differ at the comparison: both documents are fresh applies"
+    },
+    "refusal": {
+      "code": "history-unaccepted-writing",
+      "files": [
+        "src/account/historyFailureCodes.ts",
+        "src/ui/historyFailureMessages.ts"
+      ],
+      "sentence": "This snapshot holds writing the account service never accepted, so this device did not verify it. Your writing and saved progress are kept. On the device that made the snapshot, discard it, then create it again once that device's writing has been sent."
+    },
+    "scheduler": {
+      "files": [
+        "src/account/automaticHistoryMaintenance.ts",
+        "src/crdt/accountReceive.ts",
+        "src/crdt/accountSessionBridge.ts"
+      ],
+      "option": "refused(cause); live: cause instanceof HistoryRefusal && cause.code === history-unaccepted-writing",
+      "park": "Verify or Resume, at the sequence and pending state of the answer that started it; no halt, backoff or wait for event; reason refused",
+      "base": "halted for the session (owner-error)",
+      "limit": "AUTO-HIST-REFUSED-PARK-IDENTITY"
+    },
+    "comments": "src/account/historyMaintenance.ts owner interface comments"
+  },
+  "docsTouched": [
+    "docs/decisions.md",
+    "docs/account-history-management.md",
+    "docs/TRD.md",
+    "docs/review/remediation/decisions/P-8-checkpoint-and-creation-authority.md",
+    "docs/product-backlog.md",
+    "docs/account-crypto/census.json",
+    "docs/account-crypto/constructions.json",
+    "docs/review/remediation/S0-2/authority-map.md",
+    "docs/release-validation-graph.json",
+    "docs/release-validation-manifest.json"
+  ],
+  "leftToCoordinator": [
+    "docs/progress.md",
+    "the README At review section",
+    "coordinatorReview in this file"
+  ],
+  "readingDiffers": [
+    "finding 4: first objected from the never-paired case; withdrawn after 571j, the finding stands",
+    "finding 2 residual: real by test; the same normalisation keeps placeholder proposals admissible (V10)",
+    "split items cannot differ at the comparison",
+    "finding 6: refused when the local merge holds a change beyond the cut (not only unsent writing); my inference that it is refused with nothing beyond the cut was withdrawn after 571j",
+    "TEST-HISTORY-SPEC-FAULT: the installation runs in a page Worker and the joined session also sometimes ends after verifying",
+    "finding 1: 27 to 26 steps confirmed"
+  ],
+  "decidedWithoutAsking": [
+    "the refusal is a second check after omits",
+    "HistoryRefusal thrown in historyCheckpoint.ts",
+    "the code name and its place in the list",
+    "the deleted-content gap filed, not closed",
+    "the scheduler parks only Verify or Resume, at the starting answer state, without backoff, with a new reason refused; no proposal identifier added",
+    "history case 2 fault moved to the producer installation",
+    "the packaged probe is test code in devices.ts",
+    "recovery case 2 left failing at the tip in the first hand-back; repaired after 571j",
+    "new verifier tests build proposals with the frozen release producer",
+    "client.test.mjs size case admits with the snapshot own admission",
+    "texts tied to uploads by a test-only seal probe rather than a product hook or position counting",
+    "history case 3 unsent edit checked by the joined ledger not growing (never sealed before lock)"
+  ],
+  "foundAndLeft": [
+    "HIST-RECOVERED-EPOCH2-RECEIVE (replaces HIST-NEVER-PAIRED-RECOVERY, whose premise was the test timing)",
+    "TEST-ACCEPTANCE-WAITS: three other browser specs referring to the submit route not audited",
+    "TEST-JOINED-SESSION-ENDS",
+    "HIST-DELETED-CONTENT-GAP",
+    "AUTO-HIST-REFUSED-PARK-IDENTITY",
+    "reader-rollout.ts old mode pairs e2e5337a membershipSource with the phase 569 historyOwner (since 569)",
+    "the second sameDocState cost, not measured",
+    "the phase 566 exact-limit case failed once at the tip on short % 3, then passed four times",
+    "account-recovery: a third schema case, a port 4999 collision, read.test unavailable vs state-changed, at base and tip",
+    "recorder-written JSON not oxfmt-clean, at base too"
+  ],
+  "notEstablished": [
+    "that honest producer and verifier never hold deleted content differently",
+    "how often a released producer would be refused in real use",
+    "the released build against this one in a browser",
+    "local reduction on the producer with an unsent edit (refuses by its own check; read, not run)",
+    "that the seal probe sees every envelope encryption (a missed one makes the waits time out, never pass falsely)"
+  ],
+  "tests": {
+    "vitest": {
+      "test/historyCommandSteps.test.ts": {
+        "base": 18,
+        "tip": 19
+      },
+      "test/automaticServiceHistory.test.ts": {
+        "base": 24,
+        "tip": 27
+      },
+      "test/accountSessionBridge.test.ts": {
+        "base": 17,
+        "tip": 18
+      },
+      "test/accountHistory.test.tsx": {
+        "base": 10,
+        "tip": 10
+      },
+      "test/historyInstallBound.test.ts": {
+        "base": 3,
+        "tip": 3
+      },
+      "result": {
+        "base": "72 passed",
+        "tip": "77 passed"
+      }
+    },
+    "node": {
+      "test/account-history/*.test.mjs": {
+        "base": "170 passed, 194 s",
+        "tip": "180 passed, 219 s (first run 178 of 180)"
+      },
+      "new": {
+        "test/account-history/exact-snapshots.test.mjs": 3
+      },
+      "changedCounts": {
+        "checkpoint": [
+          7,
+          12
+        ],
+        "source": [
+          10,
+          11
+        ],
+        "automation": [
+          6,
+          7
+        ],
+        "account-recovery/history": [
+          5,
+          6
+        ]
+      },
+      "test/account-recovery/*.test.mjs": {
+        "base": "91 of 96",
+        "tip": "92 of 97",
+        "sameFailures": 5
+      },
+      "test/account-ceremony/content-transfer.test.mjs": {
+        "base": "171 passed",
+        "tip": "171 passed"
+      }
+    },
+    "packaged": {
+      "files": [
+        "history",
+        "automatic-history",
+        "recovery",
+        "receiver-compatibility",
+        "membership-connection"
+      ],
+      "tip": "11 of 12 (recovery.spec.ts:325 fails at 425)",
+      "baseBuild": "7 of 12; the five redesigned cases fail at their new negative checks: history 121, membership-connection 156, receiver-compatibility 110, recovery 211 and 427",
+      "baseAsCommitted": "11 of 12 per phase 570 (history.spec.ts:56 at line 136)",
+      "afterAcceptanceRepairs": {
+        "tip": "12 of 12",
+        "baseBuild": "7 of 12; the five redesigned cases fail at their unsent-edit checks: history 138, membership-connection 181, receiver-compatibility 114, recovery 234 and 475",
+        "logs": [
+          "packaged-tip-after-571j.log.gz",
+          "packaged-base-after-571j.log.gz"
+        ]
+      }
+    }
+  },
+  "variants": {
+    "driver": "variants.py.txt",
+    "results": "variants.json",
+    "log": "variants.log.gz",
+    "caught": [
+      "V1-containment-only",
+      "V2-sv-ds-only",
+      "V3-bytes",
+      "V4-producer-merges-local",
+      "V5-refusal-halts",
+      "V6-unpark-on-hint",
+      "V7-park-any-command",
+      "V8-plain-error",
+      "V9-bridge-refuses-reason",
+      "V10-gc-false-normalization"
+    ],
+    "notCaught": [],
+    "none": "all pass",
+    "restored": "every variant restored, sha256 checked"
+  },
+  "bookkeeping": {
+    "runtimeCensus": "recorded; ten product hashes moved; two domain sites moved line only (accountReceive.ts 971->975, historyCheckpoint.ts 34->35); 528 sources, 201 labels, 36 groups, 15 entrypoints; pnpm account:crypto-prep 6 passed",
+    "constructionRegistry": "two source-site lines updated; registry.test.mjs 12 passed",
+    "authorityMap": "three TRD 7.6 pins 95710d790858 -> de4e36227072; entries still hold",
+    "planningInventory": "testFiles 779->780, required 773->774; pnpm validation:inventory 10 passed; recorded again after the acceptance repairs (spec and devices.ts hashes; counts unchanged), validation:inventory 10 passed",
+    "manifest": "obligations 1143->1144, unresolved 566->567",
+    "denominator": "178 passed, 64 s; after the repairs 178 passed, 61 s",
+    "contractChecks": "pass, 17 s",
+    "typecheckLintFormat": "pass on 34 code files"
+  },
+  "overlap": "ps checked at every run start and end (runs-summary.txt): no other Playwright, Chromium, vitest or node --test run seen from 15:30 to 17:00; two long-running account servers (started weeks ago) present throughout",
+  "notRun": [
+    "the full unit suite",
+    "test/local-baseline native harness",
+    "a run of the released build against this one",
+    "node files reaching the changed modules only through imports"
+  ],
+  "temporaryEdits": [
+    "a log line in src/crdt/accountSyncDriver.ts (restored, sha256 checked, rebuilt)",
+    "debug prints and a no-history variant of recovery.spec.ts case 2 (restored; final spec sha256 checked)",
+    "debug probes in history.spec.ts during its redesign (removed)",
+    "audit copies of four packaged specs (restored, sha256 checked)"
+  ],
+  "refusedToolCall": "none",
+  "sourceSha256": {
+    "src/account/automaticHistoryMaintenance.ts": "86394c18f328b8df48d88d305a5058d74923927a5f79f0bd89a49dc8e8a2f693",
+    "src/account/historyFailureCodes.ts": "c23c21169e91edd32fc78ba254161e4445f11d115312b5b393fc86405d059c0c",
+    "src/account/historyMaintenance.ts": "6c4656f0dc7a7889fd0b2e0de3a8330f64715380e45f9b3dfcdf5b2a414bc7d9",
+    "src/crdt/accountReceive.ts": "d028a18983280e152d247c49b5e728f974c069ef74edabe5f67959eb99dcda52",
+    "src/crdt/accountSessionBridge.ts": "8373e29355a5265faf2ed85580d8db7765b0d513fee444efc381d23a167f3209",
+    "src/crdt/historyCheckpoint.ts": "f983ba43ac8aa46d08d7980a9d1e8d17272443900761b8367641d0821a340e0f",
+    "src/crdt/historyCommand.ts": "0b34f597801e86969c19ec0a81d4fe664be3520fda28c41f79d8b516f2b0ea4d",
+    "src/crdt/historyOwner.ts": "cbe298072233c8cdd73a1cb18668bb18f19c48dd48b28b485d85b11924584231",
+    "src/crdt/membershipSource.ts": "309eecdbf12de8af225f94e6380b90ce29294e96fd3c0644b2facec9b3f8682b",
+    "src/ui/historyFailureMessages.ts": "63bd6d4c35978422229112d23bff1649c651324074f9a58cd761333bceccb4aa"
+  },
+  "testSha256": {
+    "test/account-ceremony/content-transfer.test.mjs": "2b2924cf9bfdf6352710e69f08165f5555d392c4d50675a72f0b6f4e54bf081b",
+    "test/account-history/automation.test.mjs": "e5c9f34e3e055c711a866c11066b29e91d27ccf996c2e065c5573672616ca53e",
+    "test/account-history/checkpoint.test.mjs": "17bc613396c43bdf6f8863a687641c68f4d4354ec0948661b4eca7f054bc93e1",
+    "test/account-history/client-entry.ts": "16f4974f01d5c494d0ea6b503356228a25457122ccd0108427a497773f80defc",
+    "test/account-history/client.test.mjs": "6d74c5f2ded942e59ae503358ccee6db3be5ca6de0cb8b46b80c278ba17afad6",
+    "test/account-history/devices-fixture.mjs": "7cf803736caf8216264d5a6dce0ca229dd43ed981837e72fbfe6af952814d11c",
+    "test/account-history/exact-snapshots.test.mjs": "52aabd8d4a0e5eb575c8ca7a7970ac4bed8bbe43e0f342c545497d04853fa526",
+    "test/account-history/install.test.mjs": "99a337c8eb21c8955629f6f2756f8eb0a58eb0d5dedf5cd6e577673524d1f524",
+    "test/account-history/release-checkpoint.ts": "ca763cf10ba79d2468b6abeac7a046d67d1878b1371bdc781d7a1065ef1c200f",
+    "test/account-history/replay-bound-source.test.mjs": "174c0b8af4f1ef31e77113e42a8367f7d150a1a259a7d3c1ff3b828e33049e43",
+    "test/account-history/service-fixture.mjs": "38e4d95ff688c02baf149bb16ca3d846129e5915924f125fd9d99c18d20a816a",
+    "test/account-history/source.test.mjs": "3b702e8bdf9a25b3548a964fee6415bdeeb05fffc56fe99f771dd621bd7eafe1",
+    "test/account-recovery/history.test.mjs": "a83ba18938a514ecde85741a1a94d66289d70004f54688e4b652f700a5bbdf41",
+    "test/accountHistory.test.tsx": "7a868e401fea386cb89224746cc6f4e88a044249e43778d82f3f9c47430c9e34",
+    "test/accountSessionBridge.test.ts": "ac51144d20557dabea45ee75745a5e5519df44697dfd02b17a975b24c2aaf8c7",
+    "test/automaticServiceHistory.test.ts": "3601ec81b0909fd8c51e56b8c1befc83e3b4f20d778e6fbf2838438ff80c19c9",
+    "test/historyCommandSteps.test.ts": "17f668ca11c3d587ad335498732c1c4d6a4feee1992c41ebbec0b3a0e6705cc1",
+    "test/historyInstallBound.test.ts": "af987cc0ab97f0f21be0d58559b3c417df450661fb3487dce29a1dd00485f7e0",
+    "test/local-baseline/fixtures.mjs": "ebf620c2c8b82ca70fa679eb391fdf5785c7375054ecb6a21fbcd1ac63b96353",
+    "test/packaged-account/devices.ts": "2fdfce0067c2fc8504c7e5d5ef6e6a8358d7c103ae06c3e9b0f79890d7c94478",
+    "test/packaged-account/history.spec.ts": "1f37a975af26e6ecd3eea9198968bf25af96572069a40e07cbdbdd5105001af0",
+    "test/packaged-account/membership-connection.spec.ts": "eb03f5014e3bb2b41dddf508627b2bb4496808c3cc01a3ce0c5942c75ba7b92c",
+    "test/packaged-account/receiver-compatibility.spec.ts": "68b95c38762c0575636138e4e6e3e22562ca0441cfebb8f11a1af3b0388c8c9f",
+    "test/packaged-account/recovery.spec.ts": "a81cc96d550d4c47401cb0e9a7636fd2347f04007d0460ca849ad46a9205336d"
+  },
+  "mixedVersions": "a snapshot proposed by a device on the release is refused if its local merge holds a change beyond the signed cut, even if that change uploads before the other device verifies; remedy: a fresh snapshot at a cut that covers the change; narrower than every snapshot, wider than only while something is unsent",
+  "acceptanceAudit": {
+    "method": "test-only seal probe (watchSeals in test/packaged-account/devices.ts) ties a text to the decision row whose stored envelope carries its ciphertext head; acceptedText, underCut and unsentText assert on the service rows and the stored snapshots",
+    "oldWaitsRun": "audit-old-waits.py.txt / audit-old-waits.log.gz: one tip run of the specs with the old waits plus soft observations; specs restored, sha256 checked",
+    "falseWithOldWaits": [
+      "recovery case 2: Uploaded without pairing and Offline writing before pairing (571j)",
+      "recovery case 2: the post-recovery edit (571j)",
+      "recovery case 1: Uploaded before the first invitation (no decision at the reply; accepted at position 4, above the invitation checkpoint cut 2)"
+    ],
+    "trueInAuditRun": [
+      "history 2 unsent A and B",
+      "history 3 covered 1 and 2 (pos 5 and 6 under cuts 5 and 6) and its unsent edit (never sealed; ledger check)",
+      "recovery 1 recovered-device text, enrolled text (pos 2 cut 2), kept unsent, covered (pos 3 cut 3), rotation text",
+      "membership original (pos 5 cut 5), unsent, covered (pos 2 cut 2)",
+      "receiver unsent"
+    ],
+    "noClaim": [
+      "automatic-history.spec.ts",
+      "devices.ts add and pairedEditors"
+    ]
+  },
+  "operatorReviewOfSentence": {
+    "date": "2026-11-28",
+    "words": "the wording is fine"
+  },
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-28",
+    "order": "the first hand-back's failing case was investigated before anything else (571j, and Codex on the same prompt); both found the test's own timing; the building agent then repaired the case, audited every such wait and corrected the record; the tree was confirmed byte for byte unchanged across the investigation",
+    "diffRead": "ten product files against 0976dd619: the producer applies the accepted replay only; the verifier keeps the omits check and then requires sameDocState with its freshly applied replay under a named refusal; the own-writing step, pin and readNativeHistoryLocal removed, source.local() kept for the handoff; the scheduler parks a refused Verify or Resume and does not halt; the live wiring names only history-unaccepted-writing",
+    "deliveredTestsRunAgain": {
+      "unit": "five files: 77 passed",
+      "node": "test/account-history/*.test.mjs: 180 passed, 206 s (review-node-account-history.log.gz)",
+      "browser": "the five packaged files after pnpm build: 12 of 12 passed, 6.0 min; the never-paired case 17.9 s; history.spec.ts case 2 runs to its end (review-packaged.log.gz)",
+      "notRunAgain": [
+        "the base runs",
+        "the audit run of the old waits",
+        "the account-recovery and ceremony node files"
+      ]
+    },
+    "ownVariants": {
+      "files": [
+        "review-controls.py.txt",
+        "review-controls.json"
+      ],
+      "caughtByDeliveredTests": {
+        "X2": "the verifier compares the two state vectors only",
+        "X4": "the two checks in the other order",
+        "X5": "the scheduler halts on a refused Resume",
+        "X8": "the live wiring calls every history refusal this one"
+      },
+      "notCaughtByDeliveredTests": {},
+      "added": []
+    },
+    "onTheRecord": [
+      "HIST-DELETED-CONTENT-GAP is real and left open; what can differ is content nobody is shown",
+      "AUTO-HIST-REFUSED-PARK-IDENTITY: the park cannot tell one pending snapshot from the next at the same sequence; flag off",
+      "the repaired tests rest on an encryption probe that fails closed; three other browser specs keep the old waits (TEST-ACCEPTANCE-WAITS)",
+      "mixed versions tested with a frozen copy of the release's two functions, not the released build",
+      "local reduction with an unsent edit read, not driven"
+    ],
+    "limits": [
+      "one process, one Mac, desktop Chromium",
+      "nothing against the released build, on a phone or on the operator's account",
+      "base results and the audit are the building agent's runs",
+      "nothing is deployed"
+    ],
+    "recordEdits": [
+      "investigation-571j-never-paired-recovery.md and investigation-571j-codex.md filed",
+      "Codex's security review of phase 570 filed in that record; its outcome and the order of what follows in docs/decisions.md; AUTO-HIST-S1-REVIEW-FIXES in the backlog",
+      "the operator's \"Yes, after service fixes\" and \"the wording is fine\" recorded",
+      "docs/progress.md"
+    ],
+    "checks": "formatting, lint, typecheck, the ten contract checks, pnpm build, the release inventory and plan, the release adapters, the crypto-prep check and the trace check, run on the final tree before the commit",
+    "fullUnitSuite": "not run for this phase; by the operator's decision it runs once before merge"
+  }
+}

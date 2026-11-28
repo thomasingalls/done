@@ -37,10 +37,12 @@ async function owner(x) {
   };
   return {
     exchange,
+    /** `doc` is admitted as the accepted replay. Where it holds writing never uploaded, the snapshot
+     * stands for one an earlier build made and admitted; since phase 571 a verifying device refuses
+     * such a snapshot when it is new, and one already admitted stays valid. */
     async create(doc, previous = null) {
       const page = await exchange('read', 'latest');
       const cp = await c.createHistoryCheckpoint(
-        doc,
         doc,
         x.key,
         a,
@@ -80,7 +82,7 @@ function clone(doc) {
   return next;
 }
 
-test('recovery reads the newest admitted snapshot plus suffix, including snapshot-only originals and deletions', async (t) => {
+test('recovery reads the newest admitted snapshot plus suffix, including originals and deletions held only by snapshots an earlier build admitted', async (t) => {
   const x = await sourceFixture(t),
     o = await owner(x),
     doc = clone(x.root);
@@ -116,6 +118,66 @@ test('recovery reads the newest admitted snapshot plus suffix, including snapsho
     c.Y.applyUpdate(actual, result.snapshot);
     assert(c.sameDocState(actual, doc));
     assert.equal(actual.getText('history-only').toString(), 'original never uploaded separately');
+    assert.deepEqual(
+      requests.filter((r) => !r.history && !r.checkpoint).map((r) => r.after),
+      [1],
+    );
+    assert.equal(result.heads[0].position, 2);
+  } finally {
+    result.snapshot.fill(0);
+    actual.destroy();
+  }
+});
+
+test('a device restoring from an exact snapshot and the accepted suffix has exactly the accepted writing; what its producer never uploaded is not in it (phase 571)', async (t) => {
+  const x = await sourceFixture(t),
+    o = await owner(x),
+    own = clone(x.root),
+    accepted = clone(x.root);
+  t.after(() => {
+    own.destroy();
+    accepted.destroy();
+  });
+  // The producer's own document; what it uploads; and, apart from both, the accepted writing as an
+  // independent replay of the uploads rebuilds it.
+  own.getText('master').insert(0, 'accepted before the snapshot\n');
+  const uploaded = c.Y.encodeStateAsUpdate(own);
+  await x.append(1, [uploaded]);
+  c.Y.applyUpdate(accepted, uploaded);
+  // Never uploaded: an insertion and a deletion of accepted text, on the producer only.
+  own.getText('master').insert(0, 'kept on its producer, never uploaded\n');
+  own.getText('master').delete(own.getText('master').length - 9, 9);
+  // The snapshot is the replay, as this build's producer makes it.
+  const snapshot = await o.create(accepted);
+  await snapshot.admit();
+  const before = c.Y.encodeStateVector(accepted);
+  accepted
+    .getText('master')
+    .insert(accepted.getText('master').length, 'accepted after the snapshot\n');
+  await x.append(2, [c.Y.encodeStateAsUpdate(accepted, before)]);
+  const fresh = await input(x),
+    requests = [];
+  x.f.restart();
+  x.authority.restart();
+  const result = await c.readRecoverySource({
+    ...fresh,
+    read: async (r) => {
+      requests.push(r);
+      return fresh.read(r);
+    },
+  });
+  const actual = new c.Y.Doc({ gc: false });
+  try {
+    c.Y.applyUpdate(actual, result.snapshot);
+    assert(
+      c.sameDocState(actual, accepted),
+      'the snapshot and the suffix are the accepted writing',
+    );
+    const text = actual.getText('master').toString();
+    assert(text.includes('accepted before the snapshot\n'));
+    assert(text.includes('accepted after the snapshot\n'));
+    assert(!text.includes('never uploaded'));
+    // The suffix after the snapshot's cut was read from the service.
     assert.deepEqual(
       requests.filter((r) => !r.history && !r.checkpoint).map((r) => r.after),
       [1],
@@ -177,7 +239,7 @@ test('history changes during replay force recovery to restart; damaged admission
   await assert.rejects(c.readRecoverySource(await input(x)));
 });
 
-test('snapshot-only writing survives recovery commit, lost reply and a second recovery; a late snapshot fences commit', async (t) => {
+test('writing held only by snapshots an earlier build admitted survives recovery commit, lost reply and a second recovery; a late snapshot fences commit', async (t) => {
   let lose = false;
   const x = await sourceFixture(t, {
       hook: (point, op) => {
@@ -328,7 +390,6 @@ test('a recovered owner creates current-key history from signed recovery coverag
       assert(c.sameDocState(actual, doc));
       assert.equal(reads, 1);
       const cp = await c.createHistoryCheckpoint(
-        actual,
         actual,
         prepared.key,
         authority,

@@ -47,6 +47,7 @@ function fixture() {
     },
     retryable: (e) => e === 'network',
     raced: (e) => e === 'raced',
+    refused: (e) => e === 'refused',
   });
   return {
     run,
@@ -425,6 +426,103 @@ it('does not repeat a verify or resume refused for the same catalog, within a tu
     f.run.dispose();
   }
 });
+it('does not verify or resume again a pending snapshot it refused for holding writing the service did not accept, until the catalog changes (phase 571)', async () => {
+  // Only the device that made such a snapshot can discard it, and every check of the same snapshot
+  // would be refused the same way. At 0976dd619 the refusal halted the scheduler for the session.
+  for (const command of ['verify', 'resume'] as const) {
+    const f = fixture();
+    f.hint({ revision: 0, records: 0 });
+    let catalog = own(0, command),
+      refusals = 0;
+    f.answer(async (c) => {
+      if (c !== command) return catalog;
+      if (catalog.sequence === 0 && catalog.pending === command && refusals++ < 1) throw 'refused';
+      return none(1);
+    });
+    f.run.refresh();
+    await f.tick(QUIET);
+    expect(f.commands).toEqual(['inspect', command]);
+    expect(f.run.status).toMatchObject({ phase: 'idle', reason: 'refused' });
+    expect(f.run.status.history).toEqual(catalog);
+    // Account notifications, the backoff and the hour: it looks, and does not check that snapshot again.
+    for (let i = 0; i < 3; i++) {
+      f.run.hint();
+      await f.tick(0);
+    }
+    await f.tick(RETRY * 32 + INTERVAL);
+    expect(f.commands).toEqual(['inspect', command, 'inspect', 'inspect', 'inspect']);
+    expect(f.run.status).toMatchObject({ phase: 'idle', reason: 'refused' });
+    // The device that made it discards it (for Resume, this device, by hand): the next answer shows
+    // nothing pending, ending the park.
+    catalog = none(0);
+    f.run.hint();
+    await f.tick(0);
+    expect(f.commands.slice(5)).toEqual(['inspect']);
+    expect(f.run.status.reason).toBeUndefined();
+    // It makes a new snapshot; this device checks that one, and it is admitted.
+    catalog = own(0, command);
+    f.run.hint();
+    await f.tick(0);
+    expect(f.commands.slice(6)).toEqual(['inspect', command]);
+    expect(f.run.status).toMatchObject({ phase: 'idle', reason: undefined });
+    expect(f.run.status.history).toMatchObject({ sequence: 1, pending: 'none' });
+    f.run.dispose();
+  }
+});
+it('a refusal of the same kind for another command, or a refusal it does not name, is not parked (phase 571)', async () => {
+  // Create never meets it under phase 571 (its snapshot is the accepted replay); were it to, the
+  // scheduler halts as for any unclassified failure, and Verify's other failures halt as before.
+  for (const [command, failure] of [
+    ['create', 'refused'],
+    ['verify', 'integrity'],
+  ] as const) {
+    const f = fixture();
+    if (command === 'verify') f.hint({ revision: 0, records: 0 });
+    f.answer(async (c) => {
+      if (c === command) throw failure;
+      return command === 'verify' ? own(0, 'verify') : none();
+    });
+    f.run.refresh();
+    await f.tick(QUIET);
+    expect(f.commands).toEqual(['inspect', command]);
+    expect(f.run.status).toEqual({
+      phase: 'halted',
+      reason: 'owner-error',
+      history: command === 'verify' ? own(0, 'verify') : none(),
+    });
+    f.run.dispose();
+  }
+});
+it('one pending snapshot cannot be told from the next at the same sequence: a snapshot made again after a discard it did not see waits for a changed catalog or a reopened scheduler (phase 571; documented limit)', async () => {
+  const f = fixture();
+  f.hint({ revision: 0, records: 0 });
+  let honest = false;
+  f.answer(async (c) => {
+    if (c === 'verify') {
+      if (!honest) throw 'refused';
+      return none(1);
+    }
+    return own(0, 'verify');
+  });
+  f.run.refresh();
+  await f.tick(QUIET);
+  expect(f.run.status.reason).toBe('refused');
+  // Discarded and made again between two of this device's looks: the answers are the same.
+  honest = true;
+  f.run.hint();
+  await f.tick(0);
+  expect(f.commands).toEqual(['inspect', 'verify', 'inspect']);
+  f.run.dispose();
+  // A new scheduler (the workspace opened again) checks it once, and it is admitted.
+  const g = fixture();
+  g.hint({ revision: 0, records: 0 });
+  g.answer(async (c) => (c === 'verify' ? none(1) : own(0, 'verify')));
+  g.run.refresh();
+  await g.tick(QUIET);
+  expect(g.commands).toEqual(['inspect', 'verify']);
+  expect(g.run.status.history).toMatchObject({ sequence: 1, pending: 'none' });
+  g.run.dispose();
+});
 it('reads its own pending proposal as waiting once the owner said so, and still resumes a lost or verified one', async () => {
   const f = fixture();
   let catalog = own(0, 'resume', 'waiting');
@@ -524,6 +622,13 @@ it('the live owner names only its own account-moved refusals a race, and prepara
   const owner = readFileSync(new URL('../src/crdt/accountReceive.ts', import.meta.url), 'utf8');
   expect(owner.match(/\braced:/g)).toHaveLength(1);
   expect(/^\s*raced: \(cause\) => cause instanceof HistoryAccountMoved,$/m.test(owner)).toBe(true);
+  // Phase 571: only this device's own refusal of a snapshot holding unaccepted writing parks.
+  expect(owner.match(/\brefused:/g)).toHaveLength(1);
+  expect(
+    /refused: \(cause\) =>\s+cause instanceof HistoryRefusal && cause\.code === 'history-unaccepted-writing',/.test(
+      owner,
+    ),
+  ).toBe(true);
   expect(
     /retryable: \(cause\) =>\s+cause instanceof HistoryTransportUnavailable \|\| cause instanceof HistoryReceivePending,/.test(
       owner,

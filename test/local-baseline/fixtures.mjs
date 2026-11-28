@@ -255,7 +255,6 @@ export async function memberFixture() {
       ].sort((a, b) => a.credentialId.localeCompare(b.credentialId));
       const cp = await createHistoryCheckpoint(
         doc,
-        doc,
         kg,
         authority,
         existing.id,

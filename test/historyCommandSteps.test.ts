@@ -4,6 +4,9 @@
 // native owner drives it) with its real timeline check, transports, cold replay, checkpoint work
 // and `runHistoryMaintenance`, on a real single-device account with signed service pages. Only
 // the storage operations are fakes, and each refuses to run outside a step of its own.
+// Phase 571: Create no longer reads this device's own writing. The fake storage still offers that
+// read (`local`, as the storage of 0976dd619 did), holding an edit the service never accepted, so
+// that a command which still read it would show it.
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
@@ -17,8 +20,11 @@ import {
   type HistoryCustodyOwner,
 } from '../src/crdt/historyCommand';
 import { readHistorySource } from '../src/crdt/historySource';
+import { openHistoryCheckpoint } from '../src/crdt/historyCheckpoint';
+// The released build's producer, frozen in test code: it merged this device's own writing.
+import { createHistoryCheckpoint as releaseCreateHistoryCheckpoint } from './account-history/release-checkpoint';
 import { createContentCheckpoint } from '../src/crdt/contentCheckpoint';
-import { Y, genesisCoverage, genesisCoverageParts, type YDoc } from '../src/crdt/yjs';
+import { Y, genesisCoverage, genesisCoverageParts, sameDocState, type YDoc } from '../src/crdt/yjs';
 import { verifyCheckpointTimeline } from '../account-protocol/checkpointTimeline';
 import { historyMembership } from '../account-protocol/admissionHistory';
 import { membershipState } from '../account-protocol/membership';
@@ -245,6 +251,13 @@ async function account(positions: number) {
       service.sequence++;
       return page(r, held.checkpoint, a);
     }
+    if (r.action === 'discard') {
+      // Phase 571: the producer cancels its own pending proposal.
+      expect(r.payload).toBe(service.pending);
+      service.records.delete(service.pending);
+      service.pending = ZERO;
+      return page(r, null, null);
+    }
     throw Error('Unexpected history action ' + r.action);
   };
   const requests: string[] = [];
@@ -302,13 +315,14 @@ async function account(positions: number) {
     custodyOwner: HistoryCustodyOwner = { authority, credentialId: producer };
   const ops: string[] = [],
     handed: { keys: Map<number, Uint8Array>; arrays: Uint8Array[]; held: HeldHistorySource }[] = [];
-  const docs: YDoc[] = [],
-    destroyed = new Set<YDoc>();
+  // What the read of this device's own writing returned at 0976dd619, had a command made it: the
+  // accepted writing and one edit the service never accepted (phase 571).
+  const UNSENT = ' unsent on this device;';
+  const docs: YDoc[] = [];
   // A fault inside a storage operation's own scope after it made its value, as the check an
   // enclosing native scope makes when it ends would be.
-  let openScopeFault: Error | null = null,
-    localScopeFault: Error | null = null;
-  let localFault: Error | null = null,
+  let openScopeFault: Error | null = null;
+  let custodyFault: Error | null = null,
     afterSave: ((before: unknown, next: HistoryMaintenanceProgress) => void) | null = null;
   const use = (task: Task, op: string, kind: Task['kind'] = 'read') => {
     if (!task?.live) throw Error(`${op} outside a storage step`);
@@ -348,6 +362,7 @@ async function account(positions: number) {
       }, eraseHistorySource),
     custody: async (task, agree) => {
       use(task, 'custody');
+      if (custodyFault) throw custodyFault;
       agree(custodyOwner);
     },
     load: async (task, agree) => {
@@ -362,20 +377,19 @@ async function account(positions: number) {
       saved = structuredClone(parseHistoryMaintenanceProgress(next));
       afterSave?.(before, next);
     },
-    local: (task) =>
-      keptFrom<YDoc>(
-        async (keep) => {
-          use(task, 'local');
-          if (localFault) throw localFault;
-          const doc = keep(new Y.Doc({ gc: false }));
-          docs.push(doc);
-          doc.on('destroy', () => destroyed.add(doc));
-          Y.applyUpdate(doc, Y.encodeStateAsUpdate(expected));
-          if (localScopeFault) throw localScopeFault;
-        },
-        (doc) => doc.destroy(),
-      ),
   };
+  // Not part of the phase 571 interface: a command that still read this device's own writing would
+  // find this edit there, which the service never accepted.
+  Object.assign(storage, {
+    local: async (task: Task) => {
+      use(task, 'local');
+      const doc = new Y.Doc({ gc: false });
+      docs.push(doc);
+      Y.applyUpdate(doc, Y.encodeStateAsUpdate(expected));
+      doc.getText('master').insert(doc.getText('master').length, UNSENT);
+      return doc;
+    },
+  });
 
   /** Steps that each run on a task of their own, valid only while the step runs. */
   let guardFault: Error | null = null,
@@ -437,8 +451,9 @@ async function account(positions: number) {
       };
     },
     opsAtFault: () => opsAtFault,
-    failLocal(fault: Error) {
-      localFault = fault;
+    /** The custody step's storage fails with a plain error. */
+    failCustody(fault: Error) {
+      custodyFault = fault;
     },
     custodyOwnedBy(owner: HistoryCustodyOwner) {
       custodyOwner = owner;
@@ -470,20 +485,16 @@ async function account(positions: number) {
     failOpenScope(fault: Error) {
       openScopeFault = fault;
     },
-    failLocalScope(fault: Error) {
-      localScopeFault = fault;
-    },
-    /** From the own-writing read on, the command may not continue. */
-    failGuardAfterLocal(fault: Error) {
-      const local = storage.local;
-      storage.local = async (task) => {
-        const doc = await local(task);
-        guardFault = fault;
-        return doc;
-      };
-    },
     docs,
-    destroyed,
+    UNSENT,
+    expected,
+    heads,
+    key1,
+    sign: async (b: Uint8Array) => signed(f.x.f.keys.existing, b) as string,
+    /** Saved progress as an earlier build left it. */
+    seed(progress: HistoryMaintenanceProgress) {
+      saved = structuredClone(parseHistoryMaintenanceProgress(progress));
+    },
     run: (command: HistoryMaintenanceCommand, steps = direct) =>
       runHistoryCommand(steps, storage, command, access),
   };
@@ -516,7 +527,9 @@ it('runs Create and Check with every storage operation inside a step of its own,
     'read:latest',
     'admit',
   ]);
-  for (const op of ['open', 'custody', 'load', 'replace', 'local']) expect(a.ops).toContain(op);
+  for (const op of ['open', 'custody', 'load', 'replace']) expect(a.ops).toContain(op);
+  // Phase 571: no step reads this device's own writing.
+  expect(a.ops).not.toContain('local');
   // Each step did exactly one storage operation, and every save was a write step.
   for (const s of a.steps) expect(s.ops).toHaveLength(1);
   expect(a.steps.filter((s) => s.kind === 'write').map((s) => s.ops[0])).toEqual(
@@ -565,12 +578,13 @@ it('erases every key copy and drops the signing key after success, a refusal, a 
   );
   erased(refused);
 
-  // A plain error from a storage step.
+  // A plain error from a storage step (phase 571: the custody step; the own-writing step is gone).
   const thrown = await account(3);
-  thrown.failLocal(Error('Local writing unreadable'));
+  thrown.failCustody(Error('Custody unreadable'));
   await expect(within(thrown.run('create'), 20000, 'thrown create')).rejects.toThrow(
-    'Local writing unreadable',
+    'Custody unreadable',
   );
+  expect(thrown.ops).toEqual(['open', 'custody']);
   erased(thrown);
 
   // The command is stopped while a replay read is pending.
@@ -602,44 +616,92 @@ it('erases every key copy and drops the signing key after success, a refusal, a 
   erased(scoped);
 });
 
-it("destroys the document of this device's own writing on every exit: success, a failing scope or step, and a later failure", async () => {
-  const cases: [string, (a: Account) => Error | null][] = [
-    ['success', () => null],
-    [
-      'scope',
-      (a) => {
-        const e = Error('Own-writing scope check failed');
-        a.failLocalScope(e);
-        return e;
-      },
-    ],
-    [
-      'step',
-      (a) => {
-        const e = Error('Own-writing step ended badly');
-        a.failStepAfter('local', e);
-        return e;
-      },
-    ],
-    [
-      'later',
-      (a) => {
-        const e = Error('Task closed after the own-writing read');
-        a.failGuardAfterLocal(e);
-        return e;
-      },
-    ],
-  ];
-  for (const [name, arrange] of cases) {
-    const a = await account(3);
-    const fault = arrange(a);
-    const run = a.run('create');
-    if (fault) await expect(within(run, 20000, name)).rejects.toBe(fault);
-    else await within(run, 20000, name);
-    expect(a.docs.length, name).toBeGreaterThan(0);
-    for (const doc of a.docs) expect(a.destroyed.has(doc), name).toBe(true);
+it("Create reads none of this device's own writing: one storage step fewer, and the snapshot it publishes is exactly the accepted replay (phase 571)", async () => {
+  for (const positions of [3, 2207]) {
+    const a = await account(positions);
+    await within(a.run('create'), 120000, 'create at ' + positions);
+    // The read of own writing was one step of its own at 0976dd619: 27 steps then, 26 now.
+    expect(a.ops).not.toContain('local');
+    expect(a.docs).toEqual([]);
+    expect(a.steps).toHaveLength(26);
+    // The proposal it published and admitted: opened with the key, it is the accepted replay.
+    const published = [...a.service.records.values()];
+    expect(published).toHaveLength(1);
+    const opened = await openHistoryCheckpoint(published[0]!.checkpoint, a.key1, a.authority);
+    try {
+      expect(sameDocState(opened, a.expected)).toBe(true);
+      expect(opened.getText('master').toString()).not.toContain(a.UNSENT);
+      expect(opened.getText('master').toString().endsWith(` ${positions};`)).toBe(true);
+    } finally {
+      opened.destroy();
+    }
     erased(a);
   }
+}, 180000);
+
+it('a saved snapshot an earlier build made with writing the service never accepted is refused on Resume by a sole device, nothing is admitted, and Discard then Create is admitted (phase 571)', async () => {
+  const a = await account(3);
+  // As the released producer made it: the accepted replay merged with this device's own writing.
+  const local = new Y.Doc({ gc: false });
+  clean.push(() => local.destroy());
+  Y.applyUpdate(local, Y.encodeStateAsUpdate(a.expected));
+  local.getText('master').insert(local.getText('master').length, a.UNSENT);
+  const old = await releaseCreateHistoryCheckpoint(
+    a.expected,
+    local,
+    a.key1,
+    a.authority,
+    a.producer,
+    a.heads,
+    null,
+    a.sign,
+  );
+  a.seed({
+    v: 1,
+    kind: 'history-maintenance-progress',
+    workspaceId: a.p.workspaceId,
+    lineageId: a.p.lineageId,
+    credentialId: a.producer,
+    catalog: null,
+    discard: null,
+    attempt: { checkpoint: old, admission: null },
+  });
+  const refusal = await within(
+    a.run('resume').then(
+      () => null,
+      (e: unknown) => e,
+    ),
+    20000,
+    'resume',
+  );
+  expect(refusal).toBeInstanceOf(HistoryRefusal);
+  expect(refusal).toMatchObject({
+    code: 'history-unaccepted-writing',
+    message: 'History checkpoint holds writing that was not accepted',
+  });
+  // Published as saved, never admitted; the attempt stays saved for Discard.
+  expect(a.requests).toContain('publish');
+  expect(a.requests).not.toContain('admit');
+  expect(a.service.sequence).toBe(0);
+  expect(a.saved()?.attempt?.admission).toBeNull();
+  erased(a);
+  expect(await within(a.run('discard'), 20000, 'discard')).toMatchObject({
+    sequence: 0,
+    pending: 'none',
+  });
+  expect(a.saved()).toMatchObject({ attempt: null, discard: null });
+  expect(await within(a.run('create'), 20000, 'create')).toMatchObject({
+    sequence: 1,
+    pending: 'none',
+  });
+  const latest = a.service.records.get(a.service.latest)!;
+  const opened = await openHistoryCheckpoint(latest.checkpoint, a.key1, a.authority);
+  try {
+    expect(sameDocState(opened, a.expected)).toBe(true);
+  } finally {
+    opened.destroy();
+  }
+  expect(a.ops).not.toContain('local');
 });
 
 it('a refused custody step ends the command with the same refusal, and nothing is saved after it', async () => {
@@ -940,31 +1002,32 @@ it('the live owner runs every history step on the one task it holds: arm B (sour
   expect(block).toMatch(/\} finally \{\s+await refreshCustody\(\);\s+\}\s+\}\),\s+$/);
 });
 
-it('the native binding erases or destroys what a storage step made if its scope fails, checks every custody owner, and reads own writing against the opening authority (source text; phase 569, at review)', () => {
+it('the native binding erases what its opening step made if its scope fails, checks every custody owner, and reads no own writing (source text; phase 569, at review; phase 571)', () => {
   // No unit or node test reaches the native binding, and no browser case makes these paths fail.
   const owner = readFileSync(new URL('../src/crdt/historyOwner.ts', import.meta.url), 'utf8');
   const source = readFileSync(new URL('../src/crdt/membershipSource.ts', import.meta.url), 'utf8');
+  const command = readFileSync(new URL('../src/crdt/historyCommand.ts', import.meta.url), 'utf8');
   // The opening step: the copy is kept the moment it exists, and erased if the scope then fails.
   expect(owner).toMatch(
-    /open: \(task\) =>\s+keptFrom<HeldHistorySource>\(\s+\(keep\) =>\s+openNativeHistorySource\(\{ task, kind, slotId, code \}, async \(source, hold\) => \{\s+pin = hold\.pin\(\);\s+keep\(copyHistorySource\(source, hold\.signing\)\);\s+\}\),\s+eraseHistorySource,\s+\),/,
+    /open: \(task\) =>\s+keptFrom<HeldHistorySource>\(\s+\(keep\) =>\s+openNativeHistorySource\(\{ task, kind, slotId, code \}, async \(source, hold\) => \{\s+keep\(copyHistorySource\(source, hold\.signing\)\);\s+\}\),\s+eraseHistorySource,\s+\),/,
   );
   expect(owner.match(/openNativeHistorySource\(/g)).toHaveLength(1);
-  // The own-writing step: kept the moment it exists, destroyed if the scope then fails.
-  expect(owner).toMatch(
-    /return keptFrom<YDoc>\(\s+\(keep\) => readNativeHistoryLocal\(\{ task, kind, slotId, code \}, opened, keep\),\s+\(doc\) => doc\.destroy\(\),\s+\);/,
-  );
-  expect(owner.match(/readNativeHistoryLocal\(/g)).toHaveLength(1);
   // Every custody step checks its owner before it reads or writes; there is one way into custody.
   expect(owner).toMatch(
     /withHistoryCustody\(task, kind, slotId, code, async \(owner\) => \{\s+agree\(owner\);\s+return work\(owner\);\s+\}\);/,
   );
   expect(owner.match(/withHistoryCustody\(/g)).toHaveLength(1);
-  // The own-writing read hands its document to `keep` inside the scope and passes the pin on, and
-  // a local baseline is checked against that pin.
+  // Phase 571: no own-writing read, no pin, and the history command itself reads none.
+  expect(owner).not.toMatch(/local|pin|readNativeHistoryLocal/);
+  expect(source).not.toMatch(/readNativeHistoryLocal|NativeHistoryPin|pinned/);
+  expect(command).not.toMatch(/storage\.local|\blocal\(task/);
+  // `source.local()` stays for the add-a-device handoff only, and a local baseline it reads is
+  // checked against the slot as that source opened it.
+  expect(source.match(/source\.local\(\)/g)).toHaveLength(1);
   expect(source).toMatch(
-    /async \(source\) => \{\s+keep\(await source\.local\(\)\);\s+\},\s+pin,\s+\);/,
+    /progress\(\{ stage: 'local-writing' \}\);\s+const local = await source\.local\(\);/,
   );
   expect(source).toMatch(
-    /!same\(current\.marker, pinned \? pinned\.marker : state\.marker\) \|\|\s+!recordEqual\(current\.record, pinned \? pinned\.record : state\.record\)/,
+    /!same\(current\.marker, state\.marker\) \|\|\s+!recordEqual\(current\.record, state\.record\)/,
   );
 });

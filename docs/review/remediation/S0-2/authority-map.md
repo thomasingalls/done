@@ -275,7 +275,7 @@ guards: content
 verifies: M v2 — the producing credential's manifest over checkpoint digest, separate SHA-256(sv) and SHA-256(ds), and the head vector
 resolves: the producing credential -> via:member-signing-keys
 status: resolved
-pin: docs/TRD.md §7.6 95710d790858
+pin: docs/TRD.md §7.6 de4e36227072
 ```
 
 ```authority
@@ -286,7 +286,7 @@ verifies: that a checkpoint means the accepted snapshot it claims — SemanticAd
 resolves: local re-derivation of {sv, ds} from the decrypted snapshot, compared three ways -> root:structural
 resolves: the admission signature and the admitting credential's eligibility at the manifest's epoch -> via:member-signing-keys
 status: resolved
-pin: docs/TRD.md §7.6 95710d790858
+pin: docs/TRD.md §7.6 de4e36227072
 pin: docs/review/remediation/S0-5/A-schemas.md §1 87c7b6063c29
 pin: docs/review/remediation/S0-5/A-schemas.md §4 6fc9ec7ea390
 ```
@@ -603,7 +603,7 @@ guards: content
 verifies: the sealed checkpoint — K_cp over the full snapshot, an opener on every device
 discipline: one message per derived key — cp_salt is 16 fresh random bytes per seal into K_cp's HKDF, carried in the clear beside the nonce, so exactly one plaintext is ever sealed under each derived key and nonce reuse is structurally unreachable (§7.6, row 7); the key cannot narrow to a store because every device must open it and no single store could count the others' seals, so freshness rides the seal rather than a counter — §13.8's discipline at the fifth subkey
 status: resolved
-pin: docs/TRD.md §7.6 95710d790858
+pin: docs/TRD.md §7.6 de4e36227072
 pin: docs/selections/row-7-checkpoint.md a6f8b4910ab8
 ```
 
