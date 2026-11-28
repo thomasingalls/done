@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Phase 572 variant driver: apply one deliberately wrong variant of the service (exact replacements,
+each anchor present exactly once, or the three service files as at 8e17c2dbe), run the node test
+files, record which cases fail, restore the three files and check their sha256.
+
+Usage: variants.py OUT.json [NAME ...]   (no names: every variant, then NONE)"""
+import hashlib, json, os, re, subprocess, sys, time
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+BASE = '8e17c2dbe'
+HC = 'account-service/historyCheckpoint.ts'
+DL = 'account-service/delivery.ts'
+PT = 'account-service/publisherTips.ts'
+PRODUCT = [HC, DL, PT]
+TESTS = ['test/account-history/proved-append.test.mjs',
+         'test/account-history/proved-append-review.test.mjs']
+
+RECHECK = """        for (const s of [before.original, ...publisherSnapshots.values()])
+          reuse?.tips?.checkQuarantine(s);
+"""
+MUTATION_START = """      if (mutation) {
+        // Phase 570. Each round opens"""
+LAST = """            if (!seen || !added || proofs === APPEND_PROOFS) break;
+            await view.prove(seen);
+"""
+COMPLETE_IF = "  if (!prefix)\n    result.complete = new CompleteLedgerCensus(COMPLETE_CENSUS, {\n"
+BRAND = """    if (typeof from !== 'object' || from === null || !(#state in from))
+      throw new CensusContinuationError('A census continues only a complete census');
+    const state = from.#state;
+"""
+STREAM = """    if (state.account !== s.account.id || state.stream !== (s.publisher ?? null))
+      throw new CensusContinuationError('A census continues only the same ledger');
+"""
+AUTHORITY = """    if (state.authority !== auth)
+      throw new CensusContinuationError('A census continues only under the same authority');
+"""
+SIZE = "    if (streams.size !== before.streams.length + 1) return null;\n"
+FALLBACK = """          db.exec('BEGIN IMMEDIATE');
+          held = captureBytes(capture()) === captureBytes(before);
+          if (!held) db.exec('ROLLBACK');
+"""
+
+V = {
+    'BASE': ('the three service files as at 8e17c2dbe (phase 571, the code before this phase)', 'base', None),
+    'Q-NONE': ('no quarantine re-check at commit (the rest of phase 572 kept)', HC, [(RECHECK, '')]),
+    'Q-GROWN': ('the re-check only for ledgers that grew since the capture', HC, [
+        (RECHECK, """        for (const s of [before.original, ...publisherSnapshots.values()]) {
+          const now = snapshot(db, r.workspaceId, s.publisher);
+          if (now && now.rows.length > s.rows.length) reuse?.tips?.checkQuarantine(s);
+        }
+""")]),
+    'Q-ORIGINAL': ('the re-check skips the original device\'s ledger', HC, [
+        (RECHECK, """        for (const s of [...publisherSnapshots.values()].filter((v) => v.publisher))
+          reuse?.tips?.checkQuarantine(s);
+""")]),
+    'Q-CAPTURED': ('the re-check covers only captured streams, not publishers that never published', HC, [
+        (RECHECK, """        for (const s of [before.original, ...before.streams]) reuse?.tips?.checkQuarantine(s);
+""")]),
+    'Q-OUTSIDE': ('the re-check made outside the final transaction: once, after the reply is signed, before the rounds open it', HC, [
+        (RECHECK, ''),
+        (MUTATION_START, """      if (mutation) {
+        for (const s of [before.original, ...publisherSnapshots.values()])
+          reuse?.tips?.checkQuarantine(s);
+        // Phase 570. Each round opens""")]),
+    'LAST': ('the last comparison removed again: after the eighth proof the attempt starts over (8e17c2dbe\'s loop)', HC, [
+        (LAST, """            if (!seen || !added) break;
+            await view.prove(seen);
+            if (proofs + 1 === APPEND_PROOFS) break;
+""")]),
+    'UNBOUNDED': ('no bound on proofs', HC, [
+        ("const APPEND_PROOFS = 8;\n", "const APPEND_PROOFS = Infinity;\n")]),
+    'WARM-COMPLETE': ('a census that started from a verified tip is marked complete too, so it can be continued', DL, [
+        (COMPLETE_IF, "  if (true as boolean)\n    result.complete = new CompleteLedgerCensus(COMPLETE_CENSUS, {\n")]),
+    'WARM-ACCEPTED': ('the continuation accepts any census-shaped object, as 8e17c2dbe did (no brand check, so a warm result continues)', DL, [
+        (BRAND, """    if (typeof from !== 'object' || from === null)
+      throw new CensusContinuationError('A census continues only a complete census');
+    const state = #state in from ? from.#state : { ...(from as CensusState), account: s.account.id, stream: s.publisher ?? null, authority: auth };
+""")]),
+    'BIND-STREAM': ('the continuation is not bound to its account and stream', DL, [(STREAM, '')]),
+    'BIND-AUTHORITY': ('the continuation is not bound to its authority', DL, [(AUTHORITY, '')]),
+    'NO-FALLBACK': ('no fallback: with no append view the attempt starts over (8e17c2dbe)', HC, [
+        (FALLBACK, "          held = false;\n")]),
+    'DRILL-NULL': ('drill: the append view is never built, fallback as built (every mutation takes the exact comparison)', HC, [
+        (SIZE, "    if (streams.size !== before.streams.length + 1 || true) return null;\n")]),
+    'DRILL-NULL-NO-FALLBACK': ('drill: the append view is never built and there is no fallback (8e17c2dbe\'s handling of that case)', HC, [
+        (SIZE, "    if (streams.size !== before.streams.length + 1 || true) return null;\n"),
+        (FALLBACK, "          held = false;\n")]),
+    'NONE': ('as built, no variant', HC, []),
+}
+
+
+def sha(path):
+    return hashlib.sha256(open(os.path.join(W, path), 'rb').read()).hexdigest()
+
+
+def run_tests():
+    out = {}
+    for f in TESTS:
+        p = subprocess.run(['node', '--test', '--test-reporter=tap', '--test-timeout=120000', f], cwd=W,
+                           capture_output=True, text=True, timeout=900)
+        failed = re.findall(r'^not ok \d+ - (.*)$', p.stdout, re.M)
+        passed = len(re.findall(r'^ok \d+ - ', p.stdout, re.M))
+        out[os.path.basename(f)] = {'passed': passed, 'failed': failed, 'exit': p.returncode}
+        if p.returncode and not failed:
+            out[os.path.basename(f)]['error'] = (p.stdout + p.stderr)[-1500:]
+    return out
+
+
+def apply(name):
+    what, target, edits = V[name]
+    if target == 'base':
+        for f in PRODUCT:
+            src = subprocess.run(['git', 'show', f'{BASE}:{f}'], cwd=W, capture_output=True, check=True).stdout
+            open(os.path.join(W, f), 'wb').write(src)
+        return
+    path = os.path.join(W, target)
+    s = open(path).read()
+    for old, new in edits:
+        assert s.count(old) == 1, (name, old[:80], s.count(old))
+        s = s.replace(old, new)
+    open(path, 'w').write(s)
+
+
+def main():
+    out = sys.argv[1]
+    names = sys.argv[2:] or [n for n in V if n != 'NONE'] + ['NONE']
+    before = {f: sha(f) for f in PRODUCT}
+    saved = {f: open(os.path.join(W, f), 'rb').read() for f in PRODUCT}
+    results = json.load(open(out)) if os.path.exists(out) else {}
+    for name in names:
+        t = time.time()
+        try:
+            apply(name)
+            results[name] = {'what': V[name][0], 'file': V[name][1], 'tests': run_tests()}
+        finally:
+            for f, b in saved.items():
+                open(os.path.join(W, f), 'wb').write(b)
+            after = {f: sha(f) for f in PRODUCT}
+            assert after == before, ('restore failed', name)
+        results[name]['seconds'] = round(time.time() - t, 1)
+        results[name]['restored'] = 'sha256 of the three service files checked'
+        caught = {k: v['failed'] for k, v in results[name]['tests'].items() if v['failed'] or v.get('error')}
+        print(name, 'caught by', {k: len(v) for k, v in caught.items()} or 'nothing', flush=True)
+        json.dump(results, open(out, 'w'), indent=1)
+    print('restored, hashes checked', before)
+
+
+main()

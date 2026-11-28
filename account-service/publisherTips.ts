@@ -66,6 +66,9 @@ const MAX_PUBLISHERS = 128,
   AUDIT_ROWS = 256;
 const witness = (s: Snapshot) =>
   (s.publisher ? s.publisherWitness : s.promotion.delivery_witness) ?? null;
+/** The account and publisher a snapshot's ledger belongs to: the key of its tip and quarantine. */
+const ledgerKey = (s: Snapshot) =>
+  s.account.id + ':' + (s.publisher ?? JSON.parse(s.promotion.request).candidate.signer);
 export const publisherContext = (s: Snapshot) =>
   createHash('sha256')
     .update(
@@ -439,8 +442,13 @@ export function createPublisherTips(db: DatabaseSync, path: string, signal: () =
       return s;
     },
     prefix(s: Snapshot) {
-      check(s.account.id + ':' + (s.publisher ?? JSON.parse(s.promotion.request).candidate.signer));
+      check(ledgerKey(s));
       return captures.get(s)?.prefix;
+    },
+    /** Throws LedgerIntegrityError while this snapshot's ledger is quarantined (phase 572). It reads
+     * no storage, so a writer can consult it synchronously inside its write transaction. */
+    checkQuarantine(s: Snapshot) {
+      check(ledgerKey(s));
     },
     served(s: Snapshot) {
       return captures.get(s)?.served;
@@ -539,10 +547,7 @@ export function createPublisherTips(db: DatabaseSync, path: string, signal: () =
       if (tips.has(c.key) && compact.count - compact.audited >= AUDIT_ROWS) queue(c.key, compact);
     },
     failure(s: Snapshot): never {
-      return fail(
-        captures.get(s)?.key ??
-          s.account.id + ':' + (s.publisher ?? JSON.parse(s.promotion.request).candidate.signer),
-      );
+      return fail(captures.get(s)?.key ?? ledgerKey(s));
     },
   };
 }

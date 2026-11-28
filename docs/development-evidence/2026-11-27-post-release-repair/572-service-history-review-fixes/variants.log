@@ -1,0 +1,19 @@
+start 19:02:07 load 5.79 4.13 3.83
+BASE caught by {'proved-append.test.mjs': 2, 'proved-append-review.test.mjs': 17}
+Q-NONE caught by {'proved-append-review.test.mjs': 13}
+Q-GROWN caught by {'proved-append-review.test.mjs': 9}
+Q-ORIGINAL caught by {'proved-append-review.test.mjs': 6}
+Q-CAPTURED caught by {'proved-append-review.test.mjs': 1}
+Q-OUTSIDE caught by {'proved-append-review.test.mjs': 4}
+LAST caught by {'proved-append.test.mjs': 2}
+UNBOUNDED caught by {'proved-append.test.mjs': 1}
+WARM-COMPLETE caught by {'proved-append-review.test.mjs': 1}
+WARM-ACCEPTED caught by {'proved-append-review.test.mjs': 2}
+BIND-STREAM caught by {'proved-append-review.test.mjs': 1}
+BIND-AUTHORITY caught by {'proved-append-review.test.mjs': 1}
+NO-FALLBACK caught by nothing
+DRILL-NULL caught by {'proved-append.test.mjs': 19, 'proved-append-review.test.mjs': 2}
+DRILL-NULL-NO-FALLBACK caught by {'proved-append.test.mjs': 37, 'proved-append-review.test.mjs': 9}
+NONE caught by nothing
+restored, hashes checked {'account-service/historyCheckpoint.ts': '96ebc18aa0c5b7feb45d059d91ad3c88fb5c436d247896aad1284fa3dcbeac01', 'account-service/delivery.ts': 'd2f6b259a995c6c210ed62f45acfdffe4d46ee18367f7d60eef5e48d5861679d', 'account-service/publisherTips.ts': '757b627a6485e6d78453f5065206569a488b5bbb1d55480cfdeb65e334cbac86'}
+end 19:07:09 exit 0

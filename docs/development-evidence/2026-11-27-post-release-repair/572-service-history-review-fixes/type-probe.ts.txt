@@ -1,0 +1,32 @@
+// Phase 572 type probe (scratch, outside the repo): what the type checker refuses at a continuation.
+import {
+  census,
+  verifiedCensus,
+  type LedgerCensus,
+  type CompleteLedgerCensus,
+  type Snapshot,
+  type DeliveryAuthority,
+} from '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/account-service/delivery.ts';
+declare const s: Snapshot, auth: DeliveryAuthority;
+export async function probe() {
+  const full = await census(s, auth);
+  const warm: LedgerCensus = full;
+  // A census result is not a complete census, even a complete census's own result.
+  // @ts-expect-error a LedgerCensus is not a CompleteLedgerCensus
+  await census(s, auth, undefined, warm);
+  // A result's complete may be absent (a census that started from a verified tip).
+  // @ts-expect-error CompleteLedgerCensus | undefined is not accepted
+  await census(s, auth, undefined, warm.complete);
+  // A look-alike object with every public member is not one: the class has a private field.
+  // @ts-expect-error a structural copy is not a CompleteLedgerCensus
+  await verifiedCensus(s, auth, undefined, { count: 3 });
+  // Nor is a spread copy of a real one.
+  if (full.complete) {
+    // @ts-expect-error a spread loses the private field
+    await census(s, auth, undefined, { ...full.complete });
+    // The real one is accepted, and a continuation's result always carries the next one.
+    const next = await verifiedCensus(s, auth, undefined, full.complete);
+    const kept: CompleteLedgerCensus = next.complete;
+    void kept;
+  }
+}

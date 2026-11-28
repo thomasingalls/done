@@ -22,11 +22,27 @@ current ordinal, commitment and witness, outside the write transaction; inside i
 capture must be exactly the verified view plus the proved rows and witnesses (the authority
 header, the publishers by identity, every earlier row in order, every unchanged witness, the
 catalog, retained records, the discard row and the sources). A publisher's first decision (a new
-stream), any other change, or a ledger still moving after eight proving rounds starts the attempt
-over as before, at most four times, then `state-changed`. Missing, stale or mismatched witnesses
-refuse. Reads keep the exact comparison above. A committed mutation's signed reply names each
-publisher's tip as verified, which can be older than at commit; the released client only checks
-those heads against the roster. See the [phase 570 record](./development-evidence/2026-11-27-post-release-repair/570-service-history-proved-append/README.md).
+stream), any other change, or a ledger still moving after eight proofs (counted so since phase 572)
+starts the attempt over as before, at most four times, then `state-changed`. Missing, stale or
+mismatched witnesses refuse. Reads keep the exact comparison above. A committed mutation's signed
+reply names each publisher's tip as verified, which can be older than at commit; the released
+client only checks those heads against the roster. See the [phase 570 record](./development-evidence/2026-11-27-post-release-repair/570-service-history-proved-append/README.md).
+
+2026-11-28 follow-up (phase 572; not deployed; the security review of these fixes is pending):
+four fixes to the phase 570 change, three from Codex's security review of it and one from the
+coordinating session's own review. Until they land, the phase 570 change is not to be deployed.
+(1) A publish, admit, discard or prune checks again, inside its final write transaction and before
+any write, that no ledger it relied on is quarantined: the original device's and every publisher
+it verified, including one that never published. Quarantine is kept in the service's memory until
+it restarts, even after damaged bytes are restored, so the stored bytes the comparison reads cannot
+show it. A quarantined ledger refuses `ledger-integrity` and nothing is written. This also refuses
+the ordering with no upload at all, where the code before phase 570 committed too; that tightening
+is deliberate. (2) An attempt proves at most eight times and, after its last proof, compares once
+more, so that proof can commit: at most eight proofs and nine write transactions an attempt, four
+attempts. (3) The continued census accepts only a complete census of the same ledger, under the
+same authority object. (4) If the append view could not be built, the attempt uses the exact
+comparison, as before phase 570; no capture can produce that case today. Reads already check
+quarantine at their commit and are unchanged. See the [phase 572 record](./development-evidence/2026-11-27-post-release-repair/572-service-history-review-fixes/README.md).
 
 2026-11-28 follow-up (phase 571; not released): a new history snapshot holds exactly what the
 service accepted up to its signed cuts, on top of the previous admitted snapshot and the handoff

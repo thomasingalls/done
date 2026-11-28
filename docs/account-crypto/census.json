@@ -269,7 +269,7 @@
     },
     {
       "path": "account-service/delivery.ts",
-      "sha256": "e6094853c1e6802e2ab1bd0b05ded848c052fdf7adcb804db959a4cec0546f7f"
+      "sha256": "d2f6b259a995c6c210ed62f45acfdffe4d46ee18367f7d60eef5e48d5861679d"
     },
     {
       "path": "account-service/deliveryVerification.ts",
@@ -309,7 +309,7 @@
     },
     {
       "path": "account-service/historyCheckpoint.ts",
-      "sha256": "ebda324a4cbc80bab696f7df303155807a8f92bb5614615abba50ac5236eaf29"
+      "sha256": "96ebc18aa0c5b7feb45d059d91ad3c88fb5c436d247896aad1284fa3dcbeac01"
     },
     {
       "path": "account-service/historySources.ts",
@@ -417,7 +417,7 @@
     },
     {
       "path": "account-service/publisherTips.ts",
-      "sha256": "3171c42db237e4cc056bd71c00c6633490ded644c7f7c38d16db3b23e251981d"
+      "sha256": "757b627a6485e6d78453f5065206569a488b5bbb1d55480cfdeb65e334cbac86"
     },
     {
       "path": "account-service/recovery.ts",

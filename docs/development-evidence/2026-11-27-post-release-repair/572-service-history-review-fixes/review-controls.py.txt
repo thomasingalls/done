@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Reviewer's controls for phase 572. Each variant edits service files, runs the named node test
+files, restores the files and checks their sha256. Usage: controls.py [--wide] [names...]"""
+import hashlib, json, re, subprocess, sys, pathlib
+
+ROOT = pathlib.Path('/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1')
+OUT = pathlib.Path(__file__).parent
+NEW = ['test/account-history/proved-append.test.mjs', 'test/account-history/proved-append-review.test.mjs']
+WIDE = NEW + ['test/account-history/service.test.mjs', 'test/account-history/pruning.test.mjs',
+              'test/account-history/race.test.mjs', 'test/account-history/cache-scope.test.mjs']
+HC = 'account-service/historyCheckpoint.ts'
+DL = 'account-service/delivery.ts'
+PT = 'account-service/publisherTips.ts'
+VARIANTS = {
+    # R1. Quarantine is checked again only in an attempt that proved an append.
+    'R1': [(HC, "        let held = false;\n        if (!view) {\n",
+                "        let held = false;\n        let provedAny = false;\n        if (!view) {\n"),
+           (HC, "            await view.prove(seen);\n          }\n        if (!held) continue;\n",
+                "            await view.prove(seen);\n            provedAny = true;\n          }\n        if (!held) continue;\n"),
+           (HC, "        for (const s of [before.original, ...publisherSnapshots.values()])\n          reuse?.tips?.checkQuarantine(s);\n",
+                "        if (provedAny)\n          for (const s of [before.original, ...publisherSnapshots.values()])\n            reuse?.tips?.checkQuarantine(s);\n")],
+    # R2. One proof fewer than the bound: seven proofs, then the attempt starts over.
+    'R2': [(HC, "            if (!seen || !added || proofs === APPEND_PROOFS) break;\n",
+                "            if (!seen || !added || proofs === APPEND_PROOFS - 1) break;\n")],
+    # R3. One proof more than the bound: nine proofs.
+    'R3': [(HC, "            if (!seen || !added || proofs === APPEND_PROOFS) break;\n",
+                "            if (!seen || !added || proofs === APPEND_PROOFS + 1) break;\n")],
+    # R4. After the last proof the round commits on the look alone, without the complete comparison.
+    'R4': [(HC, "            held = !!seen && !added && view.current() === want;\n",
+                "            held = !!seen && !added && (proofs === APPEND_PROOFS || view.current() === want);\n")],
+    # R5. A continuation onto a capture that has a verified-tip prefix is not refused.
+    'R5': [(DL, "  if (begin && prefix)\n    throw new CensusContinuationError('A continuation never starts from a verified tip');\n",
+                "")],
+    # R6. A refused continuation quarantines the ledger, as damage would.
+    'R6': [(DL, "      !(cause instanceof LedgerIntegrityError) &&\n      !(cause instanceof CensusContinuationError)\n",
+                "      !(cause instanceof LedgerIntegrityError)\n")],
+    # R8. The commit check looks only for this ledger's own quarantine: not a closed owner, not a
+    # full quarantine set.
+    'R8': [(PT, "    checkQuarantine(s: Snapshot) {\n      check(ledgerKey(s));\n    },\n",
+                "    checkQuarantine(s: Snapshot) {\n      if (poisoned.has(ledgerKey(s))) throw new LedgerIntegrityError();\n    },\n")],
+}
+
+def sha(p):
+    return hashlib.sha256((ROOT / p).read_bytes()).hexdigest()
+
+def run(files):
+    n = subprocess.run(['node', '--test', '--test-concurrency=1', *files], cwd=ROOT,
+                       capture_output=True, text=True, timeout=1500)
+    out = n.stdout + n.stderr
+    failed = []
+    for line in out.split('\n'):
+        m = re.match(r'^✖ (.*?)( \([0-9.]+ms\))?$', line)
+        if m and m.group(1)[:170] not in failed:
+            failed.append(m.group(1)[:170])
+    tests = re.search(r'ℹ tests (\d+)', out)
+    return n.returncode, failed, int(tests.group(1)) if tests else None, out
+
+args = sys.argv[1:]
+files = WIDE if '--wide' in args else NEW
+names = [a for a in args if a != '--wide'] or list(VARIANTS)
+results = {}
+for name in names:
+    if name == 'NONE':
+        code, failed, tests, out = run(files)
+        results[name] = {'exit': code, 'tests': tests, 'failed': failed}
+        print(name, 'exit', code, 'tests', tests, 'failed', len(failed), flush=True)
+        continue
+    edits = [] if name == 'BASE' else VARIANTS[name]
+    paths = [HC, DL, PT] if name == 'BASE' else sorted({p for p, _, _ in edits})
+    originals = {p: (ROOT / p).read_text() for p in paths}
+    before = {p: sha(p) for p in paths}
+    try:
+        texts = dict(originals)
+        if name == 'BASE':
+            for p in paths:
+                texts[p] = subprocess.run(['git', 'show', '8e17c2dbe:' + p], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        for p, old, new in edits:
+            assert texts[p].count(old) == 1, (name, 'anchor count', p, texts[p].count(old), old[:60])
+            texts[p] = texts[p].replace(old, new)
+        for p in paths:
+            (ROOT / p).write_text(texts[p])
+        code, failed, tests, out = run(files)
+    finally:
+        for p in paths:
+            (ROOT / p).write_text(originals[p])
+    for p in paths:
+        assert sha(p) == before[p], (name, 'not restored', p)
+    results[name] = {'files': paths, 'exit': code, 'tests': tests, 'failed': failed, 'restored': before}
+    (OUT / ('controls-' + name + '.out')).write_text(out[-20000:])
+    print(name, 'exit', code, 'tests', tests, 'failed', len(failed), flush=True)
+    for f in failed[:8]:
+        print('   ', f, flush=True)
+    if len(failed) > 8:
+        print('    … and', len(failed) - 8, 'more', flush=True)
+tag = ('wide-' if '--wide' in args else '') + '-'.join(names)[:70]
+(OUT / ('controls-' + tag + '.json')).write_text(json.dumps(results, indent=2))

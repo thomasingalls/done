@@ -1,0 +1,32 @@
+#!/bin/zsh
+# Phase 572 bookkeeping checks, read-only (no --record). Each step logs to $S/book/<name>.log and a
+# line to $S/runs/summary.txt.
+S=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/572b
+W=/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+mkdir -p $S/book
+cd $W
+step() {
+  local name=$1; shift
+  local t0=$(date +%s)
+  echo "$name start $(date +%T) load $(uptime | sed 's/.*averages: //')" >> $S/runs/summary.txt
+  "$@" > $S/book/$name.log 2>&1
+  local code=$?
+  echo "$name end $(date +%T) exit $code seconds $(( $(date +%s) - t0 ))" >> $S/runs/summary.txt
+}
+F=(account-service/delivery.ts account-service/historyCheckpoint.ts account-service/publisherTips.ts test/account-history/proved-append.test.mjs test/account-history/proved-append-review.test.mjs)
+for s in "$@"; do
+  case $s in
+    census-check) step census-check node scripts/account-crypto-prep/run.mjs ;;
+    crypto-prep) step crypto-prep pnpm account:crypto-prep ;;
+    registry) step registry node --test test/account-first-authority/registry.test.mjs ;;
+    inventory-check) step inventory-check node scripts/release-validation/check.mjs ;;
+    inventory) step inventory pnpm validation:inventory ;;
+    plan) step plan node scripts/release-validation/plan.mjs ;;
+    adapters) step adapters node --test --test-concurrency=2 test/release-validation/onboarding-gates.test.mjs test/release-validation/vitest.test.mjs test/release-validation/playwright.test.mjs test/release-validation/general-tests.test.mjs test/release-validation/generated-tests.test.mjs test/release-validation/account-fixtures.test.mjs test/release-validation/campaign-wrappers.test.mjs test/release-validation/manifest.test.mjs test/account-first-authority/registry.test.mjs ;;
+    contracts) step contracts zsh -c 'pnpm vectors:check && pnpm retention:check && pnpm status:check && pnpm limit:check && pnpm authority:check && pnpm recipient:check && pnpm admission:check && pnpm remediation:check && pnpm debts:check && pnpm wasm:verify' ;;
+    fmt) step fmt pnpm exec oxfmt --check $F ;;
+    lint) step lint pnpm exec oxlint --react-plugin $F ;;
+    typecheck) step typecheck pnpm typecheck ;;
+    *) echo "unknown step $s" >> $S/runs/summary.txt ;;
+  esac
+done

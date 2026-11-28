@@ -119,7 +119,8 @@ production. Pruning the log does not shrink the document; see compaction below.
   upload they have proved, and restart as before on anything else. Not deployed, and it needs a
   service rollout. Its security review is pending (the operator: "i'll probably have codex take a
   look at this stage, remind me when we get there"). Codex reviewed it on 2026-11-28: one fix is
-  required before it is deployed (AUTO-HIST-S1-REVIEW-FIXES). On 2026-11-28 the operator added a
+  required before it is deployed (AUTO-HIST-S1-REVIEW-FIXES). The fixes are built (phase 572, not
+  deployed); their own security review is pending. On 2026-11-28 the operator added a
   step between S1 and S3: new snapshots hold exactly the checked uploads (HIST-SNAPSHOT-CONTRACT).
   Built in phase 571 (a finding first reported against it was the test's own timing; 571j).
 - **AUTO-HIST-H1 — the device side is done (phase 568), the service side is not.** Done, flag still
@@ -420,6 +421,25 @@ a stall. What it left:
 - **SVC-PRUNE-COMMIT — make a prune's commit proportional to changed rows.** Today it captures and
   re-encodes every blob and checkpoint inside one synchronous transaction, so every request waits.
   Medium, and it needs security review because it is the destructive operation.
+- **SVC-MUTATION-TIME — a history publish, admit, discard or prune verifies every ledger from its
+  first row, so its time grows with the service's rows for the account** (phase 572, raised at its
+  review). *Measured in-process only; the affected account's service size is not known.* A history
+  read starts from the verified tip; these four never do (they take plain captures, by reading
+  `account-service/historyCheckpoint.ts`), and that is older than phases 570 to 572. Phase 572's
+  builder measured, in-process on a desktop: a publish or admit took 1.1 s at 2,207 uploads and
+  about 17 s at 35,000 with nothing else running; a prune 2.3 s at 2,207 with nothing landing and
+  65 s at 35,000 with a card every 50 ms (alone at that size: not measured). The HTTP route ends a
+  reply at 10 s; the work goes on and can commit inside the request's 60 s lifetime. So at 35,000
+  service rows a manual Create, Verify or Prune would lose its reply, and a prune under traffic its
+  commit as well. **What is not known:** how many rows the service holds for the affected account.
+  The 35,000 came from that account's desktop, which had 35,379 saved records on the device; the
+  coordinating session used it as the size to measure, and it is not the service's count. The
+  operator pruned that account's service history on 2026-11-27, so its commands did finish then.
+  First: one timed Create or Prune on the affected account by the operator, or the number of
+  uploads the service holds for it, read by the operator. Then, if the time is near 10 s: let a
+  mutation start from a verified tip or a kept complete census (security review), or give this
+  route a longer timer. Bears on prune's 10 s deadline, which was never put to the operator, and on
+  automatic history at size (AUTO-HIST-APPEND-ROUNDS).
 - **SVC-WORKER-TIPS — verification in a worker.** Only if measurement still shows saturation after
   SVC-ERROR-CLEARS and SVC-PRUNE-COMMIT.
 - **SVC-OPS — deployment values in the infrastructure repository.** The API container requests 100m
@@ -540,6 +560,15 @@ a stall. What it left:
   publisher and authority. (4) From the coordinating session's review: when the append view cannot
   be built, fall back to the exact comparison. The next phase. Reads being starved by steady
   uploads is separate (AUTO-HIST-PLAN-REVIEW).
+  *Built in phase 572, not deployed; the security review of these fixes is pending.* (1) Every
+  mutation re-checks quarantine inside its final write transaction, after the comparison and
+  before the seal, the grant and any write, for the original device's ledger and every publisher
+  it verified, including those that never published; this also refuses the no-upload ordering the
+  code before phase 570 committed. Reads already re-check at their commit, unchanged. (2) At most
+  eight proofs an attempt, then one more comparison that can commit (nine write transactions at
+  most). (3) A continuation takes only a `CompleteLedgerCensus`, bound to its account, stream and
+  authority object. (4) The exact comparison when there is no append view; no capture can produce
+  that case. Still open before rollout: the security review of these fixes, and the service rollout.
 - **AUTO-HIST-APPEND-ROUNDS — the service's bound on proving appends is a judgement, unmeasured at
   the affected account's size** (phase 570; raised at its review). A publish, admit, discard or
   prune now looks up to 8 times per attempt, 4 attempts, each look proving what landed during the
@@ -551,6 +580,19 @@ a stall. What it left:
   it. Measure a round at 35,000 rows; then either bound the rounds by the request's lifetime in
   place of a count, or stop re-serializing the whole history each round. Reads have the same
   exposure and no relief yet (AUTO-HIST-PLAN-REVIEW).
+  *Phase 572 (not deployed; its security review is pending):* the budget is now at most 8 proofs
+  and 9 write transactions an attempt (the last proof is compared), 32 proofs and 36 transactions
+  a request. Measured in-process on a desktop, a card every 50 ms: a round took 23 to 44 ms at
+  2,207 uploads and **0.39 to 0.60 s at 35,000 rows**, most of it synchronous serialization of the
+  whole history, which blocks the service's event loop; there the prune still committed on its
+  first attempt, in four rounds, but took 65 s in all (the verification before the rounds), and its
+  commit held the write transaction 0.87 s (a publish or admit 0.32 to 0.42 s). Building that
+  account took 227 s. Not measured: typing at a card every 0.4 s at 35,000 rows. The remedy above
+  is still open.
+  *At that phase's review:* "the affected account's size" in this item's title is the coordinating
+  session's mistake. 35,000 is about what the affected desktop holds in saved records on the
+  device (35,379); how many rows the service holds for that account has not been read
+  (SVC-MUTATION-TIME). The measurements stand as measurements at 35,000 service rows.
 - **AUTO-HIST-LOCAL-UNREDUCED — the own-writing step is unmeasured on an unreduced device**
   *Closed for history commands in phase 571* (they no longer read this device's own writing); the
   measurement is still owed for the add-a-device handoff, which keeps the read (HIST-HANDOFF-UNSENT).

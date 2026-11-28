@@ -808,38 +808,98 @@ async function verifyLedgerWitness(
   }
   if (commitment !== (witness?.hash ?? ZERO_LEDGER)) throw Error('Delivery ledger commitment');
 }
-/** A census's complete result: the verified end of a ledger and the maps its later rows are checked
- * against. `census(s, auth, reuse, from)` continues one (phase 570). */
+/** What a census returns: a ledger's verified end (event count, chain hash, accepted tip and its
+ * link) and the maps of the rows it read (accepted positions, refusals, issued refusal ids, closed
+ * positions). A census that started from a verified tip read only the rows after that tip, so its
+ * maps cover only those rows and it has no `complete`. */
 export interface LedgerCensus {
   count: number;
   commitment: string;
   through: number;
   previous: string;
-  accepted: Map<number, Bytes>;
-  refused: Map<string, Bytes>;
-  issued: Map<string, number>;
-  closedPositions: Set<number>;
+  accepted: ReadonlyMap<number, Bytes>;
+  refused: ReadonlyMap<string, Bytes>;
+  issued: ReadonlyMap<string, number>;
+  closedPositions: ReadonlySet<number>;
+  /** Present only when this census verified the ledger from its first row, or continued a census
+   * that did (phase 572): the only thing `census(s, auth, reuse, from)` continues. */
+  complete?: CompleteLedgerCensus;
 }
+/** A continuation was given something other than a complete census of the same ledger under the
+ * same authority. A caller's mistake, not damage to the ledger, so it never quarantines. */
+export class CensusContinuationError extends Error {}
+type CensusState = Omit<LedgerCensus, 'complete'> & {
+  account: string;
+  stream: string | null;
+  authority: Authority;
+};
+const COMPLETE_CENSUS = Symbol('complete ledger census');
+/**
+ * Phase 572: one ledger verified from its first row through its witness, under one authority. Only
+ * `census` makes one (the constructor needs a module-private key, and the class is exported as a
+ * type only), and its private field makes it nominal: a census result, a copy or a look-alike
+ * object is not one, to the type checker or at run time. It is bound to the account, the stream
+ * (the original device's ledger or a joined publisher's) and the exact authority object the census
+ * ran under, and a continuation under anything else is refused.
+ */
+class CompleteLedgerCensus {
+  readonly #state: CensusState;
+  constructor(key: symbol, state: CensusState) {
+    if (key !== COMPLETE_CENSUS) throw new CensusContinuationError('Only a census is complete');
+    this.#state = state;
+  }
+  /** Decisions verified: a continuation's first row is the next ordinal. */
+  get count() {
+    return this.#state.count;
+  }
+  /** The state a continuation of `s` under `auth` starts from, if this is that ledger's census. */
+  static start(from: unknown, s: Snapshot, auth: Authority): CensusState {
+    if (typeof from !== 'object' || from === null || !(#state in from))
+      throw new CensusContinuationError('A census continues only a complete census');
+    const state = from.#state;
+    if (state.account !== s.account.id || state.stream !== (s.publisher ?? null))
+      throw new CensusContinuationError('A census continues only the same ledger');
+    if (state.authority !== auth)
+      throw new CensusContinuationError('A census continues only under the same authority');
+    return state;
+  }
+}
+export type { CompleteLedgerCensus };
+export function census(
+  s: Snapshot,
+  auth: Authority,
+  reuse: DeliveryVerification | undefined,
+  from: CompleteLedgerCensus,
+): Promise<LedgerCensus & { complete: CompleteLedgerCensus }>;
+export function census(
+  s: Snapshot,
+  auth: Authority,
+  reuse?: DeliveryVerification,
+): Promise<LedgerCensus>;
 export async function census(
   s: Snapshot,
   auth: Authority,
   reuse?: DeliveryVerification,
-  from?: LedgerCensus,
-) {
-  // `from` (phase 570): a complete census of the rows before `s.rows`, which then holds only the
-  // rows after them. Its maps are copied, so each later row is checked exactly as one census of the
-  // whole ledger would check it, and the witness `s` carries must match the end. The quarantine
-  // check in `prefix` still applies; a verified-tip prefix is never combined with it.
-  const prefix = reuse?.tips?.prefix(s),
-    start = from ?? prefix;
+  from?: CompleteLedgerCensus,
+): Promise<LedgerCensus> {
+  // `from` (phase 570; bound to its ledger in phase 572): a complete census of the rows before
+  // `s.rows`, which then holds only the rows after them. Its maps are copied, so each later row is
+  // checked exactly as one census of the whole ledger would check it, and the witness `s` carries
+  // must match the end. The quarantine check in `prefix` still applies; a verified-tip prefix is
+  // never combined with it.
+  const begin = from === undefined ? undefined : CompleteLedgerCensus.start(from, s, auth);
+  const prefix = reuse?.tips?.prefix(s);
+  if (begin && prefix)
+    throw new CensusContinuationError('A continuation never starts from a verified tip');
+  const start = begin ?? prefix;
   let count = start?.count ?? 0,
     commitment = start?.commitment ?? ZERO_LEDGER,
     through = start?.through ?? 0,
     previous = start?.previous ?? ZERO_REFUSAL;
-  const accepted = new Map<number, Bytes>(from?.accepted),
-    refused = new Map<string, Bytes>(from?.refused),
-    issued = new Map<string, number>(from?.issued),
-    closedPositions = new Set<number>(from?.closedPositions);
+  const accepted = new Map<number, Bytes>(begin?.accepted),
+    refused = new Map<string, Bytes>(begin?.refused),
+    issued = new Map<string, number>(begin?.issued),
+    closedPositions = new Set<number>(begin?.closedPositions);
   const witness =
     (s.publisher ? s.publisherWitness : s.promotion.delivery_witness) == null
       ? null
@@ -963,7 +1023,7 @@ export async function census(
   }
   if (checkedBoundaries.size !== boundaries.length) throw Error('Missing successor boundary');
   await verifyLedgerWitness(witness, auth, count, commitment);
-  const result = {
+  const result: LedgerCensus = {
     count,
     commitment,
     through,
@@ -973,20 +1033,44 @@ export async function census(
     issued,
     closedPositions,
   };
+  // Phase 572: complete unless a verified tip stood in for the earlier rows.
+  if (!prefix)
+    result.complete = new CompleteLedgerCensus(COMPLETE_CENSUS, {
+      ...result,
+      account: s.account.id,
+      stream: s.publisher ?? null,
+      authority: auth,
+    });
   // A continued census's rows are not the whole ledger, so it never becomes a verified tip.
   if (!from) reuse?.tips?.remember(s, auth, result);
   return result;
 }
+export function verifiedCensus(
+  s: Snapshot,
+  auth: Authority,
+  reuse: DeliveryVerification | undefined,
+  from: CompleteLedgerCensus,
+): Promise<LedgerCensus & { complete: CompleteLedgerCensus }>;
+export function verifiedCensus(
+  s: Snapshot,
+  auth: Authority,
+  reuse?: DeliveryVerification,
+): Promise<LedgerCensus>;
 export async function verifiedCensus(
   s: Snapshot,
   auth: Authority,
   reuse?: DeliveryVerification,
-  from?: LedgerCensus,
-) {
+  from?: CompleteLedgerCensus,
+): Promise<LedgerCensus> {
   try {
-    return await census(s, auth, reuse, from);
+    return await (from === undefined ? census(s, auth, reuse) : census(s, auth, reuse, from));
   } catch (cause) {
-    if (reuse?.tips && !(cause instanceof LedgerIntegrityError)) reuse.tips.failure(s);
+    if (
+      reuse?.tips &&
+      !(cause instanceof LedgerIntegrityError) &&
+      !(cause instanceof CensusContinuationError)
+    )
+      reuse.tips.failure(s);
     throw cause;
   }
 }

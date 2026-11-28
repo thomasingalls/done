@@ -1,0 +1,434 @@
+{
+ "BASE": {
+  "what": "the three service files as at 8e17c2dbe (phase 571, the code before this phase)",
+  "file": "base",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 44,
+    "failed": [
+     "the last proof is compared: uploads landing during each of the first seven proofs, then none, commit in the first attempt (phase 572)",
+     "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs"
+    ],
+    "exit": 1
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 4,
+    "failed": [
+     "publish verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and a joined device that never published; that device is quarantined and its stray witness removed, then O uploads: refused ledger-integrity, nothing stored",
+     "a census that started from a verified tip is not complete and cannot be continued; the refusal quarantines nothing",
+     "a complete census of another publisher cannot be continued, under either publisher\u2019s authority; the refusal quarantines nothing",
+     "a complete census cannot be continued under another authority: after a membership change, or a second verification of the same one",
+     "nothing but a complete census continues: not the census result, a copy, an object with its prototype, or one built with its constructor"
+    ],
+    "exit": 1
+   }
+  },
+  "seconds": 20.0,
+  "restored": "sha256 of the three service files checked"
+ },
+ "Q-NONE": {
+  "what": "no quarantine re-check at commit (the rest of phase 572 kept)",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 46,
+    "failed": [],
+    "exit": 0
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 8,
+    "failed": [
+     "publish verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and a joined device that never published; that device is quarantined and its stray witness removed, then O uploads: refused ledger-integrity, nothing stored"
+    ],
+    "exit": 1
+   }
+  },
+  "seconds": 20.1,
+  "restored": "sha256 of the three service files checked"
+ },
+ "Q-GROWN": {
+  "what": "the re-check only for ledgers that grew since the capture",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 46,
+    "failed": [],
+    "exit": 0
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 12,
+    "failed": [
+     "publish verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and a joined device that never published; that device is quarantined and its stray witness removed, then O uploads: refused ledger-integrity, nothing stored"
+    ],
+    "exit": 1
+   }
+  },
+  "seconds": 19.7,
+  "restored": "sha256 of the three service files checked"
+ },
+ "Q-ORIGINAL": {
+  "what": "the re-check skips the original device's ledger",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 46,
+    "failed": [],
+    "exit": 0
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 15,
+    "failed": [
+     "publish verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted"
+    ],
+    "exit": 1
+   }
+  },
+  "seconds": 19.2,
+  "restored": "sha256 of the three service files checked"
+ },
+ "Q-CAPTURED": {
+  "what": "the re-check covers only captured streams, not publishers that never published",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 46,
+    "failed": [],
+    "exit": 0
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 20,
+    "failed": [
+     "publish verified O and a joined device that never published; that device is quarantined and its stray witness removed, then O uploads: refused ledger-integrity, nothing stored"
+    ],
+    "exit": 1
+   }
+  },
+  "seconds": 19.1,
+  "restored": "sha256 of the three service files checked"
+ },
+ "Q-OUTSIDE": {
+  "what": "the re-check made outside the final transaction: once, after the reply is signed, before the rounds open it",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 46,
+    "failed": [],
+    "exit": 0
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 17,
+    "failed": [
+     "publish verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+     "publish verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted"
+    ],
+    "exit": 1
+   }
+  },
+  "seconds": 19.0,
+  "restored": "sha256 of the three service files checked"
+ },
+ "LAST": {
+  "what": "the last comparison removed again: after the eighth proof the attempt starts over (8e17c2dbe's loop)",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 44,
+    "failed": [
+     "the last proof is compared: uploads landing during each of the first seven proofs, then none, commit in the first attempt (phase 572)",
+     "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs"
+    ],
+    "exit": 1
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 21,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 19.3,
+  "restored": "sha256 of the three service files checked"
+ },
+ "UNBOUNDED": {
+  "what": "no bound on proofs",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 45,
+    "failed": [
+     "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs"
+    ],
+    "exit": 1
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 21,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 19.1,
+  "restored": "sha256 of the three service files checked"
+ },
+ "WARM-COMPLETE": {
+  "what": "a census that started from a verified tip is marked complete too, so it can be continued",
+  "file": "account-service/delivery.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 46,
+    "failed": [],
+    "exit": 0
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 20,
+    "failed": [
+     "a census that started from a verified tip is not complete and cannot be continued; the refusal quarantines nothing"
+    ],
+    "exit": 1
+   }
+  },
+  "seconds": 19.0,
+  "restored": "sha256 of the three service files checked"
+ },
+ "WARM-ACCEPTED": {
+  "what": "the continuation accepts any census-shaped object, as 8e17c2dbe did (no brand check, so a warm result continues)",
+  "file": "account-service/delivery.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 46,
+    "failed": [],
+    "exit": 0
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 19,
+    "failed": [
+     "a census that started from a verified tip is not complete and cannot be continued; the refusal quarantines nothing",
+     "nothing but a complete census continues: not the census result, a copy, an object with its prototype, or one built with its constructor"
+    ],
+    "exit": 1
+   }
+  },
+  "seconds": 19.0,
+  "restored": "sha256 of the three service files checked"
+ },
+ "BIND-STREAM": {
+  "what": "the continuation is not bound to its account and stream",
+  "file": "account-service/delivery.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 46,
+    "failed": [],
+    "exit": 0
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 20,
+    "failed": [
+     "a complete census of another publisher cannot be continued, under either publisher\u2019s authority; the refusal quarantines nothing"
+    ],
+    "exit": 1
+   }
+  },
+  "seconds": 19.1,
+  "restored": "sha256 of the three service files checked"
+ },
+ "BIND-AUTHORITY": {
+  "what": "the continuation is not bound to its authority",
+  "file": "account-service/delivery.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 46,
+    "failed": [],
+    "exit": 0
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 20,
+    "failed": [
+     "a complete census cannot be continued under another authority: after a membership change, or a second verification of the same one"
+    ],
+    "exit": 1
+   }
+  },
+  "seconds": 18.9,
+  "restored": "sha256 of the three service files checked"
+ },
+ "NO-FALLBACK": {
+  "what": "no fallback: with no append view the attempt starts over (8e17c2dbe)",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 46,
+    "failed": [],
+    "exit": 0
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 21,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 19.1,
+  "restored": "sha256 of the three service files checked"
+ },
+ "DRILL-NULL": {
+  "what": "drill: the append view is never built, fallback as built (every mutation takes the exact comparison)",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 27,
+    "failed": [
+     "an ordinary upload landing during publish is proved, and publish commits on its first attempt",
+     "an ordinary upload landing during admit is proved, and admit commits on its first attempt",
+     "an ordinary upload landing during discard is proved, and discard commits on its first attempt",
+     "an ordinary upload landing during prune is proved, and prune commits on its first attempt",
+     "uploads landing during every attempt of publish: it commits on its first (before phase 570, state-changed after four)",
+     "uploads landing during every attempt of admit: it commits on its first (before phase 570, state-changed after four)",
+     "uploads landing during every attempt of discard: it commits on its first (before phase 570, state-changed after four)",
+     "uploads landing during every attempt of prune: it commits on its first (before phase 570, state-changed after four)",
+     "a refusal decision appended during publish is proved with the ledger: the ordinal advances, the accepted position does not, and publish commits on its first attempt",
+     "an upload during publish that answers a refusal from before the capture is proved with that refusal\u2019s issue: publish commits on its first attempt",
+     "uploads by both devices during publish, on the original stream and a joined one, are proved together: publish commits on its first attempt",
+     "nothing else runs while the write transaction is held: a microtask queued as it opens finds it closed",
+     "an upload landing while the first append is proved is proved in a second round of the same attempt",
+     "a refusal proved in one round is the parent of a retry proved in the next",
+     "a witness that disappears once its append is proved, before the commit, is refused: the endpoint proved is the one compared",
+     "the last proof is compared: uploads landing during each of the first seven proofs, then none, commit in the first attempt (phase 572)",
+     "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs",
+     "a grant lost while an append is being proved refuses at commit: the grant is checked in the final transaction",
+     "through the real client and HTTP route: while B uploads steadily, A creates, B verifies and A resumes, twice, then A prunes; nothing is refused"
+    ],
+    "exit": 1
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 19,
+    "failed": [
+     "publish with every ledger healthy commits on its first attempt across uploads by both devices",
+     "prune with every ledger healthy commits on its first attempt across uploads by both devices"
+    ],
+    "exit": 1
+   }
+  },
+  "seconds": 18.6,
+  "restored": "sha256 of the three service files checked"
+ },
+ "DRILL-NULL-NO-FALLBACK": {
+  "what": "drill: the append view is never built and there is no fallback (8e17c2dbe's handling of that case)",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 9,
+    "failed": [
+     "an ordinary upload landing during publish is proved, and publish commits on its first attempt",
+     "an ordinary upload landing during admit is proved, and admit commits on its first attempt",
+     "an ordinary upload landing during discard is proved, and discard commits on its first attempt",
+     "an ordinary upload landing during prune is proved, and prune commits on its first attempt",
+     "uploads landing during every attempt of publish: it commits on its first (before phase 570, state-changed after four)",
+     "uploads landing during every attempt of admit: it commits on its first (before phase 570, state-changed after four)",
+     "uploads landing during every attempt of discard: it commits on its first (before phase 570, state-changed after four)",
+     "uploads landing during every attempt of prune: it commits on its first (before phase 570, state-changed after four)",
+     "a ledger witness that disappears during admit, with no upload, is refused: nothing is stored or converted",
+     "a ledger witness that disappears during discard, with no upload, is refused: nothing is stored or converted",
+     "a ledger witness that disappears during prune, with no upload, is refused: nothing is stored or converted",
+     "a valid upload during admit whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during discard whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during prune whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during prune under a stale witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a foreign witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a wrong count witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a wrong commitment witness is refused: nothing is stored or converted",
+     "a refusal decision appended during publish is proved with the ledger: the ordinal advances, the accepted position does not, and publish commits on its first attempt",
+     "an upload during publish that answers a refusal from before the capture is proved with that refusal\u2019s issue: publish commits on its first attempt",
+     "a competing prune that rewrites an earlier row in place during prune, beside a valid upload: this prune starts over and converts nothing more",
+     "another publish landing during publish, beside a valid upload, is not overwritten: this publish starts over and is refused as busy (phase 570, at review)",
+     "a discard of the pending snapshot landing during its admit, beside a valid upload: the admit starts over and admits nothing (phase 570, at review)",
+     "a joined publisher\u2019s first upload during publish is a new stream, not an append: publish starts over once, then commits",
+     "uploads by both devices during publish, on the original stream and a joined one, are proved together: publish commits on its first attempt",
+     "a grant lost at commit, beside a valid upload, refuses publish as before: nothing is stored",
+     "reads are unchanged: an upload landing during a read of the latest snapshot or the catalog starts the read over",
+     "reads are unchanged on a freshly started service too: an upload landing during a read of the latest snapshot starts it over",
+     "nothing else runs while the write transaction is held: a microtask queued as it opens finds it closed",
+     "an upload landing while the first append is proved is proved in a second round of the same attempt",
+     "a refusal proved in one round is the parent of a retry proved in the next",
+     "a witness that disappears once its append is proved, before the commit, is refused: the endpoint proved is the one compared",
+     "the last proof is compared: uploads landing during each of the first seven proofs, then none, commit in the first attempt (phase 572)",
+     "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs",
+     "a grant lost while an append is being proved refuses at commit: the grant is checked in the final transaction",
+     "a request that expires while an append is being proved is refused at commit: its lifetime is checked in the final transaction",
+     "through the real client and HTTP route: while B uploads steadily, A creates, B verifies and A resumes, twice, then A prunes; nothing is refused"
+    ],
+    "exit": 1
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 12,
+    "failed": [
+     "prune verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+     "prune verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+     "publish with every ledger healthy commits on its first attempt across uploads by both devices",
+     "prune with every ledger healthy commits on its first attempt across uploads by both devices",
+     "a joined-publisher row under the original device\u2019s own credential is refused before any comparison: publish and prune answer unavailable and write nothing"
+    ],
+    "exit": 1
+   }
+  },
+  "seconds": 13.3,
+  "restored": "sha256 of the three service files checked"
+ },
+ "NONE": {
+  "what": "as built, no variant",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 46,
+    "failed": [],
+    "exit": 0
+   },
+   "proved-append-review.test.mjs": {
+    "passed": 21,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 19.0,
+  "restored": "sha256 of the three service files checked"
+ }
+}

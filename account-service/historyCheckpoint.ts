@@ -57,6 +57,7 @@ import {
   type DeliveryAuthority,
   type DecisionRow,
   type LedgerCensus,
+  type CompleteLedgerCensus,
 } from './delivery.ts';
 import { membershipEnabled } from './membershipStore.ts';
 import { rethrowAuthorization } from './authorization.ts';
@@ -93,9 +94,10 @@ const zero = EMPTY_HISTORY_CHECKPOINT;
 // Discard that attempt and reverify a fresh snapshot within the existing bounded retry loop.
 class HistorySnapshotChanged extends Error {}
 // Publish, admit, discard and prune commit across uploads that landed after their capture only by
-// proving them (phase 570, `appendView` below). One attempt looks at most this many times before
-// it starts over; each look past the first proves only what landed while the last was proved.
-const APPEND_ROUNDS = 8;
+// proving them (phase 570, `appendView` below). One attempt proves at most this many times, and
+// after its last proof it compares once more, so it opens its write transaction at most one time
+// more than this (phase 572). Each proof covers only what landed while the last one ran.
+const APPEND_PROOFS = 8;
 const witnessOf = (s: Snapshot) =>
   (s.publisher ? s.publisherWitness : s.promotion.delivery_witness) ?? null;
 /** Everything a stream's capture holds except its rows and the two live ledger witnesses. */
@@ -251,17 +253,23 @@ export async function exchangeHistoryCheckpoint(
    * attempt may commit across such an append, but only a proved one (the loop that uses this view
    * is in the attempt, after `after-verify`):
    *
-   * - Each ledger it verified to its end (`ledgers`) may have grown. The rows past that end are
-   *   checked by continuing that census (`verifiedCensus(..., from)`) under the same publisher
-   *   authority, through their last row, against the witness read with them. This runs outside the
+   * - Each ledger it verified completely, from its first row to its end (`ledgers`), may have grown.
+   *   The rows past that end are checked by continuing that complete census
+   *   (`verifiedCensus(..., from)`, which accepts nothing else) under the same publisher authority
+   *   object, through their last row, against the witness read with them. This runs outside the
    *   write transaction. A failure is thrown, as the next attempt's full census would throw it.
    * - Inside the write transaction, the complete capture must then be exactly `before` plus the
    *   proved rows and their witnesses: the authority header, the publishers by identity, every
    *   earlier row in order, every unchanged witness, the catalog, retained records, the discard row
    *   and the source inventory. Streams are compared by publisher, never by query position.
    * - Rows that land while a suffix is being proved are proved in a further round, at most
-   *   APPEND_ROUNDS in all. Anything else (a new publisher stream, a changed header, earlier row or
-   *   witness, growth of a ledger it did not verify, the last round) rolls back and starts over.
+   *   APPEND_PROOFS proofs in all, then compared once more. Anything else (a new publisher stream, a
+   *   changed header, earlier row or witness, growth of a ledger it did not verify, rows found after
+   *   the last proof) rolls back and starts over.
+   *
+   * It returns null if two captured streams would share a key. No capture can produce that (the
+   * publishers are distinct, and `snapshot` returns the original device's ledger, with no
+   * `publisher`, for its credential); the caller then uses the exact comparison (phase 572).
    */
   const appendView = (
     before: Capture,
@@ -279,13 +287,13 @@ export async function exchangeHistoryCheckpoint(
       string,
       {
         authority: DeliveryAuthority;
-        ledger: LedgerCensus;
+        ledger: CompleteLedgerCensus;
         rows: DecisionRow[];
         witness: string | null;
       }
     >();
     for (const [id, s] of streams) {
-      const ledger = ledgers.get(id),
+      const ledger = ledgers.get(id)?.complete,
         authority = authorities.get(id);
       if (ledger && authority && ledger.count === s.rows.length)
         proved.set(id, { authority, ledger, rows: [], witness: witnessOf(s) });
@@ -347,7 +355,7 @@ export async function exchangeHistoryCheckpoint(
         for (const [id, s] of seen) {
           if (!s.rows.length) continue;
           const p = proved.get(id)!;
-          const ledger = await verifiedCensus(s, p.authority, reuse, p.ledger);
+          const ledger = (await verifiedCensus(s, p.authority, reuse, p.ledger)).complete;
           proved.set(id, { ...p, ledger, rows: [...p.rows, ...s.rows], witness: witnessOf(s) });
         }
       },
@@ -754,21 +762,35 @@ export async function exchangeHistoryCheckpoint(
       if (mutation) {
         // Phase 570. Each round opens the write transaction, looks past what is proved, and either
         // compares the complete capture there (nothing new) or rolls back and proves what landed.
-        // A round that holds the transaction goes on to commit with no await in between.
+        // A round that holds the transaction goes on to commit with no await in between. After the
+        // last allowed proof one more round compares, and can commit (phase 572).
         const view = appendView(before, ledgers, ledgerAuthorities, auth.request.candidate.signer);
         let held = false;
-        for (let round = 0; view && round < APPEND_ROUNDS; round++) {
-          const want = view.expected();
+        if (!view) {
+          // Phase 572: no append view, so the exact comparison, as before phase 570.
           db.exec('BEGIN IMMEDIATE');
-          const seen = view.look();
-          const added = !!seen && [...seen.values()].some((s) => s.rows.length > 0);
-          held = !!seen && !added && view.current() === want;
-          if (held) break;
-          db.exec('ROLLBACK');
-          if (!seen || !added) break;
-          await view.prove(seen);
-        }
+          held = captureBytes(capture()) === captureBytes(before);
+          if (!held) db.exec('ROLLBACK');
+        } else
+          for (let proofs = 0; ; proofs++) {
+            const want = view.expected();
+            db.exec('BEGIN IMMEDIATE');
+            const seen = view.look();
+            const added = !!seen && [...seen.values()].some((s) => s.rows.length > 0);
+            held = !!seen && !added && view.current() === want;
+            if (held) break;
+            db.exec('ROLLBACK');
+            if (!seen || !added || proofs === APPEND_PROOFS) break;
+            await view.prove(seen);
+          }
         if (!held) continue;
+        // Phase 572. Quarantine lives in the verification owner's memory, not in what the comparison
+        // read, and survives restored bytes until the owner restarts. Since phase 570 an attempt can
+        // outlive another device's upload, so check again here, synchronously, in the transaction
+        // and before any write: the original device's ledger and every publisher this attempt
+        // verified, including those that never published. A quarantined one refuses.
+        for (const s of [before.original, ...publisherSnapshots.values()])
+          reuse?.tips?.checkQuarantine(s);
       } else {
         db.exec('BEGIN IMMEDIATE');
         if (

@@ -758,7 +758,84 @@ test('a witness that disappears once its append is proved, before the commit, is
   assert.equal(x.attempts(), 1);
 });
 
-test('the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight rounds', async (t) => {
+test('the last proof is compared: uploads landing during each of the first seven proofs, then none, commit in the first attempt (phase 572)', async (t) => {
+  const f = await setup(t);
+  const { r } = await prepare.publish(f);
+  const schedule = nextVerify(t);
+  let position = 3,
+    rounds = 0;
+  const x = direct(t, f, {
+    onExec: (sql, log) => {
+      // Each round that found rows rolled back and proves them next. An upload lands inside each
+      // of the first seven proofs, so rounds two to eight find rows too; none lands in the eighth.
+      if (roundEnded(sql, log) && ++rounds < 8)
+        schedule(() => f.upload(position++, 'while proving'));
+    },
+  });
+  const result = await x.run(r, async (attempt) => {
+    if (attempt === 1) await f.upload(2, 'during');
+  });
+  await f.check(r, result);
+  assert.equal(decisions(f).length, 9);
+  // Eight rounds found rows and were proved; the ninth compared and committed. Before phase 572 the
+  // eighth proof was discarded and the attempt started over: two attempts.
+  assert.equal(x.attempts(), 1);
+  assert.deepEqual(
+    x.writes().map((w) => w.end),
+    [...Array(8).fill('ROLLBACK'), 'COMMIT'],
+  );
+});
+
+test('the comparison after the last proof is the complete one: another publish landing inside the eighth proof is not overwritten (phase 572, at review)', async (t) => {
+  const f = await setup(t);
+  const head = await f.upload(1, 'first');
+  const mine = await f.create(null, [head]),
+    other = await f.create(null, [head]);
+  const otherHash = await c.historyCheckpointHash(other);
+  assert.notEqual(await c.historyCheckpointHash(mine), otherHash);
+  const r = await f.makeRequest('publish', mine);
+  const competing = await f.makeRequest('publish', other);
+  const schedule = nextVerify(t);
+  let position = 3,
+    rounds = 0,
+    afterCompeting = null;
+  const x = direct(t, f, {
+    onExec: (sql, log) => {
+      if (!roundEnded(sql, log) || afterCompeting) return;
+      // An upload lands inside each of the first seven proofs. Inside the eighth no upload lands:
+      // another publish does, of a different snapshot for the same cut, so the round after the last
+      // proof finds no new rows and only its complete comparison can tell.
+      if (++rounds < 8) schedule(() => f.upload(position++, 'while proving'));
+      else
+        schedule(async () => {
+          await f.check(competing, await f.exchange(competing));
+          afterCompeting = stored(f);
+        });
+    },
+  });
+  const result = await x.run(r, async (attempt) => {
+    if (attempt === 1) await f.upload(2, 'during');
+  });
+  // The ninth round rolled back and the attempt started over; the next one found the other
+  // snapshot pending. Committing in the ninth round would have put this one over it.
+  assert.deepEqual(result, { ok: false, refusal: 'checkpoint-busy' });
+  assert(afterCompeting, 'the other publish landed inside the eighth proof');
+  assert.equal(stored(f), afterCompeting);
+  assert.deepEqual(
+    records(f).map((v) => [v.hash, v.admission]),
+    [[otherHash, null]],
+  );
+  assert.equal(JSON.parse(catalogRows(f)[0].value).pending, otherHash);
+  // Upload 1, the one during the attempt, and one inside each of the first seven proofs.
+  assert.equal(decisions(f).length, 9);
+  assert.equal(x.attempts(), 1);
+  assert.deepEqual(
+    x.writes().map((w) => w.end),
+    Array(9).fill('ROLLBACK'),
+  );
+});
+
+test('the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs', async (t) => {
   const f = await setup(t);
   const { r } = await prepare.publish(f);
   const schedule = nextVerify(t);
@@ -779,9 +856,10 @@ test('the backstop: uploads landing while every round is proved end in state-cha
   });
   assert.deepEqual(result, { ok: false, refusal: 'state-changed' });
   assert.equal(signed, 4);
+  // Each attempt: eight rounds that found rows and were proved, and a ninth that found rows again.
   assert.deepEqual(
     x.writes().map((w) => w.end),
-    Array(32).fill('ROLLBACK'),
+    Array(36).fill('ROLLBACK'),
   );
   assert.equal(records(f).length, 0);
 });
