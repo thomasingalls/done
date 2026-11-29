@@ -1,0 +1,35 @@
+
+ RUN  v4.1.10 /Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+
+ ❯ test/automaticServiceHistory.test.ts (66 tests | 1 failed | 61 skipped) 12ms
+   × phase 592, at review: a hint during a recheck is still waiting for its look when the action after that recheck fails, so the failure does not wait for another event: the retry comes after the backoff 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/automaticServiceHistory.test.ts > phase 592, at review: a hint during a recheck is still waiting for its look when the action after that recheck fails, so the failure does not wait for another event: the retry comes after the backoff
+AssertionError: expected [] to deeply equal [ 'inspect' ]
+
+- Expected
++ Received
+
+- [
+-   "inspect",
+- ]
++ []
+
+ ❯ test/automaticServiceHistory.test.ts:1716:31
+    1714|   // No further event. Under busy sync the retry's inspection waits th…
+    1715|   await f.tick(RETRY + B);
+    1716|   expect(f.commands.slice(3)).toEqual(['inspect']);
+       |                               ^
+    1717|   expect(f.runs[3]!.at).toBe(2 * B + RETRY + B);
+    1718|   await f.tick(B);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed | 61 skipped (66)
+   Start at  15:26:30
+   Duration  250ms (transform 75ms, setup 43ms, import 65ms, tests 12ms, environment 0ms)
+

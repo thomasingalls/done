@@ -39,15 +39,17 @@ function clock(t) {
 }
 
 /** The scheduler for one device, as accountReceive wires it, with the test's own command log.
- * Phase 590: `after` runs once each command has its answer, before the scheduler sees it. */
-function automate(t, device, records = MIN, { after } = {}) {
+ * Phase 590: `after` runs once each command has its answer, before the scheduler sees it.
+ * Phase 592: `unmet` names the owner's conditions that do not hold (`['sync']`: busy sync, so
+ * every command waits the whole bound, phase 580). */
+function automate(t, device, records = MIN, { after, unmet = [] } = {}) {
   const commands = [],
     controller = new AbortController();
   let growth = records;
   t.after(() => controller.abort());
   const auto = c.createAutomaticServiceHistory({
     signal: controller.signal,
-    observe: () => ({ unmet: [], hint: { revision: 0, records: growth } }),
+    observe: () => ({ unmet, hint: { revision: 0, records: growth } }),
     run: async (command) => {
       commands.push(command);
       const answer = await device.run(command);
@@ -83,8 +85,9 @@ function automate(t, device, records = MIN, { after } = {}) {
       });
       start();
     });
-  /** Phase 590: wait until `n` commands have run and none is running, at most 20 s. */
-  const ran = (n) =>
+  /** Phase 590: wait until `n` commands have run and none is running, at most 20 s (phase 592:
+   * or `ms`). */
+  const ran = (n, ms = 20000) =>
     new Promise((resolve, reject) => {
       const check = () => {
         if (commands.length < n || auto.status.phase === 'running') return;
@@ -95,7 +98,7 @@ function automate(t, device, records = MIN, { after } = {}) {
       const timer = setTimeout(() => {
         stop();
         reject(Error(`Not ${n} commands: ${JSON.stringify(commands)}`));
-      }, 20000);
+      }, ms);
       const stop = auto.onStatus(check);
       check();
     });
@@ -639,4 +642,94 @@ test('phase 590, race state 6: another device’s waiting snapshot is verified, 
     [[1, true]],
   );
   await settledAll(f, A);
+});
+
+// Phase 592: a hint asks for a recheck before a paused sequence's next command, and ends the
+// sequence only when the recheck (the real owner's inspection) shows a different catalog. Busy
+// sync, so every command waits the whole bound; the clock is moved past each bound by hand. Before
+// this phase every hint ended the sequence: a fresh inspection, then a whole bound more.
+const BUSY = c.SERVICE_HISTORY_BUSY_WAIT_MS;
+/** One bound later, the scheduler looks at its clock again; `n` commands must have run by 10 s. */
+async function bound(advance, d, n) {
+  advance(BUSY);
+  d.auto.refresh();
+  return d.ran(n, 10000);
+}
+
+test('phase 592: B’s own admission, notified while its Verify runs, does not restart its sequence: the Prune follows the recheck at once (control: a fresh inspection, then a whole bound more)', async (t) => {
+  const f = await devices(t, 2);
+  const [A, B] = f.devices;
+  await f.upload(2);
+  assert.equal((await A.run('create')).pending, 'waiting');
+  assert.equal((await B.run('verify')).sequence, 1);
+  assert.equal((await A.run('resume')).pending, 'none');
+  await f.upload(1);
+  assert.equal((await A.run('create')).pending, 'waiting');
+  const advance = clock(t);
+  const b = automate(t, B, 0, {
+    unmet: ['sync'],
+    // The service notifies every device of an admission, this one included.
+    after: (command) => (command === 'verify' ? b.auto.hint() : undefined),
+  });
+  b.auto.refresh();
+  await bound(advance, b, 1);
+  await bound(advance, b, 2);
+  assert.deepEqual(b.commands, ['inspect', 'verify']);
+  assert.equal(B.stats().admits, 2, 'the Verify by hand and this one');
+  await bound(advance, b, 4);
+  assert.deepEqual(b.commands, ['inspect', 'verify', 'inspect', 'prune']);
+  assert.deepEqual([b.auto.status.history.sequence, b.auto.status.history.pruned], [2, true]);
+});
+
+test('phase 592: a hint that changes nothing (a session renewal, a re-subscription) while B’s Verify waits: the Verify follows the recheck at once (control: a whole bound later)', async (t) => {
+  const f = await devices(t, 2);
+  const [A, B] = f.devices;
+  await f.upload(2);
+  assert.equal((await A.run('create')).pending, 'waiting');
+  const advance = clock(t);
+  const b = automate(t, B, 0, { unmet: ['sync'] });
+  b.auto.refresh();
+  await bound(advance, b, 1);
+  advance(10000);
+  b.auto.hint();
+  advance(10000);
+  b.auto.hint();
+  await bound(advance, b, 3);
+  assert.deepEqual(b.commands, ['inspect', 'inspect', 'verify']);
+  assert.equal(b.auto.status.history.sequence, 1);
+});
+
+test('phase 592: A discards its snapshot while B’s Verify waits: the recheck ends B’s sequence and nothing is verified; discarded and made again, the two cannot be told apart and B verifies the new one (as a fresh inspection would)', async (t) => {
+  for (const again of [false, true]) {
+    await t.test(again ? 'discarded and made again' : 'discarded', async (t) => {
+      const f = await devices(t, 2);
+      const [A, B] = f.devices;
+      await f.upload(2);
+      assert.equal((await A.run('create')).pending, 'waiting');
+      const advance = clock(t);
+      const b = automate(t, B, 0, { unmet: ['sync'] });
+      b.auto.refresh();
+      await bound(advance, b, 1);
+      assert.equal((await A.run('discard')).pending, 'none');
+      if (again) {
+        await f.upload(1);
+        assert.equal((await A.run('create')).pending, 'waiting');
+      }
+      b.auto.hint();
+      await bound(advance, b, again ? 3 : 2);
+      if (again) {
+        assert.deepEqual(b.commands, ['inspect', 'inspect', 'verify']);
+        const hash = await c.historyCheckpointHash(A.saved().attempt.checkpoint);
+        assert.deepEqual([f.catalog().sequence, f.catalog().latest], [1, hash]);
+      } else {
+        assert.deepEqual(b.commands, ['inspect', 'inspect']);
+        // Nothing is due any more, however long it waits.
+        advance(BUSY * 3);
+        b.auto.refresh();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        assert.deepEqual(b.commands, ['inspect', 'inspect']);
+        assert.equal(B.stats().admits, 0);
+      }
+    });
+  }
 });

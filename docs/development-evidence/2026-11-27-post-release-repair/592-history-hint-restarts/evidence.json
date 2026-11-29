@@ -1,0 +1,106 @@
+{
+  "phase": 592,
+  "step": "AUTO-HIST-HINT-RESTARTS: a hint asks for a recheck before a paused sequence's next command, which ends the sequence only when it shows a different catalog",
+  "base": "b67fa9565 plus patches 0001, 0002, 0003, phase 590's files, and main's test/historyCommandSteps.test.ts",
+  "flag": "VITE_ACCOUNT_HISTORY_AUTO off",
+  "productSentences": [],
+  "serviceChange": false,
+  "newRequests": false,
+  "storedOrWireFormatChange": false,
+  "accountReceiveTouched": false,
+  "basis": [
+    "sequence",
+    "pending",
+    "saved",
+    "tooLarge (pending or saved: role, needed, allowed)"
+  ],
+  "files": {
+    "src/account/automaticHistoryMaintenance.ts": "0e8fd9800068d7b1fba3c33fa1d16e71b6872ade7beece2969314517dea526d3",
+    "src/account/automaticHistoryMaintenance.ts as first handed back": "4b59d3445aee61a1a6bb318cd92a08c54c64a50de69f844cd8713ea6185b7f20"
+  },
+  "fixedAtReview": {
+    "foundBy": "the coordinating session",
+    "defect": "a hint during a recheck, still waiting for its look, did not re-arm a failure of the action after that recheck (waitForEvent = event === asked)",
+    "fix": "waitForEvent = !unanswered, unanswered being needsInspect read before the catch sets it (automaticHistoryMaintenance.ts:514-527); the unread event counter removed",
+    "unit": "test/automaticServiceHistory.test.ts (sha256 c5155454d319137a498e7e5d96af53417d86bbd1fe50885634ccf819761ab418, the coordinating session's five cases added): 66 passed",
+    "variants": "variants-review.log: control and 12 of 12 caught against that file",
+    "static": "oxfmt --check, oxlint, tsc -b --noEmit: clean",
+    "notRun": "node files, browser, lock (as the coordinating session asked)"
+  },
+  "runs": {
+    "unit": {
+      "test/automaticServiceHistory.test.ts": "61 passed (53 before, 8 new)",
+      "six files under the lock (automaticServiceHistory, accountSessionBridge, historyCommandSteps, reductionInputCut, sendPathWalks, seam)": "183 passed"
+    },
+    "node": {
+      "files": [
+        "test/account-history/automation.test.mjs",
+        "test/account-history/race.test.mjs"
+      ],
+      "first": "15:11:57 to 15:13:18, 27 passed, 1 failed (the test counted B's admissions wrong)",
+      "rerun": "that case alone, 15:15:16 to 15:15:18, passed",
+      "log": "runs.log.gz"
+    },
+    "control": {
+      "unit": "8 cases fail (6 new, 2 changed)",
+      "node": "3 of 4 new node cases fail; 'A discards while B waits' passes, as intended"
+    },
+    "variants": {
+      "file": "variants.log",
+      "script": "variants.mjs",
+      "caught": 12,
+      "total": 12
+    },
+    "browser": {
+      "lock": "15:15:48 to 15:18:52, with the variant pass, the pinned-source unit files and the build",
+      "build": "pnpm build passed",
+      "packaged": "test/packaged-account/automatic-history.spec.ts: 2 passed in 1.6 min (42.0 s, 47.5 s)"
+    },
+    "static": "tsc -b --noEmit, oxfmt --check, oxlint on the changed files: clean"
+  },
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-29",
+    "flag": "VITE_ACCOUNT_HISTORY_AUTO stays off",
+    "committedBy": "not the coordinating session; cut as a patch for the operator to sign, at their standing request of 2026-11-29",
+    "productCodeChangedAtReview": "by the builder, on a defect the coordinating session found: The fix: a failed command waits for an event only when no hint is still waiting for its look (`waitForEvent = !unanswered`, where `unanswered` is `needsInspect` read before the failure sets it; `src/account/automaticHistoryMaintenance.ts:516-527`). The builder checked it against every earlier case, agreed, and removed the event counter, which nothing read any more.",
+    "testFilesChangedAtReview": [
+      "test/automaticServiceHistory.test.ts: five cases added, titled \"phase 592, at review\""
+    ],
+    "defectFoundAtReview": "a hint during a recheck left the action after it, if it failed, waiting for another event",
+    "ownVariants": {
+      "count": 7,
+      "what": {
+        "R1": "a command that fails always waits for a new event, also when a hint came while it ran",
+        "R2": "a hint during a recheck whose action then has to wait is not looked at before that action",
+        "R3": "the comparison leaves out a pending or saved snapshot that became too large to install",
+        "R4": "a recheck that shows a changed catalog keeps the old sequence's count of actions",
+        "R6": "every command, not only an inspection, clears the hints waiting for a look, so a hint during a recheck is forgotten",
+        "R7": "a recheck is compared with the catalog as the sequence's first answer showed it, not the last",
+        "R8": "a hint while a command runs also puts a recheck on the running sequence"
+      },
+      "notCaughtByDeliveredTests": [
+        "R1",
+        "R2",
+        "R3",
+        "R8"
+      ],
+      "notCaughtOnFinalCode": []
+    },
+    "runAgain": {
+      "unit": "The scheduler's unit file, 66 passed; with the session bridge's file, the history command's and the three other files that read product source text, 188 passed.",
+      "nodeFiles": "The two node files that drive the scheduler against the real service (`test/account-history/automation.test.mjs`, `race.test.mjs`): 28 passed, none failed, the three phase 592 cases among them.",
+      "browser": "After a fresh build, the packaged automatic-history file: 2 passed (1.5 minutes).",
+      "notRunAgain": [
+        "the builder's twelve variants",
+        "any lab run"
+      ]
+    },
+    "forTheOperator": [
+      "amends phase 126 and phase 580: a hint alone no longer ends a sequence",
+      "a hint during a recheck gets its look before the next action or after a failure, not before an action that can start at once",
+      "each recheck is a full inspection",
+      "not re-measured in the lab"
+    ]
+  }
+}

@@ -173,6 +173,8 @@ production. Pruning the log does not shrink the document; see compaction below.
   (phase 547). Never one that waits or can be resumed, never another device's. With the scheduler
   driving, the six states of `race.test.mjs` each end with nothing saved and a Create possible;
   the two-device deadlock ends with no one pressing anything.
+  The lab gate's third finding is built (phase 592, flag off): hints that change no catalog no
+  longer end a paused sequence. Not re-measured in the lab.
 - **AUTO-HIST-H1 — the device side is done (phase 568), the service side is not.** Done, flag still
   off: an ordinary race between devices (another device admitted a snapshot, or the carried sources
   changed, between two of this device's reads) no longer halts the scheduler for the session; it
@@ -431,6 +433,18 @@ production. Pruning the log does not shrink the document; see compaction below.
   the next command waits for a fresh inspection and another minute. In the lab that happened twice
   per run, besides the own-change restarts. A hint should end a sequence only when the catalog
   changed.
+  *Built in phase 592 (flag off).* A hint still asks for an inspection, but before a paused or
+  continuing sequence's next command that inspection (a recheck) is compared with the answer the
+  command was chosen from (sequence, pending state, this device's own saved snapshot, a pending
+  or saved snapshot too large to install). The same, the command follows at once, in its place
+  and after the wait it had done; different, a new sequence starts from the recheck, as before.
+  A renewal, a re-subscription and this device's own change (which the command's own answer
+  already shows) no longer cost a minute. Left: one pending snapshot still cannot be told from
+  the next at the same sequence (phase 571's limit), so a snapshot discarded and made again
+  between two looks continues a paused Verify, which verifies the new one, as a fresh inspection
+  would; a prune by another device changes nothing the inspection shows. Each recheck is still
+  one inspection (two signed reads); a catalog-only read would make it cheaper (AUTO-HIST-H1's
+  open item). Not re-measured in the lab.
 - **LOCAL-REDUCTION-NO-BOUNDED-START — local reduction never runs under steady typing** (phase
   583, measured). It needs ten quiet seconds. A device whose person never pauses that long never
   reduces: 18 minutes, no attempt. Phase 580 gave history a bounded start for the same reason.

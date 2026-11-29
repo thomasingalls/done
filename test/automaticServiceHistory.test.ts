@@ -824,10 +824,14 @@ it('every other condition is kept past the bound, with no timer, and the event t
     f.run.dispose();
   }
 });
-it('a running command is never cancelled: input, a hint and the bound passing leave it running alone, its answer is used, and the hint still asks for a fresh inspection (phase 580)', async () => {
+it('a running command is never cancelled: input, a hint and the bound passing leave it running alone, its answer is used, and the hint still asks for a fresh inspection (phase 580; phase 592: the recheck shows the same catalog, so the next command follows it at once)', async () => {
   const f = fixture();
   f.hint({ revision: 0, records: 0 });
-  f.answer(() => (f.commands.length === 1 ? after(180000, none(7)) : Promise.resolve(none(7))));
+  f.answer((c) =>
+    f.commands.length === 1
+      ? after(180000, none(7))
+      : Promise.resolve(c === 'prune' ? { ...none(7), pruned: true as const } : none(7)),
+  );
   f.run.refresh();
   await typing(f, BUSY + 60000);
   expect(f.run.status.phase).toBe('running');
@@ -837,13 +841,14 @@ it('a running command is never cancelled: input, a hint and the bound passing le
   expect(f.run.status.history?.sequence).toBe(7);
   expect(f.commands).toEqual(['inspect']);
   await typing(f, BUSY);
-  expect(f.commands).toEqual(['inspect', 'inspect']);
+  expect(f.commands).toEqual(['inspect', 'inspect', 'prune']);
   expect(f.runs[1]!.at - f.runs[0]!.end!).toBeGreaterThanOrEqual(BUSY);
   expect(f.runs[1]!.at - f.runs[0]!.end!).toBeLessThanOrEqual(BUSY + 400);
+  expect(f.runs[2]!.at).toBe(f.runs[1]!.end);
   expect(f.most()).toBe(1);
   f.run.dispose();
 });
-it('a hint during a paused sequence ends it as before: a fresh inspection follows within the same bound (phase 580)', async () => {
+it('a hint during a paused sequence asks for a fresh inspection within the same bound (phase 580); phase 592: it shows the same catalog, so the paused Create follows it at once', async () => {
   const f = fixture();
   f.answer(async (c) => (c === 'inspect' ? none(1) : { ...none(1), pending: 'waiting' }));
   f.run.refresh();
@@ -854,7 +859,7 @@ it('a hint during a paused sequence ends it as before: a fresh inspection follow
   expect(f.commands).toEqual(['inspect', 'inspect', 'create']);
   // The bound still counts from the first inspection's end: the hint does not push it out.
   expect(f.runs[1]!.at).toBeLessThanOrEqual(2 * BUSY + 400);
-  expect(f.runs[2]!.at - f.runs[1]!.end!).toBeGreaterThanOrEqual(BUSY);
+  expect(f.runs[2]!.at).toBe(f.runs[1]!.end);
   f.run.dispose();
 });
 it('names each condition the owner composed before, and only that one (phase 580; moved from accountReceive.ts)', () => {
@@ -1450,5 +1455,353 @@ it('phase 590: a discard whose own answer still shows that snapshot halts, and i
   f.run.hint();
   await f.tick(INTERVAL);
   expect(f.commands).toEqual(['inspect', 'discard']);
+  f.run.dispose();
+});
+
+// Phase 592: a hint (a session renewal, a re-subscription, this device's own change, or another
+// device's) asks for a recheck before a paused sequence's next command, and ends the sequence only
+// when the recheck shows a different catalog. Before, every hint ended it, so the next command came
+// after a fresh inspection and a whole bound more. Busy sync throughout, so every command waits
+// exactly the bound (B) from when it became due: without hints the three actions run at 2B, 3B, 4B.
+const B = BUSY;
+/** This device's superseded snapshot is discarded, another device's pending snapshot verified,
+ * then the two verified snapshots pruned. `state` is what an inspection shows; `during` runs as
+ * each command starts, so a hint there arrives while it runs. */
+function chain(f: ReturnType<typeof fixture>) {
+  const o = {
+    state: mine('superseded', 'resume', 1),
+    during: (_command: HistoryMaintenanceCommand, _index: number) => {},
+  };
+  f.unmet(['sync']);
+  f.uploads(0);
+  f.answer(async (c) => {
+    o.during(c, f.commands.length - 1);
+    if (c === 'discard') o.state = { ...none(1), pending: 'verify' };
+    else if (c === 'verify') o.state = none(2);
+    else if (c === 'prune') return { ...o.state, pruned: true as const };
+    return o.state;
+  });
+  return o;
+}
+const ats = (f: ReturnType<typeof fixture>) => f.runs.map((r) => r.at);
+it('phase 592: a session renewal and a re-subscription while a sequence waits do not move its next command: it follows a recheck at the moment it was due (control: a fresh inspection then, and the command a whole bound later)', async () => {
+  for (const hinted of [false, true]) {
+    const f = fixture();
+    chain(f);
+    f.run.refresh();
+    await f.tick(B + 10000);
+    if (hinted) f.run.hint(); // the session renewal
+    await f.tick(10000);
+    if (hinted) f.run.hint(); // the notification re-subscription, ten seconds later
+    await f.tick(5 * B);
+    expect(f.commands, String(hinted)).toEqual(
+      hinted
+        ? ['inspect', 'inspect', 'discard', 'verify', 'prune']
+        : ['inspect', 'discard', 'verify', 'prune'],
+    );
+    expect(ats(f), String(hinted)).toEqual(
+      hinted ? [B, 2 * B, 2 * B, 3 * B, 4 * B] : [B, 2 * B, 3 * B, 4 * B],
+    );
+    f.run.dispose();
+  }
+});
+it('phase 592: at each of the three actions, a recheck that shows the same catalog lets the paused action follow at once; one that shows another device’s or the account’s change ends the sequence, and what follows waits the bound', async () => {
+  const basis = [
+    mine('superseded', 'resume', 1),
+    { ...none(1), pending: 'verify' },
+    none(2),
+  ] as const;
+  const action = ['discard', 'verify', 'prune'] as const;
+  const changes: [number, string, HistoryMaintenanceStatus | undefined][] = [
+    [0, 'nothing', undefined],
+    [0, 'another device verified a snapshot', mine('superseded', 'resume', 2)],
+    [0, 'membership changed', mine('stale', 'resume', 1)],
+    [1, 'nothing', undefined],
+    [1, 'another device discarded its snapshot', none(1)],
+    [1, 'another device’s snapshot verified elsewhere', none(2)],
+    [1, 'membership changed', { ...none(1), pending: 'stale', canDiscard: true }],
+    [2, 'nothing', undefined],
+    [2, 'another device created a snapshot', { ...none(2), pending: 'verify' }],
+    [2, 'another device created and a third verified it', none(3)],
+  ];
+  for (const [k, name, changed] of changes) {
+    const f = fixture();
+    const o = chain(f);
+    f.run.refresh();
+    // Paused before action k + 1, which is due at (k + 2) B.
+    await f.tick((k + 1) * B + B / 2);
+    expect(f.commands.at(-1), name).toBe(['inspect', ...action][k]);
+    expect(o.state, name).toEqual(basis[k]);
+    if (changed) o.state = changed;
+    f.run.hint();
+    await f.tick(6 * B);
+    const at = (k + 2) * B;
+    expect([f.commands[k + 1], f.runs[k + 1]!.at], name).toEqual(['inspect', at]);
+    if (!changed) expect([f.commands[k + 2], f.runs[k + 2]!.at], name).toEqual([action[k], at]);
+    else expect(f.runs[k + 2]?.at ?? Infinity, name).toBeGreaterThanOrEqual(at + B);
+    f.run.dispose();
+  }
+});
+it('phase 592: this device’s own change does not restart its own sequence: the notification it causes arrives while the command runs, the recheck shows the catalog that command answered with, and the next one follows the recheck at once (control: a fresh inspection, then a whole bound more)', async () => {
+  // Its own admission (Verify), then the Prune.
+  const f = fixture();
+  const o = chain(f);
+  o.during = (c) => {
+    if (c === 'verify') f.run.hint();
+  };
+  f.run.refresh();
+  await f.tick(6 * B);
+  expect(f.commands).toEqual(['inspect', 'discard', 'verify', 'inspect', 'prune']);
+  expect(ats(f)).toEqual([B, 2 * B, 3 * B, 4 * B, 4 * B]);
+  f.run.dispose();
+  // A sole device's own pending snapshot admitted by Resume, then the Prune. (A Create after an
+  // action always waits for phase 584's look, so it cannot show this.)
+  const g = fixture();
+  g.unmet(['sync']);
+  g.uploads(0);
+  let state = mine('waiting', 'resume', 1);
+  g.answer(async (c) => {
+    if (c === 'resume') {
+      g.run.hint();
+      state = none(2);
+    }
+    return c === 'prune' ? { ...state, pruned: true as const } : state;
+  });
+  g.run.refresh();
+  await g.tick(5 * B);
+  expect(g.commands).toEqual(['inspect', 'resume', 'inspect', 'prune']);
+  expect(ats(g)).toEqual([B, 2 * B, 3 * B, 3 * B]);
+  g.run.dispose();
+});
+it('phase 592: hints every five seconds while each command waits, and one during every recheck, neither hold an action off nor let it run early: one recheck before each action, each action at the moment it was due (control: the actions drift a bound later at each)', async () => {
+  const f = fixture();
+  const o = chain(f);
+  o.during = (c, index) => {
+    if (c === 'inspect' && index > 0 && index < 7) f.run.hint();
+  };
+  f.run.refresh();
+  await f.tick(B);
+  for (let t = B; t < 4 * B; t += 5000) {
+    f.run.hint();
+    await f.tick(5000);
+  }
+  expect(f.commands).toEqual([
+    'inspect',
+    'inspect',
+    'discard',
+    'inspect',
+    'verify',
+    'inspect',
+    'prune',
+  ]);
+  expect(ats(f)).toEqual([B, 2 * B, 2 * B, 3 * B, 3 * B, 4 * B, 4 * B]);
+  // The hint during the last recheck is not lost: once the sequence has ended, it looks again.
+  expect(f.commands).toHaveLength(7);
+  await f.tick(2 * B);
+  expect(f.commands.slice(7)).toEqual(['inspect']);
+  expect(f.most()).toBe(1);
+  f.run.dispose();
+});
+it('phase 592: a hint while a command runs leaves it running and uses its answer; when another device changed the catalog meanwhile, the recheck ends the sequence', async () => {
+  const f = fixture();
+  const o = chain(f);
+  o.during = (c) => {
+    if (c !== 'verify') return;
+    f.run.hint();
+    // Another device publishes a snapshot just after this device's Verify was admitted.
+    queueMicrotask(() => {
+      o.state = { ...none(2), pending: 'verify' };
+    });
+  };
+  f.run.refresh();
+  await f.tick(5 * B);
+  expect(f.commands).toEqual(['inspect', 'discard', 'verify', 'inspect', 'verify']);
+  expect(ats(f)).toEqual([B, 2 * B, 3 * B, 4 * B, 5 * B]);
+  f.run.dispose();
+});
+it('phase 592 with phase 590: a paused discard still ends when the other device changes the catalog; its snapshot discarded makes this one sendable (Resume), verified makes it superseded (Discard, after the bound)', async () => {
+  for (const [changed, next] of [
+    [mine('sendable'), 'resume'],
+    [mine('superseded', 'resume', 1), 'discard'],
+  ] as const) {
+    const f = fixture();
+    f.unmet(['sync']);
+    f.uploads(0);
+    let state: HistoryMaintenanceStatus = mine('blocked');
+    f.answer(async (c) =>
+      c === 'discard'
+        ? (state = none(1))
+        : c === 'resume'
+          ? (state = own(0, 'waiting', 'waiting'))
+          : state,
+    );
+    f.run.refresh();
+    await f.tick(B + B / 2);
+    expect(f.commands).toEqual(['inspect']);
+    state = changed;
+    f.run.hint();
+    await f.tick(4 * B);
+    expect(f.commands, next).toEqual(['inspect', 'inspect', next]);
+    expect(ats(f), next).toEqual([B, 2 * B, 3 * B]);
+    f.run.dispose();
+  }
+});
+it('phase 592: a kept condition that fails just after a recheck holds the paused action, and once it holds again the action starts at once: the wait it had done still counts', async () => {
+  const f = fixture();
+  const o = chain(f);
+  o.during = (c, index) => {
+    // The page is hidden while the recheck runs.
+    if (c === 'inspect' && index === 1) f.unmet(['sync', 'visible']);
+  };
+  f.run.refresh();
+  await f.tick(B + 10000);
+  f.run.hint();
+  await f.tick(B);
+  expect(f.commands).toEqual(['inspect', 'inspect']);
+  expect(vi.getTimerCount()).toBe(0);
+  // Visible again 30 s after the recheck, well before another whole bound.
+  await f.tick(20000);
+  f.unmet(['sync']);
+  f.run.activity();
+  await f.tick(0);
+  expect(f.commands).toEqual(['inspect', 'inspect', 'discard']);
+  expect(f.runs[2]!.at).toBe(2 * B + 30000);
+  f.run.dispose();
+});
+it('phase 592: an action that fails after a recheck let its sequence go on waits for a new event, as before; the hint the recheck answered does not re-arm it', async () => {
+  const f = fixture();
+  const o = chain(f);
+  let failures = 1;
+  o.during = (c) => {
+    if (c === 'discard' && failures-- > 0) throw 'network';
+  };
+  f.run.refresh();
+  await f.tick(B + 10000);
+  f.run.hint();
+  await f.tick(B);
+  expect(f.commands).toEqual(['inspect', 'inspect', 'discard']);
+  expect(f.run.status.reason).toBe('connection');
+  await f.tick(RETRY * 10);
+  expect(f.commands).toHaveLength(3);
+  // A new event: under busy sync the retry's inspection waits the bound from it (phase 580).
+  f.run.hint();
+  await f.tick(2 * B);
+  expect(f.commands.slice(3)).toEqual(['inspect', 'discard']);
+  f.run.dispose();
+});
+
+// Phase 592, at review (the coordinating session). Five cases the delivered ones did not have. The
+// first failed on the code as handed back: a hint that came while a recheck ran was still waiting
+// for its look when the action after that recheck failed, and the scheduler then waited for another
+// event instead of retrying after the backoff.
+it('phase 592, at review: a hint during a recheck is still waiting for its look when the action after that recheck fails, so the failure does not wait for another event: the retry comes after the backoff', async () => {
+  const f = fixture();
+  const o = chain(f);
+  let failures = 1;
+  o.during = (c, index) => {
+    // Another device changes the catalog as the recheck reads it: the recheck's answer is the old
+    // catalog, the notification arrives while it runs, and the discard then meets the change.
+    if (c === 'inspect' && index === 1) f.run.hint();
+    if (c === 'discard' && failures-- > 0) throw 'network';
+  };
+  f.run.refresh();
+  await f.tick(B + 10000);
+  f.run.hint(); // the session renewal, which the recheck answers
+  await f.tick(B);
+  expect(f.commands).toEqual(['inspect', 'inspect', 'discard']);
+  expect(ats(f)).toEqual([B, 2 * B, 2 * B]);
+  expect(f.run.status.reason).toBe('connection');
+  // No further event. Under busy sync the retry's inspection waits the backoff and then the bound.
+  await f.tick(RETRY + B);
+  expect(f.commands.slice(3)).toEqual(['inspect']);
+  expect(f.runs[3]!.at).toBe(2 * B + RETRY + B);
+  await f.tick(B);
+  expect(f.commands.slice(4)).toEqual(['discard']);
+  f.run.dispose();
+});
+it('phase 592, at review: a hint while an action runs that then fails re-arms it, as before: the retry comes after the backoff with no further event', async () => {
+  const f = fixture();
+  const o = chain(f);
+  let failures = 1;
+  o.during = (c) => {
+    if (c !== 'discard' || failures-- <= 0) return;
+    f.run.hint();
+    throw 'network';
+  };
+  f.run.refresh();
+  await f.tick(2 * B);
+  expect(f.commands).toEqual(['inspect', 'discard']);
+  expect(f.run.status.reason).toBe('connection');
+  await f.tick(RETRY + B);
+  expect(f.commands.slice(2)).toEqual(['inspect']);
+  expect(f.runs[2]!.at).toBe(2 * B + RETRY + B);
+  f.run.dispose();
+});
+it('phase 592, at review: a hint during a recheck whose action then has to wait gets its own look before that action; one recheck, not one per hint', async () => {
+  const f = fixture();
+  const o = chain(f);
+  o.during = (c, index) => {
+    if (c !== 'inspect' || index !== 1) return;
+    // The page is hidden while the recheck runs, and two hints arrive during it.
+    f.unmet(['sync', 'visible']);
+    f.run.hint();
+    f.run.hint();
+  };
+  f.run.refresh();
+  await f.tick(B + 10000);
+  f.run.hint();
+  await f.tick(B);
+  expect(f.commands).toEqual(['inspect', 'inspect']);
+  await f.tick(20000);
+  f.unmet(['sync']);
+  f.run.activity();
+  await f.tick(0);
+  // The wait already done still counts, so the second recheck and the discard start at once.
+  expect(f.commands).toEqual(['inspect', 'inspect', 'inspect', 'discard']);
+  expect(ats(f).slice(2)).toEqual([2 * B + 30000, 2 * B + 30000]);
+  f.run.dispose();
+});
+it('phase 592, at review: a pending snapshot replaced by one too large to install, at the same sequence and pending state, is a changed catalog: the paused Verify does not follow the recheck at once', async () => {
+  const f = fixture();
+  f.unmet(['sync']);
+  f.uploads(0);
+  let state: HistoryMaintenanceStatus = { ...none(1), pending: 'verify' };
+  f.answer(async (c) => (c === 'verify' && !state.tooLarge ? (state = none(2)) : state));
+  f.run.refresh();
+  await f.tick(B + 10000);
+  expect(f.commands).toEqual(['inspect']);
+  // Another device discards its snapshot and publishes a larger one; one notification.
+  state = { ...state, tooLarge: { snapshot: 'pending', ...LARGE } };
+  f.run.hint();
+  await f.tick(3 * B);
+  expect(f.commands).toEqual(['inspect', 'inspect', 'verify']);
+  expect(ats(f)).toEqual([B, 2 * B, 3 * B]);
+  // Verify met the size, so it is parked there and not tried again.
+  await f.tick(3 * B);
+  expect(f.commands).toHaveLength(3);
+  f.run.dispose();
+});
+it('phase 592, at review: a hint while each action runs, the prune included, runs no action twice and leaves one sequence at three actions', async () => {
+  const f = fixture();
+  const o = chain(f);
+  o.during = (c) => {
+    // Not without end: a wrong variant that runs the prune again would otherwise never stop.
+    if (c !== 'inspect' && f.commands.length < 12) f.run.hint();
+  };
+  f.run.refresh();
+  await f.tick(6 * B);
+  // A prune's answer shows the catalog it was chosen from, so a recheck put on the running
+  // sequence would match and run it again.
+  expect(f.commands).toEqual([
+    'inspect',
+    'discard',
+    'inspect',
+    'verify',
+    'inspect',
+    'prune',
+    'inspect',
+  ]);
+  expect(ats(f)).toEqual([B, 2 * B, 3 * B, 3 * B, 4 * B, 4 * B, 5 * B]);
+  expect(f.most()).toBe(1);
   f.run.dispose();
 });

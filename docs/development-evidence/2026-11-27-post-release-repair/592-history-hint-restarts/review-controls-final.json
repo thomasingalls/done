@@ -1,0 +1,124 @@
+{
+ "before": {
+  "src/account/automaticHistoryMaintenance.ts": "0e8fd9800068d7b1fba3c33fa1d16e71b6872ade7beece2969314517dea526d3"
+ },
+ "results": {
+  "NONE": {
+   "unit": {
+    "passed": 66,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "R1": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "a command that fails always waits for a new event, also when a hint came while it ran",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "automaticServiceHistory.test.ts: phase 592, at review: a hint during a recheck is still waiting for its look when the action after that recheck fails, so the failure does not wait for another event: the retry comes after the backoff",
+     "automaticServiceHistory.test.ts: phase 592, at review: a hint while an action runs that then fails re-arms it, as before: the retry comes after the backoff with no further event"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.4
+  },
+  "R2": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "a hint during a recheck whose action then has to wait is not looked at before that action",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 65,
+    "failed": [
+     "automaticServiceHistory.test.ts: phase 592, at review: a hint during a recheck whose action then has to wait gets its own look before that action; one recheck, not one per hint"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.5
+  },
+  "R3": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "the comparison leaves out a pending or saved snapshot that became too large to install",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 65,
+    "failed": [
+     "automaticServiceHistory.test.ts: phase 592, at review: a pending snapshot replaced by one too large to install, at the same sequence and pending state, is a changed catalog: the paused Verify does not follow the recheck at once"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.5
+  },
+  "R4": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "a recheck that shows a changed catalog keeps the old sequence's count of actions",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 65,
+    "failed": [
+     "automaticServiceHistory.test.ts: phase 592: a hint while a command runs leaves it running and uses its answer; when another device changed the catalog meanwhile, the recheck ends the sequence"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.4
+  },
+  "R6": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "every command, not only an inspection, clears the hints waiting for a look, so a hint during a recheck is forgotten",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "automaticServiceHistory.test.ts: phase 592: hints every five seconds while each command waits, and one during every recheck, neither hold an action off nor let it run early: one recheck before each action, each action at the moment it was due (control: the actions drift a bound later at each)",
+     "automaticServiceHistory.test.ts: phase 592, at review: a hint during a recheck is still waiting for its look when the action after that recheck fails, so the failure does not wait for another event: the retry comes after the backoff"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.3
+  },
+  "R7": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "a recheck is compared with the catalog as the sequence's first answer showed it, not the last",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 62,
+    "failed": [
+     "automaticServiceHistory.test.ts: phase 592: at each of the three actions, a recheck that shows the same catalog lets the paused action follow at once; one that shows another device\u2019s or the account\u2019s change ends the sequence, and what follows waits the bound",
+     "automaticServiceHistory.test.ts: phase 592: this device\u2019s own change does not restart its own sequence: the notification it causes arrives while the command runs, the recheck shows the catalog that command answered with, and the next one follows the recheck at once (control: a fresh inspection, then a whole bound more)",
+     "automaticServiceHistory.test.ts: phase 592: hints every five seconds while each command waits, and one during every recheck, neither hold an action off nor let it run early: one recheck before each action, each action at the moment it was due (control: the actions drift a bound later at each)",
+     "automaticServiceHistory.test.ts: phase 592, at review: a hint while each action runs, the prune included, runs no action twice and leaves one sequence at three actions"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.3
+  },
+  "R8": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "a hint while a command runs also puts a recheck on the running sequence",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 65,
+    "failed": [
+     "automaticServiceHistory.test.ts: phase 592, at review: a hint while each action runs, the prune included, runs no action twice and leaves one sequence at three actions"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.3
+  }
+ }
+}

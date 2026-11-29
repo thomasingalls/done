@@ -31,6 +31,18 @@ the scheduler. Input between two commands pauses a turn instead of ending it; ne
 evidence still ends it. Nothing starts in an owner's first ten seconds. Nothing cancels a running
 command ([evidence](development-evidence/2026-11-27-post-release-repair/580-scheduler-bounded-wait/README.md)).
 
+*Amended by phase 592 (2026-11-29).* The assumption that a control hint is newer control evidence
+expired: a hint says nothing about what changed, and the session renewal, the notification
+re-subscription and a device's own publish, admit, discard or prune hint as another device's
+change does (phase 583 measured each ending a paused turn, at the cost of an inspection and a
+minute). A hint still asks for an inspection and is never lost. Before a paused or continuing turn's
+next command, that inspection (a recheck) is compared with the answer the command was chosen from:
+the sequence, the pending state, how this device's own saved snapshot stands, and a pending or
+saved snapshot too large to install. The same, the command follows at once, in its place among the
+three actions and after the wait it had done; different, the recheck is the first inspection of a
+new turn, as before. One recheck before each command, however many hints
+([evidence](development-evidence/2026-11-27-post-release-repair/592-history-hint-restarts/README.md)).
+
 Inspect once after opening even with no new local growth, so a peer proposal can be discovered.
 Resume saved publication/admission/discard intent through the existing owner. Independently verify
 peer proposals. Keep a producer waiting for another device parked, and leave stale work for explicit

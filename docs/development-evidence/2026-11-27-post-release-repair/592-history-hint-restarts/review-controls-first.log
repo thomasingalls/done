@@ -1,0 +1,9 @@
+NONE 61 []
+R1 NOT CAUGHT | [] 1.4 s
+R2 NOT CAUGHT | [] 1.3 s
+R3 NOT CAUGHT | [] 1.3 s
+R4 CAUGHT | ['automaticServiceHistory.test.ts: phase 592: a hint while a command runs leaves it running and uses its answer; when another device changed the catalog meanwhile, the recheck ends the sequence'] 1.3 s
+R6 CAUGHT | ['automaticServiceHistory.test.ts: phase 592: hints every five seconds while each command waits, and one during every recheck, neither hold an action off nor let it run early: one recheck before each action, each action at the moment it was due (control: the actions drift a bound later at each)'] 1.3 s
+R7 CAUGHT | ['automaticServiceHistory.test.ts: phase 592: at each of the three actions, a recheck that shows the same catalog lets the paused action follow at once; one that shows another device’s or the account’s change ends the sequence, and what follows waits the bound', 'automaticServiceHistory.test.ts: phase 592: this device’s own change does not restart its own sequence: the notification it causes arrives while the command runs, the recheck shows the catalog that command answered with, and the next one follows the recheck at once (control: a fresh inspection, then a whole bound more)', 'automaticServiceHistory.test.ts: phase 592: hints every five seconds while each command waits, and one during every recheck, neither hold an action off nor let it run early: one recheck before each action, each action at the moment it was due (control: the actions drift a bound later at each)'] 1.3 s
+R8 NOT CAUGHT | [] 1.3 s
+wrote /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/592r/out/controls.json

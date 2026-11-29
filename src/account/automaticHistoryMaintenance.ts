@@ -148,8 +148,23 @@ export function createAutomaticServiceHistory(options: {
    * moves it; it is cleared while nothing is due. */
   let dueSince: number | undefined;
   /** Phase 580: a sequence paused between two of its commands, by input or busy sync: its next
-   * command, how many have run, and the event it began at. Newer control evidence ends it. */
-  let turn: { command: AutomaticCommand; steps: number; readonly began: number } | undefined;
+   * command and how many have run. Phase 592: also the catalog as the answer that chose that
+   * command showed it (`basis`), and, once a hint has come since, the recheck that must come
+   * first: an inspection, then that command if it shows the same catalog. */
+  let turn:
+    | {
+        command: AutomaticCommand;
+        steps: number;
+        basis?: string;
+        recheck?: { command: AutomaticCommand; basis: string };
+      }
+    | undefined;
+  /** Phase 592: put a recheck before a paused sequence's next command, once. */
+  const recheckFirst = (t: NonNullable<typeof turn>) => {
+    if (t.recheck || t.basis === undefined) return;
+    t.recheck = { command: t.command, basis: t.basis };
+    t.command = 'inspect';
+  };
   /** Phase 584: the uploads since the latest verified snapshot from the last inspection's answer,
    * the catalog sequence it was read at, and when it arrived. Used only while answers show that
    * sequence, and for one Create at most. */
@@ -163,8 +178,9 @@ export function createAutomaticServiceHistory(options: {
       most = SERVICE_HISTORY_CREATE_DELAY_MS;
     return Number.isFinite(r) && r > 0 ? Math.min(most, Math.floor(r * (most + 1))) : 0;
   };
+  /** A hint (or a failure) asks for an inspection; an inspection clears it as it starts. Phase 592:
+   * so it also says whether a hint is still waiting for its look (the event count it replaced). */
   let needsInspect = true,
-    event = 0,
     prunedSequence = 0;
   let failures = 0,
     waitForEvent = false;
@@ -328,6 +344,22 @@ export function createAutomaticServiceHistory(options: {
       /** Phase 584: uploads since the latest verified snapshot, kept as a number only, outside the
        * published status. */
       since: positions?.since,
+      /** Phase 592: the catalog as this answer shows it, which a recheck is compared with: the
+       * latest verified snapshot's sequence (the catalog's latest and previous follow from it, as
+       * the owner refuses a catalog that forks), the pending state, how this device's own saved
+       * snapshot stands, and a pending or saved snapshot too large to install, with its size. Left
+       * out: uploads since (at one sequence they only grow, and a Create due at a count stays due
+       * at a larger one), the latest snapshot's size (fixed by its sequence), `canDiscard` (never
+       * read), and outcomes of a command itself (`new` too large, replay bound, raced, pruned).
+       * Every other field the next command is chosen from is in it. */
+      basis: JSON.stringify([
+        sequence,
+        pending,
+        saved ?? null,
+        tooLarge && (tooLarge.snapshot === 'pending' || tooLarge.snapshot === 'saved')
+          ? [tooLarge.snapshot, tooLarge.needed, tooLarge.allowed]
+          : null,
+      ]),
     };
   };
   /** Keeps a parked command's outcome until the catalog changes, and what `waiting` meant. */
@@ -370,10 +402,9 @@ export function createAutomaticServiceHistory(options: {
       return;
     }
     running = true;
-    // A new sequence starts with an inspection; a paused one goes on with its next command.
-    const current = (turn ??= { command: 'inspect', steps: 0, began: event }),
-      began = current.began;
-    needsInspect = false;
+    // A new sequence starts with an inspection; a paused one goes on with its next command, or
+    // with the recheck a hint put before it (phase 592).
+    const current = (turn ??= { command: 'inspect', steps: 0 });
     reason = undefined;
     publish();
     let command = current.command;
@@ -387,7 +418,9 @@ export function createAutomaticServiceHistory(options: {
         // Phase 584: a Create uses the count it was decided on once, whatever its outcome; another
         // needs another inspection.
         if (command === 'create') uploads = decided = undefined;
-        const { answer, own, since, unsendable } = capture(await options.run(command));
+        // Phase 592: an inspection answers every hint that came before it; one during it does not.
+        if (command === 'inspect') needsInspect = false;
+        const { answer, own, since, unsendable, basis } = capture(await options.run(command));
         if (closed) return;
         if (command === 'prune' && (!answer.pruned || answer.pending !== 'none'))
           throw Error('History prune was not confirmed');
@@ -404,6 +437,20 @@ export function createAutomaticServiceHistory(options: {
         if (decided && (decided.sequence !== answer.sequence || !threshold())) decided = undefined;
         if (command === 'prune' && answer.pruned) prunedSequence = answer.sequence;
         publish();
+        // Phase 592: a recheck showing the catalog the paused command was chosen from lets that
+        // command follow at once, in its place among the three actions and after the wait it had
+        // already done; only the kept conditions are asked again. A recheck showing anything else
+        // is the first inspection of a new sequence, and the next command waits as after any.
+        const recheck = current.recheck;
+        delete current.recheck;
+        if (recheck && basis === recheck.basis) {
+          current.command = command = recheck.command;
+          const goesOn = startAt(observe());
+          if (goesOn !== undefined && goesOn <= Date.now()) continue;
+          if (needsInspect) recheckFirst(current);
+          break;
+        }
+        if (recheck) current.steps = 0;
         // The owner already said this device's own pending proposal waits for another device.
         // Resuming it would only send the whole snapshot again; a proposal the service does not
         // hold, or one another device has verified, is not `own` and is still resumed.
@@ -429,13 +476,14 @@ export function createAutomaticServiceHistory(options: {
           turn = undefined;
           break;
         }
-        // Newer control evidence ends the sequence: the next one starts with a fresh inspection.
-        if (event !== began) {
-          turn = undefined;
-          needsInspect = true;
-          break;
-        }
         current.command = command = next;
+        current.basis = basis;
+        // Phase 592: a hint since the last inspection began (newer control evidence, phases 126
+        // and 580) no longer ends the sequence by itself: a recheck comes before the next command.
+        if (needsInspect) {
+          recheckFirst(current);
+          command = current.command;
+        }
         // Phase 580: input, busy sync or a kept condition between two commands pauses the
         // sequence; it no longer ends it. The next command waits as the first did, from now.
         dueSince = Date.now();
@@ -463,6 +511,9 @@ export function createAutomaticServiceHistory(options: {
         reason = 'refused';
         failures = 0;
       } else if (!closed) {
+        // Phase 592, at review: whether a hint is still waiting for its look (one during this
+        // command, or during the recheck before it), read before it is set for the retry.
+        const unanswered = needsInspect;
         needsInspect = true;
         const retryable = options.retryable(cause);
         if (retryable || options.raced(cause)) {
@@ -471,7 +522,9 @@ export function createAutomaticServiceHistory(options: {
           failures = Math.min(failures + 1, 5);
           notBefore = Date.now() + SERVICE_HISTORY_RETRY_MS * 2 ** (failures - 1);
           // Events, not a periodic retry scan, re-arm failed work. Hints never reset this clock.
-          waitForEvent = event === began;
+          // Phase 592: a hint an inspection has answered does not re-arm it; one no inspection has
+          // answered yet does, wherever it arrived (fixed at review: a hint during a recheck).
+          waitForEvent = !unanswered;
         } else {
           halted = true;
           reason = 'owner-error';
@@ -479,8 +532,9 @@ export function createAutomaticServiceHistory(options: {
       }
     } finally {
       running = false;
-      // Whatever is due next became due as this command ended.
-      dueSince = Date.now();
+      // Whatever is due next became due as this command ended. Phase 592: a paused sequence keeps
+      // the moment its next command became due, set above (after a recheck, the earlier one).
+      if (!turn) dueSince = Date.now();
       if (!closed) schedule();
       publish();
     }
@@ -515,11 +569,14 @@ export function createAutomaticServiceHistory(options: {
     },
     hint() {
       if (closed || halted) return;
-      event++;
       needsInspect = true;
       waitForEvent = false;
-      // A paused sequence ends at newer control evidence, as a running one does once it settles.
-      if (!running) turn = undefined;
+      // Phase 592: a hint does not say what changed (a session renewal, a re-subscription and this
+      // device's own change hint as another device's does), so it asks for a look, never misses
+      // one, and decides nothing itself. A paused sequence keeps its place and the time it has
+      // waited; a recheck before its next command decides whether it goes on. A running one does
+      // the same once it settles.
+      if (!running && turn) recheckFirst(turn);
       schedule();
     },
     dispose,

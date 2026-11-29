@@ -9397,3 +9397,51 @@ list did not, and it is not built: on a single-device account a Resume refused b
 device's own snapshot holds writing the service did not accept (phase 571) stays parked as before.
 After an automatic discard nothing on screen says so until Check history.
 ([phase 590 record](development-evidence/2026-11-27-post-release-repair/590-automatic-discard/README.md))
+
+### 2026-11-29 — A hint asks automatic history for a recheck instead of ending its paused sequence (phase 592)
+
+**Who decided what.** The coordinating session chose this step from the findings of the lab gate
+(phase 583, AUTO-HIST-HINT-RESTARTS), on the operator's standing instruction of 2026-11-29 to
+"keep going with the patchfiles all the way through automatic history discovery work", which the
+coordinating session reads as the automatic service history work. On switching automation on, the
+operator's words stand: "i'd like to see it working after the whole set of planned work is done, but
+probably yes", so `VITE_ACCOUNT_HISTORY_AUTO` stays off. The coordinating session set the rule (a
+hint still makes the scheduler look; a paused sequence ends only when the look shows a different
+catalog; a device's own change does not restart its own sequence) and the limits. The builder chose
+what the recheck compares, that a hint during a running command is handled by the same recheck,
+and one recheck per command.
+
+**What is built.** A hint (a session renewal, a notification re-subscription, a page command's end,
+coming online, or any control notification, this device's own included) still asks for an
+inspection and is never lost. Before the next command of a paused or continuing sequence that
+inspection runs first, at the moment that command was due, and is compared with the answer the
+command was chosen from: the latest verified snapshot's sequence, the pending state, how this
+device's own saved snapshot stands, and a pending or saved snapshot too large to install with its
+size. The same: the command follows at once, keeping its place among the three actions and the wait
+it had done. Different: the recheck is the first inspection of a new sequence, whose next command
+waits as before. Every other field the next command is chosen from is compared or follows from
+those, so a change the scheduler would act on cannot be passed over. Changes the inspection cannot
+show (a prune by another device; a membership change while nothing is pending or saved) were never
+seen before either, and today's fresh inspection would choose the same command from the same
+answer.
+
+**Amends** phase 126's "rechecking readiness, activity and newer control evidence before each"
+command and phase 580's "newer control evidence still ends it and asks for a fresh inspection": a
+hint is no longer newer control evidence by itself; only a recheck that shows a different catalog is.
+
+**Not amended.** The one-minute bound, the opening floor, the kept conditions, one inspection and at
+most three actions a sequence, the backoff and its events, the halts, phase 584's count and delay,
+phase 590's discard rules, and nothing cancels a running command. No service change, no new request
+beyond the inspection a hint already caused, no stored or wire format change, no product sentence.
+`src/crdt/accountReceive.ts` is unchanged.
+
+**At review** the coordinating session found one defect, which the builder fixed in the same phase: a hint that came while a recheck ran left the action after it, if that action failed, waiting for another event. Four of the coordinating session's seven wrong variants passed the delivered tests; five cases were added.
+([phase 592 record](development-evidence/2026-11-27-post-release-repair/592-history-hint-restarts/README.md))
+
+### 2026-11-29 — The operator on the snapshot install: typing is not interrupted, and nothing is given up on security, integrity or correctness
+
+The coordinating session had started phase 591 (installing an admitted snapshot through the prepared handoff, phase 588's option P) without the operator's approval, and asked whether to keep building it. The operator first answered that the question could not be judged as put: "the decision is inscrutable, I need more context, a reminder of what previous decisions were and why if they even still matter, and a clear plain language statement of the implications of any choice I'm being asked to make". After the explanation, the operator: "I really don't want to interrupt typing *and* I don't want to give up security, integrity, correctness." On phase 591: "Let's let it finish." On making the re-check after an install cheaper (phase 588's option I): "This might be worth exploring."
+
+What this decides, and what it does not. Phase 591 is finished and reviewed; "let it finish" is leave to build it, not approval of the change. The approval is the operator committing its patch, or not. The requirement is both halves together, not a trade between them: a fix for the held typing that weakens what an install verifies is not acceptable, and neither is keeping the hold. The coordinating session reads that as the bar for phase 591 (every check the install makes today is kept; tests are written to break the new ordering; it joins the bulk Codex review) and for the exploration of a cheaper re-check, which the coordinating session started as phase 593, design and evidence only: a cheaper check counts only if it accepts and refuses exactly what the full check does.
+
+One misunderstanding the coordinating session caused and corrected the same day: "sign it" meant the operator committing a patch with their own git signing key, as for every commit on this branch. Nothing in the app asks a person to confirm an install, with a passkey or otherwise; installs run in the background with no prompt, before and after phase 591.
