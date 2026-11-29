@@ -525,7 +525,7 @@
     },
     {
       "path": "src/account/automaticHistoryMaintenance.ts",
-      "sha256": "4c7c917407c05f692e553f23b4533a7f4db1a675497b5ac8d9b8027282b38b3b"
+      "sha256": "0525f9f6ee5c4af0c8ef6f473f45333f5c7e789e3a9041464e866c73d3d94cb5"
     },
     {
       "path": "src/account/bootstrapHttp.ts",

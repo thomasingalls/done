@@ -21,12 +21,12 @@ const PROBES: [string, string][] = [
     'const value = (globalThis as any).__historyObservation = options.observe();',
   ],
   [
-    'const { answer, own, since } = capture(await options.run(command));',
-    '((globalThis as any).__historyCommands ??= []).push(command); const { answer, own, since } = capture(await options.run(command));',
+    'const { answer, own, since, unsendable } = capture(await options.run(command));',
+    '((globalThis as any).__historyCommands ??= []).push(command); const { answer, own, since, unsendable } = capture(await options.run(command));',
   ],
   [
-    'note(command, answer, own);',
-    'note(command, answer, own); (globalThis as any).__historyAnswer = answer;',
+    'note(command, answer, own, unsendable);',
+    'note(command, answer, own, unsendable); (globalThis as any).__historyAnswer = answer;',
   ],
   [
     '} catch (cause) {',

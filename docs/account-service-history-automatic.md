@@ -37,6 +37,19 @@ peer proposals. Keep a producer waiting for another device parked, and leave sta
 resolution. Never automatically discard a proposal or substitute the producer for an independent
 admitting device. The existing single-member self-admission rule remains separate.
 
+*Amended by phase 590 (2026-11-29), on the operator's ruling that day ("good default, go with
+that").* The assumption under "never automatically discard", that a person has to decide each
+discard, expired with phase 547: the owner now classifies this device's own saved snapshot against
+the authenticated catalog, and some classes can never be sent. Automation discards this device's
+own saved snapshot, through the existing Discard command, when the owner's answer says it is
+blocked, superseded or stale, it is the pending snapshot and the account changed or it is too large
+to install, or Resume says it is too large to send. A blocked one keeps its cancellation until the
+other snapshot is verified or discarded (phase 547). Never one that waits for another device or can
+still be resumed, never a cancellation already kept, never another device's proposal, including a
+stale one any device may discard by hand. This also narrows blocker 2's "auto-discard manual work"
+to snapshots that can still be sent
+([evidence](development-evidence/2026-11-27-post-release-repair/590-automatic-discard/README.md)).
+
 Create after **1,024 observed physical-record growth**, with at least **one hour between creations
 within this owner lifetime**. These are conservative starting choices, not measured optima or a
 durable cross-device quota. Growth is accumulated from already successful ledger-validation hints;

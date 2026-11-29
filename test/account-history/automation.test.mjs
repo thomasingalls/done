@@ -38,8 +38,9 @@ function clock(t) {
   };
 }
 
-/** The scheduler for one device, as accountReceive wires it, with the test's own command log. */
-function automate(t, device, records = MIN) {
+/** The scheduler for one device, as accountReceive wires it, with the test's own command log.
+ * Phase 590: `after` runs once each command has its answer, before the scheduler sees it. */
+function automate(t, device, records = MIN, { after } = {}) {
   const commands = [],
     controller = new AbortController();
   let growth = records;
@@ -47,9 +48,11 @@ function automate(t, device, records = MIN) {
   const auto = c.createAutomaticServiceHistory({
     signal: controller.signal,
     observe: () => ({ unmet: [], hint: { revision: 0, records: growth } }),
-    run: (command) => {
+    run: async (command) => {
       commands.push(command);
-      return device.run(command);
+      const answer = await device.run(command);
+      await after?.(command);
+      return answer;
     },
     // Phase 584: no delay before a Create, so a turn that decides one runs it, as before; the delay
     // is timed in test/automaticServiceHistory.test.ts.
@@ -80,6 +83,22 @@ function automate(t, device, records = MIN) {
       });
       start();
     });
+  /** Phase 590: wait until `n` commands have run and none is running, at most 20 s. */
+  const ran = (n) =>
+    new Promise((resolve, reject) => {
+      const check = () => {
+        if (commands.length < n || auto.status.phase === 'running') return;
+        clearTimeout(timer);
+        stop();
+        resolve(auto.status);
+      };
+      const timer = setTimeout(() => {
+        stop();
+        reject(Error(`Not ${n} commands: ${JSON.stringify(commands)}`));
+      }, 20000);
+      const stop = auto.onStatus(check);
+      check();
+    });
   return {
     auto,
     commands,
@@ -88,6 +107,7 @@ function automate(t, device, records = MIN) {
       growth += n;
     },
     turn,
+    ran,
     notified: () => turn(() => auto.hint()),
     dispose: () => controller.abort(),
   };
@@ -422,4 +442,201 @@ test('phase 584: a device with 2,000 local records but 10 uploads since the last
   assert.equal(publishes(A), 2, 'the manual snapshot and its resume only');
   assert.equal(A.stats().prepares, 1, 'the manual snapshot only');
   assert.equal(f.catalog().sequence, 1);
+});
+
+// Phase 590: the six states of race.test.mjs (phase 547), reached by hand as there, then with each
+// device's scheduler driving. Each ends with nothing saved on any device and a Create possible. At
+// phase 584 the scheduler never discarded: a device holding a snapshot it could not send resumed it
+// on every event under the backoff, and the account stayed stuck until a person pressed Discard.
+const discards = (d, from = 0) => d.sent.slice(from).filter((s) => s.startsWith('discard'));
+/** Nothing saved on any device, every check says so, and one of them can create again. */
+async function settledAll(f, creator) {
+  for (const d of f.devices) {
+    assert.deepEqual(
+      [d.saved()?.attempt ?? null, d.saved()?.discard ?? null],
+      [null, null],
+      d.name,
+    );
+    const seen = await d.run('inspect');
+    assert.deepEqual([seen.pending, seen.saved], ['none', undefined], d.name);
+  }
+  await f.upload(1);
+  assert.equal((await creator.run('create')).pending, 'waiting');
+}
+/** B saves its proposal; A publishes in the moment before B sends it (race.test.mjs). */
+async function blocked(f) {
+  const [A, B] = f.devices;
+  B.beforeSend(async (r) => {
+    if (r.action !== 'publish') return;
+    B.beforeSend(null);
+    assert.equal((await A.run('create')).pending, 'waiting');
+  });
+  await assert.rejects(B.run('create'), (e) => e?.refusal === 'checkpoint-busy');
+  return B.saved().attempt.checkpoint;
+}
+
+test('phase 590, race state 1: B’s Create lost the race and saved nothing; its scheduler verifies A’s snapshot and A’s finishes it (control: the same, no discard needed)', async (t) => {
+  const f = await devices(t, 2);
+  await f.upload(2);
+  const [A, B] = f.devices;
+  const held = B.hold();
+  const second = B.run('create');
+  await held.reached;
+  assert.equal((await A.run('create')).pending, 'waiting');
+  held.release();
+  assert.equal((await second).raced, true);
+  const advance = clock(t);
+  const a = automate(t, A, 0),
+    b = automate(t, B, 0);
+  advance(QUIET);
+  await b.turn(() => b.auto.refresh());
+  assert.deepEqual(b.commands, ['inspect', 'verify']);
+  await a.turn(() => a.auto.refresh());
+  assert.deepEqual(a.commands, ['inspect', 'resume']);
+  assert.deepEqual([...discards(A), ...discards(B)], []);
+  await settledAll(f, B);
+});
+
+test('phase 590, race state 2: the two-device deadlock ends with no one pressing anything: B discards its blocked snapshot keeping no cancellation it needs, verifies A’s, and later creates by the count (control: B resumes it, refused, on every event)', async (t) => {
+  const f = await devices(t, 2);
+  await f.upload(2);
+  const [A, B] = f.devices;
+  const stuck = await blocked(f);
+  const advance = clock(t);
+  const a = automate(t, A, 0),
+    b = automate(t, B, 0);
+  const n = B.sent.length;
+  advance(QUIET);
+  await b.turn(() => b.auto.refresh());
+  assert.deepEqual(b.commands, ['inspect', 'discard', 'verify']);
+  // The cancellation was kept while A's snapshot waited; once that is the latest, B's can never be
+  // published, so none is sent (phase 547).
+  assert.deepEqual(discards(B, n), []);
+  await a.turn(() => a.auto.refresh());
+  assert.deepEqual(a.commands, ['inspect', 'resume']);
+  assert.equal((await B.request('publish', stuck)).ok, false);
+  assert.deepEqual(
+    f.rows().map((r) => [r.sequence, r.admission !== null]),
+    [[1, true]],
+  );
+  // The service accepts 1,024 more uploads: B's scheduler creates by the ordinary rule (phase 584).
+  await f.upload(UPLOADS);
+  await b.notified();
+  assert.deepEqual(b.since(3), ['inspect', 'create']);
+  assert.equal(f.catalog().pending, await c.historyCheckpointHash(B.saved().attempt.checkpoint));
+  assert.deepEqual(discards(A), []);
+});
+
+test('phase 590, race state 3: A discards its snapshot by hand after B’s scheduler discarded its blocked one: the notification ends B’s turn, and B’s next Resume sends the kept cancellation, once', async (t) => {
+  const f = await devices(t, 2);
+  await f.upload(2);
+  const [A, B] = f.devices;
+  const stuck = await blocked(f);
+  const advance = clock(t);
+  const b = automate(t, B, 0, {
+    after: async (command) => {
+      if (command !== 'discard') return;
+      assert.equal((await A.run('discard')).pending, 'none');
+      b.auto.hint();
+    },
+  });
+  const n = B.sent.length;
+  advance(QUIET);
+  b.auto.refresh();
+  await b.ran(4);
+  assert.deepEqual(b.commands, ['inspect', 'discard', 'inspect', 'resume']);
+  assert.deepEqual(discards(B, n), ['discard:']);
+  assert.equal((await B.request('publish', stuck)).refusal, 'checkpoint-cancelled');
+  assert.equal(f.rows().length, 0);
+  await settledAll(f, B);
+});
+
+test('phase 590, race state 4: three devices; B’s snapshot was superseded by one C verified, and A’s next waits: B’s scheduler discards it, sends no cancellation, verifies A’s, and its third action prunes (control: B resumes it, refused, on every event)', async (t) => {
+  const f = await devices(t, 3);
+  await f.upload(2);
+  const [A, B, C] = f.devices;
+  B.beforeSend(async (r) => {
+    if (r.action !== 'publish') return;
+    B.beforeSend(null);
+    assert.equal((await A.run('create')).pending, 'waiting');
+    assert.equal((await C.run('verify')).sequence, 1);
+  });
+  await assert.rejects(B.run('create'), (e) => e?.refusal === 'unavailable');
+  const stuck = B.saved().attempt.checkpoint;
+  assert.equal((await A.run('resume')).pending, 'none');
+  await f.upload(1);
+  assert.equal((await A.run('create')).pending, 'waiting');
+  assert.equal((await B.run('inspect')).saved, 'superseded');
+  const advance = clock(t);
+  const b = automate(t, B, 0);
+  const n = B.sent.length;
+  advance(QUIET);
+  await b.turn(() => b.auto.refresh());
+  // Two verified snapshots now: the prune that was already due is the third action, and the last.
+  assert.deepEqual(b.commands, ['inspect', 'discard', 'verify', 'prune']);
+  assert.deepEqual([b.auto.status.history.sequence, b.auto.status.history.pruned], [2, true]);
+  assert.deepEqual(discards(B, n), []);
+  assert.equal((await B.request('publish', stuck)).ok, false);
+  assert.equal((await A.run('resume')).pending, 'none');
+  await settledAll(f, B);
+});
+
+test('phase 590, race state 5: A’s own snapshot that never reached the service is resumed, and once waiting is never discarded; B verifies it (control: the same)', async (t) => {
+  const f = await devices(t, 2);
+  await f.upload(2);
+  const [A, B] = f.devices;
+  A.beforeSend((r) => {
+    if (r.action !== 'publish') return;
+    A.beforeSend(null);
+    throw new c.HistoryTransportUnavailable('History service is unavailable');
+  });
+  await assert.rejects(A.run('create'));
+  assert.equal((await A.run('inspect')).saved, 'sendable');
+  const advance = clock(t);
+  const a = automate(t, A, 0),
+    b = automate(t, B, 0);
+  advance(QUIET);
+  await a.turn(() => a.auto.refresh());
+  assert.deepEqual(a.commands, ['inspect', 'resume']);
+  for (let i = 0; i < 3; i++) await a.notified();
+  assert.deepEqual(a.since(2), ['inspect', 'inspect', 'inspect']);
+  assert.deepEqual(settled(a.auto.status), { phase: 'idle', reason: 'peer' });
+  assert(A.saved().attempt, 'the waiting snapshot is kept');
+  await b.turn(() => b.auto.refresh());
+  assert.deepEqual(b.commands, ['inspect', 'verify']);
+  await a.notified();
+  assert.deepEqual(a.since(5), ['inspect', 'resume']);
+  assert.deepEqual([...discards(A), ...discards(B)], []);
+  await settledAll(f, A);
+});
+
+test('phase 590, race state 6: another device’s waiting snapshot is verified, not discarded, and admitted snapshots whose replies were lost reconcile (control: the same)', async (t) => {
+  const f = await devices(t, 2);
+  await f.upload(2);
+  const [A, B] = f.devices;
+  assert.equal((await A.run('create')).pending, 'waiting');
+  B.afterSend((r) => {
+    if (r.action !== 'admit') return;
+    B.afterSend(null);
+    throw new c.HistoryTransportUnavailable('History service is unavailable');
+  });
+  const advance = clock(t);
+  const a = automate(t, A, 0),
+    b = automate(t, B, 0);
+  advance(QUIET);
+  await b.turn(() => b.auto.refresh());
+  assert.deepEqual(b.commands, ['inspect', 'verify']);
+  assert.deepEqual(settled(b.auto.status), { phase: 'idle', reason: 'connection' });
+  assert(B.saved().attempt.admission, 'its admission is kept');
+  advance(RETRY);
+  await b.notified();
+  assert.deepEqual(b.since(2), ['inspect', 'resume']);
+  await a.turn(() => a.auto.refresh());
+  assert.deepEqual(a.commands, ['inspect', 'resume']);
+  assert.deepEqual([...discards(A), ...discards(B)], []);
+  assert.deepEqual(
+    f.rows().map((r) => [r.sequence, r.admission !== null]),
+    [[1, true]],
+  );
+  await settledAll(f, A);
 });

@@ -450,10 +450,12 @@ it('keeps a create refused past the replay bound or as too large, and does not r
   }
 });
 it('does not repeat a verify or resume refused for the same catalog, within a turn or on later events', async () => {
+  // Phase 590: a Resume refused because this device's saved snapshot is too large to install is no
+  // longer parked; that snapshot is discarded (the phase 590 cases below).
   for (const [command, outcome] of [
     ['verify', { tooLarge: { snapshot: 'pending', needed: 2_000_000, allowed: 1_400_000 } }],
     ['verify', { replay: { snapshot: 'pending', needed: 4097, allowed: 4096 } }],
-    ['resume', { tooLarge: { snapshot: 'saved', needed: 2_000_000, allowed: 1_400_000 } }],
+    ['resume', { replay: { snapshot: 'pending', needed: 4097, allowed: 4096 } }],
   ] as const) {
     const f = fixture();
     f.hint({ revision: 0, records: 0 });
@@ -1138,5 +1140,315 @@ it('phase 584, at review: a decided Create is dropped when the look finds anothe
   await f.tick(10 * 60000);
   expect(f.commands).toEqual(['inspect', 'inspect', 'verify']);
   expect(vi.getTimerCount()).toBe(0);
+  f.run.dispose();
+});
+
+// Phase 590: automation discards this device's own saved snapshot when it can never be sent or
+// verified as it stands (amends phase 126's "never cancel a saved proposal"). The answers below
+// are the owner's shapes (phase 547: `describe`, Resume's too-large refusal, Discard's answers).
+const LARGE = { needed: 2_000_000, allowed: 1_400_000 };
+const mine = (
+  saved: HistoryMaintenanceStatus['saved'],
+  value: HistoryMaintenanceStatus['pending'] = 'resume',
+  sequence = 0,
+  extra: Partial<HistoryMaintenanceStatus> = {},
+): HistoryMaintenanceStatus => ({ ...own(sequence, value, saved), ...extra });
+const TOO_LARGE_TO_SEND = {
+  ...own(0, 'resume'),
+  tooLarge: { snapshot: 'saved' as const, ...LARGE },
+};
+/** Before the discard, the owner's inspection answer; after it, Discard's answer and what the next
+ * inspections say. Verify admits; Resume of a saved snapshot too large to install refuses so; a
+ * Create leaves this device's new snapshot waiting. The first `failures` discards are lost. */
+function owner(
+  f: ReturnType<typeof fixture>,
+  before: HistoryMaintenanceStatus,
+  then: HistoryMaintenanceStatus,
+  failures = 0,
+) {
+  let state = before;
+  f.answer(async (c) => {
+    if (c === 'discard') {
+      if (failures-- > 0) throw 'network';
+      return (state = then);
+    }
+    if (c === 'verify') return (state = none(state.sequence + 1));
+    if (c === 'resume' && state.saved === 'sendable') return TOO_LARGE_TO_SEND;
+    if (c === 'create') return (state = own(state.sequence, 'waiting', 'waiting'));
+    return state;
+  });
+}
+/** Every state of requirement 1 that is discarded: name, inspection, Discard's answer, commands. */
+const UNSENDABLE_STATES: [string, HistoryMaintenanceStatus, HistoryMaintenanceStatus, string[]][] =
+  [
+    // Another device's snapshot waits; this one's cancellation is kept and that one is verified.
+    [
+      'blocked',
+      mine('blocked'),
+      mine('cancelling', 'verify', 0, { canDiscard: false }),
+      ['inspect', 'discard', 'verify'],
+    ],
+    ['superseded', mine('superseded', 'resume', 1), none(1), ['inspect', 'discard']],
+    ['stale', mine('stale'), none(), ['inspect', 'discard']],
+    ['own pending, account changed', mine('waiting', 'stale'), none(), ['inspect', 'discard']],
+    [
+      'own pending, too large to install',
+      mine('waiting', 'resume', 0, { tooLarge: { snapshot: 'pending', ...LARGE } }),
+      none(),
+      ['inspect', 'discard'],
+    ],
+    [
+      'saved, too large to send (Resume says so)',
+      mine('sendable'),
+      none(),
+      ['inspect', 'resume', 'discard'],
+    ],
+  ];
+it('phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, and nothing more follows on later events (control: before, Resume on every event, or nothing)', async () => {
+  for (const [name, before, then, commands] of UNSENDABLE_STATES) {
+    const f = fixture();
+    f.uploads(0);
+    owner(f, before, then);
+    f.run.refresh();
+    await f.tick(QUIET);
+    expect(f.commands, name).toEqual(commands);
+    for (let i = 0; i < 3; i++) {
+      f.run.hint();
+      await f.tick(RETRY);
+    }
+    expect(f.commands, name).toEqual([...commands, 'inspect', 'inspect', 'inspect']);
+    expect(f.run.status, name).toMatchObject({ phase: 'idle', reason: undefined });
+    expect(f.run.status.history?.tooLarge, name).toBeUndefined();
+    f.run.dispose();
+  }
+});
+it('phase 590: a snapshot of this device’s that waits for another device or can still be resumed, and a cancellation already kept, are never discarded', async () => {
+  const waiting = own(0, 'waiting', 'waiting');
+  for (const [name, inspection, other, commands] of [
+    ['sendable: Resume sends it', mine('sendable'), waiting, ['inspect', 'resume']],
+    ['own pending: Resume once, then waits', mine('waiting'), waiting, ['inspect', 'resume']],
+    ['own pending, said to wait', waiting, waiting, ['inspect']],
+    [
+      'own pending, the latest snapshot too large',
+      mine('waiting', 'resume', 0, { tooLarge: { snapshot: 'latest', ...LARGE } }),
+      waiting,
+      ['inspect', 'resume'],
+    ],
+    [
+      'own pending, past the replay bound on a sole device',
+      mine('waiting'),
+      mine('waiting', 'resume', 0, {
+        replay: { snapshot: 'pending', needed: 4097, allowed: 4096 },
+      }),
+      ['inspect', 'resume'],
+    ],
+    [
+      'cancellation kept, nothing else pending: Resume sends it',
+      mine('cancelling'),
+      none(),
+      ['inspect', 'resume'],
+    ],
+    [
+      'cancellation kept, another device’s snapshot pending',
+      mine('cancelling', 'verify', 0, { canDiscard: false }),
+      none(1),
+      ['inspect', 'verify'],
+    ],
+    [
+      'admitted, its reply lost: Resume reconciles',
+      { ...none(), pending: 'resume' },
+      none(1),
+      ['inspect', 'resume'],
+    ],
+  ] as [string, HistoryMaintenanceStatus, HistoryMaintenanceStatus, string[]][]) {
+    const f = fixture();
+    f.uploads(0);
+    let state = inspection;
+    f.answer(async (c) => (c === 'inspect' ? state : (state = other)));
+    f.run.refresh();
+    await f.tick(QUIET);
+    expect(f.commands, name).toEqual(commands);
+    for (let i = 0; i < 3; i++) {
+      f.run.hint();
+      await f.tick(RETRY);
+    }
+    expect(f.commands, name).not.toContain('discard');
+    expect(f.run.status.phase, name).toBe('idle');
+    f.run.dispose();
+  }
+});
+it('phase 590: another device’s pending snapshot is never discarded, whatever else the answer says, nor one the answer does not show is this device’s saved snapshot', async () => {
+  const large = { snapshot: 'pending' as const, ...LARGE };
+  for (const answer of [
+    { ...none(), pending: 'stale', canDiscard: true },
+    { ...none(), pending: 'stale', canDiscard: true, tooLarge: large },
+    { ...none(), pending: 'verify', canDiscard: true, tooLarge: large },
+    {
+      ...none(),
+      pending: 'verify',
+      canDiscard: true,
+      replay: { snapshot: 'pending', needed: 4097, allowed: 4096 },
+    },
+    { ...none(), pending: 'waiting', canDiscard: true, tooLarge: large },
+    { ...none(), pending: 'resume', canDiscard: true, tooLarge: { snapshot: 'latest', ...LARGE } },
+    mine('cancelling', 'verify', 0, { tooLarge: large }),
+    mine('cancelling', 'stale'),
+  ] as HistoryMaintenanceStatus[]) {
+    for (const verify of ['answers', 'refused'] as const) {
+      const f = fixture();
+      f.uploads(0);
+      f.answer(async (c) => {
+        if (c === 'verify' && verify === 'refused') throw 'refused';
+        return answer;
+      });
+      f.run.refresh();
+      await f.tick(QUIET);
+      for (let i = 0; i < 3; i++) {
+        f.run.hint();
+        await f.tick(RETRY * 4);
+      }
+      expect(f.commands, JSON.stringify(answer)).not.toContain('discard');
+      f.run.dispose();
+    }
+  }
+});
+it('phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per event; a too-large saved snapshot is not parked meanwhile', async () => {
+  for (const [before, then, again] of [
+    [
+      mine('blocked'),
+      mine('cancelling', 'verify', 0, { canDiscard: false }),
+      ['inspect', 'discard', 'verify'],
+    ],
+    [mine('sendable'), none(), ['inspect', 'resume', 'discard']],
+  ] as const) {
+    const f = fixture();
+    f.uploads(0);
+    owner(f, before, then, 2);
+    f.run.refresh();
+    await f.tick(QUIET);
+    const first = f.commands.length;
+    expect(f.run.status.reason).toBe('connection');
+    // No retry without an event, however long.
+    await f.tick(RETRY * 10);
+    expect(f.commands).toHaveLength(first);
+    // An event after the first backoff step: the whole sequence again, and the discard once.
+    f.run.hint();
+    await f.tick(0);
+    expect(f.commands).toHaveLength(first * 2);
+    expect(f.commands.slice(first)).toEqual(f.commands.slice(0, first));
+    // The second failure doubles the backoff; the third attempt succeeds.
+    f.run.hint();
+    await f.tick(RETRY * 2 - 1);
+    expect(f.commands).toHaveLength(first * 2);
+    await f.tick(1);
+    expect(f.commands.slice(first * 2)).toEqual(again);
+    expect(f.commands.filter((c) => c === 'discard')).toHaveLength(3);
+    expect(f.run.status.reason).toBeUndefined();
+    f.run.dispose();
+  }
+});
+it('phase 590: after a discard a Create follows by the ordinary count, within the one inspection and three actions; below the count none does', async () => {
+  for (const [since, before, commands] of [
+    [MIN, mine('superseded', 'resume', 1), ['inspect', 'discard', 'create']],
+    [MIN, mine('sendable'), ['inspect', 'resume', 'discard', 'create']],
+    [MIN - 1, mine('superseded', 'resume', 1), ['inspect', 'discard']],
+  ] as const) {
+    const f = fixture();
+    f.uploads(since);
+    owner(f, before, none(before.sequence));
+    f.run.refresh();
+    await f.tick(QUIET);
+    expect(f.commands, String(since)).toEqual(commands);
+    // Later events only look: a Create is used once per count, and its snapshot then waits.
+    for (let i = 0; i < 3; i++) {
+      f.run.hint();
+      await f.tick(RETRY);
+    }
+    expect(f.commands.slice(commands.length), String(since)).toEqual([
+      'inspect',
+      'inspect',
+      'inspect',
+    ]);
+    expect(f.commands.filter((c) => c === 'discard')).toHaveLength(1);
+    f.run.dispose();
+  }
+});
+it('phase 590: a kept cancellation is neither discarded again nor skipped: while the other device’s snapshot cannot be verified here only inspections run, and once that snapshot is discarded Resume sends the cancellation, once', async () => {
+  const f = fixture();
+  f.uploads(0);
+  const deferred = mine('cancelling', 'verify', 0, {
+    canDiscard: false,
+    tooLarge: { snapshot: 'pending', ...LARGE },
+  });
+  let state = mine('blocked', 'resume', 0, { tooLarge: { snapshot: 'pending', ...LARGE } });
+  f.answer(async (c) => {
+    if (c === 'discard') return (state = deferred);
+    if (c === 'resume' && state === deferred) throw Error('Resume while another snapshot waits');
+    if (c === 'resume' && state.saved === 'cancelling') return (state = none());
+    return state;
+  });
+  f.run.refresh();
+  await f.tick(QUIET);
+  // The other device's snapshot is too large to verify here: Verify is parked at that state.
+  expect(f.commands).toEqual(['inspect', 'discard', 'verify']);
+  for (let i = 0; i < 3; i++) {
+    f.run.hint();
+    await f.tick(RETRY);
+  }
+  expect(f.commands.slice(3)).toEqual(['inspect', 'inspect', 'inspect']);
+  // Its producer discards it: nothing else is pending, so the kept cancellation can be sent.
+  state = mine('cancelling');
+  f.run.hint();
+  await f.tick(0);
+  expect(f.commands.slice(6)).toEqual(['inspect', 'resume']);
+  for (let i = 0; i < 3; i++) {
+    f.run.hint();
+    await f.tick(RETRY);
+  }
+  expect(f.commands.slice(8)).toEqual(['inspect', 'inspect', 'inspect']);
+  expect(f.commands.filter((c) => c === 'discard')).toHaveLength(1);
+  expect(f.run.status).toMatchObject({ phase: 'idle', reason: undefined });
+  f.run.dispose();
+});
+it('phase 590: a discard waits as any next command does (phase 580), and a hint during that wait ends it: the fresh inspection decides, so a snapshot sendable again is resumed, not discarded', async () => {
+  for (const hinted of [false, true]) {
+    const f = fixture();
+    f.uploads(0);
+    let state = mine('blocked');
+    f.answer(async (c) => {
+      if (c === 'discard') return (state = mine('cancelling', 'verify', 0, { canDiscard: false }));
+      if (c === 'verify') return (state = none(1));
+      if (c === 'resume') return (state = own(0, 'waiting', 'waiting'));
+      return state;
+    });
+    f.run.refresh();
+    await typing(f, BUSY + 30000);
+    expect(f.commands).toEqual(['inspect']);
+    if (hinted) {
+      // The other device discarded its snapshot meanwhile; its notification arrives.
+      state = mine('sendable');
+      f.run.hint();
+    }
+    await typing(f, 3 * BUSY);
+    expect(f.commands, String(hinted)).toEqual(
+      hinted ? ['inspect', 'inspect', 'resume'] : ['inspect', 'discard', 'verify'],
+    );
+    expect(f.runs[1]!.at - f.runs[0]!.end!).toBeLessThanOrEqual(BUSY + 400);
+    if (!hinted) expect(f.runs[1]!.at - f.runs[0]!.end!).toBeGreaterThanOrEqual(BUSY);
+    expect(f.most()).toBe(1);
+    f.run.dispose();
+  }
+});
+it('phase 590: a discard whose own answer still shows that snapshot halts, and is never sent again', async () => {
+  const f = fixture();
+  f.uploads(0);
+  f.answer(async () => mine('superseded', 'resume', 1));
+  f.run.refresh();
+  await f.tick(QUIET);
+  expect(f.commands).toEqual(['inspect', 'discard']);
+  expect(f.run.status).toMatchObject({ phase: 'halted', reason: 'owner-error' });
+  f.run.hint();
+  await f.tick(INTERVAL);
+  expect(f.commands).toEqual(['inspect', 'discard']);
   f.run.dispose();
 });

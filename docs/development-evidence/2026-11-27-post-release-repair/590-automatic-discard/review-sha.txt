@@ -1,0 +1,6 @@
+as merged (equal to the hand-back):
+0525f9f6ee5c4af0c8ef6f473f45333f5c7e789e3a9041464e866c73d3d94cb5  src/account/automaticHistoryMaintenance.ts
+b4b738f20d685565a5572d7055001be99c0685fa50d84e702e5c05a8b3ce758a  test/automaticServiceHistory.test.ts
+ba7595996a6914b881ecb9ebb0e360937f81d6e1a2dea4c2a66d5997ef935614  test/account-history/automation.test.mjs
+1131aa30d5cd9992081baf6af27db355c879b093990cfb6829d4e1a2dbef5296  test/packaged-account/automatic-history.spec.ts
+4cbea3a4a840607fc9a99516dc1cbe835f41fdd595bca641d47c5a179fcc7dec  docs/account-service-history-automatic.md

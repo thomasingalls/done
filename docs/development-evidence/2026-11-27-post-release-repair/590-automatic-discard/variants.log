@@ -1,0 +1,75 @@
+C0 caught (the base scheduler (phase 584))
+    phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an
+    phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per eve
+    phase 590: after a discard a Create follows by the ordinary count, within the one inspection and thr
+    phase 590: a kept cancellation is neither discarded again nor skipped: while the other device’s snap
+    phase 590: a discard waits as any next command does (phase 580), and a hint during that wait ends it
+    phase 590: a discard whose own answer still shows that snapshot halts, and is never sent again
+C0node caught (the base scheduler against the phase 590 node cases)
+    phase 590, race state 2: the two-device deadlock ends with no one pressing anything: B discards its 
+    phase 590, race state 3: A discards its snapshot by hand after B’s scheduler discarded its blocked o
+    phase 590, race state 4: three devices; B’s snapshot was superseded by one C verified, and A’s next 
+    failing tests:
+V1 caught (discards a snapshot that only waits)
+    reads its own pending proposal as waiting once the owner said so, and still resumes a lost or verifi
+    resumes its own pending proposal found by a first check: one device admits it, two devices then wait
+    phase 590: a snapshot of this device’s that waits for another device or can still be resumed, and a 
+    phase 590: after a discard a Create follows by the ordinary count, within the one inspection and thr
+    phase 590: a discard waits as any next command does (phase 580), and a hint during that wait ends it
+V2 caught (discards another device’s stale proposal)
+    never discards stale progress, never verifies its own waiting proposal
+    phase 590: another device’s pending snapshot is never discarded, whatever else the answer says, nor 
+V3 caught (never sends a kept cancellation (skips it))
+    phase 590: a snapshot of this device’s that waits for another device or can still be resumed, and a 
+    phase 590: a kept cancellation is neither discarded again nor skipped: while the other device’s snap
+V4 caught (discards again and again (no confirmation))
+    phase 590: a discard whose own answer still shows that snapshot halts, and is never sent again
+V5 caught (discards a kept cancellation again)
+    phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an
+    phase 590: a snapshot of this device’s that waits for another device or can still be resumed, and a 
+    phase 590: another device’s pending snapshot is never discarded, whatever else the answer says, nor 
+    phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per eve
+    phase 590: a kept cancellation is neither discarded again nor skipped: while the other device’s snap
+    phase 590: a discard waits as any next command does (phase 580), and a hint during that wait ends it
+V6 caught (parks a too-large saved snapshot as before)
+    phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per eve
+V7 caught (retries a failed discard without an event)
+    phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per eve
+V8 caught (keeps a saved snapshot too large to send)
+    phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an
+    phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per eve
+    phase 590: after a discard a Create follows by the ordinary count, within the one inspection and thr
+V9 caught (keeps its own pending snapshot made stale)
+    phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an
+V10 caught (keeps its own pending snapshot too large to install)
+    phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an
+V11 caught (keeps a blocked snapshot)
+    phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an
+    phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per eve
+    phase 590: a kept cancellation is neither discarded again nor skipped: while the other device’s snap
+    phase 590: a discard waits as any next command does (phase 580), and a hint during that wait ends it
+V12 caught (decides the discard after waiting and stale)
+    phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an
+V13 caught (discards whatever canDiscard allows)
+    parks a producer waiting for another device, even with large growth and routine refreshes
+    never discards stale progress, never verifies its own waiting proposal
+    resumes exact saved owner work and admits peer work through existing commands
+    does not repeat a verify or resume refused for the same catalog, within a turn or on later events
+    does not verify or resume again a pending snapshot it refused for holding writing the service did no
+    a refusal of the same kind for another command, or a refusal it does not name, is not parked (phase 
+    one pending snapshot cannot be told from the next at the same sequence: a snapshot made again after 
+    reads its own pending proposal as waiting once the owner said so, and still resumes a lost or verifi
+    resumes its own pending proposal found by a first check: one device admits it, two devices then wait
+    phase 580, at review: a sequence that pauses between its commands is still one inspection and at mos
+    phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an
+    phase 590: a snapshot of this device’s that waits for another device or can still be resumed, and a 
+    phase 590: another device’s pending snapshot is never discarded, whatever else the answer says, nor 
+    phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per eve
+    phase 590: after a discard a Create follows by the ordinary count, within the one inspection and thr
+    phase 590: a kept cancellation is neither discarded again nor skipped: while the other device’s snap
+    phase 590: a discard waits as any next command does (phase 580), and a hint during that wait ends it
+V14 caught (a discard uses up the upload count)
+    phase 590: after a discard a Create follows by the ordinary count, within the one inspection and thr
+V15 caught (a hint does not end a paused discard)
+    phase 590: a discard waits as any next command does (phase 580), and a hint during that wait ends it
+{"C0":{"name":"the base scheduler (phase 584)","status":1,"signal":null,"failed":["phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an","phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per eve","phase 590: after a discard a Create follows by the ordinary count, within the one inspection and thr","phase 590: a kept cancellation is neither discarded again nor skipped: while the other device’s snap","phase 590: a discard waits as any next command does (phase 580), and a hint during that wait ends it","phase 590: a discard whose own answer still shows that snapshot halts, and is never sent again"]},"C0node":{"name":"the base scheduler against the phase 590 node cases","status":1,"signal":null,"failed":["phase 590, race state 2: the two-device deadlock ends with no one pressing anything: B discards its ","phase 590, race state 3: A discards its snapshot by hand after B’s scheduler discarded its blocked o","phase 590, race state 4: three devices; B’s snapshot was superseded by one C verified, and A’s next ","failing tests:"]},"V1":{"name":"discards a snapshot that only waits","status":1,"signal":null,"failed":["reads its own pending proposal as waiting once the owner said so, and still resumes a lost or verifi","resumes its own pending proposal found by a first check: one device admits it, two devices then wait","phase 590: a snapshot of this device’s that waits for another device or can still be resumed, and a ","phase 590: after a discard a Create follows by the ordinary count, within the one inspection and thr","phase 590: a discard waits as any next command does (phase 580), and a hint during that wait ends it"]},"V2":{"name":"discards another device’s stale proposal","status":1,"signal":null,"failed":["never discards stale progress, never verifies its own waiting proposal","phase 590: another device’s pending snapshot is never discarded, whatever else the answer says, nor "]},"V3":{"name":"never sends a kept cancellation (skips it)","status":1,"signal":null,"failed":["phase 590: a snapshot of this device’s that waits for another device or can still be resumed, and a ","phase 590: a kept cancellation is neither discarded again nor skipped: while the other device’s snap"]},"V4":{"name":"discards again and again (no confirmation)","status":1,"signal":null,"failed":["phase 590: a discard whose own answer still shows that snapshot halts, and is never sent again"]},"V5":{"name":"discards a kept cancellation again","status":1,"signal":null,"failed":["phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an","phase 590: a snapshot of this device’s that waits for another device or can still be resumed, and a ","phase 590: another device’s pending snapshot is never discarded, whatever else the answer says, nor ","phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per eve","phase 590: a kept cancellation is neither discarded again nor skipped: while the other device’s snap","phase 590: a discard waits as any next command does (phase 580), and a hint during that wait ends it"]},"V6":{"name":"parks a too-large saved snapshot as before","status":1,"signal":null,"failed":["phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per eve"]},"V7":{"name":"retries a failed discard without an event","status":1,"signal":null,"failed":["phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per eve"]},"V8":{"name":"keeps a saved snapshot too large to send","status":1,"signal":null,"failed":["phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an","phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per eve","phase 590: after a discard a Create follows by the ordinary count, within the one inspection and thr"]},"V9":{"name":"keeps its own pending snapshot made stale","status":1,"signal":null,"failed":["phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an"]},"V10":{"name":"keeps its own pending snapshot too large to install","status":1,"signal":null,"failed":["phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an"]},"V11":{"name":"keeps a blocked snapshot","status":1,"signal":null,"failed":["phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an","phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per eve","phase 590: a kept cancellation is neither discarded again nor skipped: while the other device’s snap","phase 590: a discard waits as any next command does (phase 580), and a hint during that wait ends it"]},"V12":{"name":"decides the discard after waiting and stale","status":1,"signal":null,"failed":["phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an"]},"V13":{"name":"discards whatever canDiscard allows","status":1,"signal":null,"failed":["parks a producer waiting for another device, even with large growth and routine refreshes","never discards stale progress, never verifies its own waiting proposal","resumes exact saved owner work and admits peer work through existing commands","does not repeat a verify or resume refused for the same catalog, within a turn or on later events","does not verify or resume again a pending snapshot it refused for holding writing the service did no","a refusal of the same kind for another command, or a refusal it does not name, is not parked (phase ","one pending snapshot cannot be told from the next at the same sequence: a snapshot made again after ","reads its own pending proposal as waiting once the owner said so, and still resumes a lost or verifi","resumes its own pending proposal found by a first check: one device admits it, two devices then wait","phase 580, at review: a sequence that pauses between its commands is still one inspection and at mos","phase 590: each own saved snapshot that can never be sent is discarded once, as the next command, an","phase 590: a snapshot of this device’s that waits for another device or can still be resumed, and a ","phase 590: another device’s pending snapshot is never discarded, whatever else the answer says, nor ","phase 590: a discard that fails waits for an event and the retry backoff, then is tried once per eve","phase 590: after a discard a Create follows by the ordinary count, within the one inspection and thr","phase 590: a kept cancellation is neither discarded again nor skipped: while the other device’s snap","phase 590: a discard waits as any next command does (phase 580), and a hint during that wait ends it"]},"V14":{"name":"a discard uses up the upload count","status":1,"signal":null,"failed":["phase 590: after a discard a Create follows by the ordinary count, within the one inspection and thr"]},"V15":{"name":"a hint does not end a paused discard","status":1,"signal":null,"failed":["phase 590: a discard waits as any next command does (phase 580), and a hint during that wait ends it"]}}

@@ -97,9 +97,14 @@ export interface AutomaticHistoryRuntime {
   readonly status: AutomaticHistoryStatus;
   onStatus(listener: () => void): () => void;
 }
-type AutomaticCommand = Exclude<HistoryMaintenanceCommand, 'discard'>;
+/** Phase 590: Discard too, for this device's own saved snapshot that can never be sent. */
+type AutomaticCommand = HistoryMaintenanceCommand;
 type Pending = HistoryMaintenanceStatus['pending'];
 const SAVED = ['sendable', 'waiting', 'blocked', 'superseded', 'stale', 'cancelling'];
+/** Phase 590: the owner's classes of this device's own saved snapshot (phase 547) that can never be
+ * sent as they stand. `cancelling` is not one: its cancellation is sent by Resume, or by the next
+ * command once nothing else is pending, and kept until then. */
+const UNSENDABLE = ['blocked', 'superseded', 'stale'];
 const count = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 /** A too-large or replay-bound outcome, copied as its role and two counts, or invalid. */
 function bound<T extends { snapshot: string; needed: number; allowed: number }>(
@@ -310,6 +315,16 @@ export function createAutomaticServiceHistory(options: {
       }),
       /** This device's own saved proposal is the one the service holds as pending. */
       own: saved === 'waiting',
+      /** Phase 590: this device's own saved snapshot can never be sent or verified as it stands.
+       * Only the owner's word for this device's own saved attempt (one with no admission, whose
+       * producer the owner checked is this credential) decides: `saved`; a saved snapshot too large
+       * to install, which only Resume reports, and only for that attempt; a pending snapshot stale
+       * or too large to install only when `saved` says it is that attempt. `canDiscard` is never
+       * read: it is true for another device's stale proposal too. */
+      unsendable:
+        (saved !== undefined && UNSENDABLE.includes(saved)) ||
+        tooLarge?.snapshot === 'saved' ||
+        (saved === 'waiting' && (pending === 'stale' || tooLarge?.snapshot === 'pending')),
       /** Phase 584: uploads since the latest verified snapshot, kept as a number only, outside the
        * published status. */
       since: positions?.since,
@@ -320,11 +335,14 @@ export function createAutomaticServiceHistory(options: {
     command: AutomaticCommand,
     answer: Readonly<HistoryMaintenanceStatus>,
     own: boolean,
+    unsendable: boolean,
   ) => {
     if (parked && (parked.sequence !== answer.sequence || parked.pending !== answer.pending))
       parked = undefined;
     // Inspection never parks: it is how a changed catalog is seen. An unconfirmed prune halts.
-    if (command !== 'inspect' && (answer.tooLarge || answer.replay))
+    // Phase 590: nor does this device's own saved snapshot too large to send, which is discarded
+    // instead; parked, a failed discard would leave Resume, and so the size, unseen.
+    if (command !== 'inspect' && !unsendable && (answer.tooLarge || answer.replay))
       parked = {
         command,
         sequence: answer.sequence,
@@ -362,16 +380,21 @@ export function createAutomaticServiceHistory(options: {
     try {
       // One inspection plus at most three existing owner actions. Never manufacture admission,
       // cancel a saved proposal, or interpret a scheduling hint as permission to prune. Nothing
-      // here stops a command once it has started (phase 126, kept by phase 580).
+      // here stops a command once it has started (phase 126, kept by phase 580). Phase 590 amends
+      // the second: this device's own saved snapshot that can never be sent is discarded; never
+      // one that waits for another device or can be resumed, never another device's.
       for (;;) {
         // Phase 584: a Create uses the count it was decided on once, whatever its outcome; another
         // needs another inspection.
         if (command === 'create') uploads = decided = undefined;
-        const { answer, own, since } = capture(await options.run(command));
+        const { answer, own, since, unsendable } = capture(await options.run(command));
         if (closed) return;
         if (command === 'prune' && (!answer.pruned || answer.pending !== 'none'))
           throw Error('History prune was not confirmed');
-        note(command, answer, own);
+        // Phase 590: a discard drops that snapshot or keeps its cancellation for later; an answer
+        // still showing it is the owner's fault, never a reason to discard again.
+        if (command === 'discard' && unsendable) throw Error('History discard was not confirmed');
+        note(command, answer, own, unsendable);
         const answeredAt = Date.now();
         // Phase 584: only an inspection says how many uploads the service accepted since the latest
         // verified snapshot. A decision lasts while answers show its catalog state and threshold.
@@ -386,7 +409,11 @@ export function createAutomaticServiceHistory(options: {
         // hold, or one another device has verified, is not `own` and is still resumed.
         const pending = waitingAt === answer.sequence ? 'waiting' : answer.pending;
         let next: AutomaticCommand | undefined;
-        if (pending === 'waiting' || pending === 'stale')
+        // Phase 590: before anything else, since it is what stands in the way. The owner's Discard
+        // classifies this device's own snapshot again against a fresh catalog: one blocked keeps its
+        // cancellation until the other snapshot is verified or discarded (phase 547).
+        if (unsendable) next = 'discard';
+        else if (pending === 'waiting' || pending === 'stale')
           reason = pending === 'waiting' ? 'peer' : 'stale';
         else if (pending === 'resume' || pending === 'verify') {
           if (!parks(pending, answer)) next = pending;
