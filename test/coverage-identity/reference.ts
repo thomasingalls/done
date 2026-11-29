@@ -1,0 +1,326 @@
+import { isDeepStrictEqual } from 'node:util';
+import { Y, forkDoc, hasPendingUpdates, sameDocState } from '../../src/crdt/yjs';
+
+type Verdict = 'covered' | 'pending' | 'missing' | 'unresolved' | 'coverage-identity-conflict';
+type Observation = 'agree' | 'unresolved' | 'coverage-identity-conflict';
+type Range = { clock: number; len: number };
+type Frame = ReturnType<typeof decode>;
+type Cuts = Map<number, Set<number>>;
+type Claim = { struct: Y.Item | Y.GC; frame: Frame };
+
+function decode(input: Uint8Array) {
+  const cuts: Cuts = new Map();
+  const bytes = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+  // decodeUpdate alone tolerates a trailing suffix and collapses repeated delete-set sections.
+  if (!isDeepStrictEqual(Y.diffUpdate(bytes, new Uint8Array([0])), bytes)) {
+    throw Error('Outside canonical V1 framing');
+  }
+  const { structs, ds } = Y.decodeUpdate(bytes);
+  function cut(client: number, clock: number) {
+    const set = cuts.get(client) ?? new Set<number>();
+    set.add(clock);
+    cuts.set(client, set);
+  }
+  function checkRange(client: number, clock: number, len: number) {
+    if (
+      !Number.isSafeInteger(client) ||
+      client < 0 ||
+      !Number.isSafeInteger(clock) ||
+      clock < 0 ||
+      !Number.isSafeInteger(len) ||
+      len <= 0 ||
+      !Number.isSafeInteger(clock + len)
+    ) {
+      throw Error('Invalid clock interval');
+    }
+  }
+  for (const struct of structs) {
+    checkRange(struct.id.client, struct.id.clock, struct.length);
+    if (struct instanceof Y.Item) {
+      if (struct.origin) {
+        checkRange(struct.origin.client, struct.origin.clock, 1);
+        cut(struct.origin.client, struct.origin.clock + 1);
+      }
+      if (struct.rightOrigin) {
+        checkRange(struct.rightOrigin.client, struct.rightOrigin.clock, 1);
+        cut(struct.rightOrigin.client, struct.rightOrigin.clock);
+      }
+      if (struct.parent instanceof Y.ID) checkRange(struct.parent.client, struct.parent.clock, 1);
+    }
+  }
+  for (const [client, ranges] of ds.clients) {
+    for (const { clock, len } of ranges) {
+      checkRange(client, clock, len);
+      cut(client, clock);
+      cut(client, clock + len);
+    }
+  }
+  return { bytes, structs, ds, cuts };
+}
+
+function contains(ranges: readonly Range[], start: number, end: number): boolean {
+  // Ranges may overlap or abut across independently captured rows.
+  let next = start;
+  for (const range of ranges) {
+    if (range.clock > next) break;
+    next = Math.max(next, range.clock + range.len);
+    if (next >= end) return true;
+  }
+  return false;
+}
+
+function erased(struct: Y.Item | Y.GC) {
+  return struct instanceof Y.GC || struct.content instanceof Y.ContentDeleted;
+}
+
+function originAt(item: Y.Item, clock: number) {
+  return clock === item.id.clock ? item.origin : Y.createID(item.id.client, clock - 1);
+}
+
+function permitsReplacement(
+  concrete: Y.ContentString,
+  offset: number,
+  itemStart: number,
+  lossy: Claim,
+  deletions: readonly Range[],
+) {
+  const unit = concrete.str.charCodeAt(offset);
+  const boundary = unit >= 0xd800 && unit <= 0xdbff ? offset + 1 : offset;
+  const pair = concrete.str.slice(Math.max(0, boundary - 1), boundary + 1);
+  if (!/^[\uD800-\uDBFF][\uDC00-\uDFFF]$/.test(pair)) {
+    return 'coverage-identity-conflict';
+  }
+  // Native ContentString.splice replaces BOTH units at this exact boundary. A different
+  // clock or a replacement glyph alone cannot prove it. A separately recorded deletion
+  // can retain the split after a snapshot has coalesced its delete ranges. The replay
+  // check still requires coverage of every frame supplying this evidence.
+  const clock = itemStart + boundary,
+    client = lossy.struct.id.client;
+  if (lossy.frame.cuts.get(client)?.has(clock)) return 'agree';
+  const own = lossy.frame.ds.clients.get(client) ?? [];
+  const corroborated = deletions.some(
+    (r) =>
+      (r.clock === clock || r.clock + r.len === clock) && contains(own, r.clock, r.clock + r.len),
+  );
+  return corroborated ? 'agree' : 'unresolved';
+}
+
+function payloadAt(a: Claim, b: Claim, clock: number, deletions: readonly Range[]): Observation {
+  const left = a.struct as Y.Item,
+    right = b.struct as Y.Item;
+  const x = left.content,
+    y = right.content;
+  if (x.constructor !== y.constructor) return 'coverage-identity-conflict';
+  const i = clock - left.id.clock,
+    j = clock - right.id.clock;
+  if (x instanceof Y.ContentString && y instanceof Y.ContentString) {
+    if (x.str[i] === y.str[j]) return 'agree';
+    if (x.str[i] === '\ufffd') return permitsReplacement(y, j, right.id.clock, a, deletions);
+    if (y.str[j] === '\ufffd') return permitsReplacement(x, i, left.id.clock, b, deletions);
+    return 'coverage-identity-conflict';
+  }
+  let same: boolean;
+  if (
+    (x instanceof Y.ContentAny || x instanceof Y.ContentJSON) &&
+    (y instanceof Y.ContentAny || y instanceof Y.ContentJSON)
+  )
+    same = isDeepStrictEqual(x.arr[i], y.arr[j]);
+  else if (x instanceof Y.ContentBinary && y instanceof Y.ContentBinary)
+    same = isDeepStrictEqual(x.content, y.content);
+  else if (x instanceof Y.ContentEmbed && y instanceof Y.ContentEmbed)
+    same = isDeepStrictEqual(x.embed, y.embed);
+  else if (x instanceof Y.ContentFormat && y instanceof Y.ContentFormat)
+    same = x.key === y.key && isDeepStrictEqual(x.value, y.value);
+  else if (x instanceof Y.ContentType && y instanceof Y.ContentType) {
+    same = x.type.constructor === y.type.constructor;
+    if (x.type instanceof Y.XmlElement && y.type instanceof Y.XmlElement)
+      same = same && x.type.nodeName === y.type.nodeName;
+    if (x.type instanceof Y.XmlHook && y.type instanceof Y.XmlHook)
+      same = same && x.type.hookName === y.type.hookName;
+  } else if (x instanceof Y.ContentDoc && y instanceof Y.ContentDoc) {
+    same = x.doc.guid === y.doc.guid && isDeepStrictEqual(x.opts, y.opts);
+  } else return 'unresolved';
+  return same ? 'agree' : 'coverage-identity-conflict';
+}
+
+function overlap(
+  a: Claim,
+  b: Claim,
+  start: number,
+  end: number,
+  deletions: readonly Range[],
+): Observation {
+  const x = a.struct,
+    y = b.struct;
+  if (x instanceof Y.Item && y instanceof Y.Item) {
+    const origin = originAt(x, start);
+    if (
+      !isDeepStrictEqual(origin, originAt(y, start)) ||
+      !isDeepStrictEqual(x.rightOrigin, y.rightOrigin)
+    )
+      return 'coverage-identity-conflict';
+    // Canonical V1 supplies parent and map key only in the absence of both anchors.
+    // Equal anchors inherit placement from the same IDs; their own raw claims are compared too.
+    if (
+      !origin &&
+      !x.rightOrigin &&
+      (!isDeepStrictEqual(x.parent, y.parent) || x.parentSub !== y.parentSub)
+    )
+      return 'coverage-identity-conflict';
+  }
+  if (erased(x) || erased(y)) return 'agree'; // The caller separately requires the deletion range.
+  const dx = a.frame.ds.clients.get(x.id.client) ?? [],
+    dy = b.frame.ds.clients.get(y.id.client) ?? [];
+  let result: Observation = 'agree';
+  for (let clock = start; clock < end; clock++) {
+    // Only each observation's OWN deletion evidence can place both payloads outside the
+    // adopted historical-content boundary. A later deletion cannot pardon two live originals.
+    if (contains(dx, clock, clock + 1) && contains(dy, clock, clock + 1)) continue;
+    const observation = payloadAt(a, b, clock, deletions);
+    if (observation === 'coverage-identity-conflict') return observation;
+    if (observation === 'unresolved') result = observation;
+  }
+  return result;
+}
+
+function claimsByClient(frames: readonly Frame[]) {
+  const claims = new Map<number, Claim[]>();
+  for (const frame of frames) {
+    for (const struct of frame.structs) {
+      if (struct instanceof Y.Skip) continue;
+      const group = claims.get(struct.id.client) ?? [];
+      group.push({ frame, struct });
+      claims.set(struct.id.client, group);
+    }
+  }
+  for (const group of claims.values()) group.sort((a, b) => a.struct.id.clock - b.struct.id.clock);
+  return claims;
+}
+
+function compareClaims(frames: readonly Frame[]): Observation {
+  const deletions = deletionEvidence(frames);
+  let result: Observation = 'agree';
+  for (const group of claimsByClient(frames).values()) {
+    for (const [i, a] of group.entries()) {
+      const end = a.struct.id.clock + a.struct.length;
+      for (let j = i + 1; j < group.length; j++) {
+        const b = group[j]!,
+          start = b.struct.id.clock;
+        if (start >= end) break;
+        const observation = overlap(
+          a,
+          b,
+          start,
+          Math.min(end, start + b.struct.length),
+          deletions.get(a.struct.id.client) ?? [],
+        );
+        if (observation === 'coverage-identity-conflict') return observation;
+        if (observation === 'unresolved') result = observation;
+      }
+    }
+  }
+  return result;
+}
+
+function rangesByClient(entries: Iterable<readonly [number, readonly Range[]]>) {
+  const result = new Map<number, Range[]>();
+  for (const [client, ranges] of entries) {
+    const all = result.get(client) ?? [];
+    for (const range of ranges) all.push(range);
+    result.set(client, all);
+  }
+  for (const all of result.values()) all.sort((a, b) => a.clock - b.clock);
+  return result;
+}
+
+function deletionEvidence(frames: readonly Frame[]) {
+  return rangesByClient(frames.flatMap((f) => [...f.ds.clients]));
+}
+
+function justifiedErasures(frames: readonly Frame[], evidence: Map<number, Range[]>) {
+  return frames.every((f) =>
+    f.structs.every(
+      (s) =>
+        s instanceof Y.Skip ||
+        !erased(s) ||
+        contains(evidence.get(s.id.client) ?? [], s.id.clock, s.id.clock + s.length),
+    ),
+  );
+}
+
+function replayCoverage(saved: Frame[], originals: Frame[]): Verdict {
+  const structs = rangesByClient(
+    [...claimsByClient(saved)].map(
+      ([client, claims]) =>
+        [
+          client,
+          claims.map(({ struct }) => ({ clock: struct.id.clock, len: struct.length })),
+        ] as const,
+    ),
+  );
+  const savedDeletes = deletionEvidence(saved);
+  if (
+    !justifiedErasures(saved, savedDeletes) ||
+    !justifiedErasures(originals, deletionEvidence([...saved, ...originals]))
+  )
+    return 'unresolved';
+  const doc = new Y.Doc({ gc: false });
+  try {
+    for (const frame of saved) Y.applyUpdate(doc, frame.bytes);
+    const deletions = rangesByClient([...savedDeletes, ...Y.snapshot(doc).ds.clients]);
+    const pending = hasPendingUpdates(doc);
+    let unresolved = false;
+    for (const frame of originals) {
+      for (const s of frame.structs) {
+        if (
+          !(s instanceof Y.Skip) &&
+          !contains(structs.get(s.id.client) ?? [], s.id.clock, s.id.clock + s.length)
+        )
+          return 'missing';
+      }
+      for (const [client, ranges] of frame.ds.clients) {
+        if (ranges.some((r) => !contains(deletions.get(client) ?? [], r.clock, r.clock + r.len)))
+          return 'missing';
+      }
+      const incomplete =
+        frame.structs.some(
+          (s) =>
+            !(s instanceof Y.Skip) && s.id.clock + s.length > Y.getState(doc.store, s.id.client),
+        ) ||
+        [...frame.ds.clients].some(([client, ranges]) =>
+          ranges.some((r) => r.clock + r.len > Y.getState(doc.store, client)),
+        );
+      if (pending && incomplete) {
+        if (!saved.some((f) => isDeepStrictEqual(f.bytes, frame.bytes))) unresolved = true;
+        continue;
+      }
+      const after = forkDoc(doc, false);
+      try {
+        Y.applyUpdate(after, frame.bytes);
+        if (!sameDocState(doc, after)) return 'missing';
+      } finally {
+        after.destroy();
+      }
+    }
+    if (unresolved) return 'unresolved';
+    return pending ? 'pending' : 'covered';
+  } finally {
+    doc.destroy();
+  }
+}
+
+/** Test oracle for already authenticated V1 observations of ONE workspace. Each argument
+ * retains the physical frame boundaries. Only "covered" can certify complete coverage. */
+export function compareCoverage(
+  savedRows: readonly Uint8Array[],
+  originalUpdates: readonly Uint8Array[],
+): Verdict {
+  try {
+    const saved = savedRows.map(decode),
+      originals = originalUpdates.map(decode);
+    const agreement = compareClaims([...saved, ...originals]);
+    return agreement === 'agree' ? replayCoverage(saved, originals) : agreement;
+  } catch {
+    return 'unresolved';
+  }
+}
