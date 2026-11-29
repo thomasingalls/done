@@ -552,6 +552,9 @@ production. Pruning the log does not shrink the document; see compaction below.
   *Codex's review, 2026-11-29 (phase 595):* reproduced. Repair: fall back to the complete check
   when that delivery conflict already exists; keep the conflict and its accepted prefix; do not
   relax the peer's check. A disputed device should report the same state warm and cold.
+  *Repaired in [phase 598](development-evidence/2026-11-27-post-release-repair/598-delivery-conflict-replay/README.md).*
+  The verified delivery conflict selects full replay, including when the current append first
+  establishes it. The four original comparisons now agree on the full view and indexes.
 - **COVERAGE-SAME-IDENTITY — the coverage proof accepts a saved update whose text differs under
   the same Yjs identifiers.** *decision.*
   Found in phase 593, existing behaviour, the same for both checks. A saved update row whose

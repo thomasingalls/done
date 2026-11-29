@@ -558,6 +558,10 @@ async function extendLedgerContinuation(
       { state, spool: prior.spool, envelopes: indexes.envelopes, expected: indexes.expected },
     );
     reuse.current();
+    // The warm self cursor includes projected outbound acceptances. With contradictory
+    // delivery evidence, only full replay can check independently received self evidence
+    // before projecting those acceptances. This also covers a conflict in this append.
+    if (delivery.conflict) return;
     transferred = true;
     return {
       census: { ...previous.census, entries: inbound, delivery: { spool, entries, ledger } },

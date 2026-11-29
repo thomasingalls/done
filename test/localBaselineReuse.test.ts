@@ -14,6 +14,10 @@ import {
 import { sameAccountLedger } from '../src/crdt/incrementalAccountLedger';
 import type { SessionTask } from '../src/crdt/writeSession';
 import { makeSourceCapsule } from '../src/crdt/sourceCapture';
+import { encodeDeliveryEntry, publicationState } from '../src/crdt/deliveryRecord';
+import { decodePositionResponse } from '../account-protocol/positionDecision';
+// @ts-expect-error Independent signed service responses from the Node fixture.
+import { refusal, response } from './account-decisions/oracle.mjs';
 import { Y } from '../src/crdt/yjs';
 import { WARM_AUDIT_MS, WARM_AUDIT_ROWS } from '../src/crdt/warmContent';
 // @ts-expect-error Shared real-crypto Node protocol fixture.
@@ -117,6 +121,64 @@ it('generated own/peer append histories match independent full baseline replay a
     { seed: 131026, numRuns: 8 },
   );
 });
+it.each(['already verified', 'appended with the peer receipt'])(
+  'replays a peer receipt with an own delivery contradiction %s',
+  async (when) => {
+    const x = await fixture();
+    const membership = x.f.f;
+    const own = await x.f.appendOwn();
+    const accepted = decodePositionResponse(own.proof);
+    if (accepted.kind !== 'accepted') throw Error('Expected accepted own upload');
+    const { workspace, credential, position, link } = accepted.head;
+    const refused = response({
+      kind: 'refused',
+      refusal: refusal(
+        { workspace, credential, position, ...accepted.leaf },
+        membership.f.keys.acceptance,
+      ),
+    });
+    const appendRefusal = () =>
+      x.rows.push({
+        seq: x.rows.at(-1)!.seq + 1,
+        gen: 1,
+        kind: 'heads',
+        bytes: encodeDeliveryEntry(
+          { type: 'response', position, wire: refused },
+          x.c.route,
+          x.c.inbound.authority,
+        ),
+      });
+    if (when === 'already verified') appendRefusal();
+    const prior = await x.replay();
+    expect(prior.ledger.inbound.prefix.observedThrough).toBe(position);
+    expect(prior.ledger.delivery.conflict).toBe(when === 'already verified');
+    const reuse = await createBaselineReuse(task, prior, x.c, (await x.suffix()).counter, {});
+    clean.push(reuse.clear);
+    if (when !== 'already verified') appendRefusal();
+    const peer = await x.f.appendPeer();
+    const candidate = await x.suffix();
+    const cold = await x.replay();
+    // A disputed projection must return control to the carrier's authenticated baseline replay.
+    expect(
+      await reuse.advance(task, candidate.records, x.c, candidate.counter, {}),
+    ).toBeUndefined();
+    expect(reuse.matches(x.c)).toBe(false);
+    const { delivery, inbound } = cold.ledger;
+    expect(publicationState(delivery)).toBe('conflict');
+    expect(delivery.acceptedThrough).toBe(position);
+    expect(delivery.refusals.has(position)).toBe(true);
+    expect(delivery.responses.get(position)).toEqual([own.proof, refused]);
+    expect(inbound.conflict).toBe(true);
+    expect(inbound.prefix).toEqual({ position, link, observedThrough: position });
+    expect(inbound.retained.get(position)?.proof).toEqual(own.proof);
+    const received = inbound.peers?.get(membership.context.candidate.id);
+    expect(received?.prefix.position).toBe(2);
+    expect(received?.retained.get(2)?.proof).toEqual(peer.proof);
+    // The receipt alone cannot establish that the new peer update is present on disk.
+    x.rows.splice(x.rows.length - 2, 1);
+    await expect(x.replay()).rejects.toThrow(/coverage/i);
+  },
+);
 it('unallocated capsule coverage is checked before the view is installed', async () => {
   const x = await fixture(),
     d = new Y.Doc({ gc: false });
