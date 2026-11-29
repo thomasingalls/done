@@ -1,0 +1,104 @@
+{
+ "before": {
+  "src/crdt/accountReceive.ts": "1b54c50b55590af99132aa1bb4a2a65bc24cc7a1d7869ea8f37c5415b1877256",
+  "src/crdt/historyBesideSync.ts": "6039344e1dde49a1f861d7bf95fdd6c62ffd6255a33de5077ae66867b67c714c",
+  "src/crdt/historyCommand.ts": "668b1ccbfba44340fc4073819d472335f7b5e9eeae6b330a56ff47ec08b0899f"
+ },
+ "NONE": {
+  "exit": 0,
+  "passed": 65,
+  "failed": [],
+  "seconds": 16.1
+ },
+ "A1": {
+  "exit": 0,
+  "passed": 65,
+  "failed": [],
+  "what": "a waiter for the turn whose signal stops stays in the line, so the turn is later granted to nobody and kept",
+  "seconds": 16.1
+ },
+ "A2": {
+  "exit": 1,
+  "passed": 63,
+  "failed": [
+   "historyCommandSteps.test.ts: an admission whose reply was lost is reconciled by Resume and never becomes a new Create (findings 1 and 4)",
+   "historyCommandSteps.test.ts: a publish whose reply was lost is resumed with its exact saved bytes (finding 4)"
+  ],
+  "what": "a command that fails keeps the turn",
+  "seconds": 25.7
+ },
+ "A3": {
+  "exit": 0,
+  "passed": 65,
+  "failed": [],
+  "what": "a local baseline change that throws keeps the turn",
+  "seconds": 16.2
+ },
+ "A4": {
+  "exit": 0,
+  "passed": 65,
+  "failed": [],
+  "what": "the Worker-route install takes the turn without holding it, so a command can start during it",
+  "seconds": 16.6
+ },
+ "A5": {
+  "exit": 1,
+  "passed": 64,
+  "failed": [
+   "historyCommandSteps.test.ts: a handoff staged just after the storage task before a write, outside any task, makes that write wait: no save runs while a handoff is pending (finding 1)"
+  ],
+  "what": "a write step that finds a handoff pending still refreshes custody before it goes round again",
+  "seconds": 16.2
+ },
+ "A6": {
+  "exit": 0,
+  "passed": 65,
+  "failed": [],
+  "what": "a waiting write is woken when any handoff is applied, not only the last (expected to change nothing: the step checks again)",
+  "seconds": 16.4
+ },
+ "A7": {
+  "exit": 0,
+  "passed": 65,
+  "failed": [],
+  "what": "a storage step skips the owner's fresh authority check",
+  "seconds": 15.8
+ },
+ "A8": {
+  "exit": 1,
+  "passed": 64,
+  "failed": [
+   "historyCommandSteps.test.ts: stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)"
+  ],
+  "what": "the command's signal leaves out the owner's close, so only a retirement stops its requests and waits",
+  "seconds": 16.2
+ },
+ "B1": {
+  "exit": 0,
+  "passed": 65,
+  "failed": [],
+  "what": "a save remembers what it meant to write, not what the step read back",
+  "seconds": 16.2
+ },
+ "B2": {
+  "exit": 0,
+  "passed": 65,
+  "failed": [],
+  "what": "a progress load answered from memory skips the liveness check",
+  "seconds": 16.2
+ },
+ "B3": {
+  "exit": 0,
+  "passed": 65,
+  "failed": [],
+  "what": "a save does not forget the remembered progress before it writes (expected to change nothing: a failed save refreshes custody)",
+  "seconds": 16.1
+ },
+ "C1": {
+  "exit": 0,
+  "passed": 65,
+  "failed": [],
+  "what": "one composed baseline entry (advance) waits for the turn inside its admission fence, not outside",
+  "seconds": 16.1
+ }
+}

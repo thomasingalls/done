@@ -1,0 +1,35 @@
+NONE 0 0
+BASE caught by 3 case(s) 7.5 s
+W1 caught by 11 case(s) 22.4 s
+F1a caught by 4 case(s) 16.1 s
+F1b caught by 4 case(s) 16.3 s
+F1c caught by 1 case(s) 15.9 s
+F1d caught by 1 case(s) 15.6 s
+F1e caught by 1 case(s) 20.8 s
+F1f caught by 1 case(s) 21.1 s
+F1g caught by 6 case(s) 15.8 s
+F2a caught by 3 case(s) 15.5 s
+F2b caught by 7 case(s) 23.5 s
+F2c caught by 0 case(s) 15.8 s
+F2d caught by 5 case(s) 23.4 s
+F2e caught by 1 case(s) 15.8 s
+F3a caught by 1 case(s) 15.9 s
+F3b caught by 7 case(s) 15.8 s
+F4a caught by 1 case(s) 16.2 s
+F4b caught by 1 case(s) 16.3 s
+R1 caught by 1 case(s) 15.8 s
+R2 caught by 7 case(s) 15.8 s
+M1 caught by 1 case(s) 16.0 s
+M2 caught by 4 case(s) 15.7 s
+M3 caught by 1 case(s) 15.9 s
+E1 caught by 35 case(s) 10.6 s
+T1 caught by 1 case(s) 21.7 s
+S1 caught by 1 case(s) 15.9 s
+S2 caught by 1 case(s) 15.8 s
+S3 caught by 1 case(s) 16.2 s
+S4 caught by 1 case(s) 15.8 s
+S5 caught by 1 case(s) 15.8 s
+S6 caught by 1 case(s) 15.9 s
+S7 caught by 2 case(s) 15.9 s
+N1 caught by 0 case(s) 16.0 s
+wrote /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/575b/variants/variants.json

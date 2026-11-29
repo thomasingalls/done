@@ -7,6 +7,9 @@
 // Phase 571: Create no longer reads this device's own writing. The fake storage still offers that
 // read (`local`, as the storage of 0976dd619 did), holding an edit the service never accepted, so
 // that a command which still read it would show it.
+// Phase 575: the command runs beside sync. The cases at the end drive the production composition
+// (`createHistoryCoordination`, as accountReceive.ts composes it) on a queue with accountCapture's
+// `run` semantics; the cases before them still drive the runner with direct steps.
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
@@ -44,7 +47,10 @@ import {
   type HistoryMaintenanceCommand,
   type HistoryMaintenanceProgress,
 } from '../src/account/historyMaintenance';
-import { HistoryRefusal } from '../src/account/historyFailure';
+import { HistoryAccountMoved, HistoryRefusal } from '../src/account/historyFailure';
+import { HistoryTransportUnavailable } from '../src/account/historyHttp';
+import { createHistoryCoordination, type HistoryOwnerPorts } from '../src/crdt/historyBesideSync';
+import { createAutomaticServiceHistory } from '../src/account/automaticHistoryMaintenance';
 import type { ScopedAccess } from '../src/account/scopedTransport';
 // @ts-expect-error Shared real-protocol JavaScript fixture.
 import { sourceFixture } from './account-membership/replacement-source-fixture.mjs';
@@ -79,25 +85,41 @@ function deferred() {
 function fifo() {
   let tail: Promise<unknown> = Promise.resolve();
   const order: string[] = [];
+  // Phase 575: which task holds the queue now, and who is told when a task is queued.
+  const state = { current: null as string | null, queued: [] as ((label: string) => void)[] };
   return {
     order,
+    get current() {
+      return state.current;
+    },
+    onQueued(listener: (label: string) => void) {
+      state.queued.push(listener);
+    },
     run<T>(label: string, operation: () => Promise<T>): Promise<T> {
       const previous = tail;
       const result = (async () => {
         await previous;
         order.push(label);
-        return operation();
+        state.current = label;
+        try {
+          return await operation();
+        } finally {
+          state.current = null;
+        }
       })();
       tail = result.then(
         () => {},
         () => {},
       );
+      for (const listener of [...state.queued]) listener(label);
       return result;
     },
   };
 }
 
-type Task = { live: boolean; kind: 'read' | 'write'; ops: string[] };
+// Phase 575: a task of the production composition is a 'step' of either kind; its writes are
+// checked by the refresh that must follow them (`besideSync` below).
+type Task = { live: boolean; kind: 'read' | 'write' | 'step'; ops: string[] };
 
 /** A real single-device account (early membership) with `positions` accepted edits by its one
  * device, a signed history service, a signed delivery reader and fake custody storage. */
@@ -236,6 +258,9 @@ async function account(positions: number) {
     if (r.action === 'publish') {
       const cp = r.payload as HistoryCheckpoint,
         h = await historyCheckpointHash(cp);
+      // Phase 575: a retry of a publish the service already admitted answers with the admission.
+      const admitted = service.records.get(h)?.admission;
+      if (admitted) return page(r, cp, admitted);
       service.pending = h;
       service.records.set(h, { checkpoint: cp, admission: null });
       return page(r, cp, null);
@@ -243,6 +268,8 @@ async function account(positions: number) {
     if (r.action === 'admit') {
       const a = r.payload as HistoryCheckpointAdmission,
         held = service.records.get(a.checkpointHash)!;
+      // Phase 575: a retry of an admission the service already committed answers with it.
+      if (held.admission) return page(r, held.checkpoint, held.admission);
       expect(a.checkpointHash).toBe(service.pending);
       held.admission = a;
       service.previous = service.latest;
@@ -261,6 +288,12 @@ async function account(positions: number) {
     throw Error('Unexpected history action ' + r.action);
   };
   const requests: string[] = [];
+  // Phase 575: told of each request as it is sent; told of each history action once the service
+  // has applied it; and one action whose reply is lost after the service applied it.
+  let onRequest: ((label: string) => void) | null = null,
+    afterExchange: ((action: string) => void) | null = null,
+    loseReply: string | null = null,
+    exchangeGate: { action: string; promise: Promise<void>; reached: () => void } | null = null;
   let readGate: { promise: Promise<void>; reached: () => void } | null = null,
     readFails = false,
     onRead: (() => void) | null = null,
@@ -273,7 +306,23 @@ async function account(positions: number) {
       if (path === '/account/history/v1/checkpoint') {
         const r = JSON.parse(String(init.body));
         requests.push(r.action + (r.action === 'read' ? ':' + r.payload : ''));
-        const body = JSON.stringify({ ok: true, page: await exchange(r) });
+        onRequest?.(requests.at(-1)!);
+        const gate = exchangeGate;
+        if (gate && gate.action === r.action) {
+          exchangeGate = null;
+          gate.reached();
+          await new Promise<void>((resolve, reject) => {
+            void gate.promise.then(resolve);
+            signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+          });
+        }
+        const reply = await exchange(r);
+        afterExchange?.(r.action);
+        if (loseReply === r.action) {
+          loseReply = null;
+          throw new TypeError('The reply was lost after the service applied the request');
+        }
+        const body = JSON.stringify({ ok: true, page: reply });
         return new Response(body, {
           status: 200,
           headers: { 'content-type': 'application/json' },
@@ -283,6 +332,7 @@ async function account(positions: number) {
       const request = init.body as Uint8Array,
         r = JSON.parse(Buffer.from(request).toString());
       requests.push('read-v2');
+      onRequest?.('read-v2');
       onRead?.();
       const gate = readGate;
       if (gate) {
@@ -326,7 +376,7 @@ async function account(positions: number) {
     afterSave: ((before: unknown, next: HistoryMaintenanceProgress) => void) | null = null;
   const use = (task: Task, op: string, kind: Task['kind'] = 'read') => {
     if (!task?.live) throw Error(`${op} outside a storage step`);
-    if (task.kind !== kind) throw Error(`${op} in a ${task.kind} step`);
+    if (task.kind !== 'step' && task.kind !== kind) throw Error(`${op} in a ${task.kind} step`);
     task.ops.push(op);
     ops.push(op);
   };
@@ -376,6 +426,8 @@ async function account(positions: number) {
       if (JSON.stringify(before) !== JSON.stringify(saved)) throw Error('History custody changed');
       saved = structuredClone(parseHistoryMaintenanceProgress(next));
       afterSave?.(before, next);
+      // Phase 575: what custody holds once saved, read back in the same step.
+      return structuredClone(saved);
     },
   };
   // Not part of the phase 571 interface: a command that still read this device's own writing would
@@ -494,6 +546,27 @@ async function account(positions: number) {
     /** Saved progress as an earlier build left it. */
     seed(progress: HistoryMaintenanceProgress) {
       saved = structuredClone(parseHistoryMaintenanceProgress(progress));
+    },
+    /** Phase 575 hooks: see where they are declared. */
+    onRequest(listener: ((label: string) => void) | null) {
+      onRequest = listener;
+    },
+    afterExchange(listener: ((action: string) => void) | null) {
+      afterExchange = listener;
+    },
+    loseReplyTo(action: string) {
+      loseReply = action;
+    },
+    /** Hold the next history exchange of `action` until `release` (or until it is stopped). */
+    holdExchange(action: string) {
+      const gate = deferred(),
+        reached = deferred();
+      exchangeGate = { action, promise: gate.promise, reached: reached.resolve };
+      return { release: gate.resolve, reached: reached.promise };
+    },
+    /** Saved progress changed behind the command, as no device writer may. */
+    overwriteSaved(progress: HistoryMaintenanceProgress | null) {
+      saved = structuredClone(progress);
     },
     run: (command: HistoryMaintenanceCommand, steps = direct) =>
       runHistoryCommand(steps, storage, command, access),
@@ -957,7 +1030,7 @@ it('queue arm A: with each step its own queued task, a send and a receive run wh
   erased(a);
 });
 
-it('queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end', async () => {
+it('queue arm B (production until phase 575, now the control): with the whole command one queued task, a send and a receive wait for it to end', async () => {
   const a = await account(3),
     queue = fifo();
   const held = a.holdRead();
@@ -980,8 +1053,9 @@ it('queue arm B (production in phase 569): with the whole command one queued tas
   erased(a);
 });
 
-it('the live owner runs every history step on the one task it holds: arm B (source text)', () => {
-  // The native wiring runs only inside the Account Worker, which no unit or node test drives.
+it('the live owner runs each history command beside sync through the one coordination, and every authority transition and baseline change retires it (source text; phase 575)', () => {
+  // The native wiring runs only inside the Account Worker, which no unit or node test drives. The
+  // coordination it hands its storage and network tasks to is the one the cases below drive.
   const owner = readFileSync(new URL('../src/crdt/accountReceive.ts', import.meta.url), 'utf8');
   const start = owner.indexOf(
       "history: (command: import('../account/historyMaintenance').HistoryMaintenanceCommand) =>",
@@ -989,17 +1063,57 @@ it('the live owner runs every history step on the one task it holds: arm B (sour
     end = owner.indexOf('remove: (target: string) =>', start);
   expect(start).toBeGreaterThan(0);
   const block = owner.slice(start, end);
-  expect(block).toMatch(/=>\s+runCaptureTask\(async \(task\) => \{\s+await assertCurrent\(task\);/);
-  expect(block).not.toContain('runNetworkTask');
-  expect(
-    block.match(/if \(pendingPromotions\) throw new HistoryReceivePending\(\);/g),
-  ).toHaveLength(1);
-  expect(block).toContain("await import('./historyOwner')");
-  expect(block).toMatch(
-    /signal: task\.signal,\s+guard: \(\) => task\.step\(\(\) => \{\}\),\s+read: \(work\) => work\(task\),\s+write: \(work\) => work\(task\),/,
+  expect(block).toMatch(/=>\s+historyTurns\.command\(async \(steps\) => \{/);
+  expect(block).not.toMatch(/runCaptureTask|runNetworkTask|pendingPromotions|refresh/);
+  expect(block).toMatch(/return runNativeHistoryMaintenance\(\s+steps,/);
+  // The coordination's ports are the owner's own tasks and checks.
+  expect(owner).toMatch(
+    /const historyTurns = createHistoryCoordination<SessionTask>\(\{\s+network: runNetworkTask,\s+storage: \(work\) => runCaptureTask\(\(task\) => work\(task\)\),\s+enter: assertCurrent,\s+refresh: refreshHistoryCustody,\s+pendingHandoffs: \(\) => pendingPromotions,\s+custody: \(\) => expectedRecord,\s+\}\);/,
   );
-  expect(block.match(/await refreshCustody\(\);/g)).toHaveLength(1);
-  expect(block).toMatch(/\} finally \{\s+await refreshCustody\(\);\s+\}\s+\}\),\s+$/);
+  expect(owner.match(/createHistoryCoordination\(|createHistoryCoordination</g)).toHaveLength(1);
+  // A staged handoff's application wakes a waiting write.
+  expect(owner).toMatch(/pendingPromotions--;\s+\/\/[^\n]*\n\s+historyTurns\.handoffSettled\(\);/);
+  expect(owner.match(/pendingPromotions--/g)).toHaveLength(1);
+  // Nothing runs a history command again as a whole, and nothing refuses one for a pending receive.
+  expect(owner).not.toMatch(/afterReceivedHandoffs|HistoryReceivePending/);
+  expect(owner).toMatch(
+    /historyFlights\+\+;\s+try \{\s+(\/\/[^\n]*\n\s+)*await workspace\.whenDurable\(\);\s+return await devices\.history!\(command\);/,
+  );
+  // Manual and automatic commands both come through that one entry.
+  expect(owner.match(/devices\.history!\(/g)).toHaveLength(1);
+  expect(owner).toMatch(/run: \(command\) => runHistory\(command, true\),/);
+  expect(owner).toMatch(/runHistory\(command\)\.catch\(/);
+  // Retired synchronously before each transition or baseline change can yield.
+  for (const site of [
+    /return \{ epoch: 2 as const, head: artifact\.head \};\s+\}\s+\/\/[^\n]*\n\s+historyTurns\.retire\(\);\s+const records = await owner\.carrier\.load\(task\);/,
+    /\/\/[^\n]*\n\s+\/\/[^\n]*\n\s+historyTurns\.retire\(\);\s+suspendCapture\(\);\s+handoff = true;\s+try \{\s+const disposition/,
+    /throw Error\('Membership cannot regress'\);\s+\/\/[^\n]*\n\s+historyTurns\.retire\(\);/,
+    /throw Error\('Choose another saved device'\);\s+historyTurns\.retire\(\);\s+suspendCapture\(\);\s+handoff = true;/,
+    /checkJournal\(\);\s+historyTurns\.retire\(\);\s+const release = retentionReads\.begin\(\);/,
+    /await assertCurrent\(task\);\s+\}\s+historyTurns\.retire\(\);\s+const release = retentionReads\.begin\(\);/,
+    /\} catch \(cause\) \{\s+historyTurns\.retire\(\);\s+handoff = true;\s+void carrier\.close\(\)/,
+  ])
+    expect(owner).toMatch(site);
+  expect(owner.match(/historyTurns\.retire\(\);/g)).toHaveLength(7);
+  expect(owner.match(/retentionReads\.begin\(\)/g)).toHaveLength(2);
+  expect(owner.match(/handoff = true;/g)).toHaveLength(3);
+  // Every local baseline change from the composed owner waits for the turn outside its fence;
+  // the one reachable from inside a fence only takes it if it is free.
+  expect(owner.match(/historyExclusive\(carrier\.signal, \(\) =>/g)).toHaveLength(5);
+  // At review: all five wait for the turn outside the fence, so what each wraps is the fenced queue
+  // itself. One that waited inside its fence would hold typed input for the whole command.
+  expect(
+    owner.match(/historyExclusive\(carrier\.signal, \(\) =>\s+(?:enqueue|enterRetentionFence)\(/g),
+  ).toHaveLength(5);
+  expect(owner).toMatch(
+    /return await historyExclusive\(carrier\.signal, \(\) =>\s+enterRetentionFence\(\(\) =>\s+enqueue\(/,
+  );
+  expect(owner.match(/installLocalBaseline\([^)]*\btrue,?\s*\)/g)).toHaveLength(4);
+  expect(owner).toMatch(
+    /if \(leased\) return installLeasedBaseline\(expectedRevision, advanceEra, operation\);\s+const release = historyTurns\.tryExclusive\(\);\s+if \(!release\) return \{ kind: 'skipped' as const, reason: 'activity-or-journal' as const \};/,
+  );
+  // Refresh follows only history writes, now through the coordination.
+  expect(owner.match(/refreshHistoryCustody/g)).toHaveLength(2);
 });
 
 it('the native binding erases what its opening step made if its scope fails, checks every custody owner, and reads no own writing (source text; phase 569, at review; phase 571)', () => {
@@ -1030,4 +1144,800 @@ it('the native binding erases what its opening step made if its scope fails, che
   expect(source).toMatch(
     /!same\(current\.marker, state\.marker\) \|\|\s+!recordEqual\(current\.record, state\.record\)/,
   );
+});
+
+// ---------------------------------------------------------------------------------------------
+// Phase 575: the command runs beside sync. The cases below drive the production composition: the
+// owner's coordination (`createHistoryCoordination`, which accountReceive.ts gives its own network
+// task, storage queue, authority check and custody refresh), with a queue that has the semantics
+// of accountCapture's `run`. Only the queue, the tasks and the owner's checks are fakes.
+
+type StepTask = Task & {
+  signal: AbortSignal;
+  step<T>(effect: () => T): T;
+  wait<T>(start: () => T | PromiseLike<T>): Promise<T>;
+};
+const inactive = () => Error('This write capability is no longer live.');
+
+/** The owner side, as accountReceive.ts composes it, on a FIFO queue. `stage` and `apply` are what
+ * a receive does to `pendingPromotions` (and `apply` wakes a waiting write, as the owner does). */
+function besideSync(a: Account) {
+  const queue = fifo(),
+    session = new AbortController();
+  let pending = 0,
+    token: object = {},
+    stagedDuringWrite = 0;
+  const tasks: StepTask[] = [],
+    refreshes: StepTask[] = [],
+    writing = new Set<StepTask>();
+  // Runs as each history step's task ends, after its refresh, before the command goes on.
+  let afterTask: ((t: StepTask) => void) | null = null;
+  const task = (): StepTask => {
+    const t: StepTask = {
+      live: true,
+      kind: 'step',
+      ops: [],
+      signal: session.signal,
+      step(effect) {
+        if (!t.live || session.signal.aborted) throw inactive();
+        return effect();
+      },
+      async wait(start) {
+        t.step(() => {});
+        const value = await start();
+        t.step(() => {});
+        return value;
+      },
+    };
+    return t;
+  };
+  let enterFault: Error | null = null;
+  const ports: HistoryOwnerPorts<StepTask> = {
+    network: async (work) => {
+      const t = task();
+      try {
+        return await work(t);
+      } finally {
+        t.live = false;
+      }
+    },
+    storage: (work) =>
+      queue.run('history', async () => {
+        if (session.signal.aborted) throw inactive();
+        const t = task();
+        tasks.push(t);
+        try {
+          return await work(t);
+        } finally {
+          t.live = false;
+          afterTask?.(t);
+        }
+      }),
+    enter: async (t) => {
+      t.step(() => {});
+      if (enterFault) throw enterFault;
+      writing.add(t);
+    },
+    refresh: async (t) => {
+      refreshes.push(t);
+      token = {};
+    },
+    pendingHandoffs: () => pending,
+    custody: () => token,
+  };
+  const coordination = createHistoryCoordination(ports);
+  return {
+    queue,
+    session,
+    coordination,
+    tasks,
+    refreshes,
+    get pending() {
+      return pending;
+    },
+    /** Handoffs staged while a step that went on to save was running, before its refresh. */
+    get stagedDuringWrite() {
+      return stagedDuringWrite;
+    },
+    stage() {
+      pending++;
+      for (const t of writing) if (t.live && t.ops.includes('replace')) stagedDuringWrite++;
+    },
+    apply() {
+      pending--;
+      coordination.handoffSettled();
+    },
+    replaceCustody() {
+      token = {};
+    },
+    failEnter(fault: Error | null) {
+      enterFault = fault;
+    },
+    afterTask(listener: ((t: StepTask) => void) | null) {
+      afterTask = listener;
+    },
+    run: (command: HistoryMaintenanceCommand, storage = a.storage) =>
+      coordination.command((steps) => runHistoryCommand(steps, storage, command, a.access)),
+  };
+}
+type BesideSync = ReturnType<typeof besideSync>;
+
+/** Every save ran in a step whose custody refresh followed it, and only such steps refreshed. */
+function writesRefreshed(s: BesideSync) {
+  const saving = s.tasks.filter((t) => t.ops.includes('replace'));
+  expect(saving.length).toBeGreaterThan(0);
+  expect(s.refreshes).toEqual(saving);
+}
+/** Polls `ready` until it holds; fails loudly after `ms`. */
+async function until(ready: () => boolean, ms: number, what: string) {
+  const deadline = Date.now() + ms;
+  while (!ready()) {
+    if (Date.now() > deadline) throw Error(`${what} (not within ${ms} ms)`);
+    await new Promise((r) => setTimeout(r, 5));
+  }
+}
+const settled = <T>(work: Promise<T>) =>
+  work.then(
+    (value) => ({ value }),
+    (error: unknown) => ({ error }),
+  );
+const ONE_CREATE = [
+  'read:latest',
+  'read:pending',
+  'read:latest',
+  'read:pending',
+  'publish',
+  'read:latest',
+  'admit',
+];
+
+it('production (phase 575): each storage step is its own queued task, so a send and a receive run while a replay read is pending', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  const held = a.holdRead();
+  const run = s.run('create');
+  await within(held.reached, 20000, 'the replay never read');
+  const others = Promise.all([
+    s.queue.run('send', async () => 'sent'),
+    s.queue.run('receive', async () => 'received'),
+  ]);
+  expect(await within(others, 2000, 'sync waited for the replay read')).toEqual([
+    'sent',
+    'received',
+  ]);
+  held.release();
+  expect(await within(run, 20000, 'create')).toMatchObject({ sequence: 1, pending: 'none' });
+  expect(a.requests.filter((r) => r !== 'read-v2')).toEqual(ONE_CREATE);
+  writesRefreshed(s);
+  // Every step did one storage operation; loads after the first were answered from memory.
+  for (const t of s.tasks) expect(t.ops).toHaveLength(1);
+  expect(s.tasks.map((t) => t.ops[0])).toEqual([
+    'open',
+    'custody',
+    'load',
+    ...Array(6).fill('replace'),
+  ]);
+  erased(a);
+});
+
+it('at 2,207 positions sync waits for one short step at most beside the command, where the command as one queued task held it throughout (both arms, phase 575)', async () => {
+  const arms: Record<string, { ms: number; maxWait: number; sends: number; steps: number }> = {};
+  for (const arm of ['beside', 'one-task'] as const) {
+    const a = await account(2207),
+      s = besideSync(a);
+    let done = false;
+    const waits: number[] = [];
+    const lane = (async () => {
+      while (!done) {
+        const t0 = performance.now();
+        await s.queue.run('send', async () => {});
+        waits.push(performance.now() - t0);
+        await new Promise((r) => setTimeout(r, 10));
+      }
+    })();
+    const t0 = performance.now();
+    const status =
+      arm === 'beside'
+        ? await within(s.run('create'), 120000, 'create beside sync')
+        : await within(
+            s.queue.run('history', () => a.run('create')),
+            120000,
+            'create as one task',
+          );
+    const ms = performance.now() - t0;
+    done = true;
+    await lane;
+    expect(status).toMatchObject({ sequence: 1, pending: 'none' });
+    arms[arm] = {
+      ms,
+      maxWait: Math.max(...waits),
+      sends: waits.length,
+      steps: arm === 'beside' ? s.tasks.length : a.steps.length,
+    };
+    erased(a);
+    // Exact snapshot (phase 571): what it published and admitted is the accepted replay.
+    const opened = await openHistoryCheckpoint(
+      a.service.records.get(a.service.latest)!.checkpoint,
+      a.key1,
+      a.authority,
+    );
+    try {
+      expect(sameDocState(opened, a.expected)).toBe(true);
+    } finally {
+      opened.destroy();
+    }
+  }
+  console.log('phase 575 pause at 2,207 positions', JSON.stringify(arms));
+  const beside = arms['beside']!,
+    oneTask = arms['one-task']!;
+  expect(beside.sends).toBeGreaterThan(20);
+  expect(beside.maxWait).toBeLessThan(Math.min(500, beside.ms / 4));
+  expect(oneTask.maxWait).toBeGreaterThan(oneTask.ms * 0.8);
+  expect(beside.steps).toBe(9);
+}, 300000);
+
+it('a write that meets a staged receive handoff after an admission committed waits for its own turn and saves once; the command is never started again (finding 1)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  // As the reviewer injected it: a receive stages a handoff once the service has admitted.
+  a.afterExchange((action) => {
+    if (action === 'admit') s.stage();
+  });
+  const run = settled(s.run('create'));
+  await until(() => a.requests.includes('admit'), 20000, 'never admitted');
+  await new Promise((r) => setTimeout(r, 100));
+  // The save after the admission waits; the queue is free meanwhile.
+  expect(a.saved()?.attempt?.admission).toBeTruthy();
+  expect(
+    await within(
+      s.queue.run('send', async () => 'sent'),
+      1000,
+      'sync waited',
+    ),
+  ).toBe('sent');
+  s.apply();
+  const outcome = await within(run, 20000, 'create');
+  expect(outcome).toEqual({ value: expect.objectContaining({ sequence: 1, pending: 'none' }) });
+  expect(a.saved()).toMatchObject({ attempt: null });
+  // One Create: one of each request, in order, and one opening.
+  expect(a.requests.filter((r) => r !== 'read-v2')).toEqual(ONE_CREATE);
+  expect(a.ops.filter((op) => op === 'open')).toHaveLength(1);
+  expect(s.stagedDuringWrite).toBe(0);
+  writesRefreshed(s);
+  erased(a);
+});
+
+it('an admission whose reply was lost is reconciled by Resume and never becomes a new Create (findings 1 and 4)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  a.loseReplyTo('admit');
+  const lost = await within(settled(s.run('create')), 20000, 'create');
+  expect('error' in lost && lost.error).toBeInstanceOf(HistoryTransportUnavailable);
+  // The service committed it; this device kept the exact attempt with its admission.
+  expect(a.service.sequence).toBe(1);
+  expect(a.saved()?.attempt?.admission).toBeTruthy();
+  erased(a);
+  const before = a.requests.length;
+  // Another Create refuses before anything is replayed, published or admitted.
+  const again = await within(settled(s.run('create')), 20000, 'create again');
+  expect('error' in again && again.error).toMatchObject({ code: 'history-finish-saved' });
+  expect(a.requests.slice(before)).toEqual(['read:latest', 'read:pending']);
+  // Inspection says resume, as automatic maintenance reads it; Resume reconciles the same attempt.
+  expect(await within(s.run('inspect'), 20000, 'inspect')).toMatchObject({ pending: 'resume' });
+  const at = a.requests.length;
+  expect(await within(s.run('resume'), 20000, 'resume')).toMatchObject({
+    sequence: 1,
+    pending: 'none',
+  });
+  expect(a.requests.slice(at)).toEqual(['publish']);
+  expect(a.saved()).toMatchObject({ attempt: null });
+  expect(a.service.records.size).toBe(1);
+  erased(a);
+});
+
+it('a publish whose reply was lost is resumed with its exact saved bytes (finding 4)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  a.loseReplyTo('publish');
+  const lost = await within(settled(s.run('create')), 20000, 'create');
+  expect('error' in lost && lost.error).toBeInstanceOf(HistoryTransportUnavailable);
+  const saved = a.saved()!.attempt!.checkpoint;
+  expect(a.service.pending).toBe(await historyCheckpointHash(saved));
+  expect(await within(s.run('resume'), 20000, 'resume')).toMatchObject({
+    sequence: 1,
+    pending: 'none',
+  });
+  expect(a.service.latest).toBe(await historyCheckpointHash(saved));
+  expect(a.service.records.size).toBe(1);
+  erased(a);
+});
+
+it('a handoff staged just after the storage task before a write, outside any task, makes that write wait: no save runs while a handoff is pending (finding 1)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  let armed = true;
+  // When the publish reaches the service, a status-like task is queued. Its caller stages an empty
+  // handoff a few microtasks after it ends, as the Worker's empty read does after `status`; the
+  // write that follows the publish reply is queued right behind it.
+  a.onRequest((label) => {
+    if (label !== 'publish' || !armed) return;
+    armed = false;
+    let behind!: () => void;
+    const queuedBehind = new Promise<void>((r) => (behind = r));
+    s.queue.onQueued((l) => {
+      if (l === 'history') behind();
+    });
+    void s.queue
+      .run('status', () => within(queuedBehind, 20000, 'no write was queued behind status'))
+      .then(async () => {
+        for (let hop = 0; hop < 3; hop++) await Promise.resolve();
+        s.stage();
+      });
+  });
+  const run = settled(s.run('create'));
+  await until(() => s.pending === 1, 20000, 'the handoff was never staged');
+  await new Promise((r) => setTimeout(r, 50));
+  const savesBefore = a.ops.filter((op) => op === 'replace').length;
+  s.apply();
+  expect(await within(run, 20000, 'create')).toEqual({
+    value: expect.objectContaining({ sequence: 1, pending: 'none' }),
+  });
+  expect(s.stagedDuringWrite).toBe(0);
+  expect(a.ops.filter((op) => op === 'replace').length).toBeGreaterThan(savesBefore);
+  expect(s.tasks.some((t) => t.ops.length === 0)).toBe(true);
+  writesRefreshed(s);
+  erased(a);
+});
+
+it('neither a foreground task every tick nor a receive that stages and applies a handoff back to back can starve a waiting write (phase 575)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  let done = false,
+    foreground = 0,
+    receives = 0;
+  const ticks = (async () => {
+    while (!done) {
+      await s.queue.run('send', async () => {
+        foreground++;
+      });
+      await new Promise((r) => setImmediate(r));
+    }
+  })();
+  // One receive at a time, as the owner's receive lane: it stages inside its commit; the Window
+  // acknowledges a macrotask later and the handoff is applied in its final task; the next page is
+  // already fetched (a range receive), so the next commit is queued at once. No handoff is pending
+  // only between that final task and the next commit.
+  const receive = (async () => {
+    while (!done) {
+      await s.queue.run('receive', async () => s.stage());
+      await new Promise((r) => setImmediate(r));
+      await s.queue.run('finish', async () => s.apply());
+      receives++;
+    }
+  })();
+  const status = await within(s.run('create'), 20000, 'the write starved');
+  done = true;
+  await Promise.all([ticks, receive]);
+  expect(status).toMatchObject({ sequence: 1, pending: 'none' });
+  expect(foreground).toBeGreaterThan(0);
+  expect(receives).toBeGreaterThan(0);
+  expect(s.stagedDuringWrite).toBe(0);
+  writesRefreshed(s);
+  erased(a);
+});
+
+it('the command never holds the queue across a request: every exchange and replay read is sent with no history step queued (phase 575)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  const holders: (string | null)[] = [];
+  a.onRequest(() => holders.push(s.queue.current));
+  expect(await within(s.run('create'), 20000, 'create')).toMatchObject({ sequence: 1 });
+  expect(holders.length).toBe(a.requests.length);
+  expect(holders.filter((h) => h === 'history')).toEqual([]);
+  erased(a);
+});
+
+it('two history commands at once, manual or automatic, run one after the other: no step of the second starts before the first ends (finding 2)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  const log: string[] = [];
+  const tagged = (tag: string): HistoryCommandStorage<Task> => ({
+    open: (t) => (log.push(tag + ':open'), a.storage.open(t)),
+    custody: (t, agree) => (log.push(tag + ':custody'), a.storage.custody(t, agree)),
+    load: (t, agree) => (log.push(tag + ':load'), a.storage.load(t, agree)),
+    replace: (t, agree, before, next) => (
+      log.push(tag + ':replace'),
+      a.storage.replace(t, agree, before, next)
+    ),
+  });
+  const held = a.holdRead();
+  const manual = s.run('create', tagged('manual'));
+  await within(held.reached, 20000, 'the replay never read');
+  const automatic = s.run('inspect', tagged('automatic'));
+  await new Promise((r) => setTimeout(r, 100));
+  expect(log.filter((l) => l.startsWith('automatic'))).toEqual([]);
+  held.release();
+  expect(await within(manual, 20000, 'manual create')).toMatchObject({ sequence: 1 });
+  expect(await within(automatic, 20000, 'automatic inspect')).toMatchObject({ sequence: 1 });
+  const first = log.findIndex((l) => l.startsWith('automatic'));
+  expect(log.slice(0, first).every((l) => l.startsWith('manual'))).toBe(true);
+  expect(log.slice(first).every((l) => l.startsWith('automatic'))).toBe(true);
+  erased(a);
+});
+
+it('a local baseline change waits for a running command, and a command waits for a running baseline change (finding 2)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  const held = a.holdRead();
+  const run = s.run('create');
+  await within(held.reached, 20000, 'the replay never read');
+  let began: { sequence: number; attempt: unknown } | undefined;
+  const baseline = s.coordination.exclusive(new AbortController().signal, async () => {
+    began = { sequence: a.service.sequence, attempt: a.saved()?.attempt };
+  });
+  await new Promise((r) => setTimeout(r, 100));
+  expect(began).toBeUndefined();
+  expect(s.coordination.busy).toBe(true);
+  held.release();
+  await within(Promise.all([run, baseline]), 20000, 'command and baseline');
+  // The baseline change began only once the command had admitted and saved its last progress.
+  expect(began).toEqual({ sequence: 1, attempt: null });
+  // The other way round.
+  let finish!: () => void;
+  const gate = new Promise<void>((r) => (finish = r));
+  const change = s.coordination.exclusive(new AbortController().signal, () => gate);
+  const opens = a.ops.filter((op) => op === 'open').length;
+  const inspect = s.run('inspect');
+  await new Promise((r) => setTimeout(r, 100));
+  expect(a.ops.filter((op) => op === 'open').length).toBe(opens);
+  // A caller that cannot wait (it holds an admission fence) is refused the turn meanwhile.
+  expect(s.coordination.tryExclusive()).toBeUndefined();
+  finish();
+  await within(change, 20000, 'baseline change');
+  expect(await within(inspect, 20000, 'inspect')).toMatchObject({ sequence: 1 });
+  const release = s.coordination.tryExclusive();
+  expect(release).toBeTypeOf('function');
+  release!();
+  erased(a);
+});
+
+it('local reduction retiring the read era mid-command ends the command as an account move: no request, step or save after it, keys erased (finding 2)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  const held = a.holdRead();
+  const run = settled(s.run('create'));
+  await within(held.reached, 20000, 'the replay never read');
+  const requests = a.requests.length,
+    steps = s.tasks.length,
+    saved = structuredClone(a.saved());
+  // What accountReceive.ts does just before `retentionReads.begin()`.
+  s.coordination.retire();
+  const outcome = await within(run, 2000, 'the retired command went on');
+  expect('error' in outcome && outcome.error).toBeInstanceOf(HistoryAccountMoved);
+  expect('error' in outcome && outcome.error).toMatchObject({ code: 'history-authority-changed' });
+  held.release();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(a.requests.length).toBe(requests);
+  expect(s.tasks.length).toBe(steps);
+  expect(a.saved()).toEqual(saved);
+  erased(a);
+});
+
+it('membership installation writing its marker before it replaces the base: the command stops when it begins, before any request or step in that window (finding 2)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  const held = a.holdRead();
+  const run = settled(s.run('create'));
+  await within(held.reached, 20000, 'the replay never read');
+  const requests = a.requests.length,
+    steps = s.tasks.length;
+  let writeMarker!: () => void;
+  const marker = new Promise<void>((r) => (writeMarker = r));
+  // As installMembership: retire, then (in its storage task) the marker write's awaits, and only
+  // then the new base and expected custody.
+  const install = s.queue.run('membership', async () => {
+    s.coordination.retire();
+    await marker;
+    s.replaceCustody();
+  });
+  held.release();
+  await new Promise((r) => setTimeout(r, 100));
+  expect(a.requests.length).toBe(requests);
+  writeMarker();
+  await within(install, 2000, 'installation');
+  const outcome = await within(run, 2000, 'the command went on');
+  expect('error' in outcome && outcome.error).toBeInstanceOf(HistoryAccountMoved);
+  expect(a.requests.length).toBe(requests);
+  expect(s.tasks.length).toBe(steps);
+  erased(a);
+});
+
+it('a write queued behind a transition that retires the command does not save (finding 2)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  let armed = true;
+  // When the publish reaches the service, a transition is queued; the write after the reply queues
+  // behind it, and the transition retires the command before that write starts.
+  a.onRequest((label) => {
+    if (label !== 'publish' || !armed) return;
+    armed = false;
+    let behind!: () => void;
+    const queuedBehind = new Promise<void>((r) => (behind = r));
+    s.queue.onQueued((l) => {
+      if (l === 'history') behind();
+    });
+    void s.queue.run('transition', async () => {
+      await within(queuedBehind, 20000, 'no write was queued behind the transition');
+      s.coordination.retire();
+    });
+  });
+  const saves = () => a.ops.filter((op) => op === 'replace').length;
+  let before = -1;
+  a.afterExchange((action) => {
+    if (action === 'publish') before = saves();
+  });
+  const outcome = await within(settled(s.run('create')), 20000, 'create');
+  expect('error' in outcome && outcome.error).toBeInstanceOf(HistoryAccountMoved);
+  expect(before).toBeGreaterThan(0);
+  expect(saves()).toBe(before);
+  expect(a.saved()?.attempt?.admission).toBeNull();
+  erased(a);
+});
+
+it('a command retired by an authority change ends with the outcome that makes automatic maintenance look again later, not halt (finding 3)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  const held = a.holdRead();
+  const run = settled(s.run('create'));
+  await within(held.reached, 20000, 'the replay never read');
+  s.coordination.retire();
+  const outcome = await within(run, 2000, 'create');
+  expect('error' in outcome).toBe(true);
+  const error = (outcome as { error: unknown }).error;
+  erased(a);
+  // The scheduler as accountReceive.ts wires it, answered with that very error.
+  vi.useFakeTimers();
+  try {
+    const controller = new AbortController();
+    const scheduler = createAutomaticServiceHistory({
+      signal: controller.signal,
+      observe: () => ({ ready: true, hint: undefined }),
+      run: async () => {
+        throw error;
+      },
+      retryable: (cause) => cause instanceof HistoryTransportUnavailable,
+      raced: (cause) => cause instanceof HistoryAccountMoved,
+      refused: (cause) =>
+        cause instanceof HistoryRefusal && cause.code === 'history-unaccepted-writing',
+    });
+    scheduler.refresh();
+    await vi.advanceTimersByTimeAsync(11000);
+    expect(scheduler.status.phase).not.toBe('halted');
+    expect(scheduler.status.reason).toBe('raced');
+    scheduler.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('a command retired while a history exchange is in flight ends as an account move, not as a stopped connection (finding 3)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  const held = a.holdExchange('publish');
+  const run = settled(s.run('create'));
+  await within(held.reached, 20000, 'the publish was never sent');
+  s.coordination.retire();
+  const outcome = await within(run, 2000, 'create');
+  expect('error' in outcome && outcome.error).toBeInstanceOf(HistoryAccountMoved);
+  expect('error' in outcome && outcome.error).toMatchObject({ code: 'history-authority-changed' });
+  // The attempt saved before the publish stays for Resume to reconcile.
+  expect(a.saved()?.attempt?.admission).toBeNull();
+  held.release();
+  erased(a);
+});
+
+it('stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)', async () => {
+  // A baseline change waiting for the turn while a command runs.
+  const a = await account(3),
+    s = besideSync(a);
+  const held = a.holdRead();
+  const run = s.run('create');
+  await within(held.reached, 20000, 'the replay never read');
+  const stop = new AbortController();
+  const waiting = settled(s.coordination.exclusive(stop.signal, async () => 'ran'));
+  stop.abort(Error('Stopped waiting'));
+  const out = await within(waiting, 500, 'the turn wait ignored its signal');
+  expect('error' in out && (out.error as Error).message).toBe('Stopped waiting');
+  held.release();
+  await within(run, 20000, 'create');
+  erased(a);
+
+  // A write waiting for a staged handoff when the owner closes.
+  const b = await account(3),
+    t = besideSync(b);
+  t.stage();
+  const create = settled(t.run('create'));
+  await until(() => b.requests.includes('read:latest'), 20000, 'never started');
+  await new Promise((r) => setTimeout(r, 50));
+  expect(b.ops).not.toContain('replace');
+  t.session.abort(inactive());
+  const closed = await within(create, 500, 'the write wait ignored the closing owner');
+  expect('error' in closed).toBe(true);
+  expect(b.ops).not.toContain('replace');
+  erased(b);
+
+  // The same wait when a transition retires the command.
+  const c = await account(3),
+    u = besideSync(c);
+  u.stage();
+  const retired = settled(u.run('create'));
+  await until(() => c.requests.includes('read:latest'), 20000, 'never started');
+  await new Promise((r) => setTimeout(r, 50));
+  u.coordination.retire();
+  const moved = await within(retired, 500, 'the write wait ignored the retirement');
+  expect('error' in moved && moved.error).toBeInstanceOf(HistoryAccountMoved);
+  expect(c.ops).not.toContain('replace');
+  erased(c);
+});
+
+it('stopping reaches a request in flight that would never answer: the command ends at once (finding 4)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  const held = a.holdRead();
+  const run = settled(s.run('create'));
+  await within(held.reached, 20000, 'the replay never read');
+  // The held read is never released: only the retirement can end it.
+  s.coordination.retire();
+  const outcome = await within(run, 1000, 'the request outlived the retirement');
+  expect('error' in outcome && outcome.error).toBeInstanceOf(HistoryAccountMoved);
+  erased(a);
+});
+
+it('progress loads are answered from what the command last read or wrote while custody is unchanged; once custody changes the next load is read and a changed progress refuses before any request (phase 575)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  expect(await within(s.run('create'), 20000, 'create')).toMatchObject({ sequence: 1 });
+  expect(s.tasks.filter((t) => t.ops[0] === 'load')).toHaveLength(1);
+
+  // Once the first save's step has ended, progress changes behind the command, and custody with
+  // it, as another storage task that changed custody would leave it.
+  const b = await account(3),
+    t = besideSync(b);
+  let armed = true;
+  t.afterTask((task) => {
+    if (!armed || !task.ops.includes('replace')) return;
+    armed = false;
+    b.overwriteSaved({ ...b.saved()!, catalog: null });
+    t.replaceCustody();
+  });
+  const outcome = await within(settled(t.run('create')), 20000, 'create');
+  // The save's own cold read is read again in a step, finds the change and refuses.
+  expect('error' in outcome && outcome.error).toMatchObject({
+    code: 'history-local-progress',
+    message: 'History progress did not persist',
+  });
+  // The first save followed `read:latest`; nothing was sent after the change.
+  expect(b.requests).toEqual(['read:latest']);
+  expect(t.tasks.map((x) => x.ops[0])).toEqual(['open', 'custody', 'load', 'replace', 'load']);
+  erased(b);
+});
+
+it('a write step refreshes custody even when its save fails, and no read step refreshes (phase 575)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  const replace = a.storage.replace;
+  let fail = true;
+  a.storage.replace = async (task, agree, before, next) => {
+    if (fail) {
+      fail = false;
+      task.ops.push('replace');
+      throw Error('Seal reserved, then the save failed');
+    }
+    return replace(task, agree, before, next);
+  };
+  const outcome = await within(settled(s.run('create')), 20000, 'create');
+  expect('error' in outcome && (outcome.error as Error).message).toBe(
+    'Seal reserved, then the save failed',
+  );
+  expect(s.refreshes).toHaveLength(1);
+  expect(s.refreshes[0]!.ops).toEqual(['replace']);
+  expect(s.tasks.filter((t) => t.ops[0] !== 'replace').every((t) => !s.refreshes.includes(t))).toBe(
+    true,
+  );
+  erased(a);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Phase 575, at review (the coordinating session). Each case below was added because a wrong
+// variant of the coordination passed every case above; the record's "At review" names them.
+
+it("the owner's turn is given up by a waiter that stops, by a baseline change that throws, and is held by the install that takes it without waiting (phase 575, at review)", async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  const held = a.holdRead();
+  const run = s.run('create');
+  await within(held.reached, 20000, 'the replay never read');
+  // Two baseline changes wait behind the command; the first one's signal stops.
+  const stop = new AbortController();
+  const stopped = settled(s.coordination.exclusive(stop.signal, async () => 'ran'));
+  const next = s.coordination.exclusive(new AbortController().signal, async () => 'next ran');
+  stop.abort(Error('Stopped waiting'));
+  expect('error' in (await within(stopped, 500, 'the turn wait ignored its signal'))).toBe(true);
+  held.release();
+  await within(run, 20000, 'create');
+  // The turn passes over the waiter that left the line, to the one behind it.
+  expect(await within(next, 2000, 'the turn went to the waiter that had stopped')).toBe('next ran');
+  expect(s.coordination.busy).toBe(false);
+  // A baseline change that throws gives the turn up.
+  const thrown = await within(
+    settled(
+      s.coordination.exclusive(new AbortController().signal, async () => {
+        throw Error('Baseline change failed');
+      }),
+    ),
+    2000,
+    'the baseline change',
+  );
+  expect('error' in thrown && (thrown.error as Error).message).toBe('Baseline change failed');
+  expect(s.coordination.busy).toBe(false);
+  // The install that takes the turn without waiting (the Worker's route) holds it: a command
+  // started meanwhile opens nothing until it is released.
+  const release = s.coordination.tryExclusive();
+  expect(release).toBeTypeOf('function');
+  expect(s.coordination.busy).toBe(true);
+  const opens = a.ops.filter((op) => op === 'open').length;
+  const inspect = s.run('inspect');
+  await new Promise((r) => setTimeout(r, 100));
+  expect(a.ops.filter((op) => op === 'open').length).toBe(opens);
+  release!();
+  expect(await within(inspect, 20000, 'inspect')).toMatchObject({ sequence: 1 });
+  expect(s.coordination.busy).toBe(false);
+  erased(a);
+});
+
+it("every storage step starts with the owner's own authority check: once that fails the step does no storage work and the command ends with that failure (phase 575, at review)", async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  const held = a.holdRead();
+  const run = settled(s.run('create'));
+  await within(held.reached, 20000, 'the replay never read');
+  const ops = a.ops.length,
+    saved = structuredClone(a.saved());
+  // What `assertCurrent` throws when stored custody no longer matches what the owner expects.
+  s.failEnter(Error('Inbound authority changed before commit'));
+  held.release();
+  const outcome = await within(run, 20000, 'create');
+  expect('error' in outcome && (outcome.error as Error).message).toBe(
+    'Inbound authority changed before commit',
+  );
+  // The step that met the failed check read and wrote nothing, and no step ran after it.
+  expect(a.ops.length).toBe(ops);
+  expect(a.saved()).toEqual(saved);
+  expect(s.refreshes.every((t) => t.ops.includes('replace'))).toBe(true);
+  erased(a);
+});
+
+it('a save that did not persist is refused by what its own step read back, before any further request or step (phase 575, at review)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  const replace = a.storage.replace;
+  let lost = true;
+  a.storage.replace = async (task, agree, before, next) => {
+    const readBack = await replace(task, agree, before, next);
+    if (!lost) return readBack;
+    lost = false;
+    // The save reported nothing wrong, but custody kept what it had; the step reads that back.
+    a.overwriteSaved(before);
+    return structuredClone(before);
+  };
+  const outcome = await within(settled(s.run('create')), 20000, 'create');
+  expect('error' in outcome && outcome.error).toMatchObject({
+    code: 'history-local-progress',
+    message: 'History progress did not persist',
+  });
+  // The first save followed `read:latest`. Its check was answered by what the save's step read
+  // back, so nothing was sent and no storage step ran after it.
+  expect(a.requests).toEqual(['read:latest']);
+  expect(s.tasks.map((x) => x.ops[0])).toEqual(['open', 'custody', 'load', 'replace']);
+  erased(a);
 });

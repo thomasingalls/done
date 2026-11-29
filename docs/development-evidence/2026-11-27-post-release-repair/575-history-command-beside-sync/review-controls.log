@@ -1,0 +1,13 @@
+NONE exit 0 | passed 68 | failed 0 | 16.5 s
+A1 exit 1 | passed 67 | failed 1 | 18.3 s
+     historyCommandSteps.test.ts: the owner's turn is given up by a waiter that stops, by a baseline change that throws, and is held by the install that takes it without waiting (phase 575, at review)
+A3 exit 1 | passed 67 | failed 1 | 16.1 s
+     historyCommandSteps.test.ts: the owner's turn is given up by a waiter that stops, by a baseline change that throws, and is held by the install that takes it without waiting (phase 575, at review)
+A4 exit 1 | passed 67 | failed 1 | 16.2 s
+     historyCommandSteps.test.ts: the owner's turn is given up by a waiter that stops, by a baseline change that throws, and is held by the install that takes it without waiting (phase 575, at review)
+A7 exit 1 | passed 67 | failed 1 | 16.3 s
+     historyCommandSteps.test.ts: every storage step starts with the owner's own authority check: once that fails the step does no storage work and the command ends with that failure (phase 575, at review
+B1 exit 1 | passed 67 | failed 1 | 16.3 s
+     historyCommandSteps.test.ts: a save that did not persist is refused by what its own step read back, before any further request or step (phase 575, at review)
+C1 exit 1 | passed 67 | failed 1 | 16.2 s
+     historyCommandSteps.test.ts: the live owner runs each history command beside sync through the one coordination, and every authority transition and baseline change retires it (source text; phase 575)

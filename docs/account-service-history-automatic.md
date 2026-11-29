@@ -54,10 +54,17 @@ The existing explicit history controls and refusal behavior remain available.
 
 ## Activation blockers
 
-1. Native `create`/`verify` still perform potentially long cold preparation in the storage tail.
-   Quiet at entry does not guarantee responsiveness after input arrives. Do not enable unattended
-   production work until preparation can pause/release ownership and preserve verified work across
-   short unlocked sessions, or equivalent evidence establishes a safe bound.
+1. ~~Native `create`/`verify` still perform potentially long cold preparation in the storage tail.~~
+   *Amended by phase 575 (2026-11-28).* The assumption under this blocker, that cold preparation
+   has to run in the storage tail, has expired: every history command now runs beside sync, in the
+   owner's network task, and enters the storage queue only for its short storage steps (opening,
+   custody, the first progress load, each save), so sending and receiving run between them
+   ([evidence](development-evidence/2026-11-27-post-release-repair/575-history-command-beside-sync/README.md)).
+   What remains of the blocker: quiet at entry still does not guarantee responsiveness at the
+   moment the service publishes, admits or prunes (the 1.5 to 2.2 s the lab saw, accepted for now
+   by the operator), the command's reads are not yet paced to leave sync its request allowance
+   (step S4), the scheduler does not yet start under continuous typing (S6), and the lab gate (S7)
+   has not run. Do not enable unattended production work until those are met.
 2. A saved proposal awaiting another device currently pins local retirement. Reconciliation after
    independent admission clears that pin through the existing exact saved attempt. With an offline
    peer the wait can be long. Do not silently remove the pin, auto-discard manual work or weaken

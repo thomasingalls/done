@@ -1,0 +1,37 @@
+#!/bin/zsh
+# Phase 575 base controls: swap the five product files to 31b385e37 and remove the new module, build
+# dist and the lab bundle, start the five packaged files, restore the moment the automatic-history
+# spec has built its own bundle from source, check every sha256, then wait for the run to end.
+set -u
+W=/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+S=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/575b
+L=$S/lab
+F=(src/crdt/accountReceive.ts src/crdt/historyCommand.ts src/crdt/historyOwner.ts src/crdt/historyReceiveFence.ts src/account/scopedTransport.ts)
+BS=src/crdt/historyBesideSync.ts
+cd $W || exit 2
+mkdir -p $S/tipcopy/src/crdt $S/tipcopy/src/account
+for f in $F $BS; do cp $f $S/tipcopy/$f; done
+shasum -a 256 $F $BS > $S/tip.sha256
+restore() {
+  for f in $F $BS; do cp $S/tipcopy/$f $f; done
+  shasum -a 256 -c $S/tip.sha256 > $S/restore-check.txt 2>&1 && echo "restored $(date +%T)" >> $S/runs.txt || echo "RESTORE CHECK FAILED $(date +%T)" >> $S/runs.txt
+}
+trap restore EXIT
+trap 'restore; exit 1' TERM INT
+echo "base swap start $(date +%T) load $(sysctl -n vm.loadavg)" >> $S/runs.txt
+for f in $F; do git show 31b385e37:$f > $f; done
+rm $BS
+# The base's tsc step would read this phase's tests, which import the new module; vite builds the
+# application alone, as `pnpm build` does after tsc.
+timeout 600 pnpm exec vite build > $S/build-base.log 2>&1; echo "base vite build exit $? $(date +%T)" >> $S/runs.txt
+# The base lab bundle was built in the first base window (23:19:37) and is kept.
+rm -rf test-results/packaged-account/artifacts
+echo "packaged-base start $(date +%T) load $(sysctl -n vm.loadavg)" >> $S/runs.txt
+timeout 1500 pnpm exec playwright test --config playwright.packaged-account.config.ts test/packaged-account/automatic-history.spec.ts test/packaged-account/history.spec.ts test/packaged-account/membership-connection.spec.ts test/packaged-account/receiver-compatibility.spec.ts test/packaged-account/recovery.spec.ts > $S/packaged-base.log 2>&1 &
+PW=$!
+deadline=$(( $(date +%s) + 300 ))
+until [ -n "$(find test-results/packaged-account/artifacts -path '*automatic-history-app/index.html' 2>/dev/null | head -1)" ] || [ $(date +%s) -gt $deadline ]; do sleep 1; done
+echo "automatic-history bundle seen $(date +%T)" >> $S/runs.txt
+restore
+trap - EXIT TERM INT
+wait $PW; echo "packaged-base end $(date +%T) exit $? load $(sysctl -n vm.loadavg)" >> $S/runs.txt

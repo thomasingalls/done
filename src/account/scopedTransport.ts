@@ -115,6 +115,28 @@ function refusal(value: unknown): string | undefined {
   return v['refusal'];
 }
 
+/** Stops this request's wait for shared work (the login's access, a grant another request is
+ * acquiring) as soon as its own signal stops; the shared work goes on for its other callers. Before
+ * phase 575 the wait ended only when that work settled, so stopping a history command could wait
+ * out another request's grant. */
+function until<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(signal.reason);
+    signal.addEventListener('abort', stop, { once: true });
+    work.then(
+      (value) => {
+        signal.removeEventListener('abort', stop);
+        resolve(value);
+      },
+      (cause: unknown) => {
+        signal.removeEventListener('abort', stop);
+        reject(cause);
+      },
+    );
+  });
+}
+
 /** One cache per unlocked runtime. The binding is supplied by its actual key/slot owner.
  * Only explicit authorization failures permit a bounded retry of the captured request bytes. */
 export class ScopedTransport {
@@ -318,7 +340,7 @@ export class ScopedTransport {
     try {
       for (;;) {
         signal.throwIfAborted();
-        const auth = await binding.login.authorization();
+        const auth = await until(binding.login.authorization(), signal);
         signal.throwIfAborted();
         if (!auth) {
           if (
@@ -343,7 +365,7 @@ export class ScopedTransport {
                 })
                 .catch(() => {});
             }
-            grant = await pending;
+            grant = await until(pending, signal);
             signal.throwIfAborted();
             // This owner uses at most enrollment and workspace scopes. Bound stale-session entries.
             if (this.#cache.size >= 4) this.#cache.delete(this.#cache.keys().next().value!);

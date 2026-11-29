@@ -1,0 +1,50 @@
+"""lab575: summarize run JSON files (python3 -I summarize.py run.json ...). Per command: duration,
+probe delays both ways against the 569i bound (max(1000, 2 x idle max)), history steps (count,
+longest), the longest storage task and the longest wait of a task queued during the command, and
+HTTP 429s by kind (h: history replay read; hx: history exchange; o/cat: sync and other)."""
+import json, sys
+from collections import Counter
+
+out = {}
+for path in sys.argv[1:]:
+    d = json.load(open(path))
+    name = path.split('/')[-1][:-5]
+    idle = [b['peerMs'] for b in d.get('baseline', []) if b.get('peerMs') is not None]
+    limit = max(1000, 2 * max(idle)) if idle else None
+    print('=' * 100)
+    print(name, 'rtt', d['rtt'], 'idle peer ms', idle, 'bound', limit, 'errors', len(d.get('errors', [])))
+    rows = []
+    for p in d['phases']:
+        if p.get('skipped'):
+            print('  %-8s skipped: %s' % (p['name'], p['skipped'])); continue
+        c0, c1 = p['clickAt'], p.get('finishedAt') or p['clickAt']
+        role = p['role']
+        probes = p.get('probes', [])
+        busy = [x['peerMs'] for x in probes if x['role'] == role]
+        other = [x['peerMs'] for x in probes if x['role'] != role]
+        mx = lambda xs: (max([10**9 if v is None else v for v in xs]) if xs else None)
+        lb = p.get('labBusy') or {}
+        h = [x for x in lb.get('h', []) if x[2] >= c0 and x[0] <= c1]
+        q = [x for x in lb.get('q', []) if x[2] >= c0 and x[0] <= c1]
+        hold = max([x[2] - x[1] for x in q] or [0])
+        waits = max([x[1] - x[0] for x in q if x[0] >= c0] or [0])
+        steps = [x[2] - x[1] for x in h]
+        f = [x for x in lb.get('f', []) if c0 <= x[0] <= c1]
+        t429 = Counter(('h' if x[4] == 'h' else 'hx' if x[4].startswith('hx') else 'sync') for x in f if x[3] == 429)
+        st = (p.get('after') or {}).get('status')
+        al = (p.get('after') or {}).get('alert')
+        r = {
+            'cmd': p['name'], 'role': role, 'durationMs': p.get('durationMs'),
+            'busyToPeerMaxMs': mx(busy), 'otherToBusyMaxMs': mx(other), 'probes': [len(busy), len(other)],
+            'pass': (limit is not None and mx(busy) is not None and mx(other) is not None and mx(busy) <= limit and mx(other) <= limit) if p['name'] in ('create', 'verify', 'prune', 'create2', 'verify2') else None,
+            'historySteps': len(steps), 'longestStepMs': max(steps or [0]), 'stepMsSum': sum(steps),
+            'longestStorageTaskMs': hold, 'longestQueueWaitMs': waits, '429': dict(t429),
+            'status': (st or '')[:90], 'alert': (al or '')[:90],
+        }
+        rows.append(r)
+        print('  %-8s %s %6s ms | busy->peer %6s other->busy %6s probes %s %s | steps %d longest %d sum %d | longest task %d, longest wait %d | 429 %s | %s %s' % (
+            r['cmd'], role, r['durationMs'], r['busyToPeerMaxMs'], r['otherToBusyMaxMs'], r['probes'],
+            {True: 'PASS', False: 'FAIL', None: ''}[r['pass']], r['historySteps'], r['longestStepMs'], r['stepMsSum'],
+            hold, waits, r['429'], r['status'][:60], r['alert'][:60]))
+    out[name] = {'rtt': d['rtt'], 'idle': idle, 'bound': limit, 'commands': rows, 'errors': d.get('errors', [])[:20]}
+json.dump(out, open(sys.argv[1].rsplit('/', 1)[0] + '/summary.json', 'w'), indent=1)

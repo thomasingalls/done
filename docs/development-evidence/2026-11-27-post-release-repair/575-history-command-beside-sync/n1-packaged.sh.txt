@@ -1,0 +1,27 @@
+#!/bin/zsh
+# Packaged control for N1: the native save returns nothing instead of what it read back. Build with
+# it (swap window: the build only), restore and check the sha256, run the history spec's sole-device
+# case against that build, then rebuild dist from the tip.
+set -u
+W=/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+S=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/575b
+HO=src/crdt/historyOwner.ts
+cd $W || exit 2
+cp $HO $S/n1-original.ts
+before=$(shasum -a 256 $HO | cut -d' ' -f1)
+restore() { cp $S/n1-original.ts $HO; [ "$(shasum -a 256 $HO | cut -d' ' -f1)" = "$before" ] && echo "n1 restored $(date +%T)" >> $S/runs.txt || echo "N1 RESTORE FAILED" >> $S/runs.txt; }
+trap restore EXIT
+trap 'restore; exit 1' TERM INT
+python3 - <<'PY'
+p='src/crdt/historyOwner.ts'
+s=open(p).read()
+a='        await owner.replace(before, next);\n        return owner.load();'
+assert s.count(a)==1
+open(p,'w').write(s.replace(a,'        await owner.replace(before, next);\n        return null;'))
+PY
+echo "n1 swap $(date +%T)" >> $S/runs.txt
+timeout 600 pnpm exec vite build > $S/build-n1.log 2>&1; echo "n1 build exit $? $(date +%T)" >> $S/runs.txt
+restore
+trap - EXIT TERM INT
+timeout 600 pnpm exec playwright test --config playwright.packaged-account.config.ts test/packaged-account/history.spec.ts:24 > $S/packaged-n1.log 2>&1; echo "n1 run exit $? $(date +%T)" >> $S/runs.txt
+timeout 600 pnpm exec vite build > $S/build-tip-again.log 2>&1; echo "tip dist rebuilt exit $? $(date +%T)" >> $S/runs.txt

@@ -24,24 +24,27 @@ export function historyHandoffProbe(): Plugin {
             '\n        if (globalThis.__historyBeforeApply) await globalThis.__historyBeforeApply(updates.length);',
         );
       }
-      if (id.endsWith('/src/crdt/historyReceiveFence.ts')) {
+      // Phase 575: a history command starts once, after the durability barrier in `runHistory`;
+      // each of its writes checks for a staged handoff inside its own storage task.
+      if (id.endsWith('/src/crdt/accountReceive.ts')) {
         hits.add('drain');
         return insert(
           code,
-          '    await whenDurable();',
+          '        await workspace.whenDurable();\n        return await devices.history!(command);',
           `
           if (globalThis.__historyWaiting) globalThis.__historyWaiting();
-          await whenDurable();
-          if (globalThis.__historyAfterDrain) await globalThis.__historyAfterDrain();`,
+          await workspace.whenDurable();
+          if (globalThis.__historyAfterDrain) await globalThis.__historyAfterDrain();
+          return await devices.history!(command);`,
         );
       }
-      if (id.endsWith('/src/crdt/accountReceive.ts')) {
+      if (id.endsWith('/src/crdt/historyBesideSync.ts')) {
         hits.add('guard');
-        const at = 'if (pendingPromotions) throw new HistoryReceivePending();';
+        const at = 'if (ports.pendingHandoffs()) return { again: true as const };';
         return insert(
           code,
           at,
-          'globalThis.__historyPending?.push(pendingPromotions);\n' +
+          'globalThis.__historyPending?.push(ports.pendingHandoffs());\n' +
             (process.env['HISTORY_HANDOFF_CONTROL'] === 'omit-pending-check' ? '' : at),
         );
       }
@@ -115,21 +118,22 @@ export async function historyDuringReceive(first: Page, second: Page) {
       );
       await add(second, 'Local writing while history waits');
     }
+    // Phase 575: the command is never started again; a write meeting the staged handoff waits for
+    // its turn before it queues, so no write's own check ever sees one pending.
     if (mode === 'late') {
       await second.evaluate(() => (globalThis as unknown as Hooks).__historyReleaseDrain!());
       await expect
         .poll(() => second.evaluate(() => (globalThis as unknown as Hooks).__historyWaits))
-        .toBe(2);
-      expect(
-        await second.evaluate(() => (globalThis as unknown as Hooks).__historyPending),
-      ).toEqual([1]);
+        .toBe(1);
     } else {
       await check.click();
       await second.waitForFunction(() => (globalThis as unknown as Hooks).__historyWaits! >= 1);
-      expect(
-        await second.evaluate(() => (globalThis as unknown as Hooks).__historyPending),
-      ).toEqual([]);
     }
+    expect(
+      (await second.evaluate(() => (globalThis as unknown as Hooks).__historyPending))!.every(
+        (n) => n === 0,
+      ),
+    ).toBe(true);
     await expect(check).toBeDisabled();
     await second.evaluate(() => (globalThis as unknown as Hooks).__historyReleaseApply!());
     await expect(check).toBeEnabled();
@@ -140,8 +144,10 @@ export async function historyDuringReceive(first: Page, second: Page) {
       ),
     ).toBe('active');
     expect(
-      (await second.evaluate(() => (globalThis as unknown as Hooks).__historyPending))!.at(-1),
-    ).toBe(0);
+      (await second.evaluate(() => (globalThis as unknown as Hooks).__historyPending))!.every(
+        (n) => n === 0,
+      ),
+    ).toBe(true);
     if (mode === 'content') {
       await expect(second.locator('.shell')).toContainText(
         'Remote writing during history inspection',

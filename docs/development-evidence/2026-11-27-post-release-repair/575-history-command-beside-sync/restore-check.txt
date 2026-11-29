@@ -1,0 +1,6 @@
+src/crdt/accountReceive.ts: OK
+src/crdt/historyCommand.ts: OK
+src/crdt/historyOwner.ts: OK
+src/crdt/historyReceiveFence.ts: OK
+src/account/scopedTransport.ts: OK
+src/crdt/historyBesideSync.ts: OK

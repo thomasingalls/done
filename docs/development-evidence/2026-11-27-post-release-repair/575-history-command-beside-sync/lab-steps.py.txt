@@ -1,0 +1,22 @@
+"""Per command, from the Account Worker's own records: history steps (count, time each held the
+queue, wait before it started), every storage task in the window, and fetch 429s by tag."""
+import json, sys, statistics
+from collections import Counter
+d = json.load(open(sys.argv[1]))
+print('debugWorkers', d.get('debugWorkers'))
+for p in d['phases']:
+    if p.get('skipped'): continue
+    c0, c1 = p['clickAt'], p.get('finishedAt') or p['clickAt']
+    lb = p.get('labBusy') or {}
+    h = [x for x in lb.get('h', []) if c0 - 500 <= x[1] <= c1]
+    q = [x for x in lb.get('q', []) if x[2] >= c0 and x[0] <= c1]
+    hold = [x[2] - x[1] for x in h]
+    wait = [x[1] - x[0] for x in h]
+    other = [x for x in q if not any(abs(x[1] - y[1]) <= 1 and abs(x[2] - y[2]) <= 1 for y in h)]
+    f = [x for x in lb.get('f', []) if c0 <= x[0] <= c1]
+    t429 = Counter(x[4] for x in f if x[3] == 429)
+    tags = Counter(x[4] if x[4] in ('h', 'o', 'cat') else 'hx' for x in f)
+    print('%-8s %s %6s ms | history steps %d: held max %d median %s sum %d; waited max %d | other storage tasks %d, longest %d; longest wait of any task queued in it %d | fetches %s 429 %s' % (
+        p['name'], p['role'], p.get('durationMs'), len(h), max(hold or [0]), (statistics.median(hold) if hold else '-'), sum(hold), max(wait or [0]),
+        len(other), max([x[2] - x[1] for x in other] or [0]), max([x[1] - x[0] for x in q if x[0] >= c0] or [0]), dict(tags), dict(t429)))
+    if h: print('          steps (held ms):', [x[2] - x[1] for x in h])

@@ -44,13 +44,17 @@ function nativeHistoryStorage({ kind, slotId, code }: Slot): HistoryCommandStora
       ),
     custody: (task, agree) => custody(task, agree, async () => {}),
     load: (task, agree) => custody(task, agree, (owner) => owner.load()),
+    // The save compares with custody and reads it back; what it read back is returned (phase 575).
     replace: (task, agree, before, next) =>
-      custody(task, agree, (owner) => owner.replace(before, next)),
+      custody(task, agree, async (owner) => {
+        await owner.replace(before, next);
+        return owner.load();
+      }),
   };
 }
 
-/** `steps` decides how each storage step reaches the task; until the command runs beside sync,
- * accountReceive.ts runs them all on the one task the command holds. */
+/** `steps` decides how each storage step reaches the task; since phase 575 accountReceive.ts runs
+ * each as its own queued storage task beside sync (historyBesideSync.ts). */
 export function runNativeHistoryMaintenance(
   steps: HistoryCommandSteps<SessionTask>,
   slot: Slot,

@@ -2,7 +2,9 @@
  * a few short steps that each open what they need; timeline checks, exchanges, the cold replay,
  * signing and the checkpoint work run between them with only the signal and the liveness check.
  * Storage is injected, so this module imports no browser storage; historyOwner.ts binds it. Since
- * phase 571 no step reads this device's own saved writing: a new snapshot is the accepted replay. */
+ * phase 571 no step reads this device's own saved writing: a new snapshot is the accepted replay.
+ * Since phase 575 each step is its own queued storage task (historyBesideSync.ts), and a progress
+ * load is answered from what the command last read or wrote while the owner's custody is unchanged. */
 import { readHistorySource, historyReplayStart } from './historySource';
 import { createHistoryCheckpoint, admitHistoryCheckpoint } from './historyCheckpoint';
 import { createHistoryTransport } from '../account/historyHttp';
@@ -57,6 +59,12 @@ export interface HistoryCommandSteps<Task> {
   read<T>(work: (task: Task) => Promise<T>): Promise<T>;
   /** A short step that writes this device's history progress. */
   write<T>(work: (task: Task) => Promise<T>): Promise<T>;
+  /** Optional (phase 575). Names the custody the owner last verified, by identity: read inside a
+   * load step, or once a write step has settled, it names what that step saw or left, and a later
+   * call returns the same value only if nothing has changed custody since. With it, a progress load
+   * is answered from what the command itself last read or wrote while that holds; without it, every
+   * load is a storage step. */
+  custody?(): unknown;
 }
 
 /** What the opening step copies out of the source. `keys` and `signing` belong to the command
@@ -157,12 +165,14 @@ export interface HistoryCommandStorage<Task> {
     task: Task,
     agree: (owner: HistoryCustodyOwner) => void,
   ): Promise<HistoryMaintenanceProgress | null>;
+  /** Compare-and-replace; returns the progress custody holds once it has saved, read back in the
+   * same step (phase 575). */
   replace(
     task: Task,
     agree: (owner: HistoryCustodyOwner) => void,
     before: HistoryMaintenanceProgress | null,
     next: HistoryMaintenanceProgress,
-  ): Promise<void>;
+  ): Promise<HistoryMaintenanceProgress | null>;
 }
 
 /** Why a read of accepted writing returned nothing, from the transport's own closed diagnostic
@@ -338,6 +348,36 @@ export async function runHistoryCommand<Task>(
         throw new HistoryRefusal('history-authority-changed', 'History custody and source differ');
     };
     await steps.read((task) => storage.custody(task, agree));
+    // Phase 575: what this command last read or wrote in a storage step, with the custody that step
+    // saw or left. While the owner's custody is still that one, a load is answered from it: only
+    // this command writes its progress (the owner runs one history command at a time), and every
+    // other change to custody replaces it or ends the command first. Each save still compares with
+    // custody and reads it back inside its own step.
+    let known: { value: HistoryMaintenanceProgress | null; custody: unknown } | undefined;
+    const remember = (value: HistoryMaintenanceProgress | null) => {
+      known = steps.custody
+        ? { value: structuredClone(value), custody: steps.custody() }
+        : undefined;
+    };
+    const load = async () => {
+      if (known && steps.custody && steps.custody() === known.custody) {
+        guard();
+        return structuredClone(known.value);
+      }
+      known = undefined;
+      return steps.read(async (task) => {
+        const value = await storage.load(task, agree);
+        remember(value);
+        return value;
+      });
+    };
+    const replace = async (
+      before: HistoryMaintenanceProgress | null,
+      next: HistoryMaintenanceProgress,
+    ) => {
+      known = undefined;
+      remember(await steps.write((task) => storage.replace(task, agree, before, next)));
+    };
     const status = await runHistoryMaintenance(
       {
         authority,
@@ -399,9 +439,8 @@ export async function runHistoryCommand<Task>(
       command,
       {
         signal: steps.signal,
-        load: () => steps.read((task) => storage.load(task, agree)),
-        replace: (before, next) =>
-          steps.write((task) => storage.replace(task, agree, before, next)),
+        load,
+        replace,
         exchange,
       },
     );

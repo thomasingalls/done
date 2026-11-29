@@ -95,7 +95,7 @@ import {
   verifyHistoryInstall,
 } from './historyInstall';
 import { recordEqual, type CustodyRecord } from './custodyRecord';
-import { afterReceivedHandoffs, HistoryReceivePending } from './historyReceiveFence';
+import { createHistoryCoordination } from './historyBesideSync';
 import {
   rememberAccountTransition,
   clearAccountTransition,
@@ -1057,6 +1057,59 @@ async function openAccountReceiveOwner(
   rangeTail = createReceiveRangeTail(carrier.signal);
   if (composed) quietOriginals = createReceiveQuietPages(carrier.signal);
   invalidateFinalPermission = invalidateFinalApply;
+  // History owns only its encrypted progress and shared seal reservations. After each history
+  // write step, on success or an interrupted reservation, refresh the live custody fence.
+  const refreshHistoryCustody = async (task: SessionTask) => {
+    try {
+      const current = joined
+        ? await readJoinedAccount(task, options.slotId, options.code)
+        : await readPromotion(task, options.slotId, options.code);
+      const record = current.record;
+      const expected = {
+        ...expectedRecord,
+        seal_reserved: record.seal_reserved,
+        ...(record.history ? { history: record.history } : {}),
+        mac: record.mac,
+      };
+      const oldPayload = joined
+        ? joinedPayload({
+            ...(current as Awaited<ReturnType<typeof readJoinedAccount>>).marker!,
+            custodyMac: hex(expectedRecord.mac),
+          })
+        : promotionPayload({
+            ...(current as Awaited<ReturnType<typeof readPromotion>>).marker!,
+            custodyMac: hex(expectedRecord.mac),
+            sealReserved: expectedRecord.seal_reserved,
+          });
+      if (
+        !recordEqual(record, expected) ||
+        record.seal_reserved < expectedRecord.seal_reserved ||
+        !sameBytes(oldPayload, expectedPayload)
+      ) {
+        throw Error('Account custody changed during history maintenance');
+      }
+      expectedRecord = record;
+      invalidateAuthority(true);
+      expectedPayload = joined
+        ? joinedPayload((current as Awaited<ReturnType<typeof readJoinedAccount>>).marker!)
+        : promotionPayload((current as Awaited<ReturnType<typeof readPromotion>>).marker!);
+    } catch (cause) {
+      historyTurns.retire();
+      handoff = true;
+      void carrier.close().catch(() => {});
+      throw cause;
+    }
+  };
+  // Phase 575: a history command runs beside sync. Its steps each queue on their own; each write
+  // waits outside both queues for staged receive handoffs to be applied and then runs once.
+  const historyTurns = createHistoryCoordination<SessionTask>({
+    network: runNetworkTask,
+    storage: (work) => runCaptureTask((task) => work(task)),
+    enter: assertCurrent,
+    refresh: refreshHistoryCustody,
+    pendingHandoffs: () => pendingPromotions,
+    custody: () => expectedRecord,
+  });
   const checkLocalBaseline: (() => Promise<BaselineShadowResult>) | undefined =
     composed && import.meta.env?.['VITE_ACCOUNT_BASELINE_SHADOW'] === '1'
       ? async () => {
@@ -1186,6 +1239,7 @@ async function openAccountReceiveOwner(
           if (refused) return refused;
           prepared.check();
           checkJournal();
+          historyTurns.retire();
           const release = retentionReads.begin();
           invalidateReadScheduling();
           outstandingQuiet = undefined;
@@ -1215,7 +1269,7 @@ async function openAccountReceiveOwner(
         }),
     });
   };
-  const installLocalBaseline =
+  const installLeasedBaseline =
     composed && hasBaselineInstaller()
       ? async (
           expectedRevision?: number,
@@ -1245,6 +1299,7 @@ async function openAccountReceiveOwner(
                   return { kind: 'skipped' as const, reason: 'durable-attempt' };
                 await assertCurrent(task);
               }
+              historyTurns.retire();
               const release = retentionReads.begin();
               invalidateReadScheduling();
               outstandingQuiet = undefined;
@@ -1285,6 +1340,26 @@ async function openAccountReceiveOwner(
           }
         }
       : undefined;
+  // Phase 575: a local baseline change is exclusive of history commands. The composed owner's
+  // entry points wait for that turn outside the admission fence and pass `leased`; another caller
+  // already holds a fence a waiting history write may need, so it yields while the turn is held.
+  const installLocalBaseline = installLeasedBaseline
+    ? async (
+        expectedRevision?: number,
+        advanceEra = false,
+        operation: 'install' | 'dry-run' = 'install',
+        leased = false,
+      ) => {
+        if (leased) return installLeasedBaseline(expectedRevision, advanceEra, operation);
+        const release = historyTurns.tryExclusive();
+        if (!release) return { kind: 'skipped' as const, reason: 'activity-or-journal' as const };
+        try {
+          return await installLeasedBaseline(expectedRevision, advanceEra, operation);
+        } finally {
+          release();
+        }
+      }
+    : undefined;
   const scopedOwner =
     options.networkLogin && !account.detached
       ? new ScopedTransport(options.pin, carrier.signal)
@@ -2339,6 +2414,8 @@ async function openAccountReceiveOwner(
       if (pending) {
         pending = false;
         pendingPromotions--;
+        // A history write waiting for its turn queues its step now, ahead of the next receive.
+        historyTurns.handoffSettled();
       }
     };
     const preparedBase = base,
@@ -2656,6 +2733,8 @@ async function openAccountReceiveOwner(
           throw Error('Installed successor cannot be replaced');
         return { epoch: 2 as const, head: artifact.head };
       }
+      // A running history command ends before this transition can write (phase 575).
+      historyTurns.retire();
       const records = await owner.carrier.load(task);
       let committed = false;
       try {
@@ -2819,6 +2898,8 @@ async function openAccountReceiveOwner(
         return { epoch: route.epoch, head: history.current.head };
       if (historyGeneration(history) !== base.generation) {
         // A fully verified successor stops admission synchronously, before the first custody await.
+        // A running history command ends with it (phase 575).
+        historyTurns.retire();
         suspendCapture();
         handoff = true;
         try {
@@ -2844,6 +2925,8 @@ async function openAccountReceiveOwner(
       if (!route.history || (route.epoch < 3 && base.generation < 2))
         throw Error('Membership needs a certified installation');
       if (history.current.tip < route.epoch) throw Error('Membership cannot regress');
+      // A running history command ends before this transition writes its marker (phase 575).
+      historyTurns.retire();
       // A real transition still obtains its independently authenticated writable custody state.
       current ??= joined
         ? await readJoinedAccount(task, options.slotId, options.code)
@@ -3475,81 +3558,21 @@ async function openAccountReceiveOwner(
       },
       ...(access && !account.detached
         ? {
+            // Phase 575: the command runs beside sync, in a network task, and enters the storage
+            // queue only for its short steps (historyBesideSync.ts). One command at a time.
             history: (command: import('../account/historyMaintenance').HistoryMaintenanceCommand) =>
-              runCaptureTask(async (task) => {
-                await assertCurrent(task);
-                // Even an empty prepared receipt retains a checked authority context until its
-                // final handoff. History refreshes that context; never invalidate a pending one.
-                // New receives cannot stage while this serialized storage task is running.
-                if (pendingPromotions) throw new HistoryReceivePending();
-                const refreshCustody = async () => {
-                  try {
-                    // History owns only its encrypted progress and shared seal reservations. Refresh
-                    // the live custody fence after both success and an interrupted reservation.
-                    const current = joined
-                      ? await readJoinedAccount(task, options.slotId, options.code)
-                      : await readPromotion(task, options.slotId, options.code);
-                    const record = current.record;
-                    const expected = {
-                      ...expectedRecord,
-                      seal_reserved: record.seal_reserved,
-                      ...(record.history ? { history: record.history } : {}),
-                      mac: record.mac,
-                    };
-                    const oldPayload = joined
-                      ? joinedPayload({
-                          ...(current as Awaited<ReturnType<typeof readJoinedAccount>>).marker!,
-                          custodyMac: hex(expectedRecord.mac),
-                        })
-                      : promotionPayload({
-                          ...(current as Awaited<ReturnType<typeof readPromotion>>).marker!,
-                          custodyMac: hex(expectedRecord.mac),
-                          sealReserved: expectedRecord.seal_reserved,
-                        });
-                    if (
-                      !recordEqual(record, expected) ||
-                      record.seal_reserved < expectedRecord.seal_reserved ||
-                      !sameBytes(oldPayload, expectedPayload)
-                    ) {
-                      throw Error('Account custody changed during history maintenance');
-                    }
-                    expectedRecord = record;
-                    invalidateAuthority(true);
-                    expectedPayload = joined
-                      ? joinedPayload(
-                          (current as Awaited<ReturnType<typeof readJoinedAccount>>).marker!,
-                        )
-                      : promotionPayload(
-                          (current as Awaited<ReturnType<typeof readPromotion>>).marker!,
-                        );
-                  } catch (cause) {
-                    handoff = true;
-                    void carrier.close().catch(() => {});
-                    throw cause;
-                  }
-                };
-                try {
-                  const { runNativeHistoryMaintenance } = await import('./historyOwner');
-                  // Every storage step of the command runs on this one task, so sending and
-                  // receiving still wait for the whole command (phase 569).
-                  return await runNativeHistoryMaintenance(
-                    {
-                      signal: task.signal,
-                      guard: () => task.step(() => {}),
-                      read: (work) => work(task),
-                      write: (work) => work(task),
-                    },
-                    {
-                      kind: joined ? 'joined' : 'promotion',
-                      slotId: options.slotId,
-                      code: options.code,
-                    },
-                    command,
-                    access,
-                  );
-                } finally {
-                  await refreshCustody();
-                }
+              historyTurns.command(async (steps) => {
+                const { runNativeHistoryMaintenance } = await import('./historyOwner');
+                return runNativeHistoryMaintenance(
+                  steps,
+                  {
+                    kind: joined ? 'joined' : 'promotion',
+                    slotId: options.slotId,
+                    code: options.code,
+                  },
+                  command,
+                  access,
+                );
               }),
             remove: (target: string) =>
               runCaptureTask(async (task) => {
@@ -3560,6 +3583,7 @@ async function openAccountReceiveOwner(
                   !historyDevices(base.history).some((d) => d.id === target)
                 )
                   throw Error('Choose another saved device');
+                historyTurns.retire();
                 suspendCapture();
                 handoff = true;
                 transition = rememberAccountTransition(account.accountId, 'removal-incomplete');
@@ -3626,6 +3650,7 @@ async function openAccountReceiveOwner(
     checkLocalBaseline,
     installLocalBaseline,
     prepareLocalRemoval,
+    historyExclusive: historyTurns.exclusive,
     localRetentionHint: ledgerHints.hint,
     ledgerFullCheck: ledgerHints.fullCheck,
     onLedgerHint: ledgerHints.subscribe,
@@ -3824,6 +3849,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
     checkLocalBaseline,
     installLocalBaseline,
     prepareLocalRemoval,
+    historyExclusive,
     localRetentionHint,
     ledgerFullCheck,
     onLedgerHint,
@@ -4049,10 +4075,10 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
     ) => {
       historyFlights++;
       try {
-        return await afterReceivedHandoffs(
-          () => workspace.whenDurable(),
-          () => devices.history!(command),
-        );
+        // Phase 575: never run again as a whole. A write that meets a staged receive handoff waits
+        // for its own turn inside the command; nothing here retries it.
+        await workspace.whenDurable();
+        return await devices.history!(command);
       } finally {
         historyFlights--;
         automaticRetention?.refresh();
@@ -4128,24 +4154,28 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
                             if (prepared.kind !== 'prepared-removal') return prepared;
                             try {
                               // A busy slot refuses before the commit starts: yield and retry.
-                              return await enterRetentionFence(() =>
-                                enqueue(new Uint8Array([1]), async (_input, promote) => {
-                                  const fenced = ledgerWorkStart();
-                                  try {
-                                    const result = await prepared.commit();
-                                    promote([]);
-                                    return result;
-                                  } catch (cause) {
-                                    if (!(cause instanceof MaintenanceInterrupted)) throw cause;
-                                    promote([]);
-                                    return {
-                                      kind: 'skipped' as const,
-                                      reason: 'activity-or-journal',
-                                    };
-                                  } finally {
-                                    measureLedgerWork('retentionFenced', fenced);
-                                  }
-                                }),
+                              // Phase 575: the commit waits for any history command first,
+                              // outside the admission fence.
+                              return await historyExclusive(carrier.signal, () =>
+                                enterRetentionFence(() =>
+                                  enqueue(new Uint8Array([1]), async (_input, promote) => {
+                                    const fenced = ledgerWorkStart();
+                                    try {
+                                      const result = await prepared.commit();
+                                      promote([]);
+                                      return result;
+                                    } catch (cause) {
+                                      if (!(cause instanceof MaintenanceInterrupted)) throw cause;
+                                      promote([]);
+                                      return {
+                                        kind: 'skipped' as const,
+                                        reason: 'activity-or-journal',
+                                      };
+                                    } finally {
+                                      measureLedgerWork('retentionFenced', fenced);
+                                    }
+                                  }),
+                                ),
                               );
                             } finally {
                               prepared.dispose();
@@ -4171,35 +4201,59 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
                     : {}),
                   dryRunLocalRetention: async () => {
                     await workspace.whenDurable();
-                    return enqueue(new Uint8Array([1]), async (_input, promote) => {
-                      const result = await installLocalBaseline(undefined, false, 'dry-run');
-                      promote([]);
-                      return result;
-                    });
+                    return historyExclusive(carrier.signal, () =>
+                      enqueue(new Uint8Array([1]), async (_input, promote) => {
+                        const result = await installLocalBaseline(
+                          undefined,
+                          false,
+                          'dry-run',
+                          true,
+                        );
+                        promote([]);
+                        return result;
+                      }),
+                    );
                   },
                 }
               : {}),
+            // Phase 575: each waits for any history command first, outside the admission fence.
             advanceLocalRetention: async (expectedRevision: number) => {
               await workspace.whenDurable();
-              return enqueue(new Uint8Array([1]), async (_input, promote) => {
-                const result = await installLocalBaseline(expectedRevision, true);
-                promote([]);
-                return result;
-              });
+              return historyExclusive(carrier.signal, () =>
+                enqueue(new Uint8Array([1]), async (_input, promote) => {
+                  const result = await installLocalBaseline(
+                    expectedRevision,
+                    true,
+                    'install',
+                    true,
+                  );
+                  promote([]);
+                  return result;
+                }),
+              );
             },
             replaceLocalBaseline: (expectedRevision: number) =>
-              enqueue(new Uint8Array([1]), async (_input, promote) => {
-                const result = await installLocalBaseline(expectedRevision);
-                promote([]);
-                return result;
-              }),
+              historyExclusive(carrier.signal, () =>
+                enqueue(new Uint8Array([1]), async (_input, promote) => {
+                  const result = await installLocalBaseline(
+                    expectedRevision,
+                    false,
+                    'install',
+                    true,
+                  );
+                  promote([]);
+                  return result;
+                }),
+              ),
             installLocalBaseline: () =>
-              enqueue(new Uint8Array([1]), async (_input, promote) => {
-                const result = await installLocalBaseline();
-                // Empty promotion settles the fence without touching the live document or UndoManager.
-                promote([]);
-                return result;
-              }),
+              historyExclusive(carrier.signal, () =>
+                enqueue(new Uint8Array([1]), async (_input, promote) => {
+                  const result = await installLocalBaseline(undefined, false, 'install', true);
+                  // Empty promotion settles the fence without touching the live document or UndoManager.
+                  promote([]);
+                  return result;
+                }),
+              ),
           }
         : {}),
     });
@@ -4277,8 +4331,8 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
       });
       maintenance.wake();
     }
-    // Separate default-off experiment: heavy history preparation still occupies the storage tail.
-    // Do not activate publicly until bounded/resumable preparation and the peer gate are proved.
+    // Separate default-off experiment. Since phase 575 the command runs beside sync; do not
+    // activate it until its reads are paced and the remaining activation blockers are met.
     if (
       hasAutomaticServiceHistory() &&
       outbound &&
@@ -4304,8 +4358,8 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
           hint: localRetentionHint(),
         }),
         run: (command) => runHistory(command, true),
-        retryable: (cause) =>
-          cause instanceof HistoryTransportUnavailable || cause instanceof HistoryReceivePending,
+        // Since phase 575 no history command refuses for a pending receive: its write waits.
+        retryable: (cause) => cause instanceof HistoryTransportUnavailable,
         raced: (cause) => cause instanceof HistoryAccountMoved,
         refused: (cause) =>
           cause instanceof HistoryRefusal && cause.code === 'history-unaccepted-writing',

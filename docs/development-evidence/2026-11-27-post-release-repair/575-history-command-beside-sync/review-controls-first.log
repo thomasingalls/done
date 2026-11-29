@@ -1,0 +1,18 @@
+NONE exit 0 | passed 65 | failed 0 | 16.1 s
+A1 exit 0 | passed 65 | failed 0 | 16.1 s
+A2 exit 1 | passed 63 | failed 2 | 25.7 s
+     historyCommandSteps.test.ts: an admission whose reply was lost is reconciled by Resume and never becomes a new Create (findings 1 and 4)
+     historyCommandSteps.test.ts: a publish whose reply was lost is resumed with its exact saved bytes (finding 4)
+A3 exit 0 | passed 65 | failed 0 | 16.2 s
+A4 exit 0 | passed 65 | failed 0 | 16.6 s
+A5 exit 1 | passed 64 | failed 1 | 16.2 s
+     historyCommandSteps.test.ts: a handoff staged just after the storage task before a write, outside any task, makes that write wait: no save runs while a handoff is pending (finding 1)
+A6 exit 0 | passed 65 | failed 0 | 16.4 s
+A7 exit 0 | passed 65 | failed 0 | 15.8 s
+A8 exit 1 | passed 64 | failed 1 | 16.2 s
+     historyCommandSteps.test.ts: stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)
+B1 exit 0 | passed 65 | failed 0 | 16.2 s
+B2 exit 0 | passed 65 | failed 0 | 16.2 s
+B3 exit 0 | passed 65 | failed 0 | 16.1 s
+C1 exit 0 | passed 65 | failed 0 | 16.1 s
+done

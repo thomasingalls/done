@@ -629,11 +629,12 @@ it('the live owner names only its own account-moved refusals a race, and prepara
       owner,
     ),
   ).toBe(true);
-  expect(
-    /retryable: \(cause\) =>\s+cause instanceof HistoryTransportUnavailable \|\| cause instanceof HistoryReceivePending,/.test(
-      owner,
-    ),
-  ).toBe(true);
+  // Phase 575: no history command refuses for a pending receive any more (its write waits for its
+  // own turn), so only an unavailable transport is a connection failure.
+  expect(/retryable: \(cause\) => cause instanceof HistoryTransportUnavailable,/.test(owner)).toBe(
+    true,
+  );
+  expect(owner).not.toMatch(/HistoryReceivePending/);
   const binding = readFileSync(new URL('../src/crdt/historyOwner.ts', import.meta.url), 'utf8');
   expect(binding).not.toMatch(/HistoryAccountMoved|HistoryRefusal/);
   const preparation = readFileSync(

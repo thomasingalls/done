@@ -123,6 +123,10 @@ production. Pruning the log does not shrink the document; see compaction below.
   deployed); their own security review is pending. On 2026-11-28 the operator added a
   step between S1 and S3: new snapshots hold exactly the checked uploads (HIST-SNAPSHOT-CONTRACT).
   Built in phase 571 (a finding first reported against it was the test's own timing; 571j).
+  S3 is built (phase 575, to the plan review's device findings; security review pending, not
+  released): every history command runs beside sync and enters the storage queue only for its
+  short steps. S4 (pacing), S5 (progress text), S6 (starting under continuous typing) and S7 (the
+  lab gate) remain.
 - **AUTO-HIST-H1 — the device side is done (phase 568), the service side is not.** Done, flag still
   off: an ordinary race between devices (another device admitted a snapshot, or the carried sources
   changed, between two of this device's reads) no longer halts the scheduler for the session; it
@@ -163,7 +167,11 @@ production. Pruning the log does not shrink the document; see compaction below.
   command into short storage steps but still runs them all on one task, so the pause is unchanged,
   plus each step's custody reopen: about 20 to 35 ms a step on a desktop, 0.15 to 0.4 s a command
   (27 steps in a single-device Create, the same at 3 and 2,207 uploads). Running the steps beside
-  sync (S3) is what removes the pause. Every device prunes once per owner lifetime, re-downloading
+  sync (S3) is what removes the pause. *Phase 575 does that:* sync now waits for one storage step
+  at most, and a progress load is answered from memory while custody is unchanged, so a
+  single-device Create has 9 storage steps, not 26 (lab numbers in the phase 575 record). Still
+  open: the moment the service publishes, admits or prunes (accepted for now), and history reads
+  sharing sync's request allowance (S4). Every device prunes once per owner lifetime, re-downloading
   snapshots each open. The automatic status reaches the page but nothing shows it. No metered,
   battery or session-length guard on phones.
 - **AUTO-HIST-LOCAL-PIN — a reduced device's Create can be refused after saving progress**
@@ -179,7 +187,42 @@ production. Pruning the log does not shrink the document; see compaction below.
   Phase 569 keeps the behaviour exactly (the opening step's "pin"). Repair, probably: compare with
   the record as history last wrote it, which S3's custody fence will carry anyway.
   The exact-snapshot step (HIST-SNAPSHOT-CONTRACT) removes this read from Create, which closes
-  this item when it lands.
+  this item when it lands. Phase 575 (S3) has nothing left to do here: no history step reads own
+  writing.
+- **HIST-BESIDE-SYNC-STAGING — a history save's turn rests on where receive stages its handoffs**
+  (found in phase 575, by design; nothing seen failing). A history save waits until no received
+  update is staged for the editor, then checks again inside its own storage task after one
+  macrotask, because its custody refresh would invalidate a handoff staged before it and that
+  handoff's final check would close the workspace. Inside a receive commit the queue excludes it;
+  two Worker routes and the baseline route stage right after a storage task, in the same
+  microtask chain, which the macrotask covers. A future route that awaited a timer, a message or
+  the network between its storage task and its staging would not be covered, and nothing detects
+  that at run time; the outcome would be today's for any stale handoff (the workspace closes,
+  writing stays durable, cold replay resumes on reopening). Options: assert in `preparedPromotion`
+  that no history save is in flight, or have such a handoff carry over a refresh that changed
+  only history's own fields. Not decided.
+- **HIST-TURN-HELD — a history save that waits for a staged handoff holds the owner's turn, and
+  the wait has no limit of its own** (phase 575, at review; read, nothing seen failing). The wait
+  ends when the handoff is applied, the owner closes or the command is retired. Every route read
+  that stages a handoff either applies it or closes the workspace or the carrier when its finish
+  fails (`admissionQueue.ts` 1127 to 1156; the acknowledged finish's failure callback in
+  `accountReceive.ts`), so no path was found that leaves one pending with the owner open. If one
+  did, the command would now wait without end and local reduction, which waits for the same turn,
+  would wait behind it; before phase 575 the command failed after three tries and reduction
+  skipped and tried again. Two things are not measured: how long a handoff stays pending while
+  the page is busy (a hidden tab, or the 0.4 to 0.6 s local-reduction commit of
+  REDUCE-COMMIT-FENCE), and whether handoffs from two lanes at once (typing and receiving, both
+  continuous) can keep the count above zero for long; the unit case covers one lane. The second
+  is S6's question (the scheduler starting under continuous typing). A limit, if one is wanted,
+  has to come from measurement and may only delay the command, by the operator's rule.
+- **HIST-SAVE-INTERRUPTS-REDUCTION — each history save interrupts a local-reduction preparation
+  running beside it** (phase 575, at review; read, not measured). A save's custody refresh
+  replaces the stamp a reduction preparation checks (`retentionAuthority`), so the preparation
+  ends as interrupted and is tried again. Before phase 575 a command held the storage queue, so a
+  preparation waited for all of it and was interrupted once at the end; now a Create interrupts
+  it at each of its six saves, spread over the command. A preparation already yields to any
+  foreground storage task, so this may cost nothing in practice. It matters only once automatic
+  service history runs on a device that is also reducing; measure it at S6 or S7.
 
 ### Document growth
 
@@ -472,6 +515,9 @@ a stall. What it left:
 - **TEST-BROWSER-BASELINE — `pnpm test:local-baseline` is required by the release policy, is not in
   CI, and failed on main** since the owner moved into a Worker. A repair exists uncommitted on
   another branch. Until it lands, phase 542's larger carrier has no real-browser coverage.
+  Phase 575 moved the anchors of `test/local-baseline/history-handoff.ts` (its test-bundle probe of
+  the history handoff, which would otherwise fail to build) to the new write's turn and changed its
+  expectations to match; it was not run.
 - **AUTO-HIST-PLAN-REVIEW — S1 and S3 are to be built to the outside review of 2026-11-28, not to
   the lab prototypes** (`plan-review-codex.md` in the phase 569 record; the operator asked for a
   review of the plan before coding). The review keeps the order and the approach. **Service (S1):**
@@ -510,6 +556,18 @@ a stall. What it left:
   The review's row 2.4 (this device's own saved writing entering Create, so a peer's newly
   committed writing could enter early) is gone with phase 571: Create no longer reads own writing,
   and a verifying device requires the snapshot to equal its own replay.
+  *Device findings built in phase 575* (security review pending, not released): (1) a write that
+  meets a staged receive handoff waits, outside both queues, for it to be applied and then takes
+  its place in the storage queue at that moment and runs once; nothing runs a command again as a
+  whole (`afterReceivedHandoffs` is gone), and a lost admission reply is reconciled by Resume;
+  (2) one history command or local baseline change at a time per owner, first come first served,
+  and an owner-scoped lifetime retired synchronously by membership installation, successor
+  adoption, device removal, a rotation's handoff, a failed custody refresh and both local
+  reduction sites before they can yield; (3) a retired command ends as `HistoryAccountMoved`
+  (`raced`); (4) every new wait stops on the owner's close and on retirement, and a stopped
+  request no longer waits out login access or another request's grant; (5) key copies are erased
+  on every exit through the new waits. Each has a unit case and a recorded variant that fails it
+  ([evidence](development-evidence/2026-11-27-post-release-repair/575-history-command-beside-sync/README.md)).
 - **HIST-SNAPSHOT-CONTRACT — new snapshots are to hold exactly the uploads a second device
   checked; built in phase 571.** (First recorded here as not shippable until HIST-NEVER-PAIRED-RECOVERY
   was answered; investigation 571j showed that finding was the test's own timing, so it is withdrawn.)
@@ -662,6 +720,8 @@ a stall. What it left:
   shows another catalog sequence or pending state. A snapshot discarded and made again between two
   of this device's looks gives the same answers, so it is verified only once the state changes or
   the scheduler reopens. Fixing it needs an identity of the pending snapshot in the owner's answer.
+  Phase 575 keeps the park exactly as it is: the owner's refusal and the scheduler are unchanged,
+  and `test/automaticServiceHistory.test.ts` passes unchanged apart from its wiring text.
 - **TEST-ACCEPTANCE-WAITS — packaged tests took "a submit reply came back" as "this text was accepted"**
   (found in phase 571 by investigation 571j; repaired there for the five packaged history files).
   After an account opens, the app first uploads small automatic changes, so the first reply usually
@@ -711,6 +771,20 @@ a stall. What it left:
   (the same declarations are there at phase 568). The sixth, `service-cache.test.mjs` with a
   64 KiB checkpoint, counts 116 signature checks between a cold and a warm inbound read where it
   expects 105. Not in CI; the `pnpm account:liveness` campaign runs some of them. Not investigated.
+- **TEST-NODE-OLD-FAILURES — thirteen more node cases fail on this branch before phase 575, and
+  nobody has looked at why** (found by phase 575's builder, who ran the 155 node files that reach
+  the modules it changed; each fails the same way with that phase's product files put back to
+  `31b385e37`). Seven `test/account-residue` cases and one in `test/account-failures/http.test.mjs`:
+  the residue-write-leak plugin finds no anchor in `src/crdt/admissionQueue.ts`. One whole file,
+  `test/account-receive-editor/prepared.test.mjs`: "Select the prepared product path explicitly",
+  which reads like a setting the plain `node --test` run did not give it. Three
+  `test/account-receive/batch-transport.test.mjs` cases: a receipt list `[1, 2, 3, 4]` where
+  `[1, 2, 3]` is expected. One in `test/account-decision-composition/native.test.mjs`: `'conflict'`
+  where `'operation-failed'` is expected. None of those test files, nor `admissionQueue.ts`, has
+  changed since the release merge (`60413e4c8`), so the residue eight very likely fail at the
+  release too; whether the batch-transport three and the decision-composition one do is **not
+  established** (the code they drive has changed on this branch). Look at those four before the
+  full suite is run for a merge. The source-census file is TEST-FROZEN-OVERLAYS, already known.
 - **TEST-MOCK-CYCLE — an import cycle through `src/crdt/inboundLedger.ts` can leave a test's mock of
   it silently unapplied** (found in phase 545). Tests that mock it should assert the mock ran.
 - **TEST-NODE-VERSION — local Node is 26; CI pins 24.22.1.**

@@ -1,0 +1,16 @@
+"""Phase 575, at review: recompute the lab table from the raw run files, independently of the
+builder's summarizer. Run from the record folder: python3 -I review-lab-recompute.py.txt"""
+import gzip, json
+for name in ['lab-base0', 'lab-tip0', 'lab-tip0b', 'lab-tip50', 'lab-tipi0']:
+    d = json.load(gzip.open(name + '.json.gz'))
+    idle = [b['peerMs'] for b in d['baseline']]
+    bound = max(1000, 2 * max(idle))
+    print(name, 'delay', d['rtt'], 'idle', idle, 'bound', bound, 'errors', len(d.get('errors', [])))
+    for p in d['phases']:
+        if p.get('skipped'):
+            print('   ', p['name'], 'skipped'); continue
+        pr = p.get('probes', [])
+        same = [x['peerMs'] for x in pr if x['role'] == p['role']]
+        other = [x['peerMs'] for x in pr if x['role'] != p['role']]
+        over = [(x['role'], x['peerMs']) for x in pr if x['peerMs'] is None or x['peerMs'] > bound]
+        print('    %-8s %s %6s ms busy->peer %s other->busy %s over %s' % (p['name'], p['role'], p.get('durationMs'), same, other, over))
