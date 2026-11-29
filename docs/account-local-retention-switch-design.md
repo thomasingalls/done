@@ -58,6 +58,8 @@ application-upgrade interlock (`storage-compatibility.md:62-84`)? (6) May deleti
 - **For the reviewer, the two places to look first** are risk 1 (a retired row read as live, which brings back the 2026-10-13 counterexample) and risk 4 (two partial restores that today's reader refuses and this design, while deletion is pending, does not). Those are the security regressions. The rest is cost and rollout.
 - **Phase 586 is separate and does not depend on this.** It ends a commit attempt when input arrives before the switch begins, inside today's format.
 
+**Measured since (phase 589, 2026-11-29).** The ordinary case is now measured, in a desktop browser, one run per size ([record](development-evidence/2026-11-27-post-release-repair/589-ordinary-reduction-fence/README.md)). The fence of a commit is 88 ms at 1,150 rows, 103 ms at 2,088 and 153 ms at 4,071, against 499 ms for a first reduction of 14,402 rows in the same lab. About 60 ms of it does not shrink with rows. With phase 586 a key waits about 12 ms before the switch and about 45 ms from it at 1,175 rows. So on a desktop the ordinary automatic commit is inside 100 ms, and this format change is needed only for a first reduction and for a device that could not reduce for hours of steady writing. No phone was measured; at three times slower the ordinary fence would be about a quarter of a second. The reviewer should weigh the design against the cheaper course in section 11 with these numbers in hand.
+
 This design is not approved. It is the operator's to approve after Codex's review.
 
 ---

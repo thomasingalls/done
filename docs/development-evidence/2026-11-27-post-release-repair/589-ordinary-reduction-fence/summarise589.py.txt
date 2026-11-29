@@ -1,0 +1,109 @@
+"""Phase 589: summarise one lab589.mjs run (result.json) as JSON on stdout.
+Usage: python3 -I summarise589.py <run-dir>"""
+import json
+import sys
+
+r = json.load(open(sys.argv[1] + '/result.json'))
+
+GROUPS = {
+    'preflight': ['retentionFinalAuthority', 'retentionPlanCopy', 'retentionPreflightRead',
+                  'retentionPreflightCompare', 'retentionEvidenceCopy'],
+    'reserveAndSeal': ['retentionReservePrepare', 'retentionReserveAuthority', 'retentionReserveExchange',
+                       'retentionExpectedCopy', 'retentionSeal'],
+    'eraSwitch': ['retentionReplaceAuthority', 'retentionReplaceExchange'],
+    'readbackReloadReplayEndAuthority': ['retentionReadback', 'retentionReadbackCompare', 'retentionReload',
+                                         'retentionReplay', 'retentionEndAuthority'],
+    'cleanup': ['retentionAdapterCleanup', 'retentionCleanup'],
+}
+DETAIL = ['retentionPreflightRead', 'retentionReserveCensus', 'retentionReserveExchange',
+          'retentionReplaceCensus', 'retentionReplaceExchange', 'retentionReadback', 'retentionReload',
+          'retentionReplay', 'retentionPreparation', 'storageQueueWait']
+
+
+def delta(f):
+    b = (f.get('wPre') or {}).get('costs') or {}
+    a = (f.get('wAfter') or {}).get('costs') or {}
+    out = {}
+    for k, v in a.items():
+        c = v['calls'] - b.get(k, {}).get('calls', 0)
+        if c:
+            out[k] = (c, round(v['totalMs'] - b.get(k, {}).get('totalMs', 0), 1))
+    return out
+
+
+def split(f):
+    d = delta(f)
+    fence = f['fence']
+    page = round(fence['endAt'] - fence['at'], 1) if fence and fence.get('endAt') else None
+    ms = {k: d.get(k, (0, 0))[1] for k in [x for g in GROUPS.values() for x in g] + ['retentionFenced']}
+    s = {g: round(sum(ms[k] for k in ks), 1) for g, ks in GROUPS.items()}
+    fenced = ms['retentionFenced']
+    s['entryChecksAndInvalidations'] = round(fenced - sum(s.values()), 1) if fenced else None
+    s['retentionFenced'] = fenced
+    s['outsideFencedContextCopyAndKeySwitch'] = round(page - fenced, 1) if page and fenced else None
+    s['switchBeginsAboutMs'] = (round(s['entryChecksAndInvalidations'] + s['preflight'] + s['reserveAndSeal']
+                                      + ms['retentionReplaceAuthority'], 1) if fenced else None)
+    return page, s, {k: d[k] for k in DETAIL if k in d}
+
+
+downs = (r.get('keys') or {}).get('downs') or []
+paints = (r.get('keys') or {}).get('paints') or []
+L0 = paints[0][3] - 1 if paints else 0
+
+
+def shown(i, t):
+    """The i-th key typed into the field is in it once the field holds L0 + i + 1 characters."""
+    later = [p for p in paints if p[3] >= L0 + i + 1]
+    return (round(later[0][0] - t, 1), round(later[0][2] - t, 1)) if later else (None, None)
+
+
+out = {'mode': r['mode'], 'label': r['label']}
+if r['mode'] == 'build':
+    out['sessions'] = []
+    for s in r.get('sessions', []):
+        e = {'target': s['target'], 'rowsAtOpen': s.get('rowsAtOpen')}
+        if 'first' in s:
+            page, sp, det = split(s['first'])
+            e['first'] = {'kind': s['first']['kind'], 'fenceMs': page, 'split': sp, 'detail': det,
+                          'rows0': s['rows0'], 'rowsReduced': s['rowsReduced']}
+            e['cards'] = {'count': s['cards']['count'], 'rowsBefore': s['cards']['before'],
+                          'rowsAfter': s['cards']['after']}
+        g = s.get('grow') or {}
+        e['grow'] = {k: g.get(k) for k in ['reached', 'rows', 'words', 'chars', 'ms']}
+        e['errors'] = s.get('errors')
+        out['sessions'].append(e)
+else:
+    out['rows0'] = r.get('rows0')
+    out['rowsAfter'] = r.get('rowsAfter')
+    out['completed'] = r.get('completed')
+    out['idleKeys'] = [shown(i, d[0]) for i, d in enumerate(downs[: len(r.get('idleAt') or [])])]
+    index = len(r.get('idleAt') or [])
+    out['fences'] = []
+    for f in r.get('fences', []):
+        if not f.get('found'):
+            out['fences'].append({'offset': f.get('offset'), 'found': False})
+            continue
+        page, sp, det = split(f)
+        f0, f1 = f['fence']['at'], f['fence'].get('endAt')
+        keys = []
+        for t in f.get('typedAt') or []:
+            while index < len(downs) and downs[index][0] < t - 1:
+                index += 1
+            if index >= len(downs):
+                break
+            d = downs[index]
+            infield, painted = shown(index, d[0])
+            keys.append({'pressedAfterFenceStartMs': round(d[0] - f0, 1),
+                         'inside': f1 is not None and d[0] <= f1, 'inFieldMs': infield, 'paintedMs': painted})
+            index += 1
+        out['fences'].append({'offset': f.get('offset'), 'kind': f['kind'], 'fenceMs': page, 'split': sp,
+                              'detail': det, 'keys': keys})
+    out['typed'] = r.get('typedCount')
+    out['inField'] = len(r.get('text') or '') - L0 if r.get('text') else None
+    out['notices'] = [(n[0], round(n[1], 1), round(n[3], 1) if len(n) > 3 else None)
+                      for n in (r.get('keys') or {}).get('notices', [])]
+    dump = r.get('pageDump') or {}
+    out['pageFences'] = dump.get('fences')
+    out['longtasks'] = len(dump.get('longtasks') or [])
+    out['errors'] = r.get('errors')
+print(json.dumps(out, indent=1))

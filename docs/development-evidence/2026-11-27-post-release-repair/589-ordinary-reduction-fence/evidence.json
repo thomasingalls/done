@@ -1,0 +1,294 @@
+{
+  "phase": 589,
+  "base": "b67fa9565",
+  "basePatches": [
+    "0001-phases-583-585-587-records.patch",
+    "0002-phase-584-history-upload-trigger.patch",
+    "0003-phase-586-reduction-commit-input-cut.patch"
+  ],
+  "worktree": {
+    "path": "/Users/thomasingalls/Code/done/.claude/worktrees/agent-a3eb2858d995c11a7",
+    "startedAt": "60413e4c8",
+    "switchedTo": "b67fa9565",
+    "how": "git checkout --detach b67fa9565, sparse-checkout without the two large evidence folders, the three patches applied with git apply --whitespace=nowarn, pnpm install --frozen-lockfile --offline, as the rules list"
+  },
+  "built": false,
+  "securityReviewOwed": false,
+  "productFilesChanged": [],
+  "testFilesChanged": [],
+  "lab": {
+    "build": "vite build of the base with the released flags plus VITE_ACCOUNT_LEDGER_PROFILE=1, into scratch (build-lab.sh.txt); dist/ untouched",
+    "path": "desktop headless Chromium, packaged gateway and in-process development service on 54611/54614, virtual passkey, sync on, device A only",
+    "probe": "phase 574's probe-init.js, unchanged, sha256 1d24597ed94bec4528e2ecf648c1f50bbd85f2578959913f52b6d89923ba839a",
+    "runsPerSize": 1
+  },
+  "recordsCounted": "rows of the content, heads and outbound stores: the policy's hint.records is records.length (src/crdt/accountReceive.ts:688-697) over every opened row of those stores (src/crdt/contentStore.ts:293-306, 403-445). A commit with nothing typed left 0 rows.",
+  "stores": {
+    "how": "one grow run on a copy of 565i/lab/snap-2000 device A: first reduction with nothing typed, five compose cards, then words typed into one card at about 13 characters a second; session closed and copied at each target; later sessions pressed a key at least every 2 s so the 10 s quiet never passed",
+    "minutes": 3.5,
+    "r1100": {
+      "content": 517,
+      "heads": 66,
+      "outbound": 560,
+      "total": 1143,
+      "charactersTyped": 510,
+      "cards": 5
+    },
+    "r2000": {
+      "content": 951,
+      "heads": 108,
+      "outbound": 1022,
+      "total": 2081,
+      "charactersTyped": 433
+    },
+    "r4000": {
+      "content": 1870,
+      "heads": 195,
+      "outbound": 1999,
+      "total": 4064,
+      "charactersTyped": 918
+    },
+    "rowsPerComposeCard": 8.2,
+    "rowsPerTypedCharacter": 2.2
+  },
+  "fenceNothingTyped": {
+    "columns": [
+      "rowsAtCommit",
+      "fenceMs",
+      "entryChecks",
+      "preflight",
+      "reserveAndSeal",
+      "eraSwitch",
+      "readbackReloadReplayEndAuthority",
+      "cleanup",
+      "contextCopyAndKeySwitch",
+      "switchBeginsMs",
+      "keyFromSwitchOnMs",
+      "keyFromSwitchOnUpperMs",
+      "preparationMs",
+      "pageFences"
+    ],
+    "m1100": [
+      1150,
+      87.9,
+      15.2,
+      9.5,
+      11.1,
+      15.0,
+      29.8,
+      0.6,
+      6.7,
+      38.1,
+      49.8,
+      65.0,
+      342.1,
+      1
+    ],
+    "m2000": [
+      2088,
+      103.0,
+      15.7,
+      12.7,
+      17.1,
+      19.9,
+      31.4,
+      0.8,
+      5.4,
+      47.2,
+      55.8,
+      71.5,
+      639.7,
+      1
+    ],
+    "m4000": [
+      4071,
+      152.6,
+      18.2,
+      23.1,
+      26.2,
+      36.0,
+      41.1,
+      1.7,
+      6.3,
+      69.2,
+      83.4,
+      101.6,
+      1512.0,
+      1
+    ],
+    "firstReductionControl": [
+      14402,
+      499.4,
+      20.5,
+      83.4,
+      87.7,
+      157.8,
+      138.4,
+      6.2,
+      5.4,
+      193.3,
+      306.1,
+      326.6,
+      9346.8,
+      1
+    ],
+    "phase585": [
+      14435,
+      598.3,
+      25,
+      88.1,
+      114.7,
+      176.0,
+      165.9,
+      7.3,
+      20.2,
+      230,
+      368,
+      null,
+      9993.1,
+      1
+    ],
+    "rowsAfterEachCommit": 0,
+    "progressSaves": 0
+  },
+  "keysAt1100": {
+    "run": "k1100",
+    "rowsAtCommit": 1175,
+    "idleInFieldMs": [
+      4.9,
+      2.2,
+      3.1,
+      4.4,
+      4.8,
+      4.0,
+      4.0,
+      4.8,
+      4.6,
+      4.4
+    ],
+    "idlePaintedMs": [
+      9.7,
+      4.4,
+      5.8,
+      8.1,
+      9.0,
+      8.2,
+      7.6,
+      8.8,
+      8.6,
+      8.7
+    ],
+    "attempts": [
+      {
+        "offsetMs": 3,
+        "pressedMs": 5.9,
+        "outcome": "cut before the reserve",
+        "inFieldMs": 12.5,
+        "paintedMs": 15.1,
+        "fenceMs": 16.9,
+        "noticeMs": 18.4
+      },
+      {
+        "offsetMs": 27,
+        "pressedMs": 28.2,
+        "outcome": "cut after the reserve",
+        "inFieldMs": 11.0,
+        "paintedMs": 16.1,
+        "fenceMs": 37.7,
+        "noticeMs": 39.2
+      },
+      {
+        "offsetMs": 42,
+        "pressedMs": 43.9,
+        "outcome": "after the switch began; waited; commit completed",
+        "inFieldMs": 43.7,
+        "paintedMs": 46.5,
+        "fenceMs": 85.9,
+        "noticeMs": 87.6
+      }
+    ],
+    "afterFenceInFieldMs": [
+      2.4,
+      2.2,
+      1.8
+    ],
+    "retrySpacingS": [
+      60.5,
+      60.5
+    ],
+    "typed": 16,
+    "inCard": 16,
+    "rowsAfter": 9,
+    "errors": []
+  },
+  "cadenceRead": {
+    "source": "src/crdt/automaticLocalRetention.ts:27-30, 37, 334-340, 446-457, 568, 663-667; src/crdt/accountReceive.ts:4309, 4335-4347",
+    "cardAMinute": {
+      "rowsPerMinute": 8.2,
+      "commitCoversRows": 1030,
+      "why": "1,024 reached after about 125 minutes; a 10 s gap comes between cards; cooldown not binding"
+    },
+    "cardEvery10s": {
+      "rowsPerMinute": 49.2,
+      "commitCoversRows": "everything since the last commit: about 1,480 after 30 minutes, 2,950 after an hour, 5,900 after two",
+      "why": "no 10 s quiet while writing; commits at the first pause once 1,024 rows and the 30-minute cooldown have passed"
+    },
+    "editing": "about 2.2 rows per character typed; the 30-minute cooldown then sets the size (about 2,640 rows at 40 characters a minute)",
+    "measured": "only rows per card and per character; the rest is read"
+  },
+  "conclusion": "At the ordinary automatic commit size (about 1,100 rows) the fence is 88 ms with nothing typed and, with phase 586, a key waits at most about 50 ms: inside 100 ms on a desktop. The format change is needed for a first reduction (499 ms fence, about 306 ms for a key from the switch on) and for a long gap (fence over 100 ms from about 2,000 rows; worst key near 100 ms between 4,000 and 5,500 rows, extrapolated), not for the ordinary case on a desktop.",
+  "notEstablished": [
+    "a phone",
+    "keys at 2,000 and 4,000 rows (timers only)",
+    "more than one run per size",
+    "stores holding rows received from another device or written slowly",
+    "the worst-key crossing point (straight line through three sizes)"
+  ],
+  "runs": {
+    "grow": {
+      "lock": "13:56:23 to 13:59:49",
+      "result.json": "de996b9022ea79b4936a13b545ce05da86809085e7c05e8ab9d495c5b1987c38"
+    },
+    "m1100": {
+      "lock": "14:00:16 to 14:00:35",
+      "result.json": "ffbc78e024ca29eb79c513de0fffe33de28191fd6f23f1d32d06f7c297433741"
+    },
+    "m2000": {
+      "lock": "14:00:55 to 14:01:15",
+      "result.json": "fe65458b202e2a29d873f54776248131e7da40faa855abd879814b3550a347ba"
+    },
+    "m4000": {
+      "lock": "14:01:27 to 14:01:47",
+      "result.json": "02c7bd0236f7fa317771bb7a5188f0084d2b278b0df173d889150b43cb539f52"
+    },
+    "k1100": {
+      "lock": "14:02:30 to 14:04:51",
+      "result.json": "9c21be8fb39f0be4ed51c0fa4678902e1efc2478b65923147931914179bbc558"
+    },
+    "archive": "runs.tar.gz: runs/*/result.json and notes.json, summaries/*.json, lab and session logs"
+  },
+  "unitTests": "none run: nothing in the product changed",
+  "variants": "none: no test was added",
+  "lock": "taken for each of the five browser runs, one at a time, released by each run's trap; none stale",
+  "refusedToolCalls": [],
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-29",
+    "productCodeChanged": false,
+    "recomputed": "the four fences match exactly; the keys run's three fences match and each key waited as long as its fence still had to run (11.7, 10.0, 42.6 ms), within about 1 ms of the record",
+    "notRecomputed": [
+      "the split of each fence by step",
+      "the cadence table (read from the policy)"
+    ],
+    "meaning": "on a desktop the ordinary automatic commit holds typing for under 100 ms; the format change of phase 587 is not needed for that case, only for a first reduction and a long gap",
+    "notSettled": [
+      "a phone",
+      "one run per size",
+      "stores grown by fast typing on one device"
+    ],
+    "files": [
+      "review-recompute.py.txt",
+      "review-recompute.txt"
+    ]
+  }
+}

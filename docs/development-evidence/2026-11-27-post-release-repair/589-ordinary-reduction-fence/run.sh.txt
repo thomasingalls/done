@@ -1,0 +1,19 @@
+#!/bin/sh
+# Phase 589: one lab589.mjs run with a deadline, under locked.sh. Builds the lab bundle once if it
+# is missing, checks the lab ports are free, and checks nothing is left listening.
+# Usage: run.sh <build|measure> <label> <snapshot> [targets|offsets]
+set -u
+S=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/589b
+BUILD=$S/build-lab
+if [ ! -f "$BUILD/index.html" ]; then "$S/build-lab.sh" "$BUILD" || exit 1; fi
+for p in 54611 54614; do
+  if lsof -nP -iTCP:$p -sTCP:LISTEN >/dev/null 2>&1; then echo "port $p busy"; exit 1; fi
+done
+ps -axo pid,command | grep -E "playwright|chrome-headless|Chromium" | grep -v grep | cut -c1-160
+cd "$S" || exit 1
+timeout 2700 node "$S/lab589.mjs" "$1" "$2" "$3" "$BUILD" "${4:-}" >"$S/lab-$2.log" 2>&1
+echo "run exit=$?"
+tail -14 "$S/lab-$2.log"
+for p in 54611 54614; do
+  if lsof -nP -iTCP:$p -sTCP:LISTEN >/dev/null 2>&1; then echo "port $p still listening"; fi
+done
