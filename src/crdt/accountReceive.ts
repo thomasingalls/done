@@ -3,6 +3,11 @@ import { WARM_AUDIT_MS, WARM_AUDIT_ROWS } from './warmContent';
 import { WARM_AUDIT_FORCE_POSITIONS } from './warmAuditStart';
 import { createWorkerContextQueue, type WorkerContextQueue } from './workerContextQueue';
 import { enterRetentionFence } from './retentionFence';
+import {
+  fencedReductionCommit,
+  reductionFailureCloses,
+  type ReductionInputCut,
+} from './reductionInputCut';
 import type { AccountMirrorContext } from './accountMirrorMaterial';
 import { eraseWorkerMessage } from './workerChannel';
 import { pageRuntimePorts } from './runtimePorts';
@@ -1237,11 +1242,14 @@ async function openAccountReceiveOwner(
     return Object.freeze({
       kind: 'prepared-removal' as const,
       dispose: prepared.dispose,
-      commit: () =>
+      // Phase 586: `cut` ends the attempt when input is reported before the era switch.
+      commit: (cut?: ReductionInputCut) =>
         runBaselineShadow(async (task, _owner, _route, checkJournal) => {
+          cut?.check();
           prepared.check();
           const refused = await retentionReady(task);
           if (refused) return refused;
+          cut?.check();
           prepared.check();
           checkJournal();
           historyTurns.retire();
@@ -1264,9 +1272,10 @@ async function openAccountReceiveOwner(
               () => {
                 mutating = true;
               },
+              cut,
             );
           } catch (cause) {
-            if (mutating) void carrier.close().catch(() => {});
+            if (reductionFailureCloses(mutating, cause, cut)) void carrier.close().catch(() => {});
             throw cause;
           } finally {
             release();
@@ -4180,26 +4189,13 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
                             try {
                               // A busy slot refuses before the commit starts: yield and retry.
                               // Phase 575: the commit waits for any history command first,
-                              // outside the admission fence.
+                              // outside the admission fence. Phase 586: input reported while
+                              // the fence is held ends the attempt before its era switch.
                               return await historyExclusive(carrier.signal, () =>
                                 enterRetentionFence(() =>
-                                  enqueue(new Uint8Array([1]), async (_input, promote) => {
-                                    const fenced = ledgerWorkStart();
-                                    try {
-                                      const result = await prepared.commit();
-                                      promote([]);
-                                      return result;
-                                    } catch (cause) {
-                                      if (!(cause instanceof MaintenanceInterrupted)) throw cause;
-                                      promote([]);
-                                      return {
-                                        kind: 'skipped' as const,
-                                        reason: 'activity-or-journal',
-                                      };
-                                    } finally {
-                                      measureLedgerWork('retentionFenced', fenced);
-                                    }
-                                  }),
+                                  fencedReductionCommit(enqueue, pageRuntimePorts.activity, (cut) =>
+                                    prepared.commit(cut),
+                                  ),
                                 ),
                               );
                             } finally {

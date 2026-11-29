@@ -857,7 +857,7 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "f55c907eb5a771265c5ded3dd66c8e58eaff4b4fd37d291131e086a4c9e8347a"
+      "sha256": "e070caaef33de47b39c90076c03a690673e474b9cd24e53e1dde694abac5ca55"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",
@@ -1033,7 +1033,7 @@
     },
     {
       "path": "src/crdt/contentStore.ts",
-      "sha256": "d346e402cbfb8582e79ed53266787cb1118b43b64a0f2f1158a7ba0052ae15a3"
+      "sha256": "6638508652bd7262c886a09da48b282324419f7ea6d759c88b5934a663e25cab"
     },
     {
       "path": "src/crdt/coveredLocalJournal.ts",
@@ -1325,7 +1325,7 @@
     },
     {
       "path": "src/crdt/localRetentionStorage.ts",
-      "sha256": "165d9a3b66cbc8037b108666679405d24adc925a4802aabdfa9ddfefc893d646"
+      "sha256": "70d289d0fdef9ef7e00e28a2b5e839e2adf66de48cbe26dd951eee9b37d21052"
     },
     {
       "path": "src/crdt/localStartup.worker.ts",
@@ -1466,6 +1466,10 @@
     {
       "path": "src/crdt/recoverySource.ts",
       "sha256": "253dd4a779fbe64bb3b4a1d1554d6080e84987fefc665331d421192c084e1bdd"
+    },
+    {
+      "path": "src/crdt/reductionInputCut.ts",
+      "sha256": "ccb3895eae6732dfd9b63593aa9dfa8f8bd0b2a8816fd930b105b78f87b33396"
     },
     {
       "path": "src/crdt/reductionProgress.ts",
@@ -2309,7 +2313,7 @@
       "sites": [
         {
           "path": "src/crdt/accountReceive.ts",
-          "line": 978
+          "line": 983
         }
       ]
     },

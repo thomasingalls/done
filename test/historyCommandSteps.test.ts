@@ -1145,9 +1145,14 @@ it('the live owner runs each history command beside sync through the one coordin
   expect(
     owner.match(/historyExclusive\(carrier\.signal, \(\) =>\s+(?:enqueue|enterRetentionFence)\(/g),
   ).toHaveLength(5);
+  // Phase 586: the reduction commit's fenced flight moved into `fencedReductionCommit`, which is
+  // handed the same queue and calls it as before; the turn is still taken outside the fence.
   expect(owner).toMatch(
-    /return await historyExclusive\(carrier\.signal, \(\) =>\s+enterRetentionFence\(\(\) =>\s+enqueue\(/,
+    /return await historyExclusive\(carrier\.signal, \(\) =>\s+enterRetentionFence\(\(\) =>\s+fencedReductionCommit\(enqueue, /,
   );
+  expect(
+    readFileSync(new URL('../src/crdt/reductionInputCut.ts', import.meta.url), 'utf8'),
+  ).toMatch(/return enqueue\(new Uint8Array\(\[1\]\), async \(_input, promote\) => \{/);
   expect(owner.match(/installLocalBaseline\([^)]*\btrue,?\s*\)/g)).toHaveLength(4);
   expect(owner).toMatch(
     /if \(leased\) return installLeasedBaseline\(expectedRevision, advanceEra, operation\);\s+const release = historyTurns\.tryExclusive\(\);\s+if \(!release\) return \{ kind: 'skipped' as const, reason: 'activity-or-journal' as const \};/,

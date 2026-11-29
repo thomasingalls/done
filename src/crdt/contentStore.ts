@@ -83,6 +83,7 @@ import {
   type OpenedRecord,
 } from './contentRecord';
 import type { SessionTask } from './writeSession';
+import type { ReductionInputCut } from './reductionInputCut';
 import type {
   BaselineAuthentication,
   LocalReplayInput,
@@ -1061,6 +1062,8 @@ export const createContentOwner = (
         fresh: () => Promise<void>,
         checkJournal: () => void,
         beforeMutation: () => void,
+        // Phase 586: input reported during the fenced commit ends it before the era switch.
+        cut?: Pick<ReductionInputCut, 'check' | 'last'>,
       ) => {
         if (used) throw new MaintenanceInterrupted();
         used = true;
@@ -1075,17 +1078,20 @@ export const createContentOwner = (
         let candidate: ReturnType<typeof copyRetentionCandidate> | undefined;
         try {
           check();
+          cut?.check();
           reportRetentionProgress(progress, { stage: 'current' });
           let phase = ledgerWorkStart();
           await fresh();
           check();
           measureLedgerWork('retentionFinalAuthority', phase);
+          cut?.check();
           phase = ledgerWorkStart();
           candidate = copyRetentionCandidate(prepared, binding);
           measureLedgerWork('retentionPlanCopy', phase);
           phase = ledgerWorkStart();
           actual = await retentionInventory(currentTask);
           measureLedgerWork('retentionPreflightRead', phase);
+          cut?.check();
           phase = ledgerWorkStart();
           // Another owned storage job may have run between preparation and final FIFO entry.
           // Abandon rather than broadening/reusing the cut; no nonce has been reserved yet.
@@ -1095,6 +1101,7 @@ export const createContentOwner = (
           const { removePlannedLocalHistory } = await currentTask.wait(
             () => import('./localRetentionStorage'),
           );
+          cut?.check();
           beforeMutation();
           reportRetentionProgress(progress, { stage: 'installing' });
           phase = ledgerWorkStart();
@@ -1103,6 +1110,7 @@ export const createContentOwner = (
             baselineOwner(fresh, check),
             prepared,
             binding,
+            cut,
           );
           measureLedgerWork('retentionAdapter', phase);
           clearView();

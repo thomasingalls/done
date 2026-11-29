@@ -1,0 +1,58 @@
+"""Phase 586: summarise one lab586.mjs run (result.json). Usage: python3 -I summarise586.py <run-dir>"""
+import json
+import sys
+
+r = json.load(open(sys.argv[1] + '/result.json'))
+downs = r['keys']['downs']
+paints = r['keys']['paints']
+L0 = paints[0][3] - 1 if paints else 0
+
+
+def shown(i, t):
+    """The i-th key typed into the field is in it once the field holds L0 + i + 1 characters."""
+    later = [p for p in paints if p[3] >= L0 + i + 1]
+    return (round(later[0][0] - t, 1), round(later[0][2] - t, 1)) if later else (None, None)
+
+
+idle = [shown(i, d[0]) for i, d in enumerate(downs[: len(r['idleAt'])])]
+print('rows', r['rows0'], '->', r['rowsAfter'], 'keys typed', r['typedCount'], 'in field', len(r['text'] or '') - L0)
+print('idle keys, in field / painted ms:', idle)
+
+
+def steps(a):
+    out = {}
+    b = (a.get('wPre') or {}).get('costs') or {}
+    c = (a.get('wAfter') or {}).get('costs') or {}
+    for k, v in c.items():
+        if not k.startswith('retention') or k == 'retentionPreparation':
+            continue
+        n = v['calls'] - b.get(k, {}).get('calls', 0)
+        if n:
+            out[k] = round(v['totalMs'] - b.get(k, {}).get('totalMs', 0), 1)
+    return out
+
+
+index = 0
+for a in r['attempts']:
+    if not a.get('found'):
+        print('attempt offset', a['offset'], 'no fence')
+        continue
+    f = a['fence']
+    f0, f1 = f['at'], f.get('endAt')
+    s = steps(a)
+    where = 'switched' if 'retentionReplaceExchange' in s else ('after reserve' if 'retentionReserveExchange' in s else 'before reserve')
+    print(f"attempt offset {a['offset']} ms: fence {round(f1 - f0, 1) if f1 else None} ms, completed {a['completed']}, ended {where}")
+    print('   worker steps ms:', s)
+    for t in a['typedAt']:
+        # Map the press to its keydown record.
+        while index < len(downs) and downs[index][0] < t - 1:
+            index += 1
+        if index >= len(downs):
+            break
+        d = downs[index]
+        infield, painted = shown(index, d[0])
+        state = 'inside' if f1 is not None and d[0] <= f1 else 'after'
+        print(f'   key +{round(d[0] - f0, 1)} ms ({state}): in field {infield}, painted {painted}')
+        index += 1
+print('notices', [(n[0], round(n[1], 1)) for n in r['keys']['notices']][:40])
+print('errors', r.get('errors'))

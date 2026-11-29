@@ -1,0 +1,104 @@
+"""Phase 586 variant pass. Each variant replaces one exact text in one source file, runs the test
+files that cover it, records whether they failed (caught), and restores the file byte for byte.
+Usage: python3 -I variants.py <out.json> [variant ids...]"""
+import json
+import subprocess
+import sys
+import hashlib
+
+WT = '/Users/thomasingalls/Code/done/.claude/worktrees/agent-a322bca7a41e99212'
+TESTS = ['test/reductionInputCut.test.ts', 'test/reductionInputCutQueue.test.ts']
+CUT = 'src/crdt/reductionInputCut.ts'
+STORAGE = 'src/crdt/localRetentionStorage.ts'
+STORE = 'src/crdt/contentStore.ts'
+
+V = {
+    'V1 cut honoured after the switch began': (
+        STORAGE,
+        "      cut?.last();\n      phase = ledgerWorkStart();\n      await exchange(task, owner, next, expected.verify, {\n        chunks,\n        deleteRows: evidence.deleteRows,\n      });\n      measureLedgerWork('retentionReplaceExchange', phase);\n",
+        "      phase = ledgerWorkStart();\n      await exchange(task, owner, next, expected.verify, {\n        chunks,\n        deleteRows: evidence.deleteRows,\n      });\n      measureLedgerWork('retentionReplaceExchange', phase);\n      cut?.last();\n",
+    ),
+    'V2 no last point before the switch': (STORAGE, '      cut?.last();\n', ''),
+    'V3 input before the reserve cut only after it (burns a range)': (
+        STORAGE,
+        "    measureLedgerWork('retentionReserveAuthority', phase);\n    cut?.check();\n",
+        "    measureLedgerWork('retentionReserveAuthority', phase);\n",
+    ),
+    'V3b no cut before the first-write marker': (
+        STORE,
+        "          cut?.check();\n          beforeMutation();",
+        "          beforeMutation();",
+    ),
+    'V4 cut leaves the flight without its handoff': (
+        CUT,
+        "        if (!(cause instanceof MaintenanceInterrupted)) throw cause;\n        promote([]);",
+        "        if (!(cause instanceof MaintenanceInterrupted)) throw cause;",
+    ),
+    'V5 cut rethrown, so the scheduler halts': (
+        CUT,
+        "        if (!(cause instanceof MaintenanceInterrupted)) throw cause;\n        promote([]);",
+        "        if (cause) throw cause;\n        promote([]);",
+    ),
+    'V6 signal trusted: any interruption counts as a cut': (
+        CUT,
+        "    owns: (cause: unknown) => typeof cause === 'object' && cause !== null && raised.has(cause),",
+        "    owns: (cause: unknown) => cause instanceof MaintenanceInterrupted,",
+    ),
+    'V7 cut after the reserve closes the session': (
+        CUT,
+        ") => mutating && !cut?.owns(cause);",
+        ") => mutating || !!cut?.owns(cause);",
+    ),
+    'V8 late input honoured after the last point': (
+        CUT,
+        "      try {\n        check();\n      } finally {\n        stop();\n      }",
+        "      check();",
+    ),
+    'V9 one input kind not heard': (
+        CUT,
+        "const INPUT_KINDS = ['keydown', 'beforeinput', 'pointerdown'] as const;",
+        "const INPUT_KINDS = ['keydown', 'beforeinput'] as const;",
+    ),
+    'V10 view not cleared after a cut': (
+        STORE,
+        "          eraseVerified(candidate);\n          clearView();\n          measureLedgerWork('retentionCleanup', cleanup);",
+        "          eraseVerified(candidate);\n          measureLedgerWork('retentionCleanup', cleanup);",
+    ),
+    'V12 once input is reported, any failure counts as a cut': (
+        CUT,
+        "    owns: (cause: unknown) => typeof cause === 'object' && cause !== null && raised.has(cause),",
+        "    owns: (_cause: unknown) => seen,",
+    ),
+    'V11 watcher never stopped': (
+        CUT,
+        "      } finally {\n        cut.stop();\n        measureLedgerWork('retentionFenced', fenced);\n      }\n    }).finally(cut.stop);",
+        "      } finally {\n        measureLedgerWork('retentionFenced', fenced);\n      }\n    });",
+    ),
+}
+
+out, wanted = sys.argv[1], sys.argv[2:]
+results = []
+for name, (path, old, new) in V.items():
+    if wanted and name.split(' ')[0] not in wanted:
+        continue
+    full = f'{WT}/{path}'
+    original = open(full, 'rb').read()
+    text = original.decode()
+    if text.count(old) != 1:
+        results.append({'variant': name, 'error': 'text not found exactly once'})
+        print(name, 'NOT APPLIED', flush=True)
+        continue
+    digest = hashlib.sha256(original).hexdigest()
+    try:
+        open(full, 'w').write(text.replace(old, new))
+        run = subprocess.run(
+            ['timeout', '300', 'pnpm', 'exec', 'vitest', 'run', *TESTS],
+            cwd=WT, capture_output=True, text=True,
+        )
+        tail = [l for l in run.stdout.splitlines() if 'Tests ' in l or ' ×' in l or '✗' in l][:6]
+        results.append({'variant': name, 'file': path, 'caught': run.returncode != 0, 'exit': run.returncode, 'tail': tail})
+        print(name, 'CAUGHT' if run.returncode != 0 else 'NOT CAUGHT', tail[-1:] if tail else '', flush=True)
+    finally:
+        open(full, 'wb').write(original)
+        assert hashlib.sha256(open(full, 'rb').read()).hexdigest() == digest
+json.dump(results, open(out, 'w'), indent=1)

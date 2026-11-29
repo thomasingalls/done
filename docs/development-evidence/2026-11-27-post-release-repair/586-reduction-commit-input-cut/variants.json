@@ -1,0 +1,146 @@
+[
+  {
+    "variant": "V1 cut honoured after the switch began",
+    "file": "src/crdt/localRetentionStorage.ts",
+    "caught": true,
+    "exit": 1,
+    "tail": [
+      "   \u00d7 a key typed at retentionReplaceAuthority ends the attempt: the fence ends, the key shows, nothing switched 63ms",
+      "   \u00d7 a key typed at retentionReplaceCensus, from the switch on, waits for the whole commit and then shows 61ms",
+      "   \u00d7 input reported at retentionReplaceAuthority ends the attempt before the switch: the reserved range is burned, the old era stays 48ms",
+      "   \u00d7 input reported at retentionReplaceCensus, from the switch on, does not cut: the commit completes as before 46ms",
+      "   \u00d7 input reported at retentionReplaceCompare, from the switch on, does not cut: the commit completes as before 48ms",
+      "   \u00d7 input reported at retentionReplaceWrites, from the switch on, does not cut: the commit completes as before 46ms"
+    ]
+  },
+  {
+    "variant": "V2 no last point before the switch",
+    "file": "src/crdt/localRetentionStorage.ts",
+    "caught": true,
+    "exit": 1,
+    "tail": [
+      "   \u00d7 a key typed at retentionReplaceAuthority ends the attempt: the fence ends, the key shows, nothing switched 75ms",
+      "   \u00d7 input reported at retentionReplaceAuthority ends the attempt before the switch: the reserved range is burned, the old era stays 56ms",
+      "      Tests  2 failed | 38 passed (40)"
+    ]
+  },
+  {
+    "variant": "V3 input before the reserve cut only after it (burns a range)",
+    "file": "src/crdt/localRetentionStorage.ts",
+    "caught": true,
+    "exit": 1,
+    "tail": [
+      "   \u00d7 input reported at retentionEvidenceCopy ends the attempt with nothing stored; a later attempt completes 83ms",
+      "   \u00d7 input reported at retentionReservePrepare ends the attempt with nothing stored; a later attempt completes 73ms",
+      "   \u00d7 input reported at retentionReserveAuthority ends the attempt with nothing stored; a later attempt completes 71ms",
+      "      Tests  3 failed | 37 passed (40)"
+    ]
+  },
+  {
+    "variant": "V3b no cut before the first-write marker",
+    "file": "src/crdt/contentStore.ts",
+    "caught": true,
+    "exit": 1,
+    "tail": [
+      "   \u00d7 input reported at retentionPreflightCompare ends the attempt with nothing stored; a later attempt completes 56ms",
+      "      Tests  1 failed | 39 passed (40)"
+    ]
+  },
+  {
+    "variant": "V4 cut leaves the flight without its handoff",
+    "file": "src/crdt/reductionInputCut.ts",
+    "caught": true,
+    "exit": 1,
+    "tail": [
+      "   \u00d7 a key typed at retentionPreflightRead ends the attempt: the fence ends, the key shows, nothing switched 128ms",
+      "   \u00d7 a key typed at retentionReserveExchange ends the attempt: the fence ends, the key shows, nothing switched 68ms",
+      "   \u00d7 a key typed at retentionReplaceAuthority ends the attempt: the fence ends, the key shows, nothing switched 59ms",
+      "   \u00d7 a cut is a skipped attempt that the scheduler retries by its own clocks, however many times 7ms",
+      "      Tests  4 failed | 36 passed (40)"
+    ]
+  },
+  {
+    "variant": "V5 cut rethrown, so the scheduler halts",
+    "file": "src/crdt/reductionInputCut.ts",
+    "caught": true,
+    "exit": 1,
+    "tail": [
+      "   \u00d7 a key typed at retentionPreflightRead ends the attempt: the fence ends, the key shows, nothing switched 130ms",
+      "   \u00d7 a key typed at retentionReserveExchange ends the attempt: the fence ends, the key shows, nothing switched 65ms",
+      "   \u00d7 a key typed at retentionReplaceAuthority ends the attempt: the fence ends, the key shows, nothing switched 61ms",
+      "   \u00d7 a cut is a skipped attempt that the scheduler retries by its own clocks, however many times 7ms",
+      "      Tests  4 failed | 36 passed (40)"
+    ]
+  },
+  {
+    "variant": "V6 signal trusted: any interruption counts as a cut",
+    "file": "src/crdt/reductionInputCut.ts",
+    "caught": true,
+    "exit": 1,
+    "tail": [
+      "   \u00d7 the watcher answers only to input kinds, and owns only the error it raised 3ms",
+      "      Tests  1 failed | 39 passed (40)"
+    ]
+  },
+  {
+    "variant": "V7 cut after the reserve closes the session",
+    "file": "src/crdt/reductionInputCut.ts",
+    "caught": true,
+    "exit": 1,
+    "tail": [
+      "   \u00d7 input reported at start ends the attempt with nothing stored; a later attempt completes 109ms",
+      "   \u00d7 input reported at retentionFinalAuthority ends the attempt with nothing stored; a later attempt completes 59ms",
+      "   \u00d7 input reported at retentionPlanCopy ends the attempt with nothing stored; a later attempt completes 54ms",
+      "   \u00d7 input reported at retentionPreflightRead ends the attempt with nothing stored; a later attempt completes 54ms",
+      "   \u00d7 input reported at retentionPreflightCompare ends the attempt with nothing stored; a later attempt completes 56ms",
+      "   \u00d7 input reported at retentionEvidenceCopy ends the attempt with nothing stored; a later attempt completes 56ms"
+    ]
+  },
+  {
+    "variant": "V8 late input honoured after the last point",
+    "file": "src/crdt/reductionInputCut.ts",
+    "caught": true,
+    "exit": 1,
+    "tail": [
+      "   \u00d7 the watcher answers only to input kinds, and owns only the error it raised 4ms",
+      "      Tests  1 failed | 39 passed (40)"
+    ]
+  },
+  {
+    "variant": "V9 one input kind not heard",
+    "file": "src/crdt/reductionInputCut.ts",
+    "caught": true,
+    "exit": 1,
+    "tail": [
+      "   \u00d7 the watcher answers only to input kinds, and owns only the error it raised 2ms",
+      "      Tests  1 failed | 39 passed (40)"
+    ]
+  },
+  {
+    "variant": "V10 view not cleared after a cut",
+    "file": "src/crdt/contentStore.ts",
+    "caught": false,
+    "exit": 0,
+    "tail": ["      Tests  40 passed (40)"]
+  },
+  {
+    "variant": "V11 watcher never stopped",
+    "file": "src/crdt/reductionInputCut.ts",
+    "caught": true,
+    "exit": 1,
+    "tail": [
+      "   \u00d7 a cut is a skipped attempt that the scheduler retries by its own clocks, however many times 10ms",
+      "      Tests  1 failed | 39 passed (40)"
+    ]
+  },
+  {
+    "variant": "V12 once input is reported, any failure counts as a cut",
+    "file": "src/crdt/reductionInputCut.ts",
+    "caught": true,
+    "exit": 1,
+    "tail": [
+      "   \u00d7 the watcher answers only to input kinds, and owns only the error it raised 3ms",
+      "      Tests  1 failed | 39 passed (40)"
+    ]
+  }
+]

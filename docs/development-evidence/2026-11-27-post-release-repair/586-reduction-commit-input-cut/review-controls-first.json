@@ -1,0 +1,74 @@
+{
+ "before": {
+  "src/crdt/accountReceive.ts": "e070caaef33de47b39c90076c03a690673e474b9cd24e53e1dde694abac5ca55",
+  "src/crdt/reductionInputCut.ts": "ccb3895eae6732dfd9b63593aa9dfa8f8bd0b2a8816fd930b105b78f87b33396"
+ },
+ "results": {
+  "NONE": {
+   "unit": {
+    "passed": 40,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "C1": {
+   "file": "src/crdt/reductionInputCut.ts",
+   "what": "with a watcher present no failure after the first write closes the session, not only the watcher's own cut",
+   "tests": [
+    "test/reductionInputCut.test.ts",
+    "test/reductionInputCutQueue.test.ts"
+   ],
+   "unit": {
+    "passed": 38,
+    "failed": [
+     "reductionInputCut.test.ts: the watcher answers only to input kinds, and owns only the error it raised",
+     "reductionInputCut.test.ts: a failure inside the switch with input reported is not a cut and closes as before"
+    ],
+    "exit": 1
+   },
+   "seconds": 3.7
+  },
+  "C2": {
+   "file": "src/crdt/accountReceive.ts",
+   "what": "the owner runs the commit without the watcher: input never ends an attempt",
+   "tests": [
+    "test/reductionInputCut.test.ts",
+    "test/reductionInputCutQueue.test.ts"
+   ],
+   "unit": {
+    "passed": 40,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 3.7
+  },
+  "C3": {
+   "file": "src/crdt/accountReceive.ts",
+   "what": "the owner closes the session on any failure after the first write, the watcher's cut included",
+   "tests": [
+    "test/reductionInputCut.test.ts",
+    "test/reductionInputCutQueue.test.ts"
+   ],
+   "unit": {
+    "passed": 40,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 3.7
+  },
+  "C4": {
+   "file": "src/crdt/accountReceive.ts",
+   "what": "the owner does not hand the watcher to the commit's storage steps: input ends an attempt only before its first read",
+   "tests": [
+    "test/reductionInputCut.test.ts",
+    "test/reductionInputCutQueue.test.ts"
+   ],
+   "unit": {
+    "passed": 40,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 3.7
+  }
+ }
+}

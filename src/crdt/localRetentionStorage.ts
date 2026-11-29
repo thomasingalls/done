@@ -34,6 +34,7 @@ import {
 import { concat, hex, type Bytes } from './custodyCrypto';
 import { eraseVerified } from './verifiedRecords';
 import type { SessionTask } from './writeSession';
+import type { ReductionInputCut } from './reductionInputCut';
 
 /** Group only a complete enumerated deletion set, after the transaction census matches.
  * No range/max-sequence inference: omissions, duplicates and foreign stores refuse before writes.
@@ -146,6 +147,9 @@ export async function removePlannedLocalHistory(
   owner: BaselineStorageOwner,
   plan: LocalRetentionPlan,
   binding: RetentionBinding,
+  // Phase 586: input reported during the fenced commit ends it at these points, all before the
+  // replace exchange. After the reserve that burns the reserved range; the old era stays.
+  cut?: Pick<ReductionInputCut, 'check' | 'last'>,
 ): Promise<RetentionInventory> {
   // Snapshot caller-owned parameters before awaiting; callbacks retain their original receiver.
   owner = {
@@ -230,9 +234,11 @@ export async function removePlannedLocalHistory(
     phase = ledgerWorkStart();
     await task.wait(owner.assertCurrent);
     measureLedgerWork('retentionReserveAuthority', phase);
+    cut?.check();
     phase = ledgerWorkStart();
     await exchange(task, owner, reserved, (actual) => verifyRetentionPlan(plan, actual, binding));
     measureLedgerWork('retentionReserveExchange', phase);
+    cut?.check();
     phase = ledgerWorkStart();
     // Old representation and era remain usable on interruption; this range is now burned.
     const expected = reservedRetentionVerifier(plan, reserved, binding);
@@ -277,9 +283,13 @@ export async function removePlannedLocalHistory(
         mac: await owner.crypt.sign(task, baselineCounterPayload(owner.identity, next)),
       };
       measureLedgerWork('retentionSeal', phase);
+      cut?.check();
       phase = ledgerWorkStart();
       await task.wait(owner.assertCurrent);
       measureLedgerWork('retentionReplaceAuthority', phase);
+      // The last point at which input ends the attempt. From the replace exchange on, the era
+      // switch, readback, replay and the page's key switch run with no input in between.
+      cut?.last();
       phase = ledgerWorkStart();
       await exchange(task, owner, next, expected.verify, {
         chunks,
