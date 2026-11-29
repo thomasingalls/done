@@ -7,8 +7,8 @@ import {
   createAutomaticServiceHistory,
   hasAutomaticServiceHistory,
   SERVICE_HISTORY_QUIET_MS as QUIET,
-  SERVICE_HISTORY_MIN_RECORDS as MIN,
-  SERVICE_HISTORY_INTERVAL_MS as INTERVAL,
+  SERVICE_HISTORY_MIN_UPLOADS as MIN,
+  SERVICE_HISTORY_CREATE_DELAY_MS as DELAY,
   SERVICE_HISTORY_RETRY_MS as RETRY,
   SERVICE_HISTORY_BUSY_WAIT_MS as BUSY,
   SERVICE_HISTORY_OPENING_MS as OPENING,
@@ -23,6 +23,8 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
 });
+/** The hour phase 126 kept between two Creates in one session; phase 584 removed it. */
+const INTERVAL = 60 * 60000;
 const none = (sequence = 0): HistoryMaintenanceStatus => ({
   sequence,
   pending: 'none',
@@ -38,7 +40,14 @@ function fixture() {
   vi.setSystemTime(0);
   // Phase 580: the owner names the conditions that do not hold; `ready(false)` fails them all.
   let unmet: readonly AutomaticHistoryCondition[] = [];
+  // The owner's local-retention hint, which the scheduler no longer reads (phase 584). It is still
+  // passed, as before, so that a wrong variant that counts it again meets it.
   let hint: { revision: number; records: number } | undefined = { revision: 0, records: MIN };
+  // Phase 584: what every inspection's answer says about uploads since the latest verified snapshot,
+  // as the real owner's always does (`positions`), unless the answer names its own. No delay unless
+  // a case draws one.
+  let since: number | undefined = MIN,
+    draw = () => 0;
   let answer: (
     command: HistoryMaintenanceCommand,
   ) => Promise<HistoryMaintenanceStatus> = async () => none();
@@ -57,12 +66,16 @@ function fixture() {
       runs.push(entry);
       most = Math.max(most, ++active);
       try {
-        return await answer(c);
+        const result = await answer(c);
+        return c === 'inspect' && result.positions === undefined && since !== undefined
+          ? { ...result, positions: { since, allowed: 4096 } }
+          : result;
       } finally {
         active--;
         entry.end = Date.now();
       }
     },
+    random: () => draw(),
     retryable: (e) => e === 'network',
     raced: (e) => e === 'raced',
     refused: (e) => e === 'refused',
@@ -82,6 +95,12 @@ function fixture() {
     hint: (v: typeof hint) => {
       hint = v;
     },
+    uploads: (v: number | undefined) => {
+      since = v;
+    },
+    random: (v: () => number) => {
+      draw = v;
+    },
     answer: (v: typeof answer) => {
       answer = v;
     },
@@ -96,7 +115,7 @@ it('requires a separate explicit experimental opt-in', () => {
 });
 it('inspects once after quiet even without growth and never polls an unchanged catalog', async () => {
   const f = fixture();
-  f.hint({ revision: 0, records: MIN - 1 });
+  f.uploads(MIN - 1);
   f.run.refresh();
   await f.tick(QUIET - 1);
   expect(f.commands).toEqual([]);
@@ -109,7 +128,7 @@ it('inspects once after quiet even without growth and never polls an unchanged c
 });
 it('rechecks readiness and quiet without prompting or retaining authority', async () => {
   const f = fixture();
-  f.hint({ revision: 0, records: 0 });
+  f.uploads(0);
   f.run.refresh();
   f.ready(false);
   await f.tick(QUIET);
@@ -123,7 +142,7 @@ it('rechecks readiness and quiet without prompting or retaining authority', asyn
   expect(f.commands).toEqual(['inspect']);
   f.run.dispose();
 });
-it('creates only for growth, keeps a one-hour cadence and waits for a new event', async () => {
+it('creates when an inspection shows the threshold, needs no hour between Creates, and waits for a new event (phase 584, amending phase 126; control: before, the hour held the second)', async () => {
   const f = fixture();
   let sequence = 0;
   f.answer(async (c) =>
@@ -136,13 +155,17 @@ it('creates only for growth, keeps a one-hour cadence and waits for a new event'
   f.run.refresh();
   await f.tick(QUIET);
   expect(f.commands).toEqual(['inspect', 'create']);
+  // The service accepts 1,024 more uploads (and 1,024 more local records, so that before this phase
+  // only the hour held the next Create). Status changes alone never look again.
   f.hint({ revision: 0, records: MIN * 2 });
   f.run.refresh();
-  await f.tick(INTERVAL);
+  await f.tick(1000);
   expect(f.commands).toHaveLength(2);
-  f.run.refresh();
+  // An account notification a second later: it looks, and creates at once.
+  f.run.hint();
   await f.tick(0);
   expect(f.commands).toEqual(['inspect', 'create', 'inspect', 'create', 'prune']);
+  expect(f.runs[3]!.at - f.runs[1]!.at).toBe(1000);
   f.run.dispose();
 });
 it('parks a producer waiting for another device, even with large growth and routine refreshes', async () => {
@@ -209,7 +232,7 @@ it('resumes exact saved owner work and admits peer work through existing command
 });
 it('delegates pruning only after two snapshots and deduplicates an unchanged sequence', async () => {
   const f = fixture();
-  f.hint({ revision: 0, records: 0 });
+  f.uploads(0);
   f.answer(async (c) => (c === 'prune' ? { ...none(2), pruned: true } : none(2)));
   f.run.refresh();
   await f.tick(QUIET);
@@ -343,7 +366,7 @@ const own = (
 });
 it('looks again on a later event after the account moved, under the same backoff, and never halts', async () => {
   const f = fixture();
-  f.hint({ revision: 0, records: 0 });
+  f.uploads(0);
   let moves = 2;
   f.answer(async () => {
     if (moves-- > 0) throw 'raced';
@@ -454,7 +477,7 @@ it('does not verify or resume again a pending snapshot it refused for holding wr
   // would be refused the same way. At 0976dd619 the refusal halted the scheduler for the session.
   for (const command of ['verify', 'resume'] as const) {
     const f = fixture();
-    f.hint({ revision: 0, records: 0 });
+    f.uploads(0);
     let catalog = own(0, command),
       refusals = 0;
     f.answer(async (c) => {
@@ -572,7 +595,9 @@ it('reads its own pending proposal as waiting once the owner said so, and still 
   await f.tick(0);
   expect(f.commands.slice(5)).toEqual(['inspect', 'resume']);
   expect(f.run.status.reason).toBe('peer');
-  // The other device verified it: resuming finishes it.
+  // The other device verified it: resuming finishes it. Its cut is now the latest verified one, so
+  // no uploads are counted since (phase 584).
+  f.uploads(0);
   catalog = own(1, 'resume');
   f.run.hint();
   await f.tick(0);
@@ -583,7 +608,7 @@ it('reads its own pending proposal as waiting once the owner said so, and still 
 it('resumes its own pending proposal found by a first check: one device admits it, two devices then wait', async () => {
   for (const devices of [1, 2]) {
     const f = fixture();
-    f.hint({ revision: 0, records: 0 });
+    f.uploads(0);
     let admitted = false;
     f.answer(async (c) => {
       if (c === 'resume' && devices === 1) admitted = true;
@@ -607,6 +632,8 @@ it('halts on a saved, too-large or replay field outside its closed list', async 
     { saved: 'elsewhere' },
     { tooLarge: { snapshot: 'new', needed: -1, allowed: 1 } },
     { replay: { snapshot: 'latest', needed: 1, allowed: 1 } },
+    // Phase 584: the upload count now decides, so a malformed one halts as well.
+    { positions: { since: -1, allowed: 4096 } },
   ]) {
     const f = fixture();
     f.answer(async () => ({ ...none(), ...extra }) as HistoryMaintenanceStatus);
@@ -779,7 +806,7 @@ it('sync quiet is waived only once the bounded wait is over, for the first comma
 it('every other condition is kept past the bound, with no timer, and the event that restores it starts the work at once (phase 580)', async () => {
   for (const name of CONDITIONS.filter((n) => n !== 'sync')) {
     const f = fixture();
-    f.hint({ revision: 0, records: 0 });
+    f.uploads(0);
     f.unmet([name]);
     f.run.refresh();
     await f.tick(BUSY * 3);
@@ -901,26 +928,215 @@ it('phase 580, at review: a sequence that pauses between its commands is still o
   const f = fixture();
   // Busy sync throughout, so the sequence pauses for the bound before every command.
   f.unmet(['sync']);
+  // Phase 584: local growth no longer makes a Create due after the fourth command, so here another
+  // device's next snapshot is pending after each Verify, and the fifth would be a Verify.
   f.answer(async (c) =>
     c === 'inspect'
       ? f.commands.length === 1
         ? pending('resume')
-        : none(2)
+        : none(9)
       : c === 'resume'
-        ? pending('verify')
-        : c === 'verify'
-          ? none(2)
-          : c === 'prune'
-            ? { ...none(2), pruned: true }
-            : none(3),
+        ? own(1, 'verify')
+        : own(f.commands.length, 'verify'),
   );
   f.run.refresh();
   await f.tick(BUSY * 4);
-  expect(f.commands).toEqual(['inspect', 'resume', 'verify', 'prune']);
-  // Growth is over the minimum, so a Create is due; it is not run as a fifth command.
+  expect(f.commands).toEqual(['inspect', 'resume', 'verify', 'verify']);
+  // It is not run as a fifth command; the next event's fresh inspection comes first.
+  await f.tick(BUSY * 2);
+  expect(f.commands).toHaveLength(4);
+  f.run.hint();
   await f.tick(BUSY);
-  expect(f.commands).toEqual(['inspect', 'resume', 'verify', 'prune', 'inspect']);
-  expect(f.runs.map((r) => r.at)).toEqual([BUSY, BUSY * 2, BUSY * 3, BUSY * 4, BUSY * 5]);
+  expect(f.commands).toEqual(['inspect', 'resume', 'verify', 'verify', 'inspect']);
+  expect(f.runs.map((r) => r.at)).toEqual([BUSY, BUSY * 2, BUSY * 3, BUSY * 4, BUSY * 7]);
   expect(f.most()).toBe(1);
+  f.run.dispose();
+});
+
+// Phase 584: a Create is due from the uploads the service accepted since the latest verified
+// snapshot, as an inspection's answer counts them, after a random delay and a second look. Before
+// this phase, this device's local record growth and an hour in the session decided it.
+it('phase 584: an inspection showing 1,023 uploads since the last verified snapshot starts no Create; 1,024, 3,073 and 4,097 do, with no local growth (control: before, uploads decided nothing)', async () => {
+  for (const since of [MIN - 1, MIN, 3073, 4097]) {
+    const f = fixture();
+    f.hint({ revision: 3, records: 0 });
+    f.uploads(since);
+    f.run.refresh();
+    await f.tick(QUIET);
+    expect(f.commands, String(since)).toEqual(since >= MIN ? ['inspect', 'create'] : ['inspect']);
+    f.run.dispose();
+  }
+});
+it('phase 584: local record growth of any size with 10 uploads starts no Create and no inspection of its own (control: before, 1,024 records and the hour did)', async () => {
+  const f = fixture();
+  f.uploads(10);
+  f.hint({ revision: 0, records: 0 });
+  f.run.refresh();
+  await f.tick(QUIET);
+  expect(f.commands).toEqual(['inspect']);
+  for (const [revision, records] of [
+    [0, MIN],
+    [0, 2000],
+    [0, 1_000_000],
+    // A local reduction resets the suffix, which then grows again.
+    [1, 0],
+    [1, Number.MAX_SAFE_INTEGER],
+  ] as const) {
+    f.hint({ revision, records });
+    f.run.refresh();
+    f.run.activity();
+    await f.tick(INTERVAL);
+  }
+  expect(f.commands).toEqual(['inspect']);
+  // An account notification: it looks again, and the service still counts 10.
+  f.run.hint();
+  await f.tick(0);
+  expect(f.commands).toEqual(['inspect', 'inspect']);
+  expect(vi.getTimerCount()).toBe(0);
+  f.run.dispose();
+});
+it('phase 584: the delay comes from the injected draw, exact at 0, 15 and 30 s; after it a second look decides, and a zero delay needs none', async () => {
+  for (const [r, ms] of [
+    [0, 0],
+    [0.5, 15000],
+    [0.99999, DELAY],
+  ] as const) {
+    const f = fixture();
+    f.random(() => r);
+    f.answer((c) => after(1000, c === 'create' ? { ...none(), pending: 'waiting' } : none()));
+    f.run.refresh();
+    await f.tick(QUIET + 1000);
+    const decision = f.runs[0]!.end!;
+    expect(decision).toBe(QUIET + 1000);
+    if (ms === 0) {
+      expect(f.commands).toEqual(['inspect', 'create']);
+      expect(f.runs[1]!.at).toBe(decision);
+    } else {
+      await f.tick(ms - 1);
+      expect(f.commands, String(ms)).toEqual(['inspect']);
+      expect(f.run.status.phase).toBe('waiting');
+      await f.tick(1);
+      expect(f.commands).toEqual(['inspect', 'inspect']);
+      expect(f.runs[1]!.at).toBe(decision + ms);
+      await f.tick(1000);
+      expect(f.commands).toEqual(['inspect', 'inspect', 'create']);
+      expect(f.runs[2]!.at).toBe(decision + ms + 1000);
+    }
+    await f.tick(DELAY * 4);
+    expect(f.commands).toHaveLength(ms === 0 ? 2 : 3);
+    f.run.dispose();
+  }
+});
+it('phase 584: another device’s snapshot pending or admitted during the delay: the look finds it and no Create runs from the old decision, with or without a notification', async () => {
+  for (const notified of [false, true]) {
+    // Pending: the look (or the notification's inspection) finds it and verifies it instead.
+    const f = fixture();
+    f.random(() => 0.5);
+    let catalog = none(0);
+    f.answer(async (c) => (c === 'verify' ? none(1) : catalog));
+    f.run.refresh();
+    await f.tick(QUIET);
+    expect(f.commands).toEqual(['inspect']);
+    await f.tick(5000);
+    catalog = { ...none(0), pending: 'verify' };
+    if (notified) f.run.hint();
+    await f.tick(DELAY * 4);
+    expect(f.commands, `pending, notified ${notified}`).toEqual(['inspect', 'inspect', 'verify']);
+    expect(f.runs[1]!.at).toBe(notified ? QUIET + 5000 : QUIET + 15000);
+    f.run.dispose();
+    // Admitted, and still past the threshold at the new sequence: the look decides afresh, so the
+    // Create waits another delay and another look.
+    const g = fixture();
+    g.random(() => 0.5);
+    let state = none(0);
+    g.answer(async (c) => (c === 'create' ? { ...none(1), pending: 'waiting' } : state));
+    g.run.refresh();
+    await g.tick(QUIET + 5000);
+    state = none(1);
+    if (notified) g.run.hint();
+    await g.tick(DELAY * 4);
+    expect(g.commands, `admitted, notified ${notified}`).toEqual([
+      'inspect',
+      'inspect',
+      'inspect',
+      'create',
+    ]);
+    const look = g.runs[1]!.at;
+    expect(look).toBe(notified ? QUIET + 5000 : QUIET + 15000);
+    expect(g.runs[2]!.at).toBe(look + 15000);
+    g.run.dispose();
+  }
+});
+it('phase 584: a notification during the delay looks at once but neither shortens nor redraws the delay', async () => {
+  const f = fixture();
+  const draws = [0.5, 0.9];
+  f.random(() => draws.shift() ?? 0);
+  f.run.refresh();
+  await f.tick(QUIET);
+  expect(f.commands).toEqual(['inspect']);
+  await f.tick(5000);
+  f.run.hint();
+  await f.tick(0);
+  expect(f.commands).toEqual(['inspect', 'inspect']);
+  await f.tick(10000 - 1);
+  expect(f.commands).toHaveLength(2);
+  await f.tick(1);
+  expect(f.commands).toEqual(['inspect', 'inspect', 'inspect', 'create']);
+  expect(f.runs[2]!.at).toBe(QUIET + 15000);
+  expect(draws).toEqual([0.9]);
+  f.run.dispose();
+});
+it('phase 584: under steady typing the look starts within the delay plus the one-minute bound of the decision, and the Create within the bound after the look; input never pushes either out', async () => {
+  for (const [r, ms] of [
+    [0, 0],
+    [0.99999, DELAY],
+  ] as const) {
+    const f = fixture();
+    f.random(() => r);
+    f.answer((c) => after(2000, c === 'create' ? { ...none(), pending: 'waiting' } : none()));
+    f.run.refresh();
+    await typing(f, 6 * 60000);
+    const decision = f.runs[0]!.end!;
+    expect(f.runs[0]!.at).toBeLessThanOrEqual(BUSY + 400);
+    if (ms === 0) {
+      // No delay: the Create is the next command of the same turn, as under phase 580.
+      expect(f.commands).toEqual(['inspect', 'create']);
+      expect(f.runs[1]!.at - decision).toBeGreaterThanOrEqual(BUSY);
+      expect(f.runs[1]!.at - decision).toBeLessThanOrEqual(BUSY + 400);
+    } else {
+      expect(f.commands).toEqual(['inspect', 'inspect', 'create']);
+      const [, look, create] = f.runs;
+      expect(look!.at - decision).toBeGreaterThanOrEqual(ms + BUSY);
+      expect(look!.at - decision).toBeLessThanOrEqual(ms + BUSY + 400);
+      expect(create!.at - look!.end!).toBeGreaterThanOrEqual(BUSY);
+      expect(create!.at - look!.end!).toBeLessThanOrEqual(BUSY + 400);
+    }
+    // The stated bound: the Create starts at most 30 s + two minutes + the look after the decision.
+    expect(f.runs.at(-1)!.at - decision).toBeLessThanOrEqual(DELAY + 2 * BUSY + 2000 + 800);
+    expect(f.most()).toBe(1);
+    expect(f.run.status.reason).toBe('peer');
+    f.run.dispose();
+  }
+});
+it('phase 584, at review: a decided Create is dropped when the look finds another device’s snapshot pending, also when verifying it is then refused: the scheduler waits for an event and does not keep inspecting', async () => {
+  const f = fixture();
+  f.random(() => 0.5);
+  let catalog = none(0);
+  f.answer(async (c) => {
+    if (c === 'verify') throw 'refused';
+    return catalog;
+  });
+  f.run.refresh();
+  await f.tick(QUIET);
+  expect(f.commands).toEqual(['inspect']);
+  await f.tick(5000);
+  catalog = { ...none(0), pending: 'verify' };
+  await f.tick(DELAY * 4);
+  expect(f.commands).toEqual(['inspect', 'inspect', 'verify']);
+  expect(f.run.status.reason).toBe('refused');
+  // Nothing is due any more: ten minutes pass with no inspection and no timer left.
+  await f.tick(10 * 60000);
+  expect(f.commands).toEqual(['inspect', 'inspect', 'verify']);
+  expect(vi.getTimerCount()).toBe(0);
   f.run.dispose();
 });

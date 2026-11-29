@@ -160,6 +160,12 @@ production. Pruning the log does not shrink the document; see compaction below.
   a paused sequence, as does a device's own publish, admit or prune. So 22 commands of about 2 to
   3 minutes in all spread over 13 minutes. Under typing that steady, local reduction never ran.
   Not yet decided: what gate 1's bound should mean, and the install. S7 is not passed.
+  H2 is built (phase 584, flag off): a Create is due when the last inspection showed at least
+  1,024 uploads since the latest verified snapshot (the operator's provisional number), not from
+  local record growth and an hour per session; once due the scheduler waits a random 0 to 30 s and
+  looks again, and another device's snapshot pending or admitted by then means no Create. The
+  delay comes before phase 580's wait, so under steady typing the look starts within 90 s of the
+  decision.
 - **AUTO-HIST-H1 — the device side is done (phase 568), the service side is not.** Done, flag still
   off: an ordinary race between devices (another device admitted a snapshot, or the carried sources
   changed, between two of this device's reads) no longer halts the scheduler for the session; it
@@ -178,11 +184,12 @@ production. Pruning the log does not shrink the document; see compaction below.
   replay halts the scheduler for the session (a `HistoryRefusal` with a connection code, not a
   race); a latest snapshot too large for this build halts it through the unconfirmed-prune check; a
   checkpoint signed under a membership this device does not know yet halts it (a membership race
-  cannot be told from an unknown authority). A Create that threw (for example a lost publish
-  reply) never counts as made, so once its proposal is resumed and finished another Create starts
-  at once. A reopened scheduler cannot tell a single-device account from a multi-device one, so
-  it resends its own waiting proposal once per opening before it reads it as waiting. The scheduler
-  still counts local records and a per-session hour (H2).
+  cannot be told from an unknown authority). *Closed in phase 584:* a Create that threw (for example a lost publish
+  reply) no longer leads to another once its proposal is finished, because the uploads are counted
+  again from the snapshot just admitted (the node case for a lost publish shows it). A reopened scheduler cannot tell a single-device account from a multi-device one, so
+  it resends its own waiting proposal once per opening before it reads it as waiting. *Closed in
+  phase 584:* the scheduler counts the uploads an inspection reports since the latest verified
+  snapshot (H2).
 - **AUTO-HIST-DECISIONS — what the operator would rule on.** *decision.* Decided on 2026-11-27
   (decisions, same date): the prune condition is on the snapshot, not on devices; the trigger is
   1,024 uploads since the last verified snapshot, provisionally ("feels arbitrary, but fine");
@@ -249,6 +256,19 @@ production. Pruning the log does not shrink the document; see compaction below.
   Inspect, Create, Prune under steady typing takes about three minutes plus the commands, since
   each next command waits the minute too. The scheduler's status still cannot say which kept
   condition holds a due start (see AUTO-HIST-STATUS-WAKES-REDUCTION).
+  *Phase 584:* the scheduler learns the upload count only when something else makes it inspect:
+  opening, a notification handshake (at least each time the stream's grant expires, at most five
+  minutes), a control hint, the page becoming visible, coming online, a sign-in change, or the end
+  of a command from the page. Content notifications do not. So a device writing alone sees the
+  threshold up to about five minutes late while connected; before, its own growth did, after an
+  hour. Each inspection is two signed history requests carrying the latest and the pending
+  snapshot bodies; this step adds one per Create with a non-zero delay (the look). The 0 to 30 s
+  delay is narrow next to preparation: two devices that decide together both prepare when their
+  delays differ by less than one preparation, an estimated 39% of the time at 6.5 s (0 ms, 1,024
+  uploads), 60% at 11 s, 98% at 26 s (568i's estimates; a uniform-delay calculation, not
+  measured). The second sends nothing (phase 547's re-read) but its preparation is wasted. Under
+  steady typing up to a minute passes between the look and the Create (phase 580's wait between
+  commands); a snapshot a third device admits in that minute is not seen by the look.
 - **AUTO-HIST-LOCAL-PIN — a reduced device's Create can be refused after saving progress**
   *Closed in phase 571:* Create no longer reads this device's own writing, so the read and its pin
   are gone (`readNativeHistoryLocal`, `NativeHistoryPin` and the `pinned` comparison removed; the
@@ -346,6 +366,8 @@ production. Pruning the log does not shrink the document; see compaction below.
   *Phase 583, measured:* under steady typing the history scheduler switches between idle and
   waiting at nearly every write, as the durable condition flips. That is 61 to 89 status changes a
   minute per device, each a refresh of local reduction.
+  *Phase 584:* the look after a delay adds one running-to-idle change of the scheduler's status
+  per Create, so one more wake of local reduction.
 - **HIST-INSTALL-HOLDS-WRITING — installing an admitted snapshot holds writing for seconds on
   every device** (phase 583, measured in the lab). About 2 s after the service announces an
   admission, each device's receive lane installs the snapshot in one foreground storage task. That

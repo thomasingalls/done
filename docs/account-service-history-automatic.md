@@ -47,6 +47,18 @@ the hint. A newly opened already-reduced account with no subsequent observed gro
 a snapshot immediately; inspection still discovers peer work. Persisting a global cadence or
 measuring growth from service frontiers is separate work.
 
+*Amended by phase 584 (2026-11-29).* The assumption under the paragraph above, that this device's
+local record growth measures what the service history needs bounding, expired: a reduced device has
+little local growth, a session rarely lasts an hour, and what grows is the uploads the service
+accepted. A Create is now due when the last inspection showed at least **1,024 uploads since the
+latest verified snapshot** (since the account began before the first; the inspection's
+`positions.since`, counted from the signed catalog), the operator's provisional number. Local
+growth and the hour no longer decide anything here, and the scheduler no longer reads the local
+hint. Once due, it waits a random 0 to 30 s and looks again (an inspection); a snapshot of another
+device pending or admitted by then means no Create from that decision. The look becomes due when
+the delay ends, and from then the rule under phase 580 applies unchanged
+([evidence](development-evidence/2026-11-27-post-release-repair/584-history-upload-trigger/README.md)).
+
 Only two or more snapshots schedule a prune command. That command still independently reads and
 verifies **two unchanged admitted snapshots** and their parent relationship before requesting the
 exact covered cut. Remember a successful pruned sequence within this owner to avoid redundant

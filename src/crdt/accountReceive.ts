@@ -4384,7 +4384,6 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
             workspace: workspace.status,
             visibility: pageRuntimePorts.activity.visibilityState(),
           }),
-          hint: localRetentionHint(),
         }),
         run: (command) => runHistory(command, true),
         // Since phase 575 no history command refuses for a pending receive: its write waits.

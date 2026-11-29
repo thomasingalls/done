@@ -1,0 +1,77 @@
+V1 CAUGHT the threshold is more than 1,024, not at least
+   × creates when an inspection shows the threshold, needs no hour between Creates, and waits for a new event (phase 584, amending phase 126; control: befo
+   × parks a producer waiting for another device, even with large growth and routine refreshes
+   × keeps observed service growth due when local reduction resets the physical suffix
+   × keeps scheduling growth across custody refresh without treating it as authorization
+   × input and newer control evidence stop the action chain and force a fresh inspect
+   × keeps retry escalation when inspection succeeds but the mutation stays unavailable
+   × keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes
+   × a refusal of the same kind for another command, or a refusal it does not name, is not parked (phase 571)
+   × reads its own pending proposal as waiting once the owner said so, and still resumes a lost or verified one
+   × a race during Create leaves creation due: the same catalog is tried again on a later event (phase 568, at review)
+   × under a card every 0.4 s, or keystrokes alone, due work starts within the bound and the whole sequence runs, none cancelled (phase 580; control: befor
+   × quiet is still preferred: ten quiet seconds start it before the bound, and the sequence goes on at once while quiet (phase 580)
+   × never in an owner’s first ten seconds, whatever arrives (phase 578’s empty allowance; phase 580)
+   × sync quiet is waived only once the bounded wait is over, for the first command and for the next (phase 580)
+   × a hint during a paused sequence ends it as before: a fresh inspection follows within the same bound (phase 580)
+   × phase 584: an inspection showing 1,023 uploads since the last verified snapshot starts no Create; 1,024, 3,073 and 4,097 do, with no local growth (con
+   × phase 584: the delay comes from the injected draw, exact at 0, 15 and 30 s; after it a second look decides, and a zero delay needs none
+   × phase 584: another device’s snapshot pending or admitted during the delay: the look finds it and no Create runs from the old decision, with or without
+   × phase 584: a notification during the delay looks at once but neither shortens nor redraws the delay
+   × phase 584: under steady typing the look starts within the delay plus the one-minute bound of the decision, and the Create within the bound after the l
+V2 CAUGHT local record growth makes a Create due again, beside the uploads
+   × inspects once after quiet even without growth and never polls an unchanged catalog
+   × rechecks readiness and quiet without prompting or retaining authority
+   × creates when an inspection shows the threshold, needs no hour between Creates, and waits for a new event (phase 584, amending phase 126; control: befo
+   × parks a producer waiting for another device, even with large growth and routine refreshes
+   × keeps observed service growth due when local reduction resets the physical suffix
+   × keeps scheduling growth across custody refresh without treating it as authorization
+   × delegates pruning only after two snapshots and deduplicates an unchanged sequence
+   × input and newer control evidence stop the action chain and force a fresh inspect
+   × looks again on a later event after the account moved, under the same backoff, and never halts
+   × does not verify or resume again a pending snapshot it refused for holding writing the service did not accept, until the catalog changes (phase 571)
+   × reads its own pending proposal as waiting once the owner said so, and still resumes a lost or verified one
+   × resumes its own pending proposal found by a first check: one device admits it, two devices then wait
+   × under a card every 0.4 s, or keystrokes alone, due work starts within the bound and the whole sequence runs, none cancelled (phase 580; control: befor
+   × quiet is still preferred: ten quiet seconds start it before the bound, and the sequence goes on at once while quiet (phase 580)
+   × never in an owner’s first ten seconds, whatever arrives (phase 578’s empty allowance; phase 580)
+   × every other condition is kept past the bound, with no timer, and the event that restores it starts the work at once (phase 580)
+   × phase 584: local record growth of any size with 10 uploads starts no Create and no inspection of its own (control: before, 1,024 records and the hour 
+   × phase 584: another device’s snapshot pending or admitted during the delay: the look finds it and no Create runs from the old decision, with or without
+   × phase 584: a notification during the delay looks at once but neither shortens nor redraws the delay
+V3 CAUGHT an hour between Creates in one session again
+   × creates when an inspection shows the threshold, needs no hour between Creates, and waits for a new event (phase 584, amending phase 126; control: befo
+   × keeps retry escalation when inspection succeeds but the mutation stays unavailable
+   × a race during Create leaves creation due: the same catalog is tried again on a later event (phase 568, at review)
+V4 CAUGHT no delay before a Create
+   × phase 584: the delay comes from the injected draw, exact at 0, 15 and 30 s; after it a second look decides, and a zero delay needs none
+   × phase 584: another device’s snapshot pending or admitted during the delay: the look finds it and no Create runs from the old decision, with or without
+   × phase 584: a notification during the delay looks at once but neither shortens nor redraws the delay
+   × phase 584: under steady typing the look starts within the delay plus the one-minute bound of the decision, and the Create within the bound after the l
+V5 CAUGHT the delay never reaches 30 s (scaled by 30,000, not 30,001)
+   × phase 584: the delay comes from the injected draw, exact at 0, 15 and 30 s; after it a second look decides, and a zero delay needs none
+   × phase 584: under steady typing the look starts within the delay plus the one-minute bound of the decision, and the Create within the bound after the l
+V6 CAUGHT a decision survives a changed catalog (an admitted snapshot)
+   × phase 584: another device’s snapshot pending or admitted during the delay: the look finds it and no Create runs from the old decision, with or without
+V7 CAUGHT the delay is drawn again at every look
+   × phase 584: the delay comes from the injected draw, exact at 0, 15 and 30 s; after it a second look decides, and a zero delay needs none
+   × phase 584: another device’s snapshot pending or admitted during the delay: the look finds it and no Create runs from the old decision, with or without
+   × phase 584: a notification during the delay looks at once but neither shortens nor redraws the delay
+   × phase 584: under steady typing the look starts within the delay plus the one-minute bound of the decision, and the Create within the bound after the l
+V8 CAUGHT an inspection prompted by a notification goes on to Create before the delay ends
+   × phase 584: another device’s snapshot pending or admitted during the delay: the look finds it and no Create runs from the old decision, with or without
+   × phase 584: a notification during the delay looks at once but neither shortens nor redraws the delay
+V9 CAUGHT the delay is counted inside the one-minute bound, so typing absorbs it
+   × phase 584: under steady typing the look starts within the delay plus the one-minute bound of the decision, and the Create within the bound after the l
+V10 CAUGHT input pushes the look after the delay out (it waits for quiet)
+   × phase 584: under steady typing the look starts within the delay plus the one-minute bound of the decision, and the Create within the bound after the l
+V11 CAUGHT a Create does not use up the count it was decided on
+   × parks a producer waiting for another device, even with large growth and routine refreshes
+   × keeps observed service growth due when local reduction resets the physical suffix
+   × keeps scheduling growth across custody refresh without treating it as authorization
+   × input and newer control evidence stop the action chain and force a fresh inspect
+   × never in an owner’s first ten seconds, whatever arrives (phase 578’s empty allowance; phase 580)
+   × phase 584: an inspection showing 1,023 uploads since the last verified snapshot starts no Create; 1,024, 3,073 and 4,097 do, with no local growth (con
+   × phase 584: a notification during the delay looks at once but neither shortens nor redraws the delay
+V12 CAUGHT a malformed upload count is accepted instead of halting
+   × halts on a saved, too-large or replay field outside its closed list

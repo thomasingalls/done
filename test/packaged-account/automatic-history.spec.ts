@@ -8,17 +8,21 @@ import { add, openSaved, pairedEditors } from './devices';
 import { startService, stopService } from './server';
 
 let app: string;
-/** Test-only changes to the scheduler: one record is enough growth, and probes on its global. Each
- * anchor must occur exactly once, so a moved anchor fails the build instead of a silent no-op. */
+/** Phase 584: a Create the scheduler decided on waits up to 30 s (SERVICE_HISTORY_CREATE_DELAY_MS)
+ * and looks again first, so a wait that includes one is that much longer. */
+const CREATE_DELAY = 30000;
+/** Test-only changes to the scheduler: one upload since the latest verified snapshot is enough
+ * (phase 584; before, one local record), and probes on its global. Each anchor must occur exactly
+ * once, so a moved anchor fails the build instead of a silent no-op. */
 const PROBES: [string, string][] = [
-  ['SERVICE_HISTORY_MIN_RECORDS = 1024;', 'SERVICE_HISTORY_MIN_RECORDS = 1;'],
+  ['SERVICE_HISTORY_MIN_UPLOADS = 1024;', 'SERVICE_HISTORY_MIN_UPLOADS = 1;'],
   [
-    'const value = options.observe(),',
-    'const value = (globalThis as any).__historyObservation = options.observe(),',
+    'const value = options.observe();',
+    'const value = (globalThis as any).__historyObservation = options.observe();',
   ],
   [
-    'const { answer, own } = capture(await options.run(command));',
-    '((globalThis as any).__historyCommands ??= []).push(command); const { answer, own } = capture(await options.run(command));',
+    'const { answer, own, since } = capture(await options.run(command));',
+    '((globalThis as any).__historyCommands ??= []).push(command); const { answer, own, since } = capture(await options.run(command));',
   ],
   [
     'note(command, answer, own);',
@@ -125,7 +129,7 @@ test('experimental scoped owner creates once, coordinates manual work, prunes tw
     const first = await createdAccount(page);
     await add(page, 'Automatic service snapshot writing');
     try {
-      await expect.poll(() => count(db, true), { timeout: 45000 }).toBe(1);
+      await expect.poll(() => count(db, true), { timeout: 45000 + CREATE_DELAY }).toBe(1);
     } catch (cause) {
       console.log('Automatic diagnostic', JSON.stringify(await diagnostic(page)), actions);
       throw cause;
@@ -181,7 +185,7 @@ test('a multi-device proposal waits, then the independent native peer admits it 
         await second.evaluate(hidden);
       },
     });
-    await expect.poll(() => count(db, false), { timeout: 45000 }).toBe(1);
+    await expect.poll(() => count(db, false), { timeout: 45000 + CREATE_DELAY }).toBe(1);
     // A producer cannot admit while the independent peer is hidden.
     expect(count(db, true)).toBe(0);
     // The producer's own publish notifies it too. Its next check reads its proposal as waiting

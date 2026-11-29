@@ -1,0 +1,76 @@
+{
+ "before": {
+  "src/account/automaticHistoryMaintenance.ts": "4c7c917407c05f692e553f23b4533a7f4db1a675497b5ac8d9b8027282b38b3b"
+ },
+ "results": {
+  "NONE": {
+   "unit": {
+    "passed": 44,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "B1": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "a count read at an earlier catalog state still makes a Create due after another snapshot was verified",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 38,
+    "failed": [
+     "automaticServiceHistory.test.ts: creates when an inspection shows the threshold, needs no hour between Creates, and waits for a new event (phase 584, amending phase 126; control: before, the hour held the second)",
+     "automaticServiceHistory.test.ts: resumes exact saved owner work and admits peer work through existing commands",
+     "automaticServiceHistory.test.ts: keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes",
+     "automaticServiceHistory.test.ts: one pending snapshot cannot be told from the next at the same sequence: a snapshot made again after a discard it did not see waits for a changed catalog or a reopened scheduler (phase 571; documented limit)",
+     "automaticServiceHistory.test.ts: under a card every 0.4 s, or keystrokes alone, due work starts within the bound and the whole sequence runs, none cancelled (phase 580; control: before, it never started)",
+     "automaticServiceHistory.test.ts: phase 584: another device\u2019s snapshot pending or admitted during the delay: the look finds it and no Create runs from the old decision, with or without a notification"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.2
+  },
+  "B2": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "a hint's inspection during a decided Create's delay waits for the delay to end",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 42,
+    "failed": [
+     "automaticServiceHistory.test.ts: phase 584: another device\u2019s snapshot pending or admitted during the delay: the look finds it and no Create runs from the old decision, with or without a notification",
+     "automaticServiceHistory.test.ts: phase 584: a notification during the delay looks at once but neither shortens nor redraws the delay"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.2
+  },
+  "B3": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "a decision stays due while something is pending, so the scheduler keeps inspecting",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 44,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 1.2
+  },
+  "B4": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "any command's answer updates the upload count, not only an inspection's",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 44,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 1.2
+  }
+ }
+}

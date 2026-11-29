@@ -1,0 +1,6 @@
+NONE 44 []
+B1 CAUGHT | ['automaticServiceHistory.test.ts: creates when an inspection shows the threshold, needs no hour between Creates, and waits for a new event (phase 584, amending phase 126; control: before, the hour held the second)', 'automaticServiceHistory.test.ts: resumes exact saved owner work and admits peer work through existing commands', 'automaticServiceHistory.test.ts: keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes', 'automaticServiceHistory.test.ts: one pending snapshot cannot be told from the next at the same sequence: a snapshot made again after a discard it did not see waits for a changed catalog or a reopened scheduler (phase 571; documented limit)'] 1.2 s
+B2 CAUGHT | ['automaticServiceHistory.test.ts: phase 584: another device’s snapshot pending or admitted during the delay: the look finds it and no Create runs from the old decision, with or without a notification', 'automaticServiceHistory.test.ts: phase 584: a notification during the delay looks at once but neither shortens nor redraws the delay'] 1.2 s
+B3 NOT CAUGHT | [] 1.2 s
+B4 NOT CAUGHT | [] 1.2 s
+wrote /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/584r/out/controls.json

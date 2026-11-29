@@ -1,0 +1,3 @@
+NONE 45 []
+B3 CAUGHT | ['automaticServiceHistory.test.ts: phase 584, at review: a decided Create is dropped when the look finds another device’s snapshot pending, also when verifying it is then refused: the scheduler waits for an event and does not keep inspecting'] 3.1 s
+wrote /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/584r/out/controls-NONE-B3.json

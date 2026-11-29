@@ -525,7 +525,7 @@
     },
     {
       "path": "src/account/automaticHistoryMaintenance.ts",
-      "sha256": "791aea6f04874b52889a41c5282034c4e34fbdfba794de4c2c2dbe979d7855fc"
+      "sha256": "4c7c917407c05f692e553f23b4533a7f4db1a675497b5ac8d9b8027282b38b3b"
     },
     {
       "path": "src/account/bootstrapHttp.ts",
@@ -857,7 +857,7 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "95182ae37e81becc0c14141b90a63c5266958343400fdfdda7276a7c36d95201"
+      "sha256": "f55c907eb5a771265c5ded3dd66c8e58eaff4b4fd37d291131e086a4c9e8347a"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",

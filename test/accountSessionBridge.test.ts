@@ -657,7 +657,14 @@ it('carries the automatic scheduler’s own status: a race reason and a parked r
               canDiscard: false,
               replay: { snapshot: 'new', needed: 4097, allowed: 4096 },
             }
-          : { sequence: 0, pending: 'none', canDiscard: false, saved: 'waiting' };
+          : {
+              sequence: 0,
+              pending: 'none',
+              canDiscard: false,
+              saved: 'waiting',
+              // Phase 584: what makes the Create due, as an inspection reports it.
+              positions: { since: 4096, allowed: 4096 },
+            };
       },
       retryable: () => false,
       raced: (e) => e === 'moved',

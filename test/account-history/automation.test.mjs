@@ -7,6 +7,11 @@
 // The scheduler's clock is real time plus a skew this file moves past the quiet window, the backoff
 // and the hour; its timers are real. An account notification is the scheduler's `hint()`, which is
 // what the notification stream calls. Runs by hand: node --test test/account-history/automation.test.mjs
+//
+// Phase 584: a Create is due from the uploads the service accepted since the latest verified
+// snapshot (1,024), so the cases where the scheduler creates upload that many for real. The local
+// record count the owner used to pass is still passed, so that the rule before this phase (the
+// control) meets it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { devices } from './devices-fixture.mjs';
@@ -14,8 +19,12 @@ import { client as c } from './client.mjs';
 
 const QUIET = c.SERVICE_HISTORY_QUIET_MS,
   RETRY = c.SERVICE_HISTORY_RETRY_MS,
-  HOUR = c.SERVICE_HISTORY_INTERVAL_MS,
-  MIN = c.SERVICE_HISTORY_MIN_RECORDS;
+  /** The hour phase 126 kept between Creates in one session (removed in phase 584). */
+  HOUR = 60 * 60000,
+  /** The local record growth phase 126 counted (removed in phase 584). */
+  MIN = 1024,
+  /** SERVICE_HISTORY_MIN_UPLOADS, written out so that the control can run against the old rule. */
+  UPLOADS = 1024;
 const zero = '00'.repeat(32);
 const publishes = (d) => d.sent.filter((s) => s.startsWith('publish')).length;
 const settled = (s) => ({ phase: s.phase, reason: s.reason });
@@ -42,6 +51,9 @@ function automate(t, device, records = MIN) {
       commands.push(command);
       return device.run(command);
     },
+    // Phase 584: no delay before a Create, so a turn that decides one runs it, as before; the delay
+    // is timed in test/automaticServiceHistory.test.ts.
+    random: () => 0,
     // In the product: HistoryTransportUnavailable or HistoryReceivePending. The HTTP transport
     // throws HistoryTransportUnavailable for every service refusal; the in-process fixture throws
     // its own Refused (with `refusal`) for them instead.
@@ -96,7 +108,7 @@ async function waiting(t, f) {
 
 test('B verifies between two of A’s reads: A does not halt, and finishes its snapshot on a later event', async (t) => {
   const f = await devices(t, 2);
-  await f.upload(2);
+  await f.upload(UPLOADS);
   const [A, B] = f.devices;
   const { a, advance } = await waiting(t, f);
   // B verifies A's proposal in the moment between A's read of the latest snapshot and of the
@@ -203,7 +215,7 @@ test('a page-requested command that meets the same races ends with the same code
 
 test('three account notifications while A’s proposal waits for B: A sends nothing again', async (t) => {
   const f = await devices(t, 2);
-  await f.upload(2);
+  await f.upload(UPLOADS);
   const [A, B] = f.devices;
   const { a, advance } = await waiting(t, f);
   for (let i = 0; i < 3; i++) {
@@ -235,7 +247,7 @@ test('a lost publish: A still gets its proposal to the service, then waits witho
   for (const lost of ['request', 'reply']) {
     await t.test(`the ${lost} is lost`, async (t) => {
       const f = await devices(t, 2);
-      await f.upload(2);
+      await f.upload(UPLOADS);
       const [A, B] = f.devices;
       const advance = clock(t);
       const a = automate(t, A);
@@ -263,12 +275,12 @@ test('a lost publish: A still gets its proposal to the service, then waits witho
       assert.equal(publishes(A), 2);
       assert.equal((await B.run('verify')).sequence, 1);
       await a.notified();
-      // Finished: its snapshot is the latest. The Create that threw never counted as made, so with
-      // the same local growth another is due at once. That was so at e74b9ce2f too; the phase 568
-      // record reports it, and this phase does not change it.
-      assert.deepEqual(a.since(7), ['inspect', 'resume', 'create']);
+      // Finished: its snapshot is the latest. Before phase 584 the Create that threw never counted
+      // as made, so with the same local growth another was due at once (the phase 568 record). Now
+      // the uploads are counted from that snapshot, so none is due.
+      assert.deepEqual(a.since(7), ['inspect', 'resume']);
       assert.deepEqual([f.catalog().sequence, f.catalog().latest], [1, hash]);
-      assert.equal(a.auto.status.history.pending, 'waiting');
+      assert.equal(a.auto.status.history.pending, 'none');
     });
   }
 });
@@ -358,4 +370,56 @@ test('B refuses A’s snapshot holding writing the service never accepted, then 
   assert.deepEqual(b.since(6), ['inspect', 'verify']);
   assert.equal(b.auto.status.history.sequence, 1);
   assert.deepEqual(settled(b.auto.status), { phase: 'idle', reason: undefined });
+});
+
+/** A verified snapshot made by A and admitted by B, then `n` more uploads by A. */
+async function snapshotThen(f, n) {
+  const [A, B] = f.devices;
+  await f.upload(2);
+  assert.equal((await A.run('create')).pending, 'waiting');
+  assert.equal((await B.run('verify')).sequence, 1);
+  assert.equal((await A.run('resume')).pending, 'none');
+  await f.upload(n);
+}
+
+test('phase 584: a reduced device with no local growth creates once the service has accepted 1,100 uploads since the last verified snapshot (control: before, it never did)', async (t) => {
+  const f = await devices(t, 2);
+  const [, B] = f.devices;
+  await snapshotThen(f, 1100);
+  // What B's own inspection reads from the service: the count does not depend on B's local rows.
+  assert.deepEqual((await B.run('inspect')).positions, { since: 1100, allowed: 4096 });
+  const advance = clock(t);
+  // B has reduced its local history and wrote nothing since: its owner reports no local records.
+  const b = automate(t, B, 0);
+  advance(QUIET);
+  await b.turn(() => b.auto.refresh());
+  assert.deepEqual(b.commands, ['inspect', 'create']);
+  assert.deepEqual(settled(b.auto.status), { phase: 'idle', reason: 'peer' });
+  assert.equal(publishes(B), 1);
+  assert.equal(B.stats().prepares, 1);
+  const hash = await c.historyCheckpointHash(B.saved().attempt.checkpoint);
+  assert.deepEqual([f.catalog().sequence, f.catalog().pending], [1, hash]);
+  assert.equal(c.SERVICE_HISTORY_MIN_UPLOADS, UPLOADS);
+});
+
+test('phase 584: a device with 2,000 local records but 10 uploads since the last verified snapshot does not create, on any later event or after any time (control: before, it created at once)', async (t) => {
+  const f = await devices(t, 2);
+  const [A] = f.devices;
+  await snapshotThen(f, 10);
+  assert.deepEqual((await A.run('inspect')).positions, { since: 10, allowed: 4096 });
+  const advance = clock(t);
+  const a = automate(t, A, 2000);
+  advance(QUIET);
+  await a.turn(() => a.auto.refresh());
+  assert.deepEqual(a.commands, ['inspect']);
+  for (let i = 0; i < 3; i++) {
+    a.grow(2000);
+    advance(HOUR);
+    await a.notified();
+  }
+  assert.deepEqual(a.commands, ['inspect', 'inspect', 'inspect', 'inspect']);
+  assert.deepEqual(settled(a.auto.status), { phase: 'idle', reason: undefined });
+  assert.equal(publishes(A), 2, 'the manual snapshot and its resume only');
+  assert.equal(A.stats().prepares, 1, 'the manual snapshot only');
+  assert.equal(f.catalog().sequence, 1);
 });

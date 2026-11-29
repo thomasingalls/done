@@ -1,10 +1,18 @@
 /** Scheduling only. Every command still belongs to the authenticated, serial history owner. */
 import type { HistoryMaintenanceCommand, HistoryMaintenanceStatus } from './historyMaintenance';
-import type { LocalRetentionHint, LocalRetentionStatus } from '../crdt/automaticLocalRetention';
+import type { LocalRetentionStatus } from '../crdt/automaticLocalRetention';
 
 export const SERVICE_HISTORY_QUIET_MS = 10000;
-export const SERVICE_HISTORY_MIN_RECORDS = 1024;
-export const SERVICE_HISTORY_INTERVAL_MS = 60 * 60000;
+/** Phase 584: a Create is due once an inspection shows at least this many uploads the service
+ * accepted since the latest verified snapshot (since the account began, before the first): the
+ * answer's `positions.since`, counted from the signed catalog, so a reduced device sees it too. The
+ * operator's number, provisional (2026-11-27: "feels arbitrary, but fine"). This device's local
+ * record growth and an hour per session no longer decide it (they did from phase 126). */
+export const SERVICE_HISTORY_MIN_UPLOADS = 1024;
+/** Phase 584: a Create decided on waits a random 0 to 30 s, then looks again (an inspection), so that
+ * two devices that see the threshold together rarely both build a snapshot. The look decides: a
+ * snapshot of another device pending or admitted meanwhile means no Create. */
+export const SERVICE_HISTORY_CREATE_DELAY_MS = 30000;
 export const SERVICE_HISTORY_RETRY_MS = 60000;
 /** Phase 580: the longest a due command waits for ten quiet seconds before it starts anyway, under
  * input that never pauses that long. Counted from when the command became due (for the first of a
@@ -110,11 +118,11 @@ function bound<T extends { snapshot: string; needed: number; allowed: number }>(
 export function createAutomaticServiceHistory(options: {
   signal: AbortSignal;
   /** `unmet`: the owner's conditions that do not hold (`automaticHistoryUnmet`); none, ready. */
-  observe(): {
-    unmet: readonly AutomaticHistoryCondition[];
-    hint: LocalRetentionHint | undefined;
-  };
+  observe(): { unmet: readonly AutomaticHistoryCondition[] };
   run(command: AutomaticCommand): Promise<HistoryMaintenanceStatus>;
+  /** A number in [0, 1) that draws the delay before a Create (phase 584). `Math.random` if absent;
+   * tests pass their own so that the delay is exact. */
+  random?(): number;
   retryable(cause: unknown): boolean;
   /** One of this device's own refusals meaning the account changed while it worked (phase 568). */
   raced(cause: unknown): boolean;
@@ -137,10 +145,19 @@ export function createAutomaticServiceHistory(options: {
   /** Phase 580: a sequence paused between two of its commands, by input or busy sync: its next
    * command, how many have run, and the event it began at. Newer control evidence ends it. */
   let turn: { command: AutomaticCommand; steps: number; readonly began: number } | undefined;
-  let lastCreate = -Infinity,
-    observed: LocalRetentionHint | undefined;
-  let growthRecords = 0,
-    createdGrowth = 0;
+  /** Phase 584: the uploads since the latest verified snapshot from the last inspection's answer,
+   * the catalog sequence it was read at, and when it arrived. Used only while answers show that
+   * sequence, and for one Create at most. */
+  let uploads: { sequence: number; since: number; at: number } | undefined;
+  /** Phase 584: a Create decided on at this catalog sequence, whose look may start at `at` (the
+   * decision plus its random delay). Dropped as soon as an answer no longer shows the threshold. */
+  let decided: { sequence: number; at: number } | undefined;
+  const random = options.random ?? Math.random;
+  const delay = () => {
+    const r = random(),
+      most = SERVICE_HISTORY_CREATE_DELAY_MS;
+    return Number.isFinite(r) && r > 0 ? Math.min(most, Math.floor(r * (most + 1))) : 0;
+  };
   let needsInspect = true,
     event = 0,
     prunedSequence = 0;
@@ -196,29 +213,11 @@ export function createAutomaticServiceHistory(options: {
     timer = undefined;
   };
   const observe = () => {
-    const value = options.observe(),
-      h = value.hint;
-    const hint =
-      h &&
-      Number.isSafeInteger(h.revision) &&
-      h.revision >= 0 &&
-      Number.isSafeInteger(h.records) &&
-      h.records >= 0
-        ? { revision: h.revision, records: h.records }
-        : undefined;
-    if (hint) {
-      const added =
-        observed?.revision === hint.revision
-          ? Math.max(0, hint.records - observed.records)
-          : hint.records;
-      growthRecords = Math.min(Number.MAX_SAFE_INTEGER, growthRecords + added);
-      observed = hint;
-    }
+    const value = options.observe();
     return {
       ready: value.unmet.length === 0,
       /** Every kept condition holds: enough once the bounded wait is over (phase 580). */
       kept: value.unmet.every((name) => RELAXED.includes(name)),
-      hint,
     };
   };
   /** Whether this command met its outcome at exactly the catalog state of this answer. */
@@ -226,31 +225,33 @@ export function createAutomaticServiceHistory(options: {
     parked?.command === command &&
     parked.sequence === answer.sequence &&
     parked.pending === answer.pending;
-  const canCreate = () => {
-    observe();
-    // History inspection refreshes custody and invalidates the live ledger hint. Previously
-    // observed growth still schedules a fresh owner command; it never grants proof or authority.
-    return (
-      growthRecords - createdGrowth >= SERVICE_HISTORY_MIN_RECORDS &&
-      Date.now() >= lastCreate + SERVICE_HISTORY_INTERVAL_MS &&
-      !(history && parks('create', history))
-    );
-  };
+  /** Phase 584: the last inspection, at the catalog state of the last answer, showed the threshold,
+   * and nothing is pending and Create is not parked there. The count never grants proof or
+   * authority: Create reads and checks the catalog itself. */
+  const threshold = () =>
+    history?.pending === 'none' &&
+    uploads?.sequence === history.sequence &&
+    uploads.since >= SERVICE_HISTORY_MIN_UPLOADS &&
+    !parks('create', history);
   const due = () =>
     !closed &&
     !halted &&
     !waitForEvent &&
-    (turn !== undefined || needsInspect || (history?.pending === 'none' && canCreate()));
+    (turn !== undefined || needsInspect || (decided !== undefined && threshold()));
   /** Phase 580: when the next command may start, or undefined while a kept condition does not
    * hold. After ten quiet seconds with every condition holding, as before; at the latest once it
    * has been due for the bounded wait, with the kept conditions only. Never before the opening
-   * floor or the retry clock. */
+   * floor or the retry clock. Phase 584: the look after a decided Create's delay becomes due when
+   * the delay ends, and from then the same rule applies, so input cannot push it out either. */
   const startAt = (observation: { ready: boolean; kept: boolean }) => {
     if (!observation.kept) return undefined;
-    const latest = Math.max(dueSince ?? Date.now(), notBefore) + SERVICE_HISTORY_BUSY_WAIT_MS;
+    const delayed = turn === undefined && !needsInspect && decided ? decided.at : 0;
+    const latest =
+      Math.max(dueSince ?? Date.now(), notBefore, delayed) + SERVICE_HISTORY_BUSY_WAIT_MS;
     return Math.max(
       openedUntil,
       notBefore,
+      delayed,
       observation.ready ? Math.min(quietUntil, latest) : latest,
     );
   };
@@ -280,7 +281,7 @@ export function createAutomaticServiceHistory(options: {
     publish();
   };
   const capture = (value: HistoryMaintenanceStatus) => {
-    const { sequence, pending, canDiscard, pruned, saved } = value;
+    const { sequence, pending, canDiscard, pruned, saved, positions } = value;
     const tooLarge = bound(value.tooLarge, ['new', 'saved', 'pending', 'latest']),
       replay = bound(value.replay, ['new', 'pending']);
     if (
@@ -291,7 +292,9 @@ export function createAutomaticServiceHistory(options: {
       (pruned !== undefined && pruned !== true) ||
       (saved !== undefined && !SAVED.includes(saved)) ||
       tooLarge === null ||
-      replay === null
+      replay === null ||
+      (positions !== undefined &&
+        (!positions || !count(positions.since) || !count(positions.allowed)))
     )
       throw Error('Invalid history scheduling result');
     // No object, writing, identifier, error message or authority capability is retained. A
@@ -307,6 +310,9 @@ export function createAutomaticServiceHistory(options: {
       }),
       /** This device's own saved proposal is the one the service holds as pending. */
       own: saved === 'waiting',
+      /** Phase 584: uploads since the latest verified snapshot, kept as a number only, outside the
+       * published status. */
+      since: positions?.since,
     };
   };
   /** Keeps a parked command's outcome until the catalog changes, and what `waiting` meant. */
@@ -358,17 +364,21 @@ export function createAutomaticServiceHistory(options: {
       // cancel a saved proposal, or interpret a scheduling hint as permission to prune. Nothing
       // here stops a command once it has started (phase 126, kept by phase 580).
       for (;;) {
-        observe();
-        const growthAtStart = growthRecords;
-        const { answer, own } = capture(await options.run(command));
+        // Phase 584: a Create uses the count it was decided on once, whatever its outcome; another
+        // needs another inspection.
+        if (command === 'create') uploads = decided = undefined;
+        const { answer, own, since } = capture(await options.run(command));
         if (closed) return;
         if (command === 'prune' && (!answer.pruned || answer.pending !== 'none'))
           throw Error('History prune was not confirmed');
         note(command, answer, own);
-        if (command === 'create') {
-          createdGrowth = growthAtStart;
-          lastCreate = Date.now();
-        }
+        const answeredAt = Date.now();
+        // Phase 584: only an inspection says how many uploads the service accepted since the latest
+        // verified snapshot. A decision lasts while answers show its catalog state and threshold.
+        if (command === 'inspect')
+          uploads =
+            since === undefined ? undefined : { sequence: answer.sequence, since, at: answeredAt };
+        if (decided && (decided.sequence !== answer.sequence || !threshold())) decided = undefined;
         if (command === 'prune' && answer.pruned) prunedSequence = answer.sequence;
         publish();
         // The owner already said this device's own pending proposal waits for another device.
@@ -382,7 +392,12 @@ export function createAutomaticServiceHistory(options: {
           if (!parks(pending, answer)) next = pending;
           else if (parked?.refused) reason = 'refused';
         } else if (answer.sequence >= 2 && answer.sequence > prunedSequence) next = 'prune';
-        else if (canCreate()) next = 'create';
+        else if (threshold()) {
+          // Phase 584: decided once, with a random delay; only a look that arrived at or after the
+          // delay's end goes on to Create. With no delay, the deciding inspection is that look.
+          decided ??= { sequence: answer.sequence, at: answeredAt + delay() };
+          if (uploads!.at >= decided.at) next = 'create';
+        }
         if (!next || ++current.steps >= 4) {
           turn = undefined;
           break;
