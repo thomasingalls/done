@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import type { DeviceRoster } from '../account/deviceRoster';
 import type {
   HistoryMaintenanceCommand,
@@ -8,7 +8,20 @@ import type {
   HistorySnapshotSize,
   HistorySnapshotTooLarge,
 } from '../account/historyMaintenance';
+import {
+  estimateHistoryCommand,
+  HISTORY_LONG_MS,
+  type HistoryCommandActivity,
+  type HistoryCommandFacts,
+  type HistoryCommandView,
+} from '../crdt/historyCommandProgress';
 import { historyFailureMessage } from './historyFailureMessages';
+import {
+  aboutTime,
+  capital,
+  ESTIMATING_TIME_LEFT,
+  useDisplayClock,
+} from './LocalHistoryMaintenance';
 
 const mib = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 const count = (n: number) => n.toLocaleString('en-US');
@@ -35,9 +48,16 @@ export const HISTORY_DISCARD_EFFECT =
   'Discarding removes only this unfinished snapshot. Your writing, verified snapshots and other devices’ snapshots are not affected.';
 export const HISTORY_RACED_MESSAGE = `Another device made a snapshot while this one was being prepared, so this one was not saved or sent. ${UNCHANGED}`;
 
-/** Positions accepted since the latest verified snapshot, against the replay bound (phase 547). */
-export function historyPositionsMessage(p: HistoryPositions, verified: boolean) {
+/** Positions accepted since the latest verified snapshot, against the replay bound (phase 547).
+ * Phase 579: while a snapshot is waiting for verification (`waiting`), past three quarters of the
+ * bound it says what verifying that snapshot does to the count, and nothing that would read as
+ * "make another one". */
+export function historyPositionsMessage(p: HistoryPositions, verified: boolean, waiting = false) {
   const accepted = `The service has accepted ${count(p.since)} positions (uploads from your devices) ${verified ? 'since the last verified snapshot' : 'since this account began'}`;
+  if (waiting && p.since * 4 > p.allowed * 3)
+    return p.since > p.allowed
+      ? `${accepted}, more than the ${count(p.allowed)} a new snapshot can cover. ${WAITING_COUNT}`
+      : `${accepted}. A snapshot can cover at most ${count(p.allowed)}. ${WAITING_COUNT}`;
   if (p.since > p.allowed)
     return `${accepted}, more than the ${count(p.allowed)} a snapshot can cover. No snapshot can be made, so older service history cannot be removed. ${UNCHANGED}`;
   // Past three quarters of the bound.
@@ -88,6 +108,20 @@ const savedMessages = {
 const CANCELLING = `A snapshot discarded on this device still has to be cancelled on the service. Finish discarding. ${UNCHANGED}`;
 const CANCEL_LATER =
   'A snapshot discarded on this device will be cancelled on the service once the other device’s snapshot is verified or discarded.';
+/** Phase 579: a snapshot waiting for another device. How to verify it there, and what it does not
+ * do until then (HIST-SECOND-DEVICE-NOTICE). Awaiting the operator. */
+const WAITING_HOW =
+  'On that device, choose History maintenance under Data in the menu, then Check history, then Verify history snapshot.';
+const WAITING_UNTIL =
+  'Until it is verified, no device installs it, and it does not count toward the two verified snapshots that removing older history needs.';
+const WAITING_COUNT =
+  'Once the waiting snapshot is verified, only uploads after it count toward that.';
+/** Right after Create or Resume on an account with more than one device. The first two sentences
+ * are the earlier ones, which browser specs read. */
+export const HISTORY_WAITING_MESSAGE = `Snapshot saved. Verify it from another approved device. ${WAITING_HOW} ${WAITING_UNTIL}`;
+/** After Check history on the device that made it: this device's saved snapshot is the one waiting
+ * on the service. On a sole device, resuming verifies it here; on any other, it re-sends it. */
+export const HISTORY_SAVED_WAITING_MESSAGE = `This device’s snapshot is on the service, waiting for verification. Verify it from another approved device. ${WAITING_HOW} If this is the account’s only device, choose Resume history snapshot to verify it here. ${WAITING_UNTIL}`;
 
 function pendingMessage(status: HistoryMaintenanceStatus) {
   return status.pruned
@@ -97,12 +131,14 @@ function pendingMessage(status: HistoryMaintenanceStatus) {
         ? `Verified snapshot ${status.sequence} is saved.`
         : 'No verified history snapshot yet.'
       : status.pending === 'waiting'
-        ? 'Snapshot saved. Verify it from another approved device.'
+        ? HISTORY_WAITING_MESSAGE
         : status.pending === 'verify'
           ? 'A snapshot is ready for this device to verify.'
           : status.pending === 'stale'
             ? 'The account changed. Discard this unfinished snapshot before preparing another.'
-            : 'Saved snapshot progress is ready to resume.';
+            : status.saved === 'waiting'
+              ? HISTORY_SAVED_WAITING_MESSAGE
+              : 'Saved snapshot progress is ready to resume.';
 }
 
 /** Everything the view says about one status, in reading order. */
@@ -120,7 +156,14 @@ export function historyStatusMessage(status: HistoryMaintenanceStatus) {
   }
   if (status.canDiscard && saved !== 'cancelling') parts.push(HISTORY_DISCARD_EFFECT);
   if (status.positions && !status.replay)
-    parts.push(historyPositionsMessage(status.positions, status.sequence > 0));
+    parts.push(
+      historyPositionsMessage(
+        status.positions,
+        status.sequence > 0,
+        // Phase 579: a snapshot of this device's is waiting for verification.
+        status.pending === 'waiting' || (status.pending === 'resume' && saved === 'waiting'),
+      ),
+    );
   // Never beside a refusal of a snapshot too large to install (phase 566).
   if (status.latestSize && !status.tooLarge)
     parts.push(historySnapshotSizeMessage(status.latestSize));
@@ -130,16 +173,96 @@ export function historyStatusMessage(status: HistoryMaintenanceStatus) {
 /** A saved snapshot of this device's own that resuming cannot send. */
 const noResume = new Set(['blocked', 'superseded', 'stale', 'cancelling']);
 
-/** Explicit admitted snapshots and covered service-history pruning. */
-export function AccountHistory({ run }: { run: NonNullable<DeviceRoster['history']> }) {
+/** Phase 579: what each step of a history command is called. Awaiting the operator. */
+const HISTORY_STEP_NAMES: Record<HistoryCommandActivity, string> = {
+  check: 'checking history on the service',
+  prepare: 'reading uploads to make a snapshot',
+  send: 'saving and sending the snapshot',
+  verify: 'reading uploads to verify the snapshot',
+  record: 'saving and sending the verification',
+  'send-saved': 'sending the saved snapshot',
+  discard: 'discarding the unfinished snapshot',
+  prune: 'removing covered history from the service',
+};
+/** Shown beside the estimate while most of the measured time went to waiting for the session's
+ * allowance: true whenever it shows, since that wait is how a history command stays within what
+ * the service allows and leaves sync its share (phase 578). */
+export const HISTORY_SLOWED_MESSAGE =
+  'Going slower to stay within the service’s limits and leave room for syncing.';
+const timeWords = (milliseconds: number) =>
+  milliseconds >= HISTORY_LONG_MS ? 'more than an hour' : aboutTime(milliseconds);
+/** Phase 579: the sentences for a running history command, from facts it measured, at `now`. */
+export function historyCommandMessages(facts: HistoryCommandFacts, now: number) {
+  const e = estimateHistoryCommand(facts, now);
+  const name = HISTORY_STEP_NAMES[e.activity];
+  const headline =
+    e.step !== undefined && e.steps > 1
+      ? `Step ${e.step} of ${e.steps}: ${name}.`
+      : `${capital(name)}.`;
+  const checked =
+    e.total !== undefined && e.checked !== undefined
+      ? `${count(e.checked)} of ${count(e.total)} uploads checked. `
+      : '';
+  const step = e.stepLeft === undefined ? undefined : timeWords(e.stepLeft),
+    all = e.allLeft === undefined ? undefined : timeWords(e.allLeft);
+  const time =
+    step === undefined
+      ? ESTIMATING_TIME_LEFT
+      : e.last || all === step
+        ? `At the current pace, ${step} left.`
+        : all === undefined
+          ? `At the current pace, ${step} left in this step; estimating the rest…`
+          : `At the current pace, ${step} left in this step and ${all} in all.`;
+  return {
+    headline,
+    detail: checked + time,
+    ...(e.slowed ? { slowed: HISTORY_SLOWED_MESSAGE } : {}),
+    ...(e.total !== undefined && e.checked !== undefined && e.total > 0
+      ? { uploads: { value: e.checked, max: e.total } }
+      : {}),
+  };
+}
+const noFacts = () => () => {};
+const absentFacts = () => undefined;
+/** The page's own command: the facts of a command of the kind it asked for that began once it
+ * asked (wall clock, shared with the Worker). The facts of any other command are not shown. */
+function ownFacts(
+  facts: HistoryCommandFacts | undefined,
+  asked: { command: HistoryMaintenanceCommand; at: number } | null,
+) {
+  return facts && asked && facts.command === asked.command && facts.since >= asked.at
+    ? facts
+    : undefined;
+}
+
+/** Explicit admitted snapshots and covered service-history pruning. Phase 579: while a command
+ * runs, `progress` (the running command's facts, from the Worker) says which step it is on and
+ * about how long it has left. */
+export function AccountHistory({
+  run,
+  progress,
+}: {
+  run: NonNullable<DeviceRoster['history']>;
+  progress?: HistoryCommandView | undefined;
+}) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<HistoryMaintenanceStatus | null>(null);
   const [error, setError] = useState('');
+  const [asked, setAsked] = useState<{ command: HistoryMaintenanceCommand; at: number } | null>(
+    null,
+  );
   const flight = useRef(false);
+  const facts = useSyncExternalStore(
+    progress?.onStatus ?? noFacts,
+    progress ? () => progress.status : absentFacts,
+  );
+  const running = busy ? ownFacts(facts, asked) : undefined;
+  useDisplayClock(running !== undefined);
   const act = async (command: HistoryMaintenanceCommand) => {
     if (flight.current) return;
     flight.current = true;
+    setAsked({ command, at: Date.now() });
     setBusy(true);
     setError('');
     try {
@@ -152,6 +275,7 @@ export function AccountHistory({ run }: { run: NonNullable<DeviceRoster['history
     }
   };
   const pastBound = !!status?.positions && status.positions.since > status.positions.allowed;
+  const said = running ? historyCommandMessages(running, Date.now()) : undefined;
   return (
     <>
       <button className="menu-button" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -160,8 +284,9 @@ export function AccountHistory({ run }: { run: NonNullable<DeviceRoster['history
       {open && (
         <section aria-label="History maintenance">
           <p className="menu-note">
-            Save a verified encrypted snapshot of your account’s writing. If another approved device
-            exists, use this action there too to verify it.
+            Save a verified encrypted snapshot of your account’s writing. If this account has
+            another approved device, a snapshot made here is verified there: on that device, choose
+            Check history, then Verify history snapshot.
           </p>
           <p className="menu-note">
             After two snapshots are verified, you can remove older covered encrypted history from
@@ -173,9 +298,28 @@ export function AccountHistory({ run }: { run: NonNullable<DeviceRoster['history
             </p>
           )}
           {busy ? (
-            <p className="menu-note" role="status">
-              Checking and saving history…
-            </p>
+            said ? (
+              <>
+                {/* Only the step is announced; the count and the time change too often. */}
+                <p className="menu-note" role="status">
+                  {said.headline}
+                </p>
+                <p className="menu-note">{said.detail}</p>
+                {said.slowed && <p className="menu-note">{said.slowed}</p>}
+                {said.uploads && (
+                  <progress
+                    className="menu-history-progress"
+                    aria-label="Uploads checked"
+                    value={said.uploads.value}
+                    max={said.uploads.max}
+                  />
+                )}
+              </>
+            ) : (
+              <p className="menu-note" role="status">
+                Checking and saving history…
+              </p>
+            )
           ) : (
             status && (
               <p className="menu-note" role="status">

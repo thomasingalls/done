@@ -1,0 +1,26 @@
+variants start 09:41:46 load { 1.89 2.20 2.28 }
+variants end 09:52:04 exit 0
+unit start 09:53:31 load { 2.28 2.63 2.56 }
+unit end 09:55:19 exit 0
+build start 09:55:36
+build end 09:55:44 exit 0 ; dist has the step text in 2 files
+packaged start 09:55:44 load { 4.49 3.04 2.71 } foreign: 
+packaged end 10:02:15 exit 0 listening: 0
+M1 start 10:02:31
+M1 build exit 0
+restored ok 93a4cb58135db29d7e6f5d4967cc233b813f87fd246f9e4509f78229d292bf94
+M1 run exit 1 10:02:45
+dist rebuilt at the tip exit 0 10:02:49
+variants2 start 10:13:16 load { 2.15 2.42 2.56 }
+variants2 end 10:23:45 exit 0
+unit2 start 10:23:59 load { 2.90 3.10 2.87 }
+unit2 end 10:25:47 exit 0
+build2 start 10:25:55
+build2 end 10:26:02 exit 0 ; dist has the step text in 2 files and the floor in 16
+packaged2 start 10:26:02 load { 8.58 4.88 3.58 } foreign: 
+packaged2 end 10:32:38 exit 0 listening: 0
+variants3 start 10:32:45
+variants3 end 10:33:12
+node start 10:51:11 load { 3.63 4.35 4.39 }
+node end 10:56:09 exit 0 load { 31.21 20.65 12.00 }
+node stopped at the coordinating session's instruction 10:56:10

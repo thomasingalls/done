@@ -41,7 +41,8 @@ import {
 import { hex, random, type Bytes } from './custodyCrypto';
 import type { openReplacementSource } from './replacementSource';
 import type { BackgroundAccess, ScopedAccess } from '../account/scopedTransport';
-import { pacedHistoryRequests } from '../account/historyPacing';
+import { pacedHistoryRequests, type HistoryRequests } from '../account/historyPacing';
+import type { HistoryCommandEvent, HistoryCommandObserver } from './historyCommandProgress';
 import {
   HistoryAccountMoved,
   HistoryRefusal,
@@ -66,6 +67,23 @@ export interface HistoryCommandSteps<Task> {
    * is answered from what the command itself last read or wrote while that holds; without it, every
    * load is a storage step. */
   custody?(): unknown;
+  /** Optional (phase 579): told what the command does, for its progress text only
+   * (historyCommandProgress.ts). It is called synchronously and never awaited; whatever it throws
+   * or returns is dropped. Nothing the command sends, saves or waits for depends on it. */
+  observe?: HistoryCommandObserver;
+}
+
+/** Phase 579: calls the observer for presentation only. A throw is dropped, a returned promise is
+ * neither awaited nor left to reject unhandled, and the event is frozen. */
+function observing(observe: HistoryCommandObserver) {
+  return (event: HistoryCommandEvent) => {
+    try {
+      const returned: unknown = observe(Object.freeze(event));
+      if (returned instanceof Promise) returned.catch(() => {});
+    } catch {
+      // A presentation failure cannot interrupt the command or change what it does.
+    }
+  };
 }
 
 /** What the opening step copies out of the source. `keys` and `signing` belong to the command
@@ -215,8 +233,29 @@ export async function runHistoryCommand<Task>(
   access: ScopedAccess | BackgroundAccess,
 ): Promise<HistoryMaintenanceStatus> {
   const guard = () => steps.guard();
+  // Phase 579: with an observer, the command says what it does (presentation only). Without one,
+  // nothing below calls anything more than before.
+  const note = steps.observe ? observing(steps.observe) : undefined;
   const paced = 'admit' in access ? pacedHistoryRequests(access, steps.signal) : undefined;
-  const send = <T>(attempt: () => Promise<T>): Promise<T> => (paced ? paced(attempt) : attempt());
+  // With an observer, a paced request also says when it begins waiting for the allowance and when
+  // its attempt starts; the attempt is the same one.
+  const request: HistoryRequests | undefined =
+    paced && note
+      ? <T>(attempt: () => Promise<T>) => {
+          note({ kind: 'waiting' });
+          return paced(async () => {
+            note({ kind: 'sending' });
+            try {
+              return await attempt();
+            } catch (cause) {
+              note({ kind: 'waiting' });
+              throw cause;
+            }
+          });
+        }
+      : paced;
+  const send = <T>(attempt: () => Promise<T>): Promise<T> =>
+    request ? request(attempt) : attempt();
   // Held from the moment the opening step's storage returns it, so that it is erased even if the
   // step itself then fails. Until then the storage operation erases it (`keptFrom`).
   let held: HeldHistorySource | undefined;
@@ -230,6 +269,7 @@ export async function runHistoryCommand<Task>(
       p = membershipState(authority);
     if (!same(timeline.history.current, source.current))
       throw new HistoryRefusal('history-authority-changed', 'History source authority changed');
+    note?.({ kind: 'begin', devices: p.certificate.members.length });
     const authorityAt = async (epoch: number, head: string) => {
       const state = timeline.states.get(epoch);
       if (!state || state.current.head !== head)
@@ -254,7 +294,15 @@ export async function runHistoryCommand<Task>(
       guard();
       return hex(new Uint8Array(await crypto.subtle.sign('Ed25519', source.signing!, bytes)));
     };
-    const exchange = createHistoryTransport(authority, access, steps.signal);
+    const transport = createHistoryTransport(authority, access, steps.signal);
+    const exchange: typeof transport = note
+      ? async (input) => {
+          note({ kind: 'exchange', action: input.action });
+          const reply = await transport(input);
+          note({ kind: 'answered' });
+          return reply;
+        }
+      : transport;
     const read = async (request: Uint8Array<ArrayBuffer>) => {
       let seen: Diagnostic['code'] | undefined;
       const page = await privateDeliveryPost(
@@ -276,6 +324,7 @@ export async function runHistoryCommand<Task>(
           readFailure(seen),
           'Accepted writing is unavailable. Retry history maintenance when connected.',
         );
+      note?.({ kind: 'answered' });
       return page;
     };
     // A proposal alone never establishes the baseline: independently retrieve its admission.
@@ -350,7 +399,8 @@ export async function runHistoryCommand<Task>(
         sign,
         read,
         exchange,
-        ...(paced ? { request: paced } : {}),
+        ...(request ? { request } : {}),
+        ...(note ? { progress: (progress) => note({ kind: 'replay', progress }) } : {}),
       });
     // Every custody step reopens custody and confirms it is still this source's.
     const agree = (custody: HistoryCustodyOwner) => {
@@ -385,6 +435,7 @@ export async function runHistoryCommand<Task>(
       before: HistoryMaintenanceProgress | null,
       next: HistoryMaintenanceProgress,
     ) => {
+      note?.({ kind: 'save' });
       known = undefined;
       remember(await steps.write((task) => storage.replace(task, agree, before, next)));
     };
@@ -397,7 +448,9 @@ export async function runHistoryCommand<Task>(
         // Exactly the accepted replay (phase 571). This device's own writing that the service has
         // not accepted stays on this device and uploads as usual; a verifying device refuses a
         // snapshot that holds anything its own replay does not.
+        // Phase 579: making and verifying a snapshot each say when they start and end.
         prepare: async (prior, heads, sources) => {
+          note?.({ kind: 'prepare' });
           const accepted = await replay(await previous(prior), heads, sources);
           try {
             guard();
@@ -413,9 +466,11 @@ export async function runHistoryCommand<Task>(
             );
           } finally {
             accepted.destroy();
+            note?.({ kind: 'prepared' });
           }
         },
         admit: async (checkpoint) => {
+          note?.({ kind: 'admit' });
           const accepted = await replay(
             await previous(checkpoint.manifest.parent),
             checkpoint.heads,
@@ -433,6 +488,7 @@ export async function runHistoryCommand<Task>(
             );
           } finally {
             accepted.destroy();
+            note?.({ kind: 'admitted' });
           }
         },
         // The same start the replay above chooses, so the bound is checked before it runs.
@@ -452,7 +508,7 @@ export async function runHistoryCommand<Task>(
         load,
         replace,
         exchange,
-        ...(paced ? { request: paced } : {}),
+        ...(request ? { request } : {}),
       },
     );
     // Before phase 569 this work ran inside the source's and custody's root scopes, each of which
@@ -461,5 +517,6 @@ export async function runHistoryCommand<Task>(
     return status;
   } finally {
     if (held) eraseHistorySource(held);
+    note?.({ kind: 'end' });
   }
 }

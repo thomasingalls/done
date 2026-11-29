@@ -1,0 +1,394 @@
+{
+ "before": {
+  "src/crdt/accountSessionBridge.ts": "d9bdd228eea7f71efde69732e3505e8cb13e0b1e4fd76c4c59fe6c99beb0be79",
+  "src/crdt/historyCommand.ts": "754977beb7afba577f4a16e4702bb86ecef84623e4c11110c19de8da9e5900c8",
+  "src/crdt/historyCommandProgress.ts": "c41d16622473072e762d9297e953b1d4eb00596f47f72336c59a3e6eb892c939",
+  "src/ui/AccountHistory.tsx": "8bb1e0cabb45818ada4dd1a14edc43ad3dfd9143a969d960b72bf1ef786fe6e5"
+ },
+ "results": {
+  "NONE": {
+   "unit": {
+    "passed": 101,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "P1": {
+   "file": "src/crdt/historyCommand.ts",
+   "what": "a command with an observer is not paced at all: its requests go without waiting on the allowance",
+   "tests": [
+    "test/historyCommandSteps.test.ts",
+    "test/historyCommandProgress.test.ts"
+   ],
+   "unit": {
+    "passed": 64,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 30.1
+  },
+  "P2": {
+   "file": "src/crdt/historyCommand.ts",
+   "what": "a throw from the observer is not dropped: it reaches the command",
+   "tests": [
+    "test/historyCommandSteps.test.ts",
+    "test/historyCommandProgress.test.ts"
+   ],
+   "unit": {
+    "passed": 63,
+    "failed": [
+     "historyCommandSteps.test.ts: phase 579: an observer that throws, one whose promise never settles and one whose promise rejects change nothing the command sends, saves or returns, and hold up nothing"
+    ],
+    "exit": 1
+   },
+   "seconds": 32.9
+  },
+  "P3": {
+   "file": "src/crdt/historyCommand.ts",
+   "what": "an exchange that fails or is refused is counted as answered, so refusals make the pace look faster",
+   "tests": [
+    "test/historyCommandSteps.test.ts",
+    "test/historyCommandProgress.test.ts"
+   ],
+   "unit": {
+    "passed": 64,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 34.0
+  },
+  "P4": {
+   "file": "src/crdt/historyCommand.ts",
+   "what": "a replay read's reply is not counted: the pace is measured from exchanges only",
+   "tests": [
+    "test/historyCommandSteps.test.ts",
+    "test/historyCommandProgress.test.ts"
+   ],
+   "unit": {
+    "passed": 63,
+    "failed": [
+     "historyCommandSteps.test.ts: phase 579: a Create at 2,207 positions tells its observer each of its five steps in order, every reply and both replays\u2019 counts up to the total, its last reply after its last request, and sends exactly what it sends without one"
+    ],
+    "exit": 1
+   },
+   "seconds": 28.9
+  },
+  "P5": {
+   "file": "src/crdt/historyCommand.ts",
+   "what": "a command that fails never says it ended: its facts stay as the running command",
+   "tests": [
+    "test/historyCommandSteps.test.ts",
+    "test/historyCommandProgress.test.ts"
+   ],
+   "unit": {
+    "passed": 63,
+    "failed": [
+     "historyCommandSteps.test.ts: phase 579: an observer that throws, one whose promise never settles and one whose promise rejects change nothing the command sends, saves or returns, and hold up nothing"
+    ],
+    "exit": 1
+   },
+   "seconds": 31.8
+  },
+  "P6": {
+   "file": "src/crdt/historyCommandProgress.ts",
+   "what": "a command that left its plan is numbered again as soon as it reaches a later step of the plan",
+   "tests": [
+    "test/historyCommandProgress.test.ts",
+    "test/accountHistoryProgress.test.tsx",
+    "test/historyCommandSteps.test.ts",
+    "test/accountSessionBridge.test.ts"
+   ],
+   "unit": {
+    "passed": 90,
+    "failed": [
+     "historyCommandProgress.test.ts: leaves the plan, and stops numbering, when the command takes another path"
+    ],
+    "exit": 1
+   },
+   "seconds": 32.4
+  },
+  "P7": {
+   "file": "src/crdt/historyCommandProgress.ts",
+   "what": "the pace window is always the last three replies, whatever their age",
+   "tests": [
+    "test/historyCommandProgress.test.ts",
+    "test/accountHistoryProgress.test.tsx",
+    "test/historyCommandSteps.test.ts",
+    "test/accountSessionBridge.test.ts"
+   ],
+   "unit": {
+    "passed": 90,
+    "failed": [
+     "historyCommandProgress.test.ts: measures over five seconds, so a steady pace with bursts does not swing the figure with each burst"
+    ],
+    "exit": 1
+   },
+   "seconds": 32.9
+  },
+  "P8": {
+   "file": "src/crdt/historyCommandProgress.ts",
+   "what": "while no reply comes the pace is not slowed: the figure keeps the pace of the last replies",
+   "tests": [
+    "test/historyCommandProgress.test.ts",
+    "test/accountHistoryProgress.test.tsx",
+    "test/historyCommandSteps.test.ts",
+    "test/accountSessionBridge.test.ts"
+   ],
+   "unit": {
+    "passed": 90,
+    "failed": [
+     "historyCommandProgress.test.ts: under phase 578\u2019s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies"
+    ],
+    "exit": 1
+   },
+   "seconds": 33.3
+  },
+  "P9": {
+   "file": "src/crdt/historyCommandProgress.ts",
+   "what": "the time a request spends on the wire counts as waiting for the allowance, so a slow network shows the going-slower sentence",
+   "tests": [
+    "test/historyCommandProgress.test.ts",
+    "test/accountHistoryProgress.test.tsx",
+    "test/historyCommandSteps.test.ts",
+    "test/accountSessionBridge.test.ts"
+   ],
+   "unit": {
+    "passed": 90,
+    "failed": [
+     "historyCommandProgress.test.ts: under phase 578\u2019s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies"
+    ],
+    "exit": 1
+   },
+   "seconds": 32.0
+  },
+  "P10": {
+   "file": "src/crdt/historyCommandProgress.ts",
+   "what": "the wait in progress is not counted: during one long wait the going-slower sentence goes away",
+   "tests": [
+    "test/historyCommandProgress.test.ts",
+    "test/accountHistoryProgress.test.tsx",
+    "test/historyCommandSteps.test.ts",
+    "test/accountSessionBridge.test.ts"
+   ],
+   "unit": {
+    "passed": 90,
+    "failed": [
+     "accountHistoryProgress.test.tsx: says it is going slower only while most of the measured time went to waiting for the allowance"
+    ],
+    "exit": 1
+   },
+   "seconds": 33.7
+  },
+  "P11": {
+   "file": "src/crdt/historyCommandProgress.ts",
+   "what": "a later replay's pages are left out of the whole command's time (a sole device's Create forgets its second replay)",
+   "tests": [
+    "test/historyCommandProgress.test.ts",
+    "test/accountHistoryProgress.test.tsx",
+    "test/historyCommandSteps.test.ts",
+    "test/accountSessionBridge.test.ts"
+   ],
+   "unit": {
+    "passed": 87,
+    "failed": [
+     "accountHistoryProgress.test.tsx: says how far a replay is and about how long is left, in rounded units, and never a figure before one is measured",
+     "accountHistoryProgress.test.tsx: shows the running command\u2019s step, count, estimate and bar, updates them each second, and after it the status exactly as before",
+     "historyCommandProgress.test.ts: under phase 578\u2019s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies",
+     "historyCommandProgress.test.ts: measures over five seconds, so a steady pace with bursts does not swing the figure with each burst"
+    ],
+    "exit": 1
+   },
+   "seconds": 34.0
+  },
+  "P12": {
+   "file": "src/crdt/historyCommandProgress.ts",
+   "what": "a replay step's work that sends nothing is not counted: the step's figure is one request short",
+   "tests": [
+    "test/historyCommandProgress.test.ts",
+    "test/accountHistoryProgress.test.tsx",
+    "test/historyCommandSteps.test.ts",
+    "test/accountSessionBridge.test.ts"
+   ],
+   "unit": {
+    "passed": 90,
+    "failed": [
+     "accountHistoryProgress.test.tsx: says how far a replay is and about how long is left, in rounded units, and never a figure before one is measured"
+    ],
+    "exit": 1
+   },
+   "seconds": 34.6
+  },
+  "P13": {
+   "file": "src/crdt/historyCommandProgress.ts",
+   "what": "facts with a field nobody knows are admitted by the bridge",
+   "tests": [
+    "test/historyCommandProgress.test.ts",
+    "test/accountHistoryProgress.test.tsx",
+    "test/historyCommandSteps.test.ts",
+    "test/accountSessionBridge.test.ts"
+   ],
+   "unit": {
+    "passed": 90,
+    "failed": [
+     "historyCommandProgress.test.ts: copies only well-formed facts across the Worker boundary"
+    ],
+    "exit": 1
+   },
+   "seconds": 34.6
+  },
+  "P14": {
+   "file": "src/crdt/historyCommandProgress.ts",
+   "what": "facts whose step number is not the plan's place of their activity are admitted",
+   "tests": [
+    "test/historyCommandProgress.test.ts",
+    "test/accountHistoryProgress.test.tsx",
+    "test/historyCommandSteps.test.ts",
+    "test/accountSessionBridge.test.ts"
+   ],
+   "unit": {
+    "passed": 90,
+    "failed": [
+     "historyCommandProgress.test.ts: copies only well-formed facts across the Worker boundary"
+    ],
+    "exit": 1
+   },
+   "seconds": 55.0
+  },
+  "P15": {
+   "file": "src/crdt/historyCommandProgress.ts",
+   "what": "listeners are told inside the command's own event, every time, with no timer and no rate",
+   "tests": [
+    "test/historyCommandProgress.test.ts",
+    "test/accountHistoryProgress.test.tsx",
+    "test/historyCommandSteps.test.ts",
+    "test/accountSessionBridge.test.ts"
+   ],
+   "unit": {
+    "passed": 89,
+    "failed": [
+     "accountSessionBridge.test.ts: carries a history command\u2019s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends",
+     "historyCommandProgress.test.ts: tells its listeners at most four times a second however fast the replay goes, never inside the command, and clears a command\u2019s facts when it ends"
+    ],
+    "exit": 1
+   },
+   "seconds": 33.3
+  },
+  "P16": {
+   "file": "src/crdt/historyCommandProgress.ts",
+   "what": "a finished command's facts are not cleared",
+   "tests": [
+    "test/historyCommandProgress.test.ts",
+    "test/accountHistoryProgress.test.tsx",
+    "test/historyCommandSteps.test.ts",
+    "test/accountSessionBridge.test.ts"
+   ],
+   "unit": {
+    "passed": 89,
+    "failed": [
+     "accountSessionBridge.test.ts: carries a history command\u2019s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends",
+     "historyCommandProgress.test.ts: tells its listeners at most four times a second however fast the replay goes, never inside the command, and clears a command\u2019s facts when it ends"
+    ],
+    "exit": 1
+   },
+   "seconds": 35.0
+  },
+  "P17": {
+   "file": "src/ui/AccountHistory.tsx",
+   "what": "the section shows any running command's facts, not only those of the command it asked for",
+   "tests": [
+    "test/accountHistoryProgress.test.tsx",
+    "test/accountHistory.test.tsx"
+   ],
+   "unit": {
+    "passed": 17,
+    "failed": [
+     "accountHistoryProgress.test.tsx: shows the running command\u2019s step, count, estimate and bar, updates them each second, and after it the status exactly as before"
+    ],
+    "exit": 1
+   },
+   "seconds": 2.1
+  },
+  "P18": {
+   "file": "src/ui/AccountHistory.tsx",
+   "what": "from one hour the text gives a figure, not \"more than an hour\"",
+   "tests": [
+    "test/accountHistoryProgress.test.tsx",
+    "test/accountHistory.test.tsx"
+   ],
+   "unit": {
+    "passed": 16,
+    "failed": [
+     "accountHistoryProgress.test.tsx: says how far a replay is and about how long is left, in rounded units, and never a figure before one is measured",
+     "accountHistoryProgress.test.tsx: every sentence is a step, a count, an estimate or the reason it is slower, never a promise"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.8
+  },
+  "P19": {
+   "file": "src/ui/AccountHistory.tsx",
+   "what": "a command of one step is numbered: \"Step 1 of 1\"",
+   "tests": [
+    "test/accountHistoryProgress.test.tsx",
+    "test/accountHistory.test.tsx"
+   ],
+   "unit": {
+    "passed": 16,
+    "failed": [
+     "accountHistoryProgress.test.tsx: names each step, numbered from its plan, and only the step when a plan has one or the command left it",
+     "accountHistoryProgress.test.tsx: every refusal and failure reads exactly as before, after a command whose progress was shown"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.8
+  },
+  "P20": {
+   "file": "src/ui/AccountHistory.tsx",
+   "what": "beside this device's saved snapshot that is waiting, the positions sentence still says to make one soon",
+   "tests": [
+    "test/accountHistoryProgress.test.tsx",
+    "test/accountHistory.test.tsx"
+   ],
+   "unit": {
+    "passed": 17,
+    "failed": [
+     "accountHistoryProgress.test.tsx: says a snapshot waits for another device in words a person can act on, and never beside a bound warning that contradicts it"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.8
+  },
+  "P21": {
+   "file": "src/crdt/accountSessionBridge.ts",
+   "what": "the session is not published again when only the command's facts change",
+   "tests": [
+    "test/accountSessionBridge.test.ts",
+    "test/accountHistoryProgress.test.tsx"
+   ],
+   "unit": {
+    "passed": 26,
+    "failed": [
+     "accountSessionBridge.test.ts: carries a history command\u2019s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends"
+    ],
+    "exit": 1
+   },
+   "seconds": 2.1
+  },
+  "P22": {
+   "file": "src/crdt/accountSessionBridge.ts",
+   "what": "the command's facts cross the bridge as given, not checked and copied",
+   "tests": [
+    "test/accountSessionBridge.test.ts",
+    "test/accountHistoryProgress.test.tsx"
+   ],
+   "unit": {
+    "passed": 26,
+    "failed": [
+     "accountSessionBridge.test.ts: carries a history command\u2019s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends"
+    ],
+    "exit": 1
+   },
+   "seconds": 2.1
+  }
+ }
+}

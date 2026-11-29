@@ -10,6 +10,7 @@ import type { AutomaticHistoryStatus } from '../account/automaticHistoryMaintena
 import type { LocalRetentionStatus } from './automaticLocalRetention';
 import { copyRetentionDetail } from './localRetentionDetail';
 import { copyReductionFacts } from './reductionProgress';
+import { copyHistoryCommandFacts, type HistoryCommandFacts } from './historyCommandProgress';
 import { isSyncRefusal } from '../account/syncRefusal';
 import type { SyncRuntime, SyncStatus, SyncLane } from './accountSyncDriver';
 import type { ReceiveHaltDetail } from './accountReceiveDriver';
@@ -32,6 +33,8 @@ interface SessionState {
   local: LocalRetentionStatus | null;
   automatic: AutomaticHistoryStatus | null;
   devices: { remove: boolean; history: boolean; detached: boolean; transition?: string };
+  /** Phase 579: the running history command's facts, presentation only. */
+  historyCommand?: HistoryCommandFacts;
 }
 interface SessionHint {
   sequence: number;
@@ -247,9 +250,17 @@ function automatic(input: unknown): AutomaticHistoryStatus {
   return Object.freeze({ ...v, ...(v.history ? { history: history(v.history) } : {}) });
 }
 export function captureAccountSessionState(input: unknown): Readonly<SessionState> {
-  fields(input, ['login', 'sync', 'local', 'automatic', 'devices'], ['loginProblem']);
+  fields(
+    input,
+    ['login', 'sync', 'local', 'automatic', 'devices'],
+    ['loginProblem', 'historyCommand'],
+  );
   const v = input as SessionState,
     d = v.devices;
+  // Phase 579: presentation only, like the reduction's facts: malformed facts are dropped.
+  const command = Object.hasOwn(v, 'historyCommand')
+    ? copyHistoryCommandFacts(v.historyCommand)
+    : undefined;
   fields(d, ['remove', 'history', 'detached'], ['transition']);
   if (
     !loginStates.includes(v.login) ||
@@ -265,10 +276,12 @@ export function captureAccountSessionState(input: unknown): Readonly<SessionStat
     local: v.local === null ? null : local(v.local),
     automatic: v.automatic === null ? null : automatic(v.automatic),
     devices: Object.freeze({ ...d }),
+    ...(command ? { historyCommand: command } : {}),
   });
 }
 function snapshot(source: AccountSessionSource) {
   const problem = source.login.getProblem?.();
+  const command = source.devices.historyCommand?.status;
   return captureAccountSessionState({
     login: source.login.getSnapshot(),
     ...(problem ? { loginProblem: problem } : {}),
@@ -281,6 +294,7 @@ function snapshot(source: AccountSessionSource) {
       detached: source.devices.detached === true,
       ...(source.devices.transition ? { transition: source.devices.transition } : {}),
     },
+    ...(command ? { historyCommand: command } : {}),
   });
 }
 /** At most one request and one latest snapshot. Status delivery never holds a native mutation. */
@@ -361,6 +375,7 @@ export function publishAccountSession(
       if (source.devices.localHistory) attach(source.devices.localHistory.onStatus(observe));
       if (source.devices.automaticHistory)
         attach(source.devices.automaticHistory.onStatus(observe));
+      if (source.devices.historyCommand) attach(source.devices.historyCommand.onStatus(observe));
       observe();
     } catch (e) {
       close();
@@ -557,6 +572,13 @@ export function createWindowAccountSession(
     },
     onStatus: subscribe,
   });
+  // Phase 579: the running history command's facts; none once closed.
+  const historyCommandView = Object.freeze({
+    get status() {
+      return closed ? undefined : read().historyCommand;
+    },
+    onStatus: subscribe,
+  });
   let devices: DeviceRoster | undefined;
   return Object.freeze({
     close,
@@ -606,6 +628,7 @@ export function createWindowAccountSession(
           ? {
               history: async (command: HistoryMaintenanceCommand) =>
                 history(await request({ kind: 'history', command })),
+              historyCommand: historyCommandView,
             }
           : {}),
       });

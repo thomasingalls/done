@@ -12,6 +12,10 @@ import {
 } from '../src/crdt/accountSessionBridge';
 import type { SyncStatus } from '../src/crdt/accountSyncDriver';
 import {
+  createHistoryCommandProgress,
+  HISTORY_COMMAND_PUBLISH_MS,
+} from '../src/crdt/historyCommandProgress';
+import {
   createAutomaticServiceHistory,
   SERVICE_HISTORY_QUIET_MS,
 } from '../src/account/automaticHistoryMaintenance';
@@ -717,6 +721,74 @@ it('carries a parked refusal of a snapshot holding writing the service did not a
     // The page receives it in the shape the bridge checks; at 0976dd619 this reason was refused.
     expect(captureAccountSessionState(state(scheduler.status)).automatic).toEqual(scheduler.status);
     controller.abort();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+// Phase 579: a running history command's facts reach the page by the session snapshot, at most
+// four times a second however fast the command reports, and malformed facts are dropped.
+it('carries a history command’s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends', async () => {
+  vi.useFakeTimers({ now: 7_000_000 });
+  try {
+    const f = fixture(),
+      progress = createHistoryCommandProgress(f.stop.signal);
+    (f.source.devices as { historyCommand?: unknown }).historyCommand = progress.view;
+    const sent: any[] = [];
+    let window!: ReturnType<typeof createWindowAccountSession>;
+    window = createWindowAccountSession({ request: vi.fn() as any }, f.stop.signal, vi.fn());
+    const p = publishAccountSession(
+      f.source,
+      f.stop.signal,
+      async (h) => {
+        sent.push(h);
+        window.update(h);
+      },
+      vi.fn(),
+    );
+    await p.ready;
+    const ui = window.ports.devices;
+    expect(ui.historyCommand!.status).toBeUndefined();
+    const observe = progress.observer('create');
+    observe({ kind: 'begin', devices: 2 });
+    const before = sent.length;
+    // A replay as fast as it could go: 20,000 replies in two seconds.
+    for (let i = 0; i < 20_000; i++) {
+      observe({ kind: 'answered' });
+      if (i % 10 === 0) await vi.advanceTimersByTimeAsync(1);
+    }
+    await vi.advanceTimersByTimeAsync(HISTORY_COMMAND_PUBLISH_MS);
+    const during = sent.length - before;
+    expect(during).toBeGreaterThanOrEqual(4);
+    expect(during).toBeLessThanOrEqual(
+      (2000 + HISTORY_COMMAND_PUBLISH_MS) / HISTORY_COMMAND_PUBLISH_MS + 1,
+    );
+    // The page has the latest facts, as the Worker published them, frozen.
+    expect(ui.historyCommand!.status).toEqual(progress.view.status);
+    expect(ui.historyCommand!.status!.answered).toBe(20_000);
+    expect(Object.isFrozen(ui.historyCommand!.status)).toBe(true);
+    // Malformed facts are dropped; the rest of the status still arrives.
+    const bad = structuredClone(sent.at(-1));
+    bad.sequence = sent.length + 1;
+    bad.state.historyCommand.activity = 'sleep';
+    bad.state.sync.send.acceptedThrough = 9;
+    window.update(bad);
+    expect(ui.historyCommand!.status).toBeUndefined();
+    expect(window.ports.sync!.status.send.acceptedThrough).toBe(9);
+    expect(
+      captureAccountSessionState({ ...sent[0].state, historyCommand: { answered: 1 } })
+        .historyCommand,
+    ).toBeUndefined();
+    // The command ends: the facts are cleared on the page too.
+    const good = structuredClone(sent.at(-1));
+    good.sequence = sent.length + 2;
+    window.update(good);
+    expect(ui.historyCommand!.status!.answered).toBe(20_000);
+    observe({ kind: 'end' });
+    await vi.advanceTimersByTimeAsync(HISTORY_COMMAND_PUBLISH_MS);
+    expect(sent.at(-1).state.historyCommand).toBeUndefined();
+    f.stop.abort();
+    expect(ui.historyCommand!.status).toBeUndefined();
   } finally {
     vi.useRealTimers();
   }

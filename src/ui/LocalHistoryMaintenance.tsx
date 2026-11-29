@@ -87,7 +87,9 @@ export function aboutTime(milliseconds: number): string {
   const unit = d.unit.slice(0, -1);
   return `about ${d.value} ${d.value === 1 ? unit : d.unit}`;
 }
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Phase 565: shown until a figure has been measured. Phase 579 shows it for history commands too. */
+export const ESTIMATING_TIME_LEFT = 'Estimating the time left…';
 const stepNames = {
   1: 'checking saved history',
   2: 'building the smaller history',
@@ -162,7 +164,7 @@ function reductionMessages(
       : `${head}.`;
   const time =
     e.stepLeft === undefined
-      ? 'Estimating the time left…'
+      ? ESTIMATING_TIME_LEFT
       : e.step === 3 || (e.allLeft !== undefined && aboutTime(e.allLeft) === aboutTime(e.stepLeft))
         ? `${capital(aboutTime(e.stepLeft))} left${quietly(e)}.`
         : e.allLeft === undefined
@@ -179,8 +181,9 @@ function reductionMessages(
     estimate: e,
   };
 }
-/** Re-renders a running reduction's estimate each second; reads nothing from the Worker. */
-function useDisplayClock(active: boolean) {
+/** Re-renders a running reduction's estimate each second; reads nothing from the Worker. Phase 579:
+ * a running history command's estimate uses it too. */
+export function useDisplayClock(active: boolean) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (!active) return;

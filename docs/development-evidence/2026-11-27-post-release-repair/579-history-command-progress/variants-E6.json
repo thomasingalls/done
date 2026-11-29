@@ -1,0 +1,82 @@
+{
+ "before": {
+  "src/crdt/accountReceive.ts": "eca7645604972d643cf23f4ea34d899f77cab9e87c4f75c65a73b897a32a3150",
+  "src/crdt/accountSessionBridge.ts": "d9bdd228eea7f71efde69732e3505e8cb13e0b1e4fd76c4c59fe6c99beb0be79",
+  "src/crdt/historyCommand.ts": "754977beb7afba577f4a16e4702bb86ecef84623e4c11110c19de8da9e5900c8",
+  "src/crdt/historyCommandProgress.ts": "f28bcb2033a788f79e87d83e7df06b57c5d812b700bdeca3547b7eefb61c0778",
+  "src/ui/AccountHistory.tsx": "8bb1e0cabb45818ada4dd1a14edc43ad3dfd9143a969d960b72bf1ef786fe6e5",
+  "src/ui/LocalHistoryMaintenance.tsx": "6eb339b1a65f37f950f20d68281eed1a76251e21b173b2ed6f46bd6c61594d38"
+ },
+ "results": [
+  {
+   "id": "NONE",
+   "file": null,
+   "what": "as built",
+   "start": "09:52:31",
+   "quick": {
+    "exit": 0,
+    "passed": 70,
+    "failed": [],
+    "seconds": 2.7
+   },
+   "steps": {
+    "exit": 0,
+    "passed": 3,
+    "failed": [],
+    "seconds": 10.7
+   },
+   "end": "09:52:44",
+   "failed": []
+  },
+  {
+   "id": "E1",
+   "file": "src/crdt/historyCommandProgress.ts",
+   "what": "an average since the start: the window is never trimmed",
+   "start": "09:52:44",
+   "quick": {
+    "exit": 1,
+    "passed": 69,
+    "failed": [
+     "historyCommandProgress.test.ts > under phase 578\u2019s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies"
+    ],
+    "seconds": 2.7
+   },
+   "steps": {
+    "exit": 0,
+    "passed": 3,
+    "failed": [],
+    "seconds": 10.6
+   },
+   "restored": true,
+   "end": "09:52:58",
+   "failed": [
+    "historyCommandProgress.test.ts > under phase 578\u2019s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies"
+   ]
+  },
+  {
+   "id": "E6",
+   "file": "src/crdt/historyCommandProgress.ts",
+   "what": "the window by count only (the last three replies), no five seconds",
+   "start": "09:52:58",
+   "quick": {
+    "exit": 1,
+    "passed": 69,
+    "failed": [
+     "historyCommandProgress.test.ts > measures over five seconds, so a steady pace with bursts does not swing the figure with each burst"
+    ],
+    "seconds": 2.7
+   },
+   "steps": {
+    "exit": 0,
+    "passed": 3,
+    "failed": [],
+    "seconds": 10.7
+   },
+   "restored": true,
+   "end": "09:53:11",
+   "failed": [
+    "historyCommandProgress.test.ts > measures over five seconds, so a steady pace with bursts does not swing the figure with each burst"
+   ]
+  }
+ ]
+}

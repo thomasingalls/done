@@ -1,0 +1,214 @@
+#!/usr/bin/env python3 -I
+"""Phase 579 variant driver. Each variant edits one product file (every edit must match exactly
+once), runs the covering test files, records which cases fail, restores the file and checks its
+sha256. Usage: variants.py <out.json> [ID ...]   (no IDs: all, NONE first)."""
+import hashlib, json, os, subprocess, sys, time
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+S = '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/579b'
+P = 'src/crdt/historyCommandProgress.ts'
+C = 'src/crdt/historyCommand.ts'
+R = 'src/crdt/accountReceive.ts'
+B = 'src/crdt/accountSessionBridge.ts'
+A = 'src/ui/AccountHistory.tsx'
+L = 'src/ui/LocalHistoryMaintenance.tsx'
+
+V = [
+  ('NONE', None, 'as built', []),
+  # The estimate.
+  ('E1', P, 'an average since the start: the window is never trimmed',
+   [('        if (anchor > 0) replies.splice(0, anchor);', '        void anchor;')]),
+  ('E2', P, 'a countdown from the first estimate: the first whole figure, less the time since',
+   [('      ? { allLeft: time(stepUnits + laterUnits) }',
+     "      ? { allLeft: ((m: Map<string, { at: number; v: number }>) => { const key = f.command + ':' + f.since; if (!m.has(key)) m.set(key, { at: now, v: time(stepUnits + laterUnits!) }); const x = m.get(key)!; return Math.max(0, x.v - (now - x.at)); })(((globalThis as any).__countdown579 ??= new Map())) }")]),
+  ('E3', P, 'a plain countdown between replies: no late reply slows the pace, nothing rises',
+   [('  const pace = late > closed ? Math.max(closed, (span + late) / (f.windowCount + 1)) : closed;\n  const current = Math.max(pace - late, late / 2);',
+     '  const pace = closed;\n  const current = Math.max(0, pace - late);')]),
+  ('E4', P, 'no half-the-elapsed floor for the request in progress',
+   [('  const current = Math.max(pace - late, late / 2);', '  const current = Math.max(pace - late, 0);')]),
+  ('E5', P, 'one reply is enough to show a figure',
+   [('export const HISTORY_PACE_MIN_REQUESTS = 3;', 'export const HISTORY_PACE_MIN_REQUESTS = 1;')]),
+  ('E6', P, 'the window by count only (the last three replies), no five seconds',
+   [('        const anchor = Math.min(byTime < 0 ? 0 : byTime, byCount);', '        const anchor = byCount;')]),
+  ('F1', P, 'no floor at the allowance\'s refill: a burst at the start is promised for the rest',
+   [('    closed = Math.max(HISTORY_FASTEST_REQUEST_MS, span / f.windowCount),', '    closed = span / f.windowCount,')]),
+  ('E7', P, 'a later replay is not sized by the first: the whole is never known before it',
+   [('      const pages = f.replayTotal === undefined ? undefined : pagesFor(f.replayTotal);',
+     '      const pages = undefined as number | undefined;')]),
+  ('E8', P, 'never says it is going slower',
+   [('    slowed: elapsed > 0 && waiting * 2 >= elapsed,', '    slowed: false,')]),
+  ('E9', P, 'a request waiting now does not count toward going slower',
+   [('  const waiting =\n    f.waitedMs + (f.waitingSince !== undefined ? Math.max(0, now - f.waitingSince) : 0);',
+     '  const waiting = f.waitedMs;')]),
+  ('E11', P, '"more than an hour" only from two hours',
+   [('export const HISTORY_LONG_MS = 3_600_000;', 'export const HISTORY_LONG_MS = 7_200_000;')]),
+  # The tracker.
+  ('T1', P, 'leaving the plan is not kept: numbering resumes on a planned step',
+   [('    if (offPlan || i < index) offPlan = true;\n    else index = i;',
+     '    if (i < 0) offPlan = true;\n    else {\n      offPlan = false;\n      index = i;\n    }')]),
+  ('T2', P, 'the first report of a replay counts as a page',
+   [('          replayTotal ??= p.total;\n', '          replayTotal ??= p.total;\n          pages++;\n')]),
+  ('T3', P, 'an admit sent before any replay does not start the recording step',
+   [("    case 'admit':\n      return 'record';", "    case 'admit':\n      return undefined;")]),
+  # The store.
+  ('S1', P, 'no bound on the rate: every event is published',
+   [('    timer = setTimeout(publish, Math.max(0, lastPublished + publishMs - Date.now()));',
+     '    timer = setTimeout(publish, 0);')]),
+  ('S2', P, 'published inside the command when due',
+   [('  const changed = () => {\n    if (signal.aborted || timer !== undefined) return;',
+     '  const changed = () => {\n    if (!signal.aborted && Date.now() - lastPublished >= publishMs) return publish();\n    if (signal.aborted || timer !== undefined) return;')]),
+  ('S3', P, "a command's facts are not cleared when it ends",
+   [("        else if (event.kind === 'end') {\n          current = mine = undefined;\n        }",
+     "        else if (event.kind === 'end') {\n          mine = undefined;\n        }")]),
+  ('S4', P, "a listener's error is not caught",
+   [('      try {\n        listener();\n      } catch {\n        /* listeners own their errors */\n      }', '      listener();')]),
+  # Crossing the boundary.
+  ('K1', P, 'a step number is not checked against the plan',
+   [("    if (n('step') !== undefined && plan[n('step')! - 1] !== activity) return;\n", '')]),
+  ('K2', P, 'unknown keys and accessors are accepted',
+   [("      if (typeof key !== 'string' || !known.has(key) || !('value' in d[key]!)) return;",
+     "      if (typeof key !== 'string') return;")]),
+  # The command.
+  ('C1', C, 'progress awaited: the exchange waits for the observer',
+   [('function observing(observe: HistoryCommandObserver) {\n  return (event: HistoryCommandEvent) => {\n    try {\n      const returned: unknown = observe(Object.freeze(event));\n      if (returned instanceof Promise) returned.catch(() => {});\n    } catch {',
+     'function observing(observe: HistoryCommandObserver) {\n  return (event: HistoryCommandEvent): any => {\n    try {\n      return observe(Object.freeze(event));\n    } catch {'),
+    ("          note({ kind: 'exchange', action: input.action });", "          await note({ kind: 'exchange', action: input.action });")]),
+  ('C2', C, "the observer's throw is not caught",
+   [('    } catch {\n      // A presentation failure cannot interrupt the command or change what it does.\n    }',
+     '    } finally {\n      // variant\n    }')]),
+  ('C3', C, "a rejected promise from the observer is left unhandled",
+   [('      if (returned instanceof Promise) returned.catch(() => {});', '      void returned;')]),
+  ('C4', C, 'replay reads are not told as replies',
+   [("      note?.({ kind: 'answered' });\n      return page;", '      return page;')]),
+  ('C5', C, "the replay's own progress is not passed on",
+   [("        ...(note ? { progress: (progress) => note({ kind: 'replay', progress }) } : {}),\n", '')]),
+  ('C6', C, 'the end of making a snapshot is not told',
+   [("            note?.({ kind: 'prepared' });\n", '')]),
+  ('C7', C, 'the device count is not the membership\'s',
+   [("    note?.({ kind: 'begin', devices: p.certificate.members.length });", "    note?.({ kind: 'begin', devices: 2 });")]),
+  ('C8', C, 'with an observer the replay is not paced',
+   [('        ...(request ? { request } : {}),\n        ...(note ?', '        ...(paced && !note ? { request: paced } : {}),\n        ...(note ?')]),
+  ('C9', C, 'the end is told only when the command succeeds',
+   [("    if (held) eraseHistorySource(held);\n    note?.({ kind: 'end' });", '    if (held) eraseHistorySource(held);'),
+    ('    guard();\n    return status;', "    guard();\n    note?.({ kind: 'end' });\n    return status;")]),
+  ('C10', C, "the observer's wrapper sends each exchange twice",
+   [('          const reply = await transport(input);', '          await transport(input).catch(() => {});\n          const reply = await transport(input);')]),
+  # The owner's wiring.
+  ('W1', R, 'the history entry gives the command no observer',
+   [('                steps = { ...steps, observe: historyProgress.observer(command) };\n', '')]),
+  ('W2', R, 'the progress view is not on the devices',
+   [('            historyCommand: historyProgress.view,\n', '')]),
+  # The session bridge.
+  ('B1', B, 'the snapshot does not carry the facts',
+   [("    ...(command ? { historyCommand: command } : {}),\n  });\n}\n/** At most one request", "  });\n}\n/** At most one request")]),
+  ('B2', B, 'malformed facts refuse the whole status',
+   [("    ? copyHistoryCommandFacts(v.historyCommand)\n    : undefined;", "    ? copyHistoryCommandFacts(v.historyCommand)\n    : undefined;\n  if (Object.hasOwn(v, 'historyCommand') && !command) throw fail();")]),
+  ('B3', B, 'the bridge does not watch the progress view',
+   [('      if (source.devices.historyCommand) attach(source.devices.historyCommand.onStatus(observe));\n', '')]),
+  ('B4', B, 'the page keeps facts after the session closes',
+   [('      return closed ? undefined : read().historyCommand;', '      return read().historyCommand;')]),
+  # The page.
+  ('P1', A, 'the progress is ignored: the earlier sentence throughout',
+   [('  const said = running ? historyCommandMessages(running, Date.now()) : undefined;',
+     '  const said = undefined as ReturnType<typeof historyCommandMessages> | undefined;')]),
+  ('P2', A, "any command's facts are shown",
+   [('  return facts && asked && facts.command === asked.command && facts.since >= asked.at\n    ? facts\n    : undefined;',
+     '  return facts;')]),
+  ('P4', A, 'the earlier waiting notice',
+   [('export const HISTORY_WAITING_MESSAGE = `Snapshot saved. Verify it from another approved device. ${WAITING_HOW} ${WAITING_UNTIL}`;',
+     "export const HISTORY_WAITING_MESSAGE = 'Snapshot saved. Verify it from another approved device.';")]),
+  ('P5', A, 'the bound sentence ignores a waiting snapshot',
+   [("        status.pending === 'waiting' || (status.pending === 'resume' && saved === 'waiting'),", '        false,')]),
+  ('P6', A, 'the waiting bound sentence for every status',
+   [("        status.pending === 'waiting' || (status.pending === 'resume' && saved === 'waiting'),", '        true,')]),
+  ('P7', A, 'no display clock',
+   [('  useDisplayClock(running !== undefined);', '  useDisplayClock(false);')]),
+  ('P8', A, '"Step 1 of 1" for a one-step plan',
+   [('    e.step !== undefined && e.steps > 1', '    e.step !== undefined')]),
+  ('P9', A, 'two figures even when they read alike',
+   [('      : e.last || all === step', '      : e.last')]),
+  ('P10', A, 'always says it is going slower',
+   [('    ...(e.slowed ? { slowed: HISTORY_SLOWED_MESSAGE } : {}),', '    slowed: HISTORY_SLOWED_MESSAGE,')]),
+  ('P11', A, 'the saved-waiting sentence for every saved snapshot that can be resumed',
+   [("            : status.saved === 'waiting'", '            : true')]),
+  ('T4', P, "Create on an account with several devices is given a sole device's five steps",
+   [("      return devices === 'one'\n        ? ['check', 'prepare', 'send', 'verify', 'record']\n        : ['check', 'prepare', 'send'];",
+     "      return ['check', 'prepare', 'send', 'verify', 'record'];")]),
+  ('P12', A, 'with no facts of its own the section says nothing while a command runs',
+   [('              <p className="menu-note" role="status">\n                Checking and saving history…\n              </p>', '              null')]),
+  ('L1', L, 'the shared estimating sentence changed',
+   [("export const ESTIMATING_TIME_LEFT = 'Estimating the time left…';", "export const ESTIMATING_TIME_LEFT = 'Estimating…';")]),
+]
+
+QUICK = ['test/historyCommandProgress.test.ts', 'test/accountHistoryProgress.test.tsx',
+         'test/accountHistory.test.tsx', 'test/accountSessionBridge.test.ts',
+         'test/localHistoryMaintenance.test.tsx']
+
+
+def sha(path):
+    return hashlib.sha256(open(os.path.join(W, path), 'rb').read()).hexdigest()
+
+
+def vitest(files, extra, out):
+    if os.path.exists(out):
+        os.remove(out)
+    cmd = ['timeout', '300', 'pnpm', 'exec', 'vitest', 'run', *files, '--reporter=json', '--outputFile=' + out, *extra]
+    started = time.time()
+    p = subprocess.run(cmd, cwd=W, capture_output=True, text=True)
+    failed, passed = [], 0
+    try:
+        data = json.load(open(out))
+        for f in data['testResults']:
+            for t in f['assertionResults']:
+                if t['status'] == 'passed':
+                    passed += 1
+                elif t['status'] == 'failed':
+                    failed.append(os.path.basename(f['name']) + ' > ' + t['title'])
+        if data.get('numFailedTestSuites'):
+            for f in data['testResults']:
+                if f.get('status') == 'failed' and not f['assertionResults']:
+                    failed.append(os.path.basename(f['name']) + ' > (file failed to run)')
+    except Exception as e:  # noqa: BLE001
+        failed.append('(no report: exit %d, %s)' % (p.returncode, e))
+    return {'exit': p.returncode, 'passed': passed, 'failed': failed, 'seconds': round(time.time() - started, 1)}
+
+
+def main():
+    out = sys.argv[1]
+    want = sys.argv[2:]
+    files = sorted({v[1] for v in V if v[1]})
+    before = {f: sha(f) for f in files}
+    saved = {f: open(os.path.join(W, f), 'rb').read() for f in files}
+    results = []
+    for vid, path, what, edits in V:
+        if want and vid not in want:
+            continue
+        entry = {'id': vid, 'file': path, 'what': what, 'start': time.strftime('%H:%M:%S')}
+        try:
+            if path:
+                text = saved[path].decode()
+                for old, new in edits:
+                    n = text.count(old)
+                    if n != 1:
+                        raise SystemExit('%s: edit matched %d times: %r' % (vid, n, old[:80]))
+                    text = text.replace(old, new)
+                open(os.path.join(W, path), 'w').write(text)
+            entry['quick'] = vitest(QUICK, [], os.path.join(S, 'v-quick.json'))
+            entry['steps'] = vitest(['test/historyCommandSteps.test.ts'], ['-t', 'phase 579'], os.path.join(S, 'v-steps.json'))
+        finally:
+            if path:
+                open(os.path.join(W, path), 'wb').write(saved[path])
+                entry['restored'] = sha(path) == before[path]
+                if not entry['restored']:
+                    raise SystemExit('restore failed for ' + path)
+        entry['end'] = time.strftime('%H:%M:%S')
+        entry['failed'] = entry['quick']['failed'] + entry['steps']['failed']
+        results.append(entry)
+        print(vid, 'failed:', len(entry['failed']), entry['failed'][:4], flush=True)
+        json.dump({'before': before, 'results': results}, open(out, 'w'), indent=1)
+    for f in files:
+        assert sha(f) == before[f], f
+    print('all restored', flush=True)
+
+
+main()

@@ -1,0 +1,29 @@
+
+Running 1 test using 1 worker
+
+  ✘  1 test/packaged-account/history.spec.ts:318:1 › a sole device’s Create says which of its five steps it is on while it runs, then the status as before (7.7s)
+
+
+  1) test/packaged-account/history.spec.ts:318:1 › a sole device’s Create says which of its five steps it is on while it runs, then the status as before 
+
+    Error: Checking and saving history… | 
+    Verified snapshot 1 is saved. | 
+
+    expect(received).toBeGreaterThan(expected)
+
+    Expected: > 0
+    Received:   0
+
+      360 |       return m ? [{ step: Number(m[1]), name: m[2], detail: m[3]! }] : [];
+      361 |     });
+    > 362 |     expect(steps.length, seen.join('\n')).toBeGreaterThan(0);
+          |                                           ^
+      363 |     for (const s of steps) {
+      364 |       expect(s.name).toBe(names[s.step - 1]);
+      365 |       expect(s.detail).toMatch(
+        at /Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/packaged-account/history.spec.ts:362:43
+
+    Error Context: test-results/packaged-account/artifacts/history-a-sole-device’s-Cr-11a16-s-then-the-status-as-before/error-context.md
+
+  1 failed
+    test/packaged-account/history.spec.ts:318:1 › a sole device’s Create says which of its five steps it is on while it runs, then the status as before 

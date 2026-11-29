@@ -1,0 +1,25 @@
+NONE 101 []
+P1 NOT CAUGHT | [] 30.1 s
+P2 CAUGHT | ['historyCommandSteps.test.ts: phase 579: an observer that throws, one whose promise never settles and one whose promise rejects change nothing the command sends, saves or returns, and hold up nothing'] 32.9 s
+P3 NOT CAUGHT | [] 34.0 s
+P4 CAUGHT | ['historyCommandSteps.test.ts: phase 579: a Create at 2,207 positions tells its observer each of its five steps in order, every reply and both replays’ counts up to the total, its last reply after its last request, and sends exactly what it sends without one'] 28.9 s
+P5 CAUGHT | ['historyCommandSteps.test.ts: phase 579: an observer that throws, one whose promise never settles and one whose promise rejects change nothing the command sends, saves or returns, and hold up nothing'] 31.8 s
+P6 CAUGHT | ['historyCommandProgress.test.ts: leaves the plan, and stops numbering, when the command takes another path'] 32.4 s
+P7 CAUGHT | ['historyCommandProgress.test.ts: measures over five seconds, so a steady pace with bursts does not swing the figure with each burst'] 32.9 s
+P8 CAUGHT | ['historyCommandProgress.test.ts: under phase 578’s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies'] 33.3 s
+P9 CAUGHT | ['historyCommandProgress.test.ts: under phase 578’s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies'] 32.0 s
+P10 CAUGHT | ['accountHistoryProgress.test.tsx: says it is going slower only while most of the measured time went to waiting for the allowance'] 33.7 s
+P11 CAUGHT | ['accountHistoryProgress.test.tsx: says how far a replay is and about how long is left, in rounded units, and never a figure before one is measured', 'accountHistoryProgress.test.tsx: shows the running command’s step, count, estimate and bar, updates them each second, and after it the status exactly as before', 'historyCommandProgress.test.ts: under phase 578’s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies', 'historyCommandProgress.test.ts: measures over five seconds, so a steady pace with bursts does not swing the figure with each burst'] 34.0 s
+P12 CAUGHT | ['accountHistoryProgress.test.tsx: says how far a replay is and about how long is left, in rounded units, and never a figure before one is measured'] 34.6 s
+P13 CAUGHT | ['historyCommandProgress.test.ts: copies only well-formed facts across the Worker boundary'] 34.6 s
+P14 CAUGHT | ['historyCommandProgress.test.ts: copies only well-formed facts across the Worker boundary'] 55.0 s
+P15 CAUGHT | ['accountSessionBridge.test.ts: carries a history command’s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends', 'historyCommandProgress.test.ts: tells its listeners at most four times a second however fast the replay goes, never inside the command, and clears a command’s facts when it ends'] 33.3 s
+P16 CAUGHT | ['accountSessionBridge.test.ts: carries a history command’s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends', 'historyCommandProgress.test.ts: tells its listeners at most four times a second however fast the replay goes, never inside the command, and clears a command’s facts when it ends'] 35.0 s
+P17 CAUGHT | ['accountHistoryProgress.test.tsx: shows the running command’s step, count, estimate and bar, updates them each second, and after it the status exactly as before'] 2.1 s
+P18 CAUGHT | ['accountHistoryProgress.test.tsx: says how far a replay is and about how long is left, in rounded units, and never a figure before one is measured', 'accountHistoryProgress.test.tsx: every sentence is a step, a count, an estimate or the reason it is slower, never a promise'] 1.8 s
+P19 CAUGHT | ['accountHistoryProgress.test.tsx: names each step, numbered from its plan, and only the step when a plan has one or the command left it', 'accountHistoryProgress.test.tsx: every refusal and failure reads exactly as before, after a command whose progress was shown'] 1.8 s
+P20 CAUGHT | ['accountHistoryProgress.test.tsx: says a snapshot waits for another device in words a person can act on, and never beside a bound warning that contradicts it'] 1.8 s
+P21 CAUGHT | ['accountSessionBridge.test.ts: carries a history command’s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends'] 2.1 s
+P22 CAUGHT | ['accountSessionBridge.test.ts: carries a history command’s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends'] 2.1 s
+wrote /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/579r/out/controls.json
+exit 0

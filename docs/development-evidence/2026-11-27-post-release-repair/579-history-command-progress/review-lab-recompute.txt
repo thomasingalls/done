@@ -1,0 +1,31 @@
+f0 rtt 0 idle max 683 bound 1366 errors 0
+  create  A  16918 ms | probes max {'A': 609, 'B': 581} n {'A': 5, 'B': 5} | over none | 429 worker 0 net 0 | paced 283 waited 10.2 s rules {'normal': 283} held 0
+          section: 16 samples, steps ['Step 2 of 3', 'Step 3 of 3'], estimating 0, slower line in 11, below the truth [(5.3, 10, 11.6), (6.4, 10, 10.5)]
+  verify  B  16940 ms | probes max {'B': 621, 'A': 590} n {'B': 5, 'A': 5} | over none | 429 worker 0 net 0 | paced 282 waited 10.1 s rules {'normal': 282} held 0
+          section: 17 samples, steps ['Step 2 of 3', 'Step 3 of 3'], estimating 0, slower line in 11, below the truth [(5.3, 10, 11.7), (6.4, 10, 10.6)]
+  prune   A   3470 ms | probes max {'B': 507, 'A': 1730} n {'B': 1, 'A': 1} | over [('A', 1730)] | 429 worker 0 net 0 | paced 5 waited 0.0 s rules {'normal': 5} held 0
+f0b rtt 0 idle max 658 bound 1316 errors 0
+  create  A  16862 ms | probes max {'A': 543, 'B': 557} n {'A': 5, 'B': 5} | over none | 429 worker 0 net 0 | paced 283 waited 10.5 s rules {'normal': 283} held 0
+          section: 16 samples, steps ['Step 2 of 3', 'Step 3 of 3'], estimating 0, slower line in 12, below the truth [(5.3, 10, 11.6), (6.4, 10, 10.5)]
+  verify  B  16817 ms | probes max {'B': 554, 'A': 571} n {'B': 5, 'A': 5} | over none | 429 worker 0 net 0 | paced 282 waited 10.3 s rules {'normal': 282} held 0
+          section: 16 samples, steps ['Step 2 of 3', 'Step 3 of 3'], estimating 0, slower line in 11, below the truth [(5.3, 10, 11.6), (6.4, 10, 10.5)]
+  prune   A   3162 ms | probes max {'B': 527} n {'B': 1} | over none | 429 worker 0 net 0 | paced 5 waited 0.0 s rules {'normal': 5} held 0
+f0c rtt 0 idle max 624 bound 1248 errors 0
+  create  A  16825 ms | probes max {'A': 572, 'B': 607} n {'A': 5, 'B': 5} | over none | 429 worker 0 net 0 | paced 283 waited 10.2 s rules {'normal': 283} held 0
+          section: 16 samples, steps ['Step 2 of 3', 'Step 3 of 3'], estimating 0, slower line in 11, below the truth [(5.3, 10, 11.5), (6.4, 10, 10.4)]
+  verify  B  16966 ms | probes max {'B': 673, 'A': 652} n {'B': 5, 'A': 5} | over none | 429 worker 0 net 0 | paced 282 waited 10.0 s rules {'normal': 282} held 0
+          section: 16 samples, steps ['Step 2 of 3', 'Step 3 of 3'], estimating 0, slower line in 11, below the truth [(5.3, 10, 11.6), (6.4, 10, 10.5)]
+  prune   A   3403 ms | probes max {'B': 539, 'A': 1847} n {'B': 1, 'A': 1} | over [('A', 1847)] | 429 worker 0 net 0 | paced 5 waited 0.0 s rules {'normal': 5} held 0
+f50 rtt 50 idle max 933 bound 1866 errors 0
+  create  A  21473 ms | probes max {'A': 728, 'B': 736} n {'A': 7, 'B': 6} | over none | 429 worker 0 net 0 | paced 283 waited 0.0 s rules {'normal': 283} held 0
+          section: 21 samples, steps ['Step 2 of 3', 'Step 3 of 3'], estimating 0, slower line in 0, below the truth [(10.5, 10, 11.0)]
+  verify  B  21746 ms | probes max {'B': 808, 'A': 780} n {'B': 7, 'A': 6} | over none | 429 worker 0 net 0 | paced 282 waited 0.0 s rules {'normal': 282} held 0
+          section: 21 samples, steps ['Step 2 of 3', 'Step 3 of 3'], estimating 0, slower line in 0, below the truth [(10.6, 10, 11.2), (11.6, 10, 10.2)]
+  prune   A   3424 ms | probes max {'B': 664, 'A': 1961} n {'B': 1, 'A': 1} | over [('A', 1961)] | 429 worker 0 net 0 | paced 5 waited 0.0 s rules {'normal': 5} held 0
+f50b rtt 50 idle max 942 bound 1884 errors 0
+  create  A  21450 ms | probes max {'A': 802, 'B': 778} n {'A': 7, 'B': 6} | over none | 429 worker 0 net 0 | paced 283 waited 0.0 s rules {'normal': 283} held 0
+          section: 21 samples, steps ['Step 2 of 3', 'Step 3 of 3'], estimating 0, slower line in 0, below the truth [(10.5, 10, 10.9)]
+  verify  B  21306 ms | probes max {'B': 1016, 'A': 767} n {'B': 7, 'A': 6} | over none | 429 worker 0 net 0 | paced 282 waited 0.0 s rules {'normal': 282} held 0
+          section: 21 samples, steps ['Step 2 of 3', 'Step 3 of 3'], estimating 0, slower line in 0, below the truth [(10.6, 10, 10.8)]
+  prune   A   3419 ms | probes max {'B': 1028, 'A': 1813} n {'B': 1, 'A': 1} | over none | 429 worker 0 net 0 | paced 5 waited 0.0 s rules {'normal': 5} held 0
+largest shortfall: 1.7 s (f0 verify at 5.3 s: shown 10 s, left 11.7 s); lowest shown/left 0.85

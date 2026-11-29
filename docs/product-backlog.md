@@ -139,8 +139,11 @@ production. Pruning the log does not shrink the document; see compaction below.
   released): every history command runs beside sync and enters the storage queue only for its
   short steps. S4 is built (phase 578; security review pending, not released): history requests
   are paced so sync keeps its share of the service's request allowance, and a refusal for
-  capacity is waited out. S5 (progress text), S6 (starting under continuous typing) and S7 (the
-  lab gate) remain.
+  capacity is waited out. S5 is built (phase 579; every new or changed sentence awaits the
+  operator; not released): while a command runs, the History maintenance section says which step
+  of how many it is on, how many uploads of how many a replay has checked, and about how long is
+  left for the step and the whole command at the pace the command itself measured. S6 (starting
+  under continuous typing) and S7 (the lab gate) remain.
 - **AUTO-HIST-H1 — the device side is done (phase 568), the service side is not.** Done, flag still
   off: an ordinary race between devices (another device admitted a snapshot, or the carried sources
   changed, between two of this device's reads) no longer halts the scheduler for the session; it
@@ -195,6 +198,17 @@ production. Pruning the log does not shrink the document; see compaction below.
   the progress text (S5) and the status step (H6). Any sentence is the operator's to approve. It
   matters more than wording: a device used alone for weeks cannot get a snapshot admitted, and
   past the replay bound that stops more than snapshots (HIST-REPLAY-BOUND).
+  *Phase 579 builds the page's part, awaiting the operator:* after Create or Resume the section
+  keeps "Snapshot saved. Verify it from another approved device." and adds where to do it and
+  that until then no device installs it and it does not count toward the two verified snapshots
+  pruning needs; after Check history on the device that made it, it says the snapshot is waiting
+  for verification (the page cannot tell a sole device from one of several, so the sentence says
+  to choose Resume if this is the account's only device). Near or past the replay bound the count
+  beside a waiting snapshot no longer says "make one soon" or "no snapshot can be made". Still open:
+  the automatic scheduler's status (H6) says nothing yet; a device that is not opened at all is
+  told nothing, which only a notice outside the History section could change; and "A snapshot is
+  ready for this device to verify." still sits beside "make one soon" near the bound (phase 579,
+  found and left).
 - **AUTO-HIST-GAPS — known gaps beyond the stages.** Create and verify run inside the storage queue
   for 6 to 14 s per 1,024 positions at 0 to 50 ms round trip (phase 332); investigation 568i
   measured that edits typed meanwhile are saved and shown at once but not sent until the command
@@ -208,8 +222,11 @@ production. Pruning the log does not shrink the document; see compaction below.
   open: the moment the service publishes, admits or prunes (accepted for now). *Phase 578 paces
   history's requests (S4):* no 429 of any kind on the busy device in the lab at 0 ms, Create and
   Verify 16.9 to 17.2 s where they took 13.3 to 13.5 s. Every device prunes once per owner lifetime, re-downloading
-  snapshots each open. The automatic status reaches the page but nothing shows it. No metered,
-  battery or session-length guard on phones.
+  snapshots each open. The automatic status reaches the page but nothing shows it. *Phase 579:*
+  the running command's progress reaches the page too, by the same session snapshot, for the
+  page's commands and the scheduler's alike; the History section shows it for its own commands
+  only, so the scheduler's still reach no view (H6 can show them with the same facts, estimate and
+  sentences). No metered, battery or session-length guard on phones.
 - **AUTO-HIST-LOCAL-PIN — a reduced device's Create can be refused after saving progress**
   *Closed in phase 571:* Create no longer reads this device's own writing, so the read and its pin
   are gone (`readNativeHistoryLocal`, `NativeHistoryPin` and the `pinned` comparison removed; the
@@ -505,13 +522,15 @@ a stall. What it left:
   with the last budget though the owner keeps it to the plain target. A reduction whose counter is
   already v5 verifies without the journal and shows no percentage. Not run online, at phone speed
   or past 32,768 rows.
-- **LONG-OPERATION-PROGRESS — the same kind of progress on other long operations.** *not started.*
+- **LONG-OPERATION-PROGRESS — the same kind of progress on other long operations.** *started: history
+  commands in phase 579.*
   Phase 565's display (which step, saved progress, about how long the step and the whole have left,
   only from what the device measured, never zero, falls shown) covers local history reduction
   only. Candidates, by the coordinating session's reading (the operator asked for this on
   multi-step operations in general and has not named these): creating and verifying a service
-  history snapshot (History snapshots and pruning), catching up after time away (Returning to the
-  app and start-up; catch-up), and opening. Each needs its owner to report counts and a total it
+  history snapshot (History snapshots and pruning; *built in phase 579 as the plan's step S5, for
+  every history command, awaiting the operator's approval of its sentences*), catching up after
+  time away (Returning to the app and start-up; catch-up), and opening. Each needs its owner to report counts and a total it
   can stand behind; the additional device replay's progress (decision of the phase recorded at
   transport commits `e31b5eaf` to `465c5e07`) shows stage counts with no time or overall
   percentage, by decision, and would be amended.

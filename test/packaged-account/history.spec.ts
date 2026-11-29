@@ -312,3 +312,68 @@ test('a returning editor installs admitted cuts after service pruning and keeps 
     await stopService(service);
   }
 });
+
+// Phase 579: while a command runs, the section says which step it is on and about how long is
+// left; afterwards it shows the status exactly as before.
+test('a sole device’s Create says which of its five steps it is on while it runs, then the status as before', async ({
+  page,
+}, info) => {
+  const service = await startService(info.outputPath('service'), undefined, true, true);
+  try {
+    await createdAccount(page);
+    await add(page, 'History progress writing');
+    await inspect(page);
+    await expect(panel(page)).toContainText('No verified history snapshot yet.');
+    // Every text the status region and the line after it show, as they change.
+    await panel(page).evaluate((section) => {
+      const seen: string[] = [];
+      (globalThis as unknown as { __historyProgress: string[] }).__historyProgress = seen;
+      const record = () => {
+        const status = section.querySelector('[role="status"]');
+        const text = status
+          ? `${status.textContent} | ${status.nextElementSibling?.tagName === 'P' ? status.nextElementSibling.textContent : ''}`
+          : '';
+        if (seen.at(-1) !== text) seen.push(text);
+      };
+      new MutationObserver(record).observe(section, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      });
+    });
+    await panel(page).getByRole('button', { name: 'Create history snapshot' }).click();
+    await expect(panel(page).getByRole('status')).toHaveText('Verified snapshot 1 is saved.', {
+      timeout: 30000,
+    });
+    const seen = await page.evaluate(
+      () => (globalThis as unknown as { __historyProgress: string[] }).__historyProgress,
+    );
+    const names = [
+      'checking history on the service',
+      'reading uploads to make a snapshot',
+      'saving and sending the snapshot',
+      'reading uploads to verify the snapshot',
+      'saving and sending the verification',
+    ];
+    const steps = seen.flatMap((text) => {
+      const m = text.match(/^Step (\d) of 5: ([a-z ]+)\. \| (.*)$/);
+      return m ? [{ step: Number(m[1]), name: m[2], detail: m[3]! }] : [];
+    });
+    expect(steps.length, seen.join('\n')).toBeGreaterThan(0);
+    for (const s of steps) {
+      expect(s.name).toBe(names[s.step - 1]);
+      expect(s.detail).toMatch(
+        /^([0-9,]+ of [0-9,]+ uploads checked\. )?(Estimating the time left…|At the current pace, (about \d+ (seconds?|minutes?)|more than an hour) left( in this step and (about \d+ (seconds?|minutes?)|more than an hour) in all|; estimating the rest…| in this step; estimating the rest…)?\.?)$/,
+      );
+    }
+    for (let i = 1; i < steps.length; i++)
+      expect(steps[i]!.step).toBeGreaterThanOrEqual(steps[i - 1]!.step);
+    // Nothing else was shown while it ran but the earlier sentence before the first facts.
+    for (const text of seen.slice(seen.findIndex((t) => t.startsWith('Checking and saving'))))
+      expect(text).toMatch(
+        /^(Checking and saving history… \| |Step \d of 5: |Verified snapshot 1 is saved\. \| )/,
+      );
+  } finally {
+    await stopService(service);
+  }
+});

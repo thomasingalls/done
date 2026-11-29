@@ -1,0 +1,111 @@
+/** TEMPORARY lab 579 build (phase 578's, the instrument path moved to lab579) (second round: also marks hold-backs at dispatch and each grant's rule) (removed after the runs; filed as .txt in the phase 578 record): the
+ * application config plus a transform that inserts lab578/instrument.ts calls into the Worker
+ * bundles. Product source files are not changed. Build from the worktree root:
+ *   <released flags> pnpm exec vite build --config scripts/performance/lab579/vite.config.ts \
+ *     --minify false --outDir <absolute scratch path>
+ * LAB578_BASE=1 builds the base, which has no background access and no paced waits to mark. */
+import { defineConfig, type ConfigEnv, type UserConfig, type Plugin } from 'vite';
+import application from '../../../vite.config';
+
+const insert = (code: string, at: string, extra: string, before = false) => {
+  if (code.split(at).length !== 2) throw Error('lab578 anchor moved: ' + at);
+  return code.replace(at, before ? extra + at : at + extra);
+};
+const lab = (): Plugin => {
+  const hits = new Set<string>();
+  return {
+    name: 'lab578-instrument',
+    enforce: 'pre',
+    transform(code, id) {
+      // Every Worker entry that can host the Account owner (in the lab the first-device Worker does).
+      if (/\/src\/crdt\/\w+\.worker\.ts$/.test(id)) {
+        hits.add('worker');
+        return "import '../../scripts/performance/lab579/instrument';\n" + code;
+      }
+      if (id.endsWith('/src/crdt/accountCapture.ts')) {
+        hits.add('queue');
+        let c = insert(
+          code,
+          '    const enqueued = ledgerWorkStart();',
+          '\n    const labEnq = Date.now();\n    let labStart = 0;',
+        );
+        c = insert(c, '        const began = ledgerWorkStart();', '\n        labStart = Date.now();');
+        c = insert(
+          c,
+          "          measureLedgerWork('storageOperation', began);",
+          "\n          (globalThis as any).__lab578?.queued(labEnq, labStart, Date.now(), preparation ? 'p' : kind === 'warm-audit' ? 'w' : 'f');",
+        );
+        return c;
+      }
+      if (id.endsWith('/src/crdt/accountReceive.ts') && code.includes('createHistoryCoordination')) {
+        hits.add('steps');
+        const at = '    storage: (work) => runCaptureTask((task) => work(task)),';
+        if (code.split(at).length !== 2) throw Error('lab578 anchor moved: ' + at);
+        return code.replace(
+          at,
+          '    storage: (work) => {\n      const labE = Date.now();\n      return runCaptureTask(async (task) => {\n        const labS = Date.now();\n        try {\n          return await work(task);\n        } finally {\n          (globalThis as any).__lab578?.step(labE, labS, Date.now());\n        }\n      });\n    },',
+        );
+      }
+      if (id.endsWith('/src/account/scopedTransport.ts') && code.includes('background = false')) {
+        hits.add('background');
+        const held = '      if (background && !this.#allowance.dispatch()) throw new BackgroundHeldBack();';
+        if (code.split(held).length !== 2) throw Error('lab578 anchor moved: ' + held);
+        hits.add('held');
+        return insert(
+          code.replace(
+            held,
+            '      if (background && !this.#allowance.dispatch()) {\n        (globalThis as any).__lab578?.held();\n        throw new BackgroundHeldBack();\n      }',
+          ),
+          '        response = await this.#fetch(new URL(path, this.#pin.origin), {',
+          '        if (background) (globalThis as any).__lab578?.bg(body);\n',
+          true,
+        );
+      }
+      if (id.endsWith('/src/crdt/historyCommand.ts')) {
+        hits.add('reads');
+        return insert(
+          code,
+          '      const page = await privateDeliveryPost(',
+          '      (globalThis as any).__lab578?.tag(request);\n',
+          true,
+        );
+      }
+      if (id.endsWith('/src/account/requestPacing.ts')) {
+        hits.add('paced');
+        // Second round: each grant with the rule that admitted it.
+        return insert(
+          code,
+          '      this.#permit = permit;',
+          '\n      (globalThis as any).__lab578?.paced(waiter.since, now, rule);',
+        );
+      }
+      return undefined;
+    },
+    buildEnd(error) {
+      if (error || !hits.has('worker') || !hits.has('queue')) return;
+      const need = [
+        'queue',
+        'steps',
+        'reads',
+        ...(process.env['LAB578_BASE'] === '1' ? [] : ['background', 'held', 'paced']),
+      ];
+      if (need.some((n) => !hits.has(n)))
+        throw Error('lab578 instrumentation missing: ' + [...hits].join(','));
+    },
+  };
+};
+
+export default defineConfig(async (env: ConfigEnv) => {
+  const base = (await (typeof application === 'function'
+    ? application(env)
+    : application)) as UserConfig;
+  // A Vite build applies top-level plugins to the page only; the Account Worker takes worker.plugins.
+  const workerPlugins = base.worker?.plugins;
+  return {
+    ...base,
+    worker: {
+      ...base.worker,
+      plugins: () => [...(typeof workerPlugins === 'function' ? workerPlugins() : []), lab()],
+    },
+  };
+});

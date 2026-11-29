@@ -58,6 +58,7 @@ import {
   type ScopedAccess,
 } from '../src/account/scopedTransport';
 import { RequestAllowance } from '../src/account/requestPacing';
+import { trackHistoryCommand, type HistoryCommandEvent } from '../src/crdt/historyCommandProgress';
 import { namedHistoryFailure } from '../src/account/historyFailure';
 // @ts-expect-error Shared real-protocol JavaScript fixture.
 import { sourceFixture } from './account-membership/replacement-source-fixture.mjs';
@@ -2436,3 +2437,265 @@ it('the bound on the check after signing, from both sides: one that took 12 s, w
     vi.restoreAllMocks();
   }
 });
+
+// Phase 579: a command tells its observer what it does, for the progress text only. These cases
+// drive the real runner with an observer on its steps, as the owner's entry hands it one, and
+// compare it with the same command run without one.
+
+/** Each event the command told, with when, beside each request as it was sent. */
+function watched(a: Account) {
+  const log: { at: number; event?: HistoryCommandEvent; sent?: string }[] = [];
+  a.onSent((label) => log.push({ at: Date.now(), sent: label }));
+  return {
+    log,
+    observe: (event: HistoryCommandEvent) => {
+      log.push({ at: Date.now(), event });
+    },
+  };
+}
+/** What a command did, apart from nonces, signatures and times: what it sent in order, what it
+ * did in storage in order, and what it returned. */
+async function outcome(a: Account, run: Promise<unknown>, ms = 120000) {
+  const result = await within(settled(run), ms, 'command');
+  return {
+    result: 'error' in result ? { error: String(result.error) } : result.value,
+    requests: [...a.requests],
+    ops: [...a.ops],
+    steps: a.steps.map((s) => s.kind + ':' + s.ops.join(',')),
+    saved:
+      a.saved() === null
+        ? null
+        : { attempt: a.saved()!.attempt === null, discard: a.saved()!.discard },
+  };
+}
+
+it('phase 579: a Create at 2,207 positions tells its observer each of its five steps in order, every reply and both replays’ counts up to the total, its last reply after its last request, and sends exactly what it sends without one', async () => {
+  const a = await account(2207);
+  const { access } = pacedAccess(a);
+  const w = watched(a);
+  const seen = await outcome(a, a.run('create', { ...a.direct, observe: w.observe }, access));
+  expect(seen.result).toMatchObject({ sequence: 1, pending: 'none' });
+  const events = w.log.filter((x) => x.event).map((x) => x.event!);
+  // Folded as the owner folds them: the plan's five steps, each entered once, in order.
+  const tracker = trackHistoryCommand('create', 1, 0);
+  const steps: string[] = [];
+  for (const [i, e] of events.entries()) {
+    if (e.kind === 'begin') {
+      expect(i).toBe(0);
+      expect(e).toEqual({ kind: 'begin', devices: 1 });
+      continue;
+    }
+    tracker.record(e, i);
+    const f = tracker.facts();
+    const s = `${f.step} of ${f.steps}: ${f.activity}`;
+    if (steps.at(-1) !== s) steps.push(s);
+  }
+  expect(steps).toEqual([
+    '1 of 5: check',
+    '2 of 5: prepare',
+    '3 of 5: send',
+    '4 of 5: verify',
+    '5 of 5: record',
+  ]);
+  // Every request the command sent has its reply told once, and nothing else is told as one.
+  const sent = w.log.filter((x) => x.sent).length;
+  expect(sent).toBe(requestsOfCreate(2207));
+  expect(events.filter((e) => e.kind === 'answered')).toHaveLength(sent);
+  // Each request waited for its admission (told before), then started (told after).
+  expect(events.filter((e) => e.kind === 'waiting')).toHaveLength(sent);
+  expect(events.filter((e) => e.kind === 'sending')).toHaveLength(sent);
+  // Two replays, each counting up from 0 to all 2,207 uploads, by pages of 8.
+  const counts = events.flatMap((e) =>
+    e.kind === 'replay' && e.progress.stage === 'history' ? [e.progress.completed] : [],
+  );
+  const starts = counts.flatMap((c, i) => (c === 0 ? [i] : []));
+  expect(starts).toHaveLength(2);
+  for (const [r, from] of starts.entries()) {
+    const run = counts.slice(from, starts[r + 1]);
+    expect(run[0]).toBe(0);
+    expect(run.at(-1)).toBe(2207);
+    expect(run).toHaveLength(Math.ceil(2207 / 8) + 1);
+    for (let i = 1; i < run.length; i++) expect(run[i]!).toBeGreaterThan(run[i - 1]!);
+  }
+  expect(tracker.facts()).toMatchObject({
+    answered: sent,
+    replayTotal: 2207,
+    pages: 2 * Math.ceil(2207 / 8),
+  });
+  // The last reply is told after the last request went out; the command's end is told last.
+  const lastIndex = (match: (x: (typeof w.log)[number]) => boolean) => {
+    for (let i = w.log.length - 1; i >= 0; i--) if (match(w.log[i]!)) return i;
+    return -1;
+  };
+  const lastSent = lastIndex((x) => !!x.sent);
+  const lastAnswer = lastIndex((x) => x.event?.kind === 'answered');
+  expect(lastAnswer).toBeGreaterThan(lastSent);
+  expect(w.log.at(-1)!.event).toEqual({ kind: 'end' });
+  erased(a);
+
+  // The same command with no observer: the same requests in the same order, the same storage
+  // work in the same steps, the same result.
+  const b = await account(2207);
+  const plain = await outcome(b, b.run('create', b.direct, pacedAccess(b).access));
+  expect(plain).toEqual(seen);
+  erased(b);
+}, 300000);
+
+it('phase 579: an observer that throws, one whose promise never settles and one whose promise rejects change nothing the command sends, saves or returns, and hold up nothing', async () => {
+  const run = async (observe?: (e: HistoryCommandEvent) => unknown) => {
+    const a = await account(100);
+    const { access } = pacedAccess(a);
+    const steps = observe
+      ? { ...a.direct, observe: observe as (e: HistoryCommandEvent) => void }
+      : a.direct;
+    const started = Date.now();
+    const seen = await outcome(a, a.run('create', steps, access), 20000);
+    erased(a);
+    return { seen, ms: Date.now() - started };
+  };
+  const unhandled: unknown[] = [];
+  const onUnhandled = (reason: unknown) => unhandled.push(reason);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    const plain = await run();
+    expect(plain.seen.result).toMatchObject({ sequence: 1, pending: 'none' });
+    let thrown = 0,
+      pending = 0,
+      rejected = 0;
+    const throwing = await run(() => {
+      thrown++;
+      throw Error('the progress text failed');
+    });
+    const never = await run(() => {
+      pending++;
+      return new Promise(() => {});
+    });
+    const rejecting = await run(() => {
+      rejected++;
+      return Promise.reject(Error('the progress text failed later'));
+    });
+    for (const other of [throwing, never, rejecting]) expect(other.seen).toEqual(plain.seen);
+    // Each was told every event, and none held the command up past the plain run's own time.
+    for (const n of [thrown, pending, rejected]) expect(n).toBeGreaterThan(50);
+    for (const other of [throwing, never, rejecting])
+      expect(other.ms).toBeLessThan(plain.ms + 5000);
+    // A rejected promise is not left unhandled.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(unhandled).toEqual([]);
+    // A command that fails tells its observer it ended, after the failure, as one that succeeds.
+    const failing = await account(100);
+    const w = watched(failing);
+    failing.failReads();
+    const failed = await outcome(
+      failing,
+      failing.run('create', { ...failing.direct, observe: w.observe }, pacedAccess(failing).access),
+      20000,
+    );
+    expect(failed.result).toMatchObject({
+      error: expect.stringContaining('Accepted writing is unavailable'),
+    });
+    expect(w.log.at(-1)!.event).toEqual({ kind: 'end' });
+    expect(w.log.filter((x) => x.event?.kind === 'end')).toHaveLength(1);
+    erased(failing);
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+  }
+}, 120000);
+
+it('phase 579: the owner hands every history command, the page’s and the automatic scheduler’s, an observer on its steps, and shows one progress view (source text)', () => {
+  const owner = readFileSync(new URL('../src/crdt/accountReceive.ts', import.meta.url), 'utf8');
+  const bridge = readFileSync(
+    new URL('../src/crdt/accountSessionBridge.ts', import.meta.url),
+    'utf8',
+  );
+  // One store for the owner, stopped with it.
+  expect(owner.match(/createHistoryCommandProgress\(/g)).toHaveLength(1);
+  expect(owner).toMatch(/const historyProgress = createHistoryCommandProgress\(carrier\.signal\);/);
+  // The one history entry gives the command's steps an observer for that command, then runs it.
+  const start = owner.indexOf(
+      "history: (command: import('../account/historyMaintenance').HistoryMaintenanceCommand) =>",
+    ),
+    end = owner.indexOf('remove: (target: string) =>', start);
+  expect(owner.slice(start, end)).toMatch(
+    /steps = \{ \.\.\.steps, observe: historyProgress\.observer\(command\) \};\s+return runNativeHistoryMaintenance\(\s+steps,/,
+  );
+  // Its view is on the devices the session bridge publishes, and the bridge watches it.
+  expect(owner).toMatch(/historyCommand: historyProgress\.view,/);
+  expect(bridge).toMatch(
+    /if \(source\.devices\.historyCommand\) attach\(source\.devices\.historyCommand\.onStatus\(observe\)\);/,
+  );
+  expect(bridge).toMatch(/const command = source\.devices\.historyCommand\?\.status;/);
+});
+
+it('phase 579, at review: a command with an observer waits on the allowance exactly as one without: one admission for every request, granted before the request is signed and held until it is answered', async () => {
+  const run = async (observed: boolean) => {
+    const a = await account(100);
+    const { access, log } = pacedAccess(a);
+    const sent: { expires: number; at: number }[] = [];
+    const events: HistoryCommandEvent[] = [];
+    a.onSent((_label, signed) => sent.push({ expires: signed.expires, at: Date.now() }));
+    const steps = observed
+      ? {
+          ...a.direct,
+          observe: (event: HistoryCommandEvent) => {
+            events.push(event);
+          },
+        }
+      : a.direct;
+    expect(await within(a.run('create', steps, access), 60000, 'create')).toMatchObject({
+      sequence: 1,
+      pending: 'none',
+    });
+    erased(a);
+    return { log, sent, events };
+  };
+  const plain = await run(false);
+  const seen = await run(true);
+  expect(plain.events).toHaveLength(0);
+  expect(seen.events.length).toBeGreaterThan(50);
+  for (const r of [plain, seen]) {
+    expect(r.sent).toHaveLength(requestsOfCreate(100));
+    // One admission for every request, and nothing sent without one.
+    expect(r.log).toHaveLength(r.sent.length);
+    for (const [i, request] of r.sent.entries()) {
+      // Signed with its 30 s lifetime after its admission was granted.
+      expect(request.expires).toBeGreaterThanOrEqual(r.log[i]!.granted + 30000);
+      // The admission is held until the request has been answered, and the next waits for it.
+      expect(r.log[i]!.released).toBeGreaterThanOrEqual(request.at);
+      if (i) expect(r.log[i]!.granted).toBeGreaterThanOrEqual(r.log[i - 1]!.released!);
+    }
+  }
+}, 120000);
+
+it('phase 579, at review: a request refused for capacity is not told as a reply: the observer hears one reply for each request the service answered, and a wait and a start for every attempt', async () => {
+  // Five refusals in a row on one replay read and four on the publish, as in phase 578's case.
+  let reads = 0,
+    publishes = 0;
+  const a = await account(100);
+  const { access } = pacedAccess(a);
+  let sent = 0;
+  a.onSent(() => sent++);
+  a.throttle(
+    (label: string) =>
+      (label === 'read-v2' && ++reads >= 3 && reads <= 7) ||
+      (label === 'publish' && ++publishes <= 4),
+  );
+  const events: HistoryCommandEvent[] = [];
+  const tracker = trackHistoryCommand('create', 1, 0);
+  const observe = (event: HistoryCommandEvent) => {
+    events.push(event);
+    if (event.kind !== 'begin') tracker.record(event, events.length);
+  };
+  expect(
+    await within(a.run('create', { ...a.direct, observe }, access), 20000, 'create'),
+  ).toMatchObject({ sequence: 1, pending: 'none' });
+  // Nine attempts were refused and sent again.
+  expect(sent).toBe(requestsOfCreate(100) + 9);
+  // A reply is told once for each request the service answered, never for a refusal.
+  expect(events.filter((e) => e.kind === 'answered')).toHaveLength(requestsOfCreate(100));
+  expect(tracker.facts().answered).toBe(requestsOfCreate(100));
+  // Every attempt started after a wait: a refusal puts its request back to waiting.
+  expect(events.filter((e) => e.kind === 'sending')).toHaveLength(sent);
+  expect(events.filter((e) => e.kind === 'waiting')).toHaveLength(sent);
+  erased(a);
+}, 60000);

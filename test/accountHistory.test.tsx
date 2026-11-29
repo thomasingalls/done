@@ -154,10 +154,18 @@ it('says where this device’s saved snapshot stands and what discarding affects
   expect(say({ saved: 'sendable' })).toBe(
     `This device has a saved snapshot that is not on the service. Resume to send it, or discard it. ${effect}`,
   );
-  // Waiting for verification keeps the earlier sentences, which browser specs read.
-  expect(say({ saved: 'waiting' })).toBe(`Saved snapshot progress is ready to resume. ${effect}`);
+  // Waiting for verification keeps the earlier sentences, which browser specs read. Phase 579 (the
+  // operator's to approve): it also says how to verify it on another device and what it does not
+  // do until then; after Check history it says it is waiting, not only that it can be resumed.
+  const how =
+    'On that device, choose History maintenance under Data in the menu, then Check history, then Verify history snapshot.';
+  const until =
+    'Until it is verified, no device installs it, and it does not count toward the two verified snapshots that removing older history needs.';
+  expect(say({ saved: 'waiting' })).toBe(
+    `This device’s snapshot is on the service, waiting for verification. Verify it from another approved device. ${how} If this is the account’s only device, choose Resume history snapshot to verify it here. ${until} ${effect}`,
+  );
   expect(say({ saved: 'waiting', pending: 'waiting' })).toBe(
-    `Snapshot saved. Verify it from another approved device. ${effect}`,
+    `Snapshot saved. Verify it from another approved device. ${how} ${until} ${effect}`,
   );
   expect(say({ saved: 'blocked' })).toBe(
     `This device has a saved snapshot it cannot send, because another device’s snapshot is waiting for verification. Discard it here, then verify the other snapshot. ${effect}`,

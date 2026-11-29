@@ -422,7 +422,9 @@ export const Menu = ({
         {localHistory && localHistoryStatus && (
           <LocalHistoryMaintenance runtime={localHistory} status={localHistoryStatus} />
         )}
-        {devices?.history && <AccountHistory run={devices.history} />}
+        {devices?.history && (
+          <AccountHistory run={devices.history} progress={devices.historyCommand} />
+        )}
       </MenuSection>
       <InstallPanel />
     </aside>

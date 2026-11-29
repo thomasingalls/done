@@ -13,6 +13,8 @@ export interface DeviceRoster {
     | import('./automaticHistoryMaintenance').AutomaticHistoryRuntime
     | undefined;
   readonly localHistory?: import('../crdt/automaticLocalRetention').LocalRetentionView | undefined;
+  /** Phase 579: where the history command running on this device is, for its progress text. */
+  readonly historyCommand?: import('../crdt/historyCommandProgress').HistoryCommandView | undefined;
   readonly detached?: boolean;
   readonly transition?: string | undefined;
   history?(

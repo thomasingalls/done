@@ -1,0 +1,39 @@
+round start 10:03:03 load { 2.79 2.86 2.77 }
+lab build start 10:03:04
+lab build exit 0 10:03:08; progress text in bundle: 2; rule anchor: 6
+start tip0 build=tip rtt=0 10:03:09 load { 3.04 2.91 2.78 } foreign: 
+end tip0 10:06:24 exit 0 load { 2.33 2.52 2.62 } listening: 0
+tip0 rc=0
+start tip50 build=tip rtt=50 10:06:24 load { 2.33 2.52 2.62 } foreign: 
+end tip50 10:09:40 exit 0 load { 2.77 2.70 2.68 } listening: 0
+tip50 rc=0
+start tip0b build=tip rtt=0 10:09:40 load { 2.77 2.70 2.68 } foreign: 
+end tip0b 10:12:40 exit 0 load { 2.13 2.44 2.57 } listening: 0
+tip0b rc=0
+lab harness removed 10:12:40; left: 0
+round end 10:12:40 exit 0
+round2 start 10:33:18 load { 5.02 4.83 4.02 }
+lab build start 10:33:18
+lab build exit 0 10:33:23; progress text in bundle: 2; rule anchor: 6
+start f0 build=tip rtt=0 10:33:24 load { 4.94 4.82 4.02 } foreign: 
+end f0 10:36:39 exit 0 load { 5.06 5.27 4.41 } listening: 0
+f0 rc=0
+start f50 build=tip rtt=50 10:36:39 load { 5.06 5.27 4.41 } foreign: 
+end f50 10:40:11 exit 0 load { 3.71 4.72 4.36 } listening: 0
+f50 rc=0
+start f0b build=tip rtt=0 10:40:11 load { 3.71 4.72 4.36 } foreign: 
+end f0b 10:43:12 exit 0 load { 5.94 4.68 4.37 } listening: 0
+f0b rc=0
+lab harness removed 10:43:12; left: 0
+round2 end 10:43:12 exit 0
+round3 start 10:44:13 load { 4.27 4.40 4.29 }
+lab build start 10:44:13
+lab build exit 0 10:44:18; progress text in bundle: 2; rule anchor: 6
+start f0c build=tip rtt=0 10:44:19 load { 3.85 4.31 4.26 } foreign: 
+end f0c 10:47:39 exit 0 load { 5.72 5.08 4.60 } listening: 0
+f0c rc=0
+start f50b build=tip rtt=50 10:47:40 load { 5.72 5.08 4.60 } foreign: 
+end f50b 10:50:56 exit 0 load { 3.54 4.37 4.39 } listening: 0
+f50b rc=0
+lab harness removed 10:50:56; left: 0
+round3 end 10:50:56 exit 0

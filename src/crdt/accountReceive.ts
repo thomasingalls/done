@@ -96,6 +96,7 @@ import {
 } from './historyInstall';
 import { recordEqual, type CustodyRecord } from './custodyRecord';
 import { createHistoryCoordination } from './historyBesideSync';
+import { createHistoryCommandProgress } from './historyCommandProgress';
 import {
   rememberAccountTransition,
   clearAccountTransition,
@@ -1110,6 +1111,9 @@ async function openAccountReceiveOwner(
     pendingHandoffs: () => pendingPromotions,
     custody: () => expectedRecord,
   });
+  // Phase 579: what the running history command has done and measured, in memory, for its progress
+  // text only. The page's commands and the automatic scheduler's come through the same entry.
+  const historyProgress = createHistoryCommandProgress(carrier.signal);
   const checkLocalBaseline: (() => Promise<BaselineShadowResult>) | undefined =
     composed && import.meta.env?.['VITE_ACCOUNT_BASELINE_SHADOW'] === '1'
       ? async () => {
@@ -3580,6 +3584,8 @@ async function openAccountReceiveOwner(
             history: (command: import('../account/historyMaintenance').HistoryMaintenanceCommand) =>
               historyTurns.command(async (steps) => {
                 const { runNativeHistoryMaintenance } = await import('./historyOwner');
+                // Phase 579: the command tells its progress text what it does; nothing else reads it.
+                steps = { ...steps, observe: historyProgress.observer(command) };
                 return runNativeHistoryMaintenance(
                   steps,
                   {
@@ -3634,6 +3640,7 @@ async function openAccountReceiveOwner(
                   void carrier.close().catch(() => {});
                 }
               }),
+            historyCommand: historyProgress.view,
           }
         : {}),
       read: () =>
