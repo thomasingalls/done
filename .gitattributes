@@ -1,0 +1,4 @@
+# Git LFS holds bulky review evidence, so it stays out of ordinary history.
+# Keep each rule scoped to one folder. A broad *.png rule would turn the app icons in
+# public/ and earlier design studies into LFS pointers and break builds that have no LFS.
+docs/product-design/2026-11-29-ui-rating/screenshots/**/*.png filter=lfs diff=lfs merge=lfs -text
