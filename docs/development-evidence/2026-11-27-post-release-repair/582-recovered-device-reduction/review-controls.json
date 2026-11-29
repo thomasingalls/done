@@ -1,0 +1,74 @@
+{
+ "before": {
+  "src/crdt/retentionAttempts.ts": "cf74625553a8512e3e7d9b2e49e9b344b7d32d8338b0659595d6ce118fb18fe5"
+ },
+ "results": {
+  "NONE": {
+   "unit": {
+    "passed": 9,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "Q1": {
+   "file": "src/crdt/retentionAttempts.ts",
+   "what": "the recovery's outcome is compared with the installed authority by its base only, not its whole chain",
+   "tests": [
+    "test/recoveredReductionAttempt.test.ts"
+   ],
+   "unit": {
+    "passed": 8,
+    "failed": [
+     "recoveredReductionAttempt.test.ts: holds at every saved step before the recovered installation, as before"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.2
+  },
+  "Q2": {
+   "file": "src/crdt/retentionAttempts.ts",
+   "what": "a record the verifier refuses counts as settled",
+   "tests": [
+    "test/recoveredReductionAttempt.test.ts"
+   ],
+   "unit": {
+    "passed": 8,
+    "failed": [
+     "recoveredReductionAttempt.test.ts: holds, without failing, for a record the ceremony itself would refuse"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.2
+  },
+  "Q3": {
+   "file": "src/crdt/retentionAttempts.ts",
+   "what": "a recovery is recognised only while it is the slot's top record: once a later device approval keeps it as the earlier record, it holds for good again",
+   "tests": [
+    "test/recoveredReductionAttempt.test.ts"
+   ],
+   "unit": {
+    "passed": 8,
+    "failed": [
+     "recoveredReductionAttempt.test.ts: keeps a later device approval in charge when the recovery is held beneath it"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.2
+  },
+  "Q4": {
+   "file": "src/crdt/retentionAttempts.ts",
+   "what": "a committed recovery counts as settled before its content key is sealed",
+   "tests": [
+    "test/recoveredReductionAttempt.test.ts"
+   ],
+   "unit": {
+    "passed": 8,
+    "failed": [
+     "recoveredReductionAttempt.test.ts: holds at every saved step before the recovered installation, as before"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.2
+  }
+ }
+}

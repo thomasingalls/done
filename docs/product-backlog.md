@@ -851,9 +851,16 @@ a stall. What it left:
   [Implementation and focused checks](./development-evidence/2026-11-27-post-release-repair/573-recovered-device-receiving/README.md).
 - **Recovered-device local reduction.** In phase 573, immediately after successful direct and
   paired-account recoveries, the predecessor's local reducer returned `durable-attempt` with
-  confirmed writing. The retained, completed recovery was still in the approval progress slot.
-  Determine when that ceremony can safely count as settled. Phase 573's fixture sets it aside
-  only on a disposable device to exercise reduced-store compatibility.
+  confirmed writing. *Phase 582:* the recovery ceremony keeps its progress in the device-approval
+  slot for good, and the reducer's check knew only an additional device's own enrollment, so a
+  recovered device never reduced, across reloads and later device approvals. The check now counts
+  a retained recovery settled when its own verified outcome, key sealed, is exactly the authority
+  the active installation was installed with; the record stays in place. Built, security review
+  owed before release; listed for the operator, who has not ruled on it. Still open: enrolling a
+  further device from a reduced recovered device, rotation and a second recovery after reduction
+  were not run; the browser cases called the reducer directly, not through the automatic
+  scheduler; the History panel's sentence for a held reduction still names only a snapshot, an
+  approval or a removal; nothing ran on a phone.
 - **HIST-DELETED-CONTENT-GAP — snapshot equality does not compare content deleted on both sides**
   (found in phase 571, by test). `sameDocState` falls back to comparing both documents normalised
   through a collecting Yjs document, which keeps deleted items' identifiers and lengths and drops
@@ -895,7 +902,10 @@ a stall. What it left:
   `docs/account-release-repair-publication.md`). So the five packaged files most phases run
   "after `pnpm build`" do not exercise the released configuration unless a phase sets the flags
   itself, as phase 573's comparison did. Decide whether the packaged config should build with the
-  released flags, or run both.
+  released flags, or run both. Phase 582's `test/packaged-account/recovered-reduction.spec.ts`
+  needs a send-cost build with the released flags in `RECOVERY_REDUCTION_BUILD` and skips without
+  it, like the upgrade-and-rollback spec; `pnpm build` compiles no reducer. So it runs only when
+  someone sets that up.
 - **TEST-RECOVERY-HEAD-CHECK — no case shows which check refuses an out-of-date recovery read**
   (phase 576). With the membership-head comparison in the read loop removed
   (`account-service/lostDeviceRecovery.ts` 578 to 583), a request prepared before an admission is

@@ -1,0 +1,157 @@
+{
+  "phase": 582,
+  "base": "06e26af1d",
+  "worktree": {
+    "path": "/Users/thomasingalls/Code/done/.claude/worktrees/agent-aa4f03c026c5f412c",
+    "startedAt": "60413e4c8",
+    "switchedTo": "06e26af1d",
+    "how": "git checkout --detach 06e26af1d, once, on the coordinating session's instruction, before any reading counted"
+  },
+  "built": true,
+  "securityReviewOwed": true,
+  "files": {
+    "src/crdt/retentionAttempts.ts": {
+      "change": "modified",
+      "baseSha256": "c352a74892570b8a95f350822c4384775431f4c01675eaa025e1d3cd3d925793",
+      "sha256": "cf74625553a8512e3e7d9b2e49e9b344b7d32d8338b0659595d6ce118fb18fe5"
+    },
+    "test/recoveredReductionAttempt.test.ts": {
+      "change": "added",
+      "sha256": "6eab3bbe9fa82f104f779f0dcf6a1da914f2b6ae4b2acbbeb4276afd719c76d7"
+    },
+    "test/packaged-account/recovered-reduction.spec.ts": {
+      "change": "added",
+      "sha256": "f2fce98668371b874786898b5ade3f78fc490f6a07e91c87ccfaab67c5d75b5b"
+    }
+  },
+  "unitOnBase": {
+    "file": "test/recoveredReductionAttempt.test.ts",
+    "result": "4 failed, 5 passed",
+    "failed": [
+      "counts a completed direct recovery settled once its own outcome is the active installation",
+      "counts a completed paired-account recovery settled the same way",
+      "stays settled after the account moves on: later membership proofs are not the installation",
+      "keeps a later device approval in charge when the recovery is held beneath it"
+    ],
+    "meaning": "today the check answers not settled for every completed recovery, including under a later completed device approval"
+  },
+  "unit": {
+    "files": [
+      "test/recoveredReductionAttempt.test.ts",
+      "test/automaticLocalRetention.test.ts",
+      "test/localHistoryMaintenance.test.tsx",
+      "test/reductionHoldDutyCycle.test.ts",
+      "test/nativeLostRecoveryController.test.ts",
+      "test/recoveredSelfRead.test.ts"
+    ],
+    "result": "6 files, 77 passed"
+  },
+  "variants": {
+    "against": [
+      "test/recoveredReductionAttempt.test.ts"
+    ],
+    "V1 any retained recovery counted settled": "caught: holds at every saved step; refused record; original device",
+    "V2 settled before its key is sealed": "caught: holds at every saved step",
+    "V3 settled for any verified outcome, not the installed one": "caught: holds at every saved step",
+    "V4 compared with the latest membership proofs": "caught: stays settled after the account moves on",
+    "V5 cleared from the slot instead of counted": "caught: the five settled cases (slot written)",
+    "V6 a refused record fails the check instead of holding": "caught: holds, without failing, for a refused record",
+    "V7 recovery decided before a later device approval": "caught: keeps a later device approval in charge",
+    "V8 a settled approval ends the check before rotation": "caught: an unselected rotation still holds"
+  },
+  "checks": {
+    "tsc -b --noEmit": "passed",
+    "oxlint (three files)": "clean",
+    "oxfmt --check (three files)": "clean",
+    "pnpm build": "passed (initial JS 316.3 kB of 350.0 kB)"
+  },
+  "browser": {
+    "lock": "taken and released by this phase for both runs (owner file 582)",
+    "build": "send-cost config, released flags: VITE_ACCOUNT_LEDGER=incremental VITE_ACCOUNT_BATCH=coordinated-2000 VITE_ACCOUNT_RETENTION_AUTO=1 VITE_ACCOUNT_RETENTION_RESUME=1 VITE_ACCOUNT_RANGE_RECEIVE=1 VITE_ACCOUNT_HISTORY_AUTO=0, scratch outDir, RECOVERY_REDUCTION_BUILD",
+    "run1": {
+      "window": "11:29:42-11:31:45",
+      "recovery.spec.ts": "2 passed (1.2 min, 27.0 s) on pnpm build",
+      "recovered-reduction.spec.ts": "2 failed in the test: AdmissionError Pending input is full (100 queued edits per call); test slip, not product"
+    },
+    "run2": {
+      "window": "11:33:54-11:34:48",
+      "recovered-reduction.spec.ts": "2 passed (20.6 s, 32.0 s)",
+      "cases": [
+        {
+          "paired": false,
+          "rowsBefore": 2426,
+          "removed": 2611,
+          "rowsAfter": 0,
+          "counterAfter": 5,
+          "reasons": [
+            "activity-or-journal",
+            "removed"
+          ]
+        },
+        {
+          "paired": true,
+          "rowsBefore": 2420,
+          "removed": 2605,
+          "rowsAfter": 0,
+          "counterAfter": 5,
+          "reasons": [
+            "activity-or-journal",
+            "removed"
+          ]
+        }
+      ]
+    },
+    "specSha256AtRun2": "f2fce98668371b874786898b5ade3f78fc490f6a07e91c87ccfaab67c5d75b5b"
+  },
+  "notRun": [
+    "node suite",
+    "test/local-baseline/*.spec.ts",
+    "test/account-recovery/* (Chromium, fixed port)",
+    "test/packaged-account/recovered-baseline-rollback.spec.ts"
+  ],
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-29",
+    "securityReview": "this is not one; owed before release",
+    "operatorRuling": "not given; listed for the operator",
+    "committedBy": "not the coordinating session; cut as a patch for the operator to sign, at their standing request of 2026-11-29",
+    "productCodeChangedAtReview": false,
+    "testFilesChangedAtReview": [],
+    "mergedOnto": "the main working copy holding phase 579 (tree 41dddec951ae2e65e9599fb1a9b6b948e7ab3d14); the product diff applied unchanged and the three files' hashes are the hand-back's",
+    "read": "retentionAttemptsSettled with the change, verifyLostRecoveryProgress, resumeLostDeviceRecovery and finishLostDeviceRecovery, the custody permit, and the two rules cited",
+    "ownVariants": {
+      "count": 4,
+      "what": {
+        "Q1": "the recovery's outcome is compared with the installed authority by its base only, not its whole chain",
+        "Q2": "a record the verifier refuses counts as settled",
+        "Q3": "a recovery is recognised only while it is the slot's top record: once a later device approval keeps it as the earlier record, it holds for good again",
+        "Q4": "a committed recovery counts as settled before its content key is sealed"
+      },
+      "notCaughtByDeliveredTests": []
+    },
+    "runAgain": {
+      "newUnitFile": "9 passed",
+      "sixUnitFiles": "77 passed",
+      "browser": "A fresh `pnpm build` and a released-flag send-cost build of the merged code (phase 579 and this phase together), then the new browser file once under the shared lock: 2 passed in 53 s, the never-paired case (19.5 s) and the paired case (32.9 s) (`review-browser.log.gz`).",
+      "notRunAgain": [
+        "recovery.spec.ts",
+        "the builder's eight variants",
+        "any node file"
+      ]
+    },
+    "correctedAtReview": "in the decisions entry: the operator agreed with a recommendation to put the effort into reduction completing; they did not ask for it",
+    "forTheOperator": [
+      "this changes when a recovered device may remove its old local history; built inside the existing rules as the builder and the coordinating session read them; a ruling and a security review are owed before release",
+      "the unit file uses a stand-in for the ceremony's verifier; the real verifier on real records ran only in the two browser cases",
+      "the browser cases need a special build and skip without it, so no routine run includes them (TEST-PACKAGED-FLAGS)",
+      "not run on a reduced recovered device: enrolling another device, a rotation, a second recovery; the reducer was called directly, not through the automatic scheduler; no phone"
+    ],
+    "bookkeeping": {
+      "censusSources": 532,
+      "testFiles": 787,
+      "requiredTestFiles": 781,
+      "planObligations": 1151,
+      "planUnresolved": 574
+    }
+  }
+}
