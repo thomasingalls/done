@@ -817,10 +817,12 @@ a stall. What it left:
   `test/account-receive/batch-transport.test.mjs` cases: a receipt list `[1, 2, 3, 4]` where
   `[1, 2, 3]` is expected. One in `test/account-decision-composition/native.test.mjs`: `'conflict'`
   where `'operation-failed'` is expected. None of those test files, nor `admissionQueue.ts`, has
-  changed since the release merge (`60413e4c8`), so the residue eight very likely fail at the
-  release too; whether the batch-transport three and the decision-composition one do is **not
-  established** (the code they drive has changed on this branch). Look at those four before the
-  full suite is run for a merge. The source-census file is TEST-FROZEN-OVERLAYS, already known.
+  changed since the release merge (`60413e4c8`), so the residue eight cannot have been introduced
+  on this branch. The batch-transport three and the decision-composition one **fail the same way
+  with every product file put back to the release merge** (phase 577, run by the coordinating
+  session), so this branch did not introduce them either. Why any of the thirteen fails has not
+  been looked into; they will show when the full suite is run for a merge. The source-census file
+  is TEST-FROZEN-OVERLAYS, already known.
 - **TEST-MOCK-CYCLE — an import cycle through `src/crdt/inboundLedger.ts` can leave a test's mock of
   it silently unapplied** (found in phase 545). Tests that mock it should assert the mock ran.
 - **TEST-NODE-VERSION — local Node is 26; CI pins 24.22.1.**
