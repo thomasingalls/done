@@ -177,3 +177,7 @@ By the coordinating session, 2026-11-29. The flag stays off. No product sentence
 5. **Not driven against the real service:** the stale and too-large states (the fixture cannot change membership or make a snapshot that large). They are covered by unit cases with the owner's answer shapes.
 
 **Files added at review:** `review-sha.txt`, `review-controls.py.txt`, `review-controls.json`, `review-controls.log`, `review-runs.log.gz`. `for-decisions.md` and `for-backlog.md` are kept as the builder wrote them; their text is merged into `docs/decisions.md` and `docs/product-backlog.md`.
+
+## After Codex's review (2026-11-29)
+
+**A defect, to fix before automation is switched on.** The scheduler decides to discard from one answer and then sends the bare command. The owner runs it after waiting for durability and for its turn, and decides afresh from whatever is saved, so it can cancel this device's snapshot that has become sendable, or a different snapshot the device made meanwhile. Codex showed both against the real service. The coordinating session's review above was wrong to say no path reached a different snapshot, and wrong to rate the sendable case as one more Create. The fix Codex names: a discard bound to the snapshot the scheduler chose, with its eligibility checked again under the owner's turn before any cancellation is saved or sent. See [phase 595](../595-codex-review-2026-11-29/README.md).

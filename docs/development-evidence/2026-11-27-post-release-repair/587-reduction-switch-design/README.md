@@ -68,3 +68,7 @@ By the coordinating session, 2026-11-29. A design only; no code, so nothing to r
 **Not established,** as the document says: every figure for the proposed fence is an estimate; the released build's refusal of the new format is by reading; not every reader of the content stores was traced.
 
 **Owed:** a reminder to the operator before they pass work to Codex (their request). The design is listed for that review in `docs/progress.md`.
+
+## After Codex's review (2026-11-29)
+
+Codex recommends deferring this format change as written. Its four gaps: a block already deleted cannot be told from one lost before its deletion; typing would resume before the store is semantically reopened, which weakens the existing verification before acknowledgment; a lock-order hazard between the Worker's storage task and the page's head when a forced local append is waiting; and compatibility when a store on the new format grows from 16 to 17 chunks. It asks for a phone measurement of a first or long-gap reduction before paying those costs. See [phase 595](../595-codex-review-2026-11-29/README.md).

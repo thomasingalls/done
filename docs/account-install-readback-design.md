@@ -1,6 +1,8 @@
 # Readback after a history installation: extending the ledger continuation (phase 593)
 
-**Status: not built and not approved.** This is a design with prototype evidence. No product,
+**Status: not built and not approved. To be revised before any build:** Codex's review of 2026-11-29 found a store this design refuses and the complete check accepts (compaction and an install in one change; [phase 595](development-evidence/2026-11-27-post-release-repair/595-codex-review-2026-11-29/README.md)). The quick path must be limited to an unchanged prefix followed by exactly the two expected rows.
+
+**Status as written below: not built and not approved.** This is a design with prototype evidence. No product,
 stored format or wire format changes. The record is
 [593-install-readback-design](development-evidence/2026-11-27-post-release-repair/593-install-readback-design/README.md).
 

@@ -189,3 +189,7 @@ So the first comparison could not see two ways of carrying over too much. It had
 5. **My recommendation, if you want it built:** as the builder says, after phase 591 is settled and with the complete check marked due soon after each such install; and the comparison becomes a permanent test first.
 
 **Files added at review:** `review-sha.txt`, `review-recount.py.txt`, `review-own-variants-first.txt`, `review-own-variants-second.txt`. `for-backlog.md` and `for-decisions.md` are kept as the builder wrote them; the backlog text is merged into `docs/product-backlog.md`.
+
+## After Codex's review (2026-11-29)
+
+**The design needs revising before it is built.** Codex found a store the prototype refuses and the complete check accepts: compaction replaces old rows in the same change that adds an install, the store gets shorter, the prototype looks for the install past the old length, and the fallback never runs. The comparison here had no such case, and neither had the coordinating session's variants. Codex's correction: take the quick path only for an unchanged prefix followed by exactly the two expected rows; anything else goes to the complete check first. See [phase 595](../595-codex-review-2026-11-29/README.md).

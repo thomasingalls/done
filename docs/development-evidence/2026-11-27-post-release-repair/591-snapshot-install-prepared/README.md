@@ -175,3 +175,7 @@ M1 is the one that matters for a device that opens after being away: its page mu
 6. **Next, on my list:** the lab gate again on this code.
 
 **Files added at review:** `review-sha.txt`, `review-own-variants.py.txt`, `review-own-variant-M1.json`, `review-own-variant-M5.json`, `review-gate-recount.txt`, `review-gate-around-install.txt`, `review-runs-status.txt`, `review-runs.log.gz`. `for-decisions.md` and `for-backlog.md` are kept as the builder wrote them; their text is merged into `docs/decisions.md`, `docs/product-backlog.md` and `docs/account-history-management.md`.
+
+## After Codex's review (2026-11-29)
+
+Codex recommends committing this phase and found no new route to lost or doubled writing. One sentence above is too strong: "Why it is safe", item 4, says the snapshot "holds accepted writing only". A snapshot is built on the previous admitted one, and one admitted by an earlier build can carry more. The argument rests on applying the admitted update to the current document and keeping the local operation, not on that sentence. The test Codex would add first: a really reduced device whose cut lies in retired history, lacking a card, typed into during the install. See [phase 595](../595-codex-review-2026-11-29/README.md).

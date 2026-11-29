@@ -1,0 +1,52 @@
+test('review: automatic Discard rechecks the catalog but can cancel a different live proposal', async t => {
+  const f = await devices(t, 2);
+  await f.upload(2);
+  const [A, B] = f.devices;
+  const original = await blocked(f);
+  let target;
+  const advance = clock(t);
+  const b = automate(t, {
+    async run(command) {
+      if (command === 'discard' && !target) {
+        // The command has been requested. Other work finishes before it obtains the owner.
+        assert.equal((await A.run('discard')).pending, 'none');
+        assert.equal((await B.run('inspect')).saved, 'sendable');
+        assert.equal((await B.run('discard')).pending, 'none');
+        await f.upload(1);
+        assert.equal((await B.run('create')).pending, 'waiting');
+        target = B.saved().attempt.checkpoint;
+        assert.notDeepEqual(target, original);
+        assert.equal((await A.run('inspect')).pending, 'verify');
+        // Manual completion/control hints cannot withdraw the already requested Discard.
+        b.auto.hint();
+      }
+      return B.run(command);
+    }
+  }, 0);
+  advance(QUIET);
+  await b.turn(() => b.auto.refresh());
+  assert.ok(target);
+  assert.equal(B.saved().attempt, null);
+  assert.equal((await A.run('inspect')).pending, 'none');
+  assert.equal((await B.request('publish', target)).refusal, 'checkpoint-cancelled');
+  console.log('Different verified-pending target was cancelled by automatic Discard', b.commands);
+});
+test('review: automatic Discard cancels the originally blocked proposal after the peer releases it', async t => {
+  const f = await devices(t, 2);
+  await f.upload(2);
+  const [A, B] = f.devices;
+  const original = await blocked(f);
+  const advance=clock(t);
+  const b=automate(t, { async run(command) {
+    if (command==='discard') {
+      assert.equal((await A.run('discard')).pending,'none');
+      assert.equal((await B.run('inspect')).saved,'sendable');
+    }
+    return B.run(command);
+  } },0);
+  advance(QUIET); await b.turn(()=>b.auto.refresh());
+  assert.ok(b.commands.includes('discard'));
+  assert.equal(B.saved().attempt,null);
+  assert.equal((await B.request('publish',original)).refusal,'checkpoint-cancelled');
+});
+

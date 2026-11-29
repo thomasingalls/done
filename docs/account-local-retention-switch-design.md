@@ -1,5 +1,7 @@
 # Reduction commit: a small switch inside the fence, retired rows deleted afterwards — design (phase 587)
 
+**Codex's review of 2026-11-29 recommends deferring this design as written** ([phase 595](development-evidence/2026-11-27-post-release-repair/595-codex-review-2026-11-29/README.md)): a deleted block cannot be told from a lost one, typing would resume before the store is semantically reopened, there is a lock-order hazard at the fence's entry, and a 16-to-17-chunk case is unspecified. It asks for a phone measurement first. Nothing below is changed.
+
 ## For the reviewer — read this first
 
 **DESIGN ONLY. NOTHING HERE IS BUILT.** It changes the stored format, the removal contract and what

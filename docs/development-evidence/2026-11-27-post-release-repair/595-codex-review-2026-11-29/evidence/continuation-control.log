@@ -1,0 +1,13 @@
+
+ RUN  v4.1.10 /private/tmp/done-correctness-591.EkR9jW
+
+P593 case {"spec":"12/4/10/0","case":"honest","rows":142,"path":"continued","full":"accept","cont":"accept","sameView":true,"sameIndexes":true,"agree":true,"ms":{"cont":5,"full":53}}
+P593 case {"spec":"12/4/10/0","case":"ordinary-receipt-after-delivery-conflict (existing continuation)","rows":145,"path":"full","full":"accept","cont":"ContentError: Inbound acceptance contradicts outbound decision","agree":false,"ms":{"cont":0,"full":47}}
+P593 summary {"variant":"prototype","off":false,"total":1,"disagreements":0}
+ ✓ scripts/proto593/readback.probe.ts > phase 593: the install readback continuation against the full check 999ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  18:27:07
+   Duration  2.00s (transform 665ms, setup 28ms, import 852ms, tests 1000ms, environment 0ms)
+

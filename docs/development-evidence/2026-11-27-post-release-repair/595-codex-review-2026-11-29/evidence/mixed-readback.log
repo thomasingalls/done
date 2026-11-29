@@ -1,0 +1,14 @@
+
+ RUN  v4.1.10 /private/tmp/done-correctness-591.EkR9jW
+
+ ↓ scripts/proto593/readback.probe.ts > phase 593: the install readback continuation against the full check
+stdout | scripts/proto593/readback.probe.ts > review: an equivalent content replacement shortens the array across an install
+MIXED RESULT 103 81 {"case":"compaction + redundant content + authenticated installation","rows":81,"path":"full","full":"accept","cont":"ContentError: History installation after stream conflict","agree":false,"ms":{"cont":0,"full":36}}
+
+ ✓ scripts/proto593/readback.probe.ts > review: an equivalent content replacement shortens the array across an install 275ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 1 skipped (2)
+   Start at  18:28:33
+   Duration  1.29s (transform 671ms, setup 29ms, import 859ms, tests 275ms, environment 0ms)
+

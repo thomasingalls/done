@@ -194,3 +194,7 @@ No product code was changed at review.
 4. One browser run, on a desktop, at one size.
 
 **Files added at review:** `review-sha.txt`, `review-controls.py.txt`, `review-controls-first.json`, `review-controls-first.log`, `review-controls-second.json`, `review-controls-second.log`, `review-browser.log.gz`. `for-decisions.md` and `for-backlog.md` are kept as the builder wrote them; their text is merged into `docs/decisions.md` and `docs/product-backlog.md`.
+
+## After Codex's review (2026-11-29)
+
+Codex keeps this phase and corrects one phrase. A cut does not always leave "nothing written": once the reservation transaction has committed, its sequence range stays used, and the retry takes a new reservation. The old pointer, rows and journal era stay usable. See [phase 595](../595-codex-review-2026-11-29/README.md).

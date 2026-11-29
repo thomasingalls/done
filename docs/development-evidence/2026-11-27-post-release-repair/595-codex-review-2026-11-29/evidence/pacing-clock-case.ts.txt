@@ -1,0 +1,19 @@
+it('review: a pause while a replay read is signed can leave it expired when dispatched',async()=>{
+  const a=await account(3);
+  let offset=0, left:number|undefined;
+  const now=Date.now.bind(Date);
+  const clock=vi.spyOn(Date,'now').mockImplementation(()=>now()+offset);
+  const original=crypto.subtle.sign.bind(crypto.subtle);
+  const sign=vi.spyOn(crypto.subtle,'sign').mockImplementation(async(...args)=>{
+    const result=await original(...args);
+    if(!offset && new TextDecoder().decode(args[2] as Uint8Array).startsWith('["done/private-read/v2"')) offset=31_000;
+    return result;
+  });
+  try {
+    a.onSent((label,body)=>{if(label==='read-v2') left=body.expires-Date.now();});
+    await expect(a.run('create')).rejects.toThrow();
+    expect(left).toBeDefined(); expect(left!).toBeLessThan(0);
+    expect(a.requests).not.toContain('publish');
+    console.log('Time remaining at replay transport entry:',left);
+  } finally { sign.mockRestore();clock.mockRestore(); }
+});

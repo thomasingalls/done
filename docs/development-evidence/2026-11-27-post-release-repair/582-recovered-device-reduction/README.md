@@ -102,3 +102,7 @@ By the coordinating session, 2026-11-29. This is not a security review; one is o
 4. Not run on a reduced recovered device: enrolling another device, a rotation, a second recovery. The browser cases called the reducer directly, not through the automatic scheduler. No phone.
 
 **Files added at review:** `review-sha.txt`, `review-controls.py.txt`, `review-controls.json`, `review-controls.log`, `review-browser.log.gz`, and the builder's `variants.py.txt`. `for-decisions.md` and `for-backlog.md` are kept as the builder wrote them; their text is merged into `docs/decisions.md` and `docs/product-backlog.md`.
+
+## After Codex's review (2026-11-29)
+
+Codex recommends approving the rule as written; the ruling is the operator's. One precision: "key sealed" checks the shape of the sealed key in the record (a valid reservation and a 48-byte ciphertext); it does not decrypt it afresh. The matching active installation is what shows the recovery completed. That matters if this check is ever reused to resume a ceremony. See [phase 595](../595-codex-review-2026-11-29/README.md).

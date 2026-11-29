@@ -1,0 +1,9 @@
+it('review: the scheduler sends stale Discard when the blockage clears without a hint', async () => {
+  const f=fixture(); f.uploads(0);
+  let state=mine('blocked'); let atDiscard: unknown;
+  f.answer(async c => {if(c === 'discard') {atDiscard=state.saved; return none();} return state;});
+  f.run.refresh(); await typing(f,BUSY+30000); expect(f.commands).toEqual(['inspect']);
+  state=mine('sendable');
+  await typing(f,3*BUSY); expect(atDiscard).toBe('sendable'); expect(f.commands).toEqual(['inspect','discard']);
+  f.run.dispose();
+});

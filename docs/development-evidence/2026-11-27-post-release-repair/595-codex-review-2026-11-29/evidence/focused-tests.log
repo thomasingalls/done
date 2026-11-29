@@ -1,0 +1,127 @@
+
+ RUN  v4.1.10 /private/tmp/done-correctness-591.EkR9jW
+
+···································································stdout | test/historyReadPacing.test.ts > at 2,207 positions with sync throughout, a paced history command costs sync no refusal, and the unpaced command of today does (real service budget)
+phase 578, 2,207 positions, light sync: {"none":{"syncSent":5,"syncRefused":0},"paced":{"ms":34515,"historyAnswered":559,"historyRefused":0,"syncSent":58,"syncRefused":0},"unpaced":{"ms":30872,"failure":"","historyRefused":23,"syncSent":57,"syncRefused":4}}
+
+··stdout | test/historyReadPacing.test.ts > a history command whose replay fits inside what sync does not need is not slowed at all (requirement 6)
+phase 578, command time (fake clock, ms), paced vs today: {"240":{"paced":938,"unpaced":938},"280":{"paced":1264,"unpaced":1078},"1107":{"paced":15702,"unpaced":12006},"2207":{"paced":34515,"unpaced":30872}}
+
+·stdout | test/historyReadPacing.test.ts > a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)
+phase 578, 45 s of refusals: {"ms":80345,"historyRefused":35,"expired":0,"failure":""}
+
+·stdout | test/historyReadPacing.test.ts > steady sync at the full rate of the allowance cannot stop the replay from finishing, and a replay cannot starve sync just below it (starvation both ways)
+phase 578, starvation: {"exact":{"ms":566826,"historyPerSecond":0.99,"historyRefused":0,"syncSent":8726,"syncPerSecond":15.49,"syncRefused":56,"syncFailures":0,"folded":448},"exactAlone":{"ms":566826,"historyPerSecond":0,"historyRefused":0,"syncSent":9118,"syncPerSecond":16.28,"syncRefused":0,"syncFailures":0,"folded":0},"jittered":{"ms":596886,"historyPerSecond":0.94,"historyRefused":30,"syncSent":9203,"syncPerSecond":15.51,"syncRefused":57,"syncFailures":0,"folded":452},"jitteredAlone":{"ms":596886,"historyPerSecond":0,"historyRefused":0,"syncSent":9598,"syncPerSecond":16.27,"syncRefused":0,"syncFailures":0,"folded":0},"near":{"ms":533786,"historyPerSecond":1.05,"historyRefused":0,"syncSent":7976,"syncPerSecond":15.13,"syncRefused":0,"syncFailures":0,"folded":77},"nearUnpaced":{"syncRefused":27}}
+
+·stdout | test/historyReadPacing.test.ts > history holds at most one of the four places at once and starts only while sync has room for two more, so sync with two or three overlapping requests in flight is not refused for want of a place (requirement 1; rewritten in round 2)
+phase 578, places: {"alone":{"syncRefused":0,"occupancy":{"most":3,"fewest":2}},"paced":{"ms":93390,"syncRefused":0,"occupancy":{"most":3,"fewest":2}},"unpaced":13}
+
+··stdout | test/historyReadPacing.test.ts > a batch read is counted as the service charges it, one unit for each inner read, so batches beside a paced command cost sync no refusal (requirement 1)
+phase 578, batches: {"alone":0,"paced":{"ms":73765,"syncRefused":0},"unpaced":34}
+
+··stdout | test/historyReadPacing.test.ts > a request whose connection fails on its own does not hold a place, so failing sync requests do not hold up a command (requirement 6; the packaged case history.spec.ts:203)
+phase 578, failing connections: {"failing":3827,"clear":3264}
+
+·······stdout | test/historyReadPacing.test.ts > round 2, A: an admission is checked again when the request goes on the wire; if sync took the places meanwhile it is held back, not sent or charged, and sent afresh later, and the next sync request is admitted as alone (Codex finding 2)
+phase 578, round 2, dispatch: {"false":{"fourth":[200],"attempts":[],"reached":[],"answered":[]},"true":{"fourth":[200],"attempts":[410,411],"reached":[411],"answered":[[411,200]]}}
+
+stdout | test/historyReadPacing.test.ts > round 2, B: sync that keeps three or four places busy without a gap slows history to the last-place floor and cannot stop it; history takes a place once in ten seconds, within ten seconds and the moment a place is free, never the fourth, and sync is never refused beside it (Codex finding 1, its schedule)
+phase 578, round 2, last place: {"alone":{"syncRefused":0,"occupancy":{"most":4,"fewest":3}},"paced":{"ms":210546,"historyPerSecond":0.1,"first":10253,"shortestGap":10014,"longestGap":10014,"historyRefused":0,"syncSent":214,"syncRefused":0,"occupancy":{"most":4,"fewest":3}}}
+
+······stdout | test/historyReadPacing.test.ts > round 2, A and B: a request held back at dispatch keeps its place in time: under the same busy sync it is sent the moment a place is free again, not ten seconds later
+phase 578, round 2, seniority: {"heldAt":[11152],"sent":[{"id":5002,"at":11264}]}
+
+stdout | test/historyReadPacing.test.ts > round 2, E: the estimate never sinks below what its own requests could take: a minute of batch reads of one read each, more than four a second, which the service never refuses, leaves history able to use its normal rule again within seconds (the coordinating session's review)
+phase 578, round 2, unfloored: {"syncRefused":0,"resumedAfterMs":3869}
+
+···stdout | test/historyReadPacing.test.ts > round 2, A: a grant that has already sent once is not given back when the transport's second send is held back, so the floors still count that send as a start (found while writing the record)
+phase 578, round 2, sent twice: {"held":1,"first":1024,"second":2000,"answered":[[7001,401],[7002,200]]}
+
+stdout | test/historyReadPacing.test.ts > round 2, E: the floor ignores units, so full-rate sync with two requests always out, which holds the estimate below one unit, still leaves history the floor's pace, not just the last-place floor's
+phase 578, round 2, floor below one unit: {"ms":108500,"historyPerSecond":0.99,"syncRefused":0,"syncFailures":0,"alone":{"syncRefused":0,"occupancy":{"most":2,"fewest":2}}}
+
+·····stdout | test/historyCommandProgress.test.ts > under phase 578’s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies
+phase 579 pattern [{"sec":2,"request":72,"step":2,"allLeft":31,"stepLeft":13,"leftAtPace":30,"actual":268,"slowed":false},{"sec":5,"request":120,"step":2,"allLeft":28,"stepLeft":10,"leftAtPace":27,"actual":265,"slowed":false},{"sec":9,"request":184,"step":2,"allLeft":24,"stepLeft":6,"leftAtPace":23,"actual":261,"slowed":true},{"sec":12,"request":202,"step":2,"allLeft":36,"stepLeft":8,"leftAtPace":357,"actual":258,"slowed":true},{"sec":30,"request":220,"step":2,"allLeft":343,"stepLeft":60,"leftAtPace":339,"actual":240,"slowed":true},{"sec":50,"request":240,"step":2,"allLeft":323,"stepLeft":40,"leftAtPace":3190,"actual":220,"slowed":true},{"sec":60,"request":241,"step":2,"allLeft":1288,"stepLeft":156,"leftAtPace":3180,"actual":210,"slowed":true},{"sec":100,"request":245,"step":2,"allLeft":3180,"stepLeft":350,"leftAtPace":3140,"actual":170,"slowed":true},{"sec":150,"request":250,"step":2,"allLeft":3130,"stepLeft":300,"leftAtPace":3090,"actual":120,"slowed":true},{"sec":200,"request":255,"step":2,"allLeft":3080,"stepLeft":250,"leftAtPace":3040,"actual":70,"slowed":true},{"sec":240,"request":259,"step":2,"allLeft":3040,"stepLeft":210,"leftAtPace":3000,"actual":30,"slowed":true},{"sec":252,"request":330,"step":4,"allLeft":39,"stepLeft":39,"leftAtPace":18,"actual":18,"slowed":true},{"sec":256,"request":380,"step":4,"allLeft":13,"stepLeft":13,"leftAtPace":14,"actual":14,"slowed":false}]
+
+·············································stdout | test/workerWorkspaceQueues.test.ts > settles preparation before Window FIFO and awaits the real final native check and acknowledgment
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/workerWorkspaceQueues.test.ts > holds the actual Window journal head through context rebinding and queues input for the new route
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/workerWorkspaceQueues.test.ts > holds the actual Window journal head through context rebinding and queues input for the new route
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/workerWorkspaceQueues.test.ts > a lost Window apply reply preserves the pending native promotion and retires the root
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/workerWorkspaceQueues.test.ts > omitted and duplicated staged handoffs cannot report success
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/workerWorkspaceQueues.test.ts > a fenced mutation without its synchronous ordered handoff fails closed
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/workerWorkspaceQueues.test.ts > only one outstanding operation owns its captured input, and late callers cannot mutate that copy
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/workerWorkspaceQueues.test.ts > replayed and malformed Window commands do not create a reservation or read accessors
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/workerWorkspaceQueues.test.ts > cancellation while final application waits does not acknowledge or revive the owner
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/workerWorkspaceQueues.test.ts > streams original multi-part update frames in order and leaves original local Undo intact
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/workerWorkspaceQueues.test.ts > streams original multi-part update frames in order and leaves original local Undo intact
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/workerWorkspaceQueues.test.ts > a duplicate synchronous mutation handoff is refused before any native final check
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/workerWorkspaceQueues.test.ts > oversized staged frames are refused before dispatch or allocating copied frames
+[yjs] Changed the client-id because another client seems to be using it.
+
+·······················stdout | test/reductionInputCutQueue.test.ts > a key typed at retentionPreflightRead ends the attempt: the fence ends, the key shows, nothing switched
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/reductionInputCutQueue.test.ts > a key typed at retentionPreflightRead ends the attempt: the fence ends, the key shows, nothing switched
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/reductionInputCutQueue.test.ts > a key typed at retentionReserveExchange ends the attempt: the fence ends, the key shows, nothing switched
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/reductionInputCutQueue.test.ts > a key typed at retentionReserveExchange ends the attempt: the fence ends, the key shows, nothing switched
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/reductionInputCutQueue.test.ts > a key typed at retentionReplaceAuthority ends the attempt: the fence ends, the key shows, nothing switched
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/reductionInputCutQueue.test.ts > a key typed at retentionReplaceAuthority ends the attempt: the fence ends, the key shows, nothing switched
+[yjs] Changed the client-id because another client seems to be using it.
+
+··stdout | test/reductionInputCutQueue.test.ts > a key typed at retentionReplaceCensus, from the switch on, waits for the whole commit and then shows
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/reductionInputCutQueue.test.ts > a key typed at retentionReplaceCensus, from the switch on, waits for the whole commit and then shows
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/reductionInputCutQueue.test.ts > a key typed at retentionReload, from the switch on, waits for the whole commit and then shows
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/reductionInputCutQueue.test.ts > a key typed at retentionReload, from the switch on, waits for the whole commit and then shows
+[yjs] Changed the client-id because another client seems to be using it.
+
+··stdout | test/reductionInputCutQueue.test.ts > a key typed at retentionEndAuthority, from the switch on, waits for the whole commit and then shows
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/reductionInputCutQueue.test.ts > a key typed at retentionEndAuthority, from the switch on, waits for the whole commit and then shows
+[yjs] Changed the client-id because another client seems to be using it.
+
+···········
+
+ Test Files  8 passed (8)
+      Tests  180 passed (180)
+   Start at  18:24:54
+   Duration  17.73s (transform 971ms, setup 138ms, import 1.65s, tests 14.96s, environment 0ms)
+

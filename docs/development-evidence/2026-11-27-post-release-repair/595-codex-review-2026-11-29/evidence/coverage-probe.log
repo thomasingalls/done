@@ -1,0 +1,11 @@
+
+ RUN  v4.1.10 /private/tmp/done-correctness-591.EkR9jW
+
+P593N {"original":"peer text","saved":"peer tdxt","verdict":"covered"}
+ ✓ scripts/proto593/coverage-note.probe.ts > a changed character inside a saved update row 6ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  18:24:22
+   Duration  1.00s (transform 627ms, setup 40ms, import 817ms, tests 7ms, environment 0ms)
+

@@ -1,0 +1,22 @@
+it('review: an equivalent content replacement shortens the array across an install',async()=>{
+  const groups=await haltedCases({own:12,pages:1,legacy:3,installsBefore:0});
+  try {
+    const g=groups.find(g=>g.cases.some(c=>c.name==='after-delivery-conflict-own-cut-below'))!;
+    const cp=g.cases.find(c=>c.name==='after-delivery-conflict-own-cut-below')!;
+    const [u,h]=cp.rows.slice(-2);
+    // The verified prefix already has the snapshot's writing. The installation still records cuts.
+    const prefix=reseq([...copy(g.prefix),{...u,bytes:u.bytes.slice()}]);
+    const content=prefix.filter(r=>['state','update'].includes(r.kind));
+    const last=prefix.at(-1)!.seq;
+    const rows=[...copy(prefix.filter(r=>!['state','update'].includes(r.kind))),
+      {kind:'state' as const,seq:last+1,gen:1,bytes:Y.mergeUpdates(content.map(r=>r.bytes))},
+      {...u,seq:last+2}, {...h,seq:last+3}];
+    const counter=counterFor(rows,await witnessOf(rows)); counter.next_seq=last+4;counter.reserved={1:last+3};
+    const m=createVerificationMemo();
+    const result=await compareOne(g.L,prefix,{name:'compaction + redundant content + authenticated installation',rows,counter},m);
+    console.log('MIXED RESULT',prefix.length,rows.length,JSON.stringify(result));
+    m.clear();
+    expect(result.full).toBe('accept');
+    expect(result.agree).toBe(false);
+  } finally { for (const g of groups) g.L.m.clear(); }
+});

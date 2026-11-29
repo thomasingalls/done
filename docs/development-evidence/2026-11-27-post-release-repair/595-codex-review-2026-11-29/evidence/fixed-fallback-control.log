@@ -1,0 +1,14 @@
+
+ RUN  v4.1.10 /private/tmp/done-correctness-591.EkR9jW
+
+ ↓ scripts/proto593/fallback-control.probe.ts > phase 593: the install readback continuation against the full check
+stdout | scripts/proto593/fallback-control.probe.ts > review: an equivalent content replacement shortens the array across an install
+MIXED RESULT 103 81 {"case":"compaction + redundant content + authenticated installation","rows":81,"path":"fallback","full":"accept","cont":"accept","sameView":true,"sameIndexes":true,"agree":true,"ms":{"cont":16,"full":35}}
+
+ ✓ scripts/proto593/fallback-control.probe.ts > review: an equivalent content replacement shortens the array across an install 276ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 1 skipped (2)
+   Start at  18:28:54
+   Duration  1.28s (transform 662ms, setup 32ms, import 846ms, tests 277ms, environment 0ms)
+

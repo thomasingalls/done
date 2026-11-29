@@ -122,3 +122,7 @@ By the coordinating session, 2026-11-29. A measurement; no product code changed,
 **For the operator, when the design comes back from Codex:** this measurement belongs beside it. It makes the cheaper course in the design's section 11 (keep ordinary commits small, and make a first reduction of a long history an explicit action, which a recorded decision already allows) look sufficient on a desktop; a phone measurement would decide it.
 
 `for-backlog.md` is kept as the builder wrote it; its text is merged into `docs/product-backlog.md`.
+
+## After Codex's review (2026-11-29)
+
+A correction to how this was summed up. "Under 100 ms on a desktop" is true of the smallest cohort only: the fences were 88 ms at 1,150 rows, 103 ms at 2,088 and 153 ms at 4,071. Nothing here says what a phone does. See [phase 595](../595-codex-review-2026-11-29/README.md).

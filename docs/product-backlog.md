@@ -230,6 +230,16 @@ production. Pruning the log does not shrink the document; see compaction below.
   snapshot is this device's (`saved` is gone), so automation can no longer discard its own pending
   snapshot once the account changes or it is too large to install. Whoever builds that step keeps
   a way for the answer to say so, or that case waits for a person again.
+- **AUTO-HIST-DISCARD-TARGET — an automatic Discard can cancel a snapshot it did not choose.**
+  **To fix before automation is switched on** (Codex's review, phase 595; confirmed by reading). The
+  scheduler decides from one answer and sends the bare command; the owner runs it after waiting
+  for durability and for its turn, and decides afresh from whatever is saved. Shown against the
+  real service: this device's blocked snapshot becomes sendable and is cancelled; and a different,
+  healthy snapshot the device made meanwhile is cancelled. Accepted writing is kept in both; the
+  snapshot work is lost. Codex's fix: an operation of its own for automation, carrying the expected
+  checkpoint hash, which under the owner's turn requires the same saved attempt and that it is
+  still one automation may discard, before any cancellation is saved or sent; on a mismatch it
+  answers as an inspection. Manual Discard keeps its contract. Not built.
 - **AUTO-HIST-DISCARD-LEFT — what phase 590 found and left.** (1) A blocked snapshot is discarded
   even when the snapshot blocking it is stale and so may later be discarded instead; this device's
   would then have been sendable. The cost is one more Create. (2) Between the inspection that
@@ -241,6 +251,8 @@ production. Pruning the log does not shrink the document; see compaction below.
   to approve. (4) Another device's stale proposal is never discarded automatically. If its
   producer is gone (for example removed, which is what made it stale), it stays until a person
   presses Discard, and no device can create meanwhile.
+  *Codex's review, 2026-11-29 (phase 595):* item (1) is a defect, not a cost; see
+  AUTO-HIST-DISCARD-TARGET.
 - **HIST-SECOND-DEVICE-NOTICE — the app does not tell a person clearly that another device has to
   open before a snapshot counts.** The operator, 2026-11-29: "i think we currently don't tell
   users clearly enough that they need to do this". In an account with two or more devices a
@@ -367,6 +379,9 @@ production. Pruning the log does not shrink the document; see compaction below.
   last-place grant fired, so the long holds under heavy sync were not reached. Local reduction
   never ran, so nothing waited behind a command. The open choice above stays open; this lab gives
   it no reason to bound the wait.
+  *Codex's review, 2026-11-29 (phase 595):* if a bound is ever added, it must cancel the command's
+  lifetime and settle the one pending operation before it releases the turn; restarting a partly
+  finished Create would bring back the earlier defect.
 - **HIST-SAVE-INTERRUPTS-REDUCTION — each history save interrupts a local-reduction preparation
   running beside it** (phase 575, at review; read, not measured). A save's custody refresh
   replaces the stamp a reduction preparation checks (`retentionAuthority`), so the preparation
@@ -453,6 +468,10 @@ production. Pruning the log does not shrink the document; see compaction below.
   "cold-checks the new state", the 2026-10-10 eligibility rule, and the history fallback kept by
   patch 405 and phase 567). It shortens the storage hold P leaves; the installation's own
   verification and the cuts' own-stream rebuild stay. The operator has not ruled.
+  *Codex's review, 2026-11-29 (phase 595):* no new route to lost or doubled writing in phase 591;
+  it recommends committing it. The test it would add first: a really reduced device whose cut lies
+  in retired history, lacking a card, typed into during the install, with zero installation commits
+  while the fold is blocked.
 - **AUTO-HIST-HINT-RESTARTS — hints that change nothing restart a paused sequence** (phase 583,
   measured). The session renewal and the notification re-subscription each call the scheduler's
   `hint`. A device's own catalog change hints that device too. Each ends a paused sequence, and
@@ -492,6 +511,11 @@ production. Pruning the log does not shrink the document; see compaction below.
   wrong variants become tests (real-size case beside `test/ledger-real-size/`); a lab run of the
   snapshot install (phase 588's harness) after phase 591, to see what the storage hold becomes.
   Optional with it: mark the reference audit due after an extended installation.
+  *Codex's review, 2026-11-29 (phase 595): the design must be revised first.* With compaction and an
+  install in one change the prototype refuses a store the complete check accepts, and its fallback
+  does not run. Limit the quick path to an unchanged prefix followed by exactly the two expected
+  rows, send anything else to the complete check, and keep the paired comparison as a permanent
+  test against the real owner, reduced and joined owners included.
 - **LEDGER-CONTINUATION-DELIVERY-CONFLICT — the continuation refuses rows the complete check
   accepts after a delivery conflict.**
   Found in phase 593, existing behaviour, not caused by the design. After the service refuses an own
@@ -503,6 +527,9 @@ production. Pruning the log does not shrink the document; see compaction below.
   `accountReceive.ts:930-938`). The owner then closes where a cold open would succeed. Reached only
   after a service contradiction. Reproduced in all four small ledgers of the phase 593 comparison.
   For the operator's Codex review.
+  *Codex's review, 2026-11-29 (phase 595):* reproduced. Repair: fall back to the complete check
+  when that delivery conflict already exists; keep the conflict and its accepted prefix; do not
+  relax the peer's check. A disputed device should report the same state warm and cold.
 - **COVERAGE-SAME-IDENTITY — the coverage proof accepts a saved update whose text differs under
   the same Yjs identifiers.** *decision.*
   Found in phase 593, existing behaviour, the same for both checks. A saved update row whose
@@ -514,10 +541,22 @@ production. Pruning the log does not shrink the document; see compaction below.
   compare received originals byte for byte with the saved rows.
   The coordinating session agrees with that reading, and notes it is the property raised on
   2026-10-31 about identifiers at admission. For the operator's Codex review.
+  *Codex's review, 2026-11-29 (phase 595):* a stronger case. Two updates with the same identifiers
+  and different text, both kept byte for byte, give different documents by order, and the check
+  accepts both. Comparing whole rows would refuse honest compaction. Its direction: detect
+  incompatible overlaps where independently evidenced edits and retained content first meet, on
+  struct identity, placement and comparable content, and name the conflict. A separate change with
+  replay and compaction controls. No such collision was seen in an account.
 - **SYNC-STEADY-TYPING-BACKLOG — under steady typing on two devices, cards reach the other device
   later and later** (phase 583, lab, with or without a command running). With a card every 0.4 s
   on both devices, the median arrival went from 2.5 to 4.5 s in the first minute to 11.8 to 13.4 s
   by minute 17. Not history's; its cause is not established.
+- **HIST-REPLAY-REQUEST-EXPIRY — a replay request can be sent already expired** (Codex's review,
+  phase 595; confirmed by reading). The replay's read and its source and previous-checkpoint
+  exchanges set a 30 s expiry, await the signature and send without looking at the time left; the
+  main exchange does look (phase 578, second round). After a suspension, a clock jump or a slow
+  signature the request goes out expired and the command fails before publication. Verification is
+  not weakened. Fix: build an expired, unsent request afresh inside the paced attempt. Not built.
 - **HIST-PACING-LIMITS — what history's pacing cannot promise sync** (phase 578, by design and
   measured on a fake clock against the service's own budget; amended in its second round). The
   device keeps a conservative estimate of the session's allowance, not an exact copy. History
@@ -1416,6 +1455,10 @@ parallel job and are run locally before a release ([decision](decisions.md)).
   change (phase 587's design) is needed for a first reduction and for a long gap**: the fence passes
   100 ms near 2,000 rows and the worst key near 4,000 to 5,500 (extrapolated). Not measured: a phone,
   keys at 2,000 and 4,000 rows, stores with rows received from another device.
+  *Codex's review, 2026-11-29 (phase 595):* it recommends deferring the format change of phase
+  587's design as written (four gaps, listed in that record) and measuring a first or long-gap
+  reduction on a phone before paying its costs. Of the desktop figures only the smallest cohort's
+  whole fence (88 ms) is under 100 ms.
 - **REDUCE-SAVE-FENCE — a reduction progress save holds input too.** *read, and measured in the
   unit harness only* (phase 585). A save goes through the same fenced flight as the commit
   (`accountReceive.ts`, `contextQueue.run`; `workerContextQueue.ts`), then a context copy and a

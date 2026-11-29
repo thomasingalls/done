@@ -1,0 +1,27 @@
+
+ RUN  v4.1.10 /private/tmp/done-correctness-591.EkR9jW
+
+stdout | test/workerWorkspaceQueues.test.ts > review: missing snapshot text, typing during preparation and local undo on the Window/Worker handoff
+[yjs] Changed the client-id because another client seems to be using it.
+
+stdout | test/workerWorkspaceQueues.test.ts > review: missing snapshot text, typing during preparation and local undo on the Window/Worker handoff
+[yjs] Changed the client-id because another client seems to be using it.
+
+ ↓ test/workerWorkspaceQueues.test.ts > settles preparation before Window FIFO and awaits the real final native check and acknowledgment
+ ↓ test/workerWorkspaceQueues.test.ts > holds the actual Window journal head through context rebinding and queues input for the new route
+ ↓ test/workerWorkspaceQueues.test.ts > a lost Window apply reply preserves the pending native promotion and retires the root
+ ↓ test/workerWorkspaceQueues.test.ts > omitted and duplicated staged handoffs cannot report success
+ ↓ test/workerWorkspaceQueues.test.ts > a fenced mutation without its synchronous ordered handoff fails closed
+ ↓ test/workerWorkspaceQueues.test.ts > only one outstanding operation owns its captured input, and late callers cannot mutate that copy
+ ↓ test/workerWorkspaceQueues.test.ts > replayed and malformed Window commands do not create a reservation or read accessors
+ ↓ test/workerWorkspaceQueues.test.ts > cancellation while final application waits does not acknowledge or revive the owner
+ ↓ test/workerWorkspaceQueues.test.ts > streams original multi-part update frames in order and leaves original local Undo intact
+ ↓ test/workerWorkspaceQueues.test.ts > a duplicate synchronous mutation handoff is refused before any native final check
+ ↓ test/workerWorkspaceQueues.test.ts > oversized staged frames are refused before dispatch or allocating copied frames
+ ✓ test/workerWorkspaceQueues.test.ts > review: missing snapshot text, typing during preparation and local undo on the Window/Worker handoff 40ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
+   Start at  18:27:29
+   Duration  1.13s (transform 711ms, setup 31ms, import 938ms, tests 40ms, environment 0ms)
+

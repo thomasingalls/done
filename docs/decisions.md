@@ -9503,3 +9503,12 @@ reachable without a reduced device whose cut lies in retired history. Gate: in t
 [Evidence](development-evidence/2026-11-27-post-release-repair/591-snapshot-install-prepared/README.md).
 
 **Since the builder wrote this** (the coordinating session, at review): the operator let the build be finished ("Let's let it finish") and set its bar ("I really don't want to interrupt typing *and* I don't want to give up security, integrity, correctness"); both are recorded in the entry above of the same date. Where this entry says the operator "signs" the patch, it means they commit it; nothing in the app asks a person to confirm an install. The 2026-10-09 sentence in `docs/account-history-management.md` is amended in place with a dated note. At review: two more wrong variants, both caught; the gate recounted and holding, with one card at 189 ms against a bound of 156 ms just before the installs of the reduced run, cause not established; the lab gate is to run again on this code.
+
+### 2026-11-29 — Codex's correctness review of the automatic history work: filed, checked, nothing decided (phase 595)
+
+The operator had Codex review the work up to patches 0008 and 0009 ("i'm going to pass some work on to codex - review for now, maybe implementation") and passed the result to the coordinating session ("keeping you up to date. no work has started in codex yet, certainly not while the phase 594 lab gate is there"). The review is filed unchanged in the phase 595 record with its controls.
+
+Codex's recommendations, which are Codex's and not rulings: commit phase 591 (the snapshot install through the prepared handoff); approve phase 582's rule for a recovered device as written; keep automatic Discard (phase 590) disabled until the owner binds it to the snapshot the scheduler chose; revise phase 593's readback design before implementing it; defer phase 587's format change.
+
+The coordinating session checked the three reproducible findings by reading and confirms them: the automatic Discard can cancel a snapshot it did not choose; the 593 prototype refuses a store the complete check accepts when compaction and an install arrive in one change; a replay request can be sent already expired. It was wrong in its own review of phase 590, and four of its statements elsewhere were too strong; each is corrected in its record. Nothing is built. Who builds the fixes is the operator's to say.
+([phase 595 record](development-evidence/2026-11-27-post-release-repair/595-codex-review-2026-11-29/README.md))
