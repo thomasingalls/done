@@ -23,6 +23,7 @@ import {
 } from './automaticLocalRetention';
 import { createLedgerHints } from './ledgerHints';
 import {
+  automaticHistoryUnmet,
   createAutomaticServiceHistory,
   hasAutomaticServiceHistory,
 } from '../account/automaticHistoryMaintenance';
@@ -4219,6 +4220,8 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
                             throw cause;
                           } finally {
                             removingLocalHistory = false;
+                            // Phase 580: the event that lets automatic history start after it.
+                            automaticHistory?.refresh();
                           }
                         },
                       }
@@ -4368,17 +4371,19 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
         throw Error('Missing automatic service history cleanup ownership');
       const maintenance = createAutomaticServiceHistory({
         signal: carrier.signal,
+        // Phase 580: the same conditions, named, so that the scheduler can waive sync quiet once
+        // the bounded wait is over (automaticHistoryMaintenance.ts).
         observe: () => ({
-          ready:
-            synchronizationQuiet &&
-            historyFlights === 0 &&
-            !removingLocalHistory &&
-            automaticRetention?.status.phase !== 'running' &&
-            gate() === 'ready' &&
-            !networkLoginNeedsPasskey(options.networkLogin?.getSnapshot()) &&
-            workspace.status.durable &&
-            workspace.status.pendingItems === 0 &&
-            pageRuntimePorts.activity.visibilityState() !== 'hidden',
+          unmet: automaticHistoryUnmet({
+            synchronizationQuiet,
+            historyFlights,
+            removingLocalHistory,
+            retention: automaticRetention?.status.phase,
+            gate: gate(),
+            passkeyNeeded: networkLoginNeedsPasskey(options.networkLogin?.getSnapshot()),
+            workspace: workspace.status,
+            visibility: pageRuntimePorts.activity.visibilityState(),
+          }),
           hint: localRetentionHint(),
         }),
         run: (command) => runHistory(command, true),

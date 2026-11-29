@@ -19,6 +19,18 @@ reduction. A turn contains an inspection and at most three existing actions, rec
 activity and newer control evidence before each. One in-flight command still owns its native task
 until it settles; the scheduler cannot cancel or shorten that command by declaring it idle.
 
+*Amended by phase 580 (2026-11-29).* The assumption under the ten-second quiet rule, that a command
+holds the storage queue for its whole length, expired with phases 575 and 578. Ten quiet seconds
+with every condition holding still start a command at once. Under input that never pauses that
+long, a due command starts at the latest one minute after it became due (the first look that found
+it due; for each later command of a turn, the end of the one before); input never moves that
+moment. Once the minute is over, quiet sync lanes are no longer required; visible, gate, sign-in,
+durable workspace, no other history command, no local-history removal and no automatic local
+reduction still are, and no timer runs while one of them fails: the event that restores it calls
+the scheduler. Input between two commands pauses a turn instead of ending it; newer control
+evidence still ends it. Nothing starts in an owner's first ten seconds. Nothing cancels a running
+command ([evidence](development-evidence/2026-11-27-post-release-repair/580-scheduler-bounded-wait/README.md)).
+
 Inspect once after opening even with no new local growth, so a peer proposal can be discovered.
 Resume saved publication/admission/discard intent through the existing owner. Independently verify
 peer proposals. Keep a producer waiting for another device parked, and leave stale work for explicit
@@ -64,6 +76,8 @@ The existing explicit history controls and refusal behavior remain available.
    moment the service publishes, admits or prunes (the 1.5 to 2.2 s the lab saw, accepted for now
    by the operator), the scheduler does not yet start under continuous typing (S6), and the lab
    gate (S7) has not run. Do not enable unattended production work until those are met.
+   *Phase 580 (2026-11-29)* builds S6 (above, under "Owner and policy"); the bound is the builder's
+   proposal and not yet confirmed, and S7 has not run.
    *Amended by phase 578 (2026-11-29).* The command's requests are now paced (S4): each history
    request waits, before it is signed, until the session's request allowance can spare it while
    leaving sync half the burst and room for its own requests, and a refusal for capacity is

@@ -1,0 +1,89 @@
+// Phase 580 wrong variants. Each changes one exact string in one file of the worktree, runs only the
+// test files that cover that file, and restores the file in `finally` (a copy is also kept beside
+// this script). Usage: node variants.mjs <worktree> [variant-id ...]
+import { readFileSync, writeFileSync, copyFileSync, mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = process.argv[2];
+const only = new Set(process.argv.slice(3));
+const here = dirname(fileURLToPath(import.meta.url));
+const S = 'src/account/automaticHistoryMaintenance.ts',
+  O = 'src/crdt/accountReceive.ts';
+const T = ['test/automaticServiceHistory.test.ts'];
+const kept = ['visible', 'gate', 'login', 'durable', 'history', 'removal', 'retention'];
+const variants = [
+  ['C0', 'control: no bounded wait (the rule before phase 580)', S,
+    'notBefore) + SERVICE_HISTORY_BUSY_WAIT_MS;', 'notBefore) + Infinity;'],
+  ['V1', 'the bound measured from the last input', S,
+    '      quietUntil = Date.now() + SERVICE_HISTORY_QUIET_MS;',
+    '      quietUntil = Date.now() + SERVICE_HISTORY_QUIET_MS;\n      dueSince = Date.now();'],
+  ['V2', 'the bound for the first command only; input between commands ends the sequence', S,
+    '        const goesOn = startAt(observe());\n        if (goesOn === undefined || Date.now() < goesOn) break;',
+    '        if (!observe().ready || Date.now() < quietUntil) {\n          turn = undefined;\n          needsInspect = true;\n          break;\n        }'],
+  ['V3', 'a start in the owner’s first ten seconds', S,
+    'const openedUntil = Date.now() + SERVICE_HISTORY_OPENING_MS;', 'const openedUntil = Date.now();'],
+  ['V4', 'a start while the page is hidden (composition)', S,
+    "visible: owner.visibility !== 'hidden',", 'visible: true,'],
+  ['V5', 'input declares a running command idle', S,
+    '      quietUntil = Date.now() + SERVICE_HISTORY_QUIET_MS;',
+    '      quietUntil = Date.now() + SERVICE_HISTORY_QUIET_MS;\n      running = false;'],
+  ['V6', 'sync quiet waived before the bound', S,
+    'observation.ready ? Math.min(quietUntil, latest) : latest,', 'Math.min(quietUntil, latest),'],
+  ['V7', 'sync quiet kept after the bound', S,
+    "const RELAXED: readonly AutomaticHistoryCondition[] = ['sync'];",
+    'const RELAXED: readonly AutomaticHistoryCondition[] = [];'],
+  ['V8', 'no quiet start: the bound only', S,
+    'observation.ready ? Math.min(quietUntil, latest) : latest,', 'latest,'],
+  ['V9', 'a hint leaves a paused sequence going', S,
+    '      if (!running) turn = undefined;\n', ''],
+  ['V10', 'a hint pushes the bound out', S,
+    '      if (!running) turn = undefined;\n', '      if (!running) turn = undefined;\n      dueSince = Date.now();\n'],
+  ['V11', 'a timer (a poll) while a kept condition does not hold', S,
+    'if (!observation.kept) return undefined;', 'if (!observation.kept) return Date.now() + 1000;'],
+  ['V12', 'durable without the empty admission queue', S,
+    'durable: owner.workspace.durable && owner.workspace.pendingItems === 0,',
+    'durable: owner.workspace.durable,'],
+  ...kept.map((name, i) => [`K${i + 1}`, `kept condition ${name} waived after the bound`, S,
+    "const RELAXED: readonly AutomaticHistoryCondition[] = ['sync'];",
+    `const RELAXED: readonly AutomaticHistoryCondition[] = ['sync', '${name}'];`]),
+  ['W1', 'the owner passes a fixed visibility', O,
+    'visibility: pageRuntimePorts.activity.visibilityState(),', "visibility: 'visible',"],
+  ['W2', 'the end of a local-history removal wakes nothing', O,
+    '                            automaticHistory?.refresh();\n                          }', '                          }'],
+];
+const results = [];
+mkdirSync(join(here, 'backup'), { recursive: true });
+for (const [id, what, file, find, replace, tests = T] of variants) {
+  if (only.size && !only.has(id)) continue;
+  const path = join(root, file),
+    original = readFileSync(path, 'utf8');
+  const count = original.split(find).length - 1;
+  if (count !== 1) {
+    results.push({ id, what, file, error: `found ${count} times` });
+    continue;
+  }
+  copyFileSync(path, join(here, 'backup', file.replaceAll('/', '_')));
+  let outcome;
+  try {
+    writeFileSync(path, original.replace(find, replace));
+    try {
+      execFileSync('pnpm', ['exec', 'vitest', 'run', ...tests], {
+        cwd: root,
+        stdio: 'pipe',
+        timeout: 300000,
+      });
+      outcome = { caught: false, failing: [] };
+    } catch (e) {
+      const out = String(e.stdout ?? '') + String(e.stderr ?? '');
+      const failing = [...out.matchAll(/ FAIL .*?> (.*)$/gm)].map((m) => m[1].slice(0, 90));
+      outcome = { caught: true, failing: [...new Set(failing)] };
+    }
+  } finally {
+    writeFileSync(path, original);
+  }
+  results.push({ id, what, file, tests, ...outcome });
+  console.log(id, outcome.caught ? 'CAUGHT' : 'MISSED', what, '\n   ', outcome.failing.join('\n    '));
+}
+writeFileSync(join(here, 'variants.json'), JSON.stringify(results, null, 2) + '\n');

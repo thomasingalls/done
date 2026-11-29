@@ -2,12 +2,17 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
+  AUTOMATIC_HISTORY_CONDITIONS as CONDITIONS,
+  automaticHistoryUnmet,
   createAutomaticServiceHistory,
   hasAutomaticServiceHistory,
   SERVICE_HISTORY_QUIET_MS as QUIET,
   SERVICE_HISTORY_MIN_RECORDS as MIN,
   SERVICE_HISTORY_INTERVAL_MS as INTERVAL,
   SERVICE_HISTORY_RETRY_MS as RETRY,
+  SERVICE_HISTORY_BUSY_WAIT_MS as BUSY,
+  SERVICE_HISTORY_OPENING_MS as OPENING,
+  type AutomaticHistoryCondition,
 } from '../src/account/automaticHistoryMaintenance';
 import type {
   HistoryMaintenanceStatus,
@@ -31,19 +36,32 @@ const pending = (value: HistoryMaintenanceStatus['pending']): HistoryMaintenance
 function fixture() {
   vi.useFakeTimers();
   vi.setSystemTime(0);
-  let ready = true;
+  // Phase 580: the owner names the conditions that do not hold; `ready(false)` fails them all.
+  let unmet: readonly AutomaticHistoryCondition[] = [];
   let hint: { revision: number; records: number } | undefined = { revision: 0, records: MIN };
   let answer: (
     command: HistoryMaintenanceCommand,
   ) => Promise<HistoryMaintenanceStatus> = async () => none();
   const commands: string[] = [],
     controller = new AbortController();
+  /** When each command started and ended, and the most running at once. */
+  const runs: { command: string; at: number; end?: number }[] = [];
+  let active = 0,
+    most = 0;
   const run = createAutomaticServiceHistory({
     signal: controller.signal,
-    observe: () => ({ ready, hint }),
+    observe: () => ({ unmet, hint }),
     run: async (c) => {
       commands.push(c);
-      return answer(c);
+      const entry: (typeof runs)[number] = { command: c, at: Date.now() };
+      runs.push(entry);
+      most = Math.max(most, ++active);
+      try {
+        return await answer(c);
+      } finally {
+        active--;
+        entry.end = Date.now();
+      }
     },
     retryable: (e) => e === 'network',
     raced: (e) => e === 'raced',
@@ -52,9 +70,14 @@ function fixture() {
   return {
     run,
     commands,
+    runs,
+    most: () => most,
     controller,
     ready: (v: boolean) => {
-      ready = v;
+      unmet = v ? [] : CONDITIONS;
+    },
+    unmet: (v: readonly AutomaticHistoryCondition[]) => {
+      unmet = v;
     },
     hint: (v: typeof hint) => {
       hint = v;
@@ -652,4 +675,252 @@ it('the live owner names only its own account-moved refusals a race, and prepara
       preparation,
     ),
   ).toBe(true);
+});
+
+// Phase 580: due work starts after ten quiet seconds as before, or at the latest after the bounded
+// wait under input that never pauses that long, and each next command of a sequence the same way.
+// Before phase 580 any input pushed the start out by ten seconds, so under steady typing nothing
+// automatic ever started, and input between two commands ended the sequence.
+const after = <T>(ms: number, value: T) =>
+  new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
+/** Input every 400 ms for `ms`. Each keystroke leaves the workspace not durable for 50 ms; with a
+ * card, its send and the other device's receive keep sync busy for 300 ms of each 400. Every change
+ * calls `refresh`, as the owner's status listeners do. */
+async function typing(f: ReturnType<typeof fixture>, ms: number, card = true) {
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    f.run.activity();
+    f.unmet(card ? ['sync', 'durable'] : ['durable']);
+    f.run.refresh();
+    await f.tick(50);
+    f.unmet(card ? ['sync'] : []);
+    f.run.refresh();
+    await f.tick(card ? 250 : 350);
+    if (!card) continue;
+    f.unmet([]);
+    f.run.refresh();
+    await f.tick(100);
+  }
+}
+it('under a card every 0.4 s, or keystrokes alone, due work starts within the bound and the whole sequence runs, none cancelled (phase 580; control: before, it never started)', async () => {
+  for (const card of [true, false]) {
+    const f = fixture();
+    f.answer((c) =>
+      c === 'inspect'
+        ? after(2000, none(1))
+        : c === 'create'
+          ? after(5000, none(2))
+          : after(5000, { ...none(2), pruned: true }),
+    );
+    f.run.refresh();
+    await typing(f, 10 * 60000, card);
+    expect(f.commands).toEqual(['inspect', 'create', 'prune']);
+    // Due from opening; each next command due from the end of the one before. Input every 400 ms
+    // never gives ten quiet seconds, so each waits the whole bound and no more than one keystroke.
+    const [first, ...rest] = f.runs;
+    expect(first!.at).toBeGreaterThanOrEqual(BUSY);
+    expect(first!.at).toBeLessThanOrEqual(BUSY + 400);
+    rest.forEach((r, i) => {
+      expect(r.at - f.runs[i]!.end!).toBeGreaterThanOrEqual(BUSY);
+      expect(r.at - f.runs[i]!.end!).toBeLessThanOrEqual(BUSY + 400);
+    });
+    expect(f.most()).toBe(1);
+    expect(f.runs.every((r) => r.end! - r.at >= 2000)).toBe(true);
+    expect(f.run.status).toEqual({
+      phase: 'idle',
+      reason: undefined,
+      history: { ...none(2), pruned: true },
+    });
+    expect(vi.getTimerCount()).toBe(0);
+    f.run.dispose();
+  }
+});
+it('quiet is still preferred: ten quiet seconds start it before the bound, and the sequence goes on at once while quiet (phase 580)', async () => {
+  const f = fixture();
+  f.answer((c) =>
+    after(
+      1000,
+      c === 'inspect' ? none(1) : c === 'create' ? none(2) : { ...none(2), pruned: true },
+    ),
+  );
+  f.run.refresh();
+  await typing(f, 20000);
+  const last = Date.now() - 400;
+  await f.tick(BUSY);
+  expect(f.commands).toEqual(['inspect', 'create', 'prune']);
+  expect(f.runs.map((r) => r.at)).toEqual([last + QUIET, last + QUIET + 1000, last + QUIET + 2000]);
+  f.run.dispose();
+});
+it('never in an owner’s first ten seconds, whatever arrives (phase 578’s empty allowance; phase 580)', async () => {
+  const f = fixture();
+  f.run.refresh();
+  await f.tick(1000);
+  f.run.hint();
+  f.run.refresh();
+  await f.tick(OPENING - 1001);
+  expect(f.commands).toEqual([]);
+  await f.tick(1);
+  expect(f.commands).toEqual(['inspect', 'create']);
+  f.run.dispose();
+});
+it('sync quiet is waived only once the bounded wait is over, for the first command and for the next (phase 580)', async () => {
+  const f = fixture();
+  f.unmet(['sync']);
+  f.run.refresh();
+  await f.tick(BUSY - 1);
+  expect(f.commands).toEqual([]);
+  await f.tick(1);
+  expect(f.commands).toEqual(['inspect']);
+  await f.tick(BUSY - 1);
+  expect(f.commands).toEqual(['inspect']);
+  await f.tick(1);
+  expect(f.commands).toEqual(['inspect', 'create']);
+  f.run.dispose();
+});
+it('every other condition is kept past the bound, with no timer, and the event that restores it starts the work at once (phase 580)', async () => {
+  for (const name of CONDITIONS.filter((n) => n !== 'sync')) {
+    const f = fixture();
+    f.hint({ revision: 0, records: 0 });
+    f.unmet([name]);
+    f.run.refresh();
+    await f.tick(BUSY * 3);
+    expect(f.commands, name).toEqual([]);
+    expect(vi.getTimerCount(), name).toBe(0);
+    f.unmet([]);
+    // As the owner wires them: visibilitychange is input, sign-in a hint, the rest publish status.
+    if (name === 'visible') f.run.activity();
+    else if (name === 'login') f.run.hint();
+    else f.run.refresh();
+    await f.tick(0);
+    expect(f.commands, name).toEqual(['inspect']);
+    f.run.dispose();
+  }
+});
+it('a running command is never cancelled: input, a hint and the bound passing leave it running alone, its answer is used, and the hint still asks for a fresh inspection (phase 580)', async () => {
+  const f = fixture();
+  f.hint({ revision: 0, records: 0 });
+  f.answer(() => (f.commands.length === 1 ? after(180000, none(7)) : Promise.resolve(none(7))));
+  f.run.refresh();
+  await typing(f, BUSY + 60000);
+  expect(f.run.status.phase).toBe('running');
+  f.run.hint();
+  await typing(f, 120400);
+  expect(f.runs[0]!.end).toBe(BUSY + 180000);
+  expect(f.run.status.history?.sequence).toBe(7);
+  expect(f.commands).toEqual(['inspect']);
+  await typing(f, BUSY);
+  expect(f.commands).toEqual(['inspect', 'inspect']);
+  expect(f.runs[1]!.at - f.runs[0]!.end!).toBeGreaterThanOrEqual(BUSY);
+  expect(f.runs[1]!.at - f.runs[0]!.end!).toBeLessThanOrEqual(BUSY + 400);
+  expect(f.most()).toBe(1);
+  f.run.dispose();
+});
+it('a hint during a paused sequence ends it as before: a fresh inspection follows within the same bound (phase 580)', async () => {
+  const f = fixture();
+  f.answer(async (c) => (c === 'inspect' ? none(1) : { ...none(1), pending: 'waiting' }));
+  f.run.refresh();
+  await typing(f, BUSY + 30000);
+  expect(f.commands).toEqual(['inspect']);
+  f.run.hint();
+  await typing(f, 2 * BUSY);
+  expect(f.commands).toEqual(['inspect', 'inspect', 'create']);
+  // The bound still counts from the first inspection's end: the hint does not push it out.
+  expect(f.runs[1]!.at).toBeLessThanOrEqual(2 * BUSY + 400);
+  expect(f.runs[2]!.at - f.runs[1]!.end!).toBeGreaterThanOrEqual(BUSY);
+  f.run.dispose();
+});
+it('names each condition the owner composed before, and only that one (phase 580; moved from accountReceive.ts)', () => {
+  const holds = {
+    synchronizationQuiet: true,
+    historyFlights: 0,
+    removingLocalHistory: false,
+    retention: 'idle' as const,
+    gate: 'ready',
+    passkeyNeeded: false,
+    workspace: { durable: true, pendingItems: 0 },
+    visibility: 'visible',
+  };
+  expect(automaticHistoryUnmet(holds)).toEqual([]);
+  for (const [change, name] of [
+    [{ synchronizationQuiet: false }, 'sync'],
+    [{ historyFlights: 1 }, 'history'],
+    [{ removingLocalHistory: true }, 'removal'],
+    [{ retention: 'running' }, 'retention'],
+    [{ gate: 'offline' }, 'gate'],
+    [{ gate: 'local-storage' }, 'gate'],
+    [{ gate: 'closed' }, 'gate'],
+    [{ passkeyNeeded: true }, 'login'],
+    [{ workspace: { durable: false, pendingItems: 0 } }, 'durable'],
+    [{ workspace: { durable: true, pendingItems: 1 } }, 'durable'],
+    [{ visibility: 'hidden' }, 'visible'],
+  ] as const)
+    expect(automaticHistoryUnmet({ ...holds, ...change }), name).toEqual([name]);
+  for (const retention of [undefined, 'waiting', 'halted', 'closed'] as const)
+    expect(automaticHistoryUnmet({ ...holds, retention })).toEqual([]);
+});
+it('the owner passes the same terms it composed before, and each kept condition has an event that calls the scheduler (source text; phase 580)', () => {
+  const owner = readFileSync(new URL('../src/crdt/accountReceive.ts', import.meta.url), 'utf8');
+  expect(
+    /unmet: automaticHistoryUnmet\(\{\s+synchronizationQuiet,\s+historyFlights,\s+removingLocalHistory,\s+retention: automaticRetention\?\.status\.phase,\s+gate: gate\(\),\s+passkeyNeeded: networkLoginNeedsPasskey\(options\.networkLogin\?\.getSnapshot\(\)\),\s+workspace: workspace\.status,\s+visibility: pageRuntimePorts\.activity\.visibilityState\(\),\s+\}\),/.test(
+      owner,
+    ),
+  ).toBe(true);
+  // durable and gate: workspace status; retention: its status; visible: visibilitychange; history:
+  // the command's end; removal: its end; login and online: hints.
+  for (const wake of [
+    /const statusChanged = workspace\.onStatus\(maintenance\.refresh\);\s+const localChanged = automaticRetention\?\.onStatus\(maintenance\.refresh\);/,
+    /const activity = maintenance\.activity;\s+const stopActivity = \[[^\]]+onDocument\('visibilitychange', activity\),/,
+    /historyFlights--;\s+automaticRetention\?\.refresh\(\);\s+if \(automatic\) automaticHistory\?\.refresh\(\);\s+else automaticHistory\?\.hint\(\);/,
+    /removingLocalHistory = false;\s+\/\/[^\n]*\n\s+automaticHistory\?\.refresh\(\);/,
+    /unsubscribeLogin = options\.networkLogin\?\.subscribe\(\(\) => \{\s+automaticHistory\?\.hint\(\);/,
+    /const online = \(\) => \{\s+automaticHistory\?\.hint\(\);/,
+  ])
+    expect(wake.test(owner), String(wake)).toBe(true);
+});
+it('phase 580, at review: after a retry backoff the bounded wait counts from the backoff’s end, so under busy sync the retry starts one bound after it and not as it ends', async () => {
+  const f = fixture();
+  f.hint({ revision: 0, records: 0 });
+  f.unmet(['sync']);
+  f.answer(async () => {
+    throw 'network';
+  });
+  f.run.refresh();
+  await f.tick(BUSY);
+  expect(f.commands).toEqual(['inspect']);
+  const failedAt = Date.now();
+  // A failure waits for an event; the hint re-arms it and does not erase the backoff.
+  f.run.hint();
+  f.answer(async () => none(1));
+  await f.tick(RETRY + BUSY - 1);
+  expect(f.commands).toEqual(['inspect']);
+  await f.tick(1);
+  expect(f.commands).toEqual(['inspect', 'inspect']);
+  expect(f.runs[1]!.at).toBe(failedAt + RETRY + BUSY);
+  f.run.dispose();
+});
+it('phase 580, at review: a sequence that pauses between its commands is still one inspection and at most three actions; what is due after the fourth starts with a fresh inspection', async () => {
+  const f = fixture();
+  // Busy sync throughout, so the sequence pauses for the bound before every command.
+  f.unmet(['sync']);
+  f.answer(async (c) =>
+    c === 'inspect'
+      ? f.commands.length === 1
+        ? pending('resume')
+        : none(2)
+      : c === 'resume'
+        ? pending('verify')
+        : c === 'verify'
+          ? none(2)
+          : c === 'prune'
+            ? { ...none(2), pruned: true }
+            : none(3),
+  );
+  f.run.refresh();
+  await f.tick(BUSY * 4);
+  expect(f.commands).toEqual(['inspect', 'resume', 'verify', 'prune']);
+  // Growth is over the minimum, so a Create is due; it is not run as a fifth command.
+  await f.tick(BUSY);
+  expect(f.commands).toEqual(['inspect', 'resume', 'verify', 'prune', 'inspect']);
+  expect(f.runs.map((r) => r.at)).toEqual([BUSY, BUSY * 2, BUSY * 3, BUSY * 4, BUSY * 5]);
+  expect(f.most()).toBe(1);
+  f.run.dispose();
 });

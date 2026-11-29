@@ -1,0 +1,8 @@
+NONE 36 []
+A1 NOT CAUGHT | [] 1.1 s
+A2 CAUGHT | ['automaticServiceHistory.test.ts: input and newer control evidence stop the action chain and force a fresh inspect', 'automaticServiceHistory.test.ts: a running command is never cancelled: input, a hint and the bound passing leave it running alone, its answer is used, and the hint still asks for a fresh inspection (phase 580)'] 1.1 s
+A3 CAUGHT | ['automaticServiceHistory.test.ts: a running command is never cancelled: input, a hint and the bound passing leave it running alone, its answer is used, and the hint still asks for a fresh inspection (phase 580)'] 1.1 s
+A4 NOT CAUGHT | [] 1.1 s
+A5 CAUGHT | ['automaticServiceHistory.test.ts: does not verify or resume again a pending snapshot it refused for holding writing the service did not accept, until the catalog changes (phase 571)'] 1.1 s
+A6 CAUGHT | ['automaticServiceHistory.test.ts: under a card every 0.4 s, or keystrokes alone, due work starts within the bound and the whole sequence runs, none cancelled (phase 580; control: before, it never started)', 'automaticServiceHistory.test.ts: sync quiet is waived only once the bounded wait is over, for the first command and for the next (phase 580)', 'automaticServiceHistory.test.ts: a running command is never cancelled: input, a hint and the bound passing leave it running alone, its answer is used, and the hint still asks for a fresh inspection (phase 580)', 'automaticServiceHistory.test.ts: a hint during a paused sequence ends it as before: a fresh inspection follows within the same bound (phase 580)'] 1.1 s
+wrote /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/580r/out/controls.json

@@ -142,8 +142,13 @@ production. Pruning the log does not shrink the document; see compaction below.
   capacity is waited out. S5 is built (phase 579; every new or changed sentence awaits the
   operator; not released): while a command runs, the History maintenance section says which step
   of how many it is on, how many uploads of how many a replay has checked, and about how long is
-  left for the step and the whole command at the pace the command itself measured. S6 (starting
-  under continuous typing) and S7 (the lab gate) remain.
+  left for the step and the whole command at the pace the command itself measured. S6 is built
+  (phase 580, flag off): ten quiet seconds still start automatic work at once; under input that
+  never pauses that long, due work starts at the latest one minute after it became due, and each
+  next command of a sequence one minute after the one before; quiet sync lanes are waived once that
+  minute is over, every other condition is kept; nothing starts in an owner's first ten seconds
+  and nothing cancels a running command. The minute is the builder's proposal and waits for the
+  operator's confirmation. S7 (the lab gate) has not run.
 - **AUTO-HIST-H1 — the device side is done (phase 568), the service side is not.** Done, flag still
   off: an ordinary race between devices (another device admitted a snapshot, or the carried sources
   changed, between two of this device's reads) no longer halts the scheduler for the session; it
@@ -226,7 +231,13 @@ production. Pruning the log does not shrink the document; see compaction below.
   the running command's progress reaches the page too, by the same session snapshot, for the
   page's commands and the scheduler's alike; the History section shows it for its own commands
   only, so the scheduler's still reach no view (H6 can show them with the same facts, estimate and
-  sentences). No metered, battery or session-length guard on phones.
+  sentences). No metered, battery or session-length guard on phones. *Phase 580:* the scheduler
+  now starts under steady typing (S6). Not yet seen in a browser: whether a durable workspace,
+  which holds only between writes, leaves gaps for the bounded start under a card every 0.4 s; and
+  whether cards typed during an automatic command started that way arrive in time (S7). A full
+  Inspect, Create, Prune under steady typing takes about three minutes plus the commands, since
+  each next command waits the minute too. The scheduler's status still cannot say which kept
+  condition holds a due start (see AUTO-HIST-STATUS-WAKES-REDUCTION).
 - **AUTO-HIST-LOCAL-PIN — a reduced device's Create can be refused after saving progress**
   *Closed in phase 571:* Create no longer reads this device's own writing, so the read and its pin
   are gone (`readNativeHistoryLocal`, `NativeHistoryPin` and the `pinned` comparison removed; the
@@ -286,6 +297,11 @@ production. Pruning the log does not shrink the document; see compaction below.
   one request every ten seconds, so a long one still holds the turn for a long time (21 requests
   took 3.5 minutes in the test). What the paragraph above says about a service that keeps refusing
   is unchanged.
+  *Phase 580:* S6 was built without settling this, on its brief (which moved it to S7 and forbade
+  changing how a command runs). The new rule makes it newly reachable: automatic commands now start
+  under steady typing, where staged handoffs from two lanes and sync's use of the allowance are
+  highest, so a command is likelier to hold the turn longer, and local reduction, which starts in
+  the next quiet, waits behind it. S7 has to measure it; the choice above is still open.
 - **HIST-SAVE-INTERRUPTS-REDUCTION — each history save interrupts a local-reduction preparation
   running beside it** (phase 575, at review; read, not measured). A save's custody refresh
   replaces the stamp a reduction preparation checks (`retentionAuthority`), so the preparation
@@ -295,6 +311,16 @@ production. Pruning the log does not shrink the document; see compaction below.
   foreground storage task, so this may cost nothing in practice. It matters only once automatic
   service history runs on a device that is also reducing; measure it at S6 or S7. *Phase 578*
   changes nothing here: the same saves, spread over a longer command at 0 ms.
+  *Phase 580:* a sequence paused between two commands shows `waiting`, not `running`, so automatic
+  local reduction may now run between two commands of one sequence (before, they ran back to
+  back). Neither starts while the other runs. Measure at S7.
+- **AUTO-HIST-STATUS-WAKES-REDUCTION — every status change of the automatic history scheduler
+  wakes local reduction** (phase 580, read, not measured). `accountReceive.ts` calls local
+  reduction's `refresh` on each such change, though reduction reads only whether a history command
+  is running; and reduction counts a wake during its own attempt as a new event, so it tries a
+  transient refusal again (`automaticLocalRetention.ts`). This is why phase 580 added no status
+  field naming what holds a start. A fix would refresh reduction only when the history scheduler
+  enters or leaves `running`; it changes when reduction retries, so it needs its own step and test.
 - **HIST-PACING-LIMITS — what history's pacing cannot promise sync** (phase 578, by design and
   measured on a fake clock against the service's own budget; amended in its second round). The
   device keeps a conservative estimate of the session's allowance, not an exact copy. History

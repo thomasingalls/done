@@ -1,0 +1,4 @@
+NONE 38 []
+A1 CAUGHT | ['automaticServiceHistory.test.ts: phase 580, at review: after a retry backoff the bounded wait counts from the backoff’s end, so under busy sync the retry starts one bound after it and not as it ends'] 1.1 s
+A4 CAUGHT | ['automaticServiceHistory.test.ts: phase 580, at review: a sequence that pauses between its commands is still one inspection and at most three actions; what is due after the fourth starts with a fresh inspection'] 1.1 s
+wrote /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/580r/out/controls-NONE-A1-A4.json

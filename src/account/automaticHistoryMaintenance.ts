@@ -1,11 +1,68 @@
 /** Scheduling only. Every command still belongs to the authenticated, serial history owner. */
 import type { HistoryMaintenanceCommand, HistoryMaintenanceStatus } from './historyMaintenance';
-import type { LocalRetentionHint } from '../crdt/automaticLocalRetention';
+import type { LocalRetentionHint, LocalRetentionStatus } from '../crdt/automaticLocalRetention';
 
 export const SERVICE_HISTORY_QUIET_MS = 10000;
 export const SERVICE_HISTORY_MIN_RECORDS = 1024;
 export const SERVICE_HISTORY_INTERVAL_MS = 60 * 60000;
 export const SERVICE_HISTORY_RETRY_MS = 60000;
+/** Phase 580: the longest a due command waits for ten quiet seconds before it starts anyway, under
+ * input that never pauses that long. Counted from when the command became due (for the first of a
+ * sequence, the first look that found work due; for each later one, the end of the one before),
+ * never from the last input, so input cannot push it out. One minute is the builder's proposal for
+ * the operator to confirm (phase 580 record): most typing pauses for ten seconds well within it, and
+ * the work it delays is due at most hourly; a command waiting longer would rarely finish inside a
+ * short session. Since phases 575 and 578 a command runs beside sync and takes only what sync
+ * leaves of the request allowance, so starting under input slows the command, not the input. */
+export const SERVICE_HISTORY_BUSY_WAIT_MS = 60000;
+/** Phase 580: no automatic command in an owner's first ten seconds, whatever the input. The request
+ * allowance's estimate starts empty, so a command started at opening goes at one request a second
+ * until it fills (3.8 s with no sync, longer while sync's opening requests use the refill; phase
+ * 578). */
+export const SERVICE_HISTORY_OPENING_MS = 10000;
+/** Phase 580: the owner's conditions for starting an automatic command, by name. `sync` (both sync
+ * lanes quiet) is waived once the bounded wait is over; every other one is kept. */
+export const AUTOMATIC_HISTORY_CONDITIONS = Object.freeze([
+  'sync',
+  'visible',
+  'gate',
+  'login',
+  'durable',
+  'history',
+  'removal',
+  'retention',
+] as const);
+export type AutomaticHistoryCondition = (typeof AUTOMATIC_HISTORY_CONDITIONS)[number];
+const RELAXED: readonly AutomaticHistoryCondition[] = ['sync'];
+/** The owner's readiness for an automatic command as accountReceive.ts composes it, moved here
+ * unchanged in meaning (phase 580): the names of the conditions that do not hold. */
+export function automaticHistoryUnmet(owner: {
+  /** Both sync lanes idle, offline, blocked or closed. */
+  readonly synchronizationQuiet: boolean;
+  /** History commands in flight, the page's or the scheduler's. */
+  readonly historyFlights: number;
+  /** A local-history removal (automatic or by hand) is preparing or committing. */
+  readonly removingLocalHistory: boolean;
+  readonly retention: LocalRetentionStatus['phase'] | undefined;
+  readonly gate: string;
+  readonly passkeyNeeded: boolean;
+  readonly workspace: { readonly durable: boolean; readonly pendingItems: number };
+  readonly visibility: string;
+}): readonly AutomaticHistoryCondition[] {
+  const holds: Record<AutomaticHistoryCondition, boolean> = {
+    sync: owner.synchronizationQuiet,
+    visible: owner.visibility !== 'hidden',
+    gate: owner.gate === 'ready',
+    login: !owner.passkeyNeeded,
+    // A durable workspace has an empty admission queue, so `pendingItems === 0` adds nothing to it
+    // (admissionQueue.ts); both stay, as composed before.
+    durable: owner.workspace.durable && owner.workspace.pendingItems === 0,
+    history: owner.historyFlights === 0,
+    removal: !owner.removingLocalHistory,
+    retention: owner.retention !== 'running',
+  };
+  return Object.freeze(AUTOMATIC_HISTORY_CONDITIONS.filter((name) => !holds[name]));
+}
 /** Experimental until heavy preparation can pause without occupying the storage tail. */
 export const hasAutomaticServiceHistory = () =>
   import.meta.env?.['VITE_ACCOUNT_HISTORY_AUTO'] === '1';
@@ -52,7 +109,11 @@ function bound<T extends { snapshot: string; needed: number; allowed: number }>(
 }
 export function createAutomaticServiceHistory(options: {
   signal: AbortSignal;
-  observe(): { ready: boolean; hint: LocalRetentionHint | undefined };
+  /** `unmet`: the owner's conditions that do not hold (`automaticHistoryUnmet`); none, ready. */
+  observe(): {
+    unmet: readonly AutomaticHistoryCondition[];
+    hint: LocalRetentionHint | undefined;
+  };
   run(command: AutomaticCommand): Promise<HistoryMaintenanceStatus>;
   retryable(cause: unknown): boolean;
   /** One of this device's own refusals meaning the account changed while it worked (phase 568). */
@@ -66,8 +127,16 @@ export function createAutomaticServiceHistory(options: {
   let closed = false,
     running = false,
     halted = false;
-  let quietUntil = Date.now() + SERVICE_HISTORY_QUIET_MS,
+  // Phase 580: quiet from opening until the first input; the opening floor keeps the first seconds.
+  const openedUntil = Date.now() + SERVICE_HISTORY_OPENING_MS;
+  let quietUntil = Date.now(),
     notBefore = 0;
+  /** Phase 580: when the next command became due (see SERVICE_HISTORY_BUSY_WAIT_MS). Input never
+   * moves it; it is cleared while nothing is due. */
+  let dueSince: number | undefined;
+  /** Phase 580: a sequence paused between two of its commands, by input or busy sync: its next
+   * command, how many have run, and the event it began at. Newer control evidence ends it. */
+  let turn: { command: AutomaticCommand; steps: number; readonly began: number } | undefined;
   let lastCreate = -Infinity,
     observed: LocalRetentionHint | undefined;
   let growthRecords = 0,
@@ -146,7 +215,9 @@ export function createAutomaticServiceHistory(options: {
       observed = hint;
     }
     return {
-      ready: value.ready,
+      ready: value.unmet.length === 0,
+      /** Every kept condition holds: enough once the bounded wait is over (phase 580). */
+      kept: value.unmet.every((name) => RELAXED.includes(name)),
       hint,
     };
   };
@@ -165,28 +236,47 @@ export function createAutomaticServiceHistory(options: {
       !(history && parks('create', history))
     );
   };
-  const eligible = () => !closed && !halted && !waitForEvent && observe().ready;
+  const due = () =>
+    !closed &&
+    !halted &&
+    !waitForEvent &&
+    (turn !== undefined || needsInspect || (history?.pending === 'none' && canCreate()));
+  /** Phase 580: when the next command may start, or undefined while a kept condition does not
+   * hold. After ten quiet seconds with every condition holding, as before; at the latest once it
+   * has been due for the bounded wait, with the kept conditions only. Never before the opening
+   * floor or the retry clock. */
+  const startAt = (observation: { ready: boolean; kept: boolean }) => {
+    if (!observation.kept) return undefined;
+    const latest = Math.max(dueSince ?? Date.now(), notBefore) + SERVICE_HISTORY_BUSY_WAIT_MS;
+    return Math.max(
+      openedUntil,
+      notBefore,
+      observation.ready ? Math.min(quietUntil, latest) : latest,
+    );
+  };
   const schedule = () => {
     clear();
     const observation = observe();
-    if (
-      closed ||
-      halted ||
-      running ||
-      waitForEvent ||
-      !observation.ready ||
-      (!needsInspect && (history?.pending !== 'none' || !canCreate()))
-    ) {
+    if (closed || halted || running) {
       publish();
       return;
     }
-    timer = setTimeout(
-      () => {
-        timer = undefined;
-        void attempt();
-      },
-      Math.max(0, quietUntil - Date.now(), notBefore - Date.now()),
-    );
+    if (!due()) {
+      dueSince = undefined;
+      publish();
+      return;
+    }
+    dueSince ??= Date.now();
+    const at = startAt(observation);
+    // No timer while a kept condition does not hold: the event that changes it calls back here.
+    if (at !== undefined)
+      timer = setTimeout(
+        () => {
+          timer = undefined;
+          void attempt();
+        },
+        Math.max(0, at - Date.now()),
+      );
     publish();
   };
   const capture = (value: HistoryMaintenanceStatus) => {
@@ -249,25 +339,25 @@ export function createAutomaticServiceHistory(options: {
         : answer;
   };
   const attempt = async () => {
-    if (running || !eligible()) return;
-    if (Date.now() < Math.max(quietUntil, notBefore)) {
-      schedule();
+    if (running) return;
+    const at = due() ? startAt(observe()) : undefined;
+    if (at === undefined || Date.now() < at) {
+      if (!closed) schedule();
       return;
     }
     running = true;
-    const began = event;
+    // A new sequence starts with an inspection; a paused one goes on with its next command.
+    const current = (turn ??= { command: 'inspect', steps: 0, began: event }),
+      began = current.began;
     needsInspect = false;
     reason = undefined;
     publish();
-    let command: AutomaticCommand = 'inspect';
+    let command = current.command;
     try {
       // One inspection plus at most three existing owner actions. Never manufacture admission,
-      // cancel a saved proposal, or interpret a scheduling hint as permission to prune.
-      for (let steps = 0; steps < 4; steps++) {
-        if (!eligible() || Date.now() < quietUntil || event !== began) {
-          needsInspect = true;
-          break;
-        }
+      // cancel a saved proposal, or interpret a scheduling hint as permission to prune. Nothing
+      // here stops a command once it has started (phase 126, kept by phase 580).
+      for (;;) {
         observe();
         const growthAtStart = growthRecords;
         const { answer, own } = capture(await options.run(command));
@@ -285,22 +375,34 @@ export function createAutomaticServiceHistory(options: {
         // Resuming it would only send the whole snapshot again; a proposal the service does not
         // hold, or one another device has verified, is not `own` and is still resumed.
         const pending = waitingAt === answer.sequence ? 'waiting' : answer.pending;
-        if (pending === 'waiting' || pending === 'stale') {
+        let next: AutomaticCommand | undefined;
+        if (pending === 'waiting' || pending === 'stale')
           reason = pending === 'waiting' ? 'peer' : 'stale';
+        else if (pending === 'resume' || pending === 'verify') {
+          if (!parks(pending, answer)) next = pending;
+          else if (parked?.refused) reason = 'refused';
+        } else if (answer.sequence >= 2 && answer.sequence > prunedSequence) next = 'prune';
+        else if (canCreate()) next = 'create';
+        if (!next || ++current.steps >= 4) {
+          turn = undefined;
           break;
         }
-        if (pending === 'resume' || pending === 'verify') {
-          if (parks(pending, answer)) {
-            if (parked?.refused) reason = 'refused';
-            break;
-          }
-          command = pending;
-        } else if (answer.sequence >= 2 && answer.sequence > prunedSequence) command = 'prune';
-        else if (canCreate()) command = 'create';
-        else break;
+        // Newer control evidence ends the sequence: the next one starts with a fresh inspection.
+        if (event !== began) {
+          turn = undefined;
+          needsInspect = true;
+          break;
+        }
+        current.command = command = next;
+        // Phase 580: input, busy sync or a kept condition between two commands pauses the
+        // sequence; it no longer ends it. The next command waits as the first did, from now.
+        dueSince = Date.now();
+        const goesOn = startAt(observe());
+        if (goesOn === undefined || Date.now() < goesOn) break;
       }
       failures = 0;
     } catch (cause) {
+      turn = undefined;
       if (
         !closed &&
         (command === 'verify' || command === 'resume') &&
@@ -335,6 +437,8 @@ export function createAutomaticServiceHistory(options: {
       }
     } finally {
       running = false;
+      // Whatever is due next became due as this command ended.
+      dueSince = Date.now();
       if (!closed) schedule();
       publish();
     }
@@ -372,6 +476,8 @@ export function createAutomaticServiceHistory(options: {
       event++;
       needsInspect = true;
       waitForEvent = false;
+      // A paused sequence ends at newer control evidence, as a running one does once it settles.
+      if (!running) turn = undefined;
       schedule();
     },
     dispose,

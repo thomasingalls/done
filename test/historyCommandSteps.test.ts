@@ -1744,7 +1744,7 @@ it('a command retired by an authority change ends with the outcome that makes au
     const controller = new AbortController();
     const scheduler = createAutomaticServiceHistory({
       signal: controller.signal,
-      observe: () => ({ ready: true, hint: undefined }),
+      observe: () => ({ unmet: [], hint: undefined }),
       run: async () => {
         throw error;
       },

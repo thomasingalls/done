@@ -1,0 +1,415 @@
+{
+  "phase": 580,
+  "base": "06e26af1d",
+  "worktreeStartedAt": "60413e4c8 (switched to 06e26af1d on the coordinating session's instruction)",
+  "flag": "VITE_ACCOUNT_HISTORY_AUTO off",
+  "constants": {
+    "SERVICE_HISTORY_BUSY_WAIT_MS": 60000,
+    "SERVICE_HISTORY_OPENING_MS": 10000,
+    "SERVICE_HISTORY_QUIET_MS": 10000
+  },
+  "changed": {
+    "src/account/automaticHistoryMaintenance.ts": "791aea6f04874b52889a41c5282034c4e34fbdfba794de4c2c2dbe979d7855fc",
+    "src/crdt/accountReceive.ts": "ce13fa4e3aee9265ddef102c0e69d3cd7cdfad9f03fd30858a385246de0e575d",
+    "test/automaticServiceHistory.test.ts": "8e0e76e6c083b11f6059b19003fbda2c3d66026a36c93aaf4606886bb7640770",
+    "test/accountSessionBridge.test.ts": "755e131b09c472381807946d035fb949e08c2115011895bc56514acf2fc2b670",
+    "test/historyCommandSteps.test.ts": "7465071c098204f3716d4a4e5c9f41fdac6a7e2195e003693848bcba7a9a8b68",
+    "test/account-history/automation.test.mjs": "246059c0af9395dd430edd0a26911459e3005074be2b3eb4b081e0509d051782",
+    "docs/account-service-history-automatic.md": "500c7d5e27b27747a9605bd9b091b98be3bb8debabd984bb82c1cdc3bb27b5d6"
+  },
+  "runs": [
+    {
+      "what": "vitest run test/automaticServiceHistory.test.ts",
+      "result": "36 passed (27 existing, 9 new)"
+    },
+    {
+      "what": "vitest run test/accountSessionBridge.test.ts test/historyCommandSteps.test.ts",
+      "result": "70 passed"
+    },
+    {
+      "what": "node --test test/account-history/automation.test.mjs",
+      "result": "9 passed"
+    },
+    {
+      "what": "tsc -b --noEmit",
+      "result": "clean"
+    },
+    {
+      "what": "oxfmt --check, oxlint on changed files",
+      "result": "clean"
+    },
+    {
+      "what": "pnpm build",
+      "result": "passed; initial JS 314.8 of 350 kB"
+    },
+    {
+      "what": "playwright packaged automatic-history.spec.ts history.spec.ts, under the browser lock 11:35:58-11:38:27",
+      "result": "5 passed in 2.5 min",
+      "log": "packaged.log.gz"
+    }
+  ],
+  "variants": [
+    {
+      "id": "C0",
+      "what": "control: no bounded wait (the rule before phase 580)",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "under a card every 0.4 s, or keystrokes alone, due work starts within the bound and the wh",
+        "quiet is still preferred: ten quiet seconds start it before the bound, and the sequence go",
+        "never in an owner’s first ten seconds, whatever arrives (phase 578’s empty allowance; phas",
+        "sync quiet is waived only once the bounded wait is over, for the first command and for the",
+        "every other condition is kept past the bound, with no timer, and the event that restores i",
+        "a running command is never cancelled: input, a hint and the bound passing leave it running",
+        "a hint during a paused sequence ends it as before: a fresh inspection follows within the s"
+      ]
+    },
+    {
+      "id": "V1",
+      "what": "the bound measured from the last input",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "under a card every 0.4 s, or keystrokes alone, due work starts within the bound and the wh",
+        "every other condition is kept past the bound, with no timer, and the event that restores i",
+        "a running command is never cancelled: input, a hint and the bound passing leave it running",
+        "a hint during a paused sequence ends it as before: a fresh inspection follows within the s"
+      ]
+    },
+    {
+      "id": "V2",
+      "what": "the bound for the first command only; input between commands ends the sequence",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "under a card every 0.4 s, or keystrokes alone, due work starts within the bound and the wh",
+        "sync quiet is waived only once the bounded wait is over, for the first command and for the",
+        "a hint during a paused sequence ends it as before: a fresh inspection follows within the s"
+      ]
+    },
+    {
+      "id": "V3",
+      "what": "a start in the owner’s first ten seconds",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "inspects once after quiet even without growth and never polls an unchanged catalog",
+        "keeps retry escalation when inspection succeeds but the mutation stays unavailable",
+        "never in an owner’s first ten seconds, whatever arrives (phase 578’s empty allowance; phas"
+      ]
+    },
+    {
+      "id": "V4",
+      "what": "a start while the page is hidden (composition)",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "names each condition the owner composed before, and only that one (phase 580; moved from a"
+      ]
+    },
+    {
+      "id": "V5",
+      "what": "input declares a running command idle",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "under a card every 0.4 s, or keystrokes alone, due work starts within the bound and the wh",
+        "a running command is never cancelled: input, a hint and the bound passing leave it running"
+      ]
+    },
+    {
+      "id": "V6",
+      "what": "sync quiet waived before the bound",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "sync quiet is waived only once the bounded wait is over, for the first command and for the"
+      ]
+    },
+    {
+      "id": "V7",
+      "what": "sync quiet kept after the bound",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "sync quiet is waived only once the bounded wait is over, for the first command and for the"
+      ]
+    },
+    {
+      "id": "V8",
+      "what": "no quiet start: the bound only",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "inspects once after quiet even without growth and never polls an unchanged catalog",
+        "rechecks readiness and quiet without prompting or retaining authority",
+        "creates only for growth, keeps a one-hour cadence and waits for a new event",
+        "parks a producer waiting for another device, even with large growth and routine refreshes",
+        "keeps observed service growth due when local reduction resets the physical suffix",
+        "keeps scheduling growth across custody refresh without treating it as authorization",
+        "resumes exact saved owner work and admits peer work through existing commands",
+        "delegates pruning only after two snapshots and deduplicates an unchanged sequence",
+        "input and newer control evidence stop the action chain and force a fresh inspect",
+        "backs off transport failures without polling or letting repeated hints erase the clock",
+        "halts on integrity/unknown owner failures and ignores late closed results",
+        "keeps retry escalation when inspection succeeds but the mutation stays unavailable",
+        "refuses an unconfirmed prune instead of repeatedly treating it as permission",
+        "keeps status snapshots isolated and observer failures outside the owner",
+        "looks again on a later event after the account moved, under the same backoff, and never ha",
+        "keeps a create refused past the replay bound or as too large, and does not repeat it until",
+        "does not repeat a verify or resume refused for the same catalog, within a turn or on later",
+        "does not verify or resume again a pending snapshot it refused for holding writing the serv",
+        "a refusal of the same kind for another command, or a refusal it does not name, is not park",
+        "one pending snapshot cannot be told from the next at the same sequence: a snapshot made ag",
+        "reads its own pending proposal as waiting once the owner said so, and still resumes a lost",
+        "resumes its own pending proposal found by a first check: one device admits it, two devices",
+        "halts on a saved, too-large or replay field outside its closed list",
+        "a race during Create leaves creation due: the same catalog is tried again on a later event",
+        "quiet is still preferred: ten quiet seconds start it before the bound, and the sequence go",
+        "never in an owner’s first ten seconds, whatever arrives (phase 578’s empty allowance; phas"
+      ]
+    },
+    {
+      "id": "V9",
+      "what": "a hint leaves a paused sequence going",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "a hint during a paused sequence ends it as before: a fresh inspection follows within the s"
+      ]
+    },
+    {
+      "id": "V10",
+      "what": "a hint pushes the bound out",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "a hint during a paused sequence ends it as before: a fresh inspection follows within the s"
+      ]
+    },
+    {
+      "id": "V11",
+      "what": "a timer (a poll) while a kept condition does not hold",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "every other condition is kept past the bound, with no timer, and the event that restores i"
+      ]
+    },
+    {
+      "id": "V12",
+      "what": "durable without the empty admission queue",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "names each condition the owner composed before, and only that one (phase 580; moved from a"
+      ]
+    },
+    {
+      "id": "K1",
+      "what": "kept condition visible waived after the bound",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "every other condition is kept past the bound, with no timer, and the event that restores i"
+      ]
+    },
+    {
+      "id": "K2",
+      "what": "kept condition gate waived after the bound",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "every other condition is kept past the bound, with no timer, and the event that restores i"
+      ]
+    },
+    {
+      "id": "K3",
+      "what": "kept condition login waived after the bound",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "every other condition is kept past the bound, with no timer, and the event that restores i"
+      ]
+    },
+    {
+      "id": "K4",
+      "what": "kept condition durable waived after the bound",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "every other condition is kept past the bound, with no timer, and the event that restores i"
+      ]
+    },
+    {
+      "id": "K5",
+      "what": "kept condition history waived after the bound",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "every other condition is kept past the bound, with no timer, and the event that restores i"
+      ]
+    },
+    {
+      "id": "K6",
+      "what": "kept condition removal waived after the bound",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "every other condition is kept past the bound, with no timer, and the event that restores i"
+      ]
+    },
+    {
+      "id": "K7",
+      "what": "kept condition retention waived after the bound",
+      "file": "src/account/automaticHistoryMaintenance.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "every other condition is kept past the bound, with no timer, and the event that restores i"
+      ]
+    },
+    {
+      "id": "W1",
+      "what": "the owner passes a fixed visibility",
+      "file": "src/crdt/accountReceive.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "the owner passes the same terms it composed before, and each kept condition has an event t"
+      ]
+    },
+    {
+      "id": "W2",
+      "what": "the end of a local-history removal wakes nothing",
+      "file": "src/crdt/accountReceive.ts",
+      "tests": [
+        "test/automaticServiceHistory.test.ts"
+      ],
+      "caught": true,
+      "failing": [
+        "the owner passes the same terms it composed before, and each kept condition has an event t"
+      ]
+    }
+  ],
+  "variantSummary": "22 of 22 caught",
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-29",
+    "flag": "VITE_ACCOUNT_HISTORY_AUTO stays off",
+    "operatorRuling": "the one-minute bound awaits the operator",
+    "committedBy": "not the coordinating session; cut as a patch for the operator to sign, at their standing request of 2026-11-29",
+    "productCodeChangedAtReview": false,
+    "testFilesChangedAtReview": [
+      "test/automaticServiceHistory.test.ts"
+    ],
+    "mergedOnto": "the main working copy holding phases 579, 582 and 581 (tree 96cc79a2bdc0e673fc0bb27a8bf5158e3a2c14f5); the diff applied unchanged; the construction registry line for the label in accountReceive.ts moved from 977 to 978",
+    "ownVariants": {
+      "count": 6,
+      "what": {
+        "A1": "after a retry backoff under busy sync the command starts as the backoff ends, not a bounded wait after it",
+        "A2": "a hint during a running command no longer ends the sequence: its next command runs without a fresh inspection",
+        "A3": "what is due after a command counts as due since before that command, so under steady input it starts at once",
+        "A4": "a sequence runs five commands, not one inspection and at most three actions",
+        "A5": "after a command fails the paused sequence is kept: the next start repeats the failed command without a fresh inspection",
+        "A6": "between two commands the wait counts from when the sequence first became due, so under steady input the next command starts at once"
+      },
+      "notCaughtByDeliveredTests": [
+        "A1",
+        "A4"
+      ],
+      "afterAdding": {
+        "A1": "caught",
+        "A4": "caught"
+      }
+    },
+    "casesAdded": [
+      "after a retry backoff under busy sync the retry starts one bound after the backoff ends (A1)",
+      "a sequence that pauses before every command still stops after its fourth; what is due next starts with a fresh inspection (A4)"
+    ],
+    "runAgain": {
+      "schedulerUnitFile": "36 passed as handed back, 38 with the added cases",
+      "threeUnitFiles": "114 passed",
+      "nodeAutomationFile": "9 passed",
+      "browser": "A fresh `pnpm build` of the merged code and the packaged `automatic-history` file once under the shared lock: 2 passed in 1.2 min (`review-packaged.log.gz`). Both cases run in quiet.",
+      "notRunAgain": [
+        "the packaged history file",
+        "the builder's 22 variants"
+      ]
+    },
+    "forTheOperator": [
+      "the one-minute bound is the builder's proposal, not a measurement; the same minute applies between the commands of one sequence, and the alternative offered is no wait once a sequence has started",
+      "no browser has run the one-minute start; whether typing is held, cards arrive in time, and how long a command holds the owner's turn under typing are for the lab gate (S7)",
+      "local reduction can now run between two commands of one sequence"
+    ],
+    "bookkeeping": {
+      "censusSources": 532,
+      "testFiles": 787,
+      "requiredTestFiles": 781,
+      "planObligations": 1151,
+      "planUnresolved": 574,
+      "constructionRegistryLine": "977 to 978"
+    }
+  }
+}

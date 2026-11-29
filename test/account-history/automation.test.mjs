@@ -37,7 +37,7 @@ function automate(t, device, records = MIN) {
   t.after(() => controller.abort());
   const auto = c.createAutomaticServiceHistory({
     signal: controller.signal,
-    observe: () => ({ ready: true, hint: { revision: 0, records: growth } }),
+    observe: () => ({ unmet: [], hint: { revision: 0, records: growth } }),
     run: (command) => {
       commands.push(command);
       return device.run(command);
