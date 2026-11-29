@@ -1,0 +1,354 @@
+// @vitest-environment node
+import { afterEach, expect, it, vi } from 'vitest';
+import * as envelopes from '../account-protocol/envelope';
+import * as capsules from '../src/crdt/sourceCapture';
+import * as installations from '../src/crdt/historyInstall';
+import { replayFullLocalHistory } from '../src/crdt/localBaselineReplay';
+import type { OpenedRecord } from '../src/crdt/contentRecord';
+import type { Bytes } from '../src/crdt/custodyCrypto';
+import { extendSpoolWitness } from '../src/crdt/spoolRecord';
+import { Y } from '../src/crdt/yjs';
+import { preparationOwnerFixture, task } from './local-baseline/preparation-owner-fixture';
+import { compareCoverage } from './coverage-identity/reference';
+
+type Fixture = Awaited<ReturnType<typeof storage>>;
+async function storage() {
+  const f = await preparationOwnerFixture(clean);
+  let owner = f.makeOwner();
+  await owner.initialize(task);
+  return {
+    protocol: f.f,
+    context: f.context,
+    get owner() {
+      return owner;
+    },
+    async reopen() {
+      owner.dispose();
+      owner = f.makeOwner();
+      await owner.initialize(task);
+      return owner;
+    },
+  };
+}
+const clean: (() => void)[] = [];
+afterEach(() => {
+  clean.splice(0).forEach((f) => f());
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+function content(rows: readonly OpenedRecord[]) {
+  return rows.filter((r) => r.kind === 'state' || r.kind === 'update');
+}
+
+// Sample only a successful fresh read. Capture actual decrypted originals before the verifier
+// wipes its buffers. The comparator never receives the fixture builder's expected update list.
+async function capture(f: Fixture) {
+  const opened: Bytes[] = [],
+    sources: Bytes[] = [],
+    installed: Bytes[] = [];
+  const open = envelopes.openNetworkEnvelope,
+    decode = capsules.decodeSourceCapsule,
+    verify = installations.verifyHistoryInstall;
+  const envelopeSpy = vi
+    .spyOn(envelopes, 'openNetworkEnvelope')
+    .mockImplementation(async (...args) => {
+      const body = await open(...args);
+      for (const u of body.updates) opened.push(u.slice());
+      return body;
+    });
+  const capsuleSpy = vi.spyOn(capsules, 'decodeSourceCapsule').mockImplementation((...args) => {
+    const result = decode(...args);
+    for (const source of result.sources) sources.push(source.bytes.slice());
+    return result;
+  });
+  const installSpy = vi
+    .spyOn(installations, 'verifyHistoryInstall')
+    .mockImplementation(async (...args) => {
+      const result = await verify(...args);
+      installed.push(result.update.slice());
+      return result;
+    });
+  try {
+    const owner = await f.reopen();
+    const logical = await owner.loadAccount(task);
+    if (logical.kind === 'complete') {
+      // Unreduced storage returns authenticated physical rows. Run the real full ledger
+      // verifier on the owner's census and counter, including the spool/receipt signatures.
+      await owner.withBaselineCensus(task, async (input) => {
+        await replayFullLocalHistory(input, f.context);
+        expect(input.records).toEqual(logical.records);
+      });
+    }
+    const rows = content(logical.records);
+    const saved = rows.map((r) => r.bytes),
+      originals = [...opened, ...sources, ...installed];
+    expect(opened.length).toBeGreaterThan(0);
+    return {
+      kind: logical.kind,
+      seq: rows.map((r) => r.seq),
+      saved,
+      originals,
+      opened,
+      sources,
+      installed,
+      verdict: compareCoverage(saved, originals),
+    };
+  } finally {
+    installSpy.mockRestore();
+    capsuleSpy.mockRestore();
+    envelopeSpy.mockRestore();
+  }
+}
+
+async function addOwn(f: Fixture, update?: Bytes) {
+  const owner = f.owner;
+  const old = f.protocol.rows.length;
+  await f.protocol.appendOwn('accepted', update);
+  const rows = (f.protocol.rows as OpenedRecord[]).slice(old);
+  expect(rows.slice(0, 2).map((r) => r.kind)).toEqual(['update', 'outbound']);
+  await owner.append(task, rows.slice(0, 2));
+  for (const row of rows.slice(2)) {
+    const before = await owner.spoolWitness(task);
+    const after = await extendSpoolWitness(before, row.bytes, crypto.subtle);
+    await owner.appendSpool(task, row, { before, after });
+  }
+}
+async function addPeer(f: Fixture, text: string) {
+  const { update, record } = await f.protocol.appendPeer(false, text);
+  await persistPeer(f, update, record);
+  return update as Bytes;
+}
+async function persistPeer(f: Fixture, update: Bytes, record: Bytes) {
+  const owner = f.owner;
+  const before = await owner.spoolWitness(task);
+  const after = await extendSpoolWitness(before, record, crypto.subtle);
+  await owner.appendInbound(
+    task,
+    [
+      { kind: 'update', bytes: update },
+      { kind: 'heads', bytes: record },
+    ],
+    { before, after, beforeCommit: async () => {} },
+  );
+}
+async function addUnallocated(f: Fixture, bytes: Bytes) {
+  const capsule = capsules.makeSourceCapsule(f.context.route, [
+    { actor: f.context.route.principal, kind: 'human', bytes },
+  ]);
+  await f.owner.append(task, [
+    { kind: 'update', bytes },
+    { kind: 'outbound', bytes: capsule },
+  ]);
+}
+function edit(text: string, client?: number) {
+  const d = new Y.Doc({ gc: false });
+  try {
+    if (client !== undefined) d.clientID = client;
+    d.getText('draft').insert(0, text);
+    return new Uint8Array(Y.encodeStateAsUpdate(d));
+  } finally {
+    d.destroy();
+  }
+}
+function has(frames: readonly Bytes[], update: Bytes) {
+  return frames.some((u) => Buffer.from(u).equals(update));
+}
+// Read the exact two deleted UTF-16 clocks in the carrier's authenticated snapshot.
+function deletedEmoji(snapshot: Bytes, peer: Bytes) {
+  const [insert] = Y.decodeUpdate(peer).structs;
+  if (!(insert instanceof Y.Item) || insert.length !== 2) throw Error('Expected one emoji');
+  const d = new Y.Doc({ gc: false });
+  try {
+    Y.applyUpdate(d, snapshot);
+    expect(d.getText('peer').toString()).toBe('peer text');
+    return [0, 1]
+      .map((offset) => {
+        const id = Y.createID(insert.id.client, insert.id.clock + offset);
+        const item = Y.getItem(d.store, id);
+        if (
+          !(item instanceof Y.Item) ||
+          !(item.content instanceof Y.ContentString) ||
+          !item.deleted
+        )
+          throw Error('Expected retained deleted string evidence');
+        return item.content.str[id.clock - item.id.clock];
+      })
+      .join('');
+  } finally {
+    d.destroy();
+  }
+}
+const noJournal = () => {}; // This fixture writes every operation to the carrier and has no journal entries.
+
+it.each([
+  { compactFirst: false, retainDelete: false },
+  { compactFirst: true, retainDelete: false },
+  { compactFirst: false, retainDelete: true },
+])(
+  'honest peer emoji, own deletions, compactFirst=$compactFirst retainDelete=$retainDelete',
+  async ({ compactFirst, retainDelete }) => {
+    const f = await storage();
+    const peer = await addPeer(f, '📝');
+    const d = new Y.Doc({ gc: false });
+    const deletes: Bytes[] = [];
+    try {
+      for (const r of content((await f.owner.loadAccount(task)).records)) Y.applyUpdate(d, r.bytes);
+      const text = d.getText('peer'),
+        at = text.toString().indexOf('📝');
+      expect(at).toBeGreaterThanOrEqual(0);
+      d.on('update', (bytes) => deletes.push(bytes.slice()));
+      text.delete(at, 1);
+      text.delete(at, 1);
+    } finally {
+      d.destroy();
+    }
+    expect(deletes).toHaveLength(2);
+    for (const del of deletes) await addOwn(f, del);
+    if (!retainDelete) await addOwn(f);
+    const draft = edit('local draft');
+    await addUnallocated(f, draft);
+
+    const raw = await capture(f);
+    expect(raw.kind).toBe('complete');
+    expect(raw.verdict).toBe('covered');
+    expect(has(raw.opened, peer)).toBe(true);
+    expect(has(raw.sources, draft)).toBe(true);
+    for (const del of deletes) expect(has(raw.opened, del)).toBe(true);
+    if (compactFirst) {
+      const trim = await f.owner.compact(task, noJournal);
+      expect(trim).toMatchObject({ status: 'compacted', removed: raw.seq });
+      const merged = await capture(f);
+      expect(merged.seq).toEqual([trim.stateSequence]);
+      expect(merged.verdict).toBe('covered');
+      expect(compareCoverage(merged.saved, raw.saved)).toBe('covered');
+      for (const del of deletes) expect(has(merged.opened, del)).toBe(true);
+    }
+    expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
+      kind: 'removed',
+      revision: 1,
+    });
+    const base = await capture(f);
+    expect(base.kind).toBe('baseline-plus-suffix');
+    expect(base.seq).toEqual([0]);
+    expect(deletedEmoji(base.saved[0]!, peer)).toBe(compactFirst ? '📝' : '\ufffd\ufffd');
+    expect(has(base.opened, peer)).toBe(true);
+    expect(has(base.sources, draft)).toBe(true);
+    expect(has(base.originals, deletes[0]!)).toBe(false);
+    expect(has(base.originals, deletes[1]!)).toBe(retainDelete);
+    expect(base.verdict).toBe(compactFirst || retainDelete ? 'covered' : 'unresolved');
+    const deletionWitness = raw.opened.find((u) => Buffer.from(u).equals(deletes[0]!))!;
+    expect(compareCoverage(base.saved, [...base.originals, deletionWitness])).toBe('covered');
+    expect(compareCoverage(base.saved, raw.originals)).toBe('covered');
+
+    const suffix = await addPeer(f, 'later');
+    const extended = await capture(f);
+    expect(extended.seq).toHaveLength(2);
+    expect(has(extended.opened, suffix)).toBe(true);
+    expect(extended.verdict).toBe(base.verdict);
+    const trim = await f.owner.compact(task, noJournal);
+    expect(trim).toMatchObject({ status: 'retained', removed: [], stateSequence: null });
+    const after = await capture(f);
+    expect(after.seq).toEqual(extended.seq);
+    expect(after.saved).toEqual(extended.saved);
+    expect(after.verdict).toBe(extended.verdict);
+  },
+);
+
+it('distinguishes the conflicting signed originals before and after trim, then measures what survives reduction', async () => {
+  const f = await storage();
+  const x = edit('ABC', 611),
+    y = edit('XYZ', 611);
+  await addOwn(f, x);
+  await addOwn(f, y);
+  await addOwn(f);
+  const before = await capture(f);
+  expect(before.verdict).toBe('coverage-identity-conflict');
+  const trim = await f.owner.compact(task, noJournal);
+  expect(trim).toMatchObject({ status: 'compacted', removed: before.seq });
+  const merged = await capture(f);
+  expect(merged.seq).toEqual([trim.stateSequence]);
+  for (const u of [x, y]) expect(has(merged.opened, u)).toBe(true);
+  expect(merged.verdict).toBe('coverage-identity-conflict');
+  expect(compareCoverage(merged.saved, [])).toBe('covered');
+  expect(compareCoverage(merged.saved, before.saved)).toBe('coverage-identity-conflict');
+  expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
+    kind: 'removed',
+  });
+  const reduced = await capture(f);
+  expect(reduced.seq).toEqual([0]);
+  for (const u of [x, y]) expect(has(reduced.originals, u)).toBe(false);
+  expect(reduced.verdict).toBe('covered');
+  expect(compareCoverage(reduced.saved, merged.originals)).toBe('coverage-identity-conflict');
+});
+
+it.each([false, true])(
+  'keeps exact pending frames across trim and resolves them on delivery (reduced=%s)',
+  async (reduced) => {
+    const f = await storage();
+    if (reduced)
+      expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
+        kind: 'removed',
+      });
+    // Prepare a real signed peer receipt but delay persisting it. Another writer has seen
+    // its update and writes immediately to its right. Only that dependent update is on disk.
+    const { update, record } = await f.protocol.appendPeer(false, ' remote basis');
+    const d = new Y.Doc({ gc: false }),
+      edits: Bytes[] = [];
+    try {
+      for (const r of content((await f.owner.loadAccount(task)).records)) Y.applyUpdate(d, r.bytes);
+      Y.applyUpdate(d, update);
+      d.on('update', (u) => edits.push(u.slice()));
+      const t = d.getText('peer');
+      t.insert(t.length, '!');
+    } finally {
+      d.destroy();
+    }
+    expect(edits).toHaveLength(1);
+    const local = edits[0]!;
+    await addUnallocated(f, local);
+    const pending = await capture(f);
+    expect(pending.verdict).toBe('pending');
+    expect(has(pending.sources, local)).toBe(true);
+    expect(has(pending.saved, local)).toBe(true);
+    const held = await f.owner.compact(task, noJournal);
+    expect(held).toMatchObject({ status: 'retained', stateSequence: null, removed: [] });
+    const again = await capture(f);
+    expect(again.saved).toEqual(pending.saved);
+    expect(again.verdict).toBe('pending');
+    await persistPeer(f, update, record);
+    const complete = await capture(f);
+    expect(has(complete.opened, update)).toBe(true);
+    expect(complete.verdict).toBe('covered');
+  },
+);
+
+it('includes the verified installed checkpoint in both the full and reduced observations', async () => {
+  const f = await storage(),
+    first = f.protocol.rows.length;
+  await f.protocol.appendHistory();
+  const [state, head] = (f.protocol.rows as OpenedRecord[]).slice(first);
+  if (state?.kind !== 'state' || head?.kind !== 'heads')
+    throw Error('Expected checkpoint installation');
+  await f.owner.append(task, [state]);
+  const before = await f.owner.spoolWitness(task),
+    after = await extendSpoolWitness(before, head.bytes, crypto.subtle);
+  await f.owner.appendSpool(task, head, { before, after });
+  const raw = await capture(f);
+  expect(has(raw.installed, state.bytes)).toBe(true);
+  expect(raw.verdict).toBe('covered');
+  expect(await f.owner.compact(task, noJournal)).toMatchObject({
+    status: 'compacted',
+    removed: raw.seq,
+  });
+  const merged = await capture(f);
+  expect(has(merged.installed, state.bytes)).toBe(true);
+  expect(merged.verdict).toBe('covered');
+  expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
+    kind: 'removed',
+  });
+  const base = await capture(f);
+  expect(has(base.installed, state.bytes)).toBe(true);
+  expect(base.verdict).toBe('covered');
+});

@@ -98,7 +98,7 @@ export async function memberFixture() {
     ownPrevious = zero,
     lastCheckpoint = null;
   const add = (kind, data) => rows.push({ seq: rows.length + 1, gen: 1, kind, bytes: data });
-  const appendPeer = async (remove = false) => {
+  const appendPeer = async (remove = false, insertion = 'peer text') => {
     let update;
     const capture = (u) => {
       update = new Uint8Array(u);
@@ -106,7 +106,7 @@ export async function memberFixture() {
     peerDoc.on('update', capture);
     const text = peerDoc.getText('peer');
     if (remove && text.length) text.delete(0, 1);
-    else text.insert(text.length, 'peer text');
+    else text.insert(text.length, insertion);
     peerDoc.off('update', capture);
     const pr = { ...route, credential: peer.id, history: historyPublisher(history, peer.id) };
     const envelope = await sealNetworkEnvelope(
@@ -181,12 +181,15 @@ export async function memberFixture() {
     previous = accepted.link;
     return { update, record, envelope, proof };
   };
-  const appendOwn = async (kind = 'accepted') => {
-    const own = ++ownPosition;
+  function defaultOwnUpdate() {
     const d = new Y.Doc({ gc: false });
     d.getText('own').insert(0, 'unaccepted local writing');
     const update = new Uint8Array(Y.encodeStateAsUpdate(d));
     d.destroy();
+    return update;
+  }
+  const appendOwn = async (kind = 'accepted', update = defaultOwnUpdate()) => {
+    const own = ++ownPosition;
     const capsule = makeSourceCapsule(route, [
         { actor: route.principal, kind: 'human', bytes: update },
       ]),
