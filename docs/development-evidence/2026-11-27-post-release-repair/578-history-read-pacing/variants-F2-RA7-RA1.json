@@ -1,0 +1,63 @@
+{
+ "base": "30c2b4ad7",
+ "before": {
+  "src/account/historyMaintenance.ts": "c7fb0d2b263862b7ae1187f1d155b806269ade274c16d9755ccd5782f3f391f0",
+  "src/account/historyPacing.ts": "ab97d1a5aa9c75865aeadd83ce58ac16b5a03ffb527bea3442e4b8173e6400d4",
+  "src/account/privateDeliveryHttp.ts": "fccb2703e36fb2480bc46df6ce82c8b9c5d59dd7c6eddc18fe7a13cf5daa962c",
+  "src/account/requestPacing.ts": "4c397312198831ef6fde61f46aae736983dda5cfff396ae886d5ebedd7a3241b",
+  "src/account/scopedTransport.ts": "8058d576444bbcf56310830a362fe96522c790cee970d15f27fbbd5f5a639ace",
+  "src/crdt/accountReceive.ts": "d1c271f2df5acfae9dec8bb8c1f92f34615e3ca8176a3e573d2e913043e8add0",
+  "src/crdt/historyCommand.ts": "c8ce7b6b67f15523c299428e7672a68395b9743aa0e899dda7bc1a4808db0cf5",
+  "src/crdt/historyOwner.ts": "a72830fc8f7048e0f7af3d44b5502fbde8791f3d3315b8a159b8950048c080ed",
+  "src/crdt/historySource.ts": "b16efca1db30e19d835ce50a11f50e08f6c3b3a4ec955ed6bb990252a23937af"
+ },
+ "results": {
+  "F2": {
+   "file": "src/account/requestPacing.ts",
+   "what": "the floor needs a spare unit in the mirror (the first version of this step)",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, E: the floor ignores units, so full-rate sync with two requests always out, which holds the estimate below one unit, still leaves history the floor's pace, not just the last-place floor's"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 38.7
+  },
+  "RA1": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "no check at dispatch: an admitted background request is sent whatever sync took meanwhile",
+   "unit": {
+    "passed": 73,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, A: an admission is checked again when the request goes on the wire; if sync took the places meanwhile it is held back, not sent or charged, and sent afresh later, and the next sync request is admitted as alone (Codex finding 2)",
+     "historyReadPacing.test.ts: round 2, A and B: a request held back at dispatch keeps its place in time: under the same busy sync it is sent the moment a place is free again, not ten seconds later",
+     "historyReadPacing.test.ts: round 2, A: a grant that has already sent once is not given back when the transport's second send is held back, so the floors still count that send as a start (found while writing the record)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 39.4
+  },
+  "RA7": {
+   "file": "src/account/requestPacing.ts",
+   "what": "a grant that already sent once is given back when the transport's second send is held back (the version before the fix)",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, A: a grant that has already sent once is not given back when the transport's second send is held back, so the floors still count that send as a start (found while writing the record)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 38.4
+  }
+ }
+}

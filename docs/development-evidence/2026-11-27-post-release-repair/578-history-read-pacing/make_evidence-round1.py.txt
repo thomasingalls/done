@@ -1,0 +1,88 @@
+"""Builds evidence.json for phase 578 from the run outputs (python3 -I make_evidence.py)."""
+import hashlib, json, subprocess
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+S = '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/578b'
+R = W + '/docs/development-evidence/2026-11-27-post-release-repair/578-history-read-pacing'
+sha = lambda p: hashlib.sha256(open(W + '/' + p, 'rb').read()).hexdigest()
+base = lambda p: hashlib.sha256(subprocess.run(['git', 'show', '30c2b4ad7:' + p], cwd=W, capture_output=True, check=True).stdout).hexdigest()
+product = ['src/account/requestPacing.ts', 'src/account/historyPacing.ts', 'src/account/scopedTransport.ts', 'src/crdt/historySource.ts',
+           'src/account/historyMaintenance.ts', 'src/crdt/historyCommand.ts', 'src/crdt/historyOwner.ts', 'src/crdt/accountReceive.ts']
+tests = ['test/historyReadPacing.test.ts', 'test/historyCommandSteps.test.ts', 'test/account-sessions/scoped-client.test.mjs']
+variants = json.load(open(S + '/variants/variants.json'))
+cases = json.load(open(S + '/variants/case-variants.json'))
+lab = json.load(open(S + '/lab/runs/summary.json'))
+lines = json.load(open(S + '/lines.json'))
+numbers = {}
+for l in open(S + '/unit-numbers.txt'):
+    k, v = l.split(': ', 1)[0], l[l.index('{'):]
+    numbers[k.replace('phase 578, ', '')] = json.loads(v)
+e = {
+ 'phase': 578, 'date': '2026-11-29', 'slug': '578-history-read-pacing',
+ 'title': 'History reads are paced so sync keeps its share of the request allowance',
+ 'base': {'commit': '30c2b4ad72305b21cc2c4fcd9d8c216d163f9c53', 'tree': '00935fa29ef79183806a74efa796c356488195c8',
+          'description': 'phases 575 to 577, signed in by the operator on 2026-11-29 while this step was built; branch claude/history-size-and-sending; worktree l2-onboarding-863db1; nothing staged, committed or pushed'},
+ 'securityReview': {'status': 'pending', 'note': 'This step changes how a device sends history requests and retries a refused one, and touches readHistorySource and the exchange helper of runHistoryMaintenance.'},
+ 'operatorWords': {
+   'condition': "it's important to me that we don't create an unskippable pause on user input if we're running maintenance tasks automatically",
+   'recommendations': "i'm happy to adopt these recommendations", 'order': 'looks good to me'},
+ 'investigationWords': 'Let snapshots take longer on fast connections (about 12 → 21 s at 2,207 uploads, no delay) so they never use sync\'s share of the request allowance? Yes. Do not raise the service allowance instead.',
+ 'coordinatingSession': {'decided': 'scope and the seven requirements (its brief, from the investigation sketch of S4)'},
+ 'flag': 'VITE_ACCOUNT_HISTORY_AUTO stays 0', 'deployed': False,
+ 'productCodeChanged': True, 'accountServiceChanged': False, 'storedOrWireFormatChanged': False, 'serviceMessageChanged': False,
+ 'serviceRouteOrSchemaChanged': False, 'productStringsChanged': False, 'loggingAdded': False, 'environmentSwitchOrTestHookAdded': False,
+ 'phase575CoordinationChanged': False,
+ 'sourceSha256': {p: sha(p) for p in product},
+ 'baseSha256': {p: base(p) for p in product if p not in ('src/account/requestPacing.ts', 'src/account/historyPacing.ts')},
+ 'testSha256': {p: sha(p) for p in tests},
+ 'testBaseSha256': {p: base(p) for p in tests if p != 'test/historyReadPacing.test.ts'},
+ 'otherChanged': {'docs/account-crypto/constructions.json': 'historySource.ts done/checkpoint/v1 site 283 -> 290',
+                  'docs/account-crypto/census.json': 'recorded', 'docs/release-validation-graph.json': 'recorded', 'docs/release-validation-manifest.json': 'recorded'},
+ 'lines': lines,
+ 'parameters': {'SESSION_ALLOWANCE': {'burst': 120, 'perSecond': 16, 'active': 4},
+                'BACKGROUND_PACING': {'reserve': 60, 'active': 1, 'startActive': 2, 'floorMs': 1000, 'lingerMs': 10000},
+                'costs': {'single': [1, 'refund 1 on 429'], 'batch': [4, 'refund 3 on 429'], 'grant': [1, 'refund 0 on 429'], 'notification': [0, 'not counted']},
+                'mirrorStarts': 'empty'},
+ 'requirements': {
+   '1-no-sync-refusal': {'where': ['RP sent/pump', 'ST charged/cost'], 'guarantee': 'normal rule leaves >= 60 units and two places for sync, as far as the mirror sees; exceptions: sync bursts past 60 units, the floor (<= 1 unit a second, only once sync alone spent the reserve), sync going from two to four in flight during one history round trip, clients of the session the mirror cannot see', 'tests': ['A2', 'A7', 'A8', 'A10', 'A11', 'scoped']},
+   '2-slow-never-stop': {'where': ['HP loop', 'ST background (429 at once)'], 'tests': ['A5', 'A6', 'B2']},
+   '3-stop-reaches-wait': {'where': ['RP admit', 'ST admit (signals)', 'HP paced (steps.signal)'], 'tests': ['A9', 'A12', 'B3']},
+   '4-no-wait-after-signing': {'where': ['HS read/source', 'HM exchange', 'HC previous'], 'tests': ['A2', 'A5', 'B1', 'B2'],
+       'betweenSigningAndSending': 'no pacing; existing: durable() for maintenance exchanges, the transport waits for login access and a grant (renewal once in five minutes), all inside the transport 10 s deadline'},
+   '5-numbers': {'choice': 'copy in requestPacing.ts SESSION_ALLOWANCE, test against REQUEST_LIMITS loaded at run time', 'tests': ['A1']},
+   '6-not-slowed': {'tests': ['A3', 'A4', 'A13'], 'exception': 'right after an owner opens the mirror is empty; history goes at the floor until it holds 61 units (packaged history.spec.ts:24 16.4 s vs 6.6 s)'},
+   '7-honest-text': {'strings': ['Checking and saving history… (AccountHistory.tsx 177): stays true', 'history-capacity sentence: now only from a busy login'], 'newProductStrings': 0}},
+ 'tests': {
+   'new': {'test/historyReadPacing.test.ts': 13},
+   'changed': {'test/historyCommandSteps.test.ts': '41 -> 45', 'test/account-sessions/scoped-client.test.mjs': '17 -> 18'},
+   'caseVariants': cases,
+   'unitFiles': {'files': open(S + '/unit-files.txt').read().split(), 'tip': '294 passed', 'log': 'unit-related.log.gz'},
+   'node': {'files': 163, 'tip': {'tests': 1278, 'passed': 1246, 'failed': 24, 'cancelled': 1, 'skipped': 7, 'minutes': 18.3},
+            'passAlone': ['account-checkpoint-contract/native.test.mjs:246 (cancelled at 120 s; 70 s alone)', 'account-recovery/install-native.test.mjs:28 (EADDRINUSE 4999)', 'account-receive-transport/controls.test.mjs:28 (1 !== 2 under load; passed alone; passed in phase 575)'],
+            'sameAtBase': 22, 'baseWindowSeconds': 86},
+   'browser': {'flags': 'pnpm build default flags (local reduction and range receive off)', 'base': '12 passed 5.9 min', 'tipFirst': '11 passed, 1 failed (history.spec.ts:203)', 'tipFinal': '12 passed 6.6 min',
+               'controlL2': 'history.spec.ts:203 failed with the old rule built in', 'slower': 'history.spec.ts:24 16.4 s vs 6.6 s (empty mirror at open, most likely; not measured)'},
+   'releaseValidation': '178 passed', 'ciSessions': '71 passed', 'contractChecks': 'all exit 0', 'typecheckFormatLint': 'exit 0'},
+ 'variants': {'driver': 'variants.py.txt', 'results': 'variants.json', 'count': len(variants['results']) - 1,
+              'allCaught': all((v.get('unit', {}).get('failed') or v.get('node', {}).get('failed')) for k, v in variants['results'].items() if k != 'NONE'),
+              'byVariant': {k: {'file': v.get('file'), 'what': v.get('what')} for k, v in variants['results'].items() if k != 'NONE'},
+              'first': 'variants-first.json', 'second': 'variants-second.json', 'F3rerun': 'variants-F3.json'},
+ 'measurements': {'fakeClock': numbers, 'lab': lab,
+                  'labNotes': {'seed': '565i/lab/snap-2000, 2,207 uploads', 'flags': 'released flags, VITE_ACCOUNT_HISTORY_AUTO=0', 'bound': 'max(1000, 2 x idle max)',
+                               'claim': 'no non-history 429 at 0 ms: held in tip0, tip0b, tipp; base runs drew 0 to 2 sync 429s a command',
+                               'pruneEnd': 'a card typed on the busy device at the end of its prune took about 2 s, at the base too (basep2); HIST-PRUNE-END-SEND'}},
+ 'decidedWithoutAsking': ['sync never paced', 'reserve 60', 'history takes all refill sync leaves', 'one history request at a time', 'start only with at most two in flight',
+                          'floor of one a second ignoring units, keeping places', 'mirror starts empty', 'stopped requests linger 10 s, failed connections do not',
+                          'batch charged 4, refused batch refunds 3, refused grant 0', '429 empties the mirror', 'optional request hooks', 'durable() left in place',
+                          'background access as a second binding', 'mutations re-sent with a fresh signature after a capacity refusal', 'numbers copied and tested', 'lab transform'],
+ 'foundAndLeft': ['floor costs sync about one refusal every ten seconds at the full rate', 'paced command holds the owner turn (HIST-TURN-HELD)', 'unseen clients of the same session',
+                  'durable() and transport waits between signing and sending, pre-existing', 'commands right after open are slower', 'history-capacity now only from a busy login',
+                  'client and service numbers can differ across deployments', 'two-device fit sizes estimated', 'prune-end card about 2 s, at base too (HIST-PRUNE-END-SEND)'],
+ 'notEstablished': ['a phone', 'the replay source exchange path (no test reaches it)', 'sync concurrency beyond the lab', '150 ms delay', 'constant typing', 'process-wide ceiling', 'why controls.test.mjs:28 failed once under load'],
+ 'forSecurityReviewFirst': ['the mirror only errs low (RP sent, ST charged and cost)', 'mutations re-sent with a fresh signature after a capacity refusal (HP loop, HM exchange)', 'replay and exchange helper build and sign inside the hook (HS, HM, HC)'],
+ 'docsTouched': ['docs/decisions.md', 'docs/product-backlog.md', 'docs/account-service-history-automatic.md'],
+ 'runs': {'summary': 'runs-summary.txt', 'span': '2026-11-29 01:30 to 04:20', 'overlap': 'ps checked before every heavy run; no other agent test run seen'},
+ 'refusedToolCall': 'none', 'filesNotMine': ['docs/progress.md', 'the coordinating session entries in docs/decisions.md'],
+ 'leftToCoordinator': ['README "At review"', 'coordinatorReview in evidence.json', 'docs/progress.md'],
+}
+json.dump(e, open(R + '/evidence.json', 'w'), indent=1, ensure_ascii=False)
+print('wrote', R + '/evidence.json', 'variants', e['variants']['count'], 'allCaught', e['variants']['allCaught'])

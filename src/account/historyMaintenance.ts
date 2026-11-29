@@ -52,6 +52,10 @@ export interface HistoryMaintenanceProgress {
   } | null;
 }
 export const HISTORY_PROGRESS_LIMIT = HISTORY_CHECKPOINT_LIMIT + HISTORY_ADMISSION_LIMIT + 8192;
+/** An exchange is handed to the transport within this long of its expiry being created, or built
+ * and signed afresh (phase 578): with the history transport's own 10 s deadline it then reaches
+ * the service with at least a third of its 30 s lifetime left. */
+const HISTORY_EXCHANGE_SEND_WITHIN_MS = 10_000;
 export function parseHistoryMaintenanceProgress(input: unknown): HistoryMaintenanceProgress {
   if (JSON.stringify(input).length > HISTORY_PROGRESS_LIMIT)
     throw Error('History progress too large');
@@ -123,6 +127,10 @@ export interface HistoryMaintenanceIO {
     next: HistoryMaintenanceProgress,
   ): Promise<void>;
   exchange(request: HistoryExchange): Promise<unknown>;
+  /** Optional (phase 578): runs one exchange. `attempt` builds, signs and sends a fresh request each
+   * time it is called, so the hook may wait before calling it (pacing) and call it again after a
+   * refusal that executed nothing. Without it, `attempt` runs once. */
+  request?<T>(attempt: () => Promise<T>): Promise<T>;
 }
 export type HistoryMaintenanceCommand =
   | 'inspect'
@@ -310,22 +318,39 @@ export async function runHistoryMaintenance(
       throw new HistoryRefusal('history-reply-unverified', 'History catalog regressed or forked');
     if (!same(held, catalog)) await save({ ...current(), catalog });
   };
+  const send = <T>(attempt: () => Promise<T>): Promise<T> =>
+    io.request ? io.request(attempt) : attempt();
   const exchange = async (action: HistoryExchange['action'], payload: unknown) => {
-    const request = parseHistoryExchange({
-      v: 1,
-      kind: 'history-checkpoint-request',
-      ...scope,
-      epoch: p.epoch,
-      head: p.head,
-      nonce: hex(random(32)),
-      expiresAt: (io.now?.() ?? Date.now()) + HISTORY_EXCHANGE_REQUEST_LIFETIME_MS,
-      action,
-      payload,
-      signature: '00'.repeat(64),
+    // Phase 578: built and signed inside the attempt, so a wait for the allowance comes before
+    // signing, and a request refused for capacity is signed afresh. Progress is checked before the
+    // request's expiry is created, since that check can go through the storage queue, and again
+    // once it is signed, for anything saved meanwhile (from memory unless custody changed). If that
+    // second check took long enough to eat into the request's lifetime, the request is not sent: it
+    // is built and signed afresh.
+    const { request, raw } = await send(async () => {
+      for (;;) {
+        guard();
+        await durable();
+        const created = io.now?.() ?? Date.now();
+        const request = parseHistoryExchange({
+          v: 1,
+          kind: 'history-checkpoint-request',
+          ...scope,
+          epoch: p.epoch,
+          head: p.head,
+          nonce: hex(random(32)),
+          expiresAt: created + HISTORY_EXCHANGE_REQUEST_LIFETIME_MS,
+          action,
+          payload,
+          signature: '00'.repeat(64),
+        });
+        request.signature = await owner.sign(await historyExchangeMessage(request));
+        await durable();
+        guard();
+        if ((io.now?.() ?? Date.now()) - created > HISTORY_EXCHANGE_SEND_WITHIN_MS) continue;
+        return { request, raw: await io.exchange(structuredClone(request)) };
+      }
     });
-    request.signature = await owner.sign(await historyExchangeMessage(request));
-    await durable();
-    const raw = await io.exchange(structuredClone(request));
     guard();
     const page = await unverified(async () => {
       const page = await verifyHistoryCheckpointPage(raw, request, p.pin);

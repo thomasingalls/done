@@ -1,0 +1,30 @@
+{
+  "base": "30c2b4ad7",
+  "before": {
+    "src/account/historyMaintenance.ts": "40574fe15340d493f1f508d3d9920731dff15fbf53aea331b7c8f0e26446f932",
+    "src/account/historyPacing.ts": "8f03bbdbcb2ce1f98dbd6b67e08d84596c74d953194873391e1838fe48c8ecf9",
+    "src/account/requestPacing.ts": "82a469800a5f81b8e3f32ff785161a3af902b90b36088257e26eb6a69a6d366f",
+    "src/account/scopedTransport.ts": "6e989eb85ac56e8b9dd3a55c48e35668576ea6a8db9249d4426e9f9694592a9a",
+    "src/crdt/accountReceive.ts": "d1c271f2df5acfae9dec8bb8c1f92f34615e3ca8176a3e573d2e913043e8add0",
+    "src/crdt/historyCommand.ts": "c8ce7b6b67f15523c299428e7672a68395b9743aa0e899dda7bc1a4808db0cf5",
+    "src/crdt/historyOwner.ts": "a72830fc8f7048e0f7af3d44b5502fbde8791f3d3315b8a159b8950048c080ed",
+    "src/crdt/historySource.ts": "b16efca1db30e19d835ce50a11f50e08f6c3b3a4ec955ed6bb990252a23937af"
+  },
+  "results": {
+    "F3": {
+      "file": "src/account/requestPacing.ts",
+      "what": "the floor takes the fourth place too (the second version of this step)",
+      "unit": {
+        "passed": 56,
+        "failed": [
+          "historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, and a request that ended without a response holds its place for 10 s (requirements 1 and 3)"
+        ]
+      },
+      "node": {
+        "passed": 18,
+        "failed": []
+      },
+      "seconds": 37.2
+    }
+  }
+}

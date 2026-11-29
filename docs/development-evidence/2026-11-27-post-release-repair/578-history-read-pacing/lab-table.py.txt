@@ -1,0 +1,15 @@
+"""lab578 (second round: with grants by rule and hold-backs): markdown rows from summary.json (python3 -I table.py summary.json run ...)."""
+import json, sys
+s = json.load(open(sys.argv[1]))
+for name in sys.argv[2:]:
+    r = s[name]
+    for c in r['commands']:
+        if c['cmd'] not in ('create', 'verify', 'prune', 'resume', 'create2', 'verify2', 'resume2'): continue
+        mx = lambda v: '–' if v is None else str(v)
+        over = ', '.join('%s %d ms at +%d' % (o['role'], o['ms'] or -1, o['typedAt']) for o in c['over']) or 'none'
+        p = c['paced']
+        print('| %s | %d | %d | %s %s | %s | %s / %s | %d / %d | %s | %d / %d | %s | %s | %s |' % (
+            name, r['rtt'], r['bound'], c['cmd'], c['role'], c['durationMs'], mx(c['busyToPeerMaxMs']), mx(c['otherToBusyMaxMs']),
+            c['probes'][0], c['probes'][1], over, c['429']['history'], c['429']['other'],
+            ('%d, %.1f s, longest %d ms' % (p['count'], p['totalMs'] / 1000, p['longestMs'])) if p['count'] else '–',
+            ', '.join('%s %d' % kv for kv in sorted(c.get('rules', {}).items())) or '–', c.get('heldBack', '–')))

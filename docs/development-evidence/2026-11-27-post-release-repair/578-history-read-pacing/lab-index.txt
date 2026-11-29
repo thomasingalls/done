@@ -1,0 +1,10 @@
+start r2tip0 build=tip rtt=0 07:56:49 load { 3.71 4.93 8.76 } foreign: 
+end r2tip0 08:00:01 exit 0 load { 2.13 3.56 7.40 } listening: 0
+r2tip0 rc=0
+start r2tip50 build=tip rtt=50 08:00:01 load { 2.13 3.56 7.40 } foreign: 
+end r2tip50 08:03:16 exit 0 load { 2.50 3.17 6.45 } listening: 0
+r2tip50 rc=0
+start r2tip0b build=tip rtt=0 08:03:16 load { 2.50 3.17 6.45 } foreign: 
+end r2tip0b 08:06:28 exit 0 load { 4.10 3.51 5.91 } listening: 0
+r2tip0b rc=0
+batch-done 08:06:28

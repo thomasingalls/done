@@ -1,0 +1,12 @@
+r2tip0 rtt 0 bound 1316 errors 0
+  create  A  16725 ms | probes n=10 max 532 over=[] | requests {('hist', 200): 283, ('other', 200): 25} | page-level 429s {} | paced waits n=283 total=10.3 s longest=360 ms rules {'normal': 283} | held back 0 | other requests at once, most 1
+  verify  B  16791 ms | probes n=10 max 557 over=[] | requests {('hist', 200): 282, ('other', 200): 27} | page-level 429s {} | paced waits n=282 total=10.3 s longest=360 ms rules {'normal': 282} | held back 0 | other requests at once, most 1
+  prune   A   2949 ms | probes n=1 max 587 over=[] | requests {('hist', 200): 5, ('other', 200): 5} | page-level 429s {} | paced waits n=5 total=0.0 s longest=0 ms rules {'normal': 5} | held back 0 | other requests at once, most 1
+r2tip0b rtt 0 bound 1284 errors 0
+  create  A  16947 ms | probes n=10 max 543 over=[] | requests {('hist', 200): 283, ('other', 200): 29} | page-level 429s {} | paced waits n=283 total=10.5 s longest=357 ms rules {'normal': 283} | held back 0 | other requests at once, most 1
+  verify  B  16806 ms | probes n=10 max 554 over=[] | requests {('hist', 200): 282, ('other', 200): 27} | page-level 429s {} | paced waits n=282 total=10.3 s longest=352 ms rules {'normal': 282} | held back 0 | other requests at once, most 1
+  prune   A   2991 ms | probes n=1 max 585 over=[] | requests {('hist', 200): 5, ('other', 200): 5} | page-level 429s {} | paced waits n=5 total=0.0 s longest=0 ms rules {'normal': 5} | held back 0 | other requests at once, most 1
+r2tip50 rtt 50 bound 1890 errors 0
+  create  A  21789 ms | probes n=13 max 743 over=[] | requests {('hist', 200): 283, ('other', 200): 32} | page-level 429s {} | paced waits n=283 total=0.0 s longest=0 ms rules {'normal': 283} | held back 0 | other requests at once, most 1
+  verify  B  21841 ms | probes n=13 max 767 over=[] | requests {('hist', 200): 282, ('other', 200): 32} | page-level 429s {} | paced waits n=282 total=0.0 s longest=0 ms rules {'normal': 282} | held back 0 | other requests at once, most 1
+  prune   A   3319 ms | probes n=2 max 1789 over=[] | requests {('hist', 200): 5, ('other', 200): 5} | page-level 429s {} | paced waits n=5 total=0.0 s longest=0 ms rules {'normal': 5} | held back 0 | other requests at once, most 1

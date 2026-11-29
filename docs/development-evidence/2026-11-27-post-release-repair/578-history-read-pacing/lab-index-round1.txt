@@ -1,0 +1,22 @@
+start tip0 build=tip rtt=0 02:57:47 load { 4.68 5.42 5.27 } foreign: 
+end tip0 03:00:50 exit 0 load { 5.95 5.37 5.25 } listening: 0
+tip0 rc=0
+start tip50 build=tip rtt=50 03:00:50 load { 5.95 5.37 5.25 } foreign: 
+end tip50 03:04:07 exit 0 load { 5.13 5.03 5.11 } listening: 0
+tip50 rc=0
+start base0 build=base rtt=0 03:04:08 load { 5.13 5.03 5.11 } foreign: 
+end base0 03:07:03 exit 0 load { 6.58 6.18 5.61 } listening: 0
+base0 rc=0
+start tip0b build=tip rtt=0 03:07:03 load { 6.58 6.18 5.61 } foreign: 
+end tip0b 03:10:19 exit 0 load { 4.90 5.54 5.45 } listening: 0
+tip0b rc=0
+batch-done 03:10:19
+start basep build=base rtt=0 03:17:42 load { 4.93 4.94 5.16 } foreign: 
+end basep 03:20:53 exit 0 load { 3.61 4.47 4.92 } listening: 0
+basep rc=0
+start tipp build=tip rtt=0 03:20:53 load { 3.61 4.47 4.92 } foreign: 
+end tipp 03:23:56 exit 0 load { 4.36 4.64 4.92 } listening: 0
+tipp rc=0
+start basep2 build=base rtt=0 03:24:22 load { 3.76 4.47 4.85 } foreign: 
+end basep2 03:27:34 exit 0 load { 5.33 4.73 4.87 } listening: 0
+basep2 rc=0

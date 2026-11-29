@@ -617,7 +617,11 @@
     },
     {
       "path": "src/account/historyMaintenance.ts",
-      "sha256": "6c4656f0dc7a7889fd0b2e0de3a8330f64715380e45f9b3dfcdf5b2a414bc7d9"
+      "sha256": "0893bb7b19c6868e0736195b98c3aefc9be44c0070bd2ba2c989d08332fc81dc"
+    },
+    {
+      "path": "src/account/historyPacing.ts",
+      "sha256": "ab97d1a5aa9c75865aeadd83ce58ac16b5a03ffb527bea3442e4b8173e6400d4"
     },
     {
       "path": "src/account/historyReadRetry.ts",
@@ -693,7 +697,7 @@
     },
     {
       "path": "src/account/privateDeliveryHttp.ts",
-      "sha256": "56102dfb06bfca7b48ae7ffabb5515aba84a89bfa2116745db0ec44a2d2c6d2e"
+      "sha256": "fccb2703e36fb2480bc46df6ce82c8b9c5d59dd7c6eddc18fe7a13cf5daa962c"
     },
     {
       "path": "src/account/privateDiscoveryHttp.ts",
@@ -732,8 +736,12 @@
       "sha256": "829f121e700f40e2e17515619e1c08407a78f0e8e1d5de1a4ee4f94b679e028f"
     },
     {
+      "path": "src/account/requestPacing.ts",
+      "sha256": "4c397312198831ef6fde61f46aae736983dda5cfff396ae886d5ebedd7a3241b"
+    },
+    {
       "path": "src/account/scopedTransport.ts",
-      "sha256": "6a141ce0e717b507e43192f19ea809d1c5ae89c1f01fb2c0367369eadf258ec4"
+      "sha256": "8058d576444bbcf56310830a362fe96522c790cee970d15f27fbbd5f5a639ace"
     },
     {
       "path": "src/account/sessionVault.ts",
@@ -849,7 +857,7 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "1b54c50b55590af99132aa1bb4a2a65bc24cc7a1d7869ea8f37c5415b1877256"
+      "sha256": "d1c271f2df5acfae9dec8bb8c1f92f34615e3ca8176a3e573d2e913043e8add0"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",
@@ -1109,7 +1117,7 @@
     },
     {
       "path": "src/crdt/historyCommand.ts",
-      "sha256": "668b1ccbfba44340fc4073819d472335f7b5e9eeae6b330a56ff47ec08b0899f"
+      "sha256": "c8ce7b6b67f15523c299428e7672a68395b9743aa0e899dda7bc1a4808db0cf5"
     },
     {
       "path": "src/crdt/historyCustody.ts",
@@ -1121,7 +1129,7 @@
     },
     {
       "path": "src/crdt/historyOwner.ts",
-      "sha256": "cec20929269bc8decb1965db8e1c99e9368d6042359052ecf415a059d2cabca5"
+      "sha256": "a72830fc8f7048e0f7af3d44b5502fbde8791f3d3315b8a159b8950048c080ed"
     },
     {
       "path": "src/crdt/historyReceiveFence.ts",
@@ -1129,7 +1137,7 @@
     },
     {
       "path": "src/crdt/historySource.ts",
-      "sha256": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833"
+      "sha256": "b16efca1db30e19d835ce50a11f50e08f6c3b3a4ec955ed6bb990252a23937af"
     },
     {
       "path": "src/crdt/inboundLedger.ts",
@@ -2595,7 +2603,7 @@
         },
         {
           "path": "src/crdt/historySource.ts",
-          "line": 283
+          "line": 290
         },
         {
           "path": "src/crdt/promotionGenesis.ts",

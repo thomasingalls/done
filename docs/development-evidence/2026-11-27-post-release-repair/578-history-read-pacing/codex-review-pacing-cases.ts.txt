@@ -1,0 +1,81 @@
+// Codex's control cases for its correctness review of phase 578 (2026-11-29), copied unchanged from its
+// disposable copy of test/historyReadPacing.test.ts as handed back (lines 876 to the end). They use
+// that file's helpers. Filed by the coordinating session; see correctness-review-codex.md.
+
+it('review: observe actual overlap in the published long-request case', async () => {
+  const run = await scenario({history:'paced', sync:[{every:100,path:'read-v2'}],syncMs:250});
+  const times = run.log.filter(e => e.kind==='sync' && e.status===200).map(e=>e.t);
+  const peak = Math.max(...times.map(t=>times.filter(start=>start<=t && start+250>t).length));
+  console.log('review long case', {peak, folded:run.folded});
+  expect(peak).toBe(1);
+});
+
+it('review: staggered finite sync calls can keep the concurrency floor closed', async () => {
+  const a = new RequestAllowance(), budget = new ScopedRequestBudget();
+  const stop = new AbortController();
+  await vi.advanceTimersByTimeAsync(10000);
+  let granted = false, full = 0, completed = 0, serviceActive = 0, threeMs = 0;
+  function issue() {
+    const slot=budget.acquire(SESSION);
+    if(!slot) { full++; return; }
+    const end=a.sent(1,1);
+    serviceActive++;
+    setTimeout(()=>{ slot(); serviceActive--; end('answered'); completed++; },3250);
+  }
+  for(let i=0;i<3;i++){issue();await vi.advanceTimersByTimeAsync(1000);}
+  void a.admit(stop.signal).then(release=>{granted = true; release();},()=>{});
+  for(let i=0;i<60;i++){
+    issue(); await vi.advanceTimersByTimeAsync(250); if(serviceActive===3) threeMs+=750;
+    await vi.advanceTimersByTimeAsync(750);
+  }
+  console.log('review busy slots',{granted,completed,refused:full,threeMs});
+  expect(full).toBe(0); expect(granted).toBe(false); expect(threeMs).toBe(45000);
+  stop.abort();
+});
+
+it('review: a server operation can hold a reservation after both timeouts', async () => {
+  const a = new RequestAllowance(), budget=new ScopedRequestBudget();
+  const serverPending=budget.acquire(SESSION)!;
+  const timedOut=a.sent(1,1);
+  await vi.advanceTimersByTimeAsync(10000); timedOut('stopped');
+  await vi.advanceTimersByTimeAsync(10001);
+  const sync = [1,2].map(()=>[budget.acquire(SESSION)!,a.sent(1,1)] as const);
+  const permit=await a.admit(new AbortController().signal);
+  const history=budget.acquire(SESSION)!;
+  expect(history).toBeDefined();
+  const syncBesideHistory=budget.acquire(SESSION);
+  history(); permit();
+  const syncWithoutHistory=budget.acquire(SESSION);
+  console.log('review unanswered work',{syncBesideHistory:!!syncBesideHistory,syncWithoutHistory:!!syncWithoutHistory});
+  expect(syncBesideHistory).toBeUndefined(); expect(syncWithoutHistory).toBeDefined();
+  syncWithoutHistory?.(); sync.forEach(([slot,end])=>{slot();end('answered')}); serverPending();
+});
+
+it('review: capacity can change between admission and sending', async () => {
+  for (const withHistory of [false,true]) {
+    const svc=service(10,250), d=device(svc,2), stop=new AbortController();
+    const send=(access:ScopedAccess,kind:string,id:number,hold?:number)=>access.fetch(
+      kind==='sync'?'/account/delivery/read-v2':'/account/history/v1/checkpoint',{
+        method:'POST',headers:{'Content-Type':kind==='sync'?'application/octet-stream':'application/json'},
+        body:kind==='sync'?binary({kind,id}):JSON.stringify({kind,id,hold}),signal:stop.signal});
+    const warm=send(d.sync,'sync',401);
+    await vi.advanceTimersByTimeAsync(8000); await warm;
+    let releaseSign!:()=>void;
+    const sign=new Promise<void>(r=>{releaseSign=r});
+    const history = withHistory ? pacedHistoryRequests(d.history,stop.signal)(async ()=>{
+      await sign; return send(d.history,'history',410,300);
+    }) : Promise.resolve();
+    await vi.advanceTimersByTimeAsync(1);
+    const three=[420,421,422].map(id=>send(d.sync,'sync',id));
+    await vi.advanceTimersByTimeAsync(5);
+    releaseSign();
+    await vi.advanceTimersByTimeAsync(5);
+    const fourth=send(d.sync,'sync',424);
+    await vi.advanceTimersByTimeAsync(2000);
+    await Promise.all([...three,fourth,history]);
+    const answers=svc.log.filter(e=>e.id===424).map(e=>e.status);
+    console.log('review grant to send',{withHistory, answers});
+    expect(answers).toEqual(withHistory?[429,200]:[200]);
+    stop.abort();d.close();
+  }
+});

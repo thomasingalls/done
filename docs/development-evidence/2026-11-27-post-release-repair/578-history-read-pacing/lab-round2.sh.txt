@@ -1,0 +1,23 @@
+#!/bin/zsh
+# Phase 578, second round lab: put the lab harness in scripts/performance/lab578, build the tip lab
+# bundle with the released flags, run r2tip0, r2tip50, r2tip0b one at a time, summarize, remove the
+# harness from scripts. Every step has a deadline.
+set -u
+W=/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+S=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/578b
+L=$S/lab
+cd $W || exit 2
+mkdir -p scripts/performance/lab578
+cp $L/r2src/harness.ts $L/r2src/playwright.config.ts $L/r2src/vite.config.ts $L/r2src/instrument.ts scripts/performance/lab578/
+echo "lab build start $(date +%T)" >> $S/runs2.txt
+rm -rf $L/builds/tip
+VITE_ACCOUNT_LEDGER=incremental VITE_ACCOUNT_BATCH=coordinated-2000 VITE_ACCOUNT_RETENTION_AUTO=1 VITE_ACCOUNT_RETENTION_RESUME=1 VITE_ACCOUNT_RANGE_RECEIVE=1 VITE_ACCOUNT_HISTORY_AUTO=0 \
+  timeout 600 pnpm exec vite build --config scripts/performance/lab578/vite.config.ts --minify false --outDir $L/builds/tip > $S/r2/build-lab-tip.log 2>&1
+RC=$?
+echo "lab build exit $RC $(date +%T); held anchor in bundle: $(grep -rl '__lab578?.held' $L/builds/tip | wc -l | tr -d ' '); rule anchor: $(grep -rl 'paced(waiter.since, now, rule)' $L/builds/tip | wc -l | tr -d ' ')" >> $S/runs2.txt
+if [ $RC -ne 0 ]; then rm -rf scripts/performance/lab578; exit $RC; fi
+printf 'r2tip0 0 tip\nr2tip50 50 tip\nr2tip0b 0 tip\n' | $L/batch2.sh
+python3 -I $L/summarize.py $L/runs2/r2tip0.json $L/runs2/r2tip50.json $L/runs2/r2tip0b.json > $L/runs2/summary.txt 2>&1
+echo "lab summary exit $? $(date +%T)" >> $S/runs2.txt
+rm -rf scripts/performance/lab578
+echo "lab harness removed $(date +%T); left: $(ls scripts/performance | grep -c lab578)" >> $S/runs2.txt

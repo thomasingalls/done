@@ -1,5 +1,6 @@
 import { isAccountAccess, accountServiceFetch, type AccountAccess } from './accountHttp';
 import {
+  BackgroundHeldBack,
   GrantDenied,
   NetworkAuthorityChanged,
   NetworkLoginUnavailable,
@@ -263,6 +264,9 @@ export async function privateDeliveryPost(
       for (const chunk of chunks) chunk.fill(0);
     }
   } catch (cause) {
+    // Not sent at all, so nothing to explain or record: the paced caller waits and sends a fresh
+    // request (phase 578).
+    if (cause instanceof BackgroundHeldBack) throw cause;
     if (
       propagateAuthorization &&
       (cause instanceof NetworkAuthorityChanged ||

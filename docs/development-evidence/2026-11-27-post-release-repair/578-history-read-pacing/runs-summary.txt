@@ -1,0 +1,105 @@
+base swap start 02:40:17 load { 5.15 4.66 4.72 }
+base lab build exit 0 02:40:22
+base vite build exit 0 02:40:27
+packaged-base start 02:40:27 load { 4.89 4.62 4.70 }
+automatic-history bundle seen 02:40:33
+restored 02:40:33
+packaged-base end 02:46:24 exit 0 load { 8.19 6.16 5.30 }
+tip pnpm build start 02:46:37
+tip pnpm build exit 0 02:46:44
+tip lab build exit 0 02:46:49
+packaged-tip start 02:46:58 load { 8.46 6.41 5.42 }
+packaged-tip end 02:54:10 exit 0 load { 3.87 4.83 5.03 }
+tip pnpm build 2 start 02:55:52
+tip pnpm build 2 exit 0 02:55:58
+packaged 203 exit 0 02:56:30
+L2 control swap 02:56:41
+L2 vite build exit 0
+L2 restored 02:56:46
+packaged L2 203 exit 1 02:57:14
+tip vite build 3 exit 0 02:57:18
+tip lab build 2 exit 0 02:57:34
+packaged-tip final start 03:10:58 load { 5.93 5.81 5.56 }
+packaged-tip final end 03:17:33 exit 0 load { 4.83 4.92 5.16 }
+variants final start 03:27:53
+variants final end 03:51:52
+node tip start 03:52:02 load { 6.06 5.60 5.20 }
+node tip end 04:10:19 exit 0 load { 8.34 18.41 19.42 }
+node alone tip start 04:11:07
+node alone tip exit 1 04:11:28
+node shrink tip exit 0 04:12:41
+node-base swap 04:12:57
+node-base files exit 1 04:14:00
+node-base decision exit 1 04:14:23
+node-base restored 04:14:23
+unit final start 04:14:43
+unit final exit 0 04:15:20
+contract checks start 04:17:55
+contract checks end 04:18:11
+release-validation start 04:18:20
+release-validation exit 0 04:19:23
+ci sessions exit 0 04:19:34
+--- lab
+start tip0 build=tip rtt=0 02:57:47 load { 4.68 5.42 5.27 } foreign: 
+end tip0 03:00:50 exit 0 load { 5.95 5.37 5.25 } listening: 0
+tip0 rc=0
+start tip50 build=tip rtt=50 03:00:50 load { 5.95 5.37 5.25 } foreign: 
+end tip50 03:04:07 exit 0 load { 5.13 5.03 5.11 } listening: 0
+tip50 rc=0
+start base0 build=base rtt=0 03:04:08 load { 5.13 5.03 5.11 } foreign: 
+end base0 03:07:03 exit 0 load { 6.58 6.18 5.61 } listening: 0
+base0 rc=0
+start tip0b build=tip rtt=0 03:07:03 load { 6.58 6.18 5.61 } foreign: 
+end tip0b 03:10:19 exit 0 load { 4.90 5.54 5.45 } listening: 0
+tip0b rc=0
+batch-done 03:10:19
+start basep build=base rtt=0 03:17:42 load { 4.93 4.94 5.16 } foreign: 
+end basep 03:20:53 exit 0 load { 3.61 4.47 4.92 } listening: 0
+basep rc=0
+start tipp build=tip rtt=0 03:20:53 load { 3.61 4.47 4.92 } foreign: 
+end tipp 03:23:56 exit 0 load { 4.36 4.64 4.92 } listening: 0
+tipp rc=0
+start basep2 build=base rtt=0 03:24:22 load { 3.76 4.47 4.85 } foreign: 
+end basep2 03:27:34 exit 0 load { 5.33 4.73 4.87 } listening: 0
+basep2 rc=0
+
+# Second round (2026-11-29)
+round2 variants start 05:16:40
+round2 variants end 05:53:55
+round2 variants end (first run) 05:54:03
+fix G + A27 + A28 + A24 bound + comments applied 05:54:04
+check F2 RA7 start 05:56:12
+check F2 RA7 RA1 end 05:58:08
+unit 23 start 05:58:21
+unit 23 exit 0 05:59:01
+round2 final variants start 05:59:06
+round2 final variants end 06:29:21
+node tip start 06:29:41 load { 2.32 2.99 3.59 }
+node tip end 06:46:11 exit 0 load { 3.68 12.05 12.71 }
+history client alone start 06:47:58
+history client alone exit 1 06:48:24
+C post-sign check + rebuild; B7 signs; B8, B9; phase 571 count 26->31 06:51:41
+check RC1-4 P2 start 06:53:17
+check RC1-4 P2 end 06:57:14
+round2 final variants (2) start 06:57:29
+round2 final variants (2) end 07:31:03
+unit 23 final start 07:31:13
+unit 23 final exit 0 07:31:50
+node tip (final) start 07:31:56 load { 2.91 2.91 3.27 }
+node tip (final) end 07:48:29 exit 0 load { 5.35 12.92 13.24 }
+controls x5 done 07:49:50
+pnpm build start 07:49:50
+pnpm build exit 0 07:49:58; dist has the dispatch check: 16
+packaged tip start 07:49:58 load { 5.45 10.86 12.40 }
+packaged tip end 07:56:23 exit 0 load { 2.00 4.77 8.82 } left running: 0
+install-native alone start 07:56:34
+install-native alone exit 0 07:56:37
+lab start 07:56:43 load { 2.65 4.75 8.72 }
+lab build start 07:56:43
+lab build exit 0 07:56:48; held anchor in bundle: 6; rule anchor: 6
+lab summary exit 0 08:06:28
+lab harness removed 08:06:28; left: 0
+lab.sh exit 0 08:06:28
+bookkeeping start 08:06:48
+bookkeeping done 08:08:34
+book.sh exit 0 08:08:34

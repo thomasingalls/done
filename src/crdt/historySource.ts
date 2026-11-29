@@ -68,6 +68,11 @@ export interface HistorySourceInput {
   readBatch?(requests: readonly Bytes[]): Promise<readonly Bytes[]>;
   exchange(request: HistoryExchange): Promise<unknown>;
   progress?: (progress: HistoryReplayProgress) => void;
+  /** Optional (phase 578): runs one request of the replay. `attempt` builds, signs and sends a fresh
+   * request each time it is called, so the hook may wait before calling it (pacing) and call it
+   * again after a refusal that executed nothing, and nothing waits between signing and sending.
+   * Without it, `attempt` runs once. */
+  request?<T>(attempt: () => Promise<T>): Promise<T>;
 }
 /** The cuts `readHistorySource` starts its position replay from, in its own order: the previous
  * snapshot when this device holds its generation, else a recovery or replacement baseline, else
@@ -101,6 +106,8 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
     read = input.read.bind(input),
     readBatch = input.readBatch?.bind(input),
     exchange = input.exchange.bind(input),
+    send = <T>(attempt: () => Promise<T>): Promise<T> =>
+      input.request ? input.request(attempt) : attempt(),
     lifetime: InboundLifetime = {
       assertCurrent: input.lifetime.assertCurrent.bind(input.lifetime),
       ...(input.lifetime.now ? { now: input.lifetime.now.bind(input.lifetime) } : {}),
@@ -323,23 +330,26 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
         progress({ stage: 'sources', completed: ++checkedSources, total: sources.length });
         continue;
       }
-      const request = parseHistoryExchange({
-        v: 1,
-        kind: 'history-checkpoint-request',
-        workspaceId: p.workspaceId,
-        lineageId: p.lineageId,
-        epoch: p.epoch,
-        head: p.head,
-        credentialId: producer,
-        nonce: hex(random(32)),
-        expiresAt: (lifetime.now?.() ?? Date.now()) + HISTORY_EXCHANGE_REQUEST_LIFETIME_MS,
-        action: 'source',
-        payload: ref.head,
-        signature: '00'.repeat(64),
+      const { request, reply } = await send(async () => {
+        const request = parseHistoryExchange({
+          v: 1,
+          kind: 'history-checkpoint-request',
+          workspaceId: p.workspaceId,
+          lineageId: p.lineageId,
+          epoch: p.epoch,
+          head: p.head,
+          credentialId: producer,
+          nonce: hex(random(32)),
+          expiresAt: (lifetime.now?.() ?? Date.now()) + HISTORY_EXCHANGE_REQUEST_LIFETIME_MS,
+          action: 'source',
+          payload: ref.head,
+          signature: '00'.repeat(64),
+        });
+        request.signature = await sign(await historyExchangeMessage(request));
+        guard();
+        return { request, reply: await exchange(request) };
       });
-      request.signature = await sign(await historyExchangeMessage(request));
-      guard();
-      const page = await verifyHistoryCheckpointPage(await exchange(request), request, p.pin);
+      const page = await verifyHistoryCheckpointPage(reply, request, p.pin);
       guard();
       // The carried sources this replay was given came from an earlier signed page; the service's
       // differ now, so they changed meanwhile (phase 568). The page's code stays the catch-all one
@@ -461,30 +471,44 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
           cut.position - context.prefix.position,
           HISTORY_REPLAY_EVENTS - events,
         );
-        const body = {
-          serviceId: p.pin.serviceId,
-          origin: p.pin.origin,
-          workspace: p.workspaceId,
-          reader: producer,
-          publisher: publisher.credential,
-          lineage: p.lineageId,
-          head: p.head,
-          epoch: p.epoch,
-          after: context.prefix.position,
-          limit,
-          nonce: hex(random(32)),
-          expires: (lifetime.now?.() ?? Date.now()) + 30000,
-          signature: '00'.repeat(64),
-        };
-        body.signature = await sign(inboundRequestMessage(body));
-        const request = encodeInboundRequest(body);
-        let pages: readonly Bytes[] = [],
+        const after = context.prefix.position;
+        let request: Bytes | undefined,
+          pages: readonly Bytes[] = [],
           result: Awaited<ReturnType<typeof verifyHistoryPage>> | undefined;
         try {
-          guard();
-          // A byte-limited page can be shorter than its requested entry count. Its verified
-          // next position determines the next request; never speculate a fixed stride.
-          pages = readBatch ? await readBatch([request]) : [await read(request)];
+          // Phase 578: built and signed inside the attempt, so a wait for the allowance comes before
+          // signing, and a request refused for capacity is signed afresh.
+          ({ request, pages } = await send(async () => {
+            const body = {
+              serviceId: p.pin.serviceId,
+              origin: p.pin.origin,
+              workspace: p.workspaceId,
+              reader: producer,
+              publisher: publisher.credential,
+              lineage: p.lineageId,
+              head: p.head,
+              epoch: p.epoch,
+              after,
+              limit,
+              nonce: hex(random(32)),
+              expires: (lifetime.now?.() ?? Date.now()) + 30000,
+              signature: '00'.repeat(64),
+            };
+            body.signature = await sign(inboundRequestMessage(body));
+            const request = encodeInboundRequest(body);
+            try {
+              guard();
+              // A byte-limited page can be shorter than its requested entry count. Its verified
+              // next position determines the next request; never speculate a fixed stride.
+              return {
+                request,
+                pages: readBatch ? await readBatch([request]) : [await read(request)],
+              };
+            } catch (cause) {
+              request.fill(0);
+              throw cause;
+            }
+          }));
           guard();
           if (pages.length !== 1) throw Error('Unexpected history read pages');
           result = await verifyHistoryPage(context, request, pages[0]!, cut, lifetime);
@@ -501,7 +525,8 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
           checkedEvents += result.count;
           progress({ stage: 'history', completed: checkedEvents, total });
         } finally {
-          for (const bytes of [request, ...pages, ...(result?.updates ?? [])]) bytes.fill(0);
+          for (const bytes of [...(request ? [request] : []), ...pages, ...(result?.updates ?? [])])
+            bytes.fill(0);
         }
       }
     }

@@ -16,7 +16,7 @@ import {
   type HistoryCustodyOwner,
 } from './historyCommand';
 import type { HistoryMaintenanceCommand } from '../account/historyMaintenance';
-import type { ScopedAccess } from '../account/scopedTransport';
+import type { BackgroundAccess } from '../account/scopedTransport';
 import type { SessionTask } from './writeSession';
 
 type Slot = { kind: 'promotion' | 'joined'; slotId: string; code: string };
@@ -54,12 +54,13 @@ function nativeHistoryStorage({ kind, slotId, code }: Slot): HistoryCommandStora
 }
 
 /** `steps` decides how each storage step reaches the task; since phase 575 accountReceive.ts runs
- * each as its own queued storage task beside sync (historyBesideSync.ts). */
+ * each as its own queued storage task beside sync (historyBesideSync.ts). `access` is the owner's
+ * background access, so every request the command sends is paced (phase 578). */
 export function runNativeHistoryMaintenance(
   steps: HistoryCommandSteps<SessionTask>,
   slot: Slot,
   command: HistoryMaintenanceCommand,
-  access: ScopedAccess,
+  access: BackgroundAccess,
 ) {
   return runHistoryCommand(steps, nativeHistoryStorage(slot), command, access);
 }

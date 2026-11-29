@@ -46,6 +46,15 @@ The agents' reports behind these items are kept in
   and local reduction do not count positions and keep working. The service and the protocol enforce
   no position bound, and every refusal comes before any effect, so a build with a higher bound
   brings a crossed account back.
+  *2026-11-29, raised with the operator, who asked about a person on their phone alone for two or
+  three weeks:* that is the likely way to cross the bound. In an account with two or more devices
+  a snapshot needs a second device to admit it, so a device used alone adds uploads with no
+  admitted snapshot; past 4,096 it can no longer create one, the other device can no longer verify
+  one, and recovery and adding a device stop as above. Not traced: what happens to a proposal
+  already waiting when the other device returns past the bound. Not measured: how many uploads a
+  day a person makes on a phone (the affected account stood at 242 since its last snapshot on
+  2026-11-27). The person is not told (HIST-SECOND-DEVICE-NOTICE). Look at the bound itself when
+  the trigger on uploads (H2) is built.
 - **HIST-GATE-FLAG — a two-device account fetches history only because the production service
   advertises membership continuation.** *decision.* A three-device run against the production entry
   showed both outcomes: with the flag a returning device catches up; without it a two-device reader
@@ -119,13 +128,18 @@ production. Pruning the log does not shrink the document; see compaction below.
   upload they have proved, and restart as before on anything else. Not deployed, and it needs a
   service rollout. Its security review is pending (the operator: "i'll probably have codex take a
   look at this stage, remind me when we get there"). Codex reviewed it on 2026-11-28: one fix is
-  required before it is deployed (AUTO-HIST-S1-REVIEW-FIXES). The fixes are built (phase 572, not
-  deployed); their own security review is pending. On 2026-11-28 the operator added a
+  required before it is deployed (AUTO-HIST-S1-REVIEW-FIXES). The fixes are built (phase 572).
+  Codex reviewed phases 572 and 573 (filed and acted on in phase 576; it calls itself a
+  correctness review and keeps both repairs). On 2026-11-29 the operator lifted the hold on
+  deploying phases 570 and 572 ("hold can be lifted"); deploying is theirs and has not been
+  reported done. On 2026-11-28 the operator added a
   step between S1 and S3: new snapshots hold exactly the checked uploads (HIST-SNAPSHOT-CONTRACT).
   Built in phase 571 (a finding first reported against it was the test's own timing; 571j).
   S3 is built (phase 575, to the plan review's device findings; security review pending, not
   released): every history command runs beside sync and enters the storage queue only for its
-  short steps. S4 (pacing), S5 (progress text), S6 (starting under continuous typing) and S7 (the
+  short steps. S4 is built (phase 578; security review pending, not released): history requests
+  are paced so sync keeps its share of the service's request allowance, and a refusal for
+  capacity is waited out. S5 (progress text), S6 (starting under continuous typing) and S7 (the
   lab gate) remain.
 - **AUTO-HIST-H1 — the device side is done (phase 568), the service side is not.** Done, flag still
   off: an ordinary race between devices (another device admitted a snapshot, or the carried sources
@@ -160,6 +174,27 @@ production. Pruning the log does not shrink the document; see compaction below.
   rule of no automatic discard; let the producer clear its saved step once the service shows its
   snapshot waiting; phones verify but never create when another device can; a service-side switch
   for automatic clients.
+  *2026-11-29, the operator's answers (decisions, same date):* the hold on deploying phases 570
+  and 572 is lifted ("hold can be lifted"). On by default: "i'd like to see it working after the
+  whole set of planned work is done, but probably yes", so the flag stays off and the work ends
+  with something they can watch working. Second-device admission stays: "i think we currently
+  don't tell users clearly enough that they need to do this, but yes, keep so long as it's doing
+  meaningful security work" (the notice is HIST-SECOND-DEVICE-NOTICE). Automatic discard of a
+  device's own proposals: "good default, go with that". Which device creates: "whichever device
+  sees the threshold is the only sensible way", so no phone or laptop distinction. A service-side
+  switch: "no i don't want to be able to fiddle with the server without a deploy"; closed.
+  **Still open, one item:** the producer clearing its saved step once the service shows its
+  snapshot waiting ("don't fully understand this one yet. can you explain and hold onto the
+  default?"). The coordinating session explained it the same day and builds to that default with
+  the flag off; it amends the phase 126 pin rule and needs a security review before it is on.
+- **HIST-SECOND-DEVICE-NOTICE — the app does not tell a person clearly that another device has to
+  open before a snapshot counts.** The operator, 2026-11-29: "i think we currently don't tell
+  users clearly enough that they need to do this". In an account with two or more devices a
+  snapshot one device makes is only waiting until another device has replayed the same uploads
+  and admitted it, and nothing in the app says so in words a person would act on. Belongs with
+  the progress text (S5) and the status step (H6). Any sentence is the operator's to approve. It
+  matters more than wording: a device used alone for weeks cannot get a snapshot admitted, and
+  past the replay bound that stops more than snapshots (HIST-REPLAY-BOUND).
 - **AUTO-HIST-GAPS — known gaps beyond the stages.** Create and verify run inside the storage queue
   for 6 to 14 s per 1,024 positions at 0 to 50 ms round trip (phase 332); investigation 568i
   measured that edits typed meanwhile are saved and shown at once but not sent until the command
@@ -170,8 +205,9 @@ production. Pruning the log does not shrink the document; see compaction below.
   sync (S3) is what removes the pause. *Phase 575 does that:* sync now waits for one storage step
   at most, and a progress load is answered from memory while custody is unchanged, so a
   single-device Create has 9 storage steps, not 26 (lab numbers in the phase 575 record). Still
-  open: the moment the service publishes, admits or prunes (accepted for now), and history reads
-  sharing sync's request allowance (S4). Every device prunes once per owner lifetime, re-downloading
+  open: the moment the service publishes, admits or prunes (accepted for now). *Phase 578 paces
+  history's requests (S4):* no 429 of any kind on the busy device in the lab at 0 ms, Create and
+  Verify 16.9 to 17.2 s where they took 13.3 to 13.5 s. Every device prunes once per owner lifetime, re-downloading
   snapshots each open. The automatic status reaches the page but nothing shows it. No metered,
   battery or session-length guard on phones.
 - **AUTO-HIST-LOCAL-PIN — a reduced device's Create can be refused after saving progress**
@@ -215,6 +251,24 @@ production. Pruning the log does not shrink the document; see compaction below.
   continuous) can keep the count above zero for long; the unit case covers one lane. The second
   is S6's question (the scheduler starting under continuous typing). A limit, if one is wanted,
   has to come from measurement and may only delay the command, by the operator's rule.
+  *Phase 578:* a command also holds the turn while its requests wait for the request allowance.
+  At 0 ms a 2,207-upload Create or Verify now takes about 17 s where it took 13 s; under sync that
+  alone uses the whole allowance it goes at about one request a second (a 2,207-upload
+  single-device Create in about ten minutes), and local reduction waits behind it.
+  *At phase 578's review:* a refusal for capacity no longer ends a command, so a service that
+  keeps refusing history requests (an overloaded service, its process-wide ceiling, a deployed
+  service with lower numbers) holds the turn for as long as it refuses, one freshly signed
+  request a second, and local reduction waits that long. Before, the command failed on the third
+  refusal and gave the turn up. Nothing was seen doing this; it follows from the code. S6 has to
+  settle it together with the above: either a command gives the turn up while it waits for the
+  allowance, or local reduction may retire a command that is only waiting (its progress is saved
+  and it resumes).
+  *Phase 578, second round:* sync that keeps three places busy without a gap can no longer hold a
+  command for good: after ten seconds of waiting a history request takes the last free place, once
+  in ten seconds (the operator's "Yes, after 10 s", 2026-11-29). A command under such sync goes at
+  one request every ten seconds, so a long one still holds the turn for a long time (21 requests
+  took 3.5 minutes in the test). What the paragraph above says about a service that keeps refusing
+  is unchanged.
 - **HIST-SAVE-INTERRUPTS-REDUCTION — each history save interrupts a local-reduction preparation
   running beside it** (phase 575, at review; read, not measured). A save's custody refresh
   replaces the stamp a reduction preparation checks (`retentionAuthority`), so the preparation
@@ -222,7 +276,48 @@ production. Pruning the log does not shrink the document; see compaction below.
   preparation waited for all of it and was interrupted once at the end; now a Create interrupts
   it at each of its six saves, spread over the command. A preparation already yields to any
   foreground storage task, so this may cost nothing in practice. It matters only once automatic
-  service history runs on a device that is also reducing; measure it at S6 or S7.
+  service history runs on a device that is also reducing; measure it at S6 or S7. *Phase 578*
+  changes nothing here: the same saves, spread over a longer command at 0 ms.
+- **HIST-PACING-LIMITS — what history's pacing cannot promise sync** (phase 578, by design and
+  measured on a fake clock against the service's own budget; amended in its second round). The
+  device keeps a conservative estimate of the session's allowance, not an exact copy. History
+  takes only what the estimate shows sync does not need (it leaves 60 units, and starts only while
+  at most two of the four places are taken), with two exceptions, both floors: once a history
+  request has waited a second it may take a unit sync wanted, at most once a second; and once it has waited ten seconds it may take the last free
+  place (at most three in flight), at most once in ten seconds (the operator, 2026-11-29: "Yes,
+  after 10 s"; ten seconds is the coordinating session's judgement). Under sync that alone uses
+  the whole allowance (16 a second), sync is refused about once every ten seconds (56 to 57
+  refusals in a ten-minute command, none failing; sync keeps 15.5 of its 16 a second); at 15 a
+  second, never. Under sync that keeps three or four places busy without a gap (a request a second,
+  each 3.25 s), history goes at one request every ten seconds and sync was not refused in the test;
+  sync that wants a fourth place at the moment history's one is out would be. A sync burst of more
+  than 60 units while a command runs can also be refused. Every background request is checked again
+  when it is about to be sent and held back if sync took the places meanwhile. What the estimate
+  cannot see, each of which can cost a sync refusal: other clients of the same login session
+  (rotation resume, enrollment); a request the device stopped that the service is still working on
+  after ten seconds (the service frees its place only when that work settles,
+  `account-service/scoped-http.ts`, which a client rule cannot close); the time between the device
+  sending and the service counting; the service's process-wide ceiling; a deployed service with
+  other numbers. Each shows as 429s, which empty the estimate. The two floors' intervals are the
+  dials if the operator wants history slower and sync safer, or the reverse.
+  At phase 578's review the coordinating session added two more. While batch reads that carry one
+  read each keep coming faster than four a second, the estimate stays at its floor (a batch is
+  charged four whatever it carries) and history gets the floor's one request a second though the
+  service is not short; giving back the reads a batch did not start, when it is answered, would
+  close that. And the estimate starts empty, so a command started in the first seconds after an
+  owner opens goes at the floor's pace: Check history or Create pressed right after opening takes
+  2 to 4 s longer than before, and the packaged `history.spec.ts:24` 15.5 s where it took 6.6 s.
+  Starting the estimate at the reserve would remove most of that and could, after a reload in the
+  middle of a catch-up, cost sync a refusal. Not ruled; the operator's to choose, and S6 has to
+  keep it in mind when it changes when the scheduler starts.
+- **HIST-PRUNE-END-SEND — a card typed on the busy device in the last moment of its prune reaches
+  the other device about 2 s later** (found in phase 578's lab; at the base too). In two tip runs
+  the service accepted it 1.8 and 2.0 s after it was typed, with no paced wait and no 429; at the
+  base, with cards every 1.4 s so that one fell at the end of the prune, 1.8 s and 2.8 s to the
+  other device. Earlier labs never typed on the busy device during a prune. Probably not the
+  service's prune transaction alone: in one tip run the prune's reply had arrived 24 ms before the
+  card was typed (in the other it arrived 8 ms after). Cause not looked into; candidates are the
+  command's last save and custody refresh, and local reduction refreshed as the command ends.
 
 ### Document growth
 
@@ -294,6 +389,12 @@ a stall. What it left:
   completes, or where reduction does not complete: the affected account as last reported, and a
   freshly recovered device ("Recovered-device local reduction"). Not measured: a reduced device
   that has written since its reduction.
+  *2026-11-29, the operator's answer:* keep both passes and put the effort into reduction
+  completing ("this seems like the right call"). They asked whether a likely case exists where
+  reduction can never happen, such as a phone used alone for weeks. From reading the code: a
+  device's local reduction waits for no other device, so that case does not keep the phone
+  unreduced today; it would once automatic service history is on if the producer's saved step
+  still parked reduction (AUTO-HIST-DECISIONS, the one item still open).
 - **START-JOINED — the second slice of the start-up fix.** A joined device's pre-verification
   (`src/crdt/joinedAccount.ts`) has the same shape as the original device's and needs its own change.
   Also deferred: streaming one encoded state to the page in place of paged records, and marking the
@@ -487,7 +588,12 @@ a stall. What it left:
   commits. So at 35,000 service rows a manual Create or Verify would lose its reply and may still
   commit, and a prune that takes 65 s cannot commit at all: that run committed only because its
   harness held the service clock still, so it shows the proofs converged under traffic and not
-  that such a prune finishes. A longer HTTP timer alone does not fix that. *Corrected in phase 576
+  that such a prune finishes. A longer HTTP timer alone does not fix that. *Phase 578:* pacing
+  waits only before a history request is signed, so it never eats into that 30 s, and a mutation
+  refused for capacity is now signed afresh and sent again instead of ending the command. Since
+  its second round an exchange checks progress before its expiry is created as well as after
+  signing, and one whose check after signing takes more than 10 s is built afresh instead of sent
+  (Codex found a 31 s progress read expiring a signed exchange unsent). *Corrected in phase 576
   from Codex's review of phases 572 and 573; this entry said "60 s lifetime", which was the
   coordinating session's error.* Codex asks that timely completion through the real route stay
   open for large histories before automatic maintenance is relied on there. **What is not known:** how many rows the service holds for the affected account.
@@ -653,6 +759,11 @@ a stall. What it left:
   most). (3) A continuation takes only a `CompleteLedgerCensus`, bound to its account, stream and
   authority object. (4) The exact comparison when there is no append view; no capture can produce
   that case. Still open before rollout: the security review of these fixes, and the service rollout.
+  *2026-11-29:* Codex's review of phases 572 and 573 is filed in phase 572's record
+  (`correctness-review-572-573.md`; it calls itself a correctness review and keeps both repairs)
+  and acted on in phase 576. Asked whether the hold on deploying phases 570 and 572 stands, the
+  operator answered "hold can be lifted". The service rollout is theirs and has not been reported
+  done.
 - **AUTO-HIST-APPEND-ROUNDS — the service's bound on proving appends is a judgement, unmeasured at
   the affected account's size** (phase 570; raised at its review). A publish, admit, discard or
   prune now looks up to 8 times per attempt, 4 attempts, each look proving what landed during the
@@ -823,6 +934,18 @@ a stall. What it left:
   session), so this branch did not introduce them either. Why any of the thirteen fails has not
   been looked into; they will show when the full suite is run for a merge. The source-census file
   is TEST-FROZEN-OVERLAYS, already known.
+- **TEST-EXACT-LIMIT-FLAKE — an older node case fails now and then** (found at phase 578's
+  review). "a latest snapshot that needs exactly the limit is installable"
+  (`test/account-history/client.test.mjs:455`, phase 566) failed in 3 of 22 runs of its file under
+  the coordinating session's variant driver, under three unrelated variants, and once in the
+  phase 578 builder's three runs of the node files, each time because `short % 3` was 1. Alone it
+  passed 30 of 30. The failing line comes before the case runs any history command: it only builds
+  snapshots with the fixture's `sized` and measures them. Likely cause, from reading and not
+  confirmed: the fixture's document is made with a random Yjs client number
+  (`test/account-history/service-fixture.mjs`), which encodes a byte shorter when it is below
+  2^28, about one time in sixteen, and the case needs a size that lands exactly on the limit. A
+  fixed client number for the fixture's document would settle it; the fixture is shared by the
+  account-history node files, so all of them run again with it.
 - **TEST-MOCK-CYCLE — an import cycle through `src/crdt/inboundLedger.ts` can leave a test's mock of
   it silently unapplied** (found in phase 545). Tests that mock it should assert the mock ran.
 - **TEST-NODE-VERSION — local Node is 26; CI pins 24.22.1.**

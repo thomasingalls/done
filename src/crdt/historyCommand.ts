@@ -40,7 +40,8 @@ import {
 } from '../account/historyMaintenance';
 import { hex, random, type Bytes } from './custodyCrypto';
 import type { openReplacementSource } from './replacementSource';
-import type { ScopedAccess } from '../account/scopedTransport';
+import type { BackgroundAccess, ScopedAccess } from '../account/scopedTransport';
+import { pacedHistoryRequests } from '../account/historyPacing';
 import {
   HistoryAccountMoved,
   HistoryRefusal,
@@ -203,13 +204,19 @@ function readFailure(code: Diagnostic['code'] | undefined): HistoryFailureCode {
   }
 }
 
+/** `access` is background access in the owner (phase 578): then every request the command sends, the
+ * replay's reads and every exchange, waits for the session's allowance before it is built and
+ * signed, and a refusal for capacity is signed afresh after waiting again. Plain scoped access sends
+ * each request at once, as before. */
 export async function runHistoryCommand<Task>(
   steps: HistoryCommandSteps<Task>,
   storage: HistoryCommandStorage<Task>,
   command: HistoryMaintenanceCommand,
-  access: ScopedAccess,
+  access: ScopedAccess | BackgroundAccess,
 ): Promise<HistoryMaintenanceStatus> {
   const guard = () => steps.guard();
+  const paced = 'admit' in access ? pacedHistoryRequests(access, steps.signal) : undefined;
+  const send = <T>(attempt: () => Promise<T>): Promise<T> => (paced ? paced(attempt) : attempt());
   // Held from the moment the opening step's storage returns it, so that it is erased even if the
   // step itself then fails. Until then the storage operation erases it (`keptFrom`).
   let held: HeldHistorySource | undefined;
@@ -279,22 +286,24 @@ export async function runHistoryCommand<Task>(
           : typeof expected === 'string'
             ? expected
             : await historyCheckpointHash(expected);
-      const request = parseHistoryExchange({
-        v: 1,
-        kind: 'history-checkpoint-request',
-        workspaceId: p.workspaceId,
-        lineageId: p.lineageId,
-        epoch: p.epoch,
-        head: p.head,
-        credentialId: source.producer,
-        nonce: hex(random(32)),
-        expiresAt: Date.now() + HISTORY_EXCHANGE_REQUEST_LIFETIME_MS,
-        action: 'read',
-        payload: 'latest',
-        signature: '00'.repeat(64),
+      const page = await send(async () => {
+        const request = parseHistoryExchange({
+          v: 1,
+          kind: 'history-checkpoint-request',
+          workspaceId: p.workspaceId,
+          lineageId: p.lineageId,
+          epoch: p.epoch,
+          head: p.head,
+          credentialId: source.producer,
+          nonce: hex(random(32)),
+          expiresAt: Date.now() + HISTORY_EXCHANGE_REQUEST_LIFETIME_MS,
+          action: 'read',
+          payload: 'latest',
+          signature: '00'.repeat(64),
+        });
+        request.signature = await sign(await historyExchangeMessage(request));
+        return exchange(request);
       });
-      request.signature = await sign(await historyExchangeMessage(request));
-      const page = await exchange(request);
       guard();
       // Another device admitted a snapshot since this command read the catalog (phase 568).
       if (page.catalog.latest !== hash)
@@ -341,6 +350,7 @@ export async function runHistoryCommand<Task>(
         sign,
         read,
         exchange,
+        ...(paced ? { request: paced } : {}),
       });
     // Every custody step reopens custody and confirms it is still this source's.
     const agree = (custody: HistoryCustodyOwner) => {
@@ -442,6 +452,7 @@ export async function runHistoryCommand<Task>(
         load,
         replace,
         exchange,
+        ...(paced ? { request: paced } : {}),
       },
     );
     // Before phase 569 this work ran inside the source's and custody's root scopes, each of which

@@ -1378,6 +1378,22 @@ async function openAccountReceiveOwner(
         ),
       ),
   });
+  // Phase 578: history commands send through the same session and grant, but take only the part of
+  // the service's request allowance that sync leaves, waiting before they sign (requestPacing.ts).
+  const historyAccess = scopedOwner?.background({
+    login: options.networkLogin!,
+    scope: {
+      kind: 'workspace',
+      workspaceId: base.authority.workspace,
+      credentialId: base.reader.id,
+    },
+    sign: (message) =>
+      runNetworkTask(async (task) =>
+        hex(
+          new Uint8Array(await task.wait(() => subtleFor(task).sign('Ed25519', signer!, message))),
+        ),
+      ),
+  });
   const terminalAccess = scopedOwner?.bind({
     login: options.networkLogin!,
     scope: { kind: 'removal', workspaceId: base.authority.workspace, credentialId: base.reader.id },
@@ -3556,10 +3572,11 @@ async function openAccountReceiveOwner(
       get transition() {
         return transition;
       },
-      ...(access && !account.detached
+      ...(access && historyAccess && !account.detached
         ? {
             // Phase 575: the command runs beside sync, in a network task, and enters the storage
             // queue only for its short steps (historyBesideSync.ts). One command at a time.
+            // Phase 578: through background access, so its requests are paced.
             history: (command: import('../account/historyMaintenance').HistoryMaintenanceCommand) =>
               historyTurns.command(async (steps) => {
                 const { runNativeHistoryMaintenance } = await import('./historyOwner');
@@ -3571,7 +3588,7 @@ async function openAccountReceiveOwner(
                     code: options.code,
                   },
                   command,
-                  access,
+                  historyAccess,
                 );
               }),
             remove: (target: string) =>

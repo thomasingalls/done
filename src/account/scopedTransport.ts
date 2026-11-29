@@ -9,7 +9,9 @@ import {
   type GrantScope,
   type GrantChallenge,
 } from '../../account-protocol/scopedGrant';
+import { INBOUND_BATCH_COUNT } from '../../account-protocol/inboundBatch';
 import type { NetworkLogin, LoginProblem } from './networkLogin';
+import { RequestAllowance } from './requestPacing';
 
 export class NetworkSignInRequired extends Error {
   constructor(
@@ -26,6 +28,15 @@ export class NetworkAuthorityChanged extends Error {
 export class NetworkThrottled extends Error {
   constructor() {
     super('The account service is busy. Saved progress can be retried.');
+  }
+}
+/** A background request the transport did not send, because the places rule that admitted it no
+ * longer held when it was about to go (phase 578). Nothing was sent or charged. Its caller waits on
+ * the allowance again and sends a freshly built request; it is never a refusal by the service, and
+ * says nothing about the service being busy. */
+export class BackgroundHeldBack extends Error {
+  constructor() {
+    super('A background request was held back before it was sent');
   }
 }
 /** No access: the network login is not connected and is not asking for a passkey. `problem` is why
@@ -50,7 +61,30 @@ export interface ScopedAccess {
   readonly pin: AuthorityPin;
   fetch(path: string, init: RequestInit): Promise<Response>;
 }
+/** Access for background work (history maintenance, phase 578). Its requests share the session's
+ * allowance with sync but take only what sync leaves (requestPacing.ts), and a refusal for capacity
+ * comes back at once, not retried with the same bytes, so the caller can wait and sign afresh. */
+export interface BackgroundAccess extends ScopedAccess {
+  /** Waits until one background request may start; returns its release. Call it before the request
+   * is built and signed, and release once that request's attempt has ended. `since` is when the
+   * request first began waiting, kept across a hold-back at dispatch (`BackgroundHeldBack`). */
+  admit(signal: AbortSignal, since?: number): Promise<() => void>;
+}
 const notificationPath = '/account/notifications/v1/subscribe';
+/** What a request costs the session at the service (account-service/scoped-http.ts), and how much
+ * of that a refusal for capacity gives back. One unit, given back: the service refuses before it
+ * charges. A batch costs one unit for each inner read, so it is charged the most it can cost (the
+ * service refunds unstarted reads later, the estimate does not), and its refusal can come after the
+ * first unit was charged. A grant route's refusal can be a refusal of the grant itself, after the
+ * charge. The notification stream has an allowance of its own. */
+const requestCost = (path: string) =>
+  path === notificationPath
+    ? { cost: 0, refunded: 0 }
+    : path === '/account/delivery/read-v2-batch'
+      ? { cost: INBOUND_BATCH_COUNT, refunded: INBOUND_BATCH_COUNT - 1 }
+      : path.startsWith('/account/grant/')
+        ? { cost: 1, refunded: 0 }
+        : { cost: 1, refunded: 1 };
 const routes: Record<string, GrantScope['kind']> = {
   '/account/delivery/submit': 'workspace',
   '/account/history/v1/checkpoint': 'workspace',
@@ -138,11 +172,15 @@ function until<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 }
 
 /** One cache per unlocked runtime. The binding is supplied by its actual key/slot owner.
- * Only explicit authorization failures permit a bounded retry of the captured request bytes. */
+ * Only explicit authorization failures permit a bounded retry of the captured request bytes.
+ * Since phase 578 it also keeps a conservative estimate of the session's request allowance, with
+ * named exceptions (requestPacing.ts), that background access waits on; every request it sends is
+ * counted there, and sync waits for nothing. */
 export class ScopedTransport {
   readonly #pin: AuthorityPin;
   readonly #stop = new AbortController();
   readonly #fetch: typeof fetch;
+  readonly #allowance = new RequestAllowance();
   #cache = new Map<string, { token: string; expires: number }>();
   #flights = new Map<string, Promise<{ token: string; expires: number }>>();
   #parents = new Set<AbortSignal>();
@@ -161,15 +199,19 @@ export class ScopedTransport {
     for (const signal of this.#parents) signal.removeEventListener('abort', this.#retire);
     this.#parents.clear();
   }
-  bind(
-    input: GrantBinding,
-  ): ScopedAccess & { openNotifications(signal: AbortSignal): Promise<Response> } {
+  #binding(input: GrantBinding): GrantBinding {
     const binding = { ...input, scope: parseGrantScope(input.scope) };
     if (input.login.networkSignal.aborted) this.close();
     else if (!this.#parents.has(input.login.networkSignal)) {
       this.#parents.add(input.login.networkSignal);
       input.login.networkSignal.addEventListener('abort', this.#retire, { once: true });
     }
+    return binding;
+  }
+  bind(
+    input: GrantBinding,
+  ): ScopedAccess & { openNotifications(signal: AbortSignal): Promise<Response> } {
+    const binding = this.#binding(input);
     return Object.freeze({
       kind: 'scoped-account' as const,
       pin: { ...this.#pin },
@@ -188,33 +230,64 @@ export class ScopedTransport {
         ),
     });
   }
+  /** The same session and grant as `bind`, for background work (phase 578): see BackgroundAccess. */
+  background(input: GrantBinding): BackgroundAccess {
+    const binding = this.#binding(input);
+    return Object.freeze({
+      kind: 'scoped-account' as const,
+      pin: { ...this.#pin },
+      fetch: (path: string, init: RequestInit) => this.#request(binding, path, init, false, true),
+      admit: (signal: AbortSignal, since?: number) =>
+        this.#allowance.admit(
+          AbortSignal.any([signal, this.#stop.signal, binding.login.networkSignal]),
+          since,
+        ),
+    });
+  }
   async #post(
     path: string,
     body: string | Uint8Array<ArrayBuffer>,
     token: string,
     type: string,
     signal: AbortSignal,
+    background = false,
   ) {
     for (let attempt = 0; ; attempt++) {
       signal.throwIfAborted();
-      const response = await this.#fetch(new URL(path, this.#pin.origin), {
-        method: 'POST',
-        headers: {
-          'Content-Type': type,
-          Authorization: 'Bearer ' + token,
-          ...(path === notificationPath ? { 'X-Done-Notification-Events': '2' } : {}),
-        },
-        body,
-        signal,
-        credentials: 'omit',
-        cache: 'no-store',
-        redirect: 'error',
-      });
+      // A background request goes only if the places rule that admitted it still holds now; sync may
+      // have taken places while it was being built and signed (phase 578).
+      if (background && !this.#allowance.dispatch()) throw new BackgroundHeldBack();
+      const { cost, refunded } = requestCost(path),
+        ended = cost ? this.#allowance.sent(cost, refunded) : undefined;
+      let response: Response;
+      try {
+        response = await this.#fetch(new URL(path, this.#pin.origin), {
+          method: 'POST',
+          headers: {
+            'Content-Type': type,
+            Authorization: 'Bearer ' + token,
+            ...(path === notificationPath ? { 'X-Done-Notification-Events': '2' } : {}),
+          },
+          body,
+          signal,
+          credentials: 'omit',
+          cache: 'no-store',
+          redirect: 'error',
+        });
+      } catch (cause) {
+        // Stopped by its own signal, the service may still be working on it; a connection that
+        // failed on its own most likely never reached it.
+        ended?.(signal.aborted ? 'stopped' : 'failed');
+        throw cause;
+      }
+      ended?.(response.status === 429 ? 'refused' : 'answered');
       if (signal.aborted) {
         await response.body?.cancel();
         signal.throwIfAborted();
       }
-      if (response.status !== 429 || attempt >= 2) return response;
+      // A background request's refusal comes back at once: its caller waits on the allowance and
+      // signs a fresh request, where waiting here would hold signed bytes (phase 578).
+      if (response.status !== 429 || background || attempt >= 2) return response;
       const text = await smallBody(response, signal);
       if (refusal(JSON.parse(text)) !== 'capacity')
         return new Response(text, { status: response.status, headers: response.headers });
@@ -309,6 +382,7 @@ export class ScopedTransport {
     path: string,
     init: RequestInit,
     streaming = false,
+    background = false,
   ): Promise<Response> {
     if (
       (streaming ? path !== notificationPath : routes[path] !== binding.scope.kind) ||
@@ -371,7 +445,7 @@ export class ScopedTransport {
             if (this.#cache.size >= 4) this.#cache.delete(this.#cache.keys().next().value!);
             this.#cache.set(key, grant);
           }
-          const response = await this.#post(path, body, grant.token, type!, signal);
+          const response = await this.#post(path, body, grant.token, type!, signal, background);
           if (streaming && response.ok) {
             if (
               response.headers.get('Content-Type')?.split(';')[0] !== 'text/event-stream' ||

@@ -62,9 +62,22 @@ The existing explicit history controls and refusal behavior remain available.
    ([evidence](development-evidence/2026-11-27-post-release-repair/575-history-command-beside-sync/README.md)).
    What remains of the blocker: quiet at entry still does not guarantee responsiveness at the
    moment the service publishes, admits or prunes (the 1.5 to 2.2 s the lab saw, accepted for now
-   by the operator), the command's reads are not yet paced to leave sync its request allowance
-   (step S4), the scheduler does not yet start under continuous typing (S6), and the lab gate (S7)
-   has not run. Do not enable unattended production work until those are met.
+   by the operator), the scheduler does not yet start under continuous typing (S6), and the lab
+   gate (S7) has not run. Do not enable unattended production work until those are met.
+   *Amended by phase 578 (2026-11-29).* The command's requests are now paced (S4): each history
+   request waits, before it is signed, until the session's request allowance can spare it while
+   leaving sync half the burst and room for its own requests, and a refusal for capacity is
+   waited out instead of ending the command. In the lab at 2,207 uploads and 0 ms the busy device
+   received no 429 during any command and every card stayed within the bound
+   ([evidence](development-evidence/2026-11-27-post-release-repair/578-history-read-pacing/README.md)).
+   What pacing cannot promise: under sync that alone uses the whole allowance, history's floor of
+   one request a second takes a unit sync wanted, about one sync refusal every ten seconds in the
+   test; under sync that keeps three requests in flight without a gap, history takes the last free
+   place once in ten seconds (the operator's decision, 2026-11-29: "Yes, after 10 s"), which can
+   cost a sync request that wants a fourth place at that moment a refusal (none in the test); the
+   device's estimate of the allowance cannot see a request the service still holds after the
+   device stopped it, nor other clients of the same login session; and a card typed on the busy device in the last moment of its prune still took about 2 s
+   in the lab, at the base too.
 2. A saved proposal awaiting another device currently pins local retirement. Reconciliation after
    independent admission clears that pin through the existing exact saved attempt. With an offline
    peer the wait can be long. Do not silently remove the pin, auto-discard manual work or weaken

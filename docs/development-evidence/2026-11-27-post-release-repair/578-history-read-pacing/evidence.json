@@ -1,0 +1,3792 @@
+{
+ "phase": 578,
+ "date": "2026-11-29",
+ "slug": "578-history-read-pacing",
+ "title": "History reads are paced so sync keeps its share of the request allowance",
+ "base": {
+  "commit": "30c2b4ad72305b21cc2c4fcd9d8c216d163f9c53",
+  "tree": "00935fa29ef79183806a74efa796c356488195c8",
+  "description": "phases 575 to 577, signed in by the operator on 2026-11-29 while this step was built; branch claude/history-size-and-sending; worktree l2-onboarding-863db1; nothing staged, committed or pushed"
+ },
+ "securityReview": {
+  "status": "pending",
+  "note": "This step changes how a device sends history requests and retries a refused one, and touches readHistorySource and the exchange helper of runHistoryMaintenance."
+ },
+ "operatorWords": {
+  "condition": "it's important to me that we don't create an unskippable pause on user input if we're running maintenance tasks automatically",
+  "recommendations": "i'm happy to adopt these recommendations",
+  "order": "looks good to me"
+ },
+ "investigationWords": "Let snapshots take longer on fast connections (about 12 → 21 s at 2,207 uploads, no delay) so they never use sync's share of the request allowance? Yes. Do not raise the service allowance instead.",
+ "coordinatingSession": {
+  "decided": [
+   "scope and the seven requirements (its first brief, from the investigation sketch of S4)",
+   "the six changes of the second round (its second brief, from Codex review and its own)"
+  ],
+  "recommended": "the last-place floor, after ten seconds, at most once in ten seconds; ten seconds is its judgement, not a measurement"
+ },
+ "flag": "VITE_ACCOUNT_HISTORY_AUTO stays 0",
+ "deployed": false,
+ "productCodeChanged": true,
+ "accountServiceChanged": false,
+ "storedOrWireFormatChanged": false,
+ "serviceMessageChanged": false,
+ "serviceRouteOrSchemaChanged": false,
+ "productStringsChanged": false,
+ "loggingAdded": false,
+ "environmentSwitchOrTestHookAdded": false,
+ "phase575CoordinationChanged": false,
+ "sourceSha256": {
+  "src/account/requestPacing.ts": "4c397312198831ef6fde61f46aae736983dda5cfff396ae886d5ebedd7a3241b",
+  "src/account/historyPacing.ts": "ab97d1a5aa9c75865aeadd83ce58ac16b5a03ffb527bea3442e4b8173e6400d4",
+  "src/account/scopedTransport.ts": "8058d576444bbcf56310830a362fe96522c790cee970d15f27fbbd5f5a639ace",
+  "src/account/privateDeliveryHttp.ts": "fccb2703e36fb2480bc46df6ce82c8b9c5d59dd7c6eddc18fe7a13cf5daa962c",
+  "src/crdt/historySource.ts": "b16efca1db30e19d835ce50a11f50e08f6c3b3a4ec955ed6bb990252a23937af",
+  "src/account/historyMaintenance.ts": "0893bb7b19c6868e0736195b98c3aefc9be44c0070bd2ba2c989d08332fc81dc",
+  "src/crdt/historyCommand.ts": "c8ce7b6b67f15523c299428e7672a68395b9743aa0e899dda7bc1a4808db0cf5",
+  "src/crdt/historyOwner.ts": "a72830fc8f7048e0f7af3d44b5502fbde8791f3d3315b8a159b8950048c080ed",
+  "src/crdt/accountReceive.ts": "d1c271f2df5acfae9dec8bb8c1f92f34615e3ca8176a3e573d2e913043e8add0"
+ },
+ "baseSha256": {
+  "src/account/scopedTransport.ts": "6a141ce0e717b507e43192f19ea809d1c5ae89c1f01fb2c0367369eadf258ec4",
+  "src/account/privateDeliveryHttp.ts": "56102dfb06bfca7b48ae7ffabb5515aba84a89bfa2116745db0ec44a2d2c6d2e",
+  "src/crdt/historySource.ts": "69f9ae480dacad603235f3264c6f0280c3e48aca7ad06e410b206590641a7833",
+  "src/account/historyMaintenance.ts": "6c4656f0dc7a7889fd0b2e0de3a8330f64715380e45f9b3dfcdf5b2a414bc7d9",
+  "src/crdt/historyCommand.ts": "668b1ccbfba44340fc4073819d472335f7b5e9eeae6b330a56ff47ec08b0899f",
+  "src/crdt/historyOwner.ts": "cec20929269bc8decb1965db8e1c99e9368d6042359052ecf415a059d2cabca5",
+  "src/crdt/accountReceive.ts": "1b54c50b55590af99132aa1bb4a2a65bc24cc7a1d7869ea8f37c5415b1877256"
+ },
+ "testSha256": {
+  "test/historyReadPacing.test.ts": "fe8fd90a62c8201702d752d885c4c3e05e1003d9a27fafa27e9163a92c3bb694",
+  "test/historyCommandSteps.test.ts": "84591f402abc054220e79c9b5d27983cb79f66e1ec9b78b7bd76a3ecacd46dc7",
+  "test/account-sessions/scoped-client.test.mjs": "5ca50795f2777c018bee8473631c450126b032e51e8eb8fd98f189cd8b9311b5"
+ },
+ "testBaseSha256": {
+  "test/historyCommandSteps.test.ts": "e4d3d6139e787927804817d8a4ed7070dd66d5590cfb01103258861fd3c36d37",
+  "test/account-sessions/scoped-client.test.mjs": "77761d8015721b36fade92967980a8303890d02d7abfce77df3642121b7f2bad"
+ },
+ "otherChanged": {
+  "docs/account-crypto/census.json": "recorded (second round: five source hashes)",
+  "docs/account-crypto/constructions.json": "historySource.ts done/checkpoint/v1 site 283 -> 290 (first round); unchanged in the second",
+  "docs/release-validation-graph.json": "recorded",
+  "docs/release-validation-manifest.json": "recorded (1,147 rows, 570 unresolved)"
+ },
+ "lines": {
+  "RP_session": 30,
+  "RP_pacing": 34,
+  "RP_lastPlaceMs": 57,
+  "RP_settle": 107,
+  "RP_sent": 131,
+  "RP_stopprune": 149,
+  "RP_admit": 161,
+  "RP_dispatch": 189,
+  "RP_pump": 207,
+  "HP_refused": 12,
+  "HP_held": 18,
+  "HP_paced": 27,
+  "ST_heldclass": 37,
+  "ST_bind": 211,
+  "ST_background": 234,
+  "ST_admit": 240,
+  "ST_dispatch": 259,
+  "ST_charge": 261,
+  "ST_429": 290,
+  "ST_timeout": 410,
+  "PD_held": 269,
+  "HM_attempt": 330,
+  "HM_durable": 333,
+  "HM_within": 58,
+  "HM_rebuild": 350,
+  "HM_send": 351,
+  "HS_source": 333,
+  "HS_read": 481,
+  "HC_paced": 218,
+  "HC_previous": 289,
+  "AR_historyAccess": "1383, 3575, 3591"
+ },
+ "parameters": {
+  "SESSION_ALLOWANCE": {
+   "burst": 120,
+   "perSecond": 16,
+   "active": 4
+  },
+  "BACKGROUND_PACING": {
+   "reserve": 60,
+   "active": 1,
+   "startActive": 2,
+   "floorMs": 1000,
+   "lastPlaceMs": 10000,
+   "lingerMs": 10000
+  },
+  "costs": {
+   "single": [
+    1,
+    "refund 1 on 429"
+   ],
+   "batch": [
+    4,
+    "refund 3 on 429"
+   ],
+   "grant": [
+    1,
+    "refund 0 on 429"
+   ],
+   "notification": [
+    0,
+    "not counted"
+   ]
+  },
+  "estimateStarts": "empty",
+  "unitsFloor": "minus the cost of requests in flight and of stopped requests still kept",
+  "rules": {
+   "normal": "at most two in flight and at least 60 units after charging",
+   "floor": "at most two in flight, a second after max(first wait, last start)",
+   "last-place": "at most three in flight, ten seconds after max(first wait, last start)"
+  },
+  "dispatch": "the admitting rule's places checked again: two in flight, or three for last-place"
+ },
+ "requirements": {
+  "1-no-sync-refusal": {
+   "where": [
+    "RP sent/pump/dispatch",
+    "ST charged/cost/dispatch"
+   ],
+   "guarantee": "outside the named exceptions, the normal rule leaves >= 60 units and, at the moment of sending, two places for sync; sync can be refused because of history only by a burst past the reserve, the floor (<= 1 unit a second, only once sync alone spent the reserve), the last-place floor (one refusal in ten seconds at most, only while sync keeps three in flight), or sync going from two to four in flight during one history round trip after dispatch",
+   "exceptions": [
+    "other clients of the same login session",
+    "a stopped request the service still holds after 10 s (scoped-http.ts 245, 368)",
+    "a connection reset after the service took the request",
+    "the gap between sending and counting",
+    "a service deployed with other numbers",
+    "other accounts (process-wide ceiling)"
+   ],
+   "tests": [
+    "A2",
+    "A7",
+    "A8",
+    "A10",
+    "A11",
+    "A15",
+    "A16",
+    "A20",
+    "A23",
+    "scoped"
+   ]
+  },
+  "2-slow-never-stop": {
+   "where": [
+    "HP loop",
+    "ST background (429 at once)",
+    "RP floors"
+   ],
+   "tests": [
+    "A5",
+    "A6",
+    "A14",
+    "A17",
+    "A19",
+    "A21",
+    "A23",
+    "A24",
+    "A28",
+    "B2"
+   ],
+   "bound": "with a place free a request is granted within ten seconds of max(first wait, last background start), and sent unless sync started requests inside its build and signing; each hold-back needs one sync start and one end",
+   "cannotSpin": "a hold-back needs more in flight at dispatch than at the grant, so a sync start; re-admission needs the same places, so a request ending"
+  },
+  "3-stop-reaches-wait": {
+   "where": [
+    "RP admit",
+    "ST admit (signals)",
+    "HP paced (steps.signal)"
+   ],
+   "tests": [
+    "A9",
+    "A12",
+    "A18",
+    "B3"
+   ]
+  },
+  "4-no-wait-after-expiry": {
+   "where": [
+    "HS read/source",
+    "HM exchange (durable before expiry, second round)",
+    "HC previous"
+   ],
+   "tests": [
+    "A2",
+    "A5",
+    "B1",
+    "B2",
+    "B7"
+   ],
+   "betweenExpiryAndSending": "signing, encoding, the liveness check, the history transport checks, then the transport waits for login access and a grant inside its 10 s deadline; the dispatch check does not wait",
+   "correctedClaim": "the first record said every wait after signing fitted inside the transport 10 s; durable() did not (Codex finding 3)"
+  },
+  "5-numbers": {
+   "choice": "copy in requestPacing.ts SESSION_ALLOWANCE, test against REQUEST_LIMITS loaded at run time",
+   "tests": [
+    "A1"
+   ]
+  },
+  "6-not-slowed": {
+   "tests": [
+    "A3",
+    "A4",
+    "A13",
+    "A17",
+    "A26"
+   ],
+   "exception": "right after an owner opens the estimate is empty; history goes at the floor until it holds 61 units"
+  },
+  "7-honest-text": {
+   "strings": [
+    "Checking and saving history… (AccountHistory.tsx 177): stays true",
+    "history-capacity sentence: now only from a busy login",
+    "a hold-back is never NetworkThrottled, never history-capacity, never unavailable (A22)"
+   ],
+   "newProductStrings": 0
+  }
+ },
+ "tests": {
+  "new": {
+   "test/historyReadPacing.test.ts": 28
+  },
+  "changed": {
+   "test/historyCommandSteps.test.ts": "41 -> 50",
+   "test/account-sessions/scoped-client.test.mjs": "17 -> 18"
+  },
+  "byWhom": {
+   "agent first round": "A1-A13, B1-B4, scoped",
+   "coordinating session at review": "A14-A19, B5, B6",
+   "agent second round": "A20-A28, B7, A8 rewritten, S569 expectation"
+  },
+  "caseVariants": {
+   "file failed to run": [
+    "BASE",
+    "BASE"
+   ],
+   "scoped": [
+    "BASE",
+    "U1",
+    "W1",
+    "G2",
+    "T1",
+    "R1",
+    "F1",
+    "M1"
+   ],
+   "A2": [
+    "U1",
+    "W1",
+    "N2",
+    "Y1",
+    "R1"
+   ],
+   "A5": [
+    "U1",
+    "W1",
+    "G1",
+    "G2",
+    "T1",
+    "Y1",
+    "R1",
+    "F1",
+    "M2"
+   ],
+   "A6": [
+    "U1",
+    "W1",
+    "G1",
+    "N2",
+    "Y1",
+    "K1",
+    "R1",
+    "F1"
+   ],
+   "A7": [
+    "U1",
+    "W1",
+    "M1"
+   ],
+   "A8": [
+    "U1",
+    "N2",
+    "Y1",
+    "K1"
+   ],
+   "A10": [
+    "U1",
+    "N2",
+    "Y1",
+    "K1",
+    "K2",
+    "R1"
+   ],
+   "A11": [
+    "U1",
+    "K1",
+    "C1",
+    "L1"
+   ],
+   "A15": [
+    "U1",
+    "Y1",
+    "K1",
+    "C1",
+    "L1",
+    "RB3"
+   ],
+   "A16": [
+    "U1",
+    "N2",
+    "K1",
+    "R1"
+   ],
+   "A18": [
+    "U1",
+    "S1",
+    "R1",
+    "M1"
+   ],
+   "A20": [
+    "U1",
+    "Y1",
+    "K1",
+    "C1",
+    "RA1",
+    "RA5"
+   ],
+   "A23": [
+    "U1",
+    "N3",
+    "Y1",
+    "K1",
+    "F3",
+    "C1",
+    "RA2",
+    "RB1",
+    "RB2"
+   ],
+   "A24": [
+    "U1",
+    "N3",
+    "Y1",
+    "K1",
+    "RA1",
+    "RA3",
+    "RA4",
+    "RA5",
+    "RB1",
+    "RB2"
+   ],
+   "A26": [
+    "U1",
+    "K1",
+    "K2",
+    "R1",
+    "R2",
+    "RE1"
+   ],
+   "A27": [
+    "U1",
+    "Y1",
+    "K1",
+    "R1",
+    "C1",
+    "M1",
+    "RA1",
+    "RA5",
+    "RA7"
+   ],
+   "A28": [
+    "U1",
+    "Y1",
+    "K1",
+    "F1",
+    "F2",
+    "C1",
+    "RB3"
+   ],
+   "B2": [
+    "G1",
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5"
+   ],
+   "B6": [
+    "G1",
+    "P1",
+    "P4"
+   ],
+   "B1": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5"
+   ],
+   "S569": [
+    "P2",
+    "RC1",
+    "RC4"
+   ],
+   "B7": [
+    "P2",
+    "P5",
+    "RC1",
+    "RC4"
+   ],
+   "B8": [
+    "P2",
+    "P5",
+    "RC2",
+    "RC3",
+    "RC4"
+   ],
+   "B9": [
+    "P2",
+    "P5",
+    "RC3"
+   ],
+   "B3": [
+    "P5",
+    "S1",
+    "S2"
+   ],
+   "A9": [
+    "S1"
+   ],
+   "A1": [
+    "N1",
+    "N2",
+    "N3",
+    "C1",
+    "C2"
+   ],
+   "A21": [
+    "N3",
+    "F1",
+    "F3",
+    "C1",
+    "RA2",
+    "RA3",
+    "RB1",
+    "RB2",
+    "RB3"
+   ],
+   "A3": [
+    "Y1"
+   ],
+   "scoped-575": [
+    "Y1"
+   ],
+   "A4": [
+    "R2",
+    "R3"
+   ],
+   "A12": [
+    "R2",
+    "F1",
+    "F3",
+    "C1",
+    "C2",
+    "M1",
+    "L1",
+    "RB3"
+   ],
+   "A14": [
+    "R3"
+   ],
+   "A17": [
+    "R3"
+   ],
+   "A22": [
+    "R3",
+    "RA5",
+    "RA6"
+   ],
+   "A25": [
+    "L1",
+    "RD1"
+   ],
+   "A13": [
+    "L2"
+   ],
+   "B4": [
+    "O1"
+   ],
+   "S571": [
+    "RC1",
+    "RC3",
+    "RC4"
+   ],
+   "history-client": [
+    "RC3"
+   ]
+  },
+  "unitFiles": {
+   "files": [
+    "test/accountHistory.test.tsx",
+    "test/accountReceiveDriver.test.ts",
+    "test/accountSessionBridge.test.ts",
+    "test/accountWorkerReceive.test.ts",
+    "test/automaticLocalRetention.test.ts",
+    "test/automaticServiceHistory.test.ts",
+    "test/firstDeviceBrowserPort.test.ts",
+    "test/firstDeviceOpeningProgress.test.ts",
+    "test/firstDeviceWorkspacePort.test.ts",
+    "test/historyCommandSteps.test.ts",
+    "test/historyFoldOracle.test.ts",
+    "test/historyInstallBound.test.ts",
+    "test/historyReadPacing.test.ts",
+    "test/historyReadRetry.test.ts",
+    "test/historyReplayBound.test.ts",
+    "test/oracleReplayWindow.test.ts",
+    "test/privateDeliveryHttp.test.ts",
+    "test/privateDiscoveryHttp.test.ts",
+    "test/receivePageTransport.test.ts",
+    "test/receiveSelection.test.ts",
+    "test/sendDueReceiveYield.test.ts",
+    "test/sendPathWalks.test.ts",
+    "test/workerRuntimeBoundary.test.ts"
+   ],
+   "tip": "349 passed (23 files; the first round 294 of 21)",
+   "log": "unit-related.log.gz"
+  },
+  "node": {
+   "files": 163,
+   "tip": {
+    "tests": 1278,
+    "passed": 1248,
+    "failed": 23,
+    "cancelled": 0,
+    "skipped": 7,
+    "minutes": 16.5,
+    "span": "07:31:56 to 07:48:29"
+   },
+   "failures": "22 fail the same way at the base (first round base window stands) and install-native.test.mjs:28 (EADDRINUSE 4999, passed alone)",
+   "earlierRound2Run": {
+    "span": "06:29:41 to 06:46:11",
+    "code": "first version of C (no check after signing)",
+    "newFailures": [
+     "account-history/client.test.mjs:181 (caused by that version; fixed)",
+     "account-history/client.test.mjs:455 (passed alone; not established)"
+    ]
+   },
+   "controlsAloneFiveTimes": "5 of 5 passed, 4 of 4 tests each",
+   "historyClientAlone": "17 of 17 passed at the tip"
+  },
+  "browser": {
+   "flags": "pnpm build default flags (local reduction and range receive off)",
+   "base": "12 passed 5.9 min",
+   "round1Final": "12 passed 6.6 min",
+   "round2Tip": "12 passed 6.4 min",
+   "slower": "history.spec.ts:24 15.5 s vs 6.6 s at base (empty estimate at open, most likely; not measured)"
+  },
+  "releaseValidation": "178 passed; CI account-sessions and history-source node files 71 passed",
+  "contractChecks": "vectors, retention, status, limit, authority, recipient, admission, remediation, debts, wasm:verify: all exit 0",
+  "typecheckFormatLint": "pnpm typecheck, oxfmt --check and oxlint --react-plugin on the twelve changed source and test files: exit 0"
+ },
+ "variants": {
+  "driver": "variants.py.txt",
+  "results": "variants.json",
+  "count": 48,
+  "allCaught": true,
+  "notCaught": [],
+  "byVariant": {
+   "BASE": {
+    "file": "the seven changed product files at 30c2b4ad7; the two new modules removed",
+    "what": "the code before this phase"
+   },
+   "U1": {
+    "file": "src/account/scopedTransport.ts",
+    "what": "today's unpaced history: background access sends as sync does (the transport's two retries, then a refusal ends it) and admits at once"
+   },
+   "W1": {
+    "file": "src/account/scopedTransport.ts",
+    "what": "background access admits at once (no pacing), its refusals still come back at once and are retried afresh"
+   },
+   "G1": {
+    "file": "src/account/historyPacing.ts",
+    "what": "a give-up count: the third refusal for capacity in a row ends the command"
+   },
+   "G2": {
+    "file": "src/account/scopedTransport.ts",
+    "what": "a wait after signing: the transport retries a background refusal with the same signed bytes, without end"
+   },
+   "T1": {
+    "file": "src/account/scopedTransport.ts",
+    "what": "the transport still retries a background refusal twice with the same bytes, as it does sync's"
+   },
+   "P1": {
+    "file": "src/crdt/historySource.ts",
+    "what": "the replay reads are not paced (readHistorySource ignores the hook for them)"
+   },
+   "P2": {
+    "file": "src/account/historyMaintenance.ts",
+    "what": "an exchange is signed before its admission: the wait comes between signing and sending"
+   },
+   "P3": {
+    "file": "src/crdt/historyCommand.ts",
+    "what": "the command's own catalog read (previous) is not paced"
+   },
+   "P4": {
+    "file": "src/crdt/historyCommand.ts",
+    "what": "the replay is given no pacing"
+   },
+   "P5": {
+    "file": "src/crdt/historyCommand.ts",
+    "what": "runHistoryMaintenance's exchanges are given no pacing"
+   },
+   "S1": {
+    "file": "src/account/requestPacing.ts",
+    "what": "a paced wait ignores its signal"
+   },
+   "S2": {
+    "file": "src/account/historyPacing.ts",
+    "what": "the paced loop waits without the command's signal"
+   },
+   "N1": {
+    "file": "src/account/requestPacing.ts",
+    "what": "the mirror's burst differs from the service's (130)"
+   },
+   "N2": {
+    "file": "src/account/requestPacing.ts",
+    "what": "the mirror's rate differs from the service's (20 a second)"
+   },
+   "N3": {
+    "file": "src/account/requestPacing.ts",
+    "what": "the mirror's places differ from the service's (5)"
+   },
+   "Y1": {
+    "file": "src/account/scopedTransport.ts",
+    "what": "sync waits for the allowance too (sync slowed when nothing else runs)"
+   },
+   "K1": {
+    "file": "src/account/scopedTransport.ts",
+    "what": "sync requests are not counted in the mirror, only background ones"
+   },
+   "K2": {
+    "file": "src/account/scopedTransport.ts",
+    "what": "a batch read is counted as one unit"
+   },
+   "R1": {
+    "file": "src/account/requestPacing.ts",
+    "what": "no reserve: history takes every unit the mirror shows"
+   },
+   "R2": {
+    "file": "src/account/requestPacing.ts",
+    "what": "history waits for a full allowance (reserve 119)"
+   },
+   "R3": {
+    "file": "src/account/requestPacing.ts",
+    "what": "history paced at a steady 12 a second whatever the allowance holds (the prototype's rate, without its burst)"
+   },
+   "F1": {
+    "file": "src/account/requestPacing.ts",
+    "what": "no floor"
+   },
+   "F2": {
+    "file": "src/account/requestPacing.ts",
+    "what": "the floor needs a spare unit in the mirror (the first version of this step)"
+   },
+   "F3": {
+    "file": "src/account/requestPacing.ts",
+    "what": "the floor takes the fourth place too (the second version of this step)"
+   },
+   "C1": {
+    "file": "src/account/requestPacing.ts",
+    "what": "history starts while sync has three requests in flight"
+   },
+   "C2": {
+    "file": "src/account/requestPacing.ts",
+    "what": "two history requests at once"
+   },
+   "M1": {
+    "file": "src/account/requestPacing.ts",
+    "what": "the mirror starts full"
+   },
+   "M2": {
+    "file": "src/account/requestPacing.ts",
+    "what": "a refusal for capacity does not empty the mirror"
+   },
+   "L1": {
+    "file": "src/account/requestPacing.ts",
+    "what": "a request the device stopped frees its place at once"
+   },
+   "L2": {
+    "file": "src/account/scopedTransport.ts",
+    "what": "a request whose connection failed on its own holds its place as a stopped one does (the version before the packaged run)"
+   },
+   "O1": {
+    "file": "src/crdt/accountReceive.ts",
+    "what": "the live owner hands history its sync access"
+   },
+   "RA1": {
+    "file": "src/account/scopedTransport.ts",
+    "what": "no check at dispatch: an admitted background request is sent whatever sync took meanwhile"
+   },
+   "RA2": {
+    "file": "src/account/requestPacing.ts",
+    "what": "the check at dispatch applies the wrong rule (two in flight for every admission)"
+   },
+   "RA3": {
+    "file": "src/account/requestPacing.ts",
+    "what": "a grant given back at dispatch still counts as a start for the floors"
+   },
+   "RA4": {
+    "file": "src/account/historyPacing.ts",
+    "what": "a held-back request loses its seniority: each new wait starts now"
+   },
+   "RA5": {
+    "file": "src/account/historyPacing.ts",
+    "what": "a hold-back ends the command instead of being waited out"
+   },
+   "RA6": {
+    "file": "src/account/privateDeliveryHttp.ts",
+    "what": "the delivery post turns a held-back replay read into \"unavailable\""
+   },
+   "RA7": {
+    "file": "src/account/requestPacing.ts",
+    "what": "a grant that already sent once is given back when the transport's second send is held back (the version before the fix)"
+   },
+   "RB1": {
+    "file": "src/account/requestPacing.ts",
+    "what": "no last-place floor"
+   },
+   "RB2": {
+    "file": "src/account/requestPacing.ts",
+    "what": "the last-place floor takes a place when four are in flight (and its dispatch check allows it)"
+   },
+   "RB3": {
+    "file": "src/account/requestPacing.ts",
+    "what": "the last-place floor after one second"
+   },
+   "RC1": {
+    "file": "src/account/historyMaintenance.ts",
+    "what": "no progress check before the expiry is created, only after signing (the order before round 2, here with the rebuild)"
+   },
+   "RC2": {
+    "file": "src/account/historyMaintenance.ts",
+    "what": "no rebuild: a request whose check after signing took 31 s is sent anyway"
+   },
+   "RC3": {
+    "file": "src/account/historyMaintenance.ts",
+    "what": "no progress check after signing (the second round's first version)"
+   },
+   "RC4": {
+    "file": "src/account/historyMaintenance.ts",
+    "what": "the order before round 2 exactly: no check before the expiry and no rebuild"
+   },
+   "RD1": {
+    "file": "src/account/requestPacing.ts",
+    "what": "stops are pruned only when a background request is waiting (the rule before round 2)"
+   },
+   "RE1": {
+    "file": "src/account/requestPacing.ts",
+    "what": "the estimate unfloored: its units can sink without limit"
+   }
+  },
+  "earlier": {
+   "first": "variants-first.json",
+   "second": "variants-second.json",
+   "F3rerun": "variants-F3.json",
+   "round1Final": "variants-round1.json",
+   "round2First": "variants-round2-first.json",
+   "round2Second": "variants-round2-second.json",
+   "checks": [
+    "variants-F2-RA7-RA1.json",
+    "variants-RC1-RC2-RC3-RC4-P2.json"
+   ]
+  }
+ },
+ "measurements": {
+  "fakeClock": {
+   "2,207 positions, light sync": {
+    "none": {
+     "syncSent": 5,
+     "syncRefused": 0
+    },
+    "paced": {
+     "ms": 34515,
+     "historyAnswered": 559,
+     "historyRefused": 0,
+     "syncSent": 58,
+     "syncRefused": 0
+    },
+    "unpaced": {
+     "ms": 30872,
+     "failure": "",
+     "historyRefused": 23,
+     "syncSent": 57,
+     "syncRefused": 4
+    }
+   },
+   "command time (fake clock, ms), paced vs today": {
+    "240": {
+     "paced": 938,
+     "unpaced": 938
+    },
+    "280": {
+     "paced": 1264,
+     "unpaced": 1078
+    },
+    "1107": {
+     "paced": 15702,
+     "unpaced": 12006
+    },
+    "2207": {
+     "paced": 34515,
+     "unpaced": 30872
+    }
+   },
+   "45 s of refusals": {
+    "ms": 80345,
+    "historyRefused": 35,
+    "expired": 0,
+    "failure": ""
+   },
+   "starvation": {
+    "exact": {
+     "ms": 566826,
+     "historyPerSecond": 0.99,
+     "historyRefused": 0,
+     "syncSent": 8726,
+     "syncPerSecond": 15.49,
+     "syncRefused": 56,
+     "syncFailures": 0,
+     "folded": 448
+    },
+    "exactAlone": {
+     "ms": 566826,
+     "historyPerSecond": 0,
+     "historyRefused": 0,
+     "syncSent": 9118,
+     "syncPerSecond": 16.28,
+     "syncRefused": 0,
+     "syncFailures": 0,
+     "folded": 0
+    },
+    "jittered": {
+     "ms": 596886,
+     "historyPerSecond": 0.94,
+     "historyRefused": 30,
+     "syncSent": 9203,
+     "syncPerSecond": 15.51,
+     "syncRefused": 57,
+     "syncFailures": 0,
+     "folded": 452
+    },
+    "jitteredAlone": {
+     "ms": 596886,
+     "historyPerSecond": 0,
+     "historyRefused": 0,
+     "syncSent": 9598,
+     "syncPerSecond": 16.27,
+     "syncRefused": 0,
+     "syncFailures": 0,
+     "folded": 0
+    },
+    "near": {
+     "ms": 533786,
+     "historyPerSecond": 1.05,
+     "historyRefused": 0,
+     "syncSent": 7976,
+     "syncPerSecond": 15.13,
+     "syncRefused": 0,
+     "syncFailures": 0,
+     "folded": 77
+    },
+    "nearUnpaced": {
+     "syncRefused": 27
+    }
+   },
+   "places": {
+    "alone": {
+     "syncRefused": 0,
+     "occupancy": {
+      "most": 3,
+      "fewest": 2
+     }
+    },
+    "paced": {
+     "ms": 93390,
+     "syncRefused": 0,
+     "occupancy": {
+      "most": 3,
+      "fewest": 2
+     }
+    },
+    "unpaced": 13
+   },
+   "batches": {
+    "alone": 0,
+    "paced": {
+     "ms": 73765,
+     "syncRefused": 0
+    },
+    "unpaced": 34
+   },
+   "failing connections": {
+    "failing": 3827,
+    "clear": 3264
+   },
+   "round 2, dispatch": {
+    "false": {
+     "fourth": [
+      200
+     ],
+     "attempts": [],
+     "reached": [],
+     "answered": []
+    },
+    "true": {
+     "fourth": [
+      200
+     ],
+     "attempts": [
+      410,
+      411
+     ],
+     "reached": [
+      411
+     ],
+     "answered": [
+      [
+       411,
+       200
+      ]
+     ]
+    }
+   },
+   "round 2, last place": {
+    "alone": {
+     "syncRefused": 0,
+     "occupancy": {
+      "most": 4,
+      "fewest": 3
+     }
+    },
+    "paced": {
+     "ms": 210546,
+     "historyPerSecond": 0.1,
+     "first": 10253,
+     "shortestGap": 10014,
+     "longestGap": 10014,
+     "historyRefused": 0,
+     "syncSent": 214,
+     "syncRefused": 0,
+     "occupancy": {
+      "most": 4,
+      "fewest": 3
+     }
+    }
+   },
+   "round 2, seniority": {
+    "heldAt": [
+     11152
+    ],
+    "sent": [
+     {
+      "id": 5002,
+      "at": 11264
+     }
+    ]
+   },
+   "round 2, unfloored": {
+    "syncRefused": 0,
+    "resumedAfterMs": 3869
+   },
+   "round 2, sent twice": {
+    "held": 1,
+    "first": 1024,
+    "second": 2000,
+    "answered": [
+     [
+      7001,
+      401
+     ],
+     [
+      7002,
+      200
+     ]
+    ]
+   },
+   "round 2, floor below one unit": {
+    "ms": 108500,
+    "historyPerSecond": 0.99,
+    "syncRefused": 0,
+    "syncFailures": 0,
+    "alone": {
+     "syncRefused": 0,
+     "occupancy": {
+      "most": 2,
+      "fewest": 2
+     }
+    }
+   }
+  },
+  "fakeClockRound1": {
+   "2,207 positions, light sync": {
+    "none": {
+     "syncSent": 5,
+     "syncRefused": 0
+    },
+    "paced": {
+     "ms": 34515,
+     "historyAnswered": 559,
+     "historyRefused": 0,
+     "syncSent": 58,
+     "syncRefused": 0
+    },
+    "unpaced": {
+     "ms": 30872,
+     "failure": "",
+     "historyRefused": 23,
+     "syncSent": 57,
+     "syncRefused": 4
+    }
+   },
+   "command time (fake clock, ms), paced vs today": {
+    "240": {
+     "paced": 938,
+     "unpaced": 938
+    },
+    "280": {
+     "paced": 1264,
+     "unpaced": 1078
+    },
+    "1107": {
+     "paced": 15702,
+     "unpaced": 12006
+    },
+    "2207": {
+     "paced": 34515,
+     "unpaced": 30872
+    }
+   },
+   "45 s of refusals": {
+    "ms": 80392,
+    "historyRefused": 35,
+    "expired": 0,
+    "failure": ""
+   },
+   "starvation": {
+    "exact": {
+     "ms": 566826,
+     "historyPerSecond": 0.99,
+     "historyRefused": 0,
+     "syncSent": 8726,
+     "syncPerSecond": 15.49,
+     "syncRefused": 56,
+     "syncFailures": 0,
+     "folded": 448
+    },
+    "exactAlone": {
+     "ms": 566826,
+     "historyPerSecond": 0,
+     "historyRefused": 0,
+     "syncSent": 9118,
+     "syncPerSecond": 16.28,
+     "syncRefused": 0,
+     "syncFailures": 0,
+     "folded": 0
+    },
+    "jittered": {
+     "ms": 596886,
+     "historyPerSecond": 0.94,
+     "historyRefused": 30,
+     "syncSent": 9203,
+     "syncPerSecond": 15.51,
+     "syncRefused": 57,
+     "syncFailures": 0,
+     "folded": 452
+    },
+    "jitteredAlone": {
+     "ms": 596886,
+     "historyPerSecond": 0,
+     "historyRefused": 0,
+     "syncSent": 9598,
+     "syncPerSecond": 16.27,
+     "syncRefused": 0,
+     "syncFailures": 0,
+     "folded": 0
+    },
+    "near": {
+     "ms": 535140,
+     "historyPerSecond": 1.04,
+     "historyRefused": 0,
+     "syncSent": 7995,
+     "syncPerSecond": 15.13,
+     "syncRefused": 0,
+     "syncFailures": 0,
+     "folded": 78
+    },
+    "nearUnpaced": {
+     "syncRefused": 27
+    }
+   },
+   "places": {
+    "alone": 0,
+    "paced": {
+     "ms": 39452,
+     "syncRefused": 0
+    },
+    "unpaced": 10
+   },
+   "batches": {
+    "alone": 0,
+    "paced": {
+     "ms": 73765,
+     "syncRefused": 0
+    },
+    "unpaced": 34
+   },
+   "failing connections": {
+    "failing": 3827,
+    "clear": 3264
+   }
+  },
+  "lab": {
+   "r2tip0": {
+    "rtt": 0,
+    "idle": [
+     658,
+     461,
+     524,
+     508,
+     471,
+     539
+    ],
+    "bound": 1316,
+    "commands": [
+     {
+      "cmd": "create",
+      "role": "A",
+      "durationMs": 16725,
+      "bound": 1316,
+      "busyToPeerMaxMs": 532,
+      "otherToBusyMaxMs": 515,
+      "probes": [
+       5,
+       5
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 283,
+      "otherRequests": 25,
+      "paced": {
+       "count": 283,
+       "totalMs": 10312,
+       "longestMs": 360
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 6,
+      "rules": {
+       "normal": 283
+      },
+      "heldBack": 0,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify",
+      "role": "B",
+      "durationMs": 16791,
+      "bound": 1316,
+      "busyToPeerMaxMs": 547,
+      "otherToBusyMaxMs": 557,
+      "probes": [
+       5,
+       5
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 282,
+      "otherRequests": 27,
+      "paced": {
+       "count": 282,
+       "totalMs": 10347,
+       "longestMs": 360
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 6,
+      "rules": {
+       "normal": 282
+      },
+      "heldBack": 0,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume",
+      "role": "A",
+      "durationMs": 1356,
+      "bound": 1316,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 1,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "rules": {
+       "normal": 1
+      },
+      "heldBack": 0,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "create2",
+      "role": "A",
+      "durationMs": 1789,
+      "bound": 1316,
+      "busyToPeerMaxMs": 490,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 9,
+      "otherRequests": 1,
+      "paced": {
+       "count": 9,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 1,
+      "rules": {
+       "normal": 9
+      },
+      "heldBack": 0,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify2",
+      "role": "B",
+      "durationMs": 1829,
+      "bound": 1316,
+      "busyToPeerMaxMs": 490,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 8,
+      "otherRequests": 1,
+      "paced": {
+       "count": 8,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 1,
+      "rules": {
+       "normal": 8
+      },
+      "heldBack": 0,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume2",
+      "role": "A",
+      "durationMs": 1365,
+      "bound": 1316,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 1,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "rules": {
+       "normal": 1
+      },
+      "heldBack": 0,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "prune",
+      "role": "A",
+      "durationMs": 2949,
+      "bound": 1316,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": 587,
+      "probes": [
+       0,
+       1
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 5,
+      "otherRequests": 5,
+      "paced": {
+       "count": 5,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 5,
+      "rules": {
+       "normal": 5
+      },
+      "heldBack": 0,
+      "status": "Covered service history removed. Two verified snapshots and their remaining updates are ke",
+      "alert": ""
+     }
+    ],
+    "errors": [],
+    "foreign": [
+     [],
+     []
+    ]
+   },
+   "r2tip50": {
+    "rtt": 50,
+    "idle": [
+     945,
+     583,
+     748,
+     751,
+     578,
+     740
+    ],
+    "bound": 1890,
+    "commands": [
+     {
+      "cmd": "create",
+      "role": "A",
+      "durationMs": 21789,
+      "bound": 1890,
+      "busyToPeerMaxMs": 743,
+      "otherToBusyMaxMs": 741,
+      "probes": [
+       7,
+       6
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 283,
+      "otherRequests": 32,
+      "paced": {
+       "count": 283,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 6,
+      "rules": {
+       "normal": 283
+      },
+      "heldBack": 0,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify",
+      "role": "B",
+      "durationMs": 21841,
+      "bound": 1890,
+      "busyToPeerMaxMs": 760,
+      "otherToBusyMaxMs": 767,
+      "probes": [
+       7,
+       6
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 282,
+      "otherRequests": 32,
+      "paced": {
+       "count": 282,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 6,
+      "rules": {
+       "normal": 282
+      },
+      "heldBack": 0,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume",
+      "role": "A",
+      "durationMs": 1361,
+      "bound": 1890,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 1,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "rules": {
+       "normal": 1
+      },
+      "heldBack": 0,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "create2",
+      "role": "A",
+      "durationMs": 2302,
+      "bound": 1890,
+      "busyToPeerMaxMs": 673,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 9,
+      "otherRequests": 5,
+      "paced": {
+       "count": 9,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 4,
+      "rules": {
+       "normal": 9
+      },
+      "heldBack": 0,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify2",
+      "role": "B",
+      "durationMs": 2314,
+      "bound": 1890,
+      "busyToPeerMaxMs": 1083,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 8,
+      "otherRequests": 2,
+      "paced": {
+       "count": 8,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 2,
+      "rules": {
+       "normal": 8
+      },
+      "heldBack": 0,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume2",
+      "role": "A",
+      "durationMs": 1473,
+      "bound": 1890,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 1,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "rules": {
+       "normal": 1
+      },
+      "heldBack": 0,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "prune",
+      "role": "A",
+      "durationMs": 3319,
+      "bound": 1890,
+      "busyToPeerMaxMs": 1789,
+      "otherToBusyMaxMs": 780,
+      "probes": [
+       1,
+       1
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 5,
+      "otherRequests": 5,
+      "paced": {
+       "count": 5,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 5,
+      "rules": {
+       "normal": 5
+      },
+      "heldBack": 0,
+      "status": "Covered service history removed. Two verified snapshots and their remaining updates are ke",
+      "alert": ""
+     }
+    ],
+    "errors": [],
+    "foreign": [
+     [],
+     []
+    ]
+   },
+   "r2tip0b": {
+    "rtt": 0,
+    "idle": [
+     642,
+     482,
+     522,
+     483,
+     449,
+     522
+    ],
+    "bound": 1284,
+    "commands": [
+     {
+      "cmd": "create",
+      "role": "A",
+      "durationMs": 16947,
+      "bound": 1284,
+      "busyToPeerMaxMs": 543,
+      "otherToBusyMaxMs": 520,
+      "probes": [
+       5,
+       5
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 283,
+      "otherRequests": 29,
+      "paced": {
+       "count": 283,
+       "totalMs": 10502,
+       "longestMs": 357
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 6,
+      "rules": {
+       "normal": 283
+      },
+      "heldBack": 0,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify",
+      "role": "B",
+      "durationMs": 16806,
+      "bound": 1284,
+      "busyToPeerMaxMs": 548,
+      "otherToBusyMaxMs": 554,
+      "probes": [
+       5,
+       5
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 282,
+      "otherRequests": 27,
+      "paced": {
+       "count": 282,
+       "totalMs": 10307,
+       "longestMs": 352
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 6,
+      "rules": {
+       "normal": 282
+      },
+      "heldBack": 0,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume",
+      "role": "A",
+      "durationMs": 1367,
+      "bound": 1284,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 1,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "rules": {
+       "normal": 1
+      },
+      "heldBack": 0,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "create2",
+      "role": "A",
+      "durationMs": 1720,
+      "bound": 1284,
+      "busyToPeerMaxMs": 500,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 9,
+      "otherRequests": 2,
+      "paced": {
+       "count": 9,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 2,
+      "rules": {
+       "normal": 9
+      },
+      "heldBack": 0,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify2",
+      "role": "B",
+      "durationMs": 1854,
+      "bound": 1284,
+      "busyToPeerMaxMs": 488,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 8,
+      "otherRequests": 1,
+      "paced": {
+       "count": 8,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 1,
+      "rules": {
+       "normal": 8
+      },
+      "heldBack": 0,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume2",
+      "role": "A",
+      "durationMs": 1357,
+      "bound": 1284,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 1,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "rules": {
+       "normal": 1
+      },
+      "heldBack": 0,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "prune",
+      "role": "A",
+      "durationMs": 2991,
+      "bound": 1284,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": 585,
+      "probes": [
+       0,
+       1
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 5,
+      "otherRequests": 5,
+      "paced": {
+       "count": 5,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 5,
+      "rules": {
+       "normal": 5
+      },
+      "heldBack": 0,
+      "status": "Covered service history removed. Two verified snapshots and their remaining updates are ke",
+      "alert": ""
+     }
+    ],
+    "errors": [],
+    "foreign": [
+     [],
+     []
+    ]
+   }
+  },
+  "labRound1": {
+   "tip0": {
+    "rtt": 0,
+    "idle": [
+     672,
+     484,
+     540,
+     471,
+     523,
+     490
+    ],
+    "bound": 1344,
+    "commands": [
+     {
+      "cmd": "create",
+      "role": "A",
+      "durationMs": 16922,
+      "bound": 1344,
+      "busyToPeerMaxMs": 574,
+      "otherToBusyMaxMs": 542,
+      "probes": [
+       5,
+       5
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 283,
+      "otherRequests": 29,
+      "paced": {
+       "count": 283,
+       "totalMs": 10419,
+       "longestMs": 361
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 8,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify",
+      "role": "B",
+      "durationMs": 16863,
+      "bound": 1344,
+      "busyToPeerMaxMs": 565,
+      "otherToBusyMaxMs": 578,
+      "probes": [
+       5,
+       5
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 282,
+      "otherRequests": 27,
+      "paced": {
+       "count": 282,
+       "totalMs": 10212,
+       "longestMs": 356
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 6,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume",
+      "role": "A",
+      "durationMs": 1383,
+      "bound": 1344,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 1,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "create2",
+      "role": "A",
+      "durationMs": 1785,
+      "bound": 1344,
+      "busyToPeerMaxMs": 528,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 9,
+      "otherRequests": 2,
+      "paced": {
+       "count": 9,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 2,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify2",
+      "role": "B",
+      "durationMs": 1884,
+      "bound": 1344,
+      "busyToPeerMaxMs": 508,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 8,
+      "otherRequests": 1,
+      "paced": {
+       "count": 8,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 1,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume2",
+      "role": "A",
+      "durationMs": 1371,
+      "bound": 1344,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 1,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "prune",
+      "role": "A",
+      "durationMs": 3116,
+      "bound": 1344,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": 520,
+      "probes": [
+       0,
+       1
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 5,
+      "otherRequests": 7,
+      "paced": {
+       "count": 5,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 7,
+      "status": "Covered service history removed. Two verified snapshots and their remaining updates are ke",
+      "alert": ""
+     }
+    ],
+    "errors": [],
+    "foreign": [
+     [],
+     []
+    ]
+   },
+   "tip50": {
+    "rtt": 50,
+    "idle": [
+     958,
+     591,
+     757,
+     745,
+     582,
+     737
+    ],
+    "bound": 1916,
+    "commands": [
+     {
+      "cmd": "create",
+      "role": "A",
+      "durationMs": 21833,
+      "bound": 1916,
+      "busyToPeerMaxMs": 773,
+      "otherToBusyMaxMs": 752,
+      "probes": [
+       7,
+       6
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 283,
+      "otherRequests": 32,
+      "paced": {
+       "count": 283,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 6,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify",
+      "role": "B",
+      "durationMs": 21921,
+      "bound": 1916,
+      "busyToPeerMaxMs": 796,
+      "otherToBusyMaxMs": 797,
+      "probes": [
+       7,
+       6
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 282,
+      "otherRequests": 32,
+      "paced": {
+       "count": 282,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 6,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume",
+      "role": "A",
+      "durationMs": 1407,
+      "bound": 1916,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 1,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "create2",
+      "role": "A",
+      "durationMs": 2435,
+      "bound": 1916,
+      "busyToPeerMaxMs": 911,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 9,
+      "otherRequests": 2,
+      "paced": {
+       "count": 9,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 2,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify2",
+      "role": "B",
+      "durationMs": 2373,
+      "bound": 1916,
+      "busyToPeerMaxMs": 1267,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 8,
+      "otherRequests": 2,
+      "paced": {
+       "count": 8,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 2,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume2",
+      "role": "A",
+      "durationMs": 1457,
+      "bound": 1916,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 1,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "prune",
+      "role": "A",
+      "durationMs": 3348,
+      "bound": 1916,
+      "busyToPeerMaxMs": 2057,
+      "otherToBusyMaxMs": 724,
+      "probes": [
+       1,
+       1
+      ],
+      "over": [
+       {
+        "role": "A",
+        "ms": 2057,
+        "typedAt": 3245
+       }
+      ],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 5,
+      "otherRequests": 5,
+      "paced": {
+       "count": 5,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 5,
+      "status": "Covered service history removed. Two verified snapshots and their remaining updates are ke",
+      "alert": ""
+     }
+    ],
+    "errors": [],
+    "foreign": [
+     [],
+     []
+    ]
+   },
+   "base0": {
+    "rtt": 0,
+    "idle": [
+     675,
+     453,
+     542,
+     538,
+     478,
+     533
+    ],
+    "bound": 1350,
+    "commands": [
+     {
+      "cmd": "create",
+      "role": "A",
+      "durationMs": 13373,
+      "bound": 1350,
+      "busyToPeerMaxMs": 599,
+      "otherToBusyMaxMs": 1566,
+      "probes": [
+       4,
+       4
+      ],
+      "over": [
+       {
+        "role": "B",
+        "ms": 1566,
+        "typedAt": 6298
+       }
+      ],
+      "429": {
+       "history": 7,
+       "other": 1
+      },
+      "historyRequests": 283,
+      "otherRequests": 33,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 9,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify",
+      "role": "B",
+      "durationMs": 13262,
+      "bound": 1350,
+      "busyToPeerMaxMs": 608,
+      "otherToBusyMaxMs": 1769,
+      "probes": [
+       4,
+       4
+      ],
+      "over": [
+       {
+        "role": "A",
+        "ms": 1769,
+        "typedAt": 12745
+       }
+      ],
+      "429": {
+       "history": 7,
+       "other": 0
+      },
+      "historyRequests": 282,
+      "otherRequests": 25,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 8,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume",
+      "role": "A",
+      "durationMs": 1357,
+      "bound": 1350,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "create2",
+      "role": "A",
+      "durationMs": 1780,
+      "bound": 1350,
+      "busyToPeerMaxMs": 508,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 7,
+      "otherRequests": 5,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 5,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify2",
+      "role": "B",
+      "durationMs": 1897,
+      "bound": 1350,
+      "busyToPeerMaxMs": 557,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 6,
+      "otherRequests": 1,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 1,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume2",
+      "role": "A",
+      "durationMs": 1368,
+      "bound": 1350,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "prune",
+      "role": "A",
+      "durationMs": 3030,
+      "bound": 1350,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": 542,
+      "probes": [
+       0,
+       1
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 5,
+      "otherRequests": 3,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 3,
+      "status": "Covered service history removed. Two verified snapshots and their remaining updates are ke",
+      "alert": ""
+     }
+    ],
+    "errors": [],
+    "foreign": [
+     [],
+     []
+    ]
+   },
+   "tip0b": {
+    "rtt": 0,
+    "idle": [
+     664,
+     474,
+     533,
+     1017,
+     481,
+     535
+    ],
+    "bound": 2034,
+    "commands": [
+     {
+      "cmd": "create",
+      "role": "A",
+      "durationMs": 16913,
+      "bound": 2034,
+      "busyToPeerMaxMs": 557,
+      "otherToBusyMaxMs": 562,
+      "probes": [
+       5,
+       5
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 283,
+      "otherRequests": 29,
+      "paced": {
+       "count": 283,
+       "totalMs": 10318,
+       "longestMs": 353
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 8,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify",
+      "role": "B",
+      "durationMs": 16930,
+      "bound": 2034,
+      "busyToPeerMaxMs": 595,
+      "otherToBusyMaxMs": 588,
+      "probes": [
+       5,
+       5
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 282,
+      "otherRequests": 27,
+      "paced": {
+       "count": 282,
+       "totalMs": 10127,
+       "longestMs": 356
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 6,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume",
+      "role": "A",
+      "durationMs": 1455,
+      "bound": 2034,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 1,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "create2",
+      "role": "A",
+      "durationMs": 1883,
+      "bound": 2034,
+      "busyToPeerMaxMs": 616,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 9,
+      "otherRequests": 6,
+      "paced": {
+       "count": 9,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 6,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify2",
+      "role": "B",
+      "durationMs": 1890,
+      "bound": 2034,
+      "busyToPeerMaxMs": 563,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 8,
+      "otherRequests": 1,
+      "paced": {
+       "count": 8,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 1,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume2",
+      "role": "A",
+      "durationMs": 1455,
+      "bound": 2034,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 1,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "prune",
+      "role": "A",
+      "durationMs": 3278,
+      "bound": 2034,
+      "busyToPeerMaxMs": 2062,
+      "otherToBusyMaxMs": 610,
+      "probes": [
+       1,
+       1
+      ],
+      "over": [
+       {
+        "role": "A",
+        "ms": 2062,
+        "typedAt": 3174
+       }
+      ],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 5,
+      "otherRequests": 5,
+      "paced": {
+       "count": 5,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 5,
+      "status": "Covered service history removed. Two verified snapshots and their remaining updates are ke",
+      "alert": ""
+     }
+    ],
+    "errors": [],
+    "foreign": [
+     [],
+     []
+    ]
+   },
+   "basep": {
+    "rtt": 0,
+    "idle": [
+     653,
+     543,
+     558,
+     534,
+     553,
+     514
+    ],
+    "bound": 1306,
+    "commands": [
+     {
+      "cmd": "create",
+      "role": "A",
+      "durationMs": 13449,
+      "bound": 1306,
+      "busyToPeerMaxMs": 634,
+      "otherToBusyMaxMs": 556,
+      "probes": [
+       4,
+       4
+      ],
+      "over": [],
+      "429": {
+       "history": 7,
+       "other": 0
+      },
+      "historyRequests": 283,
+      "otherRequests": 32,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 2,
+      "otherMostIn2s": 8,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify",
+      "role": "B",
+      "durationMs": 13507,
+      "bound": 1306,
+      "busyToPeerMaxMs": 1546,
+      "otherToBusyMaxMs": 1550,
+      "probes": [
+       4,
+       4
+      ],
+      "over": [
+       {
+        "role": "A",
+        "ms": 1550,
+        "typedAt": 9039
+       },
+       {
+        "role": "B",
+        "ms": 1546,
+        "typedAt": 10535
+       }
+      ],
+      "429": {
+       "history": 7,
+       "other": 2
+      },
+      "historyRequests": 282,
+      "otherRequests": 30,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 2,
+      "otherMostIn2s": 8,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume",
+      "role": "A",
+      "durationMs": 1351,
+      "bound": 1306,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "create2",
+      "role": "A",
+      "durationMs": 1752,
+      "bound": 1306,
+      "busyToPeerMaxMs": 481,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 7,
+      "otherRequests": 1,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 1,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify2",
+      "role": "B",
+      "durationMs": 1840,
+      "bound": 1306,
+      "busyToPeerMaxMs": 500,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 6,
+      "otherRequests": 1,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 1,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume2",
+      "role": "A",
+      "durationMs": 1462,
+      "bound": 1306,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "prune",
+      "role": "A",
+      "durationMs": 3041,
+      "bound": 1306,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": 583,
+      "probes": [
+       0,
+       1
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 5,
+      "otherRequests": 5,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 5,
+      "status": "Covered service history removed. Two verified snapshots and their remaining updates are ke",
+      "alert": ""
+     }
+    ],
+    "errors": [],
+    "foreign": [
+     [],
+     []
+    ]
+   },
+   "tipp": {
+    "rtt": 0,
+    "idle": [
+     707,
+     466,
+     528,
+     508,
+     468,
+     517
+    ],
+    "bound": 1414,
+    "commands": [
+     {
+      "cmd": "create",
+      "role": "A",
+      "durationMs": 17154,
+      "bound": 1414,
+      "busyToPeerMaxMs": 623,
+      "otherToBusyMaxMs": 563,
+      "probes": [
+       6,
+       5
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 283,
+      "otherRequests": 30,
+      "paced": {
+       "count": 283,
+       "totalMs": 10445,
+       "longestMs": 354
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 8,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify",
+      "role": "B",
+      "durationMs": 17110,
+      "bound": 1414,
+      "busyToPeerMaxMs": 550,
+      "otherToBusyMaxMs": 549,
+      "probes": [
+       6,
+       5
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 282,
+      "otherRequests": 28,
+      "paced": {
+       "count": 282,
+       "totalMs": 10624,
+       "longestMs": 359
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 7,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume",
+      "role": "A",
+      "durationMs": 1360,
+      "bound": 1414,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 1,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "create2",
+      "role": "A",
+      "durationMs": 1809,
+      "bound": 1414,
+      "busyToPeerMaxMs": 543,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 9,
+      "otherRequests": 5,
+      "paced": {
+       "count": 9,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 5,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify2",
+      "role": "B",
+      "durationMs": 1890,
+      "bound": 1414,
+      "busyToPeerMaxMs": 529,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 8,
+      "otherRequests": 1,
+      "paced": {
+       "count": 8,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 1,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume2",
+      "role": "A",
+      "durationMs": 1363,
+      "bound": 1414,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 1,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "prune",
+      "role": "A",
+      "durationMs": 3069,
+      "bound": 1414,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": 593,
+      "probes": [
+       0,
+       1
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 5,
+      "otherRequests": 5,
+      "paced": {
+       "count": 5,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 5,
+      "status": "Covered service history removed. Two verified snapshots and their remaining updates are ke",
+      "alert": ""
+     }
+    ],
+    "errors": [],
+    "foreign": [
+     [],
+     []
+    ]
+   },
+   "basep2": {
+    "rtt": 0,
+    "idle": [
+     687,
+     463,
+     536,
+     488,
+     527,
+     486
+    ],
+    "bound": 1374,
+    "commands": [
+     {
+      "cmd": "create",
+      "role": "A",
+      "durationMs": 13494,
+      "bound": 1374,
+      "busyToPeerMaxMs": 595,
+      "otherToBusyMaxMs": 616,
+      "probes": [
+       5,
+       4
+      ],
+      "over": [],
+      "429": {
+       "history": 7,
+       "other": 1
+      },
+      "historyRequests": 283,
+      "otherRequests": 31,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 2,
+      "otherMostIn2s": 9,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify",
+      "role": "B",
+      "durationMs": 13359,
+      "bound": 1374,
+      "busyToPeerMaxMs": 605,
+      "otherToBusyMaxMs": 571,
+      "probes": [
+       4,
+       4
+      ],
+      "over": [],
+      "429": {
+       "history": 7,
+       "other": 1
+      },
+      "historyRequests": 282,
+      "otherRequests": 29,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 9,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume",
+      "role": "A",
+      "durationMs": 1369,
+      "bound": 1374,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "status": "Verified snapshot 1 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "create2",
+      "role": "A",
+      "durationMs": 1778,
+      "bound": 1374,
+      "busyToPeerMaxMs": 633,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 8,
+      "otherRequests": 5,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 5,
+      "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+      "alert": ""
+     },
+     {
+      "cmd": "verify2",
+      "role": "B",
+      "durationMs": 1879,
+      "bound": 1374,
+      "busyToPeerMaxMs": 572,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       1,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 7,
+      "otherRequests": 1,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 1,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "resume2",
+      "role": "A",
+      "durationMs": 1371,
+      "bound": 1374,
+      "busyToPeerMaxMs": null,
+      "otherToBusyMaxMs": null,
+      "probes": [
+       0,
+       0
+      ],
+      "over": [],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 1,
+      "otherRequests": 0,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 0,
+      "otherMostIn2s": 0,
+      "status": "Verified snapshot 2 is saved.",
+      "alert": ""
+     },
+     {
+      "cmd": "prune",
+      "role": "A",
+      "durationMs": 3070,
+      "bound": 1374,
+      "busyToPeerMaxMs": 2820,
+      "otherToBusyMaxMs": 532,
+      "probes": [
+       1,
+       1
+      ],
+      "over": [
+       {
+        "role": "A",
+        "ms": 2820,
+        "typedAt": 2966
+       }
+      ],
+      "429": {
+       "history": 0,
+       "other": 0
+      },
+      "historyRequests": 5,
+      "otherRequests": 7,
+      "paced": {
+       "count": 0,
+       "totalMs": 0,
+       "longestMs": 0
+      },
+      "otherMostAtOnce": 1,
+      "otherMostIn2s": 7,
+      "status": "Covered service history removed. Two verified snapshots and their remaining updates are ke",
+      "alert": ""
+     }
+    ],
+    "errors": [],
+    "foreign": [
+     [],
+     []
+    ]
+   }
+  },
+  "labNotes": {
+   "seed": "565i/lab/snap-2000, 2,207 uploads",
+   "flags": "released flags, VITE_ACCOUNT_HISTORY_AUTO=0",
+   "bound": "max(1000, 2 x idle max)",
+   "runs": {
+    "r2tip0": "0 ms",
+    "r2tip0b": "0 ms",
+    "r2tip50": "50 ms"
+   },
+   "claim": "no non-history 429 at 0 ms: held in r2tip0 and r2tip0b (and the first round tip0, tip0b, tipp); base runs drew 0 to 2 sync 429s a command",
+   "createVerifyMs": {
+    "0ms": "16,725 to 16,947",
+    "50ms": "21,789 and 21,841",
+    "base0ms": "13,262 to 13,507"
+   },
+   "pacedWaits": "10.3 to 10.5 s in all per Create or Verify at 0 ms, longest 360 ms; none at 50 ms",
+   "floorsAndHoldBacks": "all 1,767 grants by the normal rule; neither floor and no hold-back fired",
+   "syncOnBusyDevice": "at most one non-history request in flight, at most 6 begun in any 2 s",
+   "pruneEnd": "r2tip50: a card typed on the busy device at the end of its prune took 1.79 s, under the 1.89 s bound; at base too (HIST-PRUNE-END-SEND)"
+  }
+ },
+ "decidedWithoutAsking": [
+  "sync never paced",
+  "reserve 60",
+  "history takes all refill sync leaves",
+  "one history request at a time",
+  "start only with at most two in flight (normal, floor)",
+  "floor of one a second ignoring units, keeping places",
+  "last-place floor is the operator decision; built as one constant sharing the last start with the floor",
+  "dispatch re-checks places, not units",
+  "held-back request keeps its first wait; its grant is given back only if it sent nothing",
+  "hold-back is a typed error thrown before charging",
+  "units floor at minus pending, not zero",
+  "each stop prunes",
+  "durable() before the expiry, liveness check before it",
+  "estimate starts empty",
+  "stopped requests linger 10 s, failed connections do not",
+  "batch charged 4, refused batch refunds 3, refused grant 0",
+  "429 empties the estimate",
+  "optional request hooks",
+  "background access as a second binding",
+  "mutations re-sent with a fresh signature after a capacity refusal or hold-back",
+  "numbers copied and tested",
+  "lab transform"
+ ],
+ "foundAndLeft": [
+  "floor costs sync about one refusal every ten seconds at the full rate",
+  "last-place floor can cost one sync refusal in ten seconds while sync holds three places",
+  "paced command holds the owner turn (HIST-TURN-HELD); so does a service that keeps refusing",
+  "a stopped request held by the service past 10 s needs a service rule",
+  "unseen clients of the same session",
+  "transport waits between signing and sending, pre-existing, inside 10 s",
+  "commands right after open are slower",
+  "history-capacity now only from a busy login",
+  "client and service numbers can differ across deployments",
+  "two-device fit sizes estimated",
+  "prune-end card about 2 s, at base too (HIST-PRUNE-END-SEND)"
+ ],
+ "notEstablished": [
+  "a phone",
+  "the replay source exchange path (no test reaches it)",
+  "sync concurrency beyond the lab; whether real sync ever keeps three places busy",
+  "a hold-back on a real device",
+  "what the last-place floor costs sync with slow history requests",
+  "150 ms delay",
+  "constant typing",
+  "process-wide ceiling",
+  "why controls.test.mjs:28 failed once under load in the first round",
+  "why account-history/client.test.mjs:455 failed once in the second round's first node run"
+ ],
+ "forSecurityReviewFirst": [
+  "the check at dispatch and what it gives back (RP dispatch, ST #post, HP loop)",
+  "the estimate is conservative only with named exceptions; the floor on units (RP settle, sent; ST charge)",
+  "mutations re-sent with a fresh signature after a capacity refusal or hold-back (HP loop, HM exchange)",
+  "replay and exchange helper build and sign inside the hook; durable() order (HS, HM, HC)"
+ ],
+ "docsTouched": [
+  "docs/decisions.md",
+  "docs/product-backlog.md",
+  "docs/account-service-history-automatic.md"
+ ],
+ "runs": {
+  "summary": "runs-summary.txt",
+  "span": "first round 01:30 to 04:20; second round 05:16 to 08:09 (development runs before 05:16), 2026-11-29",
+  "overlap": "ps checked before every heavy run; no other agent test run seen"
+ },
+ "refusedToolCall": [
+  "earlier in this phase: update_plan (not available to a subagent) and a foreground `sleep 60 && ...` (blocked by the harness); none in the second round"
+ ],
+ "filesNotMine": [
+  "docs/progress.md",
+  "the coordinating session entries in docs/decisions.md"
+ ],
+ "leftToCoordinator": [
+  "README \"At review\"",
+  "coordinatorReview in evidence.json",
+  "docs/progress.md",
+  "the five Codex files"
+ ],
+ "rounds": 2,
+ "operatorDecisions": [
+  {
+   "date": "2026-11-29",
+   "question": "May a history command take the last free request place after sync has held three for ten seconds: yes, after 10 s, or no, keep waiting?",
+   "answer": "Yes, after 10 s",
+   "onRecommendationOf": "the coordinating session",
+   "numberIsJudgement": true
+  }
+ ],
+ "reviews": {
+  "codex": {
+   "files": [
+    "correctness-review-codex.md",
+    "codex-review-pacing-cases.ts.txt",
+    "codex-review-expiry-case.ts.txt",
+    "codex-review-candidate.log",
+    "codex-review-dispatch.log"
+   ],
+   "askedForBy": "the operator (\"i also consulted codex\")",
+   "findings": {
+    "1": "B",
+    "2": "A and F",
+    "3": "C",
+    "4": "D"
+   }
+  },
+  "coordinatingSession": {
+   "casesAdded": {
+    "test/historyReadPacing.test.ts": 6,
+    "test/historyCommandSteps.test.ts": 2
+   },
+   "networkFix": "stoppable",
+   "finding": "E"
+  }
+ },
+ "secondRound": {
+  "A": {
+   "what": "the places rule that admitted a background request is checked again at dispatch; a hold-back sends and charges nothing, gives the admission back and waits again with the same start",
+   "source": "Codex finding 2",
+   "cases": [
+    "A20",
+    "A21",
+    "A22",
+    "A24"
+   ]
+  },
+  "B": {
+   "what": "the last-place floor (lastPlaceMs 10000, at most three in flight, once in ten seconds, whatever the units)",
+   "source": "Codex finding 1; the operator decided it",
+   "cases": [
+    "A21",
+    "A23",
+    "A24",
+    "A8 rewritten"
+   ]
+  },
+  "C": {
+   "what": "runHistoryMaintenance runs its liveness check and durable() before it creates the expiry; the liveness check before sending stays; the other three signing sites have nothing that waits there",
+   "source": "Codex finding 3",
+   "cases": [
+    "B7",
+    "S569 expectation changed"
+   ]
+  },
+  "D": {
+   "what": "each stop prunes the stops whose time is over",
+   "source": "Codex finding 4",
+   "cases": [
+    "A25"
+   ]
+  },
+  "E": {
+   "what": "units floored at minus the cost of requests still out or kept (zero when none is)",
+   "source": "the coordinating session",
+   "cases": [
+    "A26",
+    "A28"
+   ],
+   "argument": "the service never holds less than nothing, so raising the estimate to -P keeps it at or below S - U; a zero floor could show up to P more once requests on their way arrive"
+  },
+  "F": {
+   "what": "called a conservative estimate with named exceptions in the record, decisions, backlog and code comments",
+   "source": "Codex finding 2"
+  },
+  "G": {
+   "what": "a grant that already sent once is not given back by a later hold-back (the transport second send after a grant-required or access-required refusal)",
+   "source": "this agent, while writing the record",
+   "cases": [
+    "A27"
+   ]
+  },
+  "changedCase": {
+   "test/historyCommandSteps.test.ts": "phase 569 \"an exchange is not signed or sent once the command may no longer continue\": ops open, custody, load, load (was open, custody, load); still nothing signed or sent"
+  }
+ },
+ "coordinatorReview": {
+  "by": "the coordinating session",
+  "date": "2026-11-29",
+  "rounds": 2,
+  "securityReview": "this is not it; pending",
+  "committedBy": "not the coordinating session. The operator, 2026-11-29: \"keep going with the patchfiles all the way through automatic history discovery work, survvey/opening work, cheaper reduction passes work, and text ceiling work, or until i get back and instruct otherwise\". Cut as a patch for the operator to sign.",
+  "productCodeChangedAtReview": false,
+  "testFilesChangedAtReview": [
+   "test/historyReadPacing.test.ts",
+   "test/historyCommandSteps.test.ts"
+  ],
+  "firstRound": {
+   "read": "the eight product files of the first hand-back against 30c2b4ad7, and account-service/requestBudget.ts, scoped-http.ts and grants.ts: a refusal for capacity on history's two routes comes before the body is read; NetworkThrottled has one source; the service's units never go below zero; a place is given back as the service answers",
+   "ownVariants": 13,
+   "notCaughtByDeliveredTests": [
+    "Z2",
+    "Z4",
+    "Z5",
+    "Z6",
+    "Z8",
+    "Z14",
+    "Z18",
+    "Z24"
+   ],
+   "casesAdded": 8,
+   "afterAdding": "seven of the eight caught; Z24 not, and it changed little",
+   "fixtureCorrected": "the fake network's fetch now rejects the moment its signal stops, as a real one does",
+   "findingSentToSecondRound": "the estimate's units could sink without limit while the service was never short (item E)",
+   "runAgain": {
+    "twoUnitFiles": "58 at hand-back, 66 with the added cases",
+    "scopedClient": "18 passed",
+    "unitFilesTheBuilderListed": "302 passed (21 files)",
+    "labTable": "recomputed from the seven raw run files: matches",
+    "nodeFiles": "started and stopped when Codex's review arrived; no result counted"
+   },
+   "files": [
+    "review-round1-sha.txt",
+    "review-round1-controls.py.txt",
+    "review-round1-controls-first.json",
+    "review-round1-controls-first.log",
+    "review-round1-controls-second.json",
+    "review-round1-controls-second.log",
+    "review-round1-lab-recompute.py.txt",
+    "review-round1-lab-recompute.txt"
+   ]
+  },
+  "codexReview": {
+   "askedForBy": "the operator: \"i also consulted codex\"",
+   "filedUnchanged": [
+    "correctness-review-codex.md",
+    "codex-review-pacing-cases.ts.txt",
+    "codex-review-expiry-case.ts.txt",
+    "codex-review-candidate.log",
+    "codex-review-dispatch.log"
+   ],
+   "findings": 4,
+   "eachCheckedAgainstTheCode": "all four found real by the coordinating session",
+   "policyPoint": {
+    "askedByTheCoordinatingSession": "May a history command take the last free request place after sync has held three for ten seconds: yes, after 10 s, or no, keep waiting?",
+    "operator": "Yes, after 10 s",
+    "tenSeconds": "the coordinating session's judgement, accepted by the operator; not a measurement"
+   }
+  },
+  "secondRound": {
+   "read": "requestPacing.ts, historyPacing.ts, scopedTransport.ts, privateDeliveryHttp.ts and historyMaintenance.ts as handed back the second time, the new cases, and the two older cases whose expectations changed: the check at dispatch covers every send and comes before the charge; every use of background access in a command is inside a paced attempt; a held-back request leaves nothing behind; both floors count from the later of the last background start and the first wait; the exchange checks progress before its expiry and after signing, from memory in the owner's composition unless custody changed",
+   "ownVariants": {
+    "count": 21,
+    "what": {
+     "Z1": "a wait that was stopped stays in the line, so it is granted later and its place is never given back",
+     "Z2": "an attempt that fails for any reason other than capacity or a hold-back never gives its admission back",
+     "Z3": "a request whose fetch threw is never ended in the estimate: its place is held for good",
+     "Z4": "a request the device stopped is counted as a failed connection: its place is free at once",
+     "Z5": "the estimate refills without the cap of the burst: after idle time it shows more than the service holds",
+     "Z6": "any failure of the history transport is waited out and sent again, not only a refusal for capacity",
+     "Z7": "after a refusal for capacity or a hold-back the request is sent again at once, without waiting on the allowance again",
+     "Z8": "a paced wait is stopped only by the command's own signal, not by the transport closing or the login's network signal",
+     "Z14": "a failed attempt's replay read request is not zeroed",
+     "Z18": "a wait asked for with a signal that has already stopped is not refused: it queues and is granted",
+     "Z20": "no timer for the end of a stopped request's 10 s: a wait blocked only by those never wakes by itself",
+     "Z22": "a request ending does not look at the line again: a wait blocked by requests in flight is not woken when they end",
+     "Z24": "below the reserve a wait wakes only for the floor, not when the units it needs have refilled",
+     "W3": "both floors are measured from when the request began waiting only, not from the last background start: a refused request is sent again at once",
+     "W7": "the units are floored at zero, as the second brief asked, not at minus what the transport's own requests could still take",
+     "W10": "a hold-back that the history transport wrapped is not recognised: a history exchange held back ends the command",
+     "W14": "a request held back at dispatch is still charged a unit in the estimate",
+     "W15": "a request held back at dispatch keeps a place in the estimate for good",
+     "W20": "an exchange is built afresh only once its whole 30 s lifetime is gone, not after 10 s: one whose check after signing took 12 to 30 s is sent late",
+     "W26": "each stop forgets every earlier stop, also those still inside their ten seconds",
+     "W31": "the check at dispatch applies to sync too: a sync request is held back on the device"
+    },
+    "notCaughtBySecondHandBack": [
+     "W14",
+     "W20",
+     "W7",
+     "Z20"
+    ],
+    "afterAdding": {
+     "Z20": "caught",
+     "W7": "not caught",
+     "W10": "caught",
+     "W14": "caught",
+     "W15": "caught",
+     "W20": "caught"
+    },
+    "arguedNotTested": {
+     "W7": "either floor on the units is safe to within what refills while a request is on its way; the record's reason for refusing zero is stronger than the case is"
+    }
+   },
+   "casesAdded": [
+    "a request held back at dispatch costs the estimate nothing: seventy hold-backs, then the normal rule admits at once (W14, W15)",
+    "four requests the device stopped at once, nothing else out: a wait is granted by itself when their ten seconds are over (Z20)",
+    "a hold-back through the real command, for a replay read and for an exchange: the command finishes, nothing held back reaches the service, each wait keeps its first time (W10 end to end)",
+    "the ten-second bound on the check after signing from both sides: 12 s is built afresh, 9 s is sent (W20)"
+   ],
+   "caseCountsAsReviewed": {
+    "test/historyReadPacing.test.ts": 30,
+    "test/historyCommandSteps.test.ts": 52,
+    "test/account-sessions/scoped-client.test.mjs": 18,
+    "test/account-history/client.test.mjs": 17
+   },
+   "runAgain": {
+    "twoUnitFiles": "82 passed (30 and 52)",
+    "scopedClientAndHistoryClient": "35 passed",
+    "unitFilesTheBuilderLists": "353 passed (23 files)",
+    "buildAndPackaged": "exit 0, then **12 passed** (6.4 min, 08:44 to 08:50); `history.spec.ts:24` took 15.2 s here, 15.5 s for the builder, 6.6 s at the base. Nothing was left listening on port 53221.",
+    "labTable": "recomputed from the three raw run files of the second round: every command time, probe, bound, 429 count, paced wait, granting rule and hold-back count matches",
+    "notRunAgain": [
+     "the 163 node files",
+     "the lab",
+     "the builder's 48 variants",
+     "the base runs",
+     "controls.test.mjs alone"
+    ]
+   },
+   "files": [
+    "review-round2-controls.py.txt",
+    "review-round2-controls-first.json",
+    "review-round2-controls-first.log",
+    "review-round2-controls-second.json",
+    "review-round2-controls-second.log",
+    "review-round2-lab-recompute.py.txt",
+    "review-round2-lab-recompute.txt",
+    "review-round2-unit.log",
+    "review-round2-packaged.log.gz",
+    "review-round2-flake.log.gz"
+   ]
+  },
+  "findings": [
+   "four of twenty-one wrong variants passed every test of the second hand-back: three real gaps, closed by added cases; one argued (W7)",
+   "an older node case (account-history/client.test.mjs:455, phase 566) fails now and then, before it runs any code this phase touched: 3 of 22 runs of its file, 30 of 30 passes alone; likely the fixture's random Yjs client number; TEST-EXACT-LIMIT-FLAKE",
+   "a command started in the first seconds after an owner opens is 2 to 4 s slower, since the estimate starts empty; seven packaged cases show it; left as built and listed for the operator",
+   "under sync that keeps three places busy a long command goes at one request in ten seconds, holding the owner's turn (HIST-TURN-HELD); by the operator's rule and ruling",
+   "a service that keeps refusing for capacity holds the owner's turn for as long as it refuses",
+   "one probe during Prune at 50 ms took 1.79 s, under the bound of 1.89 s: HIST-PRUNE-END-SEND, at the base too",
+   "a stopped request the service still holds after ten seconds is the exception a client rule cannot close",
+   "the replay's source exchange is pinned by reading only",
+   "while batch reads of one read each keep coming faster than four a second, history gets the floor's pace though the service is not short (HIST-PACING-LIMITS)"
+  ],
+  "forTheOperator": [
+   "the last-place floor is built as ruled (\"Yes, after 10 s\"); BACKGROUND_PACING.lastPlaceMs is the one number",
+   "a command started right after opening is a few seconds slower: keep, or start the estimate part full; the coordinating session recommends keeping it until S6 measures what the scheduler meets",
+   "the security reviews of this phase and of phase 575 are owed before either is released"
+  ],
+  "limits": "one Mac, desktop headless Chromium, generated accounts in throwaway profiles; no phone; the lab numbers are the builder's runs; nothing ran against a real account or against production"
+ }
+}

@@ -1,0 +1,28 @@
+tip0 rtt 0 bound 1344 errors 0
+  create  A  16922 ms | probes n=10 max 574 over=[] | requests {('hist', 200): 283, ('other', 200): 29} | page-level 429s {} | paced waits n=283 total=10.4 s longest=361 ms
+  verify  B  16863 ms | probes n=10 max 578 over=[] | requests {('hist', 200): 282, ('other', 200): 27} | page-level 429s {} | paced waits n=282 total=10.2 s longest=356 ms
+  prune   A   3116 ms | probes n=1 max 520 over=[] | requests {('hist', 200): 5, ('other', 200): 7} | page-level 429s {} | paced waits n=5 total=0.0 s longest=0 ms
+tip0b rtt 0 bound 2034 errors 0
+  create  A  16913 ms | probes n=10 max 562 over=[] | requests {('hist', 200): 283, ('other', 200): 29} | page-level 429s {} | paced waits n=283 total=10.3 s longest=353 ms
+  verify  B  16930 ms | probes n=10 max 595 over=[] | requests {('hist', 200): 282, ('other', 200): 27} | page-level 429s {} | paced waits n=282 total=10.1 s longest=356 ms
+  prune   A   3278 ms | probes n=2 max 2062 over=[('A', 2062)] | requests {('hist', 200): 5, ('other', 200): 5} | page-level 429s {} | paced waits n=5 total=0.0 s longest=0 ms
+tipp rtt 0 bound 1414 errors 0
+  create  A  17154 ms | probes n=11 max 623 over=[] | requests {('hist', 200): 283, ('other', 200): 30} | page-level 429s {} | paced waits n=283 total=10.4 s longest=354 ms
+  verify  B  17110 ms | probes n=11 max 550 over=[] | requests {('hist', 200): 282, ('other', 200): 28} | page-level 429s {} | paced waits n=282 total=10.6 s longest=359 ms
+  prune   A   3069 ms | probes n=1 max 593 over=[] | requests {('hist', 200): 5, ('other', 200): 5} | page-level 429s {} | paced waits n=5 total=0.0 s longest=0 ms
+tip50 rtt 50 bound 1916 errors 0
+  create  A  21833 ms | probes n=13 max 773 over=[] | requests {('hist', 200): 283, ('other', 200): 32} | page-level 429s {} | paced waits n=283 total=0.0 s longest=0 ms
+  verify  B  21921 ms | probes n=13 max 797 over=[] | requests {('hist', 200): 282, ('other', 200): 32} | page-level 429s {} | paced waits n=282 total=0.0 s longest=0 ms
+  prune   A   3348 ms | probes n=2 max 2057 over=[('A', 2057)] | requests {('hist', 200): 5, ('other', 200): 5} | page-level 429s {} | paced waits n=5 total=0.0 s longest=0 ms
+base0 rtt 0 bound 1350 errors 0
+  create  A  13373 ms | probes n=8 max 1566 over=[('B', 1566)] | requests {('hist', 200): 276, ('hist', 429): 7, ('other', 200): 32, ('other', 429): 1} | page-level 429s {'A': 8} | paced waits n=0 total=0.0 s longest=0 ms
+  verify  B  13262 ms | probes n=8 max 1769 over=[('A', 1769)] | requests {('hist', 200): 275, ('hist', 429): 7, ('other', 200): 25} | page-level 429s {'B': 7} | paced waits n=0 total=0.0 s longest=0 ms
+  prune   A   3030 ms | probes n=1 max 542 over=[] | requests {('hist', 200): 5, ('other', 200): 3} | page-level 429s {} | paced waits n=0 total=0.0 s longest=0 ms
+basep rtt 0 bound 1306 errors 0
+  create  A  13449 ms | probes n=8 max 634 over=[] | requests {('hist', 200): 276, ('hist', 429): 7, ('other', 200): 32} | page-level 429s {'A': 6} | paced waits n=0 total=0.0 s longest=0 ms
+  verify  B  13507 ms | probes n=8 max 1550 over=[('A', 1550), ('B', 1546)] | requests {('hist', 200): 275, ('hist', 429): 7, ('other', 200): 28, ('other', 429): 2} | page-level 429s {'B': 9} | paced waits n=0 total=0.0 s longest=0 ms
+  prune   A   3041 ms | probes n=1 max 583 over=[] | requests {('hist', 200): 5, ('other', 200): 5} | page-level 429s {} | paced waits n=0 total=0.0 s longest=0 ms
+basep2 rtt 0 bound 1374 errors 0
+  create  A  13494 ms | probes n=9 max 616 over=[] | requests {('hist', 200): 276, ('hist', 429): 7, ('other', 200): 30, ('other', 429): 1} | page-level 429s {'A': 8} | paced waits n=0 total=0.0 s longest=0 ms
+  verify  B  13359 ms | probes n=8 max 605 over=[] | requests {('hist', 200): 275, ('hist', 429): 7, ('other', 200): 28, ('other', 429): 1} | page-level 429s {'B': 8} | paced waits n=0 total=0.0 s longest=0 ms
+  prune   A   3070 ms | probes n=2 max 2820 over=[('A', 2820)] | requests {('hist', 200): 5, ('other', 200): 7} | page-level 429s {} | paced waits n=0 total=0.0 s longest=0 ms

@@ -548,3 +548,46 @@ test('a request stopped while it waits for login access or for a grant another r
   x.login.authorization = authorization;
   assert.equal((await within(x.read(), 10000, 'a later request')).status, 200);
 });
+
+test('background access on the real service: a refusal for capacity comes back at once, its bytes not retried, while sync on the same transport and grant is still retried twice; and the allowance starts empty, so the first background admission waits for the floor (phase 578)', async (t) => {
+  let refuse = false;
+  const x = await client(t, (path) => {
+    if (path === '/account/delivery/read-v2' && refuse) return denied('capacity', 429);
+  });
+  const within = (promise, ms, what) => {
+    let timer;
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error(what + ' within ' + ms + ' ms')), ms);
+      }),
+    ]).finally(() => clearTimeout(timer));
+  };
+  const background = x.owner.background(x.binding);
+  // The transport was made just now: its mirror of the allowance is empty, so nothing is admitted
+  // at once, and the floor admits the first background request after a second.
+  const admitted = background.admit(new AbortController().signal);
+  let release;
+  void admitted.then((r) => (release = r));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.equal(release, undefined, 'admitted before the floor');
+  release = await within(admitted, 2000, 'the floor never admitted');
+  const read = () =>
+    background.fetch('/account/delivery/read-v2', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: query(x),
+    });
+  assert.equal((await read()).status, 200);
+  release();
+  assert.equal((await x.read()).status, 200);
+  // One grant serves both: the device proof was signed once.
+  assert.equal(x.signatures, 1);
+  refuse = true;
+  let before = x.calls.length;
+  await assert.rejects(read(), /service is busy/);
+  assert.equal(x.calls.length - before, 1, 'a background refusal was retried with its bytes');
+  before = x.calls.length;
+  await assert.rejects(x.read(), /service is busy/);
+  assert.equal(x.calls.length - before, 3, "sync's retries changed");
+});

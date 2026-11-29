@@ -1,0 +1,120 @@
+"""Phase 578, at review: the coordinating session's own wrong variants, chosen without looking at
+which of the builder's variants each delivered case catches. Each variant edits one product file
+(every edit must match exactly once), runs the two unit files and the scoped-transport node file,
+records the failing cases, restores the file and checks its sha256.
+Run from the worktree root: python3 -I controls.py [NAMES...]"""
+import hashlib, json, os, subprocess, sys, time
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+S = '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/578r/out'
+os.makedirs(S, exist_ok=True)
+UNIT = ['test/historyReadPacing.test.ts', 'test/historyCommandSteps.test.ts']
+NODE = ['test/account-sessions/scoped-client.test.mjs']
+ST = 'src/account/scopedTransport.ts'
+RP = 'src/account/requestPacing.ts'
+HP = 'src/account/historyPacing.ts'
+HS = 'src/crdt/historySource.ts'
+
+LOOP = ('    for (;;) {\n      const release = await access.admit(signal);\n      try {\n        return await attempt();\n'
+        '      } catch (cause) {\n        if (!refusedForCapacity(cause)) throw cause;\n      } finally {\n        release();\n      }\n    }')
+
+V = [
+ ('Z1', RP, 'a wait that was stopped stays in the line, so it is granted later and its place is never given back', [
+   ('        const at = this.#waiting.indexOf(waiter);\n        if (at >= 0) this.#waiting.splice(at, 1);\n        reject(signal.reason);',
+    '        reject(signal.reason);')]),
+ ('Z2', HP, 'an attempt that fails for any reason other than capacity never gives its admission back', [
+   (LOOP,
+    '    for (;;) {\n      const release = await access.admit(signal);\n      try {\n        const value = await attempt();\n        release();\n        return value;\n'
+    '      } catch (cause) {\n        if (!refusedForCapacity(cause)) throw cause;\n        release();\n      }\n    }')]),
+ ('Z3', ST, 'a request whose fetch threw is never ended in the mirror: its place is held for good', [
+   ("        ended?.(signal.aborted ? 'stopped' : 'failed');\n        throw cause;", '        throw cause;')]),
+ ('Z4', ST, 'a request the device stopped is counted as a failed connection: its place is free at once', [
+   ("        ended?.(signal.aborted ? 'stopped' : 'failed');", "        ended?.('failed');")]),
+ ('Z5', RP, 'the mirror refills without the cap of the burst: after idle time it shows more than the service holds', [
+   ('    this.#tokens = Math.min(\n      SESSION_ALLOWANCE.burst,\n      this.#tokens + (Math.max(0, now - this.#at) * SESSION_ALLOWANCE.perSecond) / 1000,\n    );',
+    '    this.#tokens += (Math.max(0, now - this.#at) * SESSION_ALLOWANCE.perSecond) / 1000;')]),
+ ('Z6', HP, 'any failure of the history transport is waited out and sent again, not only a refusal for capacity', [
+   ('  (cause instanceof HistoryTransportUnavailable && cause.cause instanceof NetworkThrottled);',
+    '  cause instanceof HistoryTransportUnavailable;')]),
+ ('Z7', HP, 'after a refusal for capacity the request is sent again at once, without waiting on the allowance again', [
+   (LOOP,
+    '    const release = await access.admit(signal);\n    try {\n      for (;;) {\n        try {\n          return await attempt();\n        } catch (cause) {\n'
+    '          if (!refusedForCapacity(cause)) throw cause;\n        }\n      }\n    } finally {\n      release();\n    }')]),
+ ('Z8', ST, "a paced wait is stopped only by the command's own signal, not by the transport closing or the login's network signal", [
+   ('        this.#allowance.admit(\n          AbortSignal.any([signal, this.#stop.signal, binding.login.networkSignal]),\n        ),',
+    '        this.#allowance.admit(signal),')]),
+ ('Z14', HS, "a failed attempt's replay read request is not zeroed", [
+   ('            } catch (cause) {\n              request.fill(0);\n              throw cause;\n            }',
+    '            } catch (cause) {\n              throw cause;\n            }')]),
+ ('Z18', RP, 'a wait asked for with a signal that has already stopped is not refused: it queues and is granted', [
+   ('      if (signal.aborted) return reject(signal.reason);\n      const stop = () => {', '      const stop = () => {')]),
+ ('Z20', RP, 'no timer for the end of a stopped request\'s 10 s: a wait blocked only by those never wakes by itself', [
+   ('        : Infinity,\n      ...this.#lingering,\n    );', '        : Infinity,\n    );')]),
+ ('Z22', RP, 'a request ending does not look at the line again: a wait blocked by requests in flight is not woken when they end', [
+   ("      else if (end === 'stopped') this.#lingering.push(now + BACKGROUND_PACING.lingerMs);\n      this.#pump();",
+    "      else if (end === 'stopped') this.#lingering.push(now + BACKGROUND_PACING.lingerMs);")]),
+ ('Z24', RP, 'below the reserve a wait wakes only for the floor, not when the units it needs have refilled: history at about one a second', [
+   ('        ? Math.min(floorAt, now + Math.max(0, BACKGROUND_PACING.reserve + 1 - this.#tokens) / rate)', '        ? floorAt')]),
+]
+
+def sha(p):
+    return hashlib.sha256(open(os.path.join(W, p), 'rb').read()).hexdigest()
+
+def run_unit(tag):
+    out = os.path.join(S, tag + '-unit.json')
+    if os.path.exists(out): os.remove(out)
+    t0 = time.time()
+    r = subprocess.run(['timeout', '420', 'pnpm', 'exec', 'vitest', 'run', *UNIT, '--reporter=json', '--outputFile=' + out],
+                       cwd=W, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        d = json.load(open(out))
+    except Exception as e:
+        return {'error': 'no report (exit %s after %.0f s): %s' % (r.returncode, time.time() - t0, e)}
+    failed, passed = [], 0
+    for f in d['testResults']:
+        if f.get('status') == 'failed' and not f.get('assertionResults'):
+            failed.append(os.path.basename(f['name']) + ': file failed to run')
+        for a in f.get('assertionResults', []):
+            if a['status'] == 'passed': passed += 1
+            elif a['status'] == 'failed': failed.append(os.path.basename(f['name']) + ': ' + a['title'])
+    return {'passed': passed, 'failed': failed, 'exit': r.returncode}
+
+def run_node(tag):
+    r = subprocess.run(['timeout', '300', 'node', '--test', '--test-timeout=60000', *NODE], cwd=W, capture_output=True, text=True)
+    open(os.path.join(S, tag + '-node.log'), 'w').write(r.stdout + r.stderr)
+    failed = [l.strip()[2:].rsplit(' (', 1)[0] for l in r.stdout.splitlines() if l.strip().startswith('✖') and 'failing tests' not in l]
+    passed = sum(1 for l in r.stdout.splitlines() if l.startswith('✔'))
+    return {'passed': passed, 'failed': sorted(set(failed)), 'exit': r.returncode}
+
+files = sorted({v[1] for v in V})
+before = {p: sha(p) for p in files}
+only = sys.argv[1:]
+results = {}
+if not only or 'NONE' in only:
+    results['NONE'] = {'unit': run_unit('NONE'), 'node': run_node('NONE')}
+    print('NONE', results['NONE']['unit'].get('passed'), results['NONE']['unit'].get('failed', results['NONE']['unit'].get('error')),
+          results['NONE']['node']['passed'], results['NONE']['node']['failed'], flush=True)
+for name, path, what, edits in V:
+    if only and name not in only: continue
+    full = os.path.join(W, path)
+    original = open(full).read()
+    text = original
+    for old, new in edits:
+        if text.count(old) != 1:
+            print(name, 'EDIT DOES NOT MATCH ONCE:', repr(old[:60]), text.count(old)); sys.exit(2)
+        text = text.replace(old, new)
+    t0 = time.time()
+    try:
+        open(full, 'w').write(text)
+        r = {'file': path, 'what': what, 'unit': run_unit(name), 'node': run_node(name)}
+    finally:
+        open(full, 'w').write(original)
+    assert sha(path) == before[path], 'restore failed for ' + path
+    r['seconds'] = round(time.time() - t0, 1)
+    results[name] = r
+    u = r['unit']
+    print(name, 'unit:', u.get('error') or u['failed'], '| node:', r['node']['failed'], r['seconds'], 's', flush=True)
+for p in files: assert sha(p) == before[p]
+out = os.path.join(S, 'controls.json' if not only else 'controls-' + '-'.join(only) + '.json')
+json.dump({'before': before, 'results': results}, open(out, 'w'), indent=1)
+print('wrote', out)

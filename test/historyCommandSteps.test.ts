@@ -51,7 +51,14 @@ import { HistoryAccountMoved, HistoryRefusal } from '../src/account/historyFailu
 import { HistoryTransportUnavailable } from '../src/account/historyHttp';
 import { createHistoryCoordination, type HistoryOwnerPorts } from '../src/crdt/historyBesideSync';
 import { createAutomaticServiceHistory } from '../src/account/automaticHistoryMaintenance';
-import type { ScopedAccess } from '../src/account/scopedTransport';
+import {
+  BackgroundHeldBack,
+  NetworkThrottled,
+  type BackgroundAccess,
+  type ScopedAccess,
+} from '../src/account/scopedTransport';
+import { RequestAllowance } from '../src/account/requestPacing';
+import { namedHistoryFailure } from '../src/account/historyFailure';
 // @ts-expect-error Shared real-protocol JavaScript fixture.
 import { sourceFixture } from './account-membership/replacement-source-fixture.mjs';
 // @ts-expect-error Shared real-protocol JavaScript fixture.
@@ -294,6 +301,13 @@ async function account(positions: number) {
     afterExchange: ((action: string) => void) | null = null,
     loseReply: string | null = null,
     exchangeGate: { action: string; promise: Promise<void>; reached: () => void } | null = null;
+  // Phase 578: told of each request's signed expiry and nonce as it is sent; and a refusal for
+  // capacity (what the background transport throws at once) for requests it picks.
+  let onSent: ((label: string, signed: { nonce: string; expires: number }) => void) | null = null,
+    throttle: ((label: string) => boolean) | null = null;
+  // At phase 578's review: the request bytes of each replay read refused for capacity, as the
+  // command handed them over (the same array, not a copy).
+  const refusedReads: Uint8Array[] = [];
   let readGate: { promise: Promise<void>; reached: () => void } | null = null,
     readFails = false,
     onRead: (() => void) | null = null,
@@ -307,6 +321,8 @@ async function account(positions: number) {
         const r = JSON.parse(String(init.body));
         requests.push(r.action + (r.action === 'read' ? ':' + r.payload : ''));
         onRequest?.(requests.at(-1)!);
+        onSent?.(requests.at(-1)!, { nonce: r.nonce, expires: r.expiresAt });
+        if (throttle?.(requests.at(-1)!)) throw new NetworkThrottled();
         const gate = exchangeGate;
         if (gate && gate.action === r.action) {
           exchangeGate = null;
@@ -333,6 +349,11 @@ async function account(positions: number) {
         r = JSON.parse(Buffer.from(request).toString());
       requests.push('read-v2');
       onRequest?.('read-v2');
+      onSent?.('read-v2', { nonce: r[12], expires: r[13] });
+      if (throttle?.('read-v2')) {
+        refusedReads.push(request);
+        throw new NetworkThrottled();
+      }
       onRead?.();
       const gate = readGate;
       if (gate) {
@@ -568,8 +589,19 @@ async function account(positions: number) {
     overwriteSaved(progress: HistoryMaintenanceProgress | null) {
       saved = structuredClone(progress);
     },
-    run: (command: HistoryMaintenanceCommand, steps = direct) =>
-      runHistoryCommand(steps, storage, command, access),
+    /** Phase 578 hooks: see where they are declared. */
+    onSent(listener: typeof onSent) {
+      onSent = listener;
+    },
+    throttle(pick: typeof throttle) {
+      throttle = pick;
+    },
+    refusedReads,
+    run: (
+      command: HistoryMaintenanceCommand,
+      steps = direct,
+      through: ScopedAccess | BackgroundAccess = access,
+    ) => runHistoryCommand(steps, storage, command, through),
   };
 }
 type Account = Awaited<ReturnType<typeof account>>;
@@ -693,10 +725,13 @@ it("Create reads none of this device's own writing: one storage step fewer, and 
   for (const positions of [3, 2207]) {
     const a = await account(positions);
     await within(a.run('create'), 120000, 'create at ' + positions);
-    // The read of own writing was one step of its own at 0976dd619: 27 steps then, 26 now.
+    // The read of own writing was one step of its own at 0976dd619: 27 steps then, 26 after.
+    // Phase 578, second round: each of the five exchanges checks progress before it creates its
+    // expiry and again once it is signed; these direct steps have no custody to answer the second
+    // from memory, so it is a step of its own: 31 now.
     expect(a.ops).not.toContain('local');
     expect(a.docs).toEqual([]);
-    expect(a.steps).toHaveLength(26);
+    expect(a.steps).toHaveLength(31);
     // The proposal it published and admitted: opened with the key, it is the accepted replay.
     const published = [...a.service.records.values()];
     expect(published).toHaveLength(1);
@@ -928,7 +963,11 @@ it('an exchange is not signed or sent once the command may no longer continue (p
     },
   };
   await expect(within(a.run('create', steps), 20000, 'create')).rejects.toBe(fault);
-  expect(a.ops).toEqual(['open', 'custody', 'load']);
+  // Phase 578, second round: an exchange checks progress before it creates its expiry and signs, so
+  // the first exchange's progress check (a second load here, where these direct steps check no
+  // liveness themselves; the owner's steps refuse a stopped command at entry) comes before the
+  // liveness check at signing that ends the command. Still nothing is signed or sent.
+  expect(a.ops).toEqual(['open', 'custody', 'load', 'load']);
   expect(a.requests).toEqual([]);
   erased(a);
 });
@@ -1256,8 +1295,11 @@ function besideSync(a: Account) {
     afterTask(listener: ((t: StepTask) => void) | null) {
       afterTask = listener;
     },
-    run: (command: HistoryMaintenanceCommand, storage = a.storage) =>
-      coordination.command((steps) => runHistoryCommand(steps, storage, command, a.access)),
+    run: (
+      command: HistoryMaintenanceCommand,
+      storage = a.storage,
+      through: ScopedAccess | BackgroundAccess = a.access,
+    ) => coordination.command((steps) => runHistoryCommand(steps, storage, command, through)),
   };
 }
 type BesideSync = ReturnType<typeof besideSync>;
@@ -1940,4 +1982,457 @@ it('a save that did not persist is refused by what its own step read back, befor
   expect(a.requests).toEqual(['read:latest']);
   expect(s.tasks.map((x) => x.ops[0])).toEqual(['open', 'custody', 'load', 'replace']);
   erased(a);
+});
+
+// Phase 578: history reads are paced. These cases give the command background access (an `admit`
+// before each request); test/historyReadPacing.test.ts drives the real allowance and transport.
+
+/** Background access over the fixture's access: each admission waits 2 ms, so a request built
+ * before its admission is told apart by its signed expiry, and is logged with its release. */
+function pacedAccess(a: Account) {
+  const log: { granted: number; released?: number }[] = [];
+  const access: BackgroundAccess = {
+    ...a.access,
+    async admit(signal) {
+      signal.throwIfAborted();
+      await new Promise((r) => setTimeout(r, 2));
+      signal.throwIfAborted();
+      const entry: { granted: number; released?: number } = { granted: Date.now() };
+      log.push(entry);
+      return () => {
+        entry.released ??= Date.now();
+      };
+    },
+  };
+  return { access, log };
+}
+const requestsOfCreate = (positions: number) => 7 + 2 * Math.ceil(positions / 8);
+
+it('a paced command builds and signs every request after its own admission, one at a time, and sends it at once: every exchange and every replay read (2,207 positions; phase 578)', async () => {
+  const a = await account(2207);
+  const { access, log } = pacedAccess(a);
+  const sent: { label: string; expires: number; at: number }[] = [];
+  a.onSent((label, signed) => sent.push({ label, expires: signed.expires, at: Date.now() }));
+  expect(await within(a.run('create', a.direct, access), 120000, 'create')).toMatchObject({
+    sequence: 1,
+    pending: 'none',
+  });
+  expect(sent).toHaveLength(requestsOfCreate(2207));
+  expect(log).toHaveLength(sent.length);
+  for (const [i, request] of sent.entries()) {
+    // Signed with its 30 s lifetime after its admission was granted, so no wait came between.
+    expect(request.expires).toBeGreaterThanOrEqual(log[i]!.granted + 30000);
+    // The admission is held until the request has been answered, and the next waits for it.
+    expect(log[i]!.released).toBeGreaterThanOrEqual(request.at);
+    if (i) expect(log[i]!.granted).toBeGreaterThanOrEqual(log[i - 1]!.released!);
+  }
+  expect(new Set(sent.map((r) => r.label))).toEqual(
+    new Set(['read:latest', 'read:pending', 'publish', 'admit', 'read-v2']),
+  );
+  erased(a);
+}, 180000);
+
+it('a refusal for capacity is waited out and signed afresh however many come in a row, for a replay read and for an exchange; any other failure still ends the command at once (phase 578)', async () => {
+  // Five refusals in a row on one replay read and four on the publish: today the transport retries
+  // twice and the third ends the command.
+  const pick = () => {
+    let reads = 0,
+      publishes = 0;
+    return (label: string) =>
+      (label === 'read-v2' && ++reads >= 3 && reads <= 7) ||
+      (label === 'publish' && ++publishes <= 4);
+  };
+  const a = await account(100);
+  const { access, log } = pacedAccess(a);
+  const sent: { label: string; nonce: string; expires: number }[] = [];
+  a.onSent((label, signed) => sent.push({ label, ...signed }));
+  a.throttle(pick());
+  expect(await within(a.run('create', a.direct, access), 20000, 'create')).toMatchObject({
+    sequence: 1,
+    pending: 'none',
+  });
+  expect(sent).toHaveLength(requestsOfCreate(100) + 5 + 4);
+  expect(log).toHaveLength(sent.length);
+  // The refused read went out six times, each a fresh request signed after its own admission.
+  const retried = sent.slice(
+    sent.findIndex((r) => r.label === 'read-v2') + 2,
+    sent.findIndex((r) => r.label === 'read-v2') + 8,
+  );
+  expect(retried.every((r) => r.label === 'read-v2')).toBe(true);
+  expect(new Set(retried.map((r) => r.nonce)).size).toBe(6);
+  expect(sent.filter((r) => r.label === 'publish')).toHaveLength(5);
+  for (const [i, r] of sent.entries())
+    expect(r.expires).toBeGreaterThanOrEqual(log[i]!.granted + 30000);
+  erased(a);
+
+  // Today's composition: the first refusal the transport gives up on ends the command.
+  const today = await account(100);
+  today.throttle(pick());
+  const outcome = await within(settled(today.run('create')), 20000, 'create');
+  expect('error' in outcome && namedHistoryFailure(outcome.error)).toBe('history-capacity');
+  erased(today);
+
+  // Any other failure is not waited out: the read is sent once and the command ends.
+  const failing = await account(100);
+  const paced = pacedAccess(failing);
+  failing.failReads();
+  const failed = await within(
+    settled(failing.run('create', failing.direct, paced.access)),
+    20000,
+    'create',
+  );
+  expect('error' in failed && failed.error).toMatchObject({ code: 'history-unreachable' });
+  expect(failing.requests.filter((r) => r === 'read-v2')).toHaveLength(1);
+  erased(failing);
+});
+
+it('stopping reaches a paced wait: a retirement and the owner closing each end it at once, nothing sent, keys erased (phase 578)', async () => {
+  // The real allowance, with four requests on the wire: it can admit nothing until one ends.
+  const blocked = (a: Account) => {
+    const allowance = new RequestAllowance(),
+      reached = deferred();
+    for (let i = 0; i < 4; i++) allowance.sent(1, 1);
+    const access: BackgroundAccess = {
+      ...a.access,
+      admit(signal) {
+        reached.resolve();
+        return allowance.admit(signal);
+      },
+    };
+    return { access, reached: reached.promise };
+  };
+  const retired = await account(3),
+    s = besideSync(retired),
+    b = blocked(retired);
+  const run = settled(s.run('create', retired.storage, b.access));
+  await within(b.reached, 20000, 'the command never waited for the allowance');
+  s.coordination.retire();
+  const outcome = await within(run, 500, 'a retired command still waiting for the allowance');
+  expect('error' in outcome && outcome.error).toBeInstanceOf(HistoryAccountMoved);
+  expect('error' in outcome && outcome.error).toMatchObject({ code: 'history-authority-changed' });
+  expect(retired.requests).toEqual([]);
+  erased(retired);
+
+  const closed = await account(3),
+    c = besideSync(closed),
+    d = blocked(closed);
+  const pending = settled(c.run('create', closed.storage, d.access));
+  await within(d.reached, 20000, 'the command never waited for the allowance');
+  c.session.abort(Error('owner closed'));
+  const stopped = await within(pending, 500, 'a closed owner still waiting for the allowance');
+  expect('error' in stopped).toBe(true);
+  expect(closed.requests).toEqual([]);
+  erased(closed);
+});
+
+it('the live owner sends every history request through background access on its own transport (source text; phase 578)', () => {
+  const owner = readFileSync(new URL('../src/crdt/accountReceive.ts', import.meta.url), 'utf8');
+  const native = readFileSync(new URL('../src/crdt/historyOwner.ts', import.meta.url), 'utf8');
+  // One background binding, of the owner's own transport and workspace scope.
+  expect(owner.match(/scopedOwner\?\.background\(/g)).toHaveLength(1);
+  expect(owner).toMatch(
+    /const historyAccess = scopedOwner\?\.background\(\{\s+login: options\.networkLogin!,\s+scope: \{\s+kind: 'workspace',/,
+  );
+  // The history entry hands it to the command, and nothing else uses it.
+  const start = owner.indexOf(
+      "history: (command: import('../account/historyMaintenance').HistoryMaintenanceCommand) =>",
+    ),
+    end = owner.indexOf('remove: (target: string) =>', start);
+  expect(owner.slice(start, end)).toMatch(/command,\s+historyAccess,\s+\);/);
+  expect(owner.match(/historyAccess\b/g)).toHaveLength(3);
+  expect(native).toMatch(/access: BackgroundAccess,\s+\) \{\s+return runHistoryCommand\(/);
+});
+
+// Added at review (phase 578): the coordinating session's own wrong variants that the delivered
+// cases did not catch.
+
+it('a reply that was lost is not a refusal for capacity: a paced command ends on it, the publish is sent once, and every admission is given back (phase 578, at review)', async () => {
+  const a = await account(100);
+  const { access, log } = pacedAccess(a);
+  a.loseReplyTo('publish');
+  const lost = await within(settled(a.run('create', a.direct, access)), 20000, 'create');
+  // The service applied the publish. Sending it again is Resume's business, with the saved bytes.
+  expect('error' in lost && lost.error).toBeInstanceOf(HistoryTransportUnavailable);
+  expect('error' in lost && namedHistoryFailure(lost.error)).toBe('history-unreachable');
+  expect(a.requests.filter((r) => r === 'publish')).toHaveLength(1);
+  expect(a.service.pending).toBe(await historyCheckpointHash(a.saved()!.attempt!.checkpoint));
+  expect(log.length).toBeGreaterThan(0);
+  for (const entry of log) expect(entry.released).toBeDefined();
+  erased(a);
+
+  // The same for a read that fails for another reason: its admission is given back too.
+  const failing = await account(100);
+  const paced = pacedAccess(failing);
+  failing.failReads();
+  await within(settled(failing.run('create', failing.direct, paced.access)), 20000, 'create');
+  expect(paced.log.length).toBeGreaterThan(0);
+  for (const entry of paced.log) expect(entry.released).toBeDefined();
+  erased(failing);
+});
+
+it('the request bytes of a replay read refused for capacity are erased before the next is signed (phase 578, at review)', async () => {
+  const a = await account(100);
+  const { access } = pacedAccess(a);
+  let reads = 0;
+  a.throttle((label) => label === 'read-v2' && ++reads >= 2 && reads <= 4);
+  // Looked at when the next request goes out, not after the command: by then every array is erased.
+  const erasedByNext: boolean[] = [];
+  a.onSent(() => {
+    for (const bytes of a.refusedReads.slice(erasedByNext.length))
+      erasedByNext.push(bytes.length > 0 && bytes.every((byte) => byte === 0));
+  });
+  expect(await within(a.run('create', a.direct, access), 20000, 'create')).toMatchObject({
+    sequence: 1,
+    pending: 'none',
+  });
+  expect(a.refusedReads).toHaveLength(3);
+  expect(erasedByNext).toEqual([true, true, true]);
+  erased(a);
+});
+
+it('round 2, C: an exchange checks progress before it creates its expiry, so a progress read that goes through the storage queue and takes 31 s cannot leave a signed request to expire unsent (Codex finding 3)', async () => {
+  // Codex's control: custody is replaced at the first admission, so the next progress check is a
+  // storage read, and that read takes 31 s.
+  const a = await account(3),
+    s = besideSync(a);
+  const actualNow = Date.now.bind(Date);
+  let offset = 0,
+    loads = 0,
+    admissions = 0;
+  vi.spyOn(Date, 'now').mockImplementation(() => actualNow() + offset);
+  const storage = {
+    ...a.storage,
+    load: async (...args: Parameters<typeof a.storage.load>) => {
+      const value = await a.storage.load(...args);
+      if (++loads === 2) offset += 31_000;
+      return value;
+    },
+  };
+  const background: BackgroundAccess = {
+    ...a.access,
+    async admit() {
+      admissions++;
+      if (admissions === 1) s.replaceCustody();
+      return () => {};
+    },
+  };
+  const left: number[] = [];
+  a.onSent((_label, signed) => left.push(signed.expires - Date.now()));
+  // Every request signed is sent: the slow read came before the expiry, so none was built afresh.
+  const real = crypto.subtle.sign.bind(crypto.subtle);
+  let signs = 0;
+  vi.spyOn(crypto.subtle, 'sign').mockImplementation(
+    async (...args: Parameters<SubtleCrypto['sign']>) => {
+      signs++;
+      return real(...args);
+    },
+  );
+  const result = await within(settled(s.run('inspect', storage, background)), 20000, 'inspect');
+  expect('error' in result ? String(result.error) : 'none').toBe('none');
+  expect(loads).toBeGreaterThanOrEqual(2);
+  // Every request went out with all but the moment of signing of its 30 s still ahead.
+  expect(left.length).toBeGreaterThan(0);
+  for (const ms of left) expect(ms).toBeGreaterThan(29_000);
+  expect(signs).toBe(left.length);
+  erased(a);
+});
+
+it('round 2, C: custody that changes while an exchange is signed makes the check after signing a storage read; when that read takes 31 s the request is not sent but built and signed afresh, and goes out with its whole 30 s ahead', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  const actualNow = Date.now.bind(Date);
+  let offset = 0,
+    loads = 0,
+    admissions = 0,
+    armed = false,
+    signs = 0;
+  vi.spyOn(Date, 'now').mockImplementation(() => actualNow() + offset);
+  const real = crypto.subtle.sign.bind(crypto.subtle);
+  vi.spyOn(crypto.subtle, 'sign').mockImplementation(
+    async (...args: Parameters<SubtleCrypto['sign']>) => {
+      signs++;
+      // The first exchange's signing: custody changes meanwhile (another storage task saved).
+      if (armed) {
+        armed = false;
+        s.replaceCustody();
+      }
+      return real(...args);
+    },
+  );
+  const storage = {
+    ...a.storage,
+    load: async (...args: Parameters<typeof a.storage.load>) => {
+      const value = await a.storage.load(...args);
+      // The read after the opening one is the check after that signing, and it takes 31 s.
+      if (++loads === 2) offset += 31_000;
+      return value;
+    },
+  };
+  const background: BackgroundAccess = {
+    ...a.access,
+    async admit() {
+      if (++admissions === 1) armed = true;
+      return () => {};
+    },
+  };
+  const left: number[] = [];
+  a.onSent((_label, signed) => left.push(signed.expires - Date.now()));
+  const result = await within(settled(s.run('inspect', storage, background)), 20000, 'inspect');
+  expect('error' in result ? String(result.error) : 'none').toBe('none');
+  expect(loads).toBeGreaterThanOrEqual(2);
+  expect(left.length).toBeGreaterThan(0);
+  for (const ms of left) expect(ms).toBeGreaterThan(29_000);
+  // The request signed before the slow read was never sent.
+  expect(signs).toBe(left.length + 1);
+  erased(a);
+});
+
+it('round 2, C: progress saved behind the command while an exchange is signed is still refused before the request is sent: the check after signing stays (phase 578)', async () => {
+  const a = await account(3),
+    s = besideSync(a);
+  expect(await settled(s.run('create'))).not.toHaveProperty('error');
+  expect(a.saved()).not.toBeNull();
+  let admissions = 0,
+    armed = false;
+  const real = crypto.subtle.sign.bind(crypto.subtle);
+  vi.spyOn(crypto.subtle, 'sign').mockImplementation(
+    async (...args: Parameters<SubtleCrypto['sign']>) => {
+      if (armed) {
+        armed = false;
+        a.overwriteSaved(null);
+        s.replaceCustody();
+      }
+      return real(...args);
+    },
+  );
+  const background: BackgroundAccess = {
+    ...a.access,
+    async admit() {
+      if (++admissions === 1) armed = true;
+      return () => {};
+    },
+  };
+  let sent = 0;
+  a.onSent(() => sent++);
+  const result = await within(settled(s.run('inspect', a.storage, background)), 20000, 'inspect');
+  expect('error' in result ? String(result.error) : 'none').toMatch(/History progress changed/);
+  expect(sent).toBe(0);
+  erased(a);
+});
+
+// At the review of the second round (phase 578), by the coordinating session.
+
+it('a request the transport held back at dispatch is waited out by the real command and built afresh, for a replay read and for an exchange: nothing held back reaches the service, the command finishes, and each new wait keeps the time the request first began waiting (phase 578, at review, second round)', async () => {
+  const a = await account(100);
+  const paced = pacedAccess(a);
+  // What the scoped transport does at dispatch, in front of the fixture's service: three replay
+  // reads in a row and the first two publishes are held back before they are sent.
+  let reads = 0,
+    publishes = 0;
+  const sinces: (number | undefined)[] = [],
+    heldAt: number[] = [];
+  const access: BackgroundAccess = {
+    ...paced.access,
+    admit(signal, since) {
+      sinces.push(since);
+      return paced.access.admit(signal, since);
+    },
+    fetch: async (path: string, init: RequestInit) => {
+      const label =
+        path === '/account/history/v1/checkpoint'
+          ? (JSON.parse(String(init.body)) as { action: string }).action
+          : 'read-v2';
+      if (
+        (label === 'read-v2' && ++reads >= 3 && reads <= 5) ||
+        (label === 'publish' && ++publishes <= 2)
+      ) {
+        heldAt.push(sinces.length - 1);
+        throw new BackgroundHeldBack();
+      }
+      return a.access.fetch(path, init);
+    },
+  };
+  const sent: { label: string; nonce: string }[] = [];
+  a.onSent((label, signed) => sent.push({ label, nonce: signed.nonce }));
+  expect(await within(a.run('create', a.direct, access), 20000, 'create')).toMatchObject({
+    sequence: 1,
+    pending: 'none',
+  });
+  expect(heldAt).toHaveLength(5);
+  // The service saw exactly a Create's requests, the publish once, each with its own nonce.
+  expect(sent).toHaveLength(requestsOfCreate(100));
+  expect(sent.filter((r) => r.label === 'publish')).toHaveLength(1);
+  expect(new Set(sent.map((r) => r.nonce)).size).toBe(sent.length);
+  // One admission for each attempt, every one given back.
+  expect(paced.log).toHaveLength(sent.length + 5);
+  expect(paced.log.every((entry) => entry.released !== undefined)).toBe(true);
+  // The wait after a hold-back carries the time of the wait before it; a new request does not.
+  for (const at of heldAt) {
+    expect(sinces[at]).toBeTypeOf('number');
+    expect(sinces[at + 1]).toBe(sinces[at]);
+  }
+  expect(new Set(sinces).size).toBe(sent.length);
+  erased(a);
+});
+
+it('the bound on the check after signing, from both sides: one that took 12 s, well inside the 30 s lifetime, still means the exchange is built afresh, and one that took 9 s does not (phase 578, at review, second round)', async () => {
+  for (const [slowMs, rebuilt] of [
+    [12_000, 1],
+    [9_000, 0],
+  ] as const) {
+    const a = await account(3),
+      s = besideSync(a);
+    const actualNow = Date.now.bind(Date);
+    let offset = 0,
+      loads = 0,
+      admissions = 0,
+      armed = false,
+      signs = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => actualNow() + offset);
+    const real = crypto.subtle.sign.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, 'sign').mockImplementation(
+      async (...args: Parameters<SubtleCrypto['sign']>) => {
+        signs++;
+        // The first exchange's signing: custody changes meanwhile, so the check after it is a
+        // storage read.
+        if (armed) {
+          armed = false;
+          s.replaceCustody();
+        }
+        return real(...args);
+      },
+    );
+    const storage = {
+      ...a.storage,
+      load: async (...args: Parameters<typeof a.storage.load>) => {
+        const value = await a.storage.load(...args);
+        if (++loads === 2) offset += slowMs;
+        return value;
+      },
+    };
+    const background: BackgroundAccess = {
+      ...a.access,
+      async admit() {
+        if (++admissions === 1) armed = true;
+        return () => {};
+      },
+    };
+    const left: number[] = [];
+    a.onSent((_label, signed) => left.push(signed.expires - Date.now()));
+    const result = await within(settled(s.run('inspect', storage, background)), 20000, 'inspect');
+    expect('error' in result ? String(result.error) : 'none').toBe('none');
+    expect(loads).toBeGreaterThanOrEqual(2);
+    expect(left.length).toBeGreaterThan(0);
+    expect(signs).toBe(left.length + rebuilt);
+    // Built afresh, every request goes out with its whole lifetime ahead; sent after a 9 s check,
+    // the first goes out with what is left of it, inside the bound.
+    if (rebuilt) for (const ms of left) expect(ms).toBeGreaterThan(29_000);
+    else {
+      expect(left[0]!).toBeLessThanOrEqual(30_000 - slowMs);
+      expect(left[0]!).toBeGreaterThan(30_000 - slowMs - 1_000);
+      for (const ms of left.slice(1)) expect(ms).toBeGreaterThan(29_000);
+    }
+    erased(a);
+    vi.restoreAllMocks();
+  }
 });

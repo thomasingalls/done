@@ -1,0 +1,33 @@
+#!/bin/zsh
+# The node files that failed at the tip, run against the base's product files (swap, run, restore,
+# check every sha256). The node runs build their browser bundles from source, so the swap lasts the run.
+set -u
+W=/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+S=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/578b
+F=(src/account/scopedTransport.ts src/crdt/historySource.ts src/account/historyMaintenance.ts src/crdt/historyCommand.ts src/crdt/historyOwner.ts src/crdt/accountReceive.ts)
+N=(src/account/requestPacing.ts src/account/historyPacing.ts)
+cd $W || exit 2
+mkdir -p $S/tipcopy2/src/crdt $S/tipcopy2/src/account
+for f in $F $N; do cp $f $S/tipcopy2/$f; done
+shasum -a 256 $F $N > $S/tip2.sha256
+restore() { for f in $F $N; do cp $S/tipcopy2/$f $f; done; shasum -a 256 -c $S/tip2.sha256 > $S/restore-check-node.txt 2>&1 && echo "node-base restored $(date +%T)" >> $S/runs.txt || echo "NODE-BASE RESTORE FAILED" >> $S/runs.txt; }
+trap restore EXIT
+trap 'restore; exit 1' TERM INT
+echo "node-base swap $(date +%T)" >> $S/runs.txt
+for f in $F; do git show 30c2b4ad7:$f > $f; done
+rm $N
+timeout 900 node --test --test-timeout=300000 \
+  test/account-receive/batch-transport.test.mjs \
+  test/account-ledger-contract/source-census.test.mjs \
+  test/account-receive-editor/prepared.test.mjs \
+  test/account-residue/calibration.test.mjs test/account-residue/generated.test.mjs \
+  test/account-residue/lifecycle.test.mjs test/account-residue/service-files.test.mjs \
+  test/account-failures/http.test.mjs \
+  test/account-liveness/controlled.test.mjs test/account-liveness/instrument.test.mjs \
+  test/account-liveness/native.test.mjs test/account-liveness/service-cache.test.mjs \
+  test/account-liveness/view.test.mjs test/account-liveness/workload.test.mjs \
+  test/account-recovery/commit.test.mjs test/account-recovery/login.test.mjs > $S/node-base-files.log 2>&1
+echo "node-base files exit $? $(date +%T)" >> $S/runs.txt
+timeout 600 node --test --test-timeout=300000 --test-name-pattern="lane-specific outcomes" \
+  test/account-decision-composition/native.test.mjs > $S/node-base-decision.log 2>&1
+echo "node-base decision exit $? $(date +%T)" >> $S/runs.txt
