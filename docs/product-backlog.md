@@ -577,12 +577,10 @@ production. Pruning the log does not shrink the document; see compaction below.
   40 minutes) and 7.4 s (50 ms, 19 minutes), at most 44.9 s and 31.6 s, with or without a command.
   The lab's account service runs in the harness's process, which stalled over 100 ms 417 times in the
   40-minute run (longest 2.0 s) and also drives both browsers; that may add to it, and to typing.
-- **HIST-REPLAY-REQUEST-EXPIRY — a replay request can be sent already expired** (Codex's review,
-  phase 595; confirmed by reading). The replay's read and its source and previous-checkpoint
-  exchanges set a 30 s expiry, await the signature and send without looking at the time left; the
-  main exchange does look (phase 578, second round). After a suspension, a clock jump or a slow
-  signature the request goes out expired and the command fails before publication. Verification is
-  not weakened. Fix: build an expired, unsent request afresh inside the paced attempt. Not built.
+- **HIST-REPLAY-REQUEST-EXPIRY — repaired in [phase 597](./development-evidence/2026-11-27-post-release-repair/597-replay-request-expiry/README.md).**
+  The phase 595 clock-jump control reproduced an expired replay request. Accepted-position reads,
+  carried-source fetches and previous-checkpoint fetches now rebuild and sign the unsent request
+  inside its pacing admission if signing exceeded ten seconds or the clock moved backward.
 - **HIST-PACING-LIMITS — what history's pacing cannot promise sync** (phase 578, by design and
   measured on a fake clock against the service's own budget; amended in its second round). The
   device keeps a conservative estimate of the session's allowance, not an exact copy. History

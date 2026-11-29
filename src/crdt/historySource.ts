@@ -19,7 +19,6 @@ import {
 } from '../../account-protocol/historyCheckpoint';
 import {
   historyExchangeMessage,
-  HISTORY_EXCHANGE_REQUEST_LIFETIME_MS,
   parseHistoryExchange,
   verifyHistoryCheckpointPage,
   type HistoryExchange,
@@ -46,6 +45,7 @@ import { unhex } from '../../account-protocol/recovery';
 import { Y, genesisCoverage, genesisCoverageParts, hasPendingUpdates, type YDoc } from './yjs';
 import { actors } from './promotionGenesis';
 import { HISTORY_REPLAY_EVENTS, HistoryReplayLimit } from '../account/historyReplayBound';
+import { historyReplaySender } from '../account/historyRequestLifetime';
 import { HistoryAccountMoved } from '../account/historyFailure';
 export { HISTORY_REPLAY_EVENTS };
 export const HISTORY_REPLAY_BYTES = 64 * 1024 * 1024;
@@ -106,13 +106,12 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
     read = input.read.bind(input),
     readBatch = input.readBatch?.bind(input),
     exchange = input.exchange.bind(input),
-    send = <T>(attempt: () => Promise<T>): Promise<T> =>
-      input.request ? input.request(attempt) : attempt(),
     lifetime: InboundLifetime = {
       assertCurrent: input.lifetime.assertCurrent.bind(input.lifetime),
       ...(input.lifetime.now ? { now: input.lifetime.now.bind(input.lifetime) } : {}),
     },
-    guard = () => lifetime.assertCurrent();
+    guard = () => lifetime.assertCurrent(),
+    sendReplay = historyReplaySender(lifetime, input.request?.bind(input));
   guard();
   const progress = (value: HistoryReplayProgress) => {
     guard();
@@ -330,25 +329,27 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
         progress({ stage: 'sources', completed: ++checkedSources, total: sources.length });
         continue;
       }
-      const { request, reply } = await send(async () => {
-        const request = parseHistoryExchange({
-          v: 1,
-          kind: 'history-checkpoint-request',
-          workspaceId: p.workspaceId,
-          lineageId: p.lineageId,
-          epoch: p.epoch,
-          head: p.head,
-          credentialId: producer,
-          nonce: hex(random(32)),
-          expiresAt: (lifetime.now?.() ?? Date.now()) + HISTORY_EXCHANGE_REQUEST_LIFETIME_MS,
-          action: 'source',
-          payload: ref.head,
-          signature: '00'.repeat(64),
-        });
-        request.signature = await sign(await historyExchangeMessage(request));
-        guard();
-        return { request, reply: await exchange(request) };
-      });
+      const { request, reply } = await sendReplay(
+        async (expiresAt) => {
+          const request = parseHistoryExchange({
+            v: 1,
+            kind: 'history-checkpoint-request',
+            workspaceId: p.workspaceId,
+            lineageId: p.lineageId,
+            epoch: p.epoch,
+            head: p.head,
+            credentialId: producer,
+            nonce: hex(random(32)),
+            expiresAt,
+            action: 'source',
+            payload: ref.head,
+            signature: '00'.repeat(64),
+          });
+          request.signature = await sign(await historyExchangeMessage(request));
+          return request;
+        },
+        async (request) => ({ request, reply: await exchange(request) }),
+      );
       const page = await verifyHistoryCheckpointPage(reply, request, p.pin);
       guard();
       // The carried sources this replay was given came from an earlier signed page; the service's
@@ -478,37 +479,42 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
         try {
           // Phase 578: built and signed inside the attempt, so a wait for the allowance comes before
           // signing, and a request refused for capacity is signed afresh.
-          ({ request, pages } = await send(async () => {
-            const body = {
-              serviceId: p.pin.serviceId,
-              origin: p.pin.origin,
-              workspace: p.workspaceId,
-              reader: producer,
-              publisher: publisher.credential,
-              lineage: p.lineageId,
-              head: p.head,
-              epoch: p.epoch,
-              after,
-              limit,
-              nonce: hex(random(32)),
-              expires: (lifetime.now?.() ?? Date.now()) + 30000,
-              signature: '00'.repeat(64),
-            };
-            body.signature = await sign(inboundRequestMessage(body));
-            const request = encodeInboundRequest(body);
-            try {
-              guard();
-              // A byte-limited page can be shorter than its requested entry count. Its verified
-              // next position determines the next request; never speculate a fixed stride.
-              return {
-                request,
-                pages: readBatch ? await readBatch([request]) : [await read(request)],
+          ({ request, pages } = await sendReplay(
+            async (expires) => {
+              const body = {
+                serviceId: p.pin.serviceId,
+                origin: p.pin.origin,
+                workspace: p.workspaceId,
+                reader: producer,
+                publisher: publisher.credential,
+                lineage: p.lineageId,
+                head: p.head,
+                epoch: p.epoch,
+                after,
+                limit,
+                nonce: hex(random(32)),
+                expires,
+                signature: '00'.repeat(64),
               };
-            } catch (cause) {
-              request.fill(0);
-              throw cause;
-            }
-          }));
+              body.signature = await sign(inboundRequestMessage(body));
+              return body;
+            },
+            async (body) => {
+              const request = encodeInboundRequest(body);
+              try {
+                guard();
+                // A byte-limited page can be shorter than its requested entry count. Its verified
+                // next position determines the next request; never speculate a fixed stride.
+                return {
+                  request,
+                  pages: readBatch ? await readBatch([request]) : [await read(request)],
+                };
+              } catch (cause) {
+                request.fill(0);
+                throw cause;
+              }
+            },
+          ));
           guard();
           if (pages.length !== 1) throw Error('Unexpected history read pages');
           result = await verifyHistoryPage(context, request, pages[0]!, cut, lifetime);

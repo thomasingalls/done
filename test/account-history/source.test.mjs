@@ -126,6 +126,65 @@ async function fixture(t, options = {}) {
     },
   };
 }
+for (const [name, shifts] of [
+  ['rebuilds after slow signing and a backward clock change', [12_000, -90_000, 0]],
+  ['sends the original signature at the ten-second boundary', [10_000]],
+])
+  test(`carried-source exchange ${name}`, async (t) => {
+    const x = await fixture(t);
+    let now = 100_000;
+    x.input.lifetime.now = () => now;
+    const sign = x.input.sign,
+      exchange = x.input.exchange;
+    const messages = [];
+    let dispatched;
+    x.input.sign = async (message) => {
+      const signature = await sign(message);
+      if (!dispatched) {
+        messages.push(Buffer.from(message));
+        assert.ok(messages.length <= shifts.length, 'unexpected extra signature');
+        now += shifts[messages.length - 1];
+      }
+      return signature;
+    };
+    x.input.exchange = async (request) => {
+      assert.equal(request.action, 'source');
+      assert.equal(request.payload, x.ref.head);
+      assert.equal(request.expiresAt - now, 30_000 - shifts.at(-1));
+      dispatched = request;
+      return exchange(request);
+    };
+    const doc = await c.readHistorySource(x.input);
+    try {
+      assert.equal(new Set(messages.map((message) => message.toString('hex'))).size, shifts.length);
+      assert.deepEqual(x.counts(), { requests: 2, sourceReads: 1 });
+      assert.match(doc.getText('master').toString(), /handoff-only writing/);
+    } finally {
+      doc.destroy();
+    }
+  });
+
+test('owner retirement during a stale source signature stops both dispatch and re-signing', async (t) => {
+  const x = await fixture(t);
+  const sign = x.input.sign;
+  const retired = Error('Retired while signing the carried source');
+  let signatures = 0;
+  x.input.lifetime = {
+    now: () => (signatures ? 32_000 : 1000),
+    assertCurrent() {
+      if (signatures) throw retired;
+    },
+  };
+  x.input.sign = async (message) => {
+    const signature = await sign(message);
+    signatures++;
+    return signature;
+  };
+  await assert.rejects(c.readHistorySource(x.input), (cause) => cause === retired);
+  assert.equal(signatures, 1);
+  assert.deepEqual(x.counts(), { requests: 0, sourceReads: 0 });
+});
+
 test('cold source preserves accepted removed-device edits, deletions and writing present only in a handoff', async (t) => {
   const x = await fixture(t),
     doc = await c.readHistorySource(x.input);

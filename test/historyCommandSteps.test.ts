@@ -2038,6 +2038,54 @@ it('a paced command builds and signs every request after its own admission, one 
   erased(a);
 }, 180000);
 
+it.each(['read-v2', 'previous checkpoint'] as const)(
+  'rebuilds a stale %s request inside its pacing admission before dispatch',
+  async (kind) => {
+    const a = await account(3);
+    const { access, log } = pacedAccess(a);
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const messages: Buffer[] = [];
+    let dispatched: { nonce: string; expires: number } | undefined;
+    const realSign = crypto.subtle.sign.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, 'sign').mockImplementation(async (...args) => {
+      const signature = await realSign(...args);
+      const message = Buffer.from(args[2] as Uint8Array);
+      // The previous-checkpoint fetch follows the initial latest and pending catalog reads.
+      const selected =
+        kind === 'read-v2'
+          ? message.toString().startsWith('["done/private-read/v2"')
+          : a.requests.length === 2;
+      if (selected && !dispatched) {
+        messages.push(message);
+        if (messages.length === 1) now += 31_000;
+      }
+      return signature;
+    });
+    a.onSent((label, signed) => {
+      if (
+        !dispatched &&
+        (kind === 'read-v2' ? label === kind : label === 'read:latest' && a.requests.length === 3)
+      )
+        dispatched = signed;
+    });
+    expect(await a.run('create', a.direct, access)).toMatchObject({ sequence: 1, pending: 'none' });
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).not.toEqual(messages[1]);
+    expect(dispatched?.expires).toBe(now + 30_000);
+    if (kind === 'read-v2') {
+      const [stale, fresh] = messages.map((message) => JSON.parse(message.toString()));
+      expect(fresh.slice(0, 12)).toEqual(stale.slice(0, 12));
+      expect(fresh[12]).not.toBe(stale[12]);
+      expect(dispatched?.nonce).toBe(fresh[12]);
+    }
+    expect(a.requests).toHaveLength(requestsOfCreate(3));
+    expect(log).toHaveLength(a.requests.length);
+    expect(log.every((entry) => entry.released !== undefined)).toBe(true);
+    erased(a);
+  },
+);
+
 it('a refusal for capacity is waited out and signed afresh however many come in a row, for a replay read and for an exchange; any other failure still ends the command at once (phase 578)', async () => {
   // Five refusals in a row on one replay read and four on the publish: today the transport retries
   // twice and the third ends the command.

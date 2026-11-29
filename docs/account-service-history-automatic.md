@@ -129,6 +129,10 @@ The existing explicit history controls and refusal behavior remain available.
    waited out instead of ending the command. In the lab at 2,207 uploads and 0 ms the busy device
    received no 429 during any command and every card stayed within the bound
    ([evidence](development-evidence/2026-11-27-post-release-repair/578-history-read-pacing/README.md)).
+   Phase 597 applies the main exchange’s ten-second signing window to replay reads. If signing
+   exceeded that window or the clock moved backward, the live owner builds a fresh request with a
+   new nonce and expiry inside the same admission. A stopped owner ends the read. The freshness
+   check is at handoff to the transport. Grant acquisition and the network can still take time.
    What pacing cannot promise: under sync that alone uses the whole allowance, history's floor of
    one request a second takes a unit sync wanted, about one sync refusal every ten seconds in the
    test; under sync that keeps three requests in flight without a gap, history takes the last free

@@ -1,4 +1,5 @@
 /** Retained checkpoint attempts. Publication/admission are distinct from installation and pruning. */
+import { historyRequestFresh } from './historyRequestLifetime';
 import { automaticDiscardEligible } from './automaticHistoryDiscard';
 import { closed } from '../../account-protocol/preparation';
 import { same } from '../../account-protocol/admission';
@@ -53,10 +54,6 @@ export interface HistoryMaintenanceProgress {
   } | null;
 }
 export const HISTORY_PROGRESS_LIMIT = HISTORY_CHECKPOINT_LIMIT + HISTORY_ADMISSION_LIMIT + 8192;
-/** An exchange is handed to the transport within this long of its expiry being created, or built
- * and signed afresh (phase 578): with the history transport's own 10 s deadline it then reaches
- * the service with at least a third of its 30 s lifetime left. */
-const HISTORY_EXCHANGE_SEND_WITHIN_MS = 10_000;
 export function parseHistoryMaintenanceProgress(input: unknown): HistoryMaintenanceProgress {
   if (JSON.stringify(input).length > HISTORY_PROGRESS_LIMIT)
     throw Error('History progress too large');
@@ -359,7 +356,7 @@ export async function runHistoryMaintenance(
         request.signature = await owner.sign(await historyExchangeMessage(request));
         await durable();
         guard();
-        if ((io.now?.() ?? Date.now()) - created > HISTORY_EXCHANGE_SEND_WITHIN_MS) continue;
+        if (!historyRequestFresh(created, io.now?.() ?? Date.now())) continue;
         return { request, raw: await io.exchange(structuredClone(request)) };
       }
     });

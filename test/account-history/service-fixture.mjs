@@ -9,7 +9,7 @@ import {
   verifyHistoryCheckpointPage,
 } from '../../account-protocol/historyExchange.ts';
 const zero = '00'.repeat(32);
-export async function setup(t, hook = () => {}) {
+export async function setup(t, hook = () => {}, { writerId } = {}) {
   const authority = authorityFixture(t);
   const options = {
     authority,
@@ -23,6 +23,7 @@ export async function setup(t, hook = () => {}) {
   let membership = await c.verifyEarlyMembership(base),
     p = c.membershipState(membership);
   const doc = new c.Y.Doc({ gc: false });
+  if (writerId !== undefined) doc.clientID = writerId;
   doc.getMap('meta').set('schemaVersion', 4);
   doc
     .getMap('meta')

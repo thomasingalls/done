@@ -25,7 +25,6 @@ import {
 } from '../../account-protocol/historyCheckpoint';
 import {
   historyExchangeMessage,
-  HISTORY_EXCHANGE_REQUEST_LIFETIME_MS,
   parseHistoryExchange,
 } from '../../account-protocol/historyExchange';
 import type { parseMembershipChain } from '../../account-protocol/membershipLocator';
@@ -41,6 +40,7 @@ import {
 import { hex, random, type Bytes } from './custodyCrypto';
 import type { openReplacementSource } from './replacementSource';
 import type { BackgroundAccess, ScopedAccess } from '../account/scopedTransport';
+import { historyReplaySender } from '../account/historyRequestLifetime';
 import { pacedHistoryRequests, type HistoryRequests } from '../account/historyPacing';
 import type { HistoryCommandEvent, HistoryCommandObserver } from './historyCommandProgress';
 import {
@@ -254,8 +254,7 @@ export async function runHistoryCommand<Task>(
           });
         }
       : paced;
-  const send = <T>(attempt: () => Promise<T>): Promise<T> =>
-    request ? request(attempt) : attempt();
+  const sendReplay = historyReplaySender({ assertCurrent: guard }, request);
   // Held from the moment the opening step's storage returns it, so that it is erased even if the
   // step itself then fails. Until then the storage operation erases it (`keptFrom`).
   let held: HeldHistorySource | undefined;
@@ -335,7 +334,7 @@ export async function runHistoryCommand<Task>(
           : typeof expected === 'string'
             ? expected
             : await historyCheckpointHash(expected);
-      const page = await send(async () => {
+      const page = await sendReplay(async (expiresAt) => {
         const request = parseHistoryExchange({
           v: 1,
           kind: 'history-checkpoint-request',
@@ -345,14 +344,14 @@ export async function runHistoryCommand<Task>(
           head: p.head,
           credentialId: source.producer,
           nonce: hex(random(32)),
-          expiresAt: Date.now() + HISTORY_EXCHANGE_REQUEST_LIFETIME_MS,
+          expiresAt,
           action: 'read',
           payload: 'latest',
           signature: '00'.repeat(64),
         });
         request.signature = await sign(await historyExchangeMessage(request));
-        return exchange(request);
-      });
+        return request;
+      }, exchange);
       guard();
       // Another device admitted a snapshot since this command read the catalog (phase 568).
       if (page.catalog.latest !== hash)

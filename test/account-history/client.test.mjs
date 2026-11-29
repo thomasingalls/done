@@ -4,8 +4,8 @@ import { setup, largestInstallable } from './service-fixture.mjs';
 import { client as c } from './client.mjs';
 import { mutate } from '../account-successor/service-fixtures.mjs';
 import { same } from '../../account-protocol/admission.ts';
-async function client(t) {
-  const f = await setup(t),
+async function client(t, options) {
+  const f = await setup(t, undefined, options),
     authorities = new Map([[f.p.head, f.membership]]);
   let saved = null,
     prepares = 0,
@@ -479,7 +479,8 @@ test('the size reported is the latest verified snapshot’s, not that of a large
   });
 });
 test('a latest snapshot that needs exactly the limit is installable: its size is reported and nothing is refused (phase 566)', async (t) => {
-  const f = await client(t);
+  // This size calculation also depends on the encoded width of the original writer ID.
+  const f = await client(t, { writerId: 1_500_000_000 });
   // Install bytes move by three for each character, so the distance from a probe to the limit
   // says whether, and with how many more characters, a snapshot lands exactly on it. With a
   // one-digit sequence number this fixture falls a byte short; the tenth snapshot does not.
