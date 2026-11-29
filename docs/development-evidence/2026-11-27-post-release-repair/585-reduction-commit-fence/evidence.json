@@ -1,0 +1,144 @@
+{
+  "phase": 585,
+  "base": "06e26af1d",
+  "basePatches": [
+    "0001-phase-579-history-command-progress.patch",
+    "0002-phase-582-recovered-device-reduction.patch",
+    "0003-phase-581-text-ceiling.patch",
+    "0004-phase-580-scheduler-bounded-wait.patch"
+  ],
+  "worktree": {
+    "path": "/Users/thomasingalls/Code/done/.claude/worktrees/agent-a322bca7a41e99212",
+    "startedAt": "60413e4c8",
+    "switchedTo": "06e26af1d",
+    "how": "git checkout --detach 06e26af1d, sparse-checkout without the two large evidence folders, the four patches applied with git apply --whitespace=nowarn, as the rules list"
+  },
+  "built": false,
+  "securityReviewOwed": false,
+  "productFilesChanged": [],
+  "testFilesChanged": [],
+  "browser": {
+    "label": "base1",
+    "fixture": "565i/lab/snap-2000, device A (original), 14,435 rows at the commit",
+    "build": "vite build of the base with the released flags plus VITE_ACCOUNT_LEDGER_PROFILE=1, into scratch (build-lab.sh.txt); dist/ untouched",
+    "path": "desktop headless Chromium, packaged gateway and in-process development service on 54611/54614, virtual passkey, sync on",
+    "fenceMs": 598.3,
+    "workerMs": {
+      "retentionFenced": 577.5,
+      "entryChecksAndInvalidations": 25,
+      "preflight": 88.1,
+      "reserveAndSeal": 114.7,
+      "eraSwitch": 176.0,
+      "readbackReloadReplayEndAuthority": 165.9,
+      "cleanup": 7.3,
+      "contextCopyAndPageKeySwitch": 20.2,
+      "pageRebind": 1.2,
+      "pageFlushAndHead": 0.6,
+      "storageQueueWaitWholeRun": 16.0
+    },
+    "keys": {
+      "idleInFieldMs": [
+        4.5,
+        1.9,
+        2.0,
+        1.8,
+        1.8,
+        1.7,
+        1.8,
+        1.9,
+        1.7,
+        1.6
+      ],
+      "idlePaintedMs": [
+        6.2,
+        3.5,
+        3.7,
+        3.6,
+        3.6,
+        3.3,
+        3.5,
+        3.6,
+        3.4,
+        3.2
+      ],
+      "insideFenceInFieldMs": [
+        600.2,
+        494.1,
+        388.9,
+        283.2,
+        177.8,
+        72.7
+      ],
+      "afterFenceInFieldMs": [
+        1.8,
+        1.5
+      ],
+      "lost": 0,
+      "noticeShownMs": 606.2
+    },
+    "rowsBefore": 14435,
+    "rowsAfter": 21,
+    "raw": {
+      "result.json": "95c66a09cfad8ee168c0f426d32a6f6c114462e081b72f82cc8e3779fdd8392b",
+      "notes.json": "9ecc03297c4f9bd7a509df4f2a190a7337c0d9f9b2c4c028eacd688c1e1b3e8b",
+      "probe-init.js (same as 574's probe-init.js.txt)": "1d24597ed94bec4528e2ecf648c1f50bbd85f2578959913f52b6d89923ba839a",
+      "where": "scratchpad/585b/runs/base1/ (outside git)"
+    }
+  },
+  "probe": {
+    "harness": "fence.probe.ts.txt: phase 556's reduction-cost probe with VITE_ACCOUNT_LEDGER_PROFILE=1; Node, fake in-memory IndexedDB, real WebCrypto, real content owner; no authority checks and no page",
+    "runs": {
+      "1600 pairs, 14,400 rows": "uncached x2 and sliced@500 x1; commit 343, 299, 295 ms; save 516 ms (forced 500 ms slice)",
+      "3200 pairs, 28,800 rows": "uncached and sliced (production slice); commit 638, 588 ms; save 1,120 ms"
+    },
+    "medianMs14400": {
+      "preflight": 66.6,
+      "reserve": 88.1,
+      "eraSwitch": 74.3,
+      "readbackReloadReplay": 49.8,
+      "commit": 299
+    },
+    "seedingMs": {
+      "14400 rows": 44746,
+      "28800 rows": 264808
+    },
+    "notRun": "57,600 rows (8,000 positions): seeding alone was projected at 20 minutes or more",
+    "logs": {
+      "base-1600.log": "9f806155181a37d7297f1fa583f9f734014c83cb73de65ca35907ebbf33b5991",
+      "base-3200.log": "5eb04181a231e4f29827036fa63af5414fdab6aea49645976363a8a3db2ea546"
+    }
+  },
+  "unitTests": {
+    "files": [
+      "test/workerWorkspaceQueues.test.ts",
+      "test/windowAccountMirrorRebind.test.ts",
+      "test/retentionFenceCollision.test.ts",
+      "test/windowJoinedMirror.test.ts"
+    ],
+    "result": "4 files, 38 passed, at the base"
+  },
+  "variants": "none: no test was added",
+  "gate": "not run: nothing was built",
+  "lock": "taken for the 1,600 and 3,200 probe runs and the browser run, released by each run's trap; none stale",
+  "refusedToolCalls": [],
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-29",
+    "built": false,
+    "checked": "four citations against the code and documents; all read as the record says",
+    "notRunAgain": [
+      "the browser run",
+      "the unit harness"
+    ],
+    "operatorDecision": {
+      "asked": "For typing held during a reduction commit: build the small fix now, or design the format change?",
+      "answer": "small fix now, record your design for the format change and call it out loudly for codex, and remind me about it before i pass work for review to codex"
+    },
+    "follows": [
+      "phase 586 builds option D",
+      "phase 587 writes the design for option C, not built",
+      "a reminder to the operator before work goes to Codex"
+    ],
+    "notDecided": "REDUCE-SAVE-FENCE"
+  }
+}

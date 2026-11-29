@@ -1,0 +1,126 @@
+[
+  {
+    "pairs": 1600,
+    "rows": 14400,
+    "arm": "uncached",
+    "historyMs": 1426.615292,
+    "seedMs": 44745.758709,
+    "outcome": "removed",
+    "attempts": [
+      {
+        "n": 0,
+        "kind": "prepared-removal",
+        "prepareMs": 5497.371916999997,
+        "commitMs": 343.455458000004,
+        "steps": {
+          "retentionPlanCopy": 0.1,
+          "retentionPreflightRead": 42.9,
+          "retentionPreflightCompare": 23.7,
+          "retentionEvidenceCopy": 5.6,
+          "retentionReservePrepare": 1.5,
+          "retentionReserveCensus": 67.3,
+          "retentionReserveCompare": 22.4,
+          "retentionReserveWrites": 0.1,
+          "retentionReserveExchange": 92.8,
+          "retentionExpectedCopy": 0.1,
+          "retentionSeal": 0.7,
+          "retentionReplaceCensus": 41.1,
+          "retentionReplaceCompare": 20.6,
+          "retentionReplaceWrites": 3.2,
+          "retentionReplaceExchange": 74.3,
+          "retentionAdapterCleanup": 0.9,
+          "retentionAdapter": 176.4,
+          "retentionReadback": 0.4,
+          "retentionReadbackCompare": 0.2,
+          "retentionReload": 52.6,
+          "retentionReplay": 22.4,
+          "retentionCleanup": 6.9
+        }
+      }
+    ]
+  },
+  {
+    "pairs": 1600,
+    "rows": 14400,
+    "arm": "sliced@500",
+    "historyMs": 1426.615292,
+    "seedMs": 44745.758709,
+    "outcome": "removed",
+    "attempts": [
+      {
+        "n": 0,
+        "kind": "preparation-checkpoint",
+        "prepareMs": 2613.257040999997,
+        "saveMs": 516.3737079999992
+      },
+      {
+        "n": 1,
+        "kind": "prepared-removal",
+        "prepareMs": 5458.871333000003,
+        "commitMs": 299.18416699999943,
+        "steps": {
+          "retentionPlanCopy": 0.1,
+          "retentionPreflightRead": 58.3,
+          "retentionPreflightCompare": 25.9,
+          "retentionEvidenceCopy": 5.4,
+          "retentionReservePrepare": 1.7,
+          "retentionReserveCensus": 42.4,
+          "retentionReserveCompare": 21.3,
+          "retentionReserveExchange": 67.2,
+          "retentionExpectedCopy": 0.1,
+          "retentionSeal": 0.6,
+          "retentionReplaceCensus": 42,
+          "retentionReplaceCompare": 20,
+          "retentionReplaceWrites": 3.2,
+          "retentionReplaceExchange": 74,
+          "retentionAdapterCleanup": 1.3,
+          "retentionAdapter": 150.6,
+          "retentionReadback": 0.4,
+          "retentionReadbackCompare": 0.1,
+          "retentionReload": 26.7,
+          "retentionReplay": 22.6,
+          "retentionCleanup": 6
+        }
+      }
+    ]
+  },
+  {
+    "pairs": 1600,
+    "rows": 14400,
+    "arm": "uncached",
+    "historyMs": 1426.615292,
+    "seedMs": 44745.758709,
+    "outcome": "removed",
+    "attempts": [
+      {
+        "n": 0,
+        "kind": "prepared-removal",
+        "prepareMs": 5652.375542000009,
+        "commitMs": 295.3266250000015,
+        "steps": {
+          "retentionPreflightRead": 42.6,
+          "retentionPreflightCompare": 20.2,
+          "retentionEvidenceCopy": 6.9,
+          "retentionReservePrepare": 0.8,
+          "retentionReserveCensus": 55.3,
+          "retentionReserveCompare": 30.5,
+          "retentionReserveWrites": 0.1,
+          "retentionReserveExchange": 88.1,
+          "retentionExpectedCopy": 0.1,
+          "retentionSeal": 0.5,
+          "retentionReplaceCensus": 40.6,
+          "retentionReplaceCompare": 21.7,
+          "retentionReplaceWrites": 3.4,
+          "retentionReplaceExchange": 74.5,
+          "retentionAdapterCleanup": 0.9,
+          "retentionAdapter": 172,
+          "retentionReadback": 0.3,
+          "retentionReadbackCompare": 0.1,
+          "retentionReload": 26,
+          "retentionReplay": 21.2,
+          "retentionCleanup": 5.5
+        }
+      }
+    ]
+  }
+]

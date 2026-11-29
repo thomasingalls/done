@@ -1,0 +1,74 @@
+"""Phase 585: summarise one lab585.mjs run (result.json). Usage: python3 -I summarise585.py <run-dir>"""
+import json
+import sys
+
+r = json.load(open(sys.argv[1] + '/result.json'))
+fence = r['fence']
+f0, f1 = fence['at'], fence.get('endAt')
+print('fence ms', round(f1 - f0, 1) if f1 else None, 'rows', r['rows0'], '->', r['rowsAfter'])
+
+downs = r['keys']['downs']
+paints = r['keys']['paints']
+
+
+L0 = paints[0][3] - 1 if paints else 0
+index = {id(d): i for i, d in enumerate(downs)}
+
+
+def delays(times):
+    """Each key's delay from its keydown to the frame that first painted its character: the i-th
+    key typed into the field is on screen once the field holds L0 + i + 1 characters."""
+    out = []
+    for d in times:
+        t, key = d
+        want = L0 + index[id(d)] + 1
+        later = [p for p in paints if p[3] >= want]
+        out.append((round(t - f0, 1), key, round(later[0][1] - t, 1) if later else None))
+    return out
+
+
+idle = [d for d in downs if d[0] < f0 - 500]
+during = [d for d in downs if d[0] >= f0 - 5]
+idle_d = delays(idle[-10:])
+during_d = delays(during)
+print('idle key -> paint ms:', [d[2] for d in idle_d])
+print('fence keys (pressed after fence start ms, delay ms):')
+for d in during_d:
+    inside = f1 is not None and d[0] <= f1 - f0
+    print('  ', d[0], d[1], d[2], 'inside' if inside else 'after')
+print('notices', [(n[0], round(n[1] - f0, 1)) for n in r['keys']['notices'] if abs(n[1] - f0) < 5000])
+print('text tail', (r.get('text') or '')[-60:])
+
+log = r['pageDump']['log']
+names = {'workspaceFence', 'workspaceCommit', 'workspaceContext', 'workspaceFrames', 'flushJournal',
+         'journalRead', 'journalRemove', 'journalObserve', 'workspaceHint', 'sessionStatus'}
+print('page messages inside the fence (t from fence start, dir, kind, method):')
+for e in log:
+    t = e[0]
+    if f1 is None or not (f0 - 1 <= t <= f1 + 1):
+        continue
+    if e[4] in names or e[4].startswith('journal') or e[4].startswith('workspace'):
+        print('  ', round(t - f0, 1), e[2], e[3], e[4], e[5])
+
+
+def delta(before, after, prefix=('retention', 'storage', 'wait', 'admission')):
+    b = (before or {}).get('costs', before) or {}
+    a = (after or {}).get('costs', after) or {}
+    out = {}
+    for k, v in a.items():
+        if not k.startswith(prefix):
+            continue
+        d = v['totalMs'] - b.get(k, {}).get('totalMs', 0)
+        c = v['calls'] - b.get(k, {}).get('calls', 0)
+        if c:
+            out[k] = (c, round(d, 1))
+    return out
+
+
+print('worker step timers from before the fence to after it (calls, ms):')
+for k, v in delta(r['wPre'], r['wAfter']).items():
+    print('  ', k, v)
+print('page timers from before the fence to after it (calls, ms):')
+for k, v in delta(r['pPre'], r['pAfter']).items():
+    print('  ', k, v)
+print('errors', r.get('errors'))

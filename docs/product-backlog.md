@@ -139,16 +139,27 @@ production. Pruning the log does not shrink the document; see compaction below.
   released): every history command runs beside sync and enters the storage queue only for its
   short steps. S4 is built (phase 578; security review pending, not released): history requests
   are paced so sync keeps its share of the service's request allowance, and a refusal for
-  capacity is waited out. S5 is built (phase 579; every new or changed sentence awaits the
-  operator; not released): while a command runs, the History maintenance section says which step
+  capacity is waited out. S5 is built (phase 579; its sentences approved by the operator on
+  2026-11-29, "progress-text stentences are fine too"; not released): while a command runs, the History maintenance section says which step
   of how many it is on, how many uploads of how many a replay has checked, and about how long is
   left for the step and the whole command at the pace the command itself measured. S6 is built
   (phase 580, flag off): ten quiet seconds still start automatic work at once; under input that
   never pauses that long, due work starts at the latest one minute after it became due, and each
   next command of a sequence one minute after the one before; quiet sync lanes are waived once that
   minute is over, every other condition is kept; nothing starts in an owner's first ten seconds
-  and nothing cancels a running command. The minute is the builder's proposal and waits for the
-  operator's confirmation. S7 (the lab gate) has not run.
+  and nothing cancels a running command. The minute was the builder's proposal; the operator
+  confirmed it on 2026-11-29 ("one minute is fine for the scheduler").
+  S7 ran (phase 583, lab only, flag off in the product). At 2,207 uploads, with both devices
+  typing a card every 0.4 s, Create, Verify and Prune ran on both devices, completed, and admitted
+  two snapshots, at 0 and 50 ms, with no 429. The control (phase 580's rule switched back) never
+  started. Two gates failed. (1) The bounded start came up to 3.0 s after its minute, in 8 and 9
+  of 22 starts, each waiting only for a durable workspace. (2) After each Verify, both devices
+  installed the admitted snapshot in one storage task of 1.6 to 5.2 s. Card saves waited behind
+  it, with the compose field read-only for up to 5.8 s. Also measured: hints that change no
+  catalog (the session renewal about every 4.8 min, the notification re-subscription after it) end
+  a paused sequence, as does a device's own publish, admit or prune. So 22 commands of about 2 to
+  3 minutes in all spread over 13 minutes. Under typing that steady, local reduction never ran.
+  Not yet decided: what gate 1's bound should mean, and the install. S7 is not passed.
 - **AUTO-HIST-H1 — the device side is done (phase 568), the service side is not.** Done, flag still
   off: an ordinary race between devices (another device admitted a snapshot, or the carried sources
   changed, between two of this device's reads) no longer halts the scheduler for the session; it
@@ -203,7 +214,7 @@ production. Pruning the log does not shrink the document; see compaction below.
   the progress text (S5) and the status step (H6). Any sentence is the operator's to approve. It
   matters more than wording: a device used alone for weeks cannot get a snapshot admitted, and
   past the replay bound that stops more than snapshots (HIST-REPLAY-BOUND).
-  *Phase 579 builds the page's part, awaiting the operator:* after Create or Resume the section
+  *Phase 579 builds the page's part (sentences approved by the operator on 2026-11-29):* after Create or Resume the section
   keeps "Snapshot saved. Verify it from another approved device." and adds where to do it and
   that until then no device installs it and it does not count toward the two verified snapshots
   pruning needs; after Check history on the device that made it, it says the snapshot is waiting
@@ -302,6 +313,12 @@ production. Pruning the log does not shrink the document; see compaction below.
   under steady typing, where staged handoffs from two lanes and sync's use of the allowance are
   highest, so a command is likelier to hold the turn longer, and local reduction, which starts in
   the next quiet, waits behind it. S7 has to measure it; the choice above is still open.
+  *Phase 583 (S7, lab):* under two devices typing a card every 0.4 s, each command held the turn
+  for its whole length (0.5 to 31 s) and waited at most 1 ms for it. Of 39 saves over two runs,
+  four waited for a staged handoff (1, 182, and up to 26 ms) and three went again. No floor or
+  last-place grant fired, so the long holds under heavy sync were not reached. Local reduction
+  never ran, so nothing waited behind a command. The open choice above stays open; this lab gives
+  it no reason to bound the wait.
 - **HIST-SAVE-INTERRUPTS-REDUCTION — each history save interrupts a local-reduction preparation
   running beside it** (phase 575, at review; read, not measured). A save's custody refresh
   replaces the stamp a reduction preparation checks (`retentionAuthority`), so the preparation
@@ -314,6 +331,11 @@ production. Pruning the log does not shrink the document; see compaction below.
   *Phase 580:* a sequence paused between two commands shows `waiting`, not `running`, so automatic
   local reduction may now run between two commands of one sequence (before, they ran back to
   back). Neither starts while the other runs. Measure at S7.
+  *Phase 583 (S7, lab):* not reached. Local reduction made no attempt on either device in 18
+  minutes of steady typing, because it waits for ten quiet seconds. So no preparation was
+  interrupted, none waited for the turn, and none ran between two commands. To measure this, a run
+  needs pauses in typing, or local reduction needs a bounded start of its own (see the new entry
+  below).
 - **AUTO-HIST-STATUS-WAKES-REDUCTION — every status change of the automatic history scheduler
   wakes local reduction** (phase 580, read, not measured). `accountReceive.ts` calls local
   reduction's `refresh` on each such change, though reduction reads only whether a history command
@@ -321,6 +343,32 @@ production. Pruning the log does not shrink the document; see compaction below.
   transient refusal again (`automaticLocalRetention.ts`). This is why phase 580 added no status
   field naming what holds a start. A fix would refresh reduction only when the history scheduler
   enters or leaves `running`; it changes when reduction retries, so it needs its own step and test.
+  *Phase 583, measured:* under steady typing the history scheduler switches between idle and
+  waiting at nearly every write, as the durable condition flips. That is 61 to 89 status changes a
+  minute per device, each a refresh of local reduction.
+- **HIST-INSTALL-HOLDS-WRITING — installing an admitted snapshot holds writing for seconds on
+  every device** (phase 583, measured in the lab). About 2 s after the service announces an
+  admission, each device's receive lane installs the snapshot in one foreground storage task. That
+  took 1.6 s and 3.3 s for snapshot 1 (0.38 MB) and 3.1 s and 5.2 s for snapshot 2 (1.6 MB), on
+  unreduced ledgers of 5,400 and 14,400 records or more. Card saves wait behind it, and the
+  compose field stays read-only, so keys typed then do not show. This is the operator's
+  "unskippable pause on user input" from automatic maintenance: typing does not cause it, the
+  admission does. It goes past the 1.5 to 2.2 s the operator accepted for now. Measure it on a
+  reduced device; then consider installing in slices or beside writes.
+- **AUTO-HIST-HINT-RESTARTS — hints that change nothing restart a paused sequence** (phase 583,
+  measured). The session renewal and the notification re-subscription each call the scheduler's
+  `hint`. A device's own catalog change hints that device too. Each ends a paused sequence, and
+  the next command waits for a fresh inspection and another minute. In the lab that happened twice
+  per run, besides the own-change restarts. A hint should end a sequence only when the catalog
+  changed.
+- **LOCAL-REDUCTION-NO-BOUNDED-START — local reduction never runs under steady typing** (phase
+  583, measured). It needs ten quiet seconds. A device whose person never pauses that long never
+  reduces: 18 minutes, no attempt. Phase 580 gave history a bounded start for the same reason.
+  Doing the same here waits on AUTO-HIST-STATUS-WAKES-REDUCTION.
+- **SYNC-STEADY-TYPING-BACKLOG — under steady typing on two devices, cards reach the other device
+  later and later** (phase 583, lab, with or without a command running). With a card every 0.4 s
+  on both devices, the median arrival went from 2.5 to 4.5 s in the first minute to 11.8 to 13.4 s
+  by minute 17. Not history's; its cause is not established.
 - **HIST-PACING-LIMITS — what history's pacing cannot promise sync** (phase 578, by design and
   measured on a fake clock against the service's own budget; amended in its second round). The
   device keeps a conservative estimate of the session's allowance, not an exact copy. History
@@ -383,9 +431,11 @@ a stall. What it left:
   says "That text is over 262,144 characters, too long for one action. Split it into smaller cards,
   or paste it into a card in parts." (sentence awaiting the operator's approval). Saved text and
   writing from another device are not bounded. Measured in headless Chromium at the ceiling: both
-  single-byte and three-byte text take longer than the 15 s aimed at, so the unit and the number
-  are the operator's to confirm (figures under TEXT-SAVE-COST and in the
-  [record](development-evidence/2026-11-27-post-release-repair/581-text-ceiling/README.md)).
+  single-byte and three-byte text take longer than the 15 s aimed at (figures under TEXT-SAVE-COST
+  and in the [record](development-evidence/2026-11-27-post-release-repair/581-text-ceiling/README.md)).
+  *2026-11-29, the operator,* shown the timings and asked whether to keep 262,144 or lower it to
+  180,000: "Keep 262,144". Told the sentence still awaited approval: "it's fine, i approve". The
+  number, the unit and the sentence are settled.
 - **TEXT-SAVE-COST — saving sliced text costs the square of its length.** Each 1,000-unit slice
   forks the workspace history and re-encodes the whole remaining text (read from the code; the
   split between the two is unmeasured). Measured in phase 548:
@@ -569,7 +619,7 @@ a stall. What it left:
   only. Candidates, by the coordinating session's reading (the operator asked for this on
   multi-step operations in general and has not named these): creating and verifying a service
   history snapshot (History snapshots and pruning; *built in phase 579 as the plan's step S5, for
-  every history command, awaiting the operator's approval of its sentences*), catching up after
+  every history command; the operator approved its sentences on 2026-11-29*), catching up after
   time away (Returning to the app and start-up; catch-up), and opening. Each needs its owner to report counts and a total it
   can stand behind; the additional device replay's progress (decision of the phase recorded at
   transport commits `e31b5eaf` to `465c5e07`) shows stage counts with no time or overall
@@ -580,7 +630,10 @@ a stall. What it left:
   routine receive pass (lab, phase 564: every 16 to 18 s on an idle online device). Related to
   REDUCE-FURTHER's "count only input jobs". *Phase 574's survey:* at a routine pass the notice
   shows for 2.3 to 2.7 ms (an empty handoff, 11 messages each way); during a reduction commit it
-  shows for the whole commit, and there it is true (REDUCE-COMMIT-FENCE).
+  shows for the whole commit, and there it is true (REDUCE-COMMIT-FENCE). *Phase 585, at the
+  base:* during a reduction commit the notice showed for the whole 598 ms fence (606 ms on screen)
+  while six keys waited, so there it was true. A 2 ms flicker followed about 270 ms after the
+  fence ended, 126 ms after the last key; its cause was not traced.
 - **REDUCE-COMPACTION-STALE — content compaction can discard saved reduction progress.** *code,
   not observed.* The admission queue compacts content after 128 changes and 750 ms of idle; a
   compaction rewrites rows below a saved preparation checkpoint's prefix, so the next attempt reads
@@ -896,7 +949,8 @@ a stall. What it left:
   recovered device never reduced, across reloads and later device approvals. The check now counts
   a retained recovery settled when its own verified outcome, key sealed, is exactly the authority
   the active installation was installed with; the record stays in place. Built, security review
-  owed before release; listed for the operator, who has not ruled on it. Still open: enrolling a
+  owed before release (the operator, 2026-11-29: "i'll do codex reviews in bulk before release");
+  the operator has not ruled on the rule itself. Still open: enrolling a
   further device from a reduced recovered device, rotation and a second recovery after reduction
   were not run; the browser cases called the reducer directly, not through the automatic
   scheduler; the History panel's sentence for a held reduction still names only a snapshot, an
@@ -1150,6 +1204,48 @@ parallel job and are run locally before a release ([decision](decisions.md)).
   The fence is needed to switch the page's journal to new key material with no input in between;
   whether the heavy part of the commit must also run inside it is the design question. Not
   measured: progress saves, which use the same queue (none happened at this size).
+  *Investigated in [phase 585](development-evidence/2026-11-27-post-release-repair/585-reduction-commit-fence/README.md),
+  not built.* At 2,000 positions in Chromium the fence was 598 ms, almost all of it the Worker's
+  own commit work (storage waiting 16 ms over the whole run; the page's flush 0.6 ms; the page's
+  key switch 1.2 ms). Split: preflight 88 ms, reserve 115 ms, the era switch 176 ms, readback,
+  reload and replay 166 ms, context copy and key switch about 19 ms. Six keys pressed inside it
+  showed 73 to 600 ms late; idle keys showed in 2 to 5 ms. In the unit harness every history-sized
+  step doubles from 14,400 to 28,800 rows (commit 299 to about 610 ms). What must have no input in
+  between is the flush, the era switch and the page's key switch: an old-era key journaled before
+  the switch is refused afterwards and leaves the device needing repair. The verification after
+  the switch is inside by decision (2026-10-13; removal contract step 5). The era switch alone
+  exceeds 100 ms, so no change inside the recorded decisions makes typing show. Options, with the
+  fence left at 2,000 positions: A, preflight and reserve before the fence (370 to 395 ms); B, A
+  plus replay after the switch (255 to 280 ms); C, a small switch transaction with retired rows
+  deleted later outside the fence (a stored-format change; the only option that does not grow with
+  history; not measured); D, input cuts the commit before the switch (worst case about 370 ms).
+  Not measured: a phone, 8,000 positions, option C.
+  *2026-11-29, the operator:* "small fix now, record your design for the format change and call it
+  out loudly for codex, and remind me about it before i pass work for review to codex". Option D
+  is being built (phase 586). Option C is written as a design, not built:
+  [the switch design](account-local-retention-switch-design.md) (phase 587). **Codex's review is
+  required before any of it is built, and the operator asked to be reminded of it before they pass
+  work to Codex.** Inside the fence the commit would write only the new baseline chunks, pointer
+  and era, plus a signed list of the retired rows (a new `history` value under counter v5 and one
+  new metadata record), in a transaction that reads and deletes no row; preflight, reserve and seal
+  move before the fence and the replay verification after it; a Worker task deletes the retired
+  rows later in checked batches, outside the fence. Estimated fence 35 to 95 ms on a desktop, flat
+  in rows, by reading and assumption, not measured. It amends nine recorded contracts and
+  decisions, is one-way for the 2026-11-27 build, and stops two partial restores being detected
+  while deletion is pending. Before building: measure the fence at the size an ordinary automatic
+  reduction commits (the released build reduces once 1,024 records have accumulated; the 598 ms
+  was a first reduction of 14,435 rows), and the switch transaction in Chromium against the
+  design's kill lines.
+- **REDUCE-SAVE-FENCE — a reduction progress save holds input too.** *read, and measured in the
+  unit harness only* (phase 585). A save goes through the same fenced flight as the commit
+  (`accountReceive.ts`, `contextQueue.run`; `workerContextQueue.ts`), then a context copy and a
+  same-key rebind, so local input waits for the whole save. The harness's save work: 516 ms at
+  14,400 rows with a forced 500 ms slice, 1,120 ms at 28,800 rows with the production slice. Saves
+  happen where slices are cut: longer histories and slower devices, so the hold is longest on a
+  phone. A save changes no key material; its fence comes from the 2026-10-29 decision "maintenance
+  final effects require the actual admission head" and its journal-empty check. The resumption
+  design lists "No storage/admission monopolization" for saves. Taking saves out of the page fence
+  would amend that decision; the operator's call, not yet asked. Not measured in a browser.
 - **SEND-EMPTY-FLUSH — two of the three journal flushes on every send are empty** (phase 574's
   survey; small). Preparing an envelope asks the page to make its journal durable twice
   (`workspaceDurable`), and each ask runs a flush with its own three-call journal read even when

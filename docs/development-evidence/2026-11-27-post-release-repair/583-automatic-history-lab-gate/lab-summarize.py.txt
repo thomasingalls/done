@@ -1,0 +1,294 @@
+"""lab583: summarize one run file (JSON or JSON.gz) into the gates and the reported measurements.
+Usage: python3 -I summarize.py <run.json[.gz]> [--json out.json]. Times are ms, wall clock."""
+import gzip, json, sys, statistics
+
+BOUND_MS = 60000
+path = sys.argv[1]
+d = json.load(gzip.open(path) if path.endswith('.gz') else open(path))
+type_ms = d.get('typeMs', 400)
+marks = d.get('marks', {})
+ROLES = ('A', 'B')
+out = {'name': path.rsplit('/', 1)[-1], 'rtt': d.get('rtt'), 'control': d.get('control'),
+       'stoppedBy': d.get('stoppedBy'), 'marks': marks}
+
+
+def pct(xs, q):
+    if not xs:
+        return None
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, int(round(q * (len(xs) - 1))))]
+
+
+# Scheduler commands, per device.
+cmds = {r: [] for r in ROLES}
+sched = d.get('sched', {})
+for r in ROLES:
+    rows = sched.get(r, [])
+    cur = None
+    for x in rows:
+        if x[1] == 'start':
+            cur = {'role': r, 'cmd': x[2], 'start': x[0], 'dueSince': x[3], 'notBefore': x[4],
+                   'quietUntil': x[5], 'steps': x[6]}
+        elif x[1] in ('end', 'fail') and cur and x[2] == cur['cmd']:
+            cur['end'] = x[0]
+            cur['ms'] = x[0] - cur['start']
+            if x[1] == 'end':
+                cur['outcome'] = {'sequence': x[3], 'pending': x[4], 'pruned': x[5], 'raced': x[6],
+                                  'saved': x[7], 'parked': x[8]}
+            else:
+                cur['failed'] = x[3]
+            cmds[r].append(cur)
+            cur = None
+    if cur:
+        cur['unfinished'] = True
+        cmds[r].append(cur)
+allc = sorted([c for r in ROLES for c in cmds[r]], key=lambda c: c['start'])
+wins = [(c['start'], c.get('end', d.get('endedAt'))) for c in allc]
+first = {r: (sched.get(r) or [[None]])[0][0] for r in ROLES}
+phases = {r: [x for x in sched.get(r, []) if x[1] == 'phase'] for r in ROLES}
+hints = {r: [x[0] for x in sched.get(r, []) if x[1] == 'hint'] for r in ROLES}
+unmet = {r: d.get('worker', {}).get(r, {}).get('u', []) for r in ROLES}
+
+
+def unmet_at(r, t):
+    last = None
+    for x in unmet[r]:
+        if x[0] <= t:
+            last = x[1]
+        else:
+            break
+    return last
+
+
+# Gate 1: each start against the moment it became due (dueSince, or the retry clock if later).
+g1 = []
+for c in allc:
+    base = max(c['dueSince'] if c['dueSince'] is not None else c['start'], c['notBefore'] or 0)
+    expected = base + BOUND_MS
+    g1.append({'role': c['role'], 'cmd': c['cmd'], 'start': c['start'], 'wait': c['start'] - base,
+               'afterBound': c['start'] - expected, 'unmetAtBound': unmet_at(c['role'], expected),
+               'quietStart': c['start'] < expected - 1000})
+out['commands'] = [{k: v for k, v in c.items()} for c in allc]
+out['gate1'] = {'starts': g1, 'maxWait': max([x['wait'] for x in g1], default=None),
+                'bound': BOUND_MS + type_ms, 'startsInControl': len(allc) if d.get('control') else None}
+
+# Typing: page records per device.
+page = d.get('page', {})
+cards = [c for c in d.get('cards', []) if not c.get('error')]
+by_id = {c['id']: c for c in cards}
+excl = []
+for r in ROLES:
+    if 'ready' + r in marks:
+        excl.append((marks['ready' + r] - (5000 if r == 'B' else 0), marks['ready' + r] + 30000))
+if 'openB' in marks:
+    excl.append((marks['openB'], marks.get('readyB', marks['openB']) + 30000))
+stop = marks.get('stopTyping', d.get('endedAt'))
+
+
+def during(t):
+    return any(s <= t <= e for s, e in wins)
+
+
+AFTER_MS = 15000  # what a command's own effects cost both devices (the admitted snapshot's install)
+
+
+def idle(t):
+    return t < stop and not any(s <= t <= e + AFTER_MS for s, e in wins) and not any(
+        s <= t <= e for s, e in excl)
+
+
+def after(t):
+    return not during(t) and any(e < t <= e + AFTER_MS for s, e in wins)
+
+
+keys = {r: [] for r in ROLES}
+enter = {r: {} for r in ROLES}
+for r in ROLES:
+    for kd, tin, traf, key, value in page.get(r, {}).get('keys', []):
+        if key == 'Enter':
+            enter[r][value] = kd
+            continue
+        shown = traf or tin
+        keys[r].append({'kd': kd, 'ms': shown - kd, 'value': value})
+seen = {r: page.get(r, {}).get('seen', {}) for r in ROLES}
+typed = {r: [c for c in cards if c['role'] == r] for r in ROLES}
+dropped = {r: 0 for r in ROLES}
+for r in ROLES:
+    values = set(k['value'] for k in keys[r])
+    for c in typed[r]:
+        if c['id'] not in values or c['id'] not in enter[r]:
+            dropped[r] += 1
+card_ms = {r: [] for r in ROLES}
+peer_ms = {r: [] for r in ROLES}
+missing_peer = {r: 0 for r in ROLES}
+other = {'A': 'B', 'B': 'A'}
+for r in ROLES:
+    for c in typed[r]:
+        kd = enter[r].get(c['id'])
+        if kd is None:
+            continue
+        s = seen[r].get(c['id'])
+        if s:
+            card_ms[r].append({'kd': kd, 'ms': (s[1] or s[0]) - kd})
+        if kd < marks.get('ready' + other[r], 0) + 30000:
+            continue  # typed before the other device was open: arrival is its opening catch-up
+        p = seen[other[r]].get(c['id'])
+        if p:
+            peer_ms[r].append({'kd': kd, 'ms': p[0] - kd})
+        else:
+            missing_peer[r] += 1
+
+
+def gate(samples, floor_add=100, floor_min=None):
+    idle_v = [s['ms'] for s in samples if idle(s['kd'])]
+    busy_v = [s['ms'] for s in samples if during(s['kd'])]
+    if not idle_v:
+        return {'idleN': 0}
+    mx = max(idle_v)
+    bound = max(2 * mx, mx + floor_add) if floor_min is None else max(2 * mx, floor_min)
+    over = [v for v in busy_v if v > bound]
+    after_v = [s['ms'] for s in samples if after(s['kd'])]
+    return {'afterN': len(after_v), 'afterMax': max(after_v, default=None),
+            'afterOver': len([v for v in after_v if v > bound]),'idleN': len(idle_v), 'idleMax': mx, 'idleP50': pct(idle_v, .5), 'idleP99': pct(idle_v, .99),
+            'bound': bound, 'busyN': len(busy_v), 'busyMax': max(busy_v, default=None),
+            'busyP50': pct(busy_v, .5), 'busyP99': pct(busy_v, .99), 'over': len(over),
+            'pass': len(over) == 0 and bool(busy_v)}
+
+
+out['gate3'] = {r: {'keys': gate(keys[r]), 'cards': gate(card_ms[r]), 'dropped': dropped[r],
+                    'held': [[c['ready'], c['held'], 'during' if during(c['ready']) else 'after' if after(c['ready']) else 'idle'] for c in typed[r] if c.get('held')],
+                    'typed': len(typed[r])} for r in ROLES}
+out['gate4'] = gate(peer_ms['A'] + peer_ms['B'], floor_min=1000)
+out['gate4']['missing'] = missing_peer
+out['gate4']['perDirection'] = {r: gate(peer_ms[r], floor_min=1000) for r in ROLES}
+out['missingAfterSettle'] = d.get('missingAfterSettle')
+
+# Typing cadence.
+cad = {}
+for r in ROLES:
+    ts = sorted(c['enter'] for c in typed[r])
+    gaps = [b - a for a, b in zip(ts, ts[1:])]
+    cad[r] = {'cards': len(ts), 'intervalP50': pct(gaps, .5), 'intervalMax': max(gaps, default=None),
+              'errors': len([c for c in d.get('cards', []) if c.get('error') and c['role'] == r])}
+out['cadence'] = cad
+
+# Gate 5 and pacing, from each device's Worker records.
+worker = d.get('worker', {})
+# 'cat' is sync's own catalog read (receive's authority refresh); history's are replay reads and hx:*.
+HIST = lambda tag: tag == 'bg' or str(tag).startswith('hx:')
+g5 = {'nonHistory429DuringCommands': 0, 'history429': 0, 'any429': 0, 'rows': []}
+pace = {}
+for r in ROLES:
+    w = worker.get(r, {})
+    f = w.get('f', [])
+    for s, e, p, status, tag in f:
+        if status == 429:
+            g5['any429'] += 1
+            if HIST(tag):
+                g5['history429'] += 1
+            elif any(s <= we and e >= ws for ws, we in wins):
+                g5['nonHistory429DuringCommands'] += 1
+                g5['rows'].append([r, s, p, tag])
+    # Most sync requests out at once, during commands and overall.
+    def most(rows):
+        ev = []
+        for s, e, p, status, tag in rows:
+            ev += [(s, 1), (e, -1)]
+        n = m = 0
+        for _, k in sorted(ev, key=lambda x: (x[0], x[1])):
+            n += k
+            m = max(m, n)
+        return m
+    sync = [x for x in f if not HIST(x[4])]
+    sync_busy = [x for x in sync if any(x[0] <= we and x[1] >= ws for ws, we in wins)]
+    grants = [x for x in w.get('p', []) if any(ws <= x[1] <= we for ws, we in wins)]
+    rules = {}
+    for x in grants:
+        rules[x[2]] = rules.get(x[2], 0) + 1
+    pace[r] = {'grants': len(grants), 'rules': rules,
+               'waitedMax': max([x[1] - x[0] for x in grants], default=None),
+               'waitedSum': sum(x[1] - x[0] for x in grants),
+               'inFlightMax': max([x[3] for x in grants if x[3] is not None], default=None),
+               'heldBack': len(w.get('b', [])), 'mostSyncOutDuringCommands': most(sync_busy),
+               'mostSyncOutAll': most(sync), 'syncRequests': len(sync)}
+out['gate5'] = g5
+out['pacing'] = pace
+
+# The owner's turn, handoff waits and local reduction.
+turns = {}
+for r in ROLES:
+    w = worker.get(r, {})
+    t = w.get('t', [])
+    granted = [x for x in t if x[0] == 'cmd-granted']
+    released = [x for x in t if x[0] == 'cmd-released']
+    per = []
+    for c in cmds[r]:
+        g = next((x for x in granted if abs(x[1] - c['start']) < 2000), None)
+        rel = next((x for x in released if g and x[1] == g[2]), None)
+        hw = [x for x in w.get('w', []) if c['start'] <= x[0] <= c.get('end', stop)]
+        per.append({'cmd': c['cmd'], 'turnWait': g and g[2] - g[1], 'held': rel and rel[2] - rel[1],
+                    'writes': len([x for x in hw if x[2] != -1]),
+                    'handoffWaitMax': max([x[1] - x[0] for x in hw if x[2] != -1], default=None),
+                    'handoffWaitSum': sum(x[1] - x[0] for x in hw if x[2] != -1),
+                    'writesThatWaited': len([x for x in hw if x[2] > 0]), 'again': len([x for x in hw if x[2] == -1])})
+    excl_rows = [x for x in t if x[0] in ('excl-granted',)]
+    turns[r] = {'commands': per, 'exclusive': [[x[1], x[2] - x[1]] for x in excl_rows],
+                'tryRefused': len([x for x in t if x[0] == 'try-refused']),
+                'tryGranted': len([x for x in t if x[0] == 'try-granted'])}
+out['turns'] = turns
+red = {}
+for r in ROLES:
+    rr = worker.get(r, {}).get('r', [])
+    red[r] = {'attempts': [x for x in rr if x[1] in ('start', 'end')],
+              'phases': sorted(set(str(x[2]) + ':' + str(x[3]) for x in rr if x[1] == 'phase')),
+              'runningAt': [x[0] for x in rr if x[1] == 'phase' and x[2] == 'running']}
+out['reduction'] = red
+out['phases'] = {r: [[x[0], x[2], x[3]] for x in phases[r]] for r in ROLES}
+out['hints'] = hints
+out['schedulerFirst'] = first
+
+# What the panels said during commands.
+said = {r: [] for r in ROLES}
+for x in d.get('panelLog', []):
+    s = x['sample']
+    if not s:
+        continue
+    item = {'t': x['t'], 'during': during(x['t']), 'status': s.get('status'), 'lines': s.get('lines'),
+            'bar': s.get('bar'), 'alert': s.get('alert'), 'local': s.get('local'), 'buttons': s.get('buttons')}
+    said[x['role']].append(item)
+out['panels'] = said
+out['errors'] = d.get('errors', [])[:40]
+out['typingErrors'] = d.get('typingErrors', [])[:40]
+out['failures'] = d.get('failures', [])[:60]
+out['records'] = d.get('records')
+out['banner'] = {r: page.get(r, {}).get('banner', []) for r in ROLES}
+
+if '--json' in sys.argv:
+    json.dump(out, open(sys.argv[sys.argv.index('--json') + 1], 'w'), indent=1)
+
+# Short text.
+t0 = marks.get('typingA', d.get('startedAt'))
+rel = lambda t: None if t is None else round((t - t0) / 1000, 1)
+print(f"run {out['name']} rtt={out['rtt']} control={out['control']} stopped={out['stoppedBy']}")
+print('marks (s from A typing):', {k: rel(v) if isinstance(v, (int, float)) and v > 1e12 else v for k, v in marks.items()})
+print('scheduler first record (s):', {r: rel(first[r]) for r in ROLES})
+for c, g in zip(allc, g1):
+    print(f"  {c['role']} {c['cmd']:8} start {rel(c['start'])} end {rel(c.get('end'))} ms {c.get('ms')} "
+          f"wait {g['wait']} afterBound {g['afterBound']} unmet@bound {g['unmetAtBound']} "
+          f"{c.get('outcome') or c.get('failed') or 'UNFINISHED'}")
+print('gate1 max wait', out['gate1']['maxWait'], 'bound', out['gate1']['bound'])
+for r in ROLES:
+    print('gate3', r, json.dumps(out['gate3'][r]))
+print('gate4', json.dumps({k: v for k, v in out['gate4'].items() if k != 'perDirection'}))
+print('gate5', json.dumps({k: v for k, v in g5.items() if k != 'rows'}), g5['rows'][:5])
+print('cadence', json.dumps(cad))
+print('pacing', json.dumps(pace))
+print('turns', json.dumps(turns))
+print('reduction', json.dumps({r: {'attempts': len(red[r]['attempts']), 'phases': red[r]['phases'][:12]} for r in ROLES}))
+print('phases', {r: [(rel(x[0]), x[1], x[2]) for x in out['phases'][r]] for r in ROLES})
+print('hints', {r: [rel(t) for t in hints[r]] for r in ROLES})
+print('records', out['records'])
+print('missingAfterSettle', out['missingAfterSettle'] and out['missingAfterSettle'].get('counts'))
+print('errors', len(d.get('errors', [])), out['errors'][:8])
+print('typingErrors', out['typingErrors'][:8])
+print('failures', out['failures'][:10])

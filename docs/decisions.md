@@ -9270,3 +9270,28 @@ the 1,024-record and one-hour creation policy, events plus backoff for failures,
 failures, the four-command turn, parking, and how a command runs (phases 575 and 578). No stored
 format, wire message, service or product sentence changes
 ([phase 580 record](development-evidence/2026-11-27-post-release-repair/580-scheduler-bounded-wait/README.md)).
+
+### 2026-11-29 — The text ceiling stays at 262,144 characters (the operator's decision, after phase 581's timings)
+
+Phase 581 built the ceiling the operator had decided on 2026-11-12 (256 KiB, read as 262,144 UTF-16 units) and found that one save at that size takes longer than the 15 s the decision aimed at. The coordinating session timed one save at each of three sizes on a quiet desktop (262,144: 18.9 s single-byte text, 29.7 s three-byte text; 200,000: 11.2 s and 17.4 s; 160,000: 7.5 s and 11.1 s) and asked: "Which text ceiling: keep 262,144 characters, or lower it to 180,000?", having said that about 180,000 would put every kind of text under 15 s by the fit to those runs and that counting bytes would not help single-byte text. The operator answered: "Keep 262,144".
+
+So the ceiling and its unit stay as phase 581 built them. That answer did not cover the refusal's sentence ("That text is over 262,144 characters, too long for one action. Split it into smaller cards, or paste it into a card in parts."). Told the same day that the sentence still awaited their approval, the operator answered: "it's fine, i approve". The sentence is approved as built. The cost behind the wait is TEXT-SAVE-COST in the backlog (saving sliced text costs the square of its length); nothing here changes it. [Phase 581 record](development-evidence/2026-11-27-post-release-repair/581-text-ceiling/README.md).
+
+### 2026-11-29 — The operator's answers on the scheduler's minute, the progress sentences and the security reviews
+
+After signing phases 579, 582, 581 and 580, the operator was told what was still theirs to decide: the scheduler's one-minute wait (phase 580), the ruling and security review on reduction on a recovered device (phase 582), the progress-text sentences (phase 579), and the security reviews of phases 575 and 578. They answered: "one minute is fine for the scheduler, progress-text stentences are fine too. i'll do codex reviews in bulk before release".
+
+- **The scheduler's bound (phase 580) is confirmed at one minute:** "one minute is fine for the scheduler". `SERVICE_HISTORY_BUSY_WAIT_MS` stays 60 s. The operator had been told that the same minute applies between the commands of one sequence and that the alternative was no wait once a sequence has started; the coordinating session reads the answer as accepting the rule as built, between commands too. That part is its reading, not their words.
+- **Phase 579's sentences are approved:** "progress-text stentences are fine too". That covers every new or changed sentence listed in phase 579's record, the step names among them, and so the steps proposed for each command as those sentences word them (the coordinating session's reading for the steps).
+- **Security reviews:** "i'll do codex reviews in bulk before release". So no review is arranged phase by phase. Waiting for that bulk review, as of this entry: phase 575 (a history command beside sync), phase 578 (request pacing), phase 579's observer on the same command, and phase 582 (reduction on a recovered device). Later phases that touch custody, recovery, keys or the history command join the list as they land; `docs/progress.md` keeps it.
+- **Not answered:** whether a completed recovery may count as settled for the reducer (phase 582's rule) as a ruling of the operator's own. The coordinating session takes it to wait on the bulk review and does not treat it as approved.
+
+### 2026-11-29 — Typing held during a reduction commit: the small fix now, the format change as a recorded design called out for Codex (the operator's decision)
+
+Phase 585 investigated REDUCE-COMMIT-FENCE and built nothing: the steps of a reduction commit that must run with no input in between (the storage switch and the page's key switch) take about 196 ms at 2,000 positions and grow with history, so no change inside the recorded decisions shows a typed key within 100 ms. It set out four options. The coordinating session put two of them to the operator ("For typing held during a reduction commit: build the small fix now, or design the format change?"), having recommended the small fix now and the format change as its own designed step. The operator answered: "small fix now, record your design for the format change and call it out loudly for codex, and remind me about it before i pass work for review to codex".
+
+- **The small fix is to be built now** (phase 585's option D): input that arrives before the commit's switch begins ends that attempt, so the key shows, and the attempt is retried later. It amends no recorded decision by phase 585's reading. From the switch on, nothing changes.
+- **The format change is to be recorded as a design, not built** (option C: commit a small switch and delete the retired rows afterwards, outside the fence). The design is to be called out prominently for Codex's review. It would change the stored format and the removal contract, so it is the operator's to approve after that review.
+- **A reminder is owed:** before the operator passes work to Codex for review, the coordinating session reminds them of this design.
+
+Not decided here: a reduction's progress save, which holds input by a different decision (REDUCE-SAVE-FENCE in the backlog). [Phase 585 record](development-evidence/2026-11-27-post-release-repair/585-reduction-commit-fence/README.md).

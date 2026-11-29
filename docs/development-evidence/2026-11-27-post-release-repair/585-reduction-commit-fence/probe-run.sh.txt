@@ -1,0 +1,10 @@
+#!/bin/sh
+# Phase 585: run fence.probe.ts at one history size. Usage: probe-run.sh <label> <pairs> <arms>
+set -u
+S=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/585b
+cd /Users/thomasingalls/Code/done/.claude/worktrees/agent-a322bca7a41e99212 || exit 1
+PAIRS=$2 ARMS=$3 OUTDIR=$S/probe-out LABEL=$1 timeout "${CELL_TIMEOUT:-1500}" \
+  pnpm exec vitest run --config scripts/performance/reduction-cost/vitest.config.ts fence \
+  >"$S/probe-out/$1-$2.log" 2>&1
+echo "exit=$?"
+grep -h -A1 '^FENCE' "$S/probe-out/$1-$2.log"

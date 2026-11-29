@@ -1,0 +1,234 @@
+/** TEMPORARY lab 583 build (removed after the runs; filed as .txt in the phase 583 record): the
+ * application config plus a transform that inserts lab583/instrument.ts calls into the Worker
+ * bundles. Product source files are not changed. Phase 579's transforms, unchanged except that a
+ * paced grant also records the places in flight, plus records of the automatic history scheduler,
+ * the owner's turn, history writes' handoff waits and local reduction's attempts.
+ * LAB583_CONTROL=1 also switches phase 580's start rule back to the one before it (ten quiet
+ * seconds with every condition holding, sync included; no bounded wait), for the control run.
+ * Build from the worktree root:
+ *   <released flags> VITE_ACCOUNT_HISTORY_AUTO=1 [LAB583_CONTROL=1] pnpm exec vite build \
+ *     --config scripts/performance/lab583/vite.config.ts --minify false --outDir <scratch path> */
+import { defineConfig, type ConfigEnv, type UserConfig, type Plugin } from 'vite';
+import application from '../../../vite.config';
+
+const L = '(globalThis as any).__lab578';
+const insert = (code: string, at: string, extra: string, before = false) => {
+  if (code.split(at).length !== 2) throw Error('lab583 anchor moved: ' + at);
+  return code.replace(at, before ? extra + at : at + extra);
+};
+const swap = (code: string, at: string, by: string) => {
+  if (code.split(at).length !== 2) throw Error('lab583 anchor moved: ' + at);
+  return code.replace(at, by);
+};
+const control = process.env['LAB583_CONTROL'] === '1';
+const lab = (): Plugin => {
+  const hits = new Set<string>();
+  return {
+    name: 'lab583-instrument',
+    enforce: 'pre',
+    transform(code, id) {
+      // Every Worker entry that can host the Account owner.
+      if (/\/src\/crdt\/\w+\.worker\.ts$/.test(id)) {
+        hits.add('worker');
+        return "import '../../scripts/performance/lab583/instrument';\n" + code;
+      }
+      if (id.endsWith('/src/crdt/accountCapture.ts')) {
+        hits.add('queue');
+        let c = insert(
+          code,
+          '    const enqueued = ledgerWorkStart();',
+          '\n    const labEnq = Date.now();\n    let labStart = 0;',
+        );
+        c = insert(c, '        const began = ledgerWorkStart();', '\n        labStart = Date.now();');
+        c = insert(
+          c,
+          "          measureLedgerWork('storageOperation', began);",
+          `\n          ${L}?.queued(labEnq, labStart, Date.now(), preparation ? 'p' : kind === 'warm-audit' ? 'w' : 'f');`,
+        );
+        return c;
+      }
+      if (id.endsWith('/src/crdt/accountReceive.ts') && code.includes('createHistoryCoordination')) {
+        hits.add('steps');
+        return swap(
+          code,
+          '    storage: (work) => runCaptureTask((task) => work(task)),',
+          `    storage: (work) => {\n      const labE = Date.now();\n      return runCaptureTask(async (task) => {\n        const labS = Date.now();\n        try {\n          return await work(task);\n        } finally {\n          ${L}?.step(labE, labS, Date.now());\n        }\n      });\n    },`,
+        );
+      }
+      if (id.endsWith('/src/account/scopedTransport.ts') && code.includes('background = false')) {
+        hits.add('background');
+        const c = swap(
+          code,
+          '      if (background && !this.#allowance.dispatch()) throw new BackgroundHeldBack();',
+          `      if (background && !this.#allowance.dispatch()) {\n        ${L}?.held();\n        throw new BackgroundHeldBack();\n      }`,
+        );
+        return insert(
+          c,
+          '        response = await this.#fetch(new URL(path, this.#pin.origin), {',
+          `        if (background) ${L}?.bg(body);\n`,
+          true,
+        );
+      }
+      if (id.endsWith('/src/crdt/historyCommand.ts')) {
+        hits.add('reads');
+        return insert(
+          code,
+          '      const page = await privateDeliveryPost(',
+          `      ${L}?.tag(request);\n`,
+          true,
+        );
+      }
+      if (id.endsWith('/src/account/requestPacing.ts')) {
+        hits.add('paced');
+        return insert(
+          code,
+          '      this.#permit = permit;',
+          `\n      ${L}?.paced(waiter.since, now, rule, inFlight);`,
+        );
+      }
+      if (id.endsWith('/src/account/automaticHistoryMaintenance.ts')) {
+        hits.add('scheduler');
+        let c = insert(code, '      h = value.hint;', `\n    ${L}?.unmet(value.unmet);`);
+        c = insert(
+          c,
+          '    const at = startAt(observation);',
+          `\n    ${L}?.sched(dueSince, at, observation.ready, observation.kept, quietUntil, notBefore, turn?.command, turn?.steps);`,
+        );
+        c = insert(
+          c,
+          '      dueSince = undefined;',
+          `\n      ${L}?.sched(undefined, undefined, observation.ready, observation.kept, quietUntil, notBefore, 'not-due', 0);`,
+        );
+        c = insert(
+          c,
+          '    const at = due() ? startAt(observe()) : undefined;',
+          `\n    ${L}?.sch('attempt', at ?? null, dueSince ?? null, turn?.command ?? null, running);`,
+        );
+        c = swap(
+          c,
+          '        const { answer, own } = capture(await options.run(command));',
+          [
+            `        ${L}?.sch('start', command, dueSince ?? null, notBefore, quietUntil, current.steps, began, event);`,
+            '        let labAnswer: any;',
+            '        try {',
+            '          labAnswer = await options.run(command);',
+            '        } catch (labCause) {',
+            `          ${L}?.sch('fail', command, String((labCause as any)?.code ?? (labCause as any)?.name ?? labCause).slice(0, 160));`,
+            '          throw labCause;',
+            '        }',
+            `        ${L}?.sch('end', command, labAnswer?.sequence ?? null, labAnswer?.pending ?? null, labAnswer?.pruned === true, labAnswer?.raced === true, labAnswer?.saved ?? null, labAnswer?.tooLarge ? 'tooLarge' : labAnswer?.replay ? 'replay' : null, event);`,
+            '        const { answer, own } = capture(labAnswer);',
+          ].join('\n'),
+        );
+        c = insert(c, '      event++;', `\n      ${L}?.sch('hint', running, turn?.command ?? null);`);
+        c = insert(
+          c,
+          '    status = Object.freeze({ phase, reason, ...(history ? { history } : {}) });',
+          `\n    ${L}?.sch('phase', phase, reason ?? null);`,
+        );
+        if (control) {
+          // The rule before phase 580: start only after ten quiet seconds with every condition,
+          // quiet sync included; no bounded wait.
+          c = swap(
+            c,
+            '    if (!observation.kept) return undefined;',
+            '    if (!observation.ready) return undefined;',
+          );
+          c = swap(
+            c,
+            '      observation.ready ? Math.min(quietUntil, latest) : latest,',
+            '      quietUntil,',
+          );
+          hits.add('control');
+        }
+        return c;
+      }
+      if (id.endsWith('/src/crdt/historyBesideSync.ts')) {
+        hits.add('turn');
+        let c = swap(
+          code,
+          '        const release = await acquire(network.signal);',
+          `        const labQ = Date.now();\n        const release = await acquire(network.signal);\n        const labG = Date.now();\n        ${L}?.turn('cmd-granted', labQ, labG);`,
+        );
+        c = swap(
+          c,
+          '          end();\n          release();',
+          `          end();\n          release();\n          ${L}?.turn('cmd-released', labG, Date.now());`,
+        );
+        c = swap(
+          c,
+          '      const release = await acquire(signal);',
+          `      const labQ = Date.now();\n      const release = await acquire(signal);\n      const labG = Date.now();\n      ${L}?.turn('excl-granted', labQ, labG);`,
+        );
+        c = swap(
+          c,
+          '      } finally {\n        release();\n      }',
+          `      } finally {\n        release();\n        ${L}?.turn('excl-released', labG, Date.now());\n      }`,
+        );
+        c = swap(
+          c,
+          '      if (held) return undefined;',
+          `      if (held) {\n        ${L}?.turn('try-refused', Date.now(), Date.now());\n        return undefined;\n      }`,
+        );
+        c = swap(
+          c,
+          '      held = true;\n      return releaser();',
+          `      held = true;\n      ${L}?.turn('try-granted', Date.now(), Date.now());\n      return releaser();`,
+        );
+        c = swap(
+          c,
+          '      const run = () => {',
+          `      const labT = Date.now(),\n        labPending = ports.pendingHandoffs();\n      const run = () => {\n        ${L}?.hw(labT, Date.now(), labPending);`,
+        );
+        c = swap(
+          c,
+          '              if (ports.pendingHandoffs()) return { again: true as const };',
+          `              if (ports.pendingHandoffs()) {\n                ${L}?.hw(Date.now(), Date.now(), -1);\n                return { again: true as const };\n              }`,
+        );
+        return c;
+      }
+      if (id.endsWith('/src/crdt/automaticLocalRetention.ts')) {
+        hits.add('retention');
+        let c = swap(
+          code,
+          '        result = await options.remove(hint.revision, report, protectedUntil, measure);',
+          `        ${L}?.ret('start', attempts, hint.revision);\n        result = await options.remove(hint.revision, report, protectedUntil, measure);\n        ${L}?.ret('end', result.kind, (result as any).reason ?? null);`,
+        );
+        c = insert(c, '    publishedHold = hold;', `\n    ${L}?.ret('phase', phase, reason ?? null, hold);`);
+        return c;
+      }
+      return undefined;
+    },
+    buildEnd(error) {
+      if (error || !hits.has('worker') || !hits.has('queue')) return;
+      const need = [
+        'queue',
+        'steps',
+        'reads',
+        'background',
+        'paced',
+        'scheduler',
+        'turn',
+        'retention',
+        ...(control ? ['control'] : []),
+      ];
+      if (need.some((n) => !hits.has(n)))
+        throw Error('lab583 instrumentation missing: ' + [...hits].join(','));
+    },
+  };
+};
+
+export default defineConfig(async (env: ConfigEnv) => {
+  const base = (await (typeof application === 'function'
+    ? application(env)
+    : application)) as UserConfig;
+  // A Vite build applies top-level plugins to the page only; the Account Worker takes worker.plugins.
+  const workerPlugins = base.worker?.plugins;
+  return {
+    ...base,
+    worker: {
+      ...base.worker,
+      plugins: () => [...(typeof workerPlugins === 'function' ? workerPlugins() : []), lab()],
+    },
+  };
+});

@@ -1,0 +1,96 @@
+fence ms 598.3 rows 14435 -> 21
+idle key -> paint ms: [1.3, -0.1, -5.6, -4.2, -1.1, -0.5, -5.9, -4.5, -3.5, -2.2]
+fence keys (pressed after fence start ms, delay ms):
+   6.0 k 590.9 inside
+   112.1 l 484.8 inside
+   217.3 m 379.6 inside
+   323.0 n 273.9 inside
+   428.4 o 168.5 inside
+   533.5 p 63.4 inside
+   638.2 q 8.7 after
+   744.2 r -5.6 after
+notices [('on', 0.0), ('on', 0.0), ('off', 606.2), ('off', 606.3), ('on', 869.8), ('on', 869.8), ('off', 871.7), ('off', 871.7)]
+text tail lab585 type targetabcdefghijklmnopqr
+page messages inside the fence (t from fence start, dir, kind, method):
+   -0.2 out call flushJournal 86
+   -0.1 out call workspaceHint 87
+   0.0 in call workspaceFence 120
+   0.3 out reply journalBegin 121
+   0.3 in call journalBegin 121
+   0.3 in reply workspaceHint 87
+   0.3 out reply journalPage 122
+   0.3 in call journalPage 122
+   0.4 out reply journalFinish 123
+   0.4 in call journalFinish 123
+   0.6 out call workspaceCommit 88
+   0.6 in reply flushJournal 86
+   0.7 out reply journalBegin 124
+   0.7 in call journalBegin 124
+   0.8 out reply journalPage 125
+   0.8 in call journalPage 125
+   0.8 out reply journalFinish 126
+   0.8 in call journalFinish 126
+   6.9 out call workspaceHint 90
+   13.9 in reply workspaceHint 90
+   17.1 out reply sessionStatus 127
+   17.2 in call sessionStatus 127
+   106.2 out reply sessionStatus 128
+   106.2 in call sessionStatus 128
+   113.0 out call workspaceHint 93
+   114.0 in reply workspaceHint 93
+   218.5 out call workspaceHint 96
+   219.7 in reply workspaceHint 96
+   324.1 out call workspaceHint 99
+   325.1 in reply workspaceHint 99
+   405.8 out reply sessionStatus 129
+   405.9 in call sessionStatus 129
+   429.4 out call workspaceHint 102
+   430.6 in reply workspaceHint 102
+   534.5 out call workspaceHint 105
+   555.2 in reply workspaceHint 105
+   596.6 out call workspaceFrames 107
+   596.6 in call workspaceContext 130
+   597.8 out reply workspaceContext 130
+   597.8 in reply workspaceFrames 107
+   598.3 out call workspaceHint 108
+   598.3 out reply workspaceFence 120
+worker step timers from before the fence to after it (calls, ms):
+   storageQueueWait (31, 16.0)
+   storageOperation (31, 10970.1)
+   retentionPreparation (1, 9993.1)
+   retentionFinalAuthority (1, 1.6)
+   retentionPlanCopy (1, 0.1)
+   retentionPreflightRead (1, 61.3)
+   retentionPreflightCompare (1, 20.8)
+   retentionEvidenceCopy (1, 4.3)
+   retentionReservePrepare (1, 0.4)
+   retentionReserveAuthority (1, 2.5)
+   retentionReserveCensus (1, 59.7)
+   retentionReserveCompare (1, 21)
+   retentionReserveWrites (1, 0.1)
+   retentionReserveExchange (1, 110.7)
+   retentionExpectedCopy (1, 0.1)
+   retentionSeal (1, 1)
+   retentionReplaceAuthority (1, 2.5)
+   retentionReplaceCensus (1, 61.7)
+   retentionReplaceCompare (1, 25)
+   retentionReplaceWrites (1, 2.9)
+   retentionReplaceExchange (1, 173.5)
+   retentionAdapterCleanup (1, 0.9)
+   retentionAdapter (1, 296.2)
+   retentionReadback (1, 50.5)
+   retentionReadbackCompare (1, 0.1)
+   retentionReload (1, 99.2)
+   retentionReplay (1, 12.4)
+   retentionEndAuthority (1, 3.7)
+   retentionCleanup (1, 6.4)
+   retentionFenced (1, 577.5)
+page timers from before the fence to after it (calls, ms):
+   waitLocal (8, 1987.0)
+   admissionLocal (8, 9.8)
+   waitFlush (3, 0.1)
+   admissionFlush (3, 6.7)
+   admissionBackgroundFlush (1, 15.9)
+   waitRemote (2, 0)
+   admissionRemote (2, 600.4)
+errors []

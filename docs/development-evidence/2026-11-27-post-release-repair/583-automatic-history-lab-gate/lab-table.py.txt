@@ -1,0 +1,33 @@
+"""lab583: print the per-command table and the gate numbers from the summaries.
+Usage: python3 -I table.py runs/tip0.summary.json [more ...]"""
+import json, sys
+
+for p in sys.argv[1:]:
+    s = json.load(open(p))
+    t0 = s['marks']['typingA']
+    rel = lambda t: None if t is None else round((t - t0) / 1000, 1)
+    print(f"## {s['name']} rtt={s['rtt']} stopped={s['stoppedBy']}")
+    turns = {r: {i: c for i, c in enumerate(s['turns'][r]['commands'])} for r in 'AB'}
+    idx = {'A': 0, 'B': 0}
+    print('| dev | cmd | due s | start s | wait ms | ms | outcome | turn held ms | writes | handoff max ms | again | unmet at bound |')
+    for c, g in zip(s['commands'], s['gate1']['starts']):
+        tr = turns[c['role']].get(idx[c['role']], {})
+        idx[c['role']] += 1
+        o = c.get('outcome') or {}
+        oc = c.get('failed') or ('%s/%s%s%s' % (o.get('sequence'), o.get('pending'), ' pruned' if o.get('pruned') else '', ' raced' if o.get('raced') else ''))
+        print(f"| {c['role']} | {c['cmd']} | {rel(c['dueSince'])} | {rel(c['start'])} | {g['wait']} | {c.get('ms')} | {oc} | {tr.get('held')} | {tr.get('writes')} | {tr.get('handoffWaitMax')} | {tr.get('again')} | {g['unmetAtBound']} |")
+    for r in 'AB':
+        g3 = s['gate3'][r]
+        print(r, 'keys', {k: g3['keys'].get(k) for k in ('idleMax', 'bound', 'busyN', 'busyMax', 'busyP99', 'over')},
+              'cards', {k: g3['cards'].get(k) for k in ('idleMax', 'bound', 'busyN', 'busyMax', 'busyP99', 'over')},
+              'dropped', g3['dropped'], 'held', len(g3['held']), 'typed', g3['typed'])
+    g4 = s['gate4']
+    print('peer', {k: g4.get(k) for k in ('idleN', 'idleMax', 'idleP50', 'bound', 'busyN', 'busyMax', 'busyP50', 'busyP99', 'over', 'missing')})
+    print('429', s['gate5'])
+    print('pacing', json.dumps(s['pacing']))
+    print('reduction', {r: (len(s['reduction'][r]['attempts']), s['reduction'][r]['phases']) for r in 'AB'})
+    print('exclusive', {r: (s['turns'][r]['exclusive'][:5], s['turns'][r]['tryRefused'], s['turns'][r]['tryGranted']) for r in 'AB'})
+    print('hints', {r: [rel(t) for t in s['hints'][r]] for r in 'AB'})
+    print('records', s['records'], 'missing', s['missingAfterSettle'] and s['missingAfterSettle']['counts'])
+    print('cadence', s['cadence'])
+    print()

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Phase 585: build the released flag set plus the profile-only timers into scratch. dist/ untouched.
+# Usage: build-lab.sh <out-dir>
+set -u
+cd /Users/thomasingalls/Code/done/.claude/worktrees/agent-a322bca7a41e99212 || exit 1
+VITE_ACCOUNT_BASELINE_READ=1 VITE_ACCOUNT_BASELINE_INSTALL=1 VITE_ACCOUNT_RETENTION=1 \
+VITE_ACCOUNT_RETENTION_AUTO=1 VITE_ACCOUNT_RETENTION_RESUME=1 VITE_ACCOUNT_HISTORY_AUTO=0 \
+VITE_ACCOUNT_LEDGER=incremental VITE_ACCOUNT_BATCH=coordinated-2000 VITE_ACCOUNT_RANGE_RECEIVE=1 \
+VITE_ACCOUNT_LEDGER_PROFILE=1 \
+  timeout 300 pnpm exec vite build --outDir "$1" --emptyOutDir >"$1.log" 2>&1
+echo "exit=$?"
+tail -2 "$1.log"

@@ -1,0 +1,18 @@
+lock taken 12:28:53
+builds start 12:28:53 load { 5.60 5.26 4.90 } others: 
+build tip exit 0 12:28:58; start records in: 5; old rule in: 0; bounded rule in: 1
+build control exit 0 12:29:04; start records in: 5; old rule in: 0; bounded rule in: 1
+builds end 12:29:06
+lock released 12:29:06
+lock taken 12:29:56
+start ctl0 build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/583b/builds/control rtt=0 12:29:56 load { 8.54 6.27 5.31 } others: 
+end ctl0 12:34:15 exit 0 load { 7.37 6.95 5.84 } others:  listening: 0
+lock released 12:34:15
+lock taken 12:35:13
+start tip0 build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/583b/builds/tip rtt=0 12:35:13 load { 6.16 6.59 5.77 } others: 
+end tip0 12:53:31 exit 0 load { 9.52 10.14 8.84 } others:  listening: 0
+lock released 12:53:31
+lock taken 12:57:01
+start tip50 build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/583b/builds/tip rtt=50 12:57:02 load { 5.03 7.66 8.07 } others: 
+end tip50 13:15:17 exit 0 load { 11.62 11.24 10.09 } others:  listening: 0
+lock released 13:15:17
