@@ -1,0 +1,21 @@
+"""lab594: how often the harness process (which also runs the account service) stalled, and how many
+of the slowest cards on both devices had their turn during such a stall.
+python3 -I stallsA.py <run.json[.gz]> [top fraction, default 0.01]"""
+import gzip, json, sys
+
+path = sys.argv[1]
+frac = float(sys.argv[2]) if len(sys.argv) > 2 else 0.01
+d = json.load(gzip.open(path) if path.endswith('.gz') else open(path))
+ng = d.get('nodeGaps', [])
+print('node stalls over 25 ms: %d; over 100 ms: %d; over 300 ms: %d; longest %s ms' % (
+    len(ng), len([g for g in ng if g[1] > 100]), len([g for g in ng if g[1] > 300]), max((g[1] for g in ng), default=None)))
+for r in 'AB':
+    seen = d['page'][r]['seen']
+    ct = sorted(((seen[c['id']][0] - c['slot'], c['slot']) for c in d['cards']
+                 if c['role'] == r and not c.get('error') and c['id'] in seen), reverse=True)
+    top = ct[:max(1, int(len(ct) * frac))]
+    hit = [x for x in top if any(g[0] <= x[1] + x[0] and g[0] + g[1] >= x[1] and g[1] > 100 for g in ng)]
+    pg = ((d.get('pageLab') or {}).get(r) or {}).get('gaps', [])
+    hitp = [x for x in top if any(g[0] <= x[1] + x[0] and g[0] + g[1] >= x[1] and g[1] > 100 for g in pg)]
+    print('%s: slowest %d cards (from %d ms): %d overlap a harness-process stall over 100 ms, %d a page stall over 100 ms' % (
+        r, len(top), top[-1][0], len(hit), len(hitp)))

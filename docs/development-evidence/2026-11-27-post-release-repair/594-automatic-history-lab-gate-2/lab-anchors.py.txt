@@ -1,0 +1,85 @@
+"""lab594: check every build-transform anchor of phases 583 and 588 against the worktree's source,
+before building. python3 -I anchors.py <worktree>"""
+import sys, os
+
+W = sys.argv[1]
+A = {
+    'src/crdt/accountCapture.ts': [
+        '    const enqueued = ledgerWorkStart();',
+        '        const began = ledgerWorkStart();',
+        "          measureLedgerWork('storageOperation', began);",
+    ],
+    'src/crdt/accountReceive.ts': [
+        '    storage: (work) => runCaptureTask((task) => work(task)),',
+        '        const fetched = await fetchHistory();',
+        '        if (!fetched) return false;',
+        '          const result = fenced',
+        "          if (result.kind !== 'history-required') return result.kind === 'installed';",
+        '          verified = await verifyRetiredHistory(result.needs, fetched);',
+        '    return runCaptureTask(async (task, owner, route) => {\n      let result: Awaited<ReturnType<typeof verifyHistoryInstall>> | undefined,\n        committed = false;',
+        '        const foldBefore = current.foldDue === true;',
+        '          needed = needsSnapshot(current, result!.heads);',
+        '            const retired = await owner.carrier.checkRetainedCheckpoint(',
+        '            const rows = await owner.carrier.load(task);\n            try {\n              const census = inspectCensus(rows, route, (c) => c);\n              await applyHistoryReceiveCuts(',
+        '            const rows = await owner.carrier.load(task);\n            try {\n              const census = inspectCensus(rows, route, (c) => c);',
+        '            if (current.foldDue && !foldBefore) {',
+        "        const before = await owner.carrier.spoolWitness(task),\n          after = await task.wait(() => extendSpoolWitness(before, bytes, subtleFor(task)));\n        await owner.carrier.appendInbound(\n          task,\n          [\n            { kind: 'update', bytes: result!.update },",
+        '        committed = true;\n        await state(task, owner, route);',
+        '          historyStanding = deferredHistory = undefined;\n          promote([result!.update]);',
+    ],
+    'src/crdt/workerWorkspaceQueues.ts': [
+        "      await config.channel.request('workspaceFence', { id: f.id });",
+        '        result = await operation(input, (updates) => frames(f, updates));',
+        '            if (!f.sent) throw workspaceQueueRefused();',
+        "      await config.channel.request('workspacePrepare', { id: f.id, counts: f.stream.counts });",
+    ],
+    'src/crdt/windowWorkspaceQueues.ts': [
+        "      const f = begin(input, ['id'], 'fenced');",
+        '          f.fence = fence;',
+        '        await controller.rebind(f.fence, opening as AccountMirrorOpening);',
+        '        f.publish(updates);',
+        "      const f = begin(input, ['id', 'counts'], 'prepared');",
+        '      f.apply();',
+    ],
+    'src/account/scopedTransport.ts': [
+        '      if (background && !this.#allowance.dispatch()) throw new BackgroundHeldBack();',
+        '        response = await this.#fetch(new URL(path, this.#pin.origin), {',
+    ],
+    'src/crdt/historyCommand.ts': ['      const page = await privateDeliveryPost('],
+    'src/account/requestPacing.ts': ['      this.#permit = permit;'],
+    'src/account/automaticHistoryMaintenance.ts': [
+        '    const value = options.observe();',
+        '    const at = startAt(observation);',
+        '      dueSince = undefined;',
+        '    const at = due() ? startAt(observe()) : undefined;',
+        '        const { answer, own, since, unsendable, basis } = capture(await options.run(command));',
+        '      needsInspect = true;\n      waitForEvent = false;',
+        '        const recheck = current.recheck;\n        delete current.recheck;',
+        '    status = Object.freeze({ phase, reason, ...(history ? { history } : {}) });',
+        "        if (command === 'inspect')\n          uploads =\n            since === undefined ? undefined : { sequence: answer.sequence, since, at: answeredAt };",
+        '          decided ??= { sequence: answer.sequence, at: answeredAt + delay() };',
+    ],
+    'src/crdt/historyBesideSync.ts': [
+        '        const release = await acquire(network.signal);',
+        '          end();\n          release();',
+        '      const release = await acquire(signal);',
+        '      } finally {\n        release();\n      }',
+        '      if (held) return undefined;',
+        '      held = true;\n      return releaser();',
+        '      const run = () => {',
+        '              if (ports.pendingHandoffs()) return { again: true as const };',
+    ],
+    'src/crdt/automaticLocalRetention.ts': [
+        '        result = await options.remove(hint.revision, report, protectedUntil, measure);',
+        '    publishedHold = hold;',
+    ],
+}
+bad = 0
+for f, anchors in A.items():
+    code = open(os.path.join(W, f)).read()
+    for a in anchors:
+        n = code.count(a)
+        if n != 1:
+            bad += 1
+            print('ANCHOR %d in %s: %r' % (n, f, a[:100]))
+print('anchors checked: %d, bad: %d' % (sum(len(v) for v in A.values()), bad))

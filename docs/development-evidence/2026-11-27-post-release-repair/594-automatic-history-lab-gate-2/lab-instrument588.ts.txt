@@ -1,0 +1,46 @@
+/** TEMPORARY lab 588 instrumentation (lab bundle only; never in product source). One recorder per
+ * realm (the Account Worker and the page): marks (m) from the build transform, each storage task (q)
+ * and event-loop gaps over 25 ms (gaps). */
+type Row = unknown[];
+type Lab = {
+  m: Row[];
+  q: Row[];
+  gaps: Row[];
+  mark(tag: string, ...extra: unknown[]): void;
+  queued(enq: number, start: number, end: number, kind: string): void;
+};
+const CAP = 300000;
+const push = (xs: Row[], row: Row) => {
+  xs.push(row);
+  if (xs.length > CAP) xs.splice(0, 50000);
+};
+const g = globalThis as unknown as { __lab588?: Lab };
+if (!g.__lab588) {
+  const lab: Lab = {
+    m: [],
+    q: [],
+    gaps: [],
+    mark(tag, ...extra) {
+      push(this.m, [Date.now(), tag, ...extra]);
+    },
+    queued(enq, start, end, kind) {
+      push(this.q, [enq, start, end, kind]);
+    },
+  };
+  g.__lab588 = lab;
+  let last = performance.now();
+  setInterval(() => {
+    const now = performance.now(),
+      gap = now - last;
+    if (gap > 25) push(lab.gaps, [Date.now() - Math.round(gap), Math.round(gap)]);
+    last = now;
+  }, 5);
+  const realm = typeof document === 'undefined' ? 'worker' : 'page';
+  const bc = new BroadcastChannel('lab588');
+  bc.onmessage = (event: MessageEvent) => {
+    const m = event.data as { dump?: boolean; nonce?: string };
+    if (!m?.dump) return;
+    bc.postMessage({ realm: realm + ':' + location.pathname, nonce: m.nonce, m: lab.m, q: lab.q, gaps: lab.gaps });
+  };
+}
+export {};

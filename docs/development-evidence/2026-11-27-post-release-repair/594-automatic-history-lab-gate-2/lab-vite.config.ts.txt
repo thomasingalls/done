@@ -1,0 +1,302 @@
+/** TEMPORARY lab 594 build (in scripts/performance/lab594 only during a build; filed as .txt in the
+ * phase 594 record; never product source). The application config plus one transform that joins
+ * phase 583's Worker records (instrument578: storage tasks, history storage steps, tagged fetches,
+ * paced grants, the automatic history scheduler, the owner's turn, handoff waits, local reduction)
+ * and phase 588's install marks (instrument588: each step of a snapshot install in the Worker, the
+ * Worker and page sides of the fenced and prepared handoffs). The anchors are phase 583's and 588's;
+ * the scheduler's are moved to phases 584 and 592's code, with records added for the upload count,
+ * a decided Create, each hint and each recheck. Product source files are not changed. Build from the
+ * worktree root:
+ *   <released flags> [VITE_ACCOUNT_HISTORY_AUTO=1] pnpm exec vite build \
+ *     --config scripts/performance/lab594/vite.config.ts --minify false --outDir <scratch path> */
+import { defineConfig, type ConfigEnv, type UserConfig, type Plugin } from 'vite';
+import application from '../../../vite.config';
+
+const L = '(globalThis as any).__lab578';
+const L8 = '(globalThis as any).__lab588';
+const once = (code: string, at: string) => {
+  const n = code.split(at).length;
+  if (n !== 2) throw Error('lab594 anchor not unique or moved (' + (n - 1) + '): ' + at.slice(0, 120));
+};
+// Split and join, not String.replace: a replacement string would expand `$` patterns.
+const after = (code: string, at: string, extra: string) => {
+  once(code, at);
+  return code.split(at).join(at + extra);
+};
+const before = (code: string, at: string, extra: string) => {
+  once(code, at);
+  return code.split(at).join(extra + at);
+};
+const swap = (code: string, at: string, by: string) => {
+  once(code, at);
+  return code.split(at).join(by);
+};
+const M = (tag: string, ...extra: string[]) =>
+  `${L8}?.mark('${tag}'${extra.map((e) => ', ' + e).join('')});`;
+
+const worker = (): Plugin => {
+  const hits = new Set<string>();
+  return {
+    name: 'lab594-worker',
+    enforce: 'pre',
+    transform(code, id) {
+      if (/\/src\/crdt\/\w+\.worker\.ts$/.test(id)) {
+        hits.add('entry');
+        return (
+          "import '../../scripts/performance/lab594/instrument578';\n" +
+          "import '../../scripts/performance/lab594/instrument588';\n" +
+          code
+        );
+      }
+      if (id.endsWith('/src/crdt/accountCapture.ts')) {
+        hits.add('queue');
+        let c = after(code, '    const enqueued = ledgerWorkStart();', '\n    const labEnq = Date.now();\n    let labStart = 0;');
+        c = after(c, '        const began = ledgerWorkStart();', '\n        labStart = Date.now();');
+        c = after(
+          c,
+          "          measureLedgerWork('storageOperation', began);",
+          `\n          ${L}?.queued(labEnq, labStart, Date.now(), preparation ? 'p' : kind === 'warm-audit' ? 'w' : 'f');` +
+            `\n          ${L8}?.queued(labEnq, labStart, Date.now(), preparation ? 'p' : kind === 'warm-audit' ? 'w' : 'f');`,
+        );
+        return c;
+      }
+      if (id.endsWith('/src/crdt/accountReceive.ts') && code.includes('createHistoryCoordination')) {
+        hits.add('steps');
+        // Phase 583: each history storage step.
+        let c = swap(
+          code,
+          '    storage: (work) => runCaptureTask((task) => work(task)),',
+          `    storage: (work) => {\n      const labE = Date.now();\n      return runCaptureTask(async (task) => {\n        const labS = Date.now();\n        try {\n          return await work(task);\n        } finally {\n          ${L}?.step(labE, labS, Date.now());\n        }\n      });\n    },`,
+        );
+        // Phase 588: each step of a snapshot install.
+        hits.add('install');
+        c = before(c, '        const fetched = await fetchHistory();', M('r:fetch') + '\n');
+        c = after(c, '        if (!fetched) return false;', '\n        ' + M('r:fetched', 'fetched.bytes.length'));
+        c = before(c, '          const result = fenced', M('r:enqueue') + '\n');
+        c = before(
+          c,
+          "          if (result.kind !== 'history-required') return result.kind === 'installed';",
+          M('r:result', 'result.kind', '(result as any).reason ?? null') + '\n',
+        );
+        c = before(c, '          verified = await verifyRetiredHistory(result.needs, fetched);', M('r:retired-read') + '\n');
+        c = after(
+          c,
+          '    return runCaptureTask(async (task, owner, route) => {\n      let result: Awaited<ReturnType<typeof verifyHistoryInstall>> | undefined,\n        committed = false;',
+          '\n      ' + M('i:task', 'bytes.length'),
+        );
+        c = after(c, '        const foldBefore = current.foldDue === true;', '\n        ' + M('i:state'));
+        c = before(c, '          needed = needsSnapshot(current, result!.heads);', M('i:verify', 'result!.update.length', 'result!.duplicate', '!!result!.heads') + '\n');
+        c = before(c, '            const retired = await owner.carrier.checkRetainedCheckpoint(', M('i:pre-retained') + '\n');
+        c = before(
+          c,
+          '            const rows = await owner.carrier.load(task);\n            try {\n              const census = inspectCensus(rows, route, (c) => c);\n              await applyHistoryReceiveCuts(',
+          M('i:retained') + '\n',
+        );
+        c = after(
+          c,
+          '            const rows = await owner.carrier.load(task);\n            try {\n              const census = inspectCensus(rows, route, (c) => c);',
+          '\n              ' + M('i:load', 'rows.length'),
+        );
+        c = before(c, '            if (current.foldDue && !foldBefore) {', M('i:cuts', 'needed ?? null', 'current.foldDue === true') + '\n');
+        c = before(
+          c,
+          "        const before = await owner.carrier.spoolWitness(task),\n          after = await task.wait(() => extendSpoolWitness(before, bytes, subtleFor(task)));\n        await owner.carrier.appendInbound(\n          task,\n          [\n            { kind: 'update', bytes: result!.update },",
+          M('i:checked') + '\n',
+        );
+        c = before(c, '        committed = true;\n        await state(task, owner, route);', M('i:append') + '\n');
+        c = after(c, '        committed = true;\n        await state(task, owner, route);', '\n        ' + M('i:readback'));
+        c = after(
+          c,
+          '          historyStanding = deferredHistory = undefined;\n          promote([result!.update]);',
+          '\n          ' + M('i:promoted'),
+        );
+        return c;
+      }
+      if (id.endsWith('/src/crdt/workerWorkspaceQueues.ts')) {
+        hits.add('wq');
+        let c = before(code, "      await config.channel.request('workspaceFence', { id: f.id });", M('q:fence-req', 'f.id') + '\n');
+        c = after(c, "      await config.channel.request('workspaceFence', { id: f.id });", '\n      ' + M('q:fence-done', 'f.id'));
+        c = before(c, '        result = await operation(input, (updates) => frames(f, updates));', M('q:op', 'f.id') + '\n');
+        c = after(c, '        result = await operation(input, (updates) => frames(f, updates));', '\n        ' + M('q:op-end', 'f.id'));
+        c = after(c, '            if (!f.sent) throw workspaceQueueRefused();', '\n            ' + M('q:ctx-done', 'f.id'));
+        c = before(c, "      await config.channel.request('workspacePrepare', { id: f.id, counts: f.stream.counts });", M('q:prep-req', 'f.id') + '\n');
+        c = after(c, "      await config.channel.request('workspacePrepare', { id: f.id, counts: f.stream.counts });", '\n      ' + M('q:prep-done', 'f.id'));
+        return c;
+      }
+      if (id.endsWith('/src/account/scopedTransport.ts') && code.includes('background = false')) {
+        hits.add('background');
+        const c = swap(
+          code,
+          '      if (background && !this.#allowance.dispatch()) throw new BackgroundHeldBack();',
+          `      if (background && !this.#allowance.dispatch()) {\n        ${L}?.held();\n        throw new BackgroundHeldBack();\n      }`,
+        );
+        return before(c, '        response = await this.#fetch(new URL(path, this.#pin.origin), {', `        if (background) ${L}?.bg(body);\n`);
+      }
+      if (id.endsWith('/src/crdt/historyCommand.ts')) {
+        hits.add('reads');
+        return before(code, '      const page = await privateDeliveryPost(', `      ${L}?.tag(request);\n`);
+      }
+      if (id.endsWith('/src/account/requestPacing.ts')) {
+        hits.add('paced');
+        return after(code, '      this.#permit = permit;', `\n      ${L}?.paced(waiter.since, now, rule, inFlight);`);
+      }
+      if (id.endsWith('/src/account/automaticHistoryMaintenance.ts')) {
+        hits.add('scheduler');
+        let c = code;
+        // Lab 594, the "auto256" build only: the upload threshold for a Create (phase 584's 1,024)
+        // lowered, so that a second snapshot, and so a prune, comes due inside one run.
+        const minUploads = process.env['LAB594_MIN_UPLOADS'];
+        if (minUploads) {
+          if (!/^\d+$/.test(minUploads)) throw Error('lab594: LAB594_MIN_UPLOADS must be a number');
+          c = swap(c, 'export const SERVICE_HISTORY_MIN_UPLOADS = 1024;', `export const SERVICE_HISTORY_MIN_UPLOADS = ${minUploads};`);
+          hits.add('threshold');
+        }
+        c = after(c, '    const value = options.observe();', `\n    ${L}?.unmet(value.unmet);`);
+        c = after(
+          c,
+          '    const at = startAt(observation);',
+          `\n    ${L}?.sched(dueSince, at, observation.ready, observation.kept, quietUntil, notBefore, turn?.command, turn?.steps);`,
+        );
+        c = after(
+          c,
+          '      dueSince = undefined;',
+          `\n      ${L}?.sched(undefined, undefined, observation.ready, observation.kept, quietUntil, notBefore, 'not-due', 0);`,
+        );
+        // Lab 594: the attempt also records the decided Create's delay end, when it is what the
+        // start waits for (phase 584), and the retry clock.
+        c = after(
+          c,
+          '    const at = due() ? startAt(observe()) : undefined;',
+          `\n    ${L}?.sch('attempt', at ?? null, dueSince ?? null, turn?.command ?? null, running, turn === undefined && !needsInspect && decided ? decided.at : 0, notBefore);`,
+        );
+        c = swap(
+          c,
+          '        const { answer, own, since, unsendable, basis } = capture(await options.run(command));',
+          [
+            `        ${L}?.sch('start', command, dueSince ?? null, notBefore, quietUntil, current.steps, decided?.at ?? null, current.recheck ? 1 : 0);`,
+            '        let labAnswer: any;',
+            '        try {',
+            '          labAnswer = await options.run(command);',
+            '        } catch (labCause) {',
+            `          ${L}?.sch('fail', command, String((labCause as any)?.code ?? (labCause as any)?.name ?? labCause).slice(0, 160));`,
+            '          throw labCause;',
+            '        }',
+            `        ${L}?.sch('end', command, labAnswer?.sequence ?? null, labAnswer?.pending ?? null, labAnswer?.pruned === true, labAnswer?.raced === true, labAnswer?.saved ?? null, labAnswer?.tooLarge ? 'tooLarge' : labAnswer?.replay ? 'replay' : null, labAnswer?.positions?.since ?? null);`,
+            '        const { answer, own, since, unsendable, basis } = capture(labAnswer);',
+          ].join('\n'),
+        );
+        c = after(
+          c,
+          '      needsInspect = true;\n      waitForEvent = false;',
+          `\n      ${L}?.sch('hint', running, turn?.command ?? null, turn?.basis !== undefined, !!turn?.recheck);`,
+        );
+        c = after(
+          c,
+          '        const recheck = current.recheck;\n        delete current.recheck;',
+          `\n        if (recheck) ${L}?.sch('recheck', recheck.command, basis === recheck.basis);`,
+        );
+        c = after(
+          c,
+          "        if (command === 'inspect')\n          uploads =\n            since === undefined ? undefined : { sequence: answer.sequence, since, at: answeredAt };",
+          `\n        if (command === 'inspect') ${L}?.sch('uploads', answer.sequence, since ?? null);`,
+        );
+        c = after(
+          c,
+          '          decided ??= { sequence: answer.sequence, at: answeredAt + delay() };',
+          `\n          ${L}?.sch('decided', decided.sequence, decided.at, uploads!.at);`,
+        );
+        c = after(
+          c,
+          '    status = Object.freeze({ phase, reason, ...(history ? { history } : {}) });',
+          `\n    ${L}?.sch('phase', phase, reason ?? null);`,
+        );
+        return c;
+      }
+      if (id.endsWith('/src/crdt/historyBesideSync.ts')) {
+        hits.add('turn');
+        let c = swap(
+          code,
+          '        const release = await acquire(network.signal);',
+          `        const labQ = Date.now();\n        const release = await acquire(network.signal);\n        const labG = Date.now();\n        ${L}?.turn('cmd-granted', labQ, labG);`,
+        );
+        c = swap(c, '          end();\n          release();', `          end();\n          release();\n          ${L}?.turn('cmd-released', labG, Date.now());`);
+        c = swap(
+          c,
+          '      const release = await acquire(signal);',
+          `      const labQ = Date.now();\n      const release = await acquire(signal);\n      const labG = Date.now();\n      ${L}?.turn('excl-granted', labQ, labG);`,
+        );
+        c = swap(
+          c,
+          '      } finally {\n        release();\n      }',
+          `      } finally {\n        release();\n        ${L}?.turn('excl-released', labG, Date.now());\n      }`,
+        );
+        c = swap(c, '      if (held) return undefined;', `      if (held) {\n        ${L}?.turn('try-refused', Date.now(), Date.now());\n        return undefined;\n      }`);
+        c = swap(c, '      held = true;\n      return releaser();', `      held = true;\n      ${L}?.turn('try-granted', Date.now(), Date.now());\n      return releaser();`);
+        c = swap(
+          c,
+          '      const run = () => {',
+          `      const labT = Date.now(),\n        labPending = ports.pendingHandoffs();\n      const run = () => {\n        ${L}?.hw(labT, Date.now(), labPending);`,
+        );
+        c = swap(
+          c,
+          '              if (ports.pendingHandoffs()) return { again: true as const };',
+          `              if (ports.pendingHandoffs()) {\n                ${L}?.hw(Date.now(), Date.now(), -1);\n                return { again: true as const };\n              }`,
+        );
+        return c;
+      }
+      if (id.endsWith('/src/crdt/automaticLocalRetention.ts')) {
+        hits.add('retention');
+        let c = swap(
+          code,
+          '        result = await options.remove(hint.revision, report, protectedUntil, measure);',
+          `        ${L}?.ret('start', attempts, hint.revision);\n        result = await options.remove(hint.revision, report, protectedUntil, measure);\n        ${L}?.ret('end', result.kind, (result as any).reason ?? null);`,
+        );
+        c = after(c, '    publishedHold = hold;', `\n    ${L}?.ret('phase', phase, reason ?? null, hold);`);
+        return c;
+      }
+      return undefined;
+    },
+    buildEnd(error) {
+      if (error || !hits.has('entry') || !hits.has('queue')) return;
+      const need = ['queue', 'steps', 'install', 'wq', 'reads', 'background', 'paced', 'scheduler', 'turn', 'retention'];
+      const missing = need.filter((n) => !hits.has(n));
+      if (missing.length) throw Error('lab594 instrumentation missing: ' + missing.join(','));
+    },
+  };
+};
+
+const page = (): Plugin => {
+  const hits = new Set<string>();
+  return {
+    name: 'lab594-page',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.endsWith('/src/crdt/windowWorkspaceQueues.ts')) return undefined;
+      hits.add('window');
+      let c = "import '../../scripts/performance/lab594/instrument588';\n" + code;
+      c = after(c, "      const f = begin(input, ['id'], 'fenced');", '\n      ' + M('w:fence-in', 'f.id'));
+      c = after(c, '          f.fence = fence;', '\n          ' + M('w:fence-head', 'f.id'));
+      // Page source reaches this transform after the application's Babel pass (its own layout).
+      c = before(c, '          live();\n          fence.check();\n          if (!f.applied) throw workspaceQueueRefused();', '          ' + M('w:commit-done', 'f.id') + '\n');
+      c = after(c, '        await controller.rebind(f.fence, opening as AccountMirrorOpening);', '\n        ' + M('w:rebind'));
+      c = after(c, '        f.publish(updates);', '\n        ' + M('w:published', 'updates.reduce((n, b) => n + b.length, 0)'));
+      c = after(c, "      const f = begin(input, ['id', 'counts'], 'prepared');", '\n      ' + M('w:prep-in', 'f.id'));
+      c = after(c, '      f.apply();', '\n      ' + M('w:applied', 'f.id'));
+      return c;
+    },
+  };
+};
+
+export default defineConfig(async (env: ConfigEnv) => {
+  const base = (await (typeof application === 'function' ? application(env) : application)) as UserConfig;
+  // A Vite build applies top-level plugins to the page only; the Account Worker takes worker.plugins.
+  const workerPlugins = base.worker?.plugins;
+  return {
+    ...base,
+    plugins: [...(base.plugins ?? []), page()],
+    worker: {
+      ...base.worker,
+      plugins: () => [...(typeof workerPlugins === 'function' ? workerPlugins() : []), worker()],
+    },
+  };
+});

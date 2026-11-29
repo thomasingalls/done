@@ -9512,3 +9512,13 @@ Codex's recommendations, which are Codex's and not rulings: commit phase 591 (th
 
 The coordinating session checked the three reproducible findings by reading and confirms them: the automatic Discard can cancel a snapshot it did not choose; the 593 prototype refuses a store the complete check accepts when compaction and an install arrive in one change; a replay request can be sent already expired. It was wrong in its own review of phase 590, and four of its statements elsewhere were too strong; each is corrected in its record. Nothing is built. Who builds the fixes is the operator's to say.
 ([phase 595 record](development-evidence/2026-11-27-post-release-repair/595-codex-review-2026-11-29/README.md))
+
+### 2026-11-29 — The operator commits the snapshot install fix (phase 591), gives the review's fixes to Codex, and keeps patches as the way of working
+
+**Phase 591 is approved.** Told that patch 0008 was the install fix and needed their approval, with patches 0009 and 0010 behind it, and after Codex's review recommended committing it, the operator said "ok let's commit those patches" and committed them: `ca4b5adf8` (phase 591), `83f28e253` (phase 593, records) and `a53244bea` (phase 595, records). That commit is the operator's approval of installing an admitted snapshot through the prepared handoff, and of the amendments to the 2026-10-12 design's scope line and to the 2026-10-09 sentence in `docs/account-history-management.md`. Their bar for it stands: "I really don't want to interrupt typing *and* I don't want to give up security, integrity, correctness." Where phase 591's commit message and record say it awaits the operator, it no longer does. The earlier seven patches were committed the same day on "we can commit i'm back at the keyboard", which the coordinating session did not take as approval of 0008.
+
+**The fixes from Codex's review go to Codex.** Asked who should build them, the coordinating session's builders or Codex: "codex, y'all are going to make a 30 minute task take 3-4 hours". The coordinating session builds none of them and stays out of the files they touch until Codex's work is back, then reviews it.
+
+**Patches stay the way of working.** "keep doing patchfiles, btw, i'll keep signing commits in bulk when i say i'm ready." The coordinating session commits nothing on its own; it cuts one verified patch per phase and runs the commit script only when the operator says they are ready.
+
+**Not ruled on:** phase 582's rule for a recovered device (Codex recommends approving it as written), the wording of the scheduler's start bound, and whether 1,024 uploads suits real use (phase 594).

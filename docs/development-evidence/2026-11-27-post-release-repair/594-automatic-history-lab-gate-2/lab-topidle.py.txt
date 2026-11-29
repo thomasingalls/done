@@ -1,0 +1,36 @@
+"""lab594: the longest cards in a stretch of a part A run, with what the Worker, the page and the
+harness process were doing between the card's turn and its showing.
+python3 -I topidle.py <run.json[.gz]> <from s> <to s> [n]"""
+import gzip, json, sys
+
+path, a, b = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
+n = int(sys.argv[4]) if len(sys.argv) > 4 else 6
+d = json.load(gzip.open(path) if path.endswith('.gz') else open(path))
+t0 = d['marks']['typingA']
+rel = lambda t: round((t - t0) / 1000, 2)
+cmds = []
+for r in 'AB':
+    cur = None
+    for x in d['sched'][r]:
+        if x[1] == 'start':
+            cur = (r, x[2], x[0])
+        elif x[1] in ('end', 'fail') and cur:
+            cmds.append(cur + (x[0],))
+            cur = None
+for r in 'AB':
+    seen = d['page'][r]['seen']
+    ct = [(c['slot'], seen[c['id']][0] - c['slot'], c) for c in d['cards']
+          if c['role'] == r and not c.get('error') and c['id'] in seen and a <= (c['slot'] - t0) / 1000 <= b]
+    ct.sort(key=lambda x: -x[1])
+    w = d['worker'][r]
+    pl = (d.get('pageLab') or {}).get(r) or {}
+    for s, ms, c in ct[:n]:
+        e = s + ms
+        ov = lambda x0, x1: x0 <= e and x1 >= s
+        near = [(x[0], x[1], rel(x[2])) for x in cmds if x[2] - 20000 <= s <= x[3] + 20000]
+        print(r, c['id'], 'turn at', rel(s), 'ms', ms, 'held', c.get('held'), 'ready->enter', c['enter'] - c['ready'] if c.get('enter') else None,
+              'enter->shown', e - c['enter'] if c.get('enter') else None, 'near commands', near)
+        print('   worker tasks', [[x[1] - s, x[2] - s, x[3]] for x in w.get('q', []) if ov(x[1], x[2]) and x[2] - x[1] > 20][:6])
+        print('   worker gaps', [[x[0] - s, x[1]] for x in w.get('gaps', []) if ov(x[0], x[0] + x[1])][:6],
+              'page gaps', [[x[0] - s, x[1]] for x in pl.get('gaps', []) if ov(x[0], x[0] + x[1])][:6],
+              'node gaps', [[x[0] - s, x[1]] for x in d.get('nodeGaps', []) if ov(x[0], x[0] + x[1])][:6])

@@ -1,0 +1,235 @@
+### gateA.py lab-A0.json.gz
+run lab-A0.json.gz rtt=0 stopped=deadline typing 2400s
+  A inspect  at   60.4 end   60.7 wait  60552 LATE {'sequence': 0, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 2257}
+  B inspect  at  127.3 end  127.9 wait  60019 {'sequence': 0, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 2373}
+  A inspect  at  140.0 end  140.5 wait  60831 LATE {'sequence': 0, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 2393}
+  B inspect  at  190.7 end  191.0 wait  60720 LATE {'sequence': 0, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 2469}
+  A create   at  200.8 end  221.5 wait  60336 {'sequence': 0, 'pending': 'waiting', 'pruned': False, 'saved': 'waiting', 'parked': None, 'since': None}
+  B inspect  at  251.4 end  252.7 wait  60371 (after recheck) {'sequence': 0, 'pending': 'verify', 'pruned': False, 'saved': None, 'parked': None, 'since': 2547}
+  A inspect  at  281.6 end  282.9 wait  60150 {'sequence': 0, 'pending': 'resume', 'pruned': False, 'saved': 'waiting', 'parked': None, 'since': 2581}
+  B verify   at  314.6 end  337.0 wait  61926 LATE {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': None}
+  A inspect  at  351.3 end  352.4 wait  60929 LATE {'sequence': 1, 'pending': 'resume', 'pruned': False, 'saved': None, 'parked': None, 'since': 162}
+  B inspect  at  397.0 end  398.3 wait  60070 {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 204}
+  A resume   at  412.6 end  415.8 wait  60139 {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': None}
+  A inspect  at  643.2 end  644.8 wait  61374 LATE {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 369}
+  B inspect  at  708.9 end  710.1 wait  60119 {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 404}
+  A inspect  at  936.5 end  939.4 wait  61317 LATE {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 524}
+  B inspect  at  999.1 end 1001.0 wait  60031 {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 553}
+  A inspect  at 1227.2 end 1228.5 wait  60014 {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 646}
+  B inspect  at 1291.6 end 1292.9 wait  60782 LATE {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 674}
+  A inspect  at 1519.7 end 1521.5 wait  61887 LATE {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 759}
+  B inspect  at 1585.5 end 1588.0 wait  60018 {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 782}
+  A inspect  at 1807.9 end 1809.1 wait  60004 {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 855}
+  B inspect  at 1876.7 end 1881.3 wait  60108 {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 877}
+  A inspect  at 2102.3 end 2105.7 wait  60002 {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 932}
+  B inspect  at 2167.9 end 2173.6 wait  60976 LATE {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 948}
+  A inspect  at 2393.2 end 2397.0 wait  60001 {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 996}
+gate1 {"starts": 24, "late": 10, "maxWait": 61926, "bound": 60400, "lateUnmet": ["sync", "sync,durable"], "lateMaxOver": 1926, "pass": false}
+gate2 {"create": 1, "verify": 1, "prune": 0, "resume": 1, "discard": 0, "inspect": 21, "failed": [], "parked": [], "halted": {"A": 0, "B": 0}, "times": [["A", "create", 200.8, 20.7], ["B", "verify", 314.6, 22.3], ["A", "resume", 412.6, 3.3]], "inspectSeconds": [0.3, 0.6, 0.5, 0.4, 1.3, 1.2, 1.2, 1.3, 1.6, 1.2, 2.8, 1.9, 1.3, 1.3, 1.8, 2.6, 1.2, 4.7, 3.4, 5.7, 3.8], "pass": false}
+gate3 A {"idleN": 2066, "idleMax": 9386, "idleP50": 839, "bound": 18772, "gatedN": 214, "gatedMax": 5275, "maxBy": {"command": 5275, "admission": 397, "install": 239}, "nBy": {"command": 156, "admission": 47, "install": 11}, "over": [], "overN": 0, "heldMax": 123, "errors": 0, "typed": 3047}
+gate3 B {"idleN": 1994, "idleMax": 7411, "idleP50": 847, "bound": 14822, "gatedN": 207, "gatedMax": 4821, "maxBy": {"command": 4821, "admission": 311, "install": 227}, "nBy": {"command": 153, "admission": 47, "install": 7}, "over": [], "overN": 0, "heldMax": 733, "errors": 0, "typed": 2879}
+gate4 {"idleN": 3985, "idleMax": 44947, "bound": 89894, "duringN": 313, "duringMax": 28254.5, "allMax": 44947, "medianAll": 9890.800048828125, "over": 0, "notSeen": 0, "bound583": 77700, "pass": true, "passAgainst583": true}
+gate5 {"history": 0, "other": 0, "otherRows": [], "requests": 4573, "page429": 0, "pass": true}
+installs {"A": [{"at": 337.0, "result": ["installed", null], "update": 337228, "rows": 17897, "storageTask": 3632, "pageWait": 121, "handoff": "prepared", "fetchToResult": 4457}], "B": [{"at": 337.0, "result": ["installed", null], "update": 337228, "rows": 8924, "storageTask": 1941, "pageWait": 109, "handoff": "prepared", "fetchToResult": 2632}]}
+hints {"A": {"hints": 19, "whilePaused": 0, "whileRunning": 1, "recheckSame": 0, "recheckChanged": 0, "rechecks": []}, "B": {"hints": 19, "whilePaused": 1, "whileRunning": 1, "recheckSame": 0, "recheckChanged": 1, "rechecks": [[252.7, "create", false]]}}
+due {"A": {"uploads": [[60.7, 0, 2257], [140.5, 0, 2393], [282.9, 0, 2581], [352.4, 1, 162], [644.8, 1, 369], [939.4, 1, 524], [1228.5, 1, 646], [1521.5, 1, 759], [1809.1, 1, 855], [2105.7, 1, 932], [2397.0, 1, 996]], "decided": [[60.7, 0, 18.4], [140.5, 0, -61.4]]}, "B": {"uploads": [[127.9, 0, 2373], [191.0, 0, 2469], [252.7, 0, 2547], [398.3, 1, 204], [710.1, 1, 404], [1001.0, 1, 553], [1292.9, 1, 674], [1588.0, 1, 782], [1881.3, 1, 877], [2173.6, 1, 948]], "decided": [[127.9, 0, 2.0], [191.0, 0, -61.1]]}}
+missing [0, 0] shownTwice {'A': 0, 'B': 0} records [{'sequence': 1, 'admitted': 1, 'bytes': 677149}]
+alerts [] errors 0 []
+typingErrors []
+machine {"load1": [3.0732421875, 22.69384765625], "samplesWithOtherTests": 0, "samples": 81, "uploads": [[-7.9, 2000], [112.2, 2092], [232.2, 2156], [352.2, 2207], [472.2, 2249], [592.2, 2280], [712.2, 2306], [832.1, 2334], [952.2, 2361], [1072.2, 2385], [1192.2, 2409], [1312.2, 2432], [1432.2, 2454], [1552.2, 2475], [1672.3, 2495], [1792.3, 2514], [1912.3, 2532], [2032.3, 2546], [2152.4, 2559], [2272.4, 2573], [2392.4, 2585]], "foreignAtStart": [], "foreignAtEnd": []}
+### seriesA.py lab-A0.json.gz
+marks {'unlockA': -5.8, 'shellA': -0.0, 'readyA': 0.0, 'typingA': 0.0, 'panelAtA': 0.4, 'openB': 61.1, 'unlockB': 62.4, 'shellB': 67.8, 'readyB': 67.8, 'typingB': 67.8, 'panelAtB': 68.2, 'stopTyping': 2400.2, 'typingEnded': 2404.4, 'settled': 2413.8}
+A per 2 min (minute, n, p50, max): [(0, 300, 31, 91), (2, 300, 107, 533), (4, 300, 187, 461), (6, 286, 291, 2056), (8, 248, 642, 1445), (10, 208, 713, 1572), (12, 180, 777, 1466), (14, 151, 932, 2062), (16, 132, 938, 2282), (18, 116, 923, 2730), (20, 115, 900, 3075), (22, 104, 980, 2834), (24, 100, 1015, 4453), (26, 97, 1056, 2857), (28, 87, 1172, 3769), (30, 84, 1196, 4240), (32, 66, 1505, 7121), (34, 59, 1656, 9386), (36, 58, 1626, 7682), (38, 56, 1857, 5922)]
+B per 2 min (minute, n, p50, max): [(0, 131, 51, 124), (2, 300, 103, 262), (4, 300, 183, 394), (6, 289, 284, 1453), (8, 251, 606, 1299), (10, 210, 694, 1478), (12, 181, 780, 1796), (14, 151, 910, 1848), (16, 131, 943, 2253), (18, 116, 985, 3224), (20, 115, 897, 2735), (22, 105, 994, 3306), (24, 99, 1006, 3620), (26, 98, 1076, 3635), (28, 86, 1133, 4141), (30, 84, 1227, 4821), (32, 62, 1596, 6425), (34, 59, 1672, 6096), (36, 57, 1608, 7411), (38, 54, 1974, 6430)]
+  A inspect at 60.4 for 0.3 s; longest card A/B [30, None]
+  B inspect at 127.3 for 0.6 s; longest card A/B [82, 72]
+  A inspect at 140.0 for 0.5 s; longest card A/B [171, 85]
+  B inspect at 190.7 for 0.4 s; longest card A/B [196, 114]
+  A create at 200.8 for 20.7 s; longest card A/B [245, 262]
+  B inspect at 251.4 for 1.3 s; longest card A/B [192, 152]
+  A inspect at 281.6 for 1.2 s; longest card A/B [297, 190]
+  B verify at 314.6 for 22.3 s; longest card A/B [301, 361]
+  A inspect at 351.3 for 1.2 s; longest card A/B [336, 315]
+  B inspect at 397.0 for 1.3 s; longest card A/B [266, 446]
+  A resume at 412.6 for 3.3 s; longest card A/B [360, 384]
+  A inspect at 643.2 for 1.6 s; longest card A/B [923, 1007]
+  B inspect at 708.9 for 1.2 s; longest card A/B [752, 593]
+  A inspect at 936.5 for 2.8 s; longest card A/B [1916, 938]
+  B inspect at 999.1 for 1.9 s; longest card A/B [1218, 1120]
+  A inspect at 1227.2 for 1.3 s; longest card A/B [1039, None]
+  B inspect at 1291.6 for 1.3 s; longest card A/B [1200, 932]
+  A inspect at 1519.7 for 1.8 s; longest card A/B [1389, 1638]
+  B inspect at 1585.5 for 2.6 s; longest card A/B [1385, 1705]
+  A inspect at 1807.9 for 1.2 s; longest card A/B [1111, 1136]
+  B inspect at 1876.7 for 4.7 s; longest card A/B [3760, 4821]
+  A inspect at 2102.3 for 3.4 s; longest card A/B [2305, 1785]
+  B inspect at 2167.9 for 5.7 s; longest card A/B [5275, 4402]
+  A inspect at 2393.2 for 3.8 s; longest card A/B [2488, 2604]
+late starts: unmet changes from the minute to the start
+  A inspect at 60.4 over by 552 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(551, 'sync'), (552, 'sync,durable,history'), (580, 'sync,history')]
+  A inspect at 140.0 over by 831 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(831, 'sync'), (832, 'sync,durable,history')]
+  B inspect at 190.7 over by 720 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(720, 'sync'), (723, 'sync,history'), (727, 'sync,durable,history')]
+  B verify at 314.6 over by 1926 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(1926, 'sync'), (1927, 'sync,history')]
+  A inspect at 351.3 over by 929 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(929, 'sync'), (929, 'sync,durable,history'), (930, 'sync,history')]
+  A inspect at 643.2 over by 1374 ms; unmet at the minute sync ; changes after (ms from the minute): [(56, 'sync,durable'), (1374, 'sync'), (1375, 'sync,durable,history')]
+  A inspect at 936.5 over by 1317 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(1317, 'sync'), (1317, 'sync,durable,history'), (1342, 'sync,history')]
+  B inspect at 1291.6 over by 782 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(782, 'sync'), (783, 'sync,durable,history'), (814, 'sync,history')]
+  A inspect at 1519.7 over by 1887 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(1887, 'sync'), (1888, 'sync,durable,history'), (1913, 'sync,history')]
+  B inspect at 2167.9 over by 976 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(976, 'sync'), (977, 'sync,durable,history'), (1007, 'sync,history')]
+### heldA.py lab-A0.json.gz
+B Verify ended at 337.0 s: A: held max 0 ms, card max 397 ms (n 50), idle-ish median before 159 ms | B: held max 0 ms, card max 315 ms (n 50), idle-ish median before 150 ms
+### stallsA.py lab-A0.json.gz
+node stalls over 25 ms: 3836; over 100 ms: 417; over 300 ms: 64; longest 1973 ms
+A: slowest 30 cards (from 2956 ms): 27 overlap a harness-process stall over 100 ms, 30 a page stall over 100 ms
+B: slowest 28 cards (from 3436 ms): 28 overlap a harness-process stall over 100 ms, 28 a page stall over 100 ms
+### gateA.py lab-A50.json.gz
+run lab-A50.json.gz rtt=50 stopped=pruned-and-quiet typing 1158s
+  A inspect  at   59.5 end   60.5 wait  60031 {'sequence': 0, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 2251}
+  B inspect  at  127.9 end  128.7 wait  60001 {'sequence': 0, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 2354}
+  A inspect  at  137.2 end  138.2 wait  60092 {'sequence': 0, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 2368}
+  A create   at  198.8 end  235.3 wait  60564 LATE {'sequence': 0, 'pending': 'waiting', 'pruned': False, 'saved': 'waiting', 'parked': None, 'since': None}
+  B inspect  at  213.1 end  214.0 wait  60070 {'sequence': 0, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 2467}
+  B inspect  at  275.1 end  276.5 wait  61171 LATE (after recheck) {'sequence': 0, 'pending': 'verify', 'pruned': False, 'saved': None, 'parked': None, 'since': 2536}
+  A inspect  at  295.3 end  297.0 wait  60014 {'sequence': 0, 'pending': 'resume', 'pruned': False, 'saved': 'waiting', 'parked': None, 'since': 2556}
+  B verify   at  338.3 end  374.0 wait  61727 LATE {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': None}
+  A inspect  at  361.3 end  362.3 wait  60167 {'sequence': 0, 'pending': 'resume', 'pruned': False, 'saved': 'waiting', 'parked': None, 'since': 2615}
+  A inspect  at  432.9 end  434.4 wait  60118 {'sequence': 1, 'pending': 'resume', 'pruned': False, 'saved': None, 'parked': None, 'since': 220}
+  B inspect  at  434.0 end  435.3 wait  60055 {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 220}
+  A resume   at  496.2 end  501.0 wait  61774 LATE {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': None}
+  A inspect  at  646.0 end  647.0 wait  63242 LATE {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 364}
+  B inspect  at  708.4 end  710.0 wait  60047 {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 398}
+  A inspect  at  714.7 end  716.1 wait  60829 LATE {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 401}
+  A create   at  776.4 end  792.6 wait  60353 {'sequence': 1, 'pending': 'waiting', 'pruned': False, 'saved': 'waiting', 'parked': None, 'since': None}
+  B inspect  at  782.6 end  783.8 wait  60040 {'sequence': 1, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 438}
+  B inspect  at  844.0 end  847.6 wait  60247 (after recheck) {'sequence': 1, 'pending': 'verify', 'pruned': False, 'saved': None, 'parked': None, 'since': 469}
+  A inspect  at  852.7 end  857.9 wait  60159 {'sequence': 1, 'pending': 'resume', 'pruned': False, 'saved': 'waiting', 'parked': None, 'since': 475}
+  B verify   at  907.6 end  928.7 wait  60025 {'sequence': 2, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': None}
+  A inspect  at  936.1 end  941.8 wait  60536 LATE {'sequence': 2, 'pending': 'resume', 'pruned': False, 'saved': None, 'parked': None, 'since': 75}
+  B inspect  at  988.7 end  993.9 wait  60004 (after recheck) {'sequence': 2, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': 96}
+  B prune    at  993.9 end 1014.2 wait  65195 LATE {'sequence': 2, 'pending': 'none', 'pruned': True, 'saved': None, 'parked': None, 'since': None}
+  A resume   at 1001.8 end 1013.1 wait  60073 {'sequence': 2, 'pending': 'none', 'pruned': False, 'saved': None, 'parked': None, 'since': None}
+  A prune    at 1073.3 end 1086.9 wait  60168 {'sequence': 2, 'pending': 'none', 'pruned': True, 'saved': None, 'parked': None, 'since': None}
+gate1 {"starts": 25, "late": 8, "maxWait": 65195, "bound": 60400, "lateUnmet": ["sync", "sync,durable"], "lateMaxOver": 5195, "pass": false}
+gate2 {"create": 2, "verify": 2, "prune": 2, "resume": 2, "discard": 0, "inspect": 17, "failed": [], "parked": [], "halted": {"A": 0, "B": 0}, "times": [["A", "create", 198.8, 36.5], ["B", "verify", 338.3, 35.7], ["A", "resume", 496.2, 4.8], ["A", "create", 776.4, 16.1], ["B", "verify", 907.6, 21.0], ["B", "prune", 993.9, 20.3], ["A", "resume", 1001.8, 11.3], ["A", "prune", 1073.3, 13.7]], "inspectSeconds": [1.0, 0.7, 1.0, 0.9, 1.4, 1.8, 1.0, 1.5, 1.3, 1.0, 1.6, 1.4, 1.2, 3.6, 5.1, 5.6, 5.2], "pass": true}
+gate3 A {"idleN": 1158, "idleMax": 2625, "idleP50": 485, "bound": 5250, "gatedN": 413, "gatedMax": 2405, "maxBy": {"command": 2405, "admission": 1405, "install": 1485}, "nBy": {"command": 326, "admission": 68, "install": 19}, "over": [], "overN": 0, "heldMax": 1000, "errors": 0, "typed": 2248}
+gate3 B {"idleN": 1076, "idleMax": 5225, "idleP50": 527, "bound": 10450, "gatedN": 408, "gatedMax": 2008, "maxBy": {"command": 2008, "admission": 1226, "install": 1236}, "nBy": {"command": 319, "admission": 69, "install": 20}, "over": [], "overN": 0, "heldMax": 1126, "errors": 0, "typed": 2060}
+gate4 {"idleN": 2165, "idleMax": 23515, "bound": 47030, "duringN": 642, "duringMax": 31601.5, "allMax": 31601.5, "medianAll": 7363.599853515625, "over": 0, "notSeen": 0, "bound583": 69400, "pass": true, "passAgainst583": true}
+gate5 {"history": 0, "other": 0, "otherRows": [], "requests": 3135, "page429": 0, "pass": true}
+installs {"A": [{"at": 373.1, "result": ["installed", null], "update": 311527, "rows": 18118, "storageTask": 3756, "pageWait": 143, "handoff": "prepared", "fetchToResult": 4609}, {"at": 926.1, "result": ["installed", null], "update": 1244841, "rows": 22125, "storageTask": 6240, "pageWait": 413, "handoff": "prepared", "fetchToResult": 9831}], "B": [{"at": 374.1, "result": ["installed", null], "update": 311527, "rows": 9140, "storageTask": 1922, "pageWait": 119, "handoff": "prepared", "fetchToResult": 2806}, {"at": 931.2, "result": ["installed", null], "update": 1244841, "rows": 13455, "storageTask": 4027, "pageWait": 722, "handoff": "prepared", "fetchToResult": 7213}]}
+hints {"A": {"hints": 12, "whilePaused": 0, "whileRunning": 2, "recheckSame": 0, "recheckChanged": 0, "rechecks": []}, "B": {"hints": 12, "whilePaused": 4, "whileRunning": 4, "recheckSame": 1, "recheckChanged": 2, "rechecks": [[276.5, "create", false], [847.6, "create", false], [993.9, "prune", true]]}}
+due {"A": {"uploads": [[60.5, 0, 2251], [138.2, 0, 2368], [297.0, 0, 2556], [362.3, 0, 2615], [434.4, 1, 220], [647.0, 1, 364], [716.1, 1, 401], [857.9, 1, 475], [941.8, 2, 75]], "decided": [[60.5, 0, 16.6], [138.2, 0, -61.1], [647.0, 1, 6.8], [716.1, 1, -62.3]]}, "B": {"uploads": [[128.7, 0, 2354], [214.0, 0, 2467], [276.5, 0, 2536], [435.3, 1, 220], [710.0, 1, 398], [783.8, 1, 438], [847.6, 1, 469], [993.9, 2, 96]], "decided": [[128.7, 0, 24.4], [214.0, 0, -60.9], [710.0, 1, 12.5], [783.8, 1, -61.2]]}}
+missing [0, 0] shownTwice {'A': 0, 'B': 0} records [{'sequence': 1, 'admitted': 1, 'bytes': 624659}, {'sequence': 2, 'admitted': 1, 'bytes': 2491291}]
+alerts [] errors 0 []
+typingErrors []
+machine {"load1": [3.8583984375, 23.04150390625], "samplesWithOtherTests": 0, "samples": 40, "uploads": [[-8.7, 2000], [111.3, 2082], [231.4, 2140], [351.4, 2189], [471.4, 2228], [591.4, 2263], [711.4, 2290], [831.4, 2315], [951.4, 2339], [1071.6, 2361]], "foreignAtStart": [], "foreignAtEnd": []}
+### seriesA.py lab-A50.json.gz
+marks {'unlockA': -6.4, 'shellA': -0.0, 'readyA': -0.0, 'typingA': 0.0, 'panelAtA': 0.4, 'openB': 61.1, 'unlockB': 63.0, 'shellB': 68.3, 'readyB': 68.3, 'typingB': 68.3, 'panelAtB': 68.7, 'stopTyping': 1157.7, 'typingEnded': 1158.6, 'settled': 1165.4}
+A per 2 min (minute, n, p50, max): [(-2, 1, 32, 32), (0, 300, 33, 171), (2, 300, 112, 513), (4, 300, 191, 403), (6, 300, 297, 645), (8, 272, 591, 1018), (10, 227, 691, 1217), (12, 187, 773, 1494), (14, 158, 861, 1725), (16, 122, 988, 2625), (18, 81, 855, 2455)]
+B per 2 min (minute, n, p50, max): [(0, 130, 49, 91), (2, 300, 106, 310), (4, 300, 188, 401), (6, 300, 280, 494), (8, 271, 586, 996), (10, 221, 678, 1171), (12, 185, 781, 1313), (14, 154, 894, 2008), (16, 119, 1005, 5225), (18, 80, 982, 2515)]
+  A inspect at 59.5 for 1.0 s; longest card A/B [171, None]
+  B inspect at 127.9 for 0.7 s; longest card A/B [77, 159]
+  A inspect at 137.2 for 1.0 s; longest card A/B [82, 74]
+  A create at 198.8 for 36.5 s; longest card A/B [513, 310]
+  B inspect at 213.1 for 0.9 s; longest card A/B [156, 310]
+  B inspect at 275.1 for 1.4 s; longest card A/B [167, 391]
+  A inspect at 295.3 for 1.8 s; longest card A/B [227, 320]
+  B verify at 338.3 for 35.7 s; longest card A/B [436, 401]
+  A inspect at 361.3 for 1.0 s; longest card A/B [436, 247]
+  A inspect at 432.9 for 1.5 s; longest card A/B [563, 414]
+  B inspect at 434.0 for 1.3 s; longest card A/B [514, 414]
+  A resume at 496.2 for 4.8 s; longest card A/B [984, 894]
+  A inspect at 646.0 for 1.0 s; longest card A/B [798, 849]
+  B inspect at 708.4 for 1.6 s; longest card A/B [896, 942]
+  A inspect at 714.7 for 1.4 s; longest card A/B [817, 880]
+  A create at 776.4 for 16.1 s; longest card A/B [1189, 1059]
+  B inspect at 782.6 for 1.2 s; longest card A/B [866, 1059]
+  B inspect at 844.0 for 3.6 s; longest card A/B [1141, 1029]
+  A inspect at 852.7 for 5.1 s; longest card A/B [1491, 1147]
+  B verify at 907.6 for 21.0 s; longest card A/B [1329, 2008]
+  A inspect at 936.1 for 5.6 s; longest card A/B [999, 1677]
+  B inspect at 988.7 for 5.2 s; longest card A/B [1462, 1167]
+  B prune at 993.9 for 20.3 s; longest card A/B [2405, 1388]
+  A resume at 1001.8 for 11.3 s; longest card A/B [2405, 1383]
+  A prune at 1073.3 for 13.7 s; longest card A/B [1767, 1696]
+late starts: unmet changes from the minute to the start
+  A create at 198.8 over by 564 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(564, 'sync'), (565, 'sync,durable,history')]
+  B inspect at 275.1 over by 1171 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(1171, 'sync'), (1172, 'sync,durable,history')]
+  B verify at 338.3 over by 1727 ms; unmet at the minute sync ; changes after (ms from the minute): [(3, 'sync,durable'), (1727, 'sync'), (1727, 'sync,durable,history')]
+  A resume at 496.2 over by 1774 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(1774, 'sync'), (1775, 'sync,durable,history')]
+  A inspect at 646.0 over by 3242 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(3242, 'sync'), (3242, 'sync,durable,history'), (3244, 'sync,history')]
+  A inspect at 714.7 over by 829 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(829, 'sync'), (829, 'sync,durable,history'), (845, 'sync,history')]
+  A inspect at 936.1 over by 536 ms; unmet at the minute sync,durable ; changes after (ms from the minute): [(536, 'sync'), (537, 'sync,durable,history')]
+  B prune at 993.9 over by 5195 ms; unmet at the minute sync ; changes after (ms from the minute): [(110, 'sync,durable,history'), (571, 'sync,history'), (1159, 'sync,durable,history'), (1272, 'sync,history'), (2200, 'sync,durable,history'), (2389, 'sync,history'), (3118, 'sync,durable,history'), (4138, 'sync,history'), (4679, 'sync,durable,history'), (4815, 'sync,history'), (5195, 'sync'), (5195, 'sync,history')]
+### heldA.py lab-A50.json.gz
+B Verify ended at 374.0 s: A: held max 0 ms, card max 342 ms (n 50), idle-ish median before 174 ms | B: held max 0 ms, card max 330 ms (n 50), idle-ish median before 174 ms
+B Verify ended at 928.7 s: A: held max 0 ms, card max 1405 ms (n 25), idle-ish median before 812 ms | B: held max 0 ms, card max 1677 ms (n 24), idle-ish median before 813 ms
+### stallsA.py lab-A50.json.gz
+node stalls over 25 ms: 1182; over 100 ms: 67; over 300 ms: 5; longest 1595 ms
+A: slowest 22 cards (from 1491 ms): 12 overlap a harness-process stall over 100 ms, 22 a page stall over 100 ms
+B: slowest 20 cards (from 1552 ms): 9 overlap a harness-process stall over 100 ms, 20 a page stall over 100 ms
+### gateB.py lab-B1.json.gz lab-B2.json.gz
+== lab-B1.json.gz rtt=0 reduce=True missing=[0, 0] twice={'A': 0, 'B': 0} errors=0 load1=[2.80126953125, 4.37548828125] others(samples)=0
+  A verify1: idle max 53 p50 37 bound 153 | install ['installed', None] +0.11s from Verify end; storage 600 ms, page wait 37 ms (prepared) | 2 s before: max 201 (n 5); 20 s after: max 112 (n 50); 591 window: max 112; over: [('zqA193w', 201, -0.65)]
+  B verify1: idle max 56 p50 36 bound 156 | install ['installed', None] +0.20s from Verify end; storage 602 ms, page wait 34 ms (prepared) | 2 s before: max 206 (n 5); 20 s after: max 101 (n 50); 591 window: max 101; over: [('zqB193w', 206, -0.73)]
+  commands [('create1', 'A', True, 23.6), ('verify1', 'B', True, 20.9)]
+== lab-B2.json.gz rtt=0 reduce=True missing=[0, 0] twice={'A': 0, 'B': 0} errors=0 load1=[7.7236328125, 11.62744140625] others(samples)=0
+  A verify1: idle max 69 p50 41 bound 169 | install ['installed', None] -0.36s from Verify end; storage 573 ms, page wait 36 ms (prepared) | 2 s before: max 116 (n 5); 20 s after: max 140 (n 50); 591 window: max 140; over: []
+  B verify1: idle max 86 p50 42 bound 186 | install ['installed', None] +0.26s from Verify end; storage 578 ms, page wait 36 ms (prepared) | 2 s before: max 110 (n 5); 20 s after: max 127 (n 50); 591 window: max 127; over: []
+  commands [('create1', 'A', True, 23.0), ('verify1', 'B', True, 21.3)]
+### aroundB.py lab-B1.json.gz 2.5
+Verify end at 0; its last history request (B): [(-2171, -291)]
+harness-process stalls: not recorded
+A page stalls [(-2105, 50), (-1711, 49), (-1302, 43), (-894, 41), (-370, 41), (-101, 53), (316, 43), (700, 43), (906, 26), (1090, 51), (1490, 46)] worker stalls [(-2332, 115), (-1807, 125), (-1596, 120), (-1132, 125), (-872, 124), (-301, 118), (-92, 121), (309, 42), (363, 44), (468, 342), (829, 61), (933, 27), (1188, 118), (1393, 122)]
+   zqA189w turn -2135  shown after   75 ms  (to Enter   38, Enter to shown  37)
+   zqA190w turn -1735  shown after   69 ms  (to Enter   30, Enter to shown  39)
+   zqA191w turn -1335  shown after   71 ms  (to Enter   37, Enter to shown  34)
+   zqA192w turn  -935  shown after   77 ms  (to Enter   40, Enter to shown  37)
+   zqA193w turn  -535  shown after  201 ms  (to Enter  167, Enter to shown  34)
+   zqA194w turn  -135  shown after   82 ms  (to Enter   43, Enter to shown  39)
+   zqA195w turn  +265  shown after   89 ms  (to Enter   51, Enter to shown  38)
+   zqA196w turn  +665  shown after   73 ms  (to Enter   34, Enter to shown  39)
+   zqA197w turn +1065  shown after   71 ms  (to Enter   37, Enter to shown  34)
+   zqA198w turn +1465  shown after   67 ms  (to Enter   29, Enter to shown  38)
+B page stalls [(-2492, 38), (-2110, 58), (-1708, 46), (-1301, 50), (-900, 48), (-366, 48), (-94, 42), (314, 42), (703, 49), (1099, 43), (1488, 48)] worker stalls [(-2451, 70), (-2237, 29), (-2148, 137), (-1887, 123), (-1308, 125), (-1102, 119), (-417, 126), (-291, 40), (-207, 38), (-102, 41), (-2, 120), (403, 36), (448, 42), (553, 360), (930, 67), (1353, 122)]
+   zqB189w turn -2133  shown after   76 ms  (to Enter   37, Enter to shown  39)
+   zqB190w turn -1733  shown after   66 ms  (to Enter   28, Enter to shown  38)
+   zqB191w turn -1333  shown after   76 ms  (to Enter   38, Enter to shown  38)
+   zqB192w turn  -933  shown after   76 ms  (to Enter   40, Enter to shown  36)
+   zqB193w turn  -533  shown after  206 ms  (to Enter  169, Enter to shown  37)
+   zqB194w turn  -133  shown after   76 ms  (to Enter   42, Enter to shown  34)
+   zqB195w turn  +267  shown after   84 ms  (to Enter   48, Enter to shown  36)
+   zqB196w turn  +667  shown after   79 ms  (to Enter   37, Enter to shown  42)
+   zqB197w turn +1067  shown after   70 ms  (to Enter   37, Enter to shown  33)
+   zqB198w turn +1467  shown after   64 ms  (to Enter   28, Enter to shown  36)
+### aroundB.py lab-B2.json.gz 2.5
+Verify end at 0; its last history request (B): [(-2564, -565)]
+harness-process stalls: [(-706, 29), (-669, 31), (-638, 70)]
+A page stalls [(-2461, 51), (-2039, 42), (-1671, 47), (-1271, 51), (-850, 48), (-471, 44), (-71, 47), (339, 50), (722, 55), (1139, 48)] worker stalls [(-2347, 115), (-1712, 128), (-1473, 116), (-877, 135), (-642, 119), (-217, 33), (-177, 44), (-49, 327), (278, 74), (675, 130), (883, 120), (1493, 133)]
+   zqA188w turn -2108  shown after  116 ms  (to Enter   35, Enter to shown  81)
+   zqA189w turn -1708  shown after   80 ms  (to Enter   37, Enter to shown  43)
+   zqA190w turn -1308  shown after   82 ms  (to Enter   43, Enter to shown  39)
+   zqA191w turn  -908  shown after  101 ms  (to Enter   58, Enter to shown  43)
+   zqA192w turn  -508  shown after   76 ms  (to Enter   37, Enter to shown  39)
+   zqA193w turn  -108  shown after   78 ms  (to Enter   37, Enter to shown  41)
+   zqA194w turn  +292  shown after   93 ms  (to Enter   52, Enter to shown  41)
+   zqA195w turn  +692  shown after   79 ms  (to Enter   35, Enter to shown  44)
+   zqA196w turn +1092  shown after   90 ms  (to Enter   48, Enter to shown  42)
+   zqA197w turn +1492  shown after   83 ms  (to Enter   43, Enter to shown  40)
+B page stalls [(-2479, 33), (-2429, 42), (-2070, 48), (-1670, 46), (-1270, 52), (-840, 49), (-487, 61), (-79, 52), (354, 43), (729, 48), (1014, 26), (1138, 48)] worker stalls [(-2168, 121), (-1953, 126), (-1337, 126), (-1117, 114), (-888, 26), (-565, 43), (-403, 43), (-278, 115), (-123, 39), (52, 117), (427, 37), (477, 37), (572, 356), (933, 65), (1318, 121)]
+   zqB188w turn -2106  shown after   75 ms  (to Enter   35, Enter to shown  40)
+   zqB189w turn -1706  shown after   77 ms  (to Enter   37, Enter to shown  40)
+   zqB190w turn -1306  shown after   83 ms  (to Enter   42, Enter to shown  41)
+   zqB191w turn  -906  shown after  110 ms  (to Enter   68, Enter to shown  42)
+   zqB192w turn  -506  shown after   75 ms  (to Enter   37, Enter to shown  38)
+   zqB193w turn  -106  shown after   74 ms  (to Enter   33, Enter to shown  41)
+   zqB194w turn  +294  shown after   98 ms  (to Enter   59, Enter to shown  39)
+   zqB195w turn  +694  shown after   78 ms  (to Enter   36, Enter to shown  42)
+   zqB196w turn +1094  shown after   87 ms  (to Enter   48, Enter to shown  39)
+   zqB197w turn +1494  shown after   80 ms  (to Enter   42, Enter to shown  38)
+### atA.py lab-A50.json.gz A 198.8 1.5 (the card over the local bound at the first Create)
+storage tasks >50 ms [enq, start, end, kind] (ms from the moment): [[-1401.0, -1361.0, -1294.0, 'f'], [-1232.0, -1223.0, -895.0, 'f'], [-895.0, -854.0, -794.0, 'f'], [-543.0, -536.0, -364.0, 'f'], [-208.0, -198.0, -135.0, 'f'], [-4.0, 2.0, 443.0, 'f'], [443.0, 444.0, 705.0, 'f'], [705.0, 737.0, 789.0, 'f'], [854.0, 861.0, 1201.0, 'f'], [1201.0, 1238.0, 1412.0, 'f'], [1238.0, 1413.0, 1480.0, 'f']]
+history storage steps [enq, start, end]: [[510.0, 705.0, 736.0], [761.0, 789.0, 818.0], [818.0, 818.0, 849.0]]
+history fetches: [[850.0, 986.0, 'history/v1/checkpoint', 'bg'], [999.0, 1114.0, 'history/v1/checkpoint', 'bg'], [1115.0, 1238.0, 'history/v1/checkpoint', 'bg'], [1267.0, 1379.0, 'history/v1/checkpoint', 'bg'], [1408.0, 1480.0, 'delivery/read-v2', 'bg'], [1481.0, 1549.0, 'history/v1/checkpoint', 'cat'], [1484.0, 1558.0, 'delivery/read-v2', 'bg']]
+turn: [['cmd-granted', 510.0, 510.0], ['cmd-released', 510.0, 36458.0]]
+install marks: [[-688.0, 'r:fetch'], [-364.0, 'q:prep-req'], [-208.0, 'q:prep-done'], [1238.0, 'r:fetch']]
+scheduler: [[-4.0, 'attempt', 1795975070384, 1795975010384], [-4.0, 'start', 'create', 1795975010384]]

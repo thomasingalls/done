@@ -1,0 +1,310 @@
+"""lab594, part A: the five gates and the reported figures from one run file (phase 583's scenario).
+python3 -I gateA.py <run.json[.gz]> [--json out.json]. Times are ms, wall clock.
+
+Gate 1: each automatic command's start against the moment it became due: the later of its
+  dueSince, the retry clock and, for the first command of an attempt that waited for a decided
+  Create's delay (phase 584), the delay's end. Bound 60,000 ms plus one key interval.
+Gate 2: Create, Verify and Prune each ended, none failed, parked or halted.
+Gate 3: a card from its turn (slot) to its insertion in the page of the device that typed it.
+  Idle: before typing stopped, outside every command of either device and the 20 s after each,
+  outside each device's first 30 s and device B's opening. Bound: max(2 x idle max, idle max + 100).
+  Gated: cards whose turn falls in a command of either device, or in the 20 s after an admission
+  (from the earlier of the Verify's end and that device's install start), or during an install on
+  that device and the 20 s after it.
+Gate 4: a card's arrival on the other device, from its Enter keydown; cards typed in the other
+  device's first 30 s are left out. Phase 583's rule: during commands, within max(2 x idle max, 1 s).
+Gate 5: 429 responses the Workers recorded, history's (replay reads, hx:*) and the rest."""
+import gzip, json, sys
+
+path = sys.argv[1]
+d = json.load(gzip.open(path) if path.endswith('.gz') else open(path))
+R = ('A', 'B')
+marks = d['marks']
+type_ms = d.get('typeMs', 400)
+stop = marks.get('stopTyping', d['endedAt'])
+t0 = marks.get('typingA', d['startedAt'])
+rel = lambda t: None if t is None else round((t - t0) / 1000, 1)
+out = {'name': path.rsplit('/', 1)[-1], 'rtt': d['rtt'], 'stoppedBy': d.get('stoppedBy'),
+       'typingSeconds': round((stop - t0) / 1000)}
+
+# Commands, attempts, hints, rechecks, uploads, decisions.
+cmds, rows = [], {}
+for r in R:
+    xs = d['sched'].get(r, [])
+    rows[r] = xs
+    cur, last_attempt, since_attempt = None, None, 0
+    for x in xs:
+        if x[1] == 'attempt':
+            last_attempt, since_attempt = x, 0
+        elif x[1] == 'start':
+            delayed = (last_attempt[6] or 0) if last_attempt and since_attempt == 0 else 0
+            since_attempt += 1
+            cur = {'role': r, 'cmd': x[2], 'start': x[0], 'due': x[3], 'notBefore': x[4] or 0,
+                   'steps': x[6], 'delayed': delayed, 'recheck': bool(x[8]) if len(x) > 8 else False}
+        elif x[1] in ('end', 'fail') and cur and x[2] == cur['cmd']:
+            cur['end'] = x[0]
+            if x[1] == 'end':
+                cur['outcome'] = {'sequence': x[3], 'pending': x[4], 'pruned': x[5], 'saved': x[7],
+                                  'parked': x[8], 'since': x[9] if len(x) > 9 else None}
+            else:
+                cur['failed'] = x[3]
+            cmds.append(cur)
+            cur = None
+    if cur:
+        cur['unfinished'] = True
+        cmds.append(cur)
+cmds.sort(key=lambda c: c['start'])
+wins = [(c['start'], c.get('end', d['endedAt'])) for c in cmds]
+
+unmet = {r: d['worker'][r].get('u', []) for r in R}
+
+
+def unmet_at(r, t):
+    last = None
+    for x in unmet[r]:
+        if x[0] <= t:
+            last = x[1]
+        else:
+            break
+    return last
+
+
+g1 = []
+for c in cmds:
+    base = max(c['due'] if c['due'] is not None else c['start'], c['notBefore'], c['delayed'])
+    wait = c['start'] - base
+    g1.append({'role': c['role'], 'cmd': c['cmd'], 'at': rel(c['start']), 'wait': wait,
+               'late': wait > 60000 + type_ms, 'recheck': c['recheck'],
+               'unmetAtMinute': unmet_at(c['role'], base + 60000) if wait > 60000 + type_ms else None})
+late = [x for x in g1 if x['late']]
+out['gate1'] = {'starts': len(g1), 'late': len(late), 'maxWait': max([x['wait'] for x in g1], default=None),
+                'bound': 60000 + type_ms, 'lateUnmet': sorted(set(str(x['unmetAtMinute']) for x in late)),
+                'lateMaxOver': max([x['wait'] - 60000 for x in late], default=0), 'list': g1,
+                'pass': not late}
+
+# Gate 2.
+ended = lambda name: [c for c in cmds if c['cmd'] == name and 'outcome' in c]
+halted = {r: [x for x in rows[r] if x[1] == 'phase' and x[2] == 'halted'] for r in R}
+parked = [c for c in cmds if c.get('outcome', {}).get('parked')]
+failed = [c for c in cmds if 'failed' in c or c.get('unfinished')]
+out['gate2'] = {'create': len(ended('create')), 'verify': len(ended('verify')), 'prune': len(ended('prune')),
+                'resume': len(ended('resume')), 'discard': len(ended('discard')), 'inspect': len(ended('inspect')),
+                'failed': [(c['role'], c['cmd'], c.get('failed')) for c in failed],
+                'parked': [(c['role'], c['cmd'], c['outcome']['parked']) for c in parked],
+                'halted': {r: len(halted[r]) for r in R},
+                'times': [(c['role'], c['cmd'], rel(c['start']), round((c['end'] - c['start']) / 1000, 1))
+                          for c in cmds if 'end' in c and c['cmd'] != 'inspect'],
+                'inspectSeconds': [round((c['end'] - c['start']) / 1000, 1) for c in cmds if 'end' in c and c['cmd'] == 'inspect']}
+out['gate2']['pass'] = bool(out['gate2']['create'] and out['gate2']['verify'] and out['gate2']['prune']
+                            and not failed and not parked and not any(halted.values()))
+
+# Installs (phase 588's marks).
+def installs(role):
+    m = (d.get('worker588') or {}).get(role) or {}
+    m = m.get('m', []) if isinstance(m, dict) else []
+    pm = ((d.get('pageLab') or {}).get(role) or {}).get('m', [])
+    res, cur = [], None
+    for row in m:
+        t, tag = row[0], row[1]
+        if tag == 'r:fetch':
+            cur = {'r:fetch': t, 'x': {}}
+        elif cur is not None and tag[:2] in ('r:', 'i:', 'q:'):
+            cur.setdefault(tag, t)
+            cur['x'][tag] = row[2:]
+            if tag == 'r:result':
+                if 'r:fetched' in cur:
+                    res.append(cur)
+                cur = None
+    for i in res:
+        for row in pm:
+            if i.get('r:enqueue', i['r:fetch']) - 5 <= row[0] <= i['r:result'] + 2000:
+                i.setdefault(row[1], row[0])
+    return res
+
+
+g = lambda i, a, b: i[b] - i[a] if a in i and b in i else None
+inst = {}
+for r in R:
+    inst[r] = []
+    for i in installs(r):
+        inst[r].append({'start': i['r:fetch'], 'end': i['r:result'], 'at': rel(i['r:fetch']),
+                        'result': i['x'].get('r:result'), 'update': (i['x'].get('i:verify') or [None])[0],
+                        'rows': (i['x'].get('i:load') or [None])[0],
+                        'storageTask': g(i, 'i:task', 'i:promoted'),
+                        'pageWait': g(i, 'w:prep-in', 'w:applied') if 'w:prep-in' in i else g(i, 'w:fence-in', 'w:commit-done'),
+                        'handoff': 'prepared' if 'w:prep-in' in i else 'fenced' if 'w:fence-in' in i else None,
+                        'fetchToResult': i['r:result'] - i['r:fetch']})
+out['installs'] = {r: [{k: v for k, v in x.items() if k not in ('start', 'end')} for x in inst[r]] for r in R}
+
+admissions = [c for c in cmds if c['cmd'] == 'verify' and 'outcome' in c]
+excl = []
+for r in R:
+    if 'ready' + r in marks:
+        excl.append((marks['ready' + r] - (5000 if r == 'B' else 0), marks['ready' + r] + 30000))
+if 'openB' in marks:
+    excl.append((marks['openB'], marks.get('readyB', marks['openB']) + 30000))
+
+
+def gated(r, t):
+    if any(s <= t <= e for s, e in wins):
+        return 'command'
+    for a in admissions:
+        starts = [i['start'] for i in inst[r] if a['end'] - 3000 <= i['start'] <= a['end'] + 20000]
+        s = min([a['end']] + starts)
+        if s <= t <= a['end'] + 20000:
+            return 'admission'
+    for i in inst[r]:
+        if i['start'] <= t <= i['end'] + 20000:
+            return 'install'
+    return None
+
+
+def idle(t):
+    return t < stop and not any(s <= t <= e + 20000 for s, e in wins) and not any(s <= t <= e for s, e in excl)
+
+
+seen = {r: d['page'][r]['seen'] for r in R}
+g3 = {}
+for r in R:
+    ct = [(c['slot'], seen[r][c['id']][0] - c['slot'], c) for c in d['cards']
+          if c['role'] == r and not c.get('error') and c['id'] in seen[r]]
+    iv = [ms for s, ms, _ in ct if idle(s)]
+    mx = max(iv)
+    bound = max(2 * mx, mx + 100)
+    gv = [(s, ms, gated(r, s)) for s, ms, _ in ct if gated(r, s)]
+    over = [(rel(s), ms, k) for s, ms, k in gv if ms > bound]
+    by = {}
+    for s, ms, k in gv:
+        by.setdefault(k, []).append(ms)
+    held = [c.get('held', 0) for s, ms, c in ct if gated(r, s)]
+    g3[r] = {'idleN': len(iv), 'idleMax': mx, 'idleP50': sorted(iv)[len(iv) // 2], 'bound': bound,
+             'gatedN': len(gv), 'gatedMax': max((ms for _, ms, _ in gv), default=None),
+             'maxBy': {k: max(v) for k, v in by.items()}, 'nBy': {k: len(v) for k, v in by.items()},
+             'over': over[:40], 'overN': len(over), 'heldMax': max(held, default=0),
+             'errors': len([c for c in d['cards'] if c['role'] == r and c.get('error')]),
+             'typed': len([c for c in d['cards'] if c['role'] == r])}
+out['gate3'] = g3
+out['gate3pass'] = all(g3[r]['overN'] == 0 for r in R)
+
+# Lab 594: a local reading of gate 3, since idle typing slows as the active day fills. For each
+# command (either device) and each admission, per device: the longest card in its gated window
+# against a bound from the idle cards of the 120 s on either side of it (same rule).
+local = []
+spans = [('%s %s' % (c['role'], c['cmd']), c['start'], c.get('end', d['endedAt'])) for c in cmds]
+spans += [('admission %s' % a['role'], a['end'], a['end'] + 20000) for a in admissions]
+for label, s0, s1 in sorted(spans, key=lambda x: x[1]):
+    row = {'what': label, 'at': rel(s0), 'seconds': round((s1 - s0) / 1000, 1)}
+    for r in R:
+        ct = [(c['slot'], seen[r][c['id']][0] - c['slot']) for c in d['cards']
+              if c['role'] == r and not c.get('error') and c['id'] in seen[r]]
+        if label.startswith('admission'):
+            starts = [i['start'] for i in inst[r] if s0 - 3000 <= i['start'] <= s1]
+            a0 = min([s0] + starts)
+        else:
+            a0 = s0
+        inside = [ms for s, ms in ct if a0 <= s <= s1]
+        near = [ms for s, ms in ct if a0 - 120000 <= s <= s1 + 120000 and idle(s)]
+        if not near:
+            row[r] = {'max': max(inside, default=None), 'localIdleMax': None}
+            continue
+        mx = max(near)
+        b = max(2 * mx, mx + 100)
+        row[r] = {'max': max(inside, default=None), 'n': len(inside), 'localIdleN': len(near), 'localIdleMax': mx,
+                  'localBound': b, 'over': len([v for v in inside if v > b])}
+    local.append(row)
+out['gate3local'] = local
+out['gate3localPass'] = all(row[r].get('over', 0) == 0 for row in local for r in R)
+
+# Gate 4.
+enter = {r: {} for r in R}
+for r in R:
+    for k in d['page'][r]['keys']:
+        if k[3] == 'Enter':
+            enter[r][k[4]] = k[0]
+other = {'A': 'B', 'B': 'A'}
+peer = []
+missing_peer = 0
+for c in d['cards']:
+    r = c['role']
+    kd = enter[r].get(c['id'])
+    if c.get('error') or kd is None or kd < marks.get('ready' + other[r], 0) + 30000:
+        continue
+    p = seen[other[r]].get(c['id'])
+    if p:
+        peer.append((kd, p[0] - kd, r))
+    else:
+        missing_peer += 1
+piv = [ms for t, ms, _ in peer if idle(t)]
+pbound = max(2 * max(piv), 1000) if piv else None
+pb = [ms for t, ms, _ in peer if any(s <= t <= e for s, e in wins)]
+out['gate4'] = {'idleN': len(piv), 'idleMax': max(piv, default=None), 'bound': pbound,
+                'duringN': len(pb), 'duringMax': max(pb, default=None), 'allMax': max((ms for _, ms, _ in peer), default=None),
+                'medianAll': sorted(ms for _, ms, _ in peer)[len(peer) // 2] if peer else None,
+                'over': len([v for v in pb if pbound and v > pbound]), 'notSeen': missing_peer,
+                'bound583': {0: 77700, 50: 69400}.get(d['rtt'])}
+out['gate4']['pass'] = out['gate4']['over'] == 0
+out['gate4']['passAgainst583'] = (out['gate4']['allMax'] or 0) <= (out['gate4']['bound583'] or 0)
+
+# Gate 5.
+HIST = lambda tag: tag == 'bg' or str(tag).startswith('hx:')
+n429 = {'history': 0, 'other': 0, 'otherRows': []}
+total = 0
+for r in R:
+    for s, e, p, status, tag in d['worker'][r].get('f', []):
+        total += 1
+        if status == 429:
+            if HIST(tag):
+                n429['history'] += 1
+            else:
+                n429['other'] += 1
+                n429['otherRows'].append([r, rel(s), p, tag])
+page429 = [f for f in d.get('failures', []) if f[3] == 429]
+out['gate5'] = {**n429, 'requests': total, 'page429': len(page429), 'pass': n429['other'] == 0}
+
+# Hints and rechecks (phase 592), how work became due (phase 584).
+hints = {}
+for r in R:
+    hs = [x for x in rows[r] if x[1] == 'hint']
+    rc = [x for x in rows[r] if x[1] == 'recheck']
+    hints[r] = {'hints': len(hs), 'whilePaused': len([x for x in hs if not x[2] and x[3]]),
+                'whileRunning': len([x for x in hs if x[2]]),
+                'recheckSame': len([x for x in rc if x[3]]), 'recheckChanged': len([x for x in rc if not x[3]]),
+                'rechecks': [(rel(x[0]), x[2], x[3]) for x in rc]}
+out['hints'] = hints
+due = {}
+for r in R:
+    due[r] = {'uploads': [(rel(x[0]), x[2], x[3]) for x in rows[r] if x[1] == 'uploads'],
+              'decided': [(rel(x[0]), x[2], round((x[3] - x[4]) / 1000, 1)) for x in rows[r] if x[1] == 'decided']}
+out['due'] = due
+out['missingAfterSettle'] = d.get('missingAfterSettle', {}).get('counts')
+out['shownTwice'] = {r: len(d['shownTwice'][r]['twice']) for r in R} if 'shownTwice' in d else None
+out['records'] = d.get('records')
+out['errors'] = d.get('errors', [])[:20]
+out['typingErrors'] = d.get('typingErrors', [])[:10]
+out['alerts'] = sorted(set(str(x['sample'].get('alert')) for x in d.get('panelLog', []) if x.get('sample') and x['sample'].get('alert')))
+mach = d.get('machine', [])
+out['machine'] = {'load1': [min((m[1][0] for m in mach), default=None), max((m[1][0] for m in mach), default=None)],
+                  'samplesWithOtherTests': len([m for m in mach if m[2]]), 'samples': len(mach),
+                  'uploads': [(rel(m[0]), m[3]) for m in mach][::4],
+                  'foreignAtStart': d.get('foreignAtStart'), 'foreignAtEnd': d.get('foreignAtEnd')}
+
+if '--json' in sys.argv:
+    json.dump(out, open(sys.argv[sys.argv.index('--json') + 1], 'w'), indent=1)
+
+print('run %s rtt=%s stopped=%s typing %ss' % (out['name'], out['rtt'], out['stoppedBy'], out['typingSeconds']))
+for c, x in zip(cmds, g1):
+    print('  %s %-8s at %6s end %6s wait %6d%s%s %s' % (c['role'], c['cmd'], rel(c['start']), rel(c.get('end')), x['wait'],
+          ' LATE' if x['late'] else '', ' (after recheck)' if c['recheck'] else '', c.get('outcome') or c.get('failed') or 'UNFINISHED'))
+print('gate1', json.dumps({k: v for k, v in out['gate1'].items() if k != 'list'}))
+print('gate2', json.dumps(out['gate2']))
+for r in R:
+    print('gate3', r, json.dumps(g3[r]))
+print('gate4', json.dumps(out['gate4']))
+print('gate5', json.dumps(out['gate5']))
+print('installs', json.dumps(out['installs']))
+print('hints', json.dumps(hints))
+print('due', json.dumps(due))
+print('missing', out['missingAfterSettle'], 'shownTwice', out['shownTwice'], 'records', out['records'])
+print('alerts', out['alerts'], 'errors', len(d.get('errors', [])), out['errors'][:5])
+print('typingErrors', out['typingErrors'][:5])
+print('machine', json.dumps(out['machine']))

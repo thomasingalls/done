@@ -1,0 +1,113 @@
+"""lab594, parts B and C: per run and device, the idle maximum and bound (phase 591's: cards whose turn
+is from 10 s after typing began to the idle window's end), and for each install on that device the
+longest card in the 2 s before the install starts (r:fetch) and in the 20 s after it; also phase
+591's own window (from the earlier of the Verify's end and the install start, to 20 s after the
+Verify's end). A card is timed from its turn (slot) to its insertion in the page. Every card over
+the bound within 2 s before to 20 s after an install is listed with what the Worker and the page
+were doing around it. python3 -I gateB.py <run.json[.gz]> [...] [--json out.json]"""
+import gzip, json, sys
+
+args = [a for a in sys.argv[1:] if not a.startswith('--')]
+paths = [a for a in args if a.endswith('.json') or a.endswith('.gz')]
+if '--json' in sys.argv:
+    paths = [p for p in paths if p != sys.argv[sys.argv.index('--json') + 1]]
+report = []
+
+
+def installs(d, role):
+    m = d['worker'][role].get('m', [])
+    pm = ((d.get('pageLab') or {}).get(role) or {}).get('m', [])
+    res, cur = [], None
+    for row in m:
+        t, tag = row[0], row[1]
+        if tag == 'r:fetch':
+            cur = {'r:fetch': t, 'x': {}}
+        elif cur is not None and tag[:2] in ('r:', 'i:', 'q:'):
+            cur.setdefault(tag, t)
+            cur['x'][tag] = row[2:]
+            if tag == 'r:result':
+                if 'r:fetched' in cur:
+                    res.append(cur)
+                cur = None
+    for i in res:
+        for row in pm:
+            if i.get('r:enqueue', i['r:fetch']) - 5 <= row[0] <= i['r:result'] + 2000:
+                i.setdefault(row[1], row[0])
+    return res
+
+
+g = lambda i, a, b: i[b] - i[a] if a in i and b in i else None
+for path in paths:
+    d = json.load(gzip.open(path) if path.endswith('.gz') else open(path))
+    m = d['marks']
+    t0, idle_end = m['typing'], m['idleEnd']
+    name = path.rsplit('/', 1)[-1]
+    run = {'name': name, 'rtt': d['rtt'], 'reduce': d['reduce'], 'devices': {}, 'missing': d['missingAfterSettle']['counts'],
+           'shownTwice': {r: len(d['shownTwice'][r]['twice']) for r in 'AB'} if 'shownTwice' in d else None,
+           'bulkAtEnd': d.get('bulkAtEnd'), 'bulkOnBBefore': d.get('bulkOnBBefore'),
+           'uploadsAfterBulk': d.get('uploadsAfterBulk'), 'errors': len(d['errors']),
+           'records': d.get('records'), 'foreignAtStart': d.get('foreignAtStart'), 'foreignAtEnd': d.get('foreignAtEnd'),
+           'load1': [min((x[1][0] for x in d.get('machine', [])), default=None), max((x[1][0] for x in d.get('machine', [])), default=None)],
+           'machineOthers': len([x for x in d.get('machine', []) if x[2]]),
+           'commands': [(c['name'], c['role'], c.get('ok'), round((c['endAt'] - c['clickAt']) / 1000, 1) if c.get('endAt') and c.get('clickAt') else None) for c in d['commands']],
+           'local': {r: (d.get('local') or {}).get(r, '')[:160] for r in 'AB'}}
+    verifies = [c for c in d['commands'] if c['name'].startswith('verify') and c.get('endAt')]
+    print('== %s rtt=%s reduce=%s missing=%s twice=%s errors=%d load1=%s others(samples)=%d' % (
+        name, d['rtt'], d['reduce'], run['missing'], run['shownTwice'], run['errors'], run['load1'], run['machineOthers']))
+    for role in 'AB':
+        seen = d['page'][role]['seen']
+        ct = [(c['slot'], seen[c['id']][0] - c['slot'], c['id']) for c in d['cards']
+              if c['role'] == role and not c.get('error') and c['id'] in seen]
+        idle = sorted(ms for s, ms, _ in ct if t0 + 10000 <= s <= idle_end)
+        mx = idle[-1]
+        bound = max(2 * mx, mx + 100)
+        dev = {'idleN': len(idle), 'idleMax': mx, 'idleP50': idle[len(idle) // 2], 'bound': bound, 'installs': []}
+        w = d['worker'][role]
+        l578 = w.get('l578') or {}
+        for i in installs(d, role):
+            s0, s1 = i['r:fetch'], i['r:result']
+            v = next((c for c in verifies if c['endAt'] - 3000 <= s0 <= c['endAt'] + 20000), None)
+            vend = v['endAt'] if v else s0
+            before = [(s, ms, cid) for s, ms, cid in ct if s0 - 2000 <= s < s0]
+            after = [(s, ms, cid) for s, ms, cid in ct if s0 <= s <= s0 + 20000]
+            w591 = [(s, ms, cid) for s, ms, cid in ct if min(s0, vend) <= s <= vend + 20000]
+            row = {'install': v['name'] if v else '?', 'startFromVerifyEnd': round((s0 - vend) / 1000, 2),
+                   'result': i['x'].get('r:result'), 'update': (i['x'].get('i:verify') or [None])[0],
+                   'storageTask': g(i, 'i:task', 'i:promoted'),
+                   'pageWait': g(i, 'w:prep-in', 'w:applied') if 'w:prep-in' in i else g(i, 'w:fence-in', 'w:commit-done'),
+                   'handoff': 'prepared' if 'w:prep-in' in i else 'fenced' if 'w:fence-in' in i else None,
+                   'before2s': max((ms for _, ms, _ in before), default=None), 'beforeN': len(before),
+                   'after20s': max((ms for _, ms, _ in after), default=None), 'afterN': len(after),
+                   'window591': max((ms for _, ms, _ in w591), default=None),
+                   'over': []}
+            for s, ms, cid in sorted(before + after):
+                if ms <= bound:
+                    continue
+                e = s + ms
+                ctx = {'card': cid, 'ms': ms, 'turnFromInstall': round((s - s0) / 1000, 2),
+                       'turnFromVerifyEnd': round((s - vend) / 1000, 2) if v else None,
+                       'turnFromVerifyClick': round((s - v['clickAt']) / 1000, 2) if v else None}
+                # What the Worker and the page were doing between the card's turn and its showing.
+                ov = lambda a, b: a <= e and b >= s
+                ctx['workerTasks'] = [[x[0] - s, x[1] - s, x[2] - s, x[3]] for x in w.get('q', []) if ov(x[1] or x[0], x[2])][:8]
+                ctx['workerGaps'] = [[x[0] - s, x[1]] for x in w.get('gaps', []) if ov(x[0], x[0] + x[1])][:8]
+                pl = (d.get('pageLab') or {}).get(role) or {}
+                ctx['pageGaps'] = [[x[0] - s, x[1]] for x in pl.get('gaps', []) if ov(x[0], x[0] + x[1])][:8]
+                ctx['historySteps'] = [[x[0] - s, x[1] - s, x[2] - s] for x in l578.get('h', []) if ov(x[1], x[2])][:8]
+                ctx['fetches'] = [[x[0] - s, x[1] - s, x[2], x[3], x[4]] for x in l578.get('f', []) if ov(x[0] - 500, x[1] + 500)][:10]
+                ctx['marks'] = [[x[0] - s, x[1]] for x in w.get('m', []) if s - 2000 <= x[0] <= e + 500][:12]
+                ctx['nodeGaps'] = [[x[0] - s, x[1]] for x in d.get('nodeGaps', []) if ov(x[0], x[0] + x[1])][:8] if 'nodeGaps' in d else None
+                ctx['pageMarks'] = [[x[0] - s, x[1]] for x in pl.get('m', []) if s - 2000 <= x[0] <= e + 500][:12]
+                row['over'].append(ctx)
+            dev['installs'].append(row)
+            print('  %s %s: idle max %d p50 %d bound %d | install %s %+.2fs from Verify end; storage %s ms, page wait %s ms (%s) | 2 s before: max %s (n %d); 20 s after: max %s (n %d); 591 window: max %s; over: %s' % (
+                role, row['install'], mx, dev['idleP50'], bound, row['result'], row['startFromVerifyEnd'], row['storageTask'], row['pageWait'],
+                row['handoff'], row['before2s'], row['beforeN'], row['after20s'], row['afterN'], row['window591'],
+                [(o['card'], o['ms'], o['turnFromInstall']) for o in row['over']]))
+        run['devices'][role] = dev
+    print('  commands', run['commands'])
+    if run['bulkAtEnd'] is not None:
+        print('  bulk: uploads after it %s, on B before timing %s, at end %s' % (run['uploadsAfterBulk'], run['bulkOnBBefore'], json.dumps(run['bulkAtEnd'])))
+    report.append(run)
+if '--json' in sys.argv:
+    json.dump(report, open(sys.argv[sys.argv.index('--json') + 1], 'w'), indent=1)

@@ -1,0 +1,47 @@
+"""lab594, part A: card latency (turn to showing) over the run, per two minutes and device, and the
+longest card on each device during each automatic command; then each late start's unmet conditions
+between its minute and its start. python3 -I seriesA.py <run.json[.gz]>"""
+import gzip, json, sys
+
+path = sys.argv[1]
+d = json.load(gzip.open(path) if path.endswith('.gz') else open(path))
+t0 = d['marks']['typingA']
+rel = lambda t: round((t - t0) / 1000, 1)
+print('marks', {k: rel(v) for k, v in d['marks'].items() if isinstance(v, (int, float)) and v > 1e12})
+for r in 'AB':
+    seen = d['page'][r]['seen']
+    ct = [(c['slot'], seen[c['id']][0] - c['slot']) for c in d['cards']
+          if c['role'] == r and not c.get('error') and c['id'] in seen]
+    by = {}
+    for s, ms in ct:
+        by.setdefault(int((s - t0) / 1000 // 120), []).append(ms)
+    print(r, 'per 2 min (minute, n, p50, max):', [(k * 2, len(v), sorted(v)[len(v) // 2], max(v)) for k, v in sorted(by.items())])
+cmds = []
+for r in 'AB':
+    cur = None
+    for x in d['sched'][r]:
+        if x[1] == 'start':
+            cur = (r, x[2], x[0], x[3], x[4])
+        elif x[1] in ('end', 'fail') and cur:
+            cmds.append(cur + (x[0],))
+            cur = None
+for r0, c, s, due, nb, e in sorted(cmds, key=lambda x: x[2]):
+    row = []
+    for r in 'AB':
+        seen = d['page'][r]['seen']
+        v = [seen[x['id']][0] - x['slot'] for x in d['cards'] if x['role'] == r and x['id'] in seen and s <= x['slot'] <= e]
+        row.append(max(v, default=None))
+    print(' ', r0, c, 'at', rel(s), 'for', round((e - s) / 1000, 1), 's; longest card A/B', row)
+print('late starts: unmet changes from the minute to the start')
+for r0, c, s, due, nb, e in sorted(cmds, key=lambda x: x[2]):
+    # the delayed base comes from the attempt record before the start
+    att = [x for x in d['sched'][r0] if x[1] == 'attempt' and x[0] <= s]
+    delayed = (att[-1][6] or 0) if att else 0
+    base = max(due if due is not None else s, nb or 0, delayed)
+    if s - base <= 60400:
+        continue
+    u = d['worker'][r0].get('u', [])
+    before = [x for x in u if x[0] <= base + 60000][-1:]
+    during = [(round((x[0] - base - 60000)), x[1]) for x in u if base + 60000 < x[0] <= s + 50]
+    print(' ', r0, c, 'at', rel(s), 'over by', s - base - 60000, 'ms; unmet at the minute', before[0][1] if before else None,
+          '; changes after (ms from the minute):', during[:12])

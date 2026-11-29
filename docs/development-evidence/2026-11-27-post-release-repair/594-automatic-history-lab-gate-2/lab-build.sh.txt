@@ -1,0 +1,29 @@
+#!/bin/zsh
+# lab594: under the lock, put the build transform in scripts/performance/lab594, build the "auto" lab
+# bundle (released flags plus VITE_ACCOUNT_HISTORY_AUTO=1, part A) and the "manual" one (released
+# flags only, parts B and C) from the worktree's source, then remove the transform from the tree.
+set -u
+source /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/594b/lock.sh
+cd $W || exit 2
+take_lock || exit 3
+trap 'rm -rf $W/scripts/performance/lab594; release_lock' EXIT
+trap 'exit 130' INT TERM
+echo "builds start $(date +%T) load $(sysctl -n vm.loadavg) others: $(others)" >> $IDX
+mkdir -p scripts/performance/lab594
+cp $B/src/instrument578.ts $B/src/instrument588.ts $B/src/vite.config.ts scripts/performance/lab594/
+FLAGS=(VITE_ACCOUNT_LEDGER=incremental VITE_ACCOUNT_BATCH=coordinated-2000 VITE_ACCOUNT_RETENTION_AUTO=1 VITE_ACCOUNT_RETENTION_RESUME=1 VITE_ACCOUNT_RANGE_RECEIVE=1)
+NAMES=(${@:-auto manual})
+for name in $NAMES; do
+  rm -rf $B/builds/$name
+  EXTRA=()
+  [ $name = auto ] && EXTRA=(VITE_ACCOUNT_HISTORY_AUTO=1)
+  # Lab 594: auto256 is auto with phase 584's upload threshold lowered to 256 by the transform.
+  [ $name = auto256 ] && EXTRA=(VITE_ACCOUNT_HISTORY_AUTO=1 LAB594_MIN_UPLOADS=256)
+  env $FLAGS $EXTRA timeout 600 pnpm exec vite build --config scripts/performance/lab594/vite.config.ts \
+    --minify false --outDir $B/builds/$name > $B/runs/build-$name.log 2>&1
+  RC=$?
+  echo "build $name exit $RC $(date +%T); scheduler records in: $(grep -rlE "sch\(.start." $B/builds/$name | wc -l | tr -d ' '); recheck records in: $(grep -rl "sch(.recheck." $B/builds/$name | wc -l | tr -d ' '); install marks in: $(grep -rl 'mark("i:verify"' $B/builds/$name | wc -l | tr -d ' '); window marks in: $(grep -rl 'mark("w:prep-in"' $B/builds/$name | wc -l | tr -d ' '); prepared install in: $(grep -rl 'fence-required' $B/builds/$name | wc -l | tr -d ' '); auto flag on: $(grep -rlE 'VITE_ACCOUNT_HISTORY_AUTO.{0,6}"1"|"VITE_ACCOUNT_HISTORY_AUTO":\s*"1"' $B/builds/$name | wc -l | tr -d ' ')" >> $IDX
+  [ $RC -ne 0 ] && exit $RC
+done
+echo "builds end $(date +%T)" >> $IDX
+exit 0

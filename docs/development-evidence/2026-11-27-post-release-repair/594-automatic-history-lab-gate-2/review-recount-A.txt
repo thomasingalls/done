@@ -1,0 +1,8 @@
+== A0.json cards 5926 missing after settle [0, 0] shown twice {'A': 2, 'B': 2} errors 0
+  A install 1 task ms 3632 | field held max ms 0 | longest card in 20 s after 397 | median card in 20 s before 208 | cards in stretch 65 never shown 0
+  B install 1 task ms 1941 | field held max ms 0 | longest card in 20 s after 315 | median card in 20 s before 206 | cards in stretch 60 never shown 0
+== A50.json cards 4308 missing after settle [0, 0] shown twice {'A': 2, 'B': 2} errors 0
+  A install 1 task ms 3756 | field held max ms 0 | longest card in 20 s after 341 | median card in 20 s before 240 | cards in stretch 64 never shown 0
+  A install 2 task ms 6240 | field held max ms 0 | longest card in 20 s after 1485 | median card in 20 s before 920 | cards in stretch 35 never shown 0
+  B install 1 task ms 1922 | field held max ms 0 | longest card in 20 s after 330 | median card in 20 s before 242 | cards in stretch 59 never shown 0
+  B install 2 task ms 4027 | field held max ms 0 | longest card in 20 s after 1677 | median card in 20 s before 944 | cards in stretch 32 never shown 0
