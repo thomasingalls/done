@@ -1,0 +1,11 @@
+import { defineConfig } from '@playwright/test';
+/** TEMPORARY lab 588 harness config (from lab 583); removed from the tree after each run. */
+export default defineConfig({
+  testDir: '.',
+  testMatch: 'harness.ts',
+  outputDir:
+    '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/artifacts',
+  workers: 1,
+  retries: 0,
+  reporter: [['list']],
+});

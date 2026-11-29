@@ -1,0 +1,20 @@
+== base-u0.json (reduce=False)
+   dev     rows   update    fetch     head    state   verify retained     load     cuts   append readback   toPage pageHold storageTask  result
+   A      15230    74602      190       35       56       26        0       70      438       47     2085       21     2783     2722  ['installed', None]
+   B       6423    74602      172        4       39       32        0       51       76       41      894       17     1159     1133  ['installed', None]
+== base-r0.json (reduce=True)
+   dev     rows   update    fetch     head    state   verify retained     load     cuts   append readback   toPage pageHold storageTask  result
+   A       1403    72992      219       38       28       25        8       11       34       31      443       20      642      580  ['installed', None]
+   B       1392    72992      145        2       10       32        6       12       34       24      483       20      627      601  ['installed', None]
+== base-r0b.json (reduce=True)
+   dev     rows   update    fetch     head    state   verify retained     load     cuts   append readback   toPage pageHold storageTask  result
+   A       1403    72989      158       11       30       26        5       11       34       19      445       30      616      570  ['installed', None]
+   A       3428   779608      640       76       78      245       10       29      110       54     1452       55     2120     1978  ['installed', None]
+   B       1392    72989      153       14       30       31        7       14       33       18      470       34      655      603  ['installed', None]
+   B       3552   779608      655       68       92      327       11       26       82       33     1455       72     2180     2026  ['installed', None]
+== proto-u0.json (reduce=False)
+   dev     rows   update    fetch     head    state   verify retained     load     cuts   append readback   toPage pageHold storageTask  result
+   A      15206    73296      240        -       35       25        0       68      470       52     2071       63       55     2721  ['installed', None]
+   A      16969   677570      631        -       49      219        0       96      564       65     3231      110      110     4224  ['installed', None]
+   B       6414    73296      185        -       26       31        0       51      104       42      904       62       45     1158  ['installed', None]
+   B       8673   677570      609        -       36      272        0       69      135       54     1593       93       92     2159  ['installed', None]

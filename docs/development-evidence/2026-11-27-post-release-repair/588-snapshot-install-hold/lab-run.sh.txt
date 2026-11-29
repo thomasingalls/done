@@ -1,0 +1,20 @@
+#!/bin/zsh
+# lab588, one timed run under the lock: run.sh <name> <rtt_ms> <build> [VAR=value ...]
+# Puts the harness in scripts/performance/lab588 for the run and removes it after; records ps and
+# the load average before and after; the lock is released by the trap whatever happens.
+set -u
+source /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/lock.sh
+NAME=$1; RTT=$2; BUILD=$B/builds/$3; shift 3
+SNAP=$S/565i/lab/snap-2000
+cd $W || exit 2
+take_lock || exit 3
+trap 'rm -rf $W/scripts/performance/lab588; release_lock' EXIT
+trap 'exit 130' INT TERM
+mkdir -p scripts/performance/lab588
+cp $B/src/harness.ts $B/src/playwright.config.ts scripts/performance/lab588/
+echo "start $NAME build=$BUILD rtt=$RTT $* $(date +%T) load $(sysctl -n vm.loadavg) others: $(others)" >> $IDX
+env LAB_SNAPSHOT=$SNAP LAB_BUILD=$BUILD LAB_OUT=$B/runs/$NAME.json LAB_RTT=$RTT LAB_TIMEOUT_MS=1500000 "$@" \
+  timeout 1700 pnpm exec playwright test --config scripts/performance/lab588/playwright.config.ts > $B/runs/$NAME.log 2>&1
+RC=$?
+echo "end $NAME $(date +%T) exit $RC load $(sysctl -n vm.loadavg) others: $(others) listening: $(lsof -nP -iTCP:54611 -iTCP:54624 -iTCP:54625 -sTCP:LISTEN 2>/dev/null | wc -l | tr -d ' ')" >> $IDX
+exit $RC

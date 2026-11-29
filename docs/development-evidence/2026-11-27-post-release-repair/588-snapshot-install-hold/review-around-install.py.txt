@@ -1,0 +1,20 @@
+"""Phase 588, at review: the longest card (turn to showing) among cards whose turn fell between one
+second before an install's storage task began and five seconds after it was handed to the page; and
+whether the cards typed in that window all showed. From the builder's raw run files."""
+import json, sys
+for path in sys.argv[1:]:
+    d = json.load(open(path)); name = path.split('/')[-1]
+    for role in 'AB':
+        seen = d['page'][role]['seen']
+        cards = [c for c in d['cards'] if c['role'] == role and not c.get('error')]
+        m = d['worker'][role]['m']; cur = None; out = []
+        for r in m:
+            t, tag = r[0], r[1]
+            if tag == 'i:task': cur = {'i:task': t}
+            elif cur is not None and tag == 'i:promoted':
+                cur[tag] = t; out.append(cur); cur = None
+        for n, x in enumerate(out, 1):
+            win = [c for c in cards if x['i:task'] - 1000 <= c['slot'] < x['i:promoted'] + 5000]
+            during = [c for c in win if x['i:task'] <= c['slot'] < x['i:promoted']]
+            ts = [seen[c['id']][0] - c['slot'] for c in win if c['id'] in seen]
+            print(name, role, 'install', n, 'task ms', x['i:promoted'] - x['i:task'], 'cards in window', len(win), 'with a turn during the task', len(during), 'not shown', sum(c['id'] not in seen for c in win), 'longest', round(max(ts)), 'held max', max(c.get('held', 0) for c in win))

@@ -1,0 +1,38 @@
+#!/bin/zsh
+# lab588: the shared browser lock (from lab583). Sourced by build.sh and run.sh. take_lock waits up
+# to 30 minutes, trying every 15 s; on timeout it removes the lock only if no test process runs
+# (stale), and says so.
+S=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad
+B=$S/588b
+L=$S/locks/browser
+W=/Users/thomasingalls/Code/done/.claude/worktrees/agent-a667f19bc117cb8f8
+IDX=$B/runs/index.txt
+mkdir -p $B/runs
+others() {
+  pgrep -fl 'vitest|playwright test|node --test|chrome-headless-shell|Chromium|Google Chrome for Testing' \
+    | grep -v lab588 | cut -c1-140 | tr '\n' ';'
+}
+take_lock() {
+  local deadline=$(( $(date +%s) + 1800 ))
+  while ! mkdir $L 2>/dev/null; do
+    if (( $(date +%s) >= deadline )); then
+      local o="$(others)"
+      echo "lock wait over 30 min $(date +%T); owner: $(cat $L/owner 2>/dev/null); test processes: ${o:-none}" >> $IDX
+      if [ -z "$o" ]; then
+        rm -rf $L
+        mkdir $L || return 1
+        echo "stale lock removed and taken $(date +%T)" >> $IDX
+        break
+      fi
+      return 1
+    fi
+    sleep 15
+  done
+  echo "588" > $L/owner
+  echo "lock taken $(date +%T)" >> $IDX
+  return 0
+}
+release_lock() {
+  rm -rf $L
+  echo "lock released $(date +%T)" >> $IDX
+}

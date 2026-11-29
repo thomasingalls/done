@@ -1,0 +1,657 @@
+{
+ "phase": 588,
+ "base": "b67fa9565",
+ "basePatches": [
+  "0001-phases-583-585-587-records.patch",
+  "0002-phase-584-history-upload-trigger.patch",
+  "0003-phase-586-reduction-commit-input-cut.patch"
+ ],
+ "worktree": {
+  "path": "/Users/thomasingalls/Code/done/.claude/worktrees/agent-a667f19bc117cb8f8",
+  "startedAt": "60413e4c8",
+  "switchedTo": "b67fa9565",
+  "how": "git checkout --detach b67fa9565, sparse-checkout without the two large evidence folders, the three patches applied with git apply --whitespace=nowarn, as the rules list"
+ },
+ "built": false,
+ "whyNotBuilt": "The change that lets typing through (option P, the prepared handoff for non-fold installs) amends docs/account-prepared-remote-handoff-design.md:14-15 (\"History installation retains the original fenced path\"); the brief reserves amendments to the operator.",
+ "securityReviewOwed": "only if option P or I is chosen and built",
+ "productFilesChanged": [],
+ "testFilesChanged": [],
+ "seed": "565i/lab/snap-2000 (phase 583)",
+ "scenario": "both devices type a card every 0.4 s; 30 s idle; A Check history + Create; B Check history + Verify (admission); 25 s; optional second round after LAB_BULK long cards with Resume before Create; card timed from its slot to its showing in the page",
+ "runs": {
+  "base-u0": {
+   "what": "base build, unreduced devices, 0 ms, one admission (148 KB)",
+   "rawFile": "/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/runs/base-u0.json",
+   "rawSha256": "780ef75d736c6a43855a30c83f9c59be529db114cdcd6e5ce2eef0af79ed836e",
+   "rtt": 0,
+   "commands": [
+    {
+     "name": "create1",
+     "role": "A",
+     "shown": true,
+     "ok": true,
+     "ms": 18639
+    },
+    {
+     "name": "verify1",
+     "role": "B",
+     "shown": true,
+     "ok": true,
+     "ms": 19972
+    },
+    {
+     "name": "create2",
+     "role": "A",
+     "shown": false,
+     "ok": null,
+     "ms": null
+    }
+   ],
+   "serviceRecords": [
+    {
+     "sequence": 1,
+     "admitted": 1,
+     "bytes": 150833
+    }
+   ],
+   "missingAfterSettle": [
+    0,
+    0
+   ],
+   "errors": 0,
+   "devices": {
+    "A": {
+     "cards": {
+      "idleMax": 51,
+      "idleN": 50,
+      "after": {
+       "verify1": {
+        "n": 8,
+        "max": 2535,
+        "readOnlyMax": 2127
+       }
+      }
+     },
+     "installs": [
+      {
+       "records": 15230,
+       "updateBytes": 74602,
+       "result": "installed",
+       "ms": {
+        "fetch": 190,
+        "pageHeadAndFlush": 35,
+        "state": 56,
+        "verify": 26,
+        "retainedCheck": 0,
+        "loadAndCensus": 70,
+        "cutsAndSyncCheck": 438,
+        "witnessSealCommit": 47,
+        "readbackFullReference": 2085,
+        "toPage": 21,
+        "storageTask": 2722,
+        "pageQueueHeld": 2783
+       }
+      }
+     ]
+    },
+    "B": {
+     "cards": {
+      "idleMax": 60,
+      "idleN": 51,
+      "after": {
+       "verify1": {
+        "n": 12,
+        "max": 1218,
+        "readOnlyMax": 794
+       }
+      }
+     },
+     "installs": [
+      {
+       "records": 6423,
+       "updateBytes": 74602,
+       "result": "installed",
+       "ms": {
+        "fetch": 172,
+        "pageHeadAndFlush": 4,
+        "state": 39,
+        "verify": 32,
+        "retainedCheck": 0,
+        "loadAndCensus": 51,
+        "cutsAndSyncCheck": 76,
+        "witnessSealCommit": 41,
+        "readbackFullReference": 894,
+        "toPage": 17,
+        "storageTask": 1133,
+        "pageQueueHeld": 1159
+       }
+      }
+     ]
+    }
+   }
+  },
+  "base-r0": {
+   "what": "base build, reduced devices, 0 ms, one admission (148 KB)",
+   "rawFile": "/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/runs/base-r0.json",
+   "rawSha256": "9f1d931c8717199524fe3efe9f90656ee3c0b2730ed7f09069c16bc351c6fb52",
+   "rtt": 0,
+   "commands": [
+    {
+     "name": "create1",
+     "role": "A",
+     "shown": true,
+     "ok": true,
+     "ms": 24736
+    },
+    {
+     "name": "verify1",
+     "role": "B",
+     "shown": true,
+     "ok": true,
+     "ms": 21089
+    },
+    {
+     "name": "create2",
+     "role": "A",
+     "shown": false,
+     "ok": null,
+     "ms": null
+    }
+   ],
+   "serviceRecords": [
+    {
+     "sequence": 1,
+     "admitted": 1,
+     "bytes": 147595
+    }
+   ],
+   "missingAfterSettle": [
+    0,
+    0
+   ],
+   "errors": 0,
+   "devices": {
+    "A": {
+     "cards": {
+      "idleMax": 64,
+      "idleN": 50,
+      "after": {
+       "verify1": {
+        "n": 13,
+        "max": 379,
+        "readOnlyMax": 0
+       }
+      }
+     },
+     "installs": [
+      {
+       "records": 1403,
+       "updateBytes": 72992,
+       "result": "installed",
+       "ms": {
+        "fetch": 219,
+        "pageHeadAndFlush": 38,
+        "state": 28,
+        "verify": 25,
+        "retainedCheck": 8,
+        "loadAndCensus": 11,
+        "cutsAndSyncCheck": 34,
+        "witnessSealCommit": 31,
+        "readbackFullReference": 443,
+        "toPage": 20,
+        "storageTask": 580,
+        "pageQueueHeld": 642
+       }
+      }
+     ]
+    },
+    "B": {
+     "cards": {
+      "idleMax": 70,
+      "idleN": 50,
+      "after": {
+       "verify1": {
+        "n": 13,
+        "max": 568,
+        "readOnlyMax": 158
+       }
+      }
+     },
+     "installs": [
+      {
+       "records": 1392,
+       "updateBytes": 72992,
+       "result": "installed",
+       "ms": {
+        "fetch": 145,
+        "pageHeadAndFlush": 2,
+        "state": 10,
+        "verify": 32,
+        "retainedCheck": 6,
+        "loadAndCensus": 12,
+        "cutsAndSyncCheck": 34,
+        "witnessSealCommit": 24,
+        "readbackFullReference": 483,
+        "toPage": 20,
+        "storageTask": 601,
+        "pageQueueHeld": 627
+       }
+      }
+     ]
+    }
+   }
+  },
+  "proto-u0": {
+   "what": "lab-only prototype of option P, unreduced, 0 ms, admissions of 148 KB and 1.36 MB",
+   "rawFile": "/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/runs/proto-u0.json",
+   "rawSha256": "6f874b9343c41739eaae1638be22f69d500e00fe6102adf7085156bbfa286e14",
+   "rtt": 0,
+   "commands": [
+    {
+     "name": "create1",
+     "role": "A",
+     "shown": true,
+     "ok": true,
+     "ms": 18549
+    },
+    {
+     "name": "verify1",
+     "role": "B",
+     "shown": true,
+     "ok": true,
+     "ms": 20095
+    },
+    {
+     "name": "resume2",
+     "role": "A",
+     "shown": true,
+     "ok": true,
+     "ms": 3027
+    },
+    {
+     "name": "create2",
+     "role": "A",
+     "shown": true,
+     "ok": true,
+     "ms": 7395
+    },
+    {
+     "name": "verify2",
+     "role": "B",
+     "shown": true,
+     "ok": true,
+     "ms": 8097
+    }
+   ],
+   "serviceRecords": [
+    {
+     "sequence": 1,
+     "admitted": 1,
+     "bytes": 148215
+    },
+    {
+     "sequence": 2,
+     "admitted": 1,
+     "bytes": 1356765
+    }
+   ],
+   "missingAfterSettle": [
+    0,
+    0
+   ],
+   "errors": 0,
+   "devices": {
+    "A": {
+     "cards": {
+      "idleMax": 55,
+      "idleN": 51,
+      "after": {
+       "verify1": {
+        "n": 12,
+        "max": 74,
+        "readOnlyMax": 0
+       },
+       "verify2": {
+        "n": 13,
+        "max": 289,
+        "readOnlyMax": 0
+       }
+      }
+     },
+     "installs": [
+      {
+       "records": 15206,
+       "updateBytes": 73296,
+       "result": "installed",
+       "ms": {
+        "fetch": 240,
+        "pageHeadAndFlush": null,
+        "state": 35,
+        "verify": 25,
+        "retainedCheck": 0,
+        "loadAndCensus": 68,
+        "cutsAndSyncCheck": 470,
+        "witnessSealCommit": 52,
+        "readbackFullReference": 2071,
+        "toPage": 63,
+        "storageTask": 2721,
+        "pageQueueHeld": 55
+       }
+      },
+      {
+       "records": 16969,
+       "updateBytes": 677570,
+       "result": "installed",
+       "ms": {
+        "fetch": 631,
+        "pageHeadAndFlush": null,
+        "state": 49,
+        "verify": 219,
+        "retainedCheck": 0,
+        "loadAndCensus": 96,
+        "cutsAndSyncCheck": 564,
+        "witnessSealCommit": 65,
+        "readbackFullReference": 3231,
+        "toPage": 110,
+        "storageTask": 4224,
+        "pageQueueHeld": 110
+       }
+      }
+     ]
+    },
+    "B": {
+     "cards": {
+      "idleMax": 66,
+      "idleN": 51,
+      "after": {
+       "verify1": {
+        "n": 12,
+        "max": 68,
+        "readOnlyMax": 0
+       },
+       "verify2": {
+        "n": 12,
+        "max": 220,
+        "readOnlyMax": 0
+       }
+      }
+     },
+     "installs": [
+      {
+       "records": 6414,
+       "updateBytes": 73296,
+       "result": "installed",
+       "ms": {
+        "fetch": 185,
+        "pageHeadAndFlush": null,
+        "state": 26,
+        "verify": 31,
+        "retainedCheck": 0,
+        "loadAndCensus": 51,
+        "cutsAndSyncCheck": 104,
+        "witnessSealCommit": 42,
+        "readbackFullReference": 904,
+        "toPage": 62,
+        "storageTask": 1158,
+        "pageQueueHeld": 45
+       }
+      },
+      {
+       "records": 8673,
+       "updateBytes": 677570,
+       "result": "installed",
+       "ms": {
+        "fetch": 609,
+        "pageHeadAndFlush": null,
+        "state": 36,
+        "verify": 272,
+        "retainedCheck": 0,
+        "loadAndCensus": 69,
+        "cutsAndSyncCheck": 135,
+        "witnessSealCommit": 54,
+        "readbackFullReference": 1593,
+        "toPage": 93,
+        "storageTask": 2159,
+        "pageQueueHeld": 92
+       }
+      }
+     ]
+    }
+   }
+  },
+  "base-r0b": {
+   "what": "base build, reduced devices, 0 ms, admissions of 148 KB and 1.36 MB",
+   "rawFile": "/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/runs/base-r0b.json",
+   "rawSha256": "090d92096fff8a225d44d6f3a033c5dde81df18dc584603a6cd6071b95128dfa",
+   "rtt": 0,
+   "commands": [
+    {
+     "name": "create1",
+     "role": "A",
+     "shown": true,
+     "ok": true,
+     "ms": 24361
+    },
+    {
+     "name": "verify1",
+     "role": "B",
+     "shown": true,
+     "ok": true,
+     "ms": 20774
+    },
+    {
+     "name": "resume2",
+     "role": "A",
+     "shown": true,
+     "ok": true,
+     "ms": 2573
+    },
+    {
+     "name": "create2",
+     "role": "A",
+     "shown": true,
+     "ok": true,
+     "ms": 8334
+    },
+    {
+     "name": "verify2",
+     "role": "B",
+     "shown": true,
+     "ok": true,
+     "ms": 9490
+    }
+   ],
+   "serviceRecords": [
+    {
+     "sequence": 1,
+     "admitted": 1,
+     "bytes": 147589
+    },
+    {
+     "sequence": 2,
+     "admitted": 1,
+     "bytes": 1560829
+    }
+   ],
+   "missingAfterSettle": [
+    0,
+    0
+   ],
+   "errors": 0,
+   "devices": {
+    "A": {
+     "cards": {
+      "idleMax": 58,
+      "idleN": 50,
+      "after": {
+       "verify1": {
+        "n": 12,
+        "max": 410,
+        "readOnlyMax": 0
+       },
+       "verify2": {
+        "n": 9,
+        "max": 2114,
+        "readOnlyMax": 1700
+       }
+      }
+     },
+     "installs": [
+      {
+       "records": 1403,
+       "updateBytes": 72989,
+       "result": "installed",
+       "ms": {
+        "fetch": 158,
+        "pageHeadAndFlush": 11,
+        "state": 30,
+        "verify": 26,
+        "retainedCheck": 5,
+        "loadAndCensus": 11,
+        "cutsAndSyncCheck": 34,
+        "witnessSealCommit": 19,
+        "readbackFullReference": 445,
+        "toPage": 30,
+        "storageTask": 570,
+        "pageQueueHeld": 616
+       }
+      },
+      {
+       "records": 3428,
+       "updateBytes": 779608,
+       "result": "installed",
+       "ms": {
+        "fetch": 640,
+        "pageHeadAndFlush": 76,
+        "state": 78,
+        "verify": 245,
+        "retainedCheck": 10,
+        "loadAndCensus": 29,
+        "cutsAndSyncCheck": 110,
+        "witnessSealCommit": 54,
+        "readbackFullReference": 1452,
+        "toPage": 55,
+        "storageTask": 1978,
+        "pageQueueHeld": 2120
+       }
+      }
+     ]
+    },
+    "B": {
+     "cards": {
+      "idleMax": 59,
+      "idleN": 50,
+      "after": {
+       "verify1": {
+        "n": 12,
+        "max": 540,
+        "readOnlyMax": 129
+       },
+       "verify2": {
+        "n": 9,
+        "max": 2184,
+        "readOnlyMax": 1760
+       }
+      }
+     },
+     "installs": [
+      {
+       "records": 1392,
+       "updateBytes": 72989,
+       "result": "installed",
+       "ms": {
+        "fetch": 153,
+        "pageHeadAndFlush": 14,
+        "state": 30,
+        "verify": 31,
+        "retainedCheck": 7,
+        "loadAndCensus": 14,
+        "cutsAndSyncCheck": 33,
+        "witnessSealCommit": 18,
+        "readbackFullReference": 470,
+        "toPage": 34,
+        "storageTask": 603,
+        "pageQueueHeld": 655
+       }
+      },
+      {
+       "records": 3552,
+       "updateBytes": 779608,
+       "result": "installed",
+       "ms": {
+        "fetch": 655,
+        "pageHeadAndFlush": 68,
+        "state": 92,
+        "verify": 327,
+        "retainedCheck": 11,
+        "loadAndCensus": 26,
+        "cutsAndSyncCheck": 82,
+        "witnessSealCommit": 33,
+        "readbackFullReference": 1455,
+        "toPage": 72,
+        "storageTask": 2026,
+        "pageQueueHeld": 2180
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "labFiles": {
+  "lab-build.sh.txt": "952447c9ad4dd9937fe133a74d7bcfeba11d90e140adf223768c119a6042e198",
+  "lab-cards.txt": "c8cedd4243f87416148c0b6cc36331c05f4a969513bf45f3e7243fedab48cb3f",
+  "lab-harness.ts.txt": "b5798644f5ac7244cd72781b91a066f53e63b00e681c1cdbbbf862f8fa981c60",
+  "lab-index.txt": "c9bdae9afdcc1fc3a18a2f046b069be28e7677534e4e506d1053847d0910654c",
+  "lab-instrument.ts.txt": "202344036cb98bf0aae802a8c46cb8150aa846662227f92d14723fd2665116e5",
+  "lab-lock.sh.txt": "0b607543ee0d306ed232a99480178864993fa47f21f0c1cec67b5582cc823c85",
+  "lab-playwright.config.ts.txt": "f4ccd37146312f2e77d736e4e22ea1351ec53b55b9fbb1ec935ea276d5bcdd53",
+  "lab-run.sh.txt": "4d3b4992911214d686747ef7c303431a33e3e7396a0a7a803b7b328132e49f99",
+  "lab-series.py.txt": "e459763fd727acba0103dd1a61a4e77f0377c73a2081651401134f0fe06f355d",
+  "lab-steps.py.txt": "cfe06250fe7b565512ad12e3fde4ba6e086082153bbd96be60cb419630009bff",
+  "lab-steps.txt": "60df0dedd5ade7a2bdd59d7c76a774a75d1f5ea64555cf086ef8ae2b7750dd9a",
+  "lab-summarize.py.txt": "857e765630b833f9511b50b364ed482c3f11da61f18126d70e72607f695cf046",
+  "lab-summary.txt": "280cf72e308fa7d3c120c74046117de3fe79ba8a1acb56247f9fe7c0365c00ce",
+  "lab-vite.config.ts.txt": "dab5a5266f5f4d9c13df2ccc5e72015889c8a086bce8b7c330883d2edbacfcfe"
+ },
+ "unitTests": "none run: no product or test file changed",
+ "variants": "none: nothing built",
+ "gate": "not applicable: nothing built; prototype numbers in runs.proto-u0 (small snapshot passes the bound at 0 ms; larger snapshot confounded by the long cards; 50 ms not run)",
+ "lock": "taken for every build and run, released after each (lab-index.txt)",
+ "refusedToolCalls": [
+  "one compound shell command (a heredoc writing series.py and running it) was refused by the worktree isolation check; the script was written with the Write tool and run as a plain command instead, which is the form the check asks for"
+ ],
+ "coordinatorReview": {
+  "by": "the coordinating session",
+  "date": "2026-11-29",
+  "built": false,
+  "committedBy": "not the coordinating session; cut as a patch for the operator to sign, at their standing request of 2026-11-29",
+  "recomputed": {
+   "how": "two scripts of the coordinating session's own over the builder's four raw run files",
+   "findingsHold": true,
+   "differences": [
+    "idle maximum 76 ms on both devices over the whole 30 s, against 51 and 60 ms with the first 10 s left out",
+    "prototype's longest card near the small install 77 / 76 ms in a shorter window, against 96 / 109 ms"
+   ]
+  },
+  "read": [
+   "the scope line, quoted exactly; no recorded reason found",
+   "the incremental ledger does not extend over an installation record",
+   "both handoffs take their input through the same bound",
+   "the prototype's edit"
+  ],
+  "notChecked": [
+   "section 3 beyond one reading of installHistory",
+   "the crash argument",
+   "the fold path"
+  ],
+  "decidedByTheCoordinatingSession": "to have option P built next as a patch the operator signs or refuses; the operator has not ruled on amending the scope line",
+  "forTheOperator": [
+   "option P amends a recorded design line",
+   "P frees typing only; sending and receiving still wait behind each install",
+   "the larger snapshot is not settled even with P; the lab gate has to run again",
+   "one run per scenario, one desktop, no phone, no network delay"
+  ]
+ }
+}

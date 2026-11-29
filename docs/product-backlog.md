@@ -403,6 +403,28 @@ production. Pruning the log does not shrink the document; see compaction below.
   "unskippable pause on user input" from automatic maintenance: typing does not cause it, the
   admission does. It goes past the 1.5 to 2.2 s the operator accepted for now. Measure it on a
   reduced device; then consider installing in slices or beside writes.
+  *Measured in [phase 588](development-evidence/2026-11-27-post-release-repair/588-snapshot-install-hold/README.md),
+  not built.* A short lab scenario reproduces it (manual Create on A, Verify on B, both typing a
+  card every 0.4 s, about 1.5 minutes per admission): after a 148 KB admission, cards took up to
+  2,535 ms (A, 15,230 saved records) and 1,218 ms (B, 6,423) from their turn to the page; on
+  reduced devices (about 1,400 records) up to 379 and 568 ms; with a 1.36 MB snapshot on reduced
+  devices up to 2,114 and 2,184 ms. The page is idle meanwhile: it waits for its input queue,
+  which the install holds because it uses the fenced handoff. Almost all of the install is the
+  readback after the commit: the incremental ledger does not extend over an installation record,
+  so the device re-checks every saved record (0.44 s at 1,400 records, 0.9 s at 6,400, 2.1 s at
+  15,200, 3.2 s at 17,000). What must have no write in between is the witness-to-commit span,
+  which the storage queue keeps exclusive, not the page fence; and, on the fold path only, the
+  unsent-writing check through the commit (phase 550), which does need the page fence. Options:
+  **P** install through the prepared handoff that receipts use, the fold path still fenced; same
+  checks and storage task; amends the scope line of the 2026-10-12 prepared-handoff design
+  ("History installation retains the original fenced path"); a lab-only prototype took the
+  small-snapshot hold under 110 ms; sync both ways still waits 0.6 to 4.2 s per install. **I** an
+  incremental readback over installations (a verification change; would also shorten the sync
+  hold). **R** local reduction under steady typing (reduced installs still hold 0.6 to 2.1 s).
+  **C** input cuts the install before its commit (never installs under steady typing). The
+  coordinating session chose to have P built next as a patch for the operator to sign or refuse;
+  the operator has not ruled. Not measured: a phone, a network delay, the fold path under P,
+  30,000-record devices.
 - **AUTO-HIST-HINT-RESTARTS — hints that change nothing restart a paused sequence** (phase 583,
   measured). The session renewal and the notification re-subscription each call the scheduler's
   `hint`. A device's own catalog change hints that device too. Each ends a paused sequence, and
@@ -413,6 +435,13 @@ production. Pruning the log does not shrink the document; see compaction below.
   583, measured). It needs ten quiet seconds. A device whose person never pauses that long never
   reduces: 18 minutes, no attempt. Phase 580 gave history a bounded start for the same reason.
   Doing the same here waits on AUTO-HIST-STATUS-WAKES-REDUCTION.
+  *Phase 588:* reduction also shortens a snapshot install's readback (0.44 s at about 1,400
+  records against 2.1 s at 15,200), but a reduced install still holds the page 0.6 s (small
+  snapshot) to 2.1 s (1.36 MB) at the base, so it does not settle HIST-INSTALL-HOLDS-WRITING alone.
+- **CARD-RENDER-LARGE-DAY — a day holding very long cards slows every card's showing** (phase 588,
+  lab, not traced). After two cards of 250,000 characters on the active day, each new card took 95
+  to 145 ms at the median from its turn to the page with nothing else running, against 35 to 38 ms
+  before. Probably rendering; the page's main thread showed no gap over 200 ms.
 - **SYNC-STEADY-TYPING-BACKLOG — under steady typing on two devices, cards reach the other device
   later and later** (phase 583, lab, with or without a command running). With a card every 0.4 s
   on both devices, the median arrival went from 2.5 to 4.5 s in the first minute to 11.8 to 13.4 s
