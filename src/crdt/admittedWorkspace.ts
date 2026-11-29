@@ -59,7 +59,12 @@ import {
   type TextTarget,
   type CommandValue,
 } from './workspaceCommands';
-import { ActionTooLarge, MAX_ACTION_TEXT_UNITS, TOO_LARGE_FOR_ONE_ACTION } from './actionSize';
+import {
+  ActionTooLarge,
+  MAX_ACTION_TEXT_UNITS,
+  OVER_TEXT_CEILING_MESSAGE,
+  TOO_LARGE_FOR_ONE_ACTION,
+} from './actionSize';
 import {
   localWorkspacePreparation,
   type PreparationScope,
@@ -714,7 +719,7 @@ export const createAdmittedWorkspace = async (
   ): WorkspaceTicket => {
     live();
     if (command.kind === 'compose' && command.text.length > MAX_ACTION_TEXT_UNITS)
-      throw new ActionTooLarge();
+      throw new ActionTooLarge(OVER_TEXT_CEILING_MESSAGE);
     const group = ++nextGroup,
       bytes = encode({
         command,
@@ -1064,7 +1069,7 @@ export const createAdmittedWorkspace = async (
           if (!editableTarget(doc, captured, today()))
             throw Error('This card is frozen or no longer editable.');
           if (action.name === 'insert' && action.text.length > MAX_ACTION_TEXT_UNITS)
-            throw new ActionTooLarge();
+            throw new ActionTooLarge(OVER_TEXT_CEILING_MESSAGE);
           return submit({
             kind: 'text',
             target: captured,

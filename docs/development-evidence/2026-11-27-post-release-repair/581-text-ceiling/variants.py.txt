@@ -1,0 +1,93 @@
+"""Phase 581 wrong variants. Each replaces one exact snippet (exactly once) in one product file,
+runs only the test files that cover that file, records which tests fail, and restores the file."""
+import json, os, shutil, subprocess, sys, time
+
+ROOT = '/Users/thomasingalls/Code/done/.claude/worktrees/agent-a644c87080bb20054'
+OUT = os.path.dirname(os.path.abspath(__file__))
+UNIT = ['test/oversizedActions.test.ts', 'test/oversizedActionsUi.test.tsx']
+UI = ['test/oversizedActionsUi.test.tsx']
+AS = 'src/crdt/actionSize.ts'
+AW = 'src/crdt/admittedWorkspace.ts'
+WU = 'src/ui/workspaceUi.tsx'
+AE = 'src/editor/admittedEditor.ts'
+COMPOSE = """    if (command.kind === 'compose' && command.text.length > MAX_ACTION_TEXT_UNITS)
+      throw new ActionTooLarge(OVER_TEXT_CEILING_MESSAGE);"""
+INSERT = """          if (action.name === 'insert' && action.text.length > MAX_ACTION_TEXT_UNITS)
+            throw new ActionTooLarge(OVER_TEXT_CEILING_MESSAGE);"""
+VARIANTS = [
+    ('V1 old constant', AS, 'MAX_ACTION_TEXT_UNITS = 256 * 1024;', 'MAX_ACTION_TEXT_UNITS = 1024 * 1024;', UNIT),
+    ('V2 bound on compose, not on insert', AW, INSERT, '', UNIT),
+    ('V3 refusal saves a prefix', AW, COMPOSE,
+     """    if (command.kind === 'compose' && command.text.length > MAX_ACTION_TEXT_UNITS) {
+      void submit({ ...command, text: command.text.slice(0, MAX_ACTION_TEXT_UNITS) }).accepted.catch(() => {});
+      throw new ActionTooLarge(OVER_TEXT_CEILING_MESSAGE);
+    }""", UNIT),
+    ('V4 ceiling on the receive path', AW, """    receive: (bytes) => {
+      live();""", """    receive: (bytes) => {
+      live();
+      if (bytes.length > MAX_ACTION_TEXT_UNITS) throw new ActionTooLarge();""", UNIT),
+    ('V5 ceiling on saved text when shown', AW, """          return {
+            text: text.toString(),
+            selection,""", """          return {
+            text: text.toString().slice(0, MAX_ACTION_TEXT_UNITS),
+            selection,""", UNIT),
+    ('V6 counts code points, not UTF-16 units', AW, COMPOSE,
+     """    if (command.kind === 'compose' && [...command.text].length > MAX_ACTION_TEXT_UNITS)
+      throw new ActionTooLarge(OVER_TEXT_CEILING_MESSAGE);""", UNIT),
+    ('V7 off by one (>= the ceiling refused)', AW, COMPOSE,
+     """    if (command.kind === 'compose' && command.text.length >= MAX_ACTION_TEXT_UNITS)
+      throw new ActionTooLarge(OVER_TEXT_CEILING_MESSAGE);""", UNIT),
+    ('V8 page shows the fixed earlier sentence', WU, 'setError(cause.message);',
+     'setError(TOO_LARGE_FOR_ONE_ACTION_MESSAGE);', UI),
+    ('V9 ceiling sentence unchanged from the earlier one', AS,
+     "'That text is over 262,144 characters, too long for one action. Split it into smaller cards, or paste it into a card in parts.';",
+     'TOO_LARGE_FOR_ONE_ACTION_MESSAGE;', UNIT),
+    ('V10 reservation guard says the ceiling sentence', AW,
+     'if (bytes.length * 2 + MAX_JOURNAL_UPDATE > MAX_PENDING_BYTES) throw new ActionTooLarge();',
+     'if (bytes.length * 2 + MAX_JOURNAL_UPDATE > MAX_PENDING_BYTES)\n        throw new ActionTooLarge(OVER_TEXT_CEILING_MESSAGE);', UNIT),
+    ('V11 reservation guard removed', AW,
+     'if (bytes.length * 2 + MAX_JOURNAL_UPDATE > MAX_PENDING_BYTES) throw new ActionTooLarge();', '', UNIT),
+    ('V12 editor shows the earlier sentence for a ceiling refusal', AE,
+     "localError = error instanceof Error ? error.message : String(error);",
+     "localError = error instanceof Error ? (error.name === 'ActionTooLarge' ? TOO_LARGE_FOR_ONE_ACTION_MESSAGE : error.message) : String(error);", UI),
+]
+
+only = sys.argv[1:]
+results = []
+for name, path, old, new, files in VARIANTS:
+    if only and not any(name.startswith(o + ' ') for o in only):
+        continue
+    full = os.path.join(ROOT, path)
+    backup = os.path.join(OUT, 'backup-' + os.path.basename(path))
+    shutil.copyfile(full, backup)
+    try:
+        src = open(full).read()
+        assert src.count(old) == 1, (name, src.count(old))
+        open(full, 'w').write(src.replace(old, new))
+        report = os.path.join(OUT, 'variant-report.json')
+        if os.path.exists(report):
+            os.remove(report)
+        began = time.time()
+        proc = subprocess.run(
+            ['timeout', '900', 'pnpm', 'exec', 'vitest', 'run', *files, '--reporter=json', '--outputFile=' + report],
+            cwd=ROOT, capture_output=True, text=True)
+        seconds = round(time.time() - began)
+        failed = []
+        if os.path.exists(report):
+            data = json.load(open(report))
+            for f in data['testResults']:
+                for t in f['assertionResults']:
+                    if t['status'] == 'failed':
+                        failed.append(t['fullName'])
+                if f.get('status') == 'failed' and not f['assertionResults']:
+                    failed.append(f['name'] + ': ' + (f.get('message') or '')[:200])
+        else:
+            failed.append('no report: exit %s %s' % (proc.returncode, proc.stderr[-400:]))
+        row = {'variant': name, 'file': path, 'exit': proc.returncode, 'seconds': seconds,
+               'caught': bool(failed), 'failed': failed}
+    finally:
+        shutil.copyfile(backup, full)
+        os.remove(backup)
+    results.append(row)
+    print(json.dumps({k: (v if k != 'failed' else v[:6]) for k, v in row.items()}), flush=True)
+json.dump(results, open(os.path.join(OUT, 'variants-' + ('-'.join(only) or 'all') + '.json'), 'w'), indent=1)

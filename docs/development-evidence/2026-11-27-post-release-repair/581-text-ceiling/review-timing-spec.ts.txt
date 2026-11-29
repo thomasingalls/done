@@ -1,0 +1,76 @@
+// COPY-ONLY (phase 581, at review; not left in the tree). The builder's timing spec, changed to
+// time one compose at each of several sizes, so the operator can see what size meets a given
+// wait. One device on the packaged build, a fresh generated account per case, timed from Enter
+// until the compose field has cleared and "Waiting to save…" is gone, as the builder's was.
+// Run as test/packaged-account/text-ceiling-581-review.spec.ts under the shared browser lock.
+import { test, expect, type Page } from '@playwright/test';
+import { loadavg } from 'node:os';
+import { appendFileSync } from 'node:fs';
+import { createdAccount } from '../device-enrollment/helpers';
+import { startService, stopService } from './server';
+
+const SIZES = (process.env['CEILING_SIZES'] ?? '262144').split(',').map(Number);
+const DEADLINE_MS = 5 * 60 * 1000;
+const OUT = process.env['CEILING_OUT'] ?? '';
+const load = () =>
+  loadavg()
+    .map((n) => n.toFixed(1))
+    .join(' ');
+const compose = (p: Page) =>
+  p.locator('.day-panel[data-active="true"] .collection[data-section="done"] .compose-field');
+const record = (row: Record<string, unknown>) => {
+  const line = JSON.stringify({ ...row, load: load(), at: new Date().toISOString() });
+  console.log(line);
+  if (OUT) appendFileSync(OUT, line + '\n');
+};
+
+for (const size of SIZES)
+  for (const [label, unit] of [
+    ['single-byte', 'x'],
+    ['three-byte', '語'],
+  ] as const)
+    test(`one compose of ${size} units, ${label}`, async ({ page }, info) => {
+      test.setTimeout(DEADLINE_MS + 2 * 60 * 1000);
+      page.setDefaultTimeout(30000);
+      const service = await startService(info.outputPath('service'));
+      try {
+        await createdAccount(page);
+        const field = compose(page);
+        await expect(field).toBeVisible();
+        const start = 'begin581r';
+        const text = start + unit.repeat(size - start.length);
+        expect(text.length).toBe(size);
+        await field.fill(text);
+        const began = Date.now();
+        await field.press('Enter');
+        let cleared: number | undefined;
+        let saved: number | undefined;
+        while (Date.now() - began < DEADLINE_MS) {
+          if (cleared === undefined && (await field.inputValue()) === '')
+            cleared = Date.now() - began;
+          if (
+            cleared !== undefined &&
+            !(await page
+              .getByText('Waiting to save…')
+              .isVisible()
+              .catch(() => false))
+          ) {
+            saved = Date.now() - began;
+            break;
+          }
+          await page.waitForTimeout(100);
+        }
+        record({
+          case: `${size} units, ${label}`,
+          units: size,
+          kind: label,
+          utf8Bytes: Buffer.byteLength(text),
+          fieldClearedMs: cleared ?? null,
+          savedMs: saved ?? null,
+          said: (await page.locator('.workspace-status').allTextContents()).join(' | '),
+        });
+        expect(saved).toBeDefined();
+      } finally {
+        await stopService(service);
+      }
+    });

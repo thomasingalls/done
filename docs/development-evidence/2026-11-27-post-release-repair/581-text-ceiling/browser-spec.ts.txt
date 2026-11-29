@@ -1,0 +1,95 @@
+// COPY-ONLY (phase 581 evidence; not left in the tree). One device on the packaged build, a fresh
+// generated account per case. Composes one card of exactly the one-action ceiling (262,144 UTF-16
+// units) and times it until the compose field clears and "Waiting to save…" is gone, as phase 548
+// timed its cards. The first case also composes one unit over and records what the page says.
+// Run as test/packaged-account/text-ceiling-581.spec.ts with run-browser.sh.txt.
+import { test, expect, type Page } from '@playwright/test';
+import { loadavg } from 'node:os';
+import { appendFileSync } from 'node:fs';
+import { createdAccount } from '../device-enrollment/helpers';
+import { startService, stopService } from './server';
+
+const CEILING = 262144;
+const DEADLINE_MS = Number(process.env['CEILING_DEADLINE_MS'] ?? 20 * 60 * 1000);
+const OUT = process.env['CEILING_OUT'] ?? '';
+const load = () =>
+  loadavg()
+    .map((n) => n.toFixed(1))
+    .join(' ');
+const compose = (p: Page) =>
+  p.locator('.day-panel[data-active="true"] .collection[data-section="done"] .compose-field');
+const record = (row: Record<string, unknown>) => {
+  const line = JSON.stringify({ ...row, load: load(), at: new Date().toISOString() });
+  console.log(line);
+  if (OUT) appendFileSync(OUT, line + '\n');
+};
+
+for (const [label, unit, refusal] of [
+  ['single-byte', 'x', true],
+  ['three-byte', '語', false],
+] as const)
+  test(`one compose of exactly the ceiling, ${label}`, async ({ page }, info) => {
+    test.setTimeout(DEADLINE_MS + 5 * 60 * 1000);
+    page.setDefaultTimeout(30000);
+    const service = await startService(info.outputPath('service'));
+    try {
+      await createdAccount(page);
+      const field = compose(page);
+      await expect(field).toBeVisible();
+      if (refusal) {
+        const over = 'o'.repeat(CEILING + 1);
+        await field.fill(over);
+        await field.press('Enter');
+        const status = page.locator('.workspace-status');
+        await expect(status).toContainText('too long for one action', { timeout: 30000 });
+        record({
+          case: 'one unit over',
+          said: (await status.textContent())?.trim(),
+          draftKept: (await field.inputValue()) === over,
+          editable: (await field.getAttribute('readonly')) === null,
+        });
+        await field.fill('');
+      }
+      const start = 'begin581x';
+      const text = start + unit.repeat(CEILING - start.length);
+      expect(text.length).toBe(CEILING);
+      await field.fill(text);
+      const began = Date.now();
+      await field.press('Enter');
+      let cleared: number | undefined;
+      let saved: number | undefined;
+      while (Date.now() - began < DEADLINE_MS) {
+        if (cleared === undefined && (await field.inputValue()) === '')
+          cleared = Date.now() - began;
+        if (
+          cleared !== undefined &&
+          !(await page
+            .getByText('Waiting to save…')
+            .isVisible()
+            .catch(() => false))
+        ) {
+          saved = Date.now() - began;
+          break;
+        }
+        await page.waitForTimeout(100);
+      }
+      record({
+        case: `exactly ${CEILING} units, ${label}`,
+        utf8Bytes: Buffer.byteLength(text),
+        fieldClearedMs: cleared ?? null,
+        savedMs: saved ?? null,
+        deadlineMs: DEADLINE_MS,
+        // The status line exists only while it has something to say.
+        said: (await page.locator('.workspace-status').allTextContents()).join(' | '),
+        cardShown: (
+          (await page
+            .locator('.shell')
+            .textContent({ timeout: 5000 })
+            .catch(() => '')) ?? ''
+        ).includes(start),
+      });
+      expect(saved).toBeDefined();
+    } finally {
+      await stopService(service);
+    }
+  });

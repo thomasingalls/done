@@ -1,0 +1,17 @@
+
+Running 6 tests using 1 worker
+
+{"case":"262144 units, single-byte","units":262144,"kind":"single-byte","utf8Bytes":262144,"fieldClearedMs":18889,"savedMs":18897,"said":"","load":"4.1 3.9 5.1","at":"2026-11-29T10:47:24.813Z"}
+  ✓  1 test/packaged-account/text-ceiling-581-review.spec.ts:32:5 › one compose of 262144 units, single-byte (21.5s)
+{"case":"262144 units, three-byte","units":262144,"kind":"three-byte","utf8Bytes":786414,"fieldClearedMs":29737,"savedMs":29748,"said":"","load":"3.6 3.8 5.0","at":"2026-11-29T10:47:57.312Z"}
+  ✓  2 test/packaged-account/text-ceiling-581-review.spec.ts:32:5 › one compose of 262144 units, three-byte (32.5s)
+{"case":"200000 units, single-byte","units":200000,"kind":"single-byte","utf8Bytes":200000,"fieldClearedMs":11213,"savedMs":11219,"said":"","load":"3.2 3.7 5.0","at":"2026-11-29T10:48:10.867Z"}
+  ✓  3 test/packaged-account/text-ceiling-581-review.spec.ts:32:5 › one compose of 200000 units, single-byte (13.5s)
+{"case":"200000 units, three-byte","units":200000,"kind":"three-byte","utf8Bytes":599982,"fieldClearedMs":17436,"savedMs":17448,"said":"","load":"3.3 3.7 4.9","at":"2026-11-29T10:48:30.714Z"}
+  ✓  4 test/packaged-account/text-ceiling-581-review.spec.ts:32:5 › one compose of 200000 units, three-byte (19.8s)
+{"case":"160000 units, single-byte","units":160000,"kind":"single-byte","utf8Bytes":160000,"fieldClearedMs":7509,"savedMs":7514,"said":"","load":"3.0 3.6 4.9","at":"2026-11-29T10:48:40.527Z"}
+  ✓  5 test/packaged-account/text-ceiling-581-review.spec.ts:32:5 › one compose of 160000 units, single-byte (9.8s)
+{"case":"160000 units, three-byte","units":160000,"kind":"three-byte","utf8Bytes":479982,"fieldClearedMs":11135,"savedMs":11143,"said":"","load":"2.8 3.6 4.9","at":"2026-11-29T10:48:54.013Z"}
+  ✓  6 test/packaged-account/text-ceiling-581-review.spec.ts:32:5 › one compose of 160000 units, three-byte (13.5s)
+
+  6 passed (1.9m)

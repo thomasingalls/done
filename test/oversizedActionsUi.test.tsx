@@ -12,6 +12,7 @@ import type { AdmittedTextSurface } from '../src/editor/admittedText';
 import type { AdmissionStatus } from '../src/crdt/admission';
 import {
   ActionTooLarge,
+  OVER_TEXT_CEILING_MESSAGE,
   TOO_LARGE_FOR_ONE_ACTION,
   TOO_LARGE_FOR_ONE_ACTION_MESSAGE,
 } from '../src/crdt/actionSize';
@@ -96,7 +97,12 @@ const render = async (workspace: AdmittedWorkspace) => {
   };
 };
 
-for (const [label, command] of [
+// Phase 581: the text ceiling has its own sentence; the other refusals keep the earlier one.
+const OVER_CEILING =
+  'That text is over 262,144 characters, too long for one action. Split it into smaller cards, or paste it into a card in parts.';
+const EARLIER =
+  'That text is too long for one action. Split it into smaller cards, or paste it into a card in parts.';
+for (const [label, command, sentence] of [
   [
     'a refused action',
     () => ({
@@ -109,12 +115,21 @@ for (const [label, command] of [
         value: TOO_LARGE_FOR_ONE_ACTION,
       }),
     }),
+    EARLIER,
   ],
   [
-    'an input over the one-action ceiling',
+    'an input the queue could never hold',
     () => {
       throw new ActionTooLarge();
     },
+    EARLIER,
+  ],
+  [
+    'an input over the one-action text ceiling',
+    () => {
+      throw new ActionTooLarge(OVER_TEXT_CEILING_MESSAGE);
+    },
+    OVER_CEILING,
   ],
 ] as const)
   it(`${label} keeps the draft and says the text is too long, not that storage failed`, async () => {
@@ -123,10 +138,49 @@ for (const [label, command] of [
     expect(page.field.value).toBe('a long draft');
     expect(page.field.readOnly).toBe(false);
     const status = page.host.querySelector('.workspace-status')?.textContent ?? '';
-    expect(status).toContain(TOO_LARGE_FOR_ONE_ACTION_MESSAGE);
+    expect(status).toContain(sentence);
+    expect(status).not.toContain(sentence === EARLIER ? OVER_CEILING : EARLIER);
     expect(status).not.toContain('storage');
     expect(page.host.textContent).not.toContain('Waiting to save');
   });
+
+it('a paste over the text ceiling says its own sentence beside the editor, which keeps its text', async () => {
+  const input = vi.fn<AdmittedTextSurface['input']>(() => {
+    throw new ActionTooLarge(OVER_TEXT_CEILING_MESSAGE);
+  });
+  const surface: AdmittedTextSurface = {
+    status: active,
+    read: () => ({
+      text: 'line',
+      selection: EditorSelection.single(4).toJSON(),
+      undo: 0,
+      redo: 0,
+    }),
+    input,
+    subscribe: () => () => {},
+    onStatus: () => () => {},
+    retry() {},
+    discardPending() {},
+  };
+  const parent = document.createElement('div');
+  document.body.append(parent);
+  const editor = createAdmittedEditor({ parent, document: surface });
+  cleanups.push(() => {
+    editor.destroy();
+    parent.remove();
+  });
+  // jsdom has no DataTransfer: a paste event carrying the clipboard's plain text.
+  const pasted = 'x'.repeat(262145);
+  const paste = new Event('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(paste, 'clipboardData', {
+    value: { getData: (type: string) => (type === 'text/plain' ? pasted : '') },
+  });
+  editor.view.contentDOM.dispatchEvent(paste);
+  expect(input).toHaveBeenCalledOnce();
+  expect(input.mock.calls[0]![0]).toEqual({ name: 'insert', text: pasted });
+  expect(parent.querySelector('[role=status] span')?.textContent).toBe(OVER_CEILING);
+  expect(editor.view.state.doc.toString()).toBe('line');
+});
 
 it('removing Goals lines refused for too much text says so instead of nothing removed', async () => {
   const input = vi.fn(() => ({

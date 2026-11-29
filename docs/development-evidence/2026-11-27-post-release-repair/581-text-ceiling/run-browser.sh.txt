@@ -1,0 +1,27 @@
+#!/bin/zsh
+# Phase 581: the one browser run, under the shared lock. Takes the lock (waits up to 30 minutes,
+# trying every 15 s), runs the temporary ceiling spec on the packaged build, releases the lock in a
+# trap so a failure also releases it.
+set -u
+ROOT=/Users/thomasingalls/Code/done/.claude/worktrees/agent-a644c87080bb20054
+S=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad
+L=$S/locks/browser
+OUT=$S/581b
+deadline=$((SECONDS + 1800))
+until mkdir $L 2>/dev/null; do
+  if [ $SECONDS -ge $deadline ]; then
+    echo "LOCK NOT TAKEN after 30 minutes; owner: $(cat $L/owner 2>/dev/null)"
+    exit 3
+  fi
+  sleep 15
+done
+trap 'rm -rf $L; echo "lock released $(date +%T)"' EXIT INT TERM
+echo 581 > $L/owner
+echo "lock taken $(date +%T); load $(uptime | sed 's/.*averages: //')"
+cd $ROOT
+rm -f $OUT/browser-rows.jsonl
+CEILING_OUT=$OUT/browser-rows.jsonl CEILING_DEADLINE_MS=1200000 timeout 3000 \
+  pnpm exec playwright test --config playwright.packaged-account.config.ts \
+  test/packaged-account/text-ceiling-581.spec.ts > $OUT/browser-run.txt 2>&1
+echo "playwright exit $?"
+echo "load after $(uptime | sed 's/.*averages: //')"

@@ -1,0 +1,6 @@
+NONE 305 []
+X1 CAUGHT | ['oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole', 'oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole', 'oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole'] 30.2 s
+X2 CAUGHT | ['oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole', 'oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole', 'oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole'] 45.2 s
+X3 CAUGHT | ['oversizedActions.test.ts: the one action ceiling is 262,144 UTF-16 units', 'oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole', 'oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole', 'oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole'] 30.6 s
+wrote /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/581r/out/controls.json
+exit 0

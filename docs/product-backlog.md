@@ -351,17 +351,27 @@ production. Pruning the log does not shrink the document; see compaction below.
 Phase 548 made a long card save in slices and made every other oversized action a refusal instead of
 a stall. What it left:
 
-- **TEXT-CEILING — lower the one-action text ceiling from 1,048,576 characters to 256 KiB.** The
-  operator decided this on 2026-11-12, for after the next release. One compose or paste may carry
-  1,048,576 UTF-16 units today, and saving near that takes minutes (below). A 256 KiB bound caps the
-  wait near 15 s in a browser. It is a new limit on pastes that work today, only slowly, so it needs
-  its own sentence and a decision entry when built.
+- **TEXT-CEILING — built in phase 581.** The operator decided on 2026-11-12 to lower the
+  one-action text ceiling from 1,048,576 characters to 256 KiB, for after the next release. One new
+  compose or paste now carries at most 262,144 UTF-16 units (256 Ki units), and over it the page
+  says "That text is over 262,144 characters, too long for one action. Split it into smaller cards,
+  or paste it into a card in parts." (sentence awaiting the operator's approval). Saved text and
+  writing from another device are not bounded. Measured in headless Chromium at the ceiling: both
+  single-byte and three-byte text take longer than the 15 s aimed at, so the unit and the number
+  are the operator's to confirm (figures under TEXT-SAVE-COST and in the
+  [record](development-evidence/2026-11-27-post-release-repair/581-text-ceiling/README.md)).
 - **TEXT-SAVE-COST — saving sliced text costs the square of its length.** Each 1,000-unit slice
   forks the workspace history and re-encodes the whole remaining text (read from the code; the
   split between the two is unmeasured). Measured in phase 548:
   200,000 characters took 14.5 s in headless Chromium; 1,048,576 single-byte characters took 114 s
   in Node; 696,000 three-byte characters had not finished after 23 minutes. Pastes always had this
   cost. Nothing shows progress while it runs.
+  *Phase 581* measured one compose of exactly 262,144 units once each in headless Chromium on the
+  packaged build, one device, a loaded shared Mac: 18.9 s for single-byte text and 30.9 s for
+  three-byte text (786,414 UTF-8 bytes). Both are over the 15 s TEXT-CEILING aimed at; a 256 KiB
+  byte bound would allow 87,381 three-byte characters. A paste into a card at the ceiling, a
+  phone, and the second device's receiving time are not measured.
+  At review, with nothing else running, one compose each: 262,144 characters 18.9 s single-byte and 29.7 s three-byte; 200,000 characters 11.2 s single-byte and 17.4 s three-byte; 160,000 characters 7.5 s single-byte and 11.1 s three-byte.
 - **TEXT-REDO — Redo of a card or paste over 16 KiB is refused.** Undo removes a long card in one
   step and Redo cannot bring it back, because Redo restores stored history as one change. Before
   phase 548 that Redo stalled the device. Fixing it needs a sliced Redo or a larger update limit.
@@ -377,6 +387,10 @@ a stall. What it left:
   slices arrive. A crash between slices keeps the slices saved and loses the rest, as for a paste.
   Filing a long unfiled card to Goals takes the same refusal path and is untested. In reference mode
   a refused action still emits an empty two-byte update.
+  The ceiling's sentence (phase 581) counts UTF-16 units as "characters": an emoji counts as two,
+  so text full of emoji is refused below 262,144 visible characters. `src/editor/admittedText.ts`
+  keeps its own 1,048,576-unit insert bound with a developer message; that surface is used only by
+  tests and browser harnesses, not by the app.
 
 ### Returning to the app and start-up
 

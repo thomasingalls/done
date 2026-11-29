@@ -491,26 +491,174 @@ describe.each(preparations)('%s fragmented deletion', (preparation) => {
   }, 30000);
 });
 
+// Phase 581: one new compose or paste carries at most 256 KiB of UTF-16 units, lowered from
+// 1,048,576 after the 2026-11-27 release. Literals here, so a build still on the old ceiling (or
+// counting code points, or another sentence) fails these cases instead of moving with them.
+const CEILING = 262144;
+const OVER_CEILING =
+  'That text is over 262,144 characters, too long for one action. Split it into smaller cards, or paste it into a card in parts.';
+const NEVER_QUEUED =
+  'That text is too long for one action. Split it into smaller cards, or paste it into a card in parts.';
+/** The error a synchronous refusal throws, or undefined when the input was queued instead. */
+const refusal = (act: () => unknown) => {
+  try {
+    act();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+};
+const refusedWith = (act: () => unknown, sentence: string) => {
+  const error = refusal(act);
+  expect(error).toBeInstanceOf(ActionTooLarge);
+  expect((error as Error).message).toBe(sentence);
+};
+/** Everything a refused input could have reached: the projection, storage and the outgoing feed. */
+const reached = (f: Awaited<ReturnType<typeof fixture>>) => ({
+  view: view(f.workspace),
+  disk: f.disk.map((b) => [...b].join()),
+  wal: f.wal.map((b) => [...b].join()),
+  emitted: f.emitted.length,
+});
+
+it('the one action ceiling is 262,144 UTF-16 units', () => {
+  expect(MAX_ACTION_TEXT_UNITS).toBe(CEILING);
+});
 describe.each(preparations)('%s one action ceiling', (preparation) => {
-  it('refuses, before queueing, text over the paste bound or an input the queue could never hold', async () => {
-    const { workspace: w } = await fixture(preparation);
-    await compose(w, 'before');
-    expect(() =>
-      w.command({ kind: 'compose', to: done, text: 'x'.repeat(MAX_ACTION_TEXT_UNITS + 1) }),
-    ).toThrow(ActionTooLarge);
-    expect(() =>
-      w
-        .text({ kind: 'master' })
-        .input({ name: 'insert', text: 'x'.repeat(MAX_ACTION_TEXT_UNITS + 1) }),
-    ).toThrow(ActionTooLarge);
-    // 700,000 three-byte characters is under the unit bound but over half the 4 MiB reservation.
-    expect(() => w.command({ kind: 'compose', to: done, text: '語'.repeat(700000) })).toThrow(
-      ActionTooLarge,
-    );
-    expect(w.read().cards.map((c) => c.text)).toEqual(['before']);
+  it('refuses one unit over it, for compose and for paste, before queueing and saving nothing', async () => {
+    const f = await fixture(preparation);
+    const w = f.workspace;
+    const card = await compose(w, 'before');
+    await w.whenDurable();
+    const before = reached(f);
+    const over = 'x'.repeat(CEILING + 1);
+    // A surrogate pair across the boundary: one code point fewer than the ceiling, one unit over.
+    const straddling = 'x'.repeat(CEILING - 1) + '😀';
+    expect(straddling.length).toBe(CEILING + 1);
+    for (const text of [over, straddling]) {
+      refusedWith(() => w.command({ kind: 'compose', to: done, text }), OVER_CEILING);
+      refusedWith(() => w.text({ kind: 'master' }).input({ name: 'insert', text }), OVER_CEILING);
+      refusedWith(
+        () =>
+          w
+            .text({ kind: 'card', id: card })
+            .input({ name: 'insert', text }, selection('before'.length)),
+        OVER_CEILING,
+      );
+    }
+    await w.whenDurable();
+    expect(reached(f)).toEqual(before);
     active(w);
     expect(cardText(w, await compose(w, 'after'))).toBe('after');
   });
+  it('keeps the earlier sentence for an input the queue could never hold', async () => {
+    // A copy of Goals lines carries no text ceiling; 700,000 three-byte characters is over half
+    // the 4 MiB queue reservation, so it is refused before queueing by the reservation guard.
+    const f = await fixture(preparation);
+    const w = f.workspace;
+    await compose(w, 'before');
+    await w.whenDurable();
+    const before = reached(f);
+    refusedWith(
+      () => w.command({ kind: 'copy', to: done, lines: ['語'.repeat(700000)] }),
+      NEVER_QUEUED,
+    );
+    await w.whenDurable();
+    expect(reached(f)).toEqual(before);
+    active(w);
+  });
+});
+
+describe.each(preparations)('%s exactly at the ceiling', (preparation) => {
+  it('a compose and a paste of exactly 262,144 units save whole and reopen whole', async () => {
+    const f = await fixture(preparation);
+    const w = f.workspace;
+    // Each ends on a surrogate pair whose low half is the ceiling's last unit.
+    const composed = 'c'.repeat(CEILING - 2) + '😀';
+    const pasted = 'p'.repeat(CEILING - 2) + '😀';
+    expect([composed.length, pasted.length]).toEqual([CEILING, CEILING]);
+    const card = (
+      (await settle(w.command({ kind: 'compose', to: done, text: composed }), 120000)).value as {
+        id: string;
+      }
+    ).id;
+    expect(cardText(w, card)).toBe(composed);
+    await settle(w.text({ kind: 'master' }).input({ name: 'insert', text: pasted }), 120000);
+    expect(w.read().master).toBe(pasted);
+    active(w);
+    await w.whenDurable();
+    const reopened = await fixture(preparation, f.disk);
+    expect(cardText(reopened.workspace, card)).toBe(composed);
+    expect(reopened.workspace.read().master).toBe(pasted);
+  }, 240000);
+});
+
+describe.each(preparations)('%s text over the ceiling that is not a new action', (preparation) => {
+  // The 2026-11-27 release allows one action of 1,048,576 units; text that long is already saved
+  // on both devices, and may still arrive from a device on that build.
+  const OLD = 1024 * 1024;
+  it('saved text over the ceiling opens, shows and edits whole, and the edit syncs', async () => {
+    const card = 'k'.repeat(OLD),
+      goals = 'g'.repeat(CEILING + 1);
+    const stored = await seed((h) => {
+      composeDirect(h.me, done, card);
+      h.store.doc.getText('master').insert(0, goals);
+    });
+    const a = await fixture(preparation, stored),
+      b = await fixture(preparation, stored);
+    // The two devices share every write so far, the opening's own included.
+    await settle(b.workspace.receive(a.workspace.snapshot()));
+    const id = only(a.workspace);
+    expect(cardText(a.workspace, id)).toBe(card);
+    expect(a.workspace.read().master).toBe(goals);
+    expect(a.workspace.text({ kind: 'card', id }).read().text).toBe(card);
+    const from = a.emitted.length;
+    await settle(
+      a.workspace.text({ kind: 'card', id }).input({ name: 'insert', text: '!' }, selection(OLD)),
+    );
+    await settle(
+      a.workspace
+        .text({ kind: 'master' })
+        .input({ name: 'insert', text: '?' }, selection(CEILING + 1)),
+    );
+    expect(cardText(a.workspace, id)).toBe(card + '!');
+    expect(a.workspace.read().master).toBe(goals + '?');
+    active(a.workspace);
+    for (const update of a.emitted.slice(from)) await settle(b.workspace.receive(update));
+    expect(cardText(b.workspace, id)).toBe(card + '!');
+    expect(b.workspace.read().master).toBe(goals + '?');
+  }, 60000);
+  it('an action over the ceiling received from another device is accepted whole', async () => {
+    const a = await fixture(preparation),
+      b = await fixture(preparation);
+    await compose(a.workspace, 'shared');
+    await settle(b.workspace.receive(a.workspace.snapshot()));
+    // The other device's action, written as a build that allows 1,048,576 units would write it.
+    const remote = new Y.Doc();
+    Y.applyUpdate(remote, a.workspace.snapshot());
+    const known = Y.encodeStateVector(remote);
+    const origin = { actor: 'remote-human', kind: 'human' as const, device: 'remote-device' };
+    const text = 'r'.repeat(OLD);
+    composeDirect(
+      { doc: remote, origin, systemOrigin: origin, author: 'remote-human', today: TODAY },
+      done,
+      text,
+    );
+    const update = new Uint8Array(Y.encodeStateAsUpdate(remote, known));
+    remote.destroy();
+    expect(update.length).toBeGreaterThan(OLD);
+    await settle(b.workspace.receive(update));
+    const received = b.workspace.read().cards.find((c) => c.text.length > CEILING);
+    expect(received?.text).toBe(text);
+    // It stays editable on the receiving device.
+    await settle(
+      b.workspace
+        .text({ kind: 'card', id: received!.id })
+        .input({ name: 'insert', text: '.' }, selection(OLD)),
+    );
+    expect(cardText(b.workspace, received!.id)).toBe(text + '.');
+    active(b.workspace);
+  }, 60000);
 });
 
 describe('a device already stuck on an oversized input', () => {

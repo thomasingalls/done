@@ -949,7 +949,7 @@
     },
     {
       "path": "src/crdt/actionSize.ts",
-      "sha256": "3222e75dac52dc344f55e63f960bd91399e7b28809da9ecbd719da4748f98e2a"
+      "sha256": "aff7d982198fb059de117b18c5af670c10d718f719b7c1cb4090ca671ca61c95"
     },
     {
       "path": "src/crdt/actors.ts",
@@ -969,7 +969,7 @@
     },
     {
       "path": "src/crdt/admittedWorkspace.ts",
-      "sha256": "4728c211014c93f79a6bf6d8263693037443f633059365d15afd03344171c6eb"
+      "sha256": "f6fb19276d8041490136e23c6414b195f84cb573e4073a13374a9f902740e29a"
     },
     {
       "path": "src/crdt/archiveProjection.ts",
@@ -2141,7 +2141,7 @@
     },
     {
       "path": "src/ui/workspaceUi.tsx",
-      "sha256": "a6eb1fe2fc79c70b88956aae86d08aad2c6788e6bdc3fe312187f9fd8348e296"
+      "sha256": "4b83830ea44ac2446ec1c30097fa6d5bf08674cf569158df3bc9d4da1e93923e"
     }
   ],
   "domains": [

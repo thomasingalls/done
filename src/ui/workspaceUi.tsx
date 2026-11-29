@@ -166,7 +166,8 @@ export const WorkspaceUiProvider = ({
           return result.value;
         } catch (cause) {
           if (cause instanceof ActionTooLarge) {
-            setError(TOO_LARGE_FOR_ONE_ACTION_MESSAGE);
+            // Its own sentence: over the text ceiling, or more than the queue could ever hold.
+            setError(cause.message);
             return undefined;
           }
           if (options?.feedback !== 'local')

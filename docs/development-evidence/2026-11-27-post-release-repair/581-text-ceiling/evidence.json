@@ -1,0 +1,157 @@
+{
+ "phase": 581,
+ "date": "2026-11-29",
+ "slug": "581-text-ceiling",
+ "title": "One new compose or paste carries at most 262,144 UTF-16 units, with its own sentence",
+ "base": {
+  "commit": "06e26af1d",
+  "description": "phase 578; the worktree was created at 60413e4c8 (main) and switched to 06e26af1d with git checkout --detach on the coordinating session's instruction before any work; nothing staged, committed or pushed"
+ },
+ "operatorDecision": {
+  "date": "2026-11-12",
+  "verbatim": null,
+  "recordedAs": "paraphrase only: backlog TEXT-CEILING and commit 422ff6c36 ('the operator's 2026-11-12 decision to lower the one-action text ceiling from 1,048,576 characters to 256 KiB after the next release')"
+ },
+ "unit": {
+  "value": 262144,
+  "counts": "UTF-16 units (String.length), as the bound always has",
+  "chosenBy": "the brief's default, kept by the builder"
+ },
+ "sentencePendingApproval": "That text is over 262,144 characters, too long for one action. Split it into smaller cards, or paste it into a card in parts.",
+ "measurement": {
+  "runs": "one each, second attempt; the first attempt's timings were lost to a harness slip (browser-runs.txt)",
+  "where": "headless Chromium, packaged build, one device, fresh generated account, shared Mac",
+  "singleByte": {
+   "units": 262144,
+   "utf8Bytes": 262144,
+   "savedMs": 18904,
+   "load1m": 3.9
+  },
+  "threeByte": {
+   "units": 262144,
+   "utf8Bytes": 786414,
+   "savedMs": 30895,
+   "load1m": 3.6
+  },
+  "aim": "about 15 s (TEXT-CEILING)"
+ },
+ "flag": "VITE_ACCOUNT_HISTORY_AUTO untouched (off)",
+ "productCodeChanged": true,
+ "productStringsChanged": true,
+ "accountServiceChanged": false,
+ "storedOrWireFormatChanged": false,
+ "loggingAdded": false,
+ "environmentSwitchOrTestHookAdded": false,
+ "sourceSha256": {
+  "src/crdt/actionSize.ts": "aff7d982198fb059de117b18c5af670c10d718f719b7c1cb4090ca671ca61c95",
+  "src/crdt/admittedWorkspace.ts": "f6fb19276d8041490136e23c6414b195f84cb573e4073a13374a9f902740e29a",
+  "src/ui/workspaceUi.tsx": "4b83830ea44ac2446ec1c30097fa6d5bf08674cf569158df3bc9d4da1e93923e"
+ },
+ "testSha256": {
+  "test/oversizedActions.test.ts": "21fdbab01f8d1049949503a0b952fecc5f03542a3768e971ab6158e808c8fd66",
+  "test/oversizedActionsUi.test.tsx": "fe282ecde20bd4eea5d40ed94006a2cd30b21922a3dd348a684d2c575e52e81b"
+ },
+ "unitRun": {
+  "files": [
+   "test/oversizedActions.test.ts",
+   "test/oversizedActionsUi.test.tsx"
+  ],
+  "result": "305 passed, 0 failed, 63.0 s"
+ },
+ "nodeRun": "none: no node test asserts the ceiling or either sentence",
+ "browserRun": "temporary spec browser-spec.ts.txt, removed from the tree; no existing browser spec covers oversized actions",
+ "variants": {
+  "count": 12,
+  "caught": 12,
+  "file": "variants.json"
+ },
+ "typecheck": "pnpm typecheck passed",
+ "format": "oxfmt --check and oxlint passed on the five changed files",
+ "browserLock": "held 11:31:49-11:33:46 and 11:34:55-11:35:51, released by trap both times",
+ "coordinatorReview": {
+  "by": "the coordinating session",
+  "date": "2026-11-29",
+  "operatorRuling": "the sentence, the unit and the number await the operator",
+  "committedBy": "not the coordinating session; cut as a patch for the operator to sign, at their standing request of 2026-11-29",
+  "productCodeChangedAtReview": false,
+  "testFilesChangedAtReview": [],
+  "mergedOnto": "the main working copy holding phases 579 and 582 (tree 22d856ec48ebb80fc87f817a11d2f956eef0342a); the diff applied unchanged and the five files' hashes are the hand-back's",
+  "ownVariants": {
+   "count": 3,
+   "what": {
+    "X1": "a compose is measured in UTF-8 bytes, not UTF-16 units: three-byte text a third of the ceiling long is refused",
+    "X2": "a paste or insert is measured in UTF-8 bytes, not UTF-16 units",
+    "X3": "the ceiling is 256,000 units, not 262,144"
+   },
+   "notCaughtByDeliveredTests": []
+  },
+  "runAgain": {
+   "twoUnitFiles": "305 passed"
+  },
+  "timedAtReview": {
+   "why": "the builder's two figures were taken while other builders' tests were running, and the operator has to choose a number",
+   "how": "one compose each on the packaged build of the merged code, headless Chromium, one device, a fresh generated account per case, under the shared lock with nothing else running",
+   "rows": [
+    {
+     "units": 262144,
+     "kind": "single-byte",
+     "utf8Bytes": 262144,
+     "savedMs": 18897,
+     "load": "4.1 3.9 5.1"
+    },
+    {
+     "units": 262144,
+     "kind": "three-byte",
+     "utf8Bytes": 786414,
+     "savedMs": 29748,
+     "load": "3.6 3.8 5.0"
+    },
+    {
+     "units": 200000,
+     "kind": "single-byte",
+     "utf8Bytes": 200000,
+     "savedMs": 11219,
+     "load": "3.2 3.7 5.0"
+    },
+    {
+     "units": 200000,
+     "kind": "three-byte",
+     "utf8Bytes": 599982,
+     "savedMs": 17448,
+     "load": "3.3 3.7 4.9"
+    },
+    {
+     "units": 160000,
+     "kind": "single-byte",
+     "utf8Bytes": 160000,
+     "savedMs": 7514,
+     "load": "3.0 3.6 4.9"
+    },
+    {
+     "units": 160000,
+     "kind": "three-byte",
+     "utf8Bytes": 479982,
+     "savedMs": 11143,
+     "load": "2.8 3.6 4.9"
+    }
+   ]
+  },
+  "forTheOperator": [
+   "As built, one save at the ceiling takes 18.9 s for single-byte text and 29.7 s for three-byte text on a quiet desktop; the decision aimed at about 15 s. Of the sizes timed, the largest whose slower case is within 15 s is 160,000 (11.1 s). The three sizes fit the square of the length closely; by that fit, about 185,000 characters would put three-byte text at 15 s and about 231,000 single-byte text (estimates, not runs). A bound in UTF-8 bytes would limit three-byte text to a third as many characters and leave single-byte text where it is. Keeping 262,144, lowering the number, or counting bytes is the operator's choice; it is one constant (`MAX_ACTION_TEXT_UNITS`) and the number in the sentence. These are single runs on one desktop; a phone will be slower.",
+   "the sentence awaits approval; it counts UTF-16 units as characters",
+   "the 2026-11-12 decision is recorded only as a paraphrase and is attributed that way"
+  ],
+  "notRunAgain": [
+   "the builder's twelve variants",
+   "any node file"
+  ],
+  "bookkeeping": {
+   "censusSources": 532,
+   "testFiles": 787,
+   "requiredTestFiles": 781,
+   "planObligations": 1151,
+   "planUnresolved": 574,
+   "generalTestCases": "moved from 3,137 to 3,152 at review, for the 15 cases this phase adds to two files of the reviewed selection"
+  }
+ }
+}
