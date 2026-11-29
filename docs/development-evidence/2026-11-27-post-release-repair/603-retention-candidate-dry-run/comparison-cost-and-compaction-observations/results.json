@@ -1,0 +1,176 @@
+{
+  "commit": "6cbed0bf0",
+  "referenceSha256": "e7796c81f1984311500ce17bf9b0221dc3eda9341e0d177113ecea99ea355c83",
+  "durationUnit": "milliseconds",
+  "cpuUsageUnit": "microseconds",
+  "comparisons": [
+    {
+      "savedRecords": 36864,
+      "comparison": "source",
+      "capture": "captures/depth4096-36864-source.bin",
+      "sha256": "ab2ead573586b64a3dddbe6aa540fd9722c01090bede4181c068594348559089",
+      "node": "v26.13.1",
+      "saved": 8192,
+      "originals": 12288,
+      "verdict": "covered",
+      "totalMs": 171702.6715,
+      "otherMs": 90.1552490000031,
+      "cpuUsed": {
+        "user": 188540213,
+        "system": 3765881
+      },
+      "framingMs": 72.96491700000001,
+      "claimSetupMs": 16.419040999999993,
+      "pairwiseMs": 25.928084000000013,
+      "replayMs": 171586.58816699998,
+      "replaySetupMs": 2912.5985,
+      "forks": 12288,
+      "pairs": 16384,
+      "forkMs": 72594.48747600082,
+      "applyMs": 9004.931055001174,
+      "equalMs": 86887.89859499961,
+      "destroyMs": 56.88111500035666
+    },
+    {
+      "savedRecords": 36864,
+      "comparison": "transfer",
+      "capture": "captures/depth4096-36864-transfer.bin",
+      "sha256": "c1418f03396bde7b2b440096a53e48e856de7723e1eb43ad53fd1e4fcf67931a",
+      "node": "v26.13.1",
+      "saved": 1,
+      "originals": 20482,
+      "verdict": "covered",
+      "totalMs": 229545.649584,
+      "otherMs": 98.7987500000163,
+      "cpuUsed": {
+        "user": 256813345,
+        "system": 5997619
+      },
+      "framingMs": 80.60137500000002,
+      "claimSetupMs": 17.38745799999998,
+      "pairwiseMs": 21.412292000000036,
+      "replayMs": 229425.438542,
+      "replaySetupMs": 22.234500000000025,
+      "forks": 20482,
+      "pairs": 36871,
+      "forkMs": 94302.90401900106,
+      "applyMs": 14792.93317100023,
+      "equalMs": 120045.26103699971,
+      "destroyMs": 85.63888699892021
+    },
+    {
+      "savedRecords": 44900,
+      "comparison": "source",
+      "capture": "captures/depthLedger-44900-source.bin",
+      "sha256": "6432ad7c9d1273bcc78ded67597ac00a20616a3e36fb18d42188c556daf3847c",
+      "node": "v26.13.1",
+      "saved": 13800,
+      "originals": 18800,
+      "verdict": "covered",
+      "totalMs": 315323.728958,
+      "otherMs": 126.67066599999089,
+      "cpuUsed": {
+        "user": 347809110,
+        "system": 6167527
+      },
+      "framingMs": 102.80699999999999,
+      "claimSetupMs": 22.967708000000016,
+      "pairwiseMs": 35.42116699999997,
+      "replayMs": 315161.637125,
+      "replaySetupMs": 6153.635166,
+      "forks": 18800,
+      "pairs": 23800,
+      "forkMs": 133875.84849900153,
+      "applyMs": 15481.673593999298,
+      "equalMs": 159310.03089800072,
+      "destroyMs": 91.72068299989769
+    },
+    {
+      "savedRecords": 44900,
+      "comparison": "transfer",
+      "capture": "captures/depthLedger-44900-transfer.bin",
+      "sha256": "82d4c2020d0e59d58bc05d548626bf206cb8589952ac676b070ac33d8714524a",
+      "node": "v26.13.1",
+      "saved": 1,
+      "originals": 32602,
+      "verdict": "covered",
+      "totalMs": 445841.61616599996,
+      "otherMs": 130.80441599996993,
+      "cpuUsed": {
+        "user": 505772142,
+        "system": 10306867
+      },
+      "framingMs": 107.22808300000003,
+      "claimSetupMs": 20.68545899999998,
+      "pairwiseMs": 48.501874999999984,
+      "replayMs": 445662.309875,
+      "replaySetupMs": 25.51820799999996,
+      "forks": 32602,
+      "pairs": 56407,
+      "forkMs": 178784.41053400078,
+      "applyMs": 29353.38369399641,
+      "equalMs": 237054.34909600025,
+      "destroyMs": 148.09189399895672
+    }
+  ],
+  "ownerControls": {
+    "split": [
+      {
+        "retained": "neither",
+        "before": "covered",
+        "transfer": "covered",
+        "after": "unresolved",
+        "oldRows": 7,
+        "newRows": 1,
+        "observations": 10,
+        "visible": ""
+      },
+      {
+        "retained": "first",
+        "before": "covered",
+        "transfer": "covered",
+        "after": "covered",
+        "oldRows": 8,
+        "newRows": 1,
+        "observations": 14,
+        "visible": ""
+      },
+      {
+        "retained": "last",
+        "before": "covered",
+        "transfer": "covered",
+        "after": "covered",
+        "oldRows": 8,
+        "newRows": 1,
+        "observations": 14,
+        "visible": ""
+      }
+    ],
+    "conflict": [
+      {
+        "captured": false,
+        "before": "coverage-identity-conflict",
+        "transfer": "coverage-identity-conflict",
+        "after": "covered",
+        "withGenesis": "covered",
+        "oldRows": 5,
+        "newRows": 1,
+        "observations": 6,
+        "visible": "",
+        "oldUnits": "ABC"
+      },
+      {
+        "captured": true,
+        "before": "coverage-identity-conflict",
+        "transfer": "coverage-identity-conflict",
+        "after": "coverage-identity-conflict",
+        "withGenesis": "coverage-identity-conflict",
+        "oldRows": 5,
+        "newRows": 1,
+        "observations": 10,
+        "visible": "",
+        "oldUnits": "ABC"
+      }
+    ]
+  }
+}
