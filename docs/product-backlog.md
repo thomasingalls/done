@@ -572,6 +572,10 @@ production. Pruning the log does not shrink the document; see compaction below.
   incompatible overlaps where independently evidenced edits and retained content first meet, on
   struct identity, placement and comparable content, and name the conflict. A separate change with
   replay and compaction controls. No such collision was seen in an account.
+  [Phase 599 design](development-evidence/2026-11-27-post-release-repair/599-coverage-same-identity-design/README.md) proposes checking overlapping
+  item identities before merging away evidence. It records the legitimate UTF-16 split and
+  deletion cases, the fallback and cache boundaries, and the controls required before activation.
+  The operator adopted this evidence boundary. The test-only reference comparator precedes product integration.
 - **SYNC-STEADY-TYPING-BACKLOG — under steady typing on two devices, cards reach the other device
   later and later** (phase 583, lab, with or without a command running). With a card every 0.4 s
   on both devices, the median arrival went from 2.5 to 4.5 s in the first minute to 11.8 to 13.4 s
@@ -1168,7 +1172,7 @@ a stall. What it left:
   a retained recovery settled when its own verified outcome, key sealed, is exactly the authority
   the active installation was installed with; the record stays in place. Built, security review
   owed before release (the operator, 2026-11-29: "i'll do codex reviews in bulk before release");
-  the operator has not ruled on the rule itself. Still open: enrolling a
+  the operator approved the rule as written on 2026-11-29. Still open: enrolling a
   further device from a reduced recovered device, rotation and a second recovery after reduction
   were not run; the browser cases called the reducer directly, not through the automatic
   scheduler; the History panel's sentence for a held reduction still names only a snapshot, an

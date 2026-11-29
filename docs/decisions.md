@@ -9201,7 +9201,7 @@ The operator adopted the investigation's recommendations on 2026-11-28 ("i'm hap
 
 **Unchanged:** the recovery ceremony and what it stores, every stored and wire format, the account service, the other channels' rules (history snapshot, rotation, an additional device's enrollment, a later device approval), product strings, `VITE_ACCOUNT_HISTORY_AUTO`.
 
-**Reviewed by the coordinating session, which found the three conditions met by reading the ceremony and the custody permit; the operator has not ruled on it, and it is listed for them. Security review owed before release.** [Evidence](development-evidence/2026-11-27-post-release-repair/582-recovered-device-reduction/README.md).
+**Operator approved as written on 2026-11-29 after the phase 595 correctness review.** The separate bulk review before release remains scheduled. [Evidence](development-evidence/2026-11-27-post-release-repair/582-recovered-device-reduction/README.md).
 
 ### 2026-11-29 — One new compose or paste carries at most 262,144 UTF-16 units, with its own sentence (phase 581)
 
@@ -9521,4 +9521,14 @@ The coordinating session checked the three reproducible findings by reading and 
 
 **Patches stay the way of working.** "keep doing patchfiles, btw, i'll keep signing commits in bulk when i say i'm ready." The coordinating session commits nothing on its own; it cuts one verified patch per phase and runs the commit script only when the operator says they are ready.
 
-**Not ruled on:** phase 582's rule for a recovered device (Codex recommends approving it as written), the wording of the scheduler's start bound, and whether 1,024 uploads suits real use (phase 594).
+**At the time of that handoff**, phase 582’s rule, the wording of the scheduler’s start bound, and the 1,024-upload trigger were awaiting rulings. The subsequent decision on phase 582 follows below.
+
+### 2026-11-29 — Operator approval of the recovered-device reduction rule
+
+The operator approved phase 582’s rule as written. Under the authenticated custody permit for an active joined installation, a retained lost-device recovery counts as settled for local reduction only when the recovery verifier accepts the record under the account pin, the sealed content-key field is present and valid in shape, and the verified outcome authority exactly matches the authority installed by that recovery. The matching active installation witnesses completion. This check does not decrypt the key again. A missing condition or unverifiable recovery keeps reduction blocked. The recovery record stays durably under the device lock, and each other outstanding attempt still has to satisfy its own check. The approval concerns local reduction eligibility. Post-reduction enrollment, rotation, second recovery and the planned pre-release review remain open. [Phase 582 evidence](development-evidence/2026-11-27-post-release-repair/582-recovered-device-reduction/README.md)
+
+The operator also requested design work on `COVERAGE-SAME-IDENTITY` before changing the verifier. The [phase 599 proposal](development-evidence/2026-11-27-post-release-repair/599-coverage-same-identity-design/README.md) records the available evidence, the proposed rule and the controls for a later implementation decision.
+
+### 2026-11-29 — Adopt the phase 599 evidence boundary for Account coverage
+
+The operator adopted the phase 599 rule. Coverage requires the existing replay and deletion evidence plus agreement among independently available descriptions of overlapping Yjs items wherever placement and live content can be compared. A demonstrated contradiction stops the operation and preserves its evidence. Native erasure or position-specific normalization can establish compatibility only to the extent the retained evidence permits. Pending dependencies keep their original framing until they can be resolved. The next authorized implementation is a test-only reference comparator with independent expected verdicts. Production integration is a later decision.

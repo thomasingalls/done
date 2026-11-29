@@ -1,0 +1,88 @@
+// @vitest-environment node
+// Observations on signed phase 598. These expectations describe the starting implementation.
+import { afterEach, expect, it } from 'vitest';
+import { Y, hasPendingUpdates } from '../src/crdt/yjs';
+import { verifyInboundCoverage } from '../src/crdt/inboundLedger';
+
+const docs: Y.Doc[] = [];
+function doc(gc = false) {
+  const d = new Y.Doc({ gc });
+  docs.push(d);
+  return d;
+}
+afterEach(() => docs.splice(0).forEach((d) => d.destroy()));
+function writer() {
+  const d = doc();
+  d.clientID = 41;
+  const updates: Uint8Array<ArrayBuffer>[] = [];
+  d.on('update', (bytes: Uint8Array) => updates.push(new Uint8Array(bytes)));
+  return { d, updates };
+}
+const row = (bytes: Uint8Array, i: number) => ({
+  seq: i + 1,
+  gen: 1,
+  kind: 'update' as const,
+  bytes: new Uint8Array(bytes),
+});
+
+it('a changed root passes coverage even when the inserted text is identical', () => {
+  const a = writer(),
+    b = writer();
+  a.d.getText('goals').insert(0, 'same');
+  b.d.getText('card').insert(0, 'same');
+  expect(() => verifyInboundCoverage(a.updates.map(row), b.updates)).not.toThrow();
+  expect(a.d.getText('card').toString()).toBe('');
+});
+
+it('two retained pending originals can disagree before their common dependency arrives', () => {
+  const a = writer(),
+    b = writer();
+  for (const w of [a, b]) w.d.getText('draft').insert(0, 'a');
+  a.d.getText('draft').insert(1, 'X');
+  b.d.getText('draft').insert(1, 'Y');
+  const ax = a.updates[1]!,
+    by = b.updates[1]!;
+  const readings = [
+    [ax, by],
+    [by, ax],
+  ].map((suffixes) => {
+    expect(() => verifyInboundCoverage(suffixes.map(row), suffixes)).not.toThrow();
+    const d = doc();
+    for (const u of suffixes) Y.applyUpdate(d, u);
+    expect(hasPendingUpdates(d)).toBe(true);
+    Y.applyUpdate(d, a.updates[0]!);
+    expect(hasPendingUpdates(d)).toBe(false);
+    return d.getText('draft').toString();
+  });
+  expect(readings.sort()).toEqual(['aX', 'aY']);
+});
+
+it('an honest UTF-16 split can change the retained payload at both original clocks', () => {
+  function split(value: string) {
+    const { d, updates } = writer();
+    const t = d.getText('draft');
+    t.insert(0, value);
+    const original = updates[0]!;
+    t.insert(1, 'x');
+    expect(t.toString()).toBe('\uFFFDx\uFFFD');
+    const snapshot = new Uint8Array(Y.encodeStateAsUpdate(d));
+    expect(() => verifyInboundCoverage([row(snapshot, 0)], [original])).not.toThrow();
+    return { original, snapshot };
+  }
+  const first = split('😀'),
+    second = split('😁');
+  expect(first.original).not.toEqual(second.original);
+  expect(first.snapshot).toEqual(second.snapshot);
+});
+
+it('collected deleted payloads can have identical stored representations', () => {
+  const erased = (value: string) => {
+    const d = doc(true);
+    d.clientID = 41;
+    const t = d.getText('draft');
+    t.insert(0, value);
+    t.delete(0, value.length);
+    return Y.encodeStateAsUpdate(d);
+  };
+  expect(erased('abc')).toEqual(erased('xyz'));
+});

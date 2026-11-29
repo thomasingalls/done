@@ -145,6 +145,8 @@ durable attempts finish/resume under their existing contract. On capacity/4 MiB 
 skip retention and keep history. A later replacement may remove the previous checkpoint proof only
 after all remaining references and the replacement's independent cold replay succeed.
 
+**Recovered device (phase 582, approved 2026-11-29).** Under an active joined installation’s authenticated custody permit, the reducer may count retained lost-device recovery progress as settled when the ceremony verifier accepts it under the account pin, its sealed key field passes the existing shape check, and its verified outcome is exactly the authority installed by that recovery. The active installation witnesses completion. The predicate reads the retained record and leaves it in place. A failed check or a separate unresolved attempt still holds retirement. [Decision record](decisions.md#2026-11-29--operator-approval-of-the-recovered-device-reduction-rule)
+
 ## Journal/database pairing
 
 ### The additional representation needed before deletion
