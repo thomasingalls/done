@@ -1,0 +1,29 @@
+{
+ "name": "M1",
+ "what": "the prepared install commits the snapshot but hands the page nothing to apply",
+ "specs": [
+  "test/packaged-account/history.spec.ts",
+  "test/packaged-account/history-install-prepared.spec.ts"
+ ],
+ "grep": null,
+ "build": [
+  0,
+  6
+ ],
+ "exit": 1,
+ "seconds": 517,
+ "caught": true,
+ "summary": [
+  "Error: expect(locator).toContainText(expected) failed",
+  "4 failed",
+  "test/packaged-account/history-install-prepared.spec.ts:402:1 \u203a every early return and refusal of a prepared install leaves the slot free and no promotion pending; a changed context is never promoted; a failed retention check at each call closes as before and reopening installs",
+  "4 passed (8.6m)"
+ ],
+ "failedTests": [
+  "\u2718  1 test/packaged-account/history-install-prepared.spec.ts:224:1 \u203a a write admitted at each point of a prepared install shows at once, is saved and sent once; history saves and fenced work wait; the next receive waits for the fin",
+  "\u2718  2 test/packaged-account/history-install-prepared.spec.ts:302:1 \u203a the page or its Worker going away between the commit and the final apply leaves the snapshot installed and the typing there once (1.3m)",
+  "\u2718  4 test/packaged-account/history-install-prepared.spec.ts:402:1 \u203a every early return and refusal of a prepared install leaves the slot free and no promotion pending; a changed context is never promoted; a failed retention check ",
+  "\u2718  7 test/packaged-account/history.spec.ts:203:1 \u203a a returning editor installs admitted cuts after service pruning and keeps its local writing (45.6s)"
+ ],
+ "firstError": "Error: the install never reached staged"
+}

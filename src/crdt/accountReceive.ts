@@ -2129,11 +2129,14 @@ async function openAccountReceiveOwner(
     current: Awaited<ReturnType<typeof state>>,
     heads: Parameters<typeof historyAdvances>[2] | null | undefined,
   ) => !heads || historyAdvances(current, base, heads);
+  /** `prepared`: called through the prepared handoff (phase 591), where the page keeps taking input,
+   * so an install that would make a reduction due returns before any write, to be redone fenced. */
   const installHistory = (
     input: Bytes,
     promote: (updates: readonly Bytes[]) => void,
     check: () => void = () => {},
     retiredEvidence?: ReadonlyMap<string, RetiredCut>,
+    prepared = false,
   ) => {
     const bytes = input.slice();
     invalidateReadScheduling();
@@ -2208,6 +2211,12 @@ async function openAccountReceiveOwner(
               // Older builds cannot replay this installation until a reduction carries it.
               // Commit it only when needed, and only when that reduction can follow at once.
               if (!needed) throw new RetiredHistoryRequired();
+              // Phase 591: whether unsent writing blocks it is only known with the page's journal
+              // flushed and no input admitted until the commit, which the fenced path gives.
+              if (prepared) {
+                promote([]);
+                return { kind: 'fence-required' as const };
+              }
               const blocked = await foldBlocked(task, owner, route);
               if (blocked) {
                 deferredHistory = await key();
@@ -3928,10 +3937,29 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
         bytes = fetched.bytes;
         fetched.check();
         let verified: ReadonlyMap<string, RetiredCut> | undefined;
+        // Phase 591: through the prepared handoff, as receipts are received, the page keeps taking
+        // input while the snapshot is checked, committed and read back in one storage task, and
+        // shows it in a short final job. An install that would make a reduction due is redone on
+        // the fenced path, where every check runs again under the page fence.
+        let fenced = !preparedRemote;
         for (;;) {
-          const result = await enqueue(bytes, (evidence, promote) =>
-            installHistory(evidence, promote, fetched.check, verified),
-          );
+          const result = fenced
+            ? await enqueue(bytes, (evidence, promote) =>
+                installHistory(evidence, promote, fetched.check, verified),
+              )
+            : await prepare(bytes, (evidence, stage) =>
+                installHistory(
+                  evidence,
+                  (updates) => stage(updates, preparedPromotion()),
+                  fetched.check,
+                  verified,
+                  true,
+                ),
+              );
+          if (result.kind === 'fence-required') {
+            fenced = true;
+            continue;
+          }
           if (result.kind !== 'history-required') return result.kind === 'installed';
           // A second refusal after a verified read is a moved frontier: the next pass rechecks.
           if (!result.needs.length || verified) return false;

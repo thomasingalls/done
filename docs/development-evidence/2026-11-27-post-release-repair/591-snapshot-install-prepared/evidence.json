@@ -1,0 +1,376 @@
+{
+ "phase": 591,
+ "base": "b67fa9565",
+ "basePatches": [
+  "0001-phases-583-585-587-records.patch",
+  "0002-phase-584-history-upload-trigger.patch",
+  "0003-phase-586-reduction-commit-input-cut.patch"
+ ],
+ "baseRepair": "test/historyCommandSteps.test.ts copied from the main working copy (phase 586 repair)",
+ "worktree": "/Users/thomasingalls/Code/done/.claude/worktrees/agent-a667f19bc117cb8f8",
+ "built": true,
+ "decidedBy": "the coordinating session (build as a patch); the operator has not ruled on the 2026-10-12 scope line",
+ "securityReviewOwed": "yes: joins the operator's bulk Codex review",
+ "changed": {
+  "src/crdt/accountReceive.ts": "ce754ef590413974c7bc9bd5ba3194c05deefed418a05630457c235055c93f0e",
+  "docs/account-prepared-remote-handoff-design.md": "66f7b0412b6ddbd451280cc5fc46a12d4157c02e56ea6c8aaf2d7b30061b0046",
+  "test/packaged-account/history-install-prepared.spec.ts": "776ddfe02c3fe35f452e43a14773350a591b6ffd6462db9edbd99f98da5ebcf7",
+  "test/packaged-account/history-install-build.ts": "13fa76484a7675eacf0eda6d0e0988abd9c5c3251fd37d34065f5ade22420c2f"
+ },
+ "unitTests": {
+  "vitest": {
+   "files": 11,
+   "passed": 245,
+   "log": "unit591.log"
+  },
+  "node": {
+   "file": "test/account-history/install.test.mjs",
+   "passed": 7
+  }
+ },
+ "browser": {
+  "finalPass": {
+   "files": [
+    "test/packaged-account/history.spec.ts",
+    "test/packaged-account/history-install-prepared.spec.ts"
+   ],
+   "result": "8 passed in 5.6 min, after pnpm build at the final code",
+   "resultsSha256": "06b270ac16f737a73ea6ee5956b062ec7d3d98744d7b4b55784d9e0c157f261f"
+  },
+  "variants": [
+   {
+    "variant": "V1",
+    "caught": true,
+    "detail": "caught (test failed); Error: expect(locator).toHaveCount(expected) failed at > 132 |   await expect(p.locator('.day-panel[data-active=\"true\"] .card', { hasText: text })).toHaveCount(1, {"
+   },
+   {
+    "variant": "V2",
+    "caught": true,
+    "detail": "caught (test failed); Error: expect(received).toEqual(expected) // deep equality at > 347 |     expect(after(entries, from, 'attempt').map((e) => e[2])).toEqual(['prepared', 'fenced']);"
+   },
+   {
+    "variant": "V3",
+    "caught": true,
+    "detail": "caught (test failed); Error: no history-deferred result at > 115 |     .toContain(kind);"
+   },
+   {
+    "variant": "V4",
+    "caught": true,
+    "detail": "caught (test failed); Error: expect(locator).toHaveCount(expected) failed at > 132 |   await expect(p.locator('.day-panel[data-active=\"true\"] .card', { hasText: text })).toHaveCount(1, {"
+   },
+   {
+    "variant": "V5",
+    "caught": true,
+    "detail": "caught (test failed); Error: no check-failed at > 120 |     .toBeGreaterThan(0);"
+   },
+   {
+    "variant": "V6",
+    "caught": true,
+    "detail": "caught (test failed); Error: no history-deferred result at > 115 |     .toContain(kind);"
+   },
+   {
+    "variant": "V7",
+    "caught": true,
+    "detail": "caught (test failed); Error: no history-deferred result at > 115 |     .toContain(kind);"
+   },
+   {
+    "variant": "V8",
+    "caught": true,
+    "detail": "caught (test failed); Error: expect(received).toEqual(expected) // deep equality at > 350 |     expect(after(entries, from, 'result').map((e) => [e[2], e[3]])).toEqual(["
+   },
+   {
+    "variant": "V9",
+    "caught": true,
+    "detail": "caught (test failed); Error: no history-deferred result at > 115 |     .toContain(kind);"
+   },
+   {
+    "variant": "V10",
+    "caught": true,
+    "detail": "caught (test failed); Error: expect(received).toEqual(expected) // deep equality at > 347 |     expect(after(entries, from, 'attempt').map((e) => e[2])).toEqual(['prepared', 'fenced']);"
+   },
+   {
+    "variant": "V11",
+    "caught": false,
+    "detail": "NOT caught (test passed);  "
+   }
+  ],
+  "variantNote": "V1 and V4 from the rerun after test 1 began requiring a card element (it had matched the compose field text); the others from the full pass"
+ },
+ "gate": {
+  "g591-u0": {
+   "rawSha256": "6299b3b7b00930b4932685c6cd6e5776afd08a1f1d8813393d40035b6566f9c3",
+   "rtt": 0,
+   "reduce": false,
+   "bulk": 0,
+   "missingAfterSettle": [
+    0,
+    0
+   ],
+   "devices": {
+    "A": {
+     "idleMax": 127,
+     "bound": 254,
+     "rounds": [
+      {
+       "admission": "verify1",
+       "installed": true,
+       "afterMax": 95,
+       "over": 0
+      }
+     ]
+    },
+    "B": {
+     "idleMax": 73,
+     "bound": 173,
+     "rounds": [
+      {
+       "admission": "verify1",
+       "installed": true,
+       "afterMax": 111,
+       "over": 0
+      }
+     ]
+    }
+   }
+  },
+  "g591-r0": {
+   "rawSha256": "91cc8233d82cf6daa8484104303deb0f6956715d7719c9052e59b4bbebee03b0",
+   "rtt": 0,
+   "reduce": true,
+   "bulk": 0,
+   "missingAfterSettle": [
+    0,
+    0
+   ],
+   "devices": {
+    "A": {
+     "idleMax": 56,
+     "bound": 156,
+     "rounds": [
+      {
+       "admission": "verify1",
+       "installed": true,
+       "afterMax": 108,
+       "over": 0
+      }
+     ]
+    },
+    "B": {
+     "idleMax": 56,
+     "bound": 156,
+     "rounds": [
+      {
+       "admission": "verify1",
+       "installed": true,
+       "afterMax": 102,
+       "over": 0
+      }
+     ]
+    }
+   }
+  },
+  "g591-u50": {
+   "rawSha256": "49a13f2543b6cf6b2218dd205185ce580e5e51a203bf05f0a96688b06fdaa438",
+   "rtt": 50,
+   "reduce": false,
+   "bulk": 0,
+   "missingAfterSettle": [
+    0,
+    0
+   ],
+   "devices": {
+    "A": {
+     "idleMax": 50,
+     "bound": 150,
+     "rounds": [
+      {
+       "admission": "verify1",
+       "installed": true,
+       "afterMax": 115,
+       "over": 0
+      }
+     ]
+    },
+    "B": {
+     "idleMax": 45,
+     "bound": 145,
+     "rounds": [
+      {
+       "admission": "verify1",
+       "installed": true,
+       "afterMax": 117,
+       "over": 0
+      }
+     ]
+    }
+   }
+  },
+  "gbase-u50": {
+   "rawSha256": "13846954c993be2b0cef46d116a18a4da2ec1622045efa9368e9c22295e1226f",
+   "rtt": 50,
+   "reduce": false,
+   "bulk": 0,
+   "missingAfterSettle": [
+    0,
+    0
+   ],
+   "devices": {
+    "A": {
+     "idleMax": 46,
+     "bound": 146,
+     "rounds": [
+      {
+       "admission": "verify1",
+       "installed": true,
+       "afterMax": 2601,
+       "over": 2
+      }
+     ]
+    },
+    "B": {
+     "idleMax": 45,
+     "bound": 145,
+     "rounds": [
+      {
+       "admission": "verify1",
+       "installed": true,
+       "afterMax": 938,
+       "over": 3
+      }
+     ]
+    }
+   }
+  },
+  "g591-L0": {
+   "rawSha256": "b63605d5239d96ac10bd596f725461967a3a9e5d9fb6eaa640720ddab24f217d",
+   "rtt": 0,
+   "reduce": false,
+   "bulk": 2,
+   "missingAfterSettle": [
+    0,
+    0
+   ],
+   "devices": {
+    "A": {
+     "idleMax": 47,
+     "bound": 147,
+     "rounds": [
+      {
+       "admission": "verify1",
+       "installed": true,
+       "afterMax": 100,
+       "over": 0
+      },
+      {
+       "admission": "verify2",
+       "installed": true,
+       "afterMax": 283,
+       "over": 9
+      }
+     ]
+    },
+    "B": {
+     "idleMax": 83,
+     "bound": 183,
+     "rounds": [
+      {
+       "admission": "verify1",
+       "installed": true,
+       "afterMax": 144,
+       "over": 0
+      },
+      {
+       "admission": "verify2",
+       "installed": true,
+       "afterMax": 293,
+       "over": 6
+      }
+     ]
+    }
+   }
+  }
+ },
+ "gateControlsFromPhase588": [
+  "base-u0",
+  "base-r0"
+ ],
+ "labFiles": {
+  "lab-gate.py.txt": "444bfefe02c8a672844869c9720bce9105c810d218e714c70864b6d776b5293a",
+  "lab-gate.txt": "339249103b98cf382f14c7847471f9f142a3317ae3206589fc8bf398228dd261",
+  "lab-harness.ts.txt": "d82f1f6b8380243324bae6dcf55eaa7b44e003bac22a58f7b8d42fc9e44d817a",
+  "lab-index.txt": "c43674ba4f7c033851849425a75801560f1306390837d3f4857afd4cef00df1a",
+  "lab-larger-cards.txt": "ef11bb5e95de114d4bc5f1004504e3d3fd6fd2c977e5731ee0c07ec81e9940eb",
+  "lab-steps.txt": "abd06a94cf0c464e533a8424f8ad93b3ffe9b067e7a7ea36cd704d55a4a352fd",
+  "lab-vite.config.ts.txt": "356feddd46c1d466d6480cd58bf8ade83078a618ede9f44de047a317b0af1234",
+  "variants-results.txt": "b389d5b2aafd67315e70a95abe9b620cedcca92e321ec308b1a76c57ff6bec72",
+  "variants.py.txt": "b0c764df02396c5904e27b720cce75a56f1ced2a519ff215e9417bfe8fb072b7"
+ },
+ "lock": "taken for every browser, unit, node and build run, released after each (lab-index.txt)",
+ "refusedToolCalls": [
+  "one compound shell command (grep plus a Python heredoc editing two test files) was refused by the worktree isolation check; the edits were made with the Edit tool instead"
+ ],
+ "coordinatorReview": {
+  "by": "the coordinating session",
+  "date": "2026-11-29",
+  "securityReview": "this is not one; on the list for the operator's bulk Codex review",
+  "operator": {
+   "words": [
+    "I really don't want to interrupt typing *and* I don't want to give up security, integrity, correctness.",
+    "Let's let it finish."
+   ],
+   "meaning": "leave to build, not approval; approval is the operator committing the patch"
+  },
+  "committedBy": "not the coordinating session; cut as a patch for the operator to commit or refuse",
+  "productCodeChangedAtReview": false,
+  "testFilesChangedAtReview": [],
+  "docsChangedAtReview": [
+   "the amendment note in docs/account-prepared-remote-handoff-design.md reworded to carry the operator's later words"
+  ],
+  "ownVariants": {
+   "count": 2,
+   "what": {
+    "M1": "the prepared install commits the snapshot but hands the page nothing to apply",
+    "M5": "an install found already installed stages nothing on the prepared handoff"
+   },
+   "notCaught": []
+  },
+  "gateRecount": {
+   "after5sMs": {
+    "unreduced0": [
+     68,
+     80
+    ],
+    "reduced0": [
+     92,
+     87
+    ],
+    "unreduced50": [
+     86,
+     105
+    ],
+    "base50": [
+     2601,
+     938
+    ]
+   },
+   "overBound": "one card on each device at 189 ms (bound 156) about half a second before either install began, in the reduced run; one run; other tests were running on the machine"
+  },
+  "runAgain": {
+   "unit": "11 files, 266 passed",
+   "node": "install.test.mjs, 7 passed",
+   "browser": "history.spec.ts and history-install-prepared.spec.ts, 8 passed (5.6 minutes)",
+   "notRunAgain": [
+    "the builder's eleven variants",
+    "its gate runs"
+   ]
+  },
+  "forTheOperator": [
+   "changes every snapshot install, also after a manual Create and Verify; committing the patch is the approval",
+   "no check removed; the risk is the new ordering",
+   "sync still waits 0.6 to 4.2 s behind each install",
+   "not settled: larger snapshot, the 189 ms card, the fold path on a really reduced device, a real authority adoption before the final apply, a phone, 150 ms",
+   "V11 not caught",
+   "next: the lab gate again"
+  ]
+ }
+}

@@ -1,0 +1,22 @@
+== g591-u0.json (reduce=False)
+   dev     rows   update    fetch     head    state   verify retained     load     cuts   append readback   toPage pageHold storageTask  result
+   A      15188    72570      148        -       34       26        0       70      468       69     2029       55       55     2696  ['installed', None]
+   B       6390    72570      139        -       27       33        0       52       67       50      857       44       43     1087  ['installed', None]
+== g591-r0.json (reduce=True)
+   dev     rows   update    fetch     head    state   verify retained     load     cuts   append readback   toPage pageHold storageTask  result
+   A       1432    72731      507        -       35       27       12       11       31       18      465       31       31      599  ['installed', None]
+   B       1392    72731      127        -        9       30       13       12       31       42      468       34       33      605  ['installed', None]
+== g591-u50.json (reduce=False)
+   dev     rows   update    fetch     head    state   verify retained     load     cuts   append readback   toPage pageHold storageTask  result
+   A      15379    72369      315        -       34       25        0       71      443       90     2060      131      131     2723  ['installed', None]
+   B       6567    72369      332        -       36       31        0       50       78       43      925       48       47     1163  ['installed', None]
+== gbase-u50.json (reduce=False)
+   dev     rows   update    fetch     head    state   verify retained     load     cuts   append readback   toPage pageHold storageTask  result
+   A      15372    73277      338       60       57       25        0       71      447       89     2037       30     2825     2726  ['installed', None]
+   B       6567    73277      320       41       37       31        0       50       80       41      903       21     1216     1143  ['installed', None]
+== g591-L0.json (reduce=False)
+   dev     rows   update    fetch     head    state   verify retained     load     cuts   append readback   toPage pageHold storageTask  result
+   A      15221    73431      178        -       33       25        0       70      481       53     2047       92       54     2709  ['installed', None]
+   A      16957   610218      598        -       46      191        0       98      531      101     3107      155       97     4074  ['installed', None]
+   B       6413    73431      155        -       27       31        0       55       80       41      886       43       42     1120  ['installed', None]
+   B       8566   610218      584        -       49      248        0       70      130       66     1560       78       78     2123  ['installed', None]

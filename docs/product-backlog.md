@@ -427,6 +427,21 @@ production. Pruning the log does not shrink the document; see compaction below.
   coordinating session chose to have P built next as a patch for the operator to sign or refuse;
   the operator has not ruled. Not measured: a phone, a network delay, the fold path under P,
   30,000-record devices.
+  *Built in [phase 591](development-evidence/2026-11-27-post-release-repair/591-snapshot-install-prepared/README.md),
+  awaiting the operator,* who let it be finished ("Let's let it finish") and approves it by
+  committing its patch. An installation that does not make a reduction due goes through the
+  prepared handoff, as a receipt does; one that would (the fold) is redone fenced. In the short lab
+  scenario (small snapshot), cards after the admission took at most 95 / 111 ms unreduced, 108 /
+  102 ms reduced and 115 / 117 ms at 50 ms (bounds 145 to 254 ms), where the base took 2,535 /
+  1,218, 379 / 568 and 2,601 / 938 ms; nothing typed was lost and both devices installed. One
+  card on each device took 189 ms (bound 156) about half a second before the installs of the
+  reduced run; cause not established, the lab gate is to run again. Typing is freed; the rest is
+  not. **What it leaves:** the install's single storage task still holds the storage queue for
+  its whole length (0.6 to 4.2 s in phase 588), so sync waits both ways and the page is durable
+  later; phase 593's design is about that. **The fold path stays fenced,** so a reduced device
+  whose snapshot cut lies in retired history still holds input for that install. **Not
+  established:** a phone; 150 ms; the gate for a larger snapshot; the fold path on a really
+  reduced device; a real authority adoption between the readback and the final apply.
 - **AUTO-HIST-HINT-RESTARTS — hints that change nothing restart a paused sequence** (phase 583,
   measured). The session renewal and the notification re-subscription each call the scheduler's
   `hint`. A device's own catalog change hints that device too. Each ends a paused sequence, and
@@ -456,6 +471,9 @@ production. Pruning the log does not shrink the document; see compaction below.
   lab, not traced). After two cards of 250,000 characters on the active day, each new card took 95
   to 145 ms at the median from its turn to the page with nothing else running, against 35 to 38 ms
   before. Probably rendering; the page's main thread showed no gap over 200 ms.
+  *Phase 591:* not only the active day's rendering. With the two 250,000-character cards two days
+  ahead (not rendered), cards still took 90 to 107 ms at the median from their turn to the page,
+  against 34 to 35 ms before the cards were added.
 - **SYNC-STEADY-TYPING-BACKLOG — under steady typing on two devices, cards reach the other device
   later and later** (phase 583, lab, with or without a command running). With a card every 0.4 s
   on both devices, the median arrival went from 2.5 to 4.5 s in the first minute to 11.8 to 13.4 s
@@ -749,6 +767,9 @@ a stall. What it left:
   is cut short (phase 546, by design). Also noted: a device on the full check holds sync while
   offline, and other fenced callers (history install, authority adoption, the "Check history" dry
   run, manual install and replace) still meet the busy-handoff refusal.
+  *Phase 591:* the history install is no longer a fenced caller except on the fold path; it now
+  holds the one handoff slot as a prepared flight, so the other fenced callers still meet the
+  busy-handoff refusal while an install runs, as they do behind any receipt.
 - **HEX-DECODE — `lowerHexBytes` and `unhex` cost about 6.4 ns per byte** (53.7 ms at 8 MiB,
   214 ms at 32 MiB in Node). After phase 559 that is most of what remains of a large baseline
   decode: about 100 of 185 ms at the 32 MiB read bound, about 15 ms per decode at the 8 MiB write

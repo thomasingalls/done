@@ -15,6 +15,24 @@ that boundary only for ordinary signed content receipts, including grouped exist
 History installation retains the original fenced path. Authority/key/membership changes stay on the
 existing serialized authority paths; a changed authority cannot promote a previously prepared page.
 
+> **Amended 2026-11-29 (phase 591), awaiting the operator.** The coordinating session decided to
+> have this built as a patch. The operator let it be finished ("Let's let it finish") and set its
+> bar: "I really don't want to interrupt typing *and* I don't want to give up security,
+> integrity, correctness." That is leave to build, not approval: the operator committing the
+> patch is their ruling, not yet given. *Why:* phase 588
+> measured the fenced installation holding the page's input for the whole of its single storage
+> task, almost all of it the full readback after the commit: 0.6 s at about 1,400 saved records,
+> 1.2 s at 6,400, 2.8 s at 15,200, so cards typed meanwhile showed up to 2.5 s late, from work the
+> person did not start. *Now allowed:* a history installation that does not make a reduction due
+> (`foldDue`, phase 550) may use this prepared handoff, with the same verification, the same single
+> storage task (witness compare, commit, readback, in that order) and the same final check and apply
+> as a receipt. An installation that would make a reduction due returns before any write and is
+> done again on the fenced path, because its unsent-writing check needs the page's journal flushed
+> and no input admitted until the commit. *Not allowed by this:* anything else. Authority, key and
+> membership changes, and every operation that changes the page's journal context (era, key,
+> route, generation), stay on their existing fenced or serialized paths. See the
+> [phase 591 record](development-evidence/2026-11-27-post-release-repair/591-snapshot-install-prepared/README.md).
+
 1. The admission owner permits **one** remote preparation at a time. It takes a detached bounded
    input and stops discretionary compaction. Local commands keep their existing FIFO and synchronous
    encrypted journal-before-apply route. A forced local write still awaits its durable storage job.

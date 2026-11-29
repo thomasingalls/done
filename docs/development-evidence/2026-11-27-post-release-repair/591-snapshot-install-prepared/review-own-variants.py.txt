@@ -1,0 +1,46 @@
+"""Phase 591, at review: the coordinating session's own wrong variants of the install through the prepared handoff. Each edits src/crdt/accountReceive.ts (the edit must match exactly once), rebuilds where the packaged history spec needs it, runs the named browser files, records the outcome and restores the file. Run under the shared lock by rerun.sh.
+python3 -I own-variants.py NAME"""
+import hashlib, json, subprocess, sys, time
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+R = '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/591r'
+F = W + '/src/crdt/accountReceive.ts'
+NEW, OLD = 'test/packaged-account/history-install-prepared.spec.ts', 'test/packaged-account/history.spec.ts'
+V = {
+ 'M1': ('the prepared install commits the snapshot but hands the page nothing to apply',
+        "                  (updates) => stage(updates, preparedPromotion()),\n                  fetched.check,\n                  verified,\n                  true,",
+        "                  () => stage([], preparedPromotion()),\n                  fetched.check,\n                  verified,\n                  true,",
+        True, [OLD, NEW], None),
+ 'M5': ('an install found already installed stages nothing on the prepared handoff',
+        "            historyStanding = deferredHistory = undefined;\n            promote([]);\n            return { kind: 'already-installed' as const };",
+        "            historyStanding = deferredHistory = undefined;\n            if (!prepared) promote([]);\n            return { kind: 'already-installed' as const };",
+        False, [NEW], 'early return'),
+}
+def sh(args, log, timeout):
+    t0 = time.time()
+    with open(log, 'w') as out:
+        rc = subprocess.run(args, cwd=W, stdout=out, stderr=subprocess.STDOUT, timeout=timeout).returncode
+    return rc, round(time.time() - t0)
+name = sys.argv[1]
+what, old, new, rebuild, specs, grep = V[name]
+original = open(F).read()
+digest = hashlib.sha256(original.encode()).hexdigest()
+assert original.count(old) == 1, (name, original.count(old))
+if '--check' in sys.argv:
+    print(name, 'matches once'); sys.exit(0)
+out = {'name': name, 'what': what, 'specs': specs, 'grep': grep}
+try:
+    open(F, 'w').write(original.replace(old, new))
+    if rebuild:
+        out['build'] = sh(['pnpm', 'build'], R + '/own-' + name + '-build.log', 600)
+    args = ['pnpm', 'exec', 'playwright', 'test', '--config', 'playwright.packaged-account.config.ts', *specs] + (['--grep', grep] if grep else [])
+    rc, secs = sh(args, R + '/own-' + name + '.log', 1500)
+    lines = open(R + '/own-' + name + '.log', errors='replace').read().splitlines()
+    out.update({'exit': rc, 'seconds': secs, 'caught': rc != 0,
+                'summary': [l.strip() for l in lines if ' passed' in l or ' failed' in l or ' flaky' in l][-4:],
+                'failedTests': [l.strip()[:230] for l in lines if l.strip().startswith(('✘', '×')) or ') [' in l and '›' in l][:8],
+                'firstError': next((l.strip()[:300] for l in lines if 'Error:' in l), '')})
+finally:
+    open(F, 'w').write(original)
+assert hashlib.sha256(open(F).read().encode()).hexdigest() == digest, 'restore failed'
+json.dump(out, open(R + '/own-' + name + '.json', 'w'), indent=1)
+print(json.dumps(out)[:900])

@@ -1,0 +1,218 @@
+/** TEMPORARY lab 588 build (removed from the tree after each build; never product source): the
+ * application config plus a transform that inserts lab588/instrument.ts marks into the Account
+ * Worker and the page. It times each step of a history snapshot installation (receiveHistory and
+ * installHistory in accountReceive.ts), the Worker side of the fenced and prepared handoffs
+ * (workerWorkspaceQueues.ts), the page side of both (windowWorkspaceQueues.ts) and every storage
+ * task (accountCapture.ts). Product source files are not changed. Build from the worktree root:
+ *   <released flags> pnpm exec vite build --config scripts/performance/lab588/vite.config.ts \
+ *     --minify false --outDir <scratch path> */
+import { writeFileSync } from 'node:fs';
+import { defineConfig, type ConfigEnv, type UserConfig, type Plugin } from 'vite';
+import application from '../../../vite.config';
+
+const L = '(globalThis as any).__lab588';
+const once = (code: string, at: string) => {
+  const n = code.split(at).length;
+  if (n !== 2) {
+    writeFileSync(
+      '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/runs/anchor-fail.txt',
+      n + '\n' + at + '\n----\n' + code,
+    );
+    throw Error('lab588 anchor not unique or moved (' + n + '): ' + at.slice(0, 120));
+  }
+};
+// Split and join, not String.replace: a replacement string would expand `$` patterns.
+const after = (code: string, at: string, extra: string) => {
+  once(code, at);
+  return code.split(at).join(at + extra);
+};
+const before = (code: string, at: string, extra: string) => {
+  once(code, at);
+  return code.split(at).join(extra + at);
+};
+const prototype = process.env['LAB588_PREPARED'] === '1';
+const M = (tag: string, ...extra: string[]) => `${L}?.mark('${tag}'${extra.map((e) => ', ' + e).join('')});`;
+const lab = (realm: 'page' | 'worker'): Plugin => {
+  const hits = new Set<string>();
+  return {
+    name: 'lab588-instrument-' + realm,
+    enforce: 'pre',
+    transform(code, id) {
+      if (realm === 'worker' && /\/src\/crdt\/\w+\.worker\.ts$/.test(id)) {
+        hits.add('entry');
+        return "import '../../scripts/performance/lab588/instrument';\n" + code;
+      }
+      if (realm === 'worker' && id.endsWith('/src/crdt/accountCapture.ts')) {
+        hits.add('queue');
+        let c = after(code, '    const enqueued = ledgerWorkStart();', '\n    const labEnq = Date.now();\n    let labStart = 0;');
+        c = after(c, '        const began = ledgerWorkStart();', '\n        labStart = Date.now();');
+        c = after(
+          c,
+          "          measureLedgerWork('storageOperation', began);",
+          `\n          ${L}?.queued(labEnq, labStart, Date.now(), preparation ? 'p' : kind === 'warm-audit' ? 'w' : 'f');`,
+        );
+        return c;
+      }
+      if (realm === 'worker' && id.endsWith('/src/crdt/accountReceive.ts')) {
+        hits.add('install');
+        let c = before(c0(code), '        const fetched = await fetchHistory();', M('r:fetch') + '\n');
+        c = after(c, '        if (!fetched) return false;', '\n        ' + M('r:fetched', 'fetched.bytes.length'));
+        // Phase 591's source chooses the handoff in this loop; the base calls enqueue directly.
+        c = c.includes('          const result = fenced')
+          ? before(c, '          const result = fenced', M('r:enqueue') + '\n')
+          : before(c, '          const result = await enqueue(bytes, (evidence, promote) =>', M('r:enqueue') + '\n');
+        c = after(
+          c,
+          '          if (result.kind !== \'history-required\') return result.kind === \'installed\';',
+          '',
+        );
+        c = before(
+          c,
+          "          if (result.kind !== 'history-required') return result.kind === 'installed';",
+          M('r:result', 'result.kind', "(result as any).reason ?? null") + '\n',
+        );
+        c = before(c, '          verified = await verifyRetiredHistory(result.needs, fetched);', M('r:retired-read') + '\n');
+        // installHistory
+        c = after(
+          c,
+          '    return runCaptureTask(async (task, owner, route) => {\n      let result: Awaited<ReturnType<typeof verifyHistoryInstall>> | undefined,\n        committed = false;',
+          '\n      ' + M('i:task', 'bytes.length'),
+        );
+        c = after(c, '        const foldBefore = current.foldDue === true;', '\n        ' + M('i:state'));
+        c = before(c, '          needed = needsSnapshot(current, result!.heads);', M('i:verify', 'result!.update.length', 'result!.duplicate', '!!result!.heads') + '\n');
+        c = before(c, '            const retired = await owner.carrier.checkRetainedCheckpoint(', M('i:pre-retained') + '\n');
+        c = before(
+          c,
+          '            const rows = await owner.carrier.load(task);\n            try {\n              const census = inspectCensus(rows, route, (c) => c);\n              await applyHistoryReceiveCuts(',
+          M('i:retained') + '\n',
+        );
+        c = after(
+          c,
+          '            const rows = await owner.carrier.load(task);\n            try {\n              const census = inspectCensus(rows, route, (c) => c);',
+          '\n              ' + M('i:load', 'rows.length'),
+        );
+        c = before(c, '            if (current.foldDue && !foldBefore) {', M('i:cuts', 'needed ?? null', 'current.foldDue === true') + '\n');
+        c = before(
+          c,
+          "        const before = await owner.carrier.spoolWitness(task),\n          after = await task.wait(() => extendSpoolWitness(before, bytes, subtleFor(task)));\n        await owner.carrier.appendInbound(\n          task,\n          [\n            { kind: 'update', bytes: result!.update },",
+          M('i:checked') + '\n',
+        );
+        c = after(
+          c,
+          "        const before = await owner.carrier.spoolWitness(task),\n          after = await task.wait(() => extendSpoolWitness(before, bytes, subtleFor(task)));\n        await owner.carrier.appendInbound(\n          task,\n          [\n            { kind: 'update', bytes: result!.update },",
+          '',
+        );
+        c = after(
+          c,
+          '        committed = true;\n        await state(task, owner, route);',
+          '\n        ' + M('i:readback'),
+        );
+        c = before(
+          c,
+          '        committed = true;\n        await state(task, owner, route);',
+          M('i:append') + '\n',
+        );
+        c = after(
+          c,
+          '          historyStanding = deferredHistory = undefined;\n          promote([result!.update]);',
+          '\n          ' + M('i:promoted'),
+        );
+        if (prototype) {
+          // LAB PROTOTYPE of option P, measured only: the install runs through the prepared
+          // handoff (the page's input queue is not held while it verifies, commits and reads
+          // back); an install that would need the fold's checks goes back to the fenced path.
+          hits.add('prototype');
+          c = after(c, '    retiredEvidence?: ReadonlyMap<string, RetiredCut>,\n  ) => {', '');
+          c = c.split('    retiredEvidence?: ReadonlyMap<string, RetiredCut>,\n  ) => {').join(
+            '    retiredEvidence?: ReadonlyMap<string, RetiredCut>,\n    beside = false,\n  ) => {',
+          );
+          c = before(
+            c,
+            '              const blocked = await foldBlocked(task, owner, route);',
+            `              if (beside) {\n                promote([]);\n                ${M('i:fence-required')}\n                return { kind: 'fence-required' as const };\n              }\n`,
+          );
+          const loop =
+            '          const result = await enqueue(bytes, (evidence, promote) =>\n            installHistory(evidence, promote, fetched.check, verified),\n          );';
+          once(c, loop);
+          c = c.split(loop).join(
+            [
+              '          const result: any = labFenced',
+              '            ? await enqueue(bytes, (evidence, promote) =>',
+              '                installHistory(evidence, promote, fetched.check, verified),',
+              '              )',
+              '            : await prepare(bytes, (evidence, stage) =>',
+              '                installHistory(',
+              '                  evidence,',
+              '                  (updates) => stage(updates, preparedPromotion()),',
+              '                  fetched.check,',
+              '                  verified,',
+              '                  true,',
+              '                ),',
+              '              );',
+              "          if (result.kind === 'fence-required') {",
+              '            labFenced = true;',
+              '            continue;',
+              '          }',
+            ].join('\n'),
+          );
+          c = after(c, '        let verified: ReadonlyMap<string, RetiredCut> | undefined;\n        for (;;) {', '');
+          c = c
+            .split('        let verified: ReadonlyMap<string, RetiredCut> | undefined;\n        for (;;) {')
+            .join('        let verified: ReadonlyMap<string, RetiredCut> | undefined;\n        let labFenced = false;\n        for (;;) {');
+        }
+        return c;
+      }
+      if (realm === 'worker' && id.endsWith('/src/crdt/workerWorkspaceQueues.ts')) {
+        hits.add('wq');
+        let c = before(c0(code), "      await config.channel.request('workspaceFence', { id: f.id });", M('q:fence-req', 'f.id') + '\n');
+        c = after(c, "      await config.channel.request('workspaceFence', { id: f.id });", '\n      ' + M('q:fence-done', 'f.id'));
+        c = before(c, '        result = await operation(input, (updates) => frames(f, updates));', M('q:op', 'f.id') + '\n');
+        c = after(c, '        result = await operation(input, (updates) => frames(f, updates));', '\n        ' + M('q:op-end', 'f.id'));
+        c = after(c, '            if (!f.sent) throw workspaceQueueRefused();', '\n            ' + M('q:ctx-done', 'f.id'));
+        c = before(c, "      await config.channel.request('workspacePrepare', { id: f.id, counts: f.stream.counts });", M('q:prep-req', 'f.id') + '\n');
+        c = after(c, "      await config.channel.request('workspacePrepare', { id: f.id, counts: f.stream.counts });", '\n      ' + M('q:prep-done', 'f.id'));
+        return c;
+      }
+      if (realm === 'page' && id.endsWith('/src/crdt/windowWorkspaceQueues.ts')) {
+        hits.add('window');
+        let c = "import '../../scripts/performance/lab588/instrument';\n" + code;
+        c = after(c, "      const f = begin(input, ['id'], 'fenced');", '\n      ' + M('w:fence-in', 'f.id'));
+        c = after(c, '          f.fence = fence;', '\n          ' + M('w:fence-head', 'f.id'));
+        // Page source reaches this transform after the application's Babel pass (its own layout).
+        c = before(
+          c,
+          '          live();\n          fence.check();\n          if (!f.applied) throw workspaceQueueRefused();',
+          '          ' + M('w:commit-done', 'f.id') + '\n',
+        );
+        c = after(c, '        await controller.rebind(f.fence, opening as AccountMirrorOpening);', '\n        ' + M('w:rebind'));
+        c = after(c, '        f.publish(updates);', '\n        ' + M('w:published', 'updates.reduce((n, b) => n + b.length, 0)'));
+        c = after(c, "      const f = begin(input, ['id', 'counts'], 'prepared');", '\n      ' + M('w:prep-in', 'f.id'));
+        c = after(c, '      f.apply();', '\n      ' + M('w:applied', 'f.id'));
+        return c;
+      }
+      return undefined;
+    },
+    buildEnd(error) {
+      if (error) return;
+      const need = realm === 'worker' ? ['entry', 'queue', 'install', 'wq'] : ['window'];
+      if (hits.has(realm === 'worker' ? 'install' : 'window') && need.some((n) => !hits.has(n)))
+        throw Error('lab588 instrumentation missing (' + realm + '): ' + [...hits].join(','));
+    },
+  };
+};
+const c0 = (code: string) => code;
+
+export default defineConfig(async (env: ConfigEnv) => {
+  const base = (await (typeof application === 'function'
+    ? application(env)
+    : application)) as UserConfig;
+  const workerPlugins = base.worker?.plugins;
+  return {
+    ...base,
+    plugins: [...(base.plugins ?? []), lab('page')],
+    worker: {
+      ...base.worker,
+      plugins: () => [...(typeof workerPlugins === 'function' ? workerPlugins() : []), lab('worker')],
+    },
+  };
+});

@@ -1,0 +1,84 @@
+"""Phase 591 wrong variants: each changes src/crdt/accountReceive.ts in one way, runs only the
+browser test(s) that should catch it (the spec rebuilds its bundle from the source), records the
+outcome and restores the file. Run under the shared lock (variants591.sh).
+python3 -I variants591.py [names...]"""
+import hashlib, json, os, subprocess, sys, time
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/agent-a667f19bc117cb8f8'
+S = '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b'
+F = W + '/src/crdt/accountReceive.ts'
+SPEC = 'test/packaged-account/history-install-prepared.spec.ts'
+T1, T3, T4 = 'each point', 'reduction due', 'early return'
+
+FOLD_RETURN = "              if (prepared) {\n                promote([]);\n                return { kind: 'fence-required' as const };\n              }\n"
+VARIANTS = [
+    ('V1 always fenced (the base behaviour)', 'let fenced = !preparedRemote;', 'let fenced = true;', T1),
+    ('V2 no fold fallback: the prepared attempt runs the fold check itself', FOLD_RETURN, '', T3),
+    ('V3 fence-required gives up instead of retrying fenced',
+     "          if (result.kind === 'fence-required') {\n            fenced = true;\n            continue;\n          }",
+     "          if (result.kind === 'fence-required') return false;", T3),
+    ('V4 handoff choice inverted', 'let fenced = !preparedRemote;', 'let fenced = preparedRemote;', T1),
+    ('V5 the prepared attempt does not pass the retention check',
+     "                  (updates) => stage(updates, preparedPromotion()),\n                  fetched.check,",
+     "                  (updates) => stage(updates, preparedPromotion()),\n                  () => {},", T4),
+    ('V6 the fold return stages nothing', "              if (prepared) {\n                promote([]);\n                return { kind: 'fence-required' as const };",
+     "              if (prepared) {\n                return { kind: 'fence-required' as const };", T3),
+    ('V7 the loop does not switch to the fence on fence-required',
+     "          if (result.kind === 'fence-required') {\n            fenced = true;\n            continue;",
+     "          if (result.kind === 'fence-required') {\n            continue;", T3),
+    ('V8 the retry runs on the prepared handoff without the flag (no fence)',
+     "            ? await enqueue(bytes, (evidence, promote) =>\n                installHistory(evidence, promote, fetched.check, verified),\n              )",
+     "            ? await prepare(bytes, (evidence, stage) =>\n                installHistory(evidence, (updates) => stage(updates, preparedPromotion()), fetched.check, verified),\n              )", T3),
+    ('V9 the fenced call passes the prepared flag too',
+     "                installHistory(evidence, promote, fetched.check, verified),\n              )",
+     "                installHistory(evidence, promote, fetched.check, verified, true),\n              )", T3),
+    ('V10 the prepared call omits the prepared flag',
+     "                  verified,\n                  true,\n                ),",
+     "                  verified,\n                ),", T3),
+    ('V11 the prepared attempt drops the verified retired-cut evidence',
+     "                  fetched.check,\n                  verified,\n                  true,",
+     "                  fetched.check,\n                  undefined,\n                  true,", T1),
+]
+
+
+def run(grep, name):
+    log = S + '/runs/variant-' + name.split()[0] + '.log'
+    t0 = time.time()
+    with open(log, 'w') as out:
+        rc = subprocess.run(
+            ['pnpm', 'exec', 'playwright', 'test', '--config', 'playwright.packaged-account.config.ts', SPEC, '--grep', grep],
+            cwd=W, stdout=out, stderr=subprocess.STDOUT, timeout=1500).returncode
+    tail = open(log).read().splitlines()
+    summary = [l.strip() for l in tail if l.strip().endswith(('passed', 'failed')) or ' passed (' in l or ' failed' in l][-3:]
+    first_error = next((l.strip() for l in tail if 'Error:' in l), '')
+    return rc, round(time.time() - t0), summary, first_error[:300]
+
+
+def main():
+    original = open(F).read()
+    digest = hashlib.sha256(original.encode()).hexdigest()
+    names = set(sys.argv[1:])
+    results = []
+    try:
+        for name, anchor, replacement, grep in VARIANTS:
+            if names and name.split()[0] not in names:
+                continue
+            n = original.count(anchor)
+            if n != 1:
+                results.append({'variant': name, 'applied': False, 'anchors': n})
+                continue
+            open(F, 'w').write(original.replace(anchor, replacement))
+            try:
+                rc, secs, summary, err = run(grep, name)
+            finally:
+                open(F, 'w').write(original)
+            results.append({'variant': name, 'test': grep, 'caught': rc != 0, 'exit': rc, 'seconds': secs,
+                            'summary': summary, 'firstError': err})
+            print(json.dumps(results[-1]), flush=True)
+    finally:
+        open(F, 'w').write(original)
+        assert hashlib.sha256(open(F).read().encode()).hexdigest() == digest
+    json.dump(results, open(S + '/runs/variants591.json', 'w'), indent=1)
+
+
+main()

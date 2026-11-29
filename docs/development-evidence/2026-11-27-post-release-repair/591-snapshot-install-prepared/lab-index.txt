@@ -1,0 +1,138 @@
+lock taken 13:59:58
+build base start 13:59:58 load { 3.20 2.95 3.77 } others: 
+build base exit 1 14:00:04; files with install marks: 0; with window marks: 0
+lock released 14:00:04
+lock taken 14:01:17
+build base start 14:01:17 load { 2.54 2.87 3.67 } others: 
+build base exit 1 14:01:21; files with install marks: 0; with window marks: 0
+lock released 14:01:21
+lock taken 14:02:00
+build base start 14:02:00 load { 2.40 2.80 3.60 } others: 
+build base exit 0 14:02:04; files with install marks: 0; with window marks: 0
+lock released 14:02:05
+lock taken 14:05:01
+start base-u0 build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/builds/base rtt=0 LAB_BULK=3 14:05:01 load { 2.42 2.61 3.36 } others: 
+end base-u0 14:11:28 exit 0 load { 7.80 6.35 4.88 } others: 11835 /bin/zsh -c source /Users/thomasingalls/.claude/shell-snapshots/snapshot-zsh-1795773722387-6nwohk.sh 2>/dev/null || true && uiltin s;11836 bash /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e50; listening: 0
+lock released 14:11:28
+lock taken 14:15:50
+build proto start 14:15:50 load { 5.91 5.71 4.93 } others: 16293 /bin/zsh -c source /Users/thomasingalls/.claude/shell-snapshots/snapshot-zsh-1795773722387-6nwohk.sh 2>/dev/null || true && uiltin s;16294 bash /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e50;
+build proto exit 0 14:15:55; files with install marks: 5; with window marks: 1; prototype: 5
+lock released 14:15:57
+lock taken 14:16:07
+start base-r0 build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/builds/base rtt=0 LAB_REDUCE=1 LAB_BULK=1 LAB_BULK_CHARS=150000 14:16:07 load { 6.61 5.89 5.01 } others: 16293 /bin/zsh -c source /Users/thomasingalls/.claude/shell-snapshots/snapshot-zsh-1795773722387-6nwohk.sh 2>/dev/null || true && uiltin s;16294 bash /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e50;
+end base-r0 14:22:00 exit 0 load { 6.11 5.77 5.21 } others: 16293 /bin/zsh -c source /Users/thomasingalls/.claude/shell-snapshots/snapshot-zsh-1795773722387-6nwohk.sh 2>/dev/null || true && uiltin s;16294 bash /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e50; listening: 0
+lock released 14:22:00
+lock taken 14:22:38
+start proto-u0 build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/builds/proto rtt=0 LAB_BULK=2 LAB_BULK_CHARS=250000 14:22:38 load { 5.48 5.61 5.17 } others: 
+end proto-u0 14:27:13 exit 0 load { 7.53 6.15 5.49 } others:  listening: 0
+lock released 14:27:13
+lock taken 14:30:38
+start base-r0b build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/builds/base rtt=0 LAB_REDUCE=1 LAB_BULK=2 LAB_BULK_CHARS=250000 14:30:38 load { 2.48 4.32 4.84 } others: 
+end base-r0b 14:36:01 exit 0 load { 8.03 5.98 5.36 } others:  listening: 0
+lock released 14:36:01
+lock taken 15:00:22
+unit pin1 start 15:00:22 files: test/historyCommandSteps.test.ts test/automaticServiceHistory.test.ts test/reductionInputCut.test.ts test/sendPathWalks.test.ts test/seam.test.ts load { 1.93 3.92 4.74 }
+unit pin1 end 15:00:55 exit 0       Tests  148 passed (148)
+lock released 15:00:55
+lock taken 15:08:17
+browser t1-try start 15:08:17 args: test/packaged-account/history-install-prepared.spec.ts --grep each point load { 2.56 2.94 3.88 } others: 
+browser t1-try end 15:09:43 exit 1   1 failed  listening: 0
+lock released 15:09:43
+lock taken 15:10:26
+browser t1-try2 start 15:10:26 args: test/packaged-account/history-install-prepared.spec.ts --grep each point load { 2.08 2.61 3.61 } others: 
+browser t1-try2 end 15:11:52 exit 1   1 failed  listening: 0
+lock released 15:11:52
+lock taken 15:13:42
+browser t1-try3 start 15:13:42 args: test/packaged-account/history-install-prepared.spec.ts --grep each point load { 2.96 2.82 3.49 } others: 
+browser t1-try3 end 15:15:06 exit 1   1 failed  listening: 0
+lock released 15:15:06
+lock taken 15:18:54
+browser t1-try4 start 15:18:54 args: test/packaged-account/history-install-prepared.spec.ts --grep each point load { 1.98 2.75 3.29 } others: 
+browser t1-try4 end 15:20:19 exit 1   1 failed  listening: 0
+lock released 15:20:19
+lock taken 15:21:33
+browser t1-try5 start 15:21:33 args: test/packaged-account/history-install-prepared.spec.ts --grep each point load { 2.45 2.73 3.19 } others: 
+browser t1-try5 end 15:22:59 exit 1   1 failed  listening: 0
+lock released 15:22:59
+lock taken 15:24:05
+browser t1-try6 start 15:24:05 args: test/packaged-account/history-install-prepared.spec.ts --grep each point load { 2.34 2.64 3.08 } others: 
+browser t1-try6 end 15:25:31 exit 1   1 failed  listening: 0
+lock released 15:25:31
+lock taken 15:26:04
+browser t1-try7 start 15:26:04 args: test/packaged-account/history-install-prepared.spec.ts --grep each point load { 3.13 2.78 3.07 } others: 
+browser t1-try7 end 15:26:41 exit 1   1 failed  listening: 0
+lock released 15:26:41
+lock taken 15:27:16
+browser t1-try8 start 15:27:16 args: test/packaged-account/history-install-prepared.spec.ts --grep each point load { 7.04 3.70 3.38 } others: 8876 timeout 420 pnpm exec vitest run test/automaticServiceHistory.test.ts --reporter=json --outputFile=/private/tmp/claude-502/-Users-thoma;8877 pnpm exec vitest run test/automaticServiceHistory.test.ts --reporter=json --outputFile=/private/tmp/claude-502/-Users-thomasingalls-Cod;8896 /Users/thomasingalls/Library/pnpm/package-manager-store/v11/links/@pnpm/exe/11.20.0/b0940d98e793fda146596531e6a954f243e3e6f2c5d9e812a2e;8897 node ./node_modules/.bin/../vitest/vitest.mjs run test/automaticServiceHistory.test.ts --reporter=json --outputFile=/private/tmp/claude;8912 /opt/homebrew/Cellar/node/26.13.1_4/bin/node --experimental-import-meta-resolve --require /Users/thomasingalls/Code/done/.claude/worktr;
+browser t1-try8 end 15:28:00 exit 0   1 passed (42.7s)  listening: 0
+lock released 15:28:00
+lock taken 15:28:07
+browser t-all1 start 15:28:07 args: test/packaged-account/history-install-prepared.spec.ts load { 6.26 3.96 3.49 } others: 9066 /bin/zsh -c source /Users/thomasingalls/.claude/shell-snapshots/snapshot-zsh-1795773722387-6nwohk.sh 2>/dev/null || true && uiltin se;import subprocess, sys, hashlib;S = sys.argv[1];p = '"'"'src/account/automaticHistoryMaintenance.ts'"'"';orig = open(p).read();old, new = "      if (!running && turn) recheckFirst(turn);", "      if (turn) recheckFirst(turn);";assert orig.count(old) == 1;try:;    open(p, '"'"'w'"'"').write(orig.replace(old, new));    r = subprocess.run(['"'"'timeout'"'"', '"'"'120'"'"', '"'"'pnpm'"'"', '"'"'exec'"'"', '"'"'vitest'"'"', '"'"'run'"'"', '"'"'test/automat;    open(S + '"'"'/592r/r8-manual.log'"'"', '"'"'w'"'"').write(r.stdout + r.stderr);    print('"'"'exit'"'"', r.returncode);finally:;    open(p, '"'"'w'"'"').write(orig);print(hashlib.sha256(open(p, '"'"'rb'"'"').read()).hexdigest()[:16]);EOF;grep -v "^$" $S/592r/r8-manual.log | tail -25 | cut -c1-300' && pwd -P >| /tmp/claude-b015-cwd;9068 timeout 120 pnpm exec vitest run test/automaticServiceHistory.test.ts -t the prune included;9069 pnpm exec vitest run test/automaticServiceHistory.test.ts -t the prune included;9088 /Users/thomasingalls/Library/pnpm/package-manager-store/v11/links/@pnpm/exe/11.20.0/b0940d98e793fda146596531e6a954f243e3e6f2c5d9e812a2e;9089 node ./node_modules/.bin/../vitest/vitest.mjs run test/automaticServiceHistory.test.ts -t the prune included;9106 /opt/homebrew/Cellar/node/26.13.1_4/bin/node --experimental-import-meta-resolve --require /Users/thomasingalls/Code/done/.claude/worktr;
+browser t-all1 end 15:32:20 exit 1   2 failed   2 passed (4.2m)  listening: 0
+lock released 15:32:20
+lock taken 15:33:50
+browser t34-try1 start 15:33:50 args: test/packaged-account/history-install-prepared.spec.ts --grep reduction due|early return load { 3.38 3.71 3.56 } others: 11790 timeout 600 pnpm exec vitest run test/automaticServiceHistory.test.ts test/accountSessionBridge.test.ts test/historyCommandSteps.test.;11791 pnpm exec vitest run test/automaticServiceHistory.test.ts test/accountSessionBridge.test.ts test/historyCommandSteps.test.ts test/redu;11811 /Users/thomasingalls/Library/pnpm/package-manager-store/v11/links/@pnpm/exe/11.20.0/b0940d98e793fda146596531e6a954f243e3e6f2c5d9e812a2;11822 node ./node_modules/.bin/../vitest/vitest.mjs run test/automaticServiceHistory.test.ts test/accountSessionBridge.test.ts test/historyC;11850 /opt/homebrew/Cellar/node/26.13.1_4/bin/node --experimental-import-meta-resolve --require /Users/thomasingalls/Code/done/.claude/workt;11874 /opt/homebrew/Cellar/node/26.13.1_4/bin/node --experimental-import-meta-resolve --require /Users/thomasingalls/Code/done/.claude/workt;
+browser t34-try1 end 15:38:01 exit 1   2 failed  listening: 0
+lock released 15:38:01
+lock taken 15:40:58
+browser t34-try2 start 15:40:58 args: test/packaged-account/history-install-prepared.spec.ts --grep reduction due|early return load { 2.60 2.98 3.25 } others: 
+browser t34-try2 end 15:44:14 exit 1   1 failed   1 passed (3.2m)  listening: 0
+lock released 15:44:14
+lock taken 15:47:05
+browser t4-try3 start 15:47:05 args: test/packaged-account/history-install-prepared.spec.ts --grep early return load { 4.76 3.61 3.38 } others: 
+browser t4-try3 end 15:49:11 exit 0   1 passed (2.1m)  listening: 0
+lock released 15:49:11
+lock taken 15:50:04
+browser t-all2 start 15:50:04 args: test/packaged-account/history-install-prepared.spec.ts load { 2.57 3.34 3.32 } others: 
+browser t-all2 end 15:54:12 exit 0   4 passed (4.1m)  listening: 0
+lock released 15:54:12
+lock taken 15:54:48
+unit unit591 start 15:54:48 files: test/workerWorkspaceQueues.test.ts test/reductionInputCutQueue.test.ts test/retiredCutVerification.test.ts test/historyFoldOracle.test.ts test/accountWorkerReceive.test.ts test/admissionQueue.test.ts test/historyCommandSteps.test.ts test/automaticServiceHistory.test.ts test/reductionInputCut.test.ts test/sendPathWalks.test.ts test/seam.test.ts load { 4.59 3.37 3.26 }
+unit unit591 end 15:55:21 exit 0       Tests  245 passed (245)
+lock released 15:55:21
+lock taken 15:55:34
+node node591 start 15:55:34 files: test/account-history/install.test.mjs
+node node591 end 15:55:35 exit 0 
+lock released 15:55:35
+lock taken 15:55:43
+variants start 15:55:43  load { 3.76 3.38 3.28 }
+variants end 16:06:45 exit 0
+lock released 16:06:45
+lock taken 16:07:32
+browser t-all3 start 16:07:32 args: test/packaged-account/history-install-prepared.spec.ts load { 3.29 3.60 3.36 } others: 
+browser t-all3 end 16:11:38 exit 0   4 passed (4.1m)  listening: 0
+lock released 16:11:38
+lock taken 16:11:41
+build tip591 start 16:11:41 load { 1.95 2.90 3.12 } others: 
+build tip591 exit 0 16:11:46; files with install marks: 5; with window marks: 1; prototype: 7
+lock released 16:11:48
+lock taken 16:15:32
+variants start 16:15:32 V1 V4 load { 2.31 2.82 3.04 }
+variants end 16:16:27 exit 0
+lock released 16:16:27
+lock taken 16:16:44
+start g591-u0 build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/builds/tip591 rtt=0  16:16:44 load { 2.22 2.75 3.00 } others: 
+end g591-u0 16:18:38 exit 0 load { 5.07 3.44 3.22 } others:  listening: 0
+lock released 16:18:38
+lock taken 16:18:38
+start g591-r0 build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/builds/tip591 rtt=0 LAB_REDUCE=1 16:18:38 load { 5.07 3.44 3.22 } others: 
+end g591-r0 16:21:28 exit 0 load { 5.24 4.07 3.50 } others:  listening: 0
+lock released 16:21:28
+lock taken 16:21:28
+start g591-u50 build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/builds/tip591 rtt=50  16:21:28 load { 5.24 4.07 3.50 } others: 
+end g591-u50 16:23:40 exit 0 load { 5.05 4.32 3.68 } others:  listening: 0
+lock released 16:23:40
+lock taken 16:23:40
+start gbase-u50 build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/builds/base rtt=50  16:23:40 load { 5.05 4.32 3.68 } others: 
+end gbase-u50 16:25:52 exit 0 load { 6.53 4.86 3.96 } others:  listening: 0
+lock released 16:25:53
+lock taken 16:25:53
+start g591-L0 build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/builds/tip591 rtt=0 LAB_BULK=2 LAB_BULK_CHARS=250000 LAB_BULK_DAY=2 16:25:53 load { 6.53 4.86 3.96 } others: 
+end g591-L0 16:30:23 exit 0 load { 4.99 5.15 4.33 } others:  listening: 0
+lock released 16:30:23
+lock taken 16:43:17
+final build start 16:43:17 load { 8.50 6.55 5.36 }
+final build end 16:43:24 exit 0
+final browser start 16:43:24
+final browser end 16:49:00 exit 0   8 passed (5.6m)  listening: 0
+lock released 16:49:00

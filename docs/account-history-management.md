@@ -407,6 +407,14 @@ the owner so reopening is the only continuation. No snapshot is captured as a ne
 existing combined 4 MiB admission bound now reports the receive-size halt; it has not been increased.
 Network interruption is retryable, whereas invalid authenticated evidence remains a refusal.
 
+*Amended 2026-11-29 (phase 591), awaiting the operator, who approves it by committing that phase's
+patch.* An installation that does not make a reduction due no longer enters the ordered admission
+FIFO for its whole length. It is validated, committed and cold-checked in one storage task while
+the page keeps taking input, and enters the FIFO only for the final promotion, as a receipt does.
+The order stated above (validate, commit, cold-check, promote) is unchanged. An installation that
+would make a reduction due enters the FIFO first, as before. See the amendment of the same date in
+[the prepared-handoff design](account-prepared-remote-handoff-design.md).
+
 Focused evidence:
 - Six installation cases pass, including input/key capture before awaits and a real encrypted snapshot
   whose proof fits but whose combined plaintext/proof exceeds the native bound.
