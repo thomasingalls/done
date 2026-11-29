@@ -188,13 +188,15 @@ export async function memberFixture() {
     d.destroy();
     return update;
   }
-  const appendOwn = async (kind = 'accepted', update = defaultOwnUpdate()) => {
+  const appendOwn = async (kind = 'accepted', update = defaultOwnUpdate(), unallocated = []) => {
     const own = ++ownPosition;
-    const capsule = makeSourceCapsule(route, [
-        { actor: route.principal, kind: 'human', bytes: update },
-      ]),
-      id = JSON.parse(Buffer.from(capsule).toString())[2];
-    add('update', update);
+    const originals = [update, ...unallocated];
+    const capsule = makeSourceCapsule(
+      route,
+      originals.map((bytes) => ({ actor: route.principal, kind: 'human', bytes })),
+    );
+    const id = JSON.parse(Buffer.from(capsule).toString())[2];
+    for (const bytes of originals) add('update', bytes);
     add('outbound', capsule);
     const event = (e) =>
       add(e.type === 'envelope' ? 'outbound' : 'heads', encodeSpoolEntry(e, route));

@@ -9,6 +9,8 @@ import type { Bytes } from '../src/crdt/custodyCrypto';
 import { extendSpoolWitness } from '../src/crdt/spoolRecord';
 import { Y } from '../src/crdt/yjs';
 import { preparationOwnerFixture, task } from './local-baseline/preparation-owner-fixture';
+import { diskImage, samplePreparation } from './coverage-identity/planner-dry-run';
+import { MaintenanceInterrupted } from '../src/crdt/contentMaintenance';
 import { compareCoverage } from './coverage-identity/reference';
 
 type Fixture = Awaited<ReturnType<typeof storage>>;
@@ -17,6 +19,7 @@ async function storage() {
   let owner = f.makeOwner();
   await owner.initialize(task);
   return {
+    db: f.db,
     protocol: f.f,
     context: f.context,
     get owner() {
@@ -102,14 +105,16 @@ async function capture(f: Fixture) {
   }
 }
 
-async function addOwn(f: Fixture, update?: Bytes) {
+async function addOwn(f: Fixture, update?: Bytes, unallocated: Bytes[] = []) {
   const owner = f.owner;
   const old = f.protocol.rows.length;
-  await f.protocol.appendOwn('accepted', update);
+  await f.protocol.appendOwn('accepted', update, unallocated);
   const rows = (f.protocol.rows as OpenedRecord[]).slice(old);
-  expect(rows.slice(0, 2).map((r) => r.kind)).toEqual(['update', 'outbound']);
-  await owner.append(task, rows.slice(0, 2));
-  for (const row of rows.slice(2)) {
+  const contentCount = 1 + unallocated.length;
+  expect(rows.slice(0, contentCount).every((r) => r.kind === 'update')).toBe(true);
+  expect(rows[contentCount]?.kind).toBe('outbound');
+  await owner.append(task, rows.slice(0, contentCount + 1));
+  for (const row of rows.slice(contentCount + 1)) {
     const before = await owner.spoolWitness(task);
     const after = await extendSpoolWitness(before, row.bytes, crypto.subtle);
     await owner.appendSpool(task, row, { before, after });
@@ -182,6 +187,14 @@ function deletedEmoji(snapshot: Bytes, peer: Bytes) {
 }
 const noJournal = () => {}; // This fixture writes every operation to the carrier and has no journal entries.
 
+async function dryRun(f: Fixture, omission?: Parameters<typeof samplePreparation>[2]) {
+  return samplePreparation(
+    f.db,
+    () => f.owner.dryRunRetention(task, async () => {}, noJournal),
+    omission,
+  );
+}
+
 it.each([
   { compactFirst: false, retainDelete: false },
   { compactFirst: true, retainDelete: false },
@@ -225,6 +238,15 @@ it.each([
       expect(compareCoverage(merged.saved, raw.saved)).toBe('covered');
       for (const del of deletes) expect(has(merged.opened, del)).toBe(true);
     }
+    const { native, oracle } = await dryRun(f);
+    expect(native.kind).toBe('planned');
+    expect(oracle).toMatchObject({
+      source: 'covered',
+      transfer: 'covered',
+      reopen: compactFirst || retainDelete ? 'covered' : 'unresolved',
+      decision: compactFirst || retainDelete ? 'eligible' : 'reopen',
+    });
+    // Phase 601 then exercises the existing production removal on this disposable store.
     expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
       kind: 'removed',
       revision: 1,
@@ -243,6 +265,11 @@ it.each([
     expect(compareCoverage(base.saved, raw.originals)).toBe('covered');
 
     const suffix = await addPeer(f, 'later');
+    const rebase = await dryRun(f);
+    expect(rebase.oracle).toMatchObject({
+      source: base.verdict,
+      decision: base.verdict === 'unresolved' ? 'source' : 'eligible',
+    });
     const extended = await capture(f);
     expect(extended.seq).toHaveLength(2);
     expect(has(extended.opened, suffix)).toBe(true);
@@ -273,6 +300,12 @@ it('distinguishes the conflicting signed originals before and after trim, then m
   expect(merged.verdict).toBe('coverage-identity-conflict');
   expect(compareCoverage(merged.saved, [])).toBe('covered');
   expect(compareCoverage(merged.saved, before.saved)).toBe('coverage-identity-conflict');
+  expect((await dryRun(f)).oracle).toMatchObject({
+    source: 'coverage-identity-conflict',
+    transfer: 'coverage-identity-conflict',
+    reopen: 'covered',
+    decision: 'source',
+  });
   expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
     kind: 'removed',
   });
@@ -312,6 +345,14 @@ it.each([false, true])(
     expect(pending.verdict).toBe('pending');
     expect(has(pending.sources, local)).toBe(true);
     expect(has(pending.saved, local)).toBe(true);
+    const waiting = await dryRun(f);
+    expect(waiting.native).toMatchObject({ kind: 'skipped', reason: 'ineligible' });
+    expect(waiting.oracle).toEqual({
+      source: 'pending',
+      representations: ['pending'],
+      decision: 'source',
+      nativeSkip: 'ineligible',
+    });
     const held = await f.owner.compact(task, noJournal);
     expect(held).toMatchObject({ status: 'retained', stateSequence: null, removed: [] });
     const again = await capture(f);
@@ -321,6 +362,7 @@ it.each([false, true])(
     const complete = await capture(f);
     expect(has(complete.opened, update)).toBe(true);
     expect(complete.verdict).toBe('covered');
+    expect((await dryRun(f)).oracle.decision).toBe('eligible');
   },
 );
 
@@ -345,10 +387,127 @@ it('includes the verified installed checkpoint in both the full and reduced obse
   const merged = await capture(f);
   expect(has(merged.installed, state.bytes)).toBe(true);
   expect(merged.verdict).toBe('covered');
+  expect((await dryRun(f)).oracle).toMatchObject({ decision: 'eligible', installed: true });
   expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
     kind: 'removed',
   });
   const base = await capture(f);
   expect(has(base.installed, state.bytes)).toBe(true);
   expect(base.verdict).toBe('covered');
+});
+
+it('checks complete physical history alongside an authenticated non-deleting predecessor', async () => {
+  const f = await storage();
+  await addOwn(f, edit('ABC', 615));
+  await addOwn(f, edit('XYZ', 615));
+  await addOwn(f);
+  expect(await f.owner.installBaseline(task, async () => {}, noJournal)).toMatchObject({
+    kind: 'installed',
+  });
+  await addPeer(f, ' suffix');
+  const { native, oracle } = await dryRun(f);
+  expect(native).toMatchObject({ kind: 'planned', previousRevision: 1 });
+  expect(oracle).toMatchObject({
+    representations: ['coverage-identity-conflict', 'covered'],
+    transfer: 'coverage-identity-conflict',
+    reopen: 'covered',
+    decision: 'source',
+  });
+});
+
+it('accounts for every index of a partially consumed capsule, even when the remaining comparisons pass', async () => {
+  const f = await storage();
+  await addOwn(f, edit('published'), [edit('unallocated')]);
+  for (const revision of [0, 1]) {
+    const full = await dryRun(f);
+    expect(full.native).toMatchObject({ kind: 'planned', previousRevision: revision });
+    expect(full.oracle).toMatchObject({ carried: [[0]], decision: 'eligible' });
+    const omitted = await dryRun(f, 'carried source index 1');
+    expect(omitted.oracle).toMatchObject({
+      source: 'covered',
+      transfer: 'covered',
+      reopen: 'covered',
+      decision: 'incomplete',
+    });
+    if (revision === 0) {
+      expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
+        kind: 'removed',
+      });
+      await addPeer(f, ' suffix');
+    }
+  }
+});
+
+it('cannot reserve against a passing dry run after the owned cut changes', async () => {
+  const f = await storage();
+  const { native, oracle } = await samplePreparation(f.db, () =>
+    f.owner.prepareHistoryRemoval(task, async () => {}, noJournal, 0, noJournal),
+  );
+  if (native.kind !== 'prepared-removal') throw Error(native.kind);
+  try {
+    expect(oracle.decision).toBe('eligible');
+    await addUnallocated(f, edit('after preparation'));
+    const current = await diskImage(f.db),
+      beforeMutation = vi.fn();
+    await expect(
+      native.commit(task, async () => {}, noJournal, beforeMutation),
+    ).rejects.toBeInstanceOf(MaintenanceInterrupted);
+    expect(beforeMutation).not.toHaveBeenCalled();
+    expect(await diskImage(f.db)).toEqual(current);
+  } finally {
+    native.dispose();
+  }
+  expect((await dryRun(f)).oracle.decision).toBe('eligible');
+});
+
+it('requires the authenticated envelopes even when content rows and capsules alone agree', async () => {
+  const f = await storage();
+  const original = await dryRun(f);
+  expect(original.oracle.decision).toBe('eligible');
+  const omitted = await dryRun(f, 'source envelopes');
+  expect(omitted.oracle).toMatchObject({
+    source: 'covered',
+    transfer: 'covered',
+    reopen: 'covered',
+    decision: 'incomplete',
+  });
+});
+
+it('checks both representations of an eligible non-deleting predecessor with a journal era', async () => {
+  const f = await storage();
+  expect(
+    await f.owner.installBaseline(task, async () => {}, noJournal, undefined, true),
+  ).toMatchObject({ kind: 'installed' });
+  await addPeer(f, 'after the pointer');
+  const { native, oracle } = await dryRun(f);
+  expect(native).toMatchObject({ kind: 'planned', previousRevision: 1 });
+  expect(oracle).toMatchObject({
+    representations: ['covered', 'covered'],
+    transfer: 'covered',
+    reopen: 'covered',
+    decision: 'eligible',
+  });
+});
+
+it('preserves the native unsettled-position refusal even when source coverage is complete', async () => {
+  const f = await storage();
+  const first = f.protocol.rows.length;
+  await f.protocol.appendOwn();
+  const [update, capsule, position] = (f.protocol.rows as OpenedRecord[]).slice(first);
+  if (update?.kind !== 'update' || capsule?.kind !== 'outbound' || position?.kind !== 'heads')
+    throw Error('Expected an allocation');
+  await f.owner.append(task, [update, capsule]);
+  const before = await f.owner.spoolWitness(task);
+  await f.owner.appendSpool(task, position, {
+    before,
+    after: await extendSpoolWitness(before, position.bytes, crypto.subtle),
+  });
+  const { native, oracle } = await dryRun(f);
+  expect(native).toMatchObject({ kind: 'skipped', reason: 'ineligible' });
+  expect(oracle).toEqual({
+    source: 'covered',
+    representations: ['covered'],
+    decision: 'native-skip',
+    nativeSkip: 'ineligible',
+  });
 });
