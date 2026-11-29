@@ -15,7 +15,7 @@ import {
   type HistoryCommandStorage,
   type HistoryCustodyOwner,
 } from './historyCommand';
-import type { HistoryMaintenanceCommand } from '../account/historyMaintenance';
+import type { HistoryOwnerCommand } from '../account/historyMaintenance';
 import type { BackgroundAccess } from '../account/scopedTransport';
 import type { SessionTask } from './writeSession';
 
@@ -59,7 +59,7 @@ function nativeHistoryStorage({ kind, slotId, code }: Slot): HistoryCommandStora
 export function runNativeHistoryMaintenance(
   steps: HistoryCommandSteps<SessionTask>,
   slot: Slot,
-  command: HistoryMaintenanceCommand,
+  command: HistoryOwnerCommand,
   access: BackgroundAccess,
 ) {
   return runHistoryCommand(steps, nativeHistoryStorage(slot), command, access);

@@ -42,7 +42,7 @@ function clock(t) {
  * Phase 590: `after` runs once each command has its answer, before the scheduler sees it.
  * Phase 592: `unmet` names the owner's conditions that do not hold (`['sync']`: busy sync, so
  * every command waits the whole bound, phase 580). */
-function automate(t, device, records = MIN, { after, unmet = [] } = {}) {
+function automate(t, device, records = MIN, { before, after, unmet = [] } = {}) {
   const commands = [],
     controller = new AbortController();
   let growth = records;
@@ -50,9 +50,11 @@ function automate(t, device, records = MIN, { after, unmet = [] } = {}) {
   const auto = c.createAutomaticServiceHistory({
     signal: controller.signal,
     observe: () => ({ unmet, hint: { revision: 0, records: growth } }),
-    run: async (command) => {
+    run: async (operation) => {
+      const { command } = operation;
       commands.push(command);
-      const answer = await device.run(command);
+      await before?.(command);
+      const answer = await device.run(operation);
       await after?.(command);
       return answer;
     },
@@ -477,6 +479,98 @@ async function blocked(f) {
   await assert.rejects(B.run('create'), (e) => e?.refusal === 'checkpoint-busy');
   return B.saved().attempt.checkpoint;
 }
+
+for (const replace of [false, true]) {
+  test(`conditional automatic discard preserves a ${replace ? 'healthy replacement' : 'newly sendable original'}`, async (t) => {
+    const f = await devices(t, 2);
+    await f.upload(2);
+    const [A, B] = f.devices;
+    const original = await blocked(f);
+    let expected = original,
+      beforeDiscard,
+      intercepted = false;
+    const advance = clock(t);
+    const b = automate(t, B, 0, {
+      async before(command) {
+        if (command !== 'discard' || intercepted) return;
+        intercepted = true;
+        // Other work completes after the scheduler decides and before the owner takes its turn.
+        assert.equal((await A.run('discard')).pending, 'none');
+        assert.equal((await B.run('inspect')).saved, 'sendable');
+        if (replace) {
+          await B.run('discard');
+          await f.upload(1);
+          assert.equal((await B.run('create')).pending, 'waiting');
+          expected = B.saved().attempt.checkpoint;
+          assert.notDeepEqual(expected, original);
+          b.auto.hint();
+        }
+        beforeDiscard = B.sent.length;
+      },
+    });
+    advance(QUIET);
+    await b.turn(() => b.auto.refresh());
+    assert.ok(intercepted);
+    assert.deepEqual(discards(B, beforeDiscard), []);
+    assert.deepEqual(B.saved().attempt?.checkpoint, expected);
+    assert.equal(B.saved().discard, null);
+    assert.equal((await A.run('inspect')).pending, 'verify');
+    assert.equal((await A.run('verify')).sequence, 1);
+    assert.equal(f.catalog().latest, await c.historyCheckpointHash(expected));
+  });
+}
+
+test('a conditional discard naming an older attempt only inspects a different blocked attempt', async (t) => {
+  const f = await devices(t, 2);
+  const [A, B] = f.devices;
+  await f.upload(2);
+  const original = await blocked(f);
+  await A.run('discard');
+  await B.run('discard');
+  await f.upload(1);
+  const replacement = await blocked(f);
+  const target = await c.historyCheckpointHash(original);
+  const actual = await c.historyCheckpointHash(replacement);
+  assert.notEqual(actual, target);
+  const before = B.sent.length;
+  let observed;
+  const status = await B.run({
+    command: 'discard',
+    discardTarget: target,
+    observedOwn: (hash) => {
+      observed = hash;
+    },
+  });
+  assert.equal(status.raced, true);
+  assert.equal(status.saved, 'blocked');
+  assert.equal(observed, actual);
+  assert.deepEqual(discards(B, before), []);
+  assert.deepEqual(B.saved().attempt.checkpoint, replacement);
+  assert.equal(B.saved().discard, null);
+});
+
+test('a stale automatic discard leaves an existing deferred cancellation for Resume', async (t) => {
+  const f = await devices(t, 2);
+  await f.upload(2);
+  const [A, B] = f.devices;
+  const target = await c.historyCheckpointHash(await blocked(f));
+  await B.run('discard');
+  assert.equal(B.saved().discard, target);
+  await A.run('discard');
+  const before = B.sent.length;
+  const status = await B.run({
+    command: 'discard',
+    discardTarget: target,
+    observedOwn: () => assert.fail('the device has no saved proposal'),
+  });
+  assert.equal(status.raced, true);
+  assert.equal(status.saved, 'cancelling');
+  assert.deepEqual(discards(B, before), []);
+  assert.equal(B.saved().discard, target);
+  await B.run('resume');
+  assert.deepEqual(discards(B, before), ['discard:']);
+  assert.equal(B.saved().discard, null);
+});
 
 test('phase 590, race state 1: B’s Create lost the race and saved nothing; its scheduler verifies A’s snapshot and A’s finishes it (control: the same, no discard needed)', async (t) => {
   const f = await devices(t, 2);

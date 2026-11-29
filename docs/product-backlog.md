@@ -238,15 +238,11 @@ production. Pruning the log does not shrink the document; see compaction below.
   snapshot once the account changes or it is too large to install. Whoever builds that step keeps
   a way for the answer to say so, or that case waits for a person again.
 - **AUTO-HIST-DISCARD-TARGET — an automatic Discard can cancel a snapshot it did not choose.**
-  **To fix before automation is switched on** (Codex's review, phase 595; confirmed by reading). The
-  scheduler decides from one answer and sends the bare command; the owner runs it after waiting
-  for durability and for its turn, and decides afresh from whatever is saved. Shown against the
-  real service: this device's blocked snapshot becomes sendable and is cancelled; and a different,
-  healthy snapshot the device made meanwhile is cancelled. Accepted writing is kept in both; the
-  snapshot work is lost. Codex's fix: an operation of its own for automation, carrying the expected
-  checkpoint hash, which under the owner's turn requires the same saved attempt and that it is
-  still one automation may discard, before any cancellation is saved or sent; on a mismatch it
-  answers as an inspection. Manual Discard keeps its contract. Not built.
+  **Repaired in [phase 596](./development-evidence/2026-11-27-post-release-repair/596-conditional-automatic-discard/README.md).**
+  The phase 595 controls reproduced two cancellations after the durability and owner waits.
+  One proposal had become sendable. The other was a healthy replacement. Both lost snapshot
+  work. The automatic command now carries the expected checkpoint hash and rechecks the saved
+  attempt and its eligibility under the owner's turn. A mismatch returns a fresh inspection.
 - **AUTO-HIST-DISCARD-LEFT — what phase 590 found and left.** (1) A blocked snapshot is discarded
   even when the snapshot blocking it is stale and so may later be discarded instead; this device's
   would then have been sendable. The cost is one more Create. (2) Between the inspection that
@@ -258,8 +254,9 @@ production. Pruning the log does not shrink the document; see compaction below.
   to approve. (4) Another device's stale proposal is never discarded automatically. If its
   producer is gone (for example removed, which is what made it stale), it stays until a person
   presses Discard, and no device can create meanwhile.
-  *Codex's review, 2026-11-29 (phase 595):* item (1) is a defect, not a cost; see
-  AUTO-HIST-DISCARD-TARGET.
+  *Phase 596:* the decision now uses the signed catalog read under the owner's turn. If the blocker
+  has already gone away at that read, the original is preserved (item 2). A proposal that is still
+  blocked at that read remains eligible under the phase 590 policy (item 1).
 - **HIST-SECOND-DEVICE-NOTICE — the app does not tell a person clearly that another device has to
   open before a snapshot counts.** The operator, 2026-11-29: "i think we currently don't tell
   users clearly enough that they need to do this". In an account with two or more devices a

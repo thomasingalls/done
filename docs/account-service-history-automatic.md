@@ -62,6 +62,14 @@ stale one any device may discard by hand. This also narrows blocker 2's "auto-di
 to snapshots that can still be sent
 ([evidence](development-evidence/2026-11-27-post-release-repair/590-automatic-discard/README.md)).
 
+An automatic Discard carries the hash of the producer's saved checkpoint privately through the
+durability wait and the owner's command queue. Under its turn the owner verifies the saved
+attempt and reads the signed catalog again. It may record or send a cancellation only for that
+same attempt if it still qualifies. A size refusal for saved writing is checked against the
+checkpoint itself. If the attempt changed, became sendable, or is already being cancelled, the
+command returns the fresh inspection. Resume can finish an earlier durable cancellation. The
+hash stays inside the Worker. Manual Discard retains its existing behavior.
+
 Create after **1,024 observed physical-record growth**, with at least **one hour between creations
 within this owner lifetime**. These are conservative starting choices, not measured optima or a
 durable cross-device quota. Growth is accumulated from already successful ledger-validation hints;

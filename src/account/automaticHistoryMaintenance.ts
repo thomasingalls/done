@@ -1,5 +1,10 @@
 /** Scheduling only. Every command still belongs to the authenticated, serial history owner. */
-import type { HistoryMaintenanceCommand, HistoryMaintenanceStatus } from './historyMaintenance';
+import { automaticDiscardEligible } from './automaticHistoryDiscard';
+import type {
+  AutomaticHistoryRequest,
+  HistoryMaintenanceCommand,
+  HistoryMaintenanceStatus,
+} from './historyMaintenance';
 import type { LocalRetentionStatus } from '../crdt/automaticLocalRetention';
 
 export const SERVICE_HISTORY_QUIET_MS = 10000;
@@ -101,10 +106,6 @@ export interface AutomaticHistoryRuntime {
 type AutomaticCommand = HistoryMaintenanceCommand;
 type Pending = HistoryMaintenanceStatus['pending'];
 const SAVED = ['sendable', 'waiting', 'blocked', 'superseded', 'stale', 'cancelling'];
-/** Phase 590: the owner's classes of this device's own saved snapshot (phase 547) that can never be
- * sent as they stand. `cancelling` is not one: its cancellation is sent by Resume, or by the next
- * command once nothing else is pending, and kept until then. */
-const UNSENDABLE = ['blocked', 'superseded', 'stale'];
 const count = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 /** A too-large or replay-bound outcome, copied as its role and two counts, or invalid. */
 function bound<T extends { snapshot: string; needed: number; allowed: number }>(
@@ -124,7 +125,7 @@ export function createAutomaticServiceHistory(options: {
   signal: AbortSignal;
   /** `unmet`: the owner's conditions that do not hold (`automaticHistoryUnmet`); none, ready. */
   observe(): { unmet: readonly AutomaticHistoryCondition[] };
-  run(command: AutomaticCommand): Promise<HistoryMaintenanceStatus>;
+  run(operation: AutomaticHistoryRequest): Promise<HistoryMaintenanceStatus>;
   /** A number in [0, 1) that draws the delay before a Create (phase 584). `Math.random` if absent;
    * tests pass their own so that the delay is exact. */
   random?(): number;
@@ -156,6 +157,7 @@ export function createAutomaticServiceHistory(options: {
         command: AutomaticCommand;
         steps: number;
         basis?: string;
+        discardTarget?: string;
         recheck?: { command: AutomaticCommand; basis: string };
       }
     | undefined;
@@ -301,7 +303,7 @@ export function createAutomaticServiceHistory(options: {
       );
     publish();
   };
-  const capture = (value: HistoryMaintenanceStatus) => {
+  const capture = (value: HistoryMaintenanceStatus, observedOwn: string | undefined) => {
     const { sequence, pending, canDiscard, pruned, saved, positions } = value;
     const tooLarge = bound(value.tooLarge, ['new', 'saved', 'pending', 'latest']),
       replay = bound(value.replay, ['new', 'pending']);
@@ -318,8 +320,9 @@ export function createAutomaticServiceHistory(options: {
         (!positions || !count(positions.since) || !count(positions.allowed)))
     )
       throw Error('Invalid history scheduling result');
-    // No object, writing, identifier, error message or authority capability is retained. A
-    // refused snapshot is kept as the closed-list role the session bridge checks and two counts.
+    const unsendable = automaticDiscardEligible(value);
+    if (unsendable && !observedOwn) throw Error('Missing automatic history discard target');
+    // Only the bounded public fields go into status. The target stays in this scheduler turn.
     return {
       answer: Object.freeze({
         sequence,
@@ -337,10 +340,7 @@ export function createAutomaticServiceHistory(options: {
        * to install, which only Resume reports, and only for that attempt; a pending snapshot stale
        * or too large to install only when `saved` says it is that attempt. `canDiscard` is never
        * read: it is true for another device's stale proposal too. */
-      unsendable:
-        (saved !== undefined && UNSENDABLE.includes(saved)) ||
-        tooLarge?.snapshot === 'saved' ||
-        (saved === 'waiting' && (pending === 'stale' || tooLarge?.snapshot === 'pending')),
+      unsendable,
       /** Phase 584: uploads since the latest verified snapshot, kept as a number only, outside the
        * published status. */
       since: positions?.since,
@@ -356,6 +356,7 @@ export function createAutomaticServiceHistory(options: {
         sequence,
         pending,
         saved ?? null,
+        unsendable ? observedOwn : null,
         tooLarge && (tooLarge.snapshot === 'pending' || tooLarge.snapshot === 'saved')
           ? [tooLarge.snapshot, tooLarge.needed, tooLarge.allowed]
           : null,
@@ -420,7 +421,17 @@ export function createAutomaticServiceHistory(options: {
         if (command === 'create') uploads = decided = undefined;
         // Phase 592: an inspection answers every hint that came before it; one during it does not.
         if (command === 'inspect') needsInspect = false;
-        const { answer, own, since, unsendable, basis } = capture(await options.run(command));
+        let observedOwn: string | undefined;
+        const value = await options.run({
+          command,
+          discardTarget: command === 'discard' ? current.discardTarget : undefined,
+          observedOwn: (hash) => {
+            observedOwn = hash;
+          },
+        });
+        const { answer, own, since, unsendable, basis } = capture(value, observedOwn);
+        // The owner performed a fresh inspection if the intended cancellation no longer applied.
+        if (command === 'discard' && value.raced) command = 'inspect';
         if (closed) return;
         if (command === 'prune' && (!answer.pruned || answer.pending !== 'none'))
           throw Error('History prune was not confirmed');
@@ -478,6 +489,8 @@ export function createAutomaticServiceHistory(options: {
         }
         current.command = command = next;
         current.basis = basis;
+        if (next === 'discard' && observedOwn) current.discardTarget = observedOwn;
+        else delete current.discardTarget;
         // Phase 592: a hint since the last inspection began (newer control evidence, phases 126
         // and 580) no longer ends the sequence by itself: a recheck comes before the next command.
         if (needsInspect) {

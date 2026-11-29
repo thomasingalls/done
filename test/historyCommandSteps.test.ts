@@ -1098,7 +1098,7 @@ it('the live owner runs each history command beside sync through the one coordin
   // coordination it hands its storage and network tasks to is the one the cases below drive.
   const owner = readFileSync(new URL('../src/crdt/accountReceive.ts', import.meta.url), 'utf8');
   const start = owner.indexOf(
-      "history: (command: import('../account/historyMaintenance').HistoryMaintenanceCommand) =>",
+      "history: (command: import('../account/historyMaintenance').HistoryOwnerCommand) =>",
     ),
     end = owner.indexOf('remove: (target: string) =>', start);
   expect(start).toBeGreaterThan(0);
@@ -1121,7 +1121,7 @@ it('the live owner runs each history command beside sync through the one coordin
   );
   // Manual and automatic commands both come through that one entry.
   expect(owner.match(/devices\.history!\(/g)).toHaveLength(1);
-  expect(owner).toMatch(/run: \(command\) => runHistory\(command, true\),/);
+  expect(owner).toMatch(/run: runHistory,/);
   expect(owner).toMatch(/runHistory\(command\)\.catch\(/);
   // Retired synchronously before each transition or baseline change can yield.
   for (const site of [
@@ -2141,7 +2141,7 @@ it('the live owner sends every history request through background access on its 
   );
   // The history entry hands it to the command, and nothing else uses it.
   const start = owner.indexOf(
-      "history: (command: import('../account/historyMaintenance').HistoryMaintenanceCommand) =>",
+      "history: (command: import('../account/historyMaintenance').HistoryOwnerCommand) =>",
     ),
     end = owner.indexOf('remove: (target: string) =>', start);
   expect(owner.slice(start, end)).toMatch(/command,\s+historyAccess,\s+\);/);
@@ -2618,11 +2618,11 @@ it('phase 579: the owner hands every history command, the page’s and the autom
   expect(owner).toMatch(/const historyProgress = createHistoryCommandProgress\(carrier\.signal\);/);
   // The one history entry gives the command's steps an observer for that command, then runs it.
   const start = owner.indexOf(
-      "history: (command: import('../account/historyMaintenance').HistoryMaintenanceCommand) =>",
+      "history: (command: import('../account/historyMaintenance').HistoryOwnerCommand) =>",
     ),
     end = owner.indexOf('remove: (target: string) =>', start);
   expect(owner.slice(start, end)).toMatch(
-    /steps = \{ \.\.\.steps, observe: historyProgress\.observer\(command\) \};\s+return runNativeHistoryMaintenance\(\s+steps,/,
+    /steps = \{\s+\.\.\.steps,\s+observe: historyProgress\.observer\(\s*typeof command === 'string' \? command : command\.command,?\s*\),?\s*\};\s+return runNativeHistoryMaintenance\(\s+steps,/,
   );
   // Its view is on the devices the session bridge publishes, and the bridge watches it.
   expect(owner).toMatch(/historyCommand: historyProgress\.view,/);

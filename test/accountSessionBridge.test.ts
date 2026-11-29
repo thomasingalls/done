@@ -648,7 +648,7 @@ it('carries the automatic scheduler’s own status: a race reason and a parked r
     const scheduler = createAutomaticServiceHistory({
       signal: controller.signal,
       observe: () => ({ unmet: [], hint: { revision: 0, records: 4096 } }),
-      run: async (command) => {
+      run: async ({ command }) => {
         if (moved) throw 'moved';
         return command === 'create'
           ? {
@@ -710,7 +710,7 @@ it('carries a parked refusal of a snapshot holding writing the service did not a
     const scheduler = createAutomaticServiceHistory({
       signal: controller.signal,
       observe: () => ({ unmet: [], hint: { revision: 0, records: 0 } }),
-      run: async (command) => {
+      run: async ({ command }) => {
         if (command === 'verify') throw 'unaccepted';
         return { sequence: 2, pending: 'verify', canDiscard: false };
       },

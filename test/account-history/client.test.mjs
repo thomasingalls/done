@@ -306,6 +306,32 @@ test('resuming a saved proposal too large to install sends nothing, and it can b
   const late = await f.makeRequest('publish', over.cp);
   assert.equal((await f.exchange(late)).refusal, 'checkpoint-cancelled');
 });
+test('conditional discard rechecks the size of the exact saved proposal refused by Resume', async (t) => {
+  const f = await client(t);
+  const over = await f.sized((await largestInstallable(f)) + 1);
+  await f.run('inspect');
+  f.replaceSaved({ ...f.saved(), attempt: { checkpoint: over.cp, admission: null } });
+  let observed;
+  const status = await f.run({
+    command: 'resume',
+    discardTarget: undefined,
+    observedOwn: (hash) => {
+      observed = hash;
+    },
+  });
+  assert.equal(status.tooLarge?.snapshot, 'saved');
+  assert.equal(observed, await c.historyCheckpointHash(over.cp));
+  const n = f.sent.length;
+  const result = await f.run({ command: 'discard', discardTarget: observed, observedOwn() {} });
+  assert.equal(result.raced, undefined);
+  assert.equal(f.saved().attempt, null);
+  assert.deepEqual(
+    f.sent.slice(n).map((r) => r.action),
+    ['read', 'read', 'discard'],
+  );
+  assert.equal(f.sent.at(-1).payload, observed);
+});
+
 test('verification never admits a pending snapshot too large to install, and inspection names it', async (t) => {
   const f = await client(t);
   const over = await f.sized((await largestInstallable(f)) + 1);

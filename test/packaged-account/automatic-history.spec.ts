@@ -21,8 +21,8 @@ const PROBES: [string, string][] = [
     'const value = (globalThis as any).__historyObservation = options.observe();',
   ],
   [
-    'const { answer, own, since, unsendable, basis } = capture(await options.run(command));',
-    '((globalThis as any).__historyCommands ??= []).push(command); const { answer, own, since, unsendable, basis } = capture(await options.run(command));',
+    'const value = await options.run({',
+    '((globalThis as any).__historyCommands ??= []).push(command); const value = await options.run({',
   ],
   [
     'note(command, answer, own, unsendable);',

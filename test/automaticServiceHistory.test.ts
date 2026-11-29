@@ -60,13 +60,16 @@ function fixture() {
   const run = createAutomaticServiceHistory({
     signal: controller.signal,
     observe: () => ({ unmet, hint }),
-    run: async (c) => {
+    run: async ({ command: c, discardTarget, observedOwn }) => {
+      const ownHash = 'ab'.repeat(32);
+      if (c === 'discard') expect(discardTarget).toBe(ownHash);
       commands.push(c);
       const entry: (typeof runs)[number] = { command: c, at: Date.now() };
       runs.push(entry);
       most = Math.max(most, ++active);
       try {
         const result = await answer(c);
+        if (result.saved || result.tooLarge?.snapshot === 'saved') observedOwn(ownHash);
         return c === 'inspect' && result.positions === undefined && since !== undefined
           ? { ...result, positions: { since, allowed: 4096 } }
           : result;
@@ -903,7 +906,7 @@ it('the owner passes the same terms it composed before, and each kept condition 
   for (const wake of [
     /const statusChanged = workspace\.onStatus\(maintenance\.refresh\);\s+const localChanged = automaticRetention\?\.onStatus\(maintenance\.refresh\);/,
     /const activity = maintenance\.activity;\s+const stopActivity = \[[^\]]+onDocument\('visibilitychange', activity\),/,
-    /historyFlights--;\s+automaticRetention\?\.refresh\(\);\s+if \(automatic\) automaticHistory\?\.refresh\(\);\s+else automaticHistory\?\.hint\(\);/,
+    /historyFlights--;\s+automaticRetention\?\.refresh\(\);\s+if \(typeof command !== 'string'\) automaticHistory\?\.refresh\(\);\s+else automaticHistory\?\.hint\(\);/,
     /removingLocalHistory = false;\s+\/\/[^\n]*\n\s+automaticHistory\?\.refresh\(\);/,
     /unsubscribeLogin = options\.networkLogin\?\.subscribe\(\(\) => \{\s+automaticHistory\?\.hint\(\);/,
     /const online = \(\) => \{\s+automaticHistory\?\.hint\(\);/,

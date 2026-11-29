@@ -34,7 +34,7 @@ import type { BindingProof } from '../../account-protocol/slot';
 import type { ReplacementCheckpointAdmission } from '../../account-protocol/replacementCheckpoint';
 import {
   runHistoryMaintenance,
-  type HistoryMaintenanceCommand,
+  type HistoryOwnerCommand,
   type HistoryMaintenanceProgress,
   type HistoryMaintenanceStatus,
 } from '../account/historyMaintenance';
@@ -229,7 +229,7 @@ function readFailure(code: Diagnostic['code'] | undefined): HistoryFailureCode {
 export async function runHistoryCommand<Task>(
   steps: HistoryCommandSteps<Task>,
   storage: HistoryCommandStorage<Task>,
-  command: HistoryMaintenanceCommand,
+  command: HistoryOwnerCommand,
   access: ScopedAccess | BackgroundAccess,
 ): Promise<HistoryMaintenanceStatus> {
   const guard = () => steps.guard();

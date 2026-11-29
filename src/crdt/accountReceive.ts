@@ -3600,11 +3600,16 @@ async function openAccountReceiveOwner(
             // Phase 575: the command runs beside sync, in a network task, and enters the storage
             // queue only for its short steps (historyBesideSync.ts). One command at a time.
             // Phase 578: through background access, so its requests are paced.
-            history: (command: import('../account/historyMaintenance').HistoryMaintenanceCommand) =>
+            history: (command: import('../account/historyMaintenance').HistoryOwnerCommand) =>
               historyTurns.command(async (steps) => {
                 const { runNativeHistoryMaintenance } = await import('./historyOwner');
                 // Phase 579: the command tells its progress text what it does; nothing else reads it.
-                steps = { ...steps, observe: historyProgress.observer(command) };
+                steps = {
+                  ...steps,
+                  observe: historyProgress.observer(
+                    typeof command === 'string' ? command : command.command,
+                  ),
+                };
                 return runNativeHistoryMaintenance(
                   steps,
                   {
@@ -4132,8 +4137,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
       return work;
     };
     const runHistory = async (
-      command: import('../account/historyMaintenance').HistoryMaintenanceCommand,
-      automatic = false,
+      command: import('../account/historyMaintenance').HistoryOwnerCommand,
     ) => {
       historyFlights++;
       try {
@@ -4144,7 +4148,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
       } finally {
         historyFlights--;
         automaticRetention?.refresh();
-        if (automatic) automaticHistory?.refresh();
+        if (typeof command !== 'string') automaticHistory?.refresh();
         else automaticHistory?.hint();
       }
     };
@@ -4409,7 +4413,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
             visibility: pageRuntimePorts.activity.visibilityState(),
           }),
         }),
-        run: (command) => runHistory(command, true),
+        run: runHistory,
         // Since phase 575 no history command refuses for a pending receive: its write waits.
         retryable: (cause) => cause instanceof HistoryTransportUnavailable,
         raced: (cause) => cause instanceof HistoryAccountMoved,

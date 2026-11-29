@@ -1,4 +1,5 @@
 /** Retained checkpoint attempts. Publication/admission are distinct from installation and pruning. */
+import { automaticDiscardEligible } from './automaticHistoryDiscard';
 import { closed } from '../../account-protocol/preparation';
 import { same } from '../../account-protocol/admission';
 import { unhex } from '../../account-protocol/recovery';
@@ -139,6 +140,15 @@ export type HistoryMaintenanceCommand =
   | 'verify'
   | 'discard'
   | 'prune';
+/** Private to one Worker command. Only the checkpoint hash crosses the scheduler/owner boundary.
+ * Manual commands and the page status keep their existing shape. */
+export interface AutomaticHistoryRequest {
+  readonly command: HistoryMaintenanceCommand;
+  readonly discardTarget: string | undefined;
+  observedOwn(hash: string): void;
+}
+export type HistoryOwnerCommand = HistoryMaintenanceCommand | AutomaticHistoryRequest;
+
 /** Which snapshot is larger than devices running this build can install (phase 544). */
 export type HistorySnapshotRole = 'new' | 'saved' | 'pending' | 'latest';
 export interface HistorySnapshotTooLarge {
@@ -193,7 +203,7 @@ export interface HistoryMaintenanceStatus {
   saved?: HistorySavedSnapshot;
   positions?: HistoryPositions;
   replay?: HistoryReplayRefused;
-  /** Creating found another device's snapshot after preparing this one: nothing was saved or sent. */
+  /** The catalog moved while creating, or the target of a conditional discard was no longer eligible. */
   raced?: true;
   /** Reported with `positions` when there is a latest verified snapshot that devices running this
    * build can install (phase 566). A snapshot too large to install is reported as `tooLarge`. */
@@ -218,9 +228,11 @@ export function historySnapshotSize(checkpoint: HistoryCheckpoint): HistorySnaps
 /** One serial owner operation. An unavailable/untrusted reply never erases the retained attempt. */
 export async function runHistoryMaintenance(
   input: HistoryMaintenanceOwner,
-  command: HistoryMaintenanceCommand,
+  operation: HistoryOwnerCommand,
   io: HistoryMaintenanceIO,
 ): Promise<HistoryMaintenanceStatus> {
+  const automatic = typeof operation === 'string' ? undefined : operation;
+  const command = typeof operation === 'string' ? operation : operation.command;
   const authority = input.authority,
     p = membershipState(authority),
     credentialId = input.credentialId,
@@ -385,13 +397,13 @@ export async function runHistoryMaintenance(
   /** This device's own saved snapshot that no device has admitted. */
   const own = () => (retained?.attempt && !retained.attempt.admission ? retained.attempt : null);
   /** Where this device's own saved snapshot stands against an authenticated catalog (phase 547). */
-  const savedState = async (
+  const savedState = (
     page: HistoryCheckpointPage,
-  ): Promise<HistorySavedSnapshot | undefined> => {
+    hash: string | undefined,
+  ): HistorySavedSnapshot | undefined => {
     const c = page.catalog,
       mine = own();
-    if (!mine) return retained?.discard ? 'cancelling' : undefined;
-    const hash = await historyCheckpointHash(mine.checkpoint);
+    if (!mine || !hash) return retained?.discard ? 'cancelling' : undefined;
     if (retained?.discard === hash) return 'cancelling';
     if (hash === c.pending) return 'waiting';
     // Already admitted, its reply lost: resuming reconciles it, and it is never discarded here.
@@ -409,6 +421,7 @@ export async function runHistoryMaintenance(
   const describe = async (
     page: HistoryCheckpointPage,
     latest?: HistoryCheckpoint | null,
+    ownHash?: string,
   ): Promise<HistoryMaintenanceStatus> => {
     const cp = page.checkpoint;
     // A latest snapshot with a size is within the limit, so its install bytes are not computed
@@ -417,14 +430,13 @@ export async function runHistoryMaintenance(
     const tooLarge =
       (cp && historySnapshotTooLarge('pending', cp)) ||
       (latest && !latestSize && historySnapshotTooLarge('latest', latest));
-    const saved = await savedState(page);
+    const mine = own();
+    const hash = ownHash ?? (mine ? await historyCheckpointHash(mine.checkpoint) : undefined);
+    if (hash) automatic?.observedOwn(hash);
+    const saved = savedState(page, hash);
     // The saved attempt is the proposal this device is cancelling, kept while another device's
     // snapshot waits: it can never be sent, so it does not make the state "resume" (phase 551).
-    const mine = own();
-    const moot =
-      !!mine &&
-      deferred(page) &&
-      (await historyCheckpointHash(mine.checkpoint)) === retained?.discard;
+    const moot = !!hash && deferred(page) && hash === retained?.discard;
     return {
       ...(tooLarge ? { tooLarge } : {}),
       ...(saved ? { saved } : {}),
@@ -518,7 +530,9 @@ export async function runHistoryMaintenance(
     await save({ ...current(), attempt: keep, discard: later });
     return { sequence: page.catalog.sequence, pending: 'none', canDiscard: false } as const;
   };
-  if (retained?.discard && command !== 'inspect') {
+  // A conditional discard must inspect its own target before it can finish any saved intent.
+  const conditionalDiscard = automatic && command === 'discard';
+  if (retained?.discard && command !== 'inspect' && !conditionalDiscard) {
     // The service refuses a cancellation while another device's snapshot is pending, and the
     // saved catalog says when one was. Then confirm on a fresh catalog before keeping it.
     const known = retained.catalog;
@@ -545,13 +559,15 @@ export async function runHistoryMaintenance(
     const { checkpoint, admission } = retained.attempt;
     // An earlier build may have saved it. Admitting someone else's snapshot is checked in finish.
     const tooLarge = admission ? null : historySnapshotTooLarge('saved', checkpoint);
-    if (tooLarge)
+    if (tooLarge) {
+      if (automatic) automatic.observedOwn(await historyCheckpointHash(checkpoint));
       return {
         sequence: retained.catalog?.sequence ?? 0,
         pending: 'resume',
         canDiscard: true,
         tooLarge,
       };
+    }
     // Fresh request identity, exact saved semantic bytes; the service also resolves historical retries.
     return finish(await exchange('publish', checkpoint));
   }
@@ -604,9 +620,25 @@ export async function runHistoryMaintenance(
   }
   if (command === 'discard') {
     const mine = own();
-    if (mine) {
-      const state = await savedState(pending),
-        hash = await historyCheckpointHash(mine.checkpoint);
+    const hash = mine ? await historyCheckpointHash(mine.checkpoint) : undefined;
+    if (conditionalDiscard) {
+      const status = await describe(pending, latest.checkpoint, hash);
+      // A normal-size sendable attempt must survive. Resume may previously have refused this
+      // exact saved checkpoint for size; recompute its size before deciding to cancel it.
+      if (
+        !mine ||
+        retained?.discard ||
+        !status.saved ||
+        hash !== automatic.discardTarget ||
+        !(
+          automaticDiscardEligible(status) ||
+          (status.saved === 'sendable' && historySnapshotTooLarge('saved', mine.checkpoint))
+        )
+      )
+        return { ...status, raced: true };
+    }
+    if (mine && hash) {
+      const state = savedState(pending, hash);
       // An admitted snapshot is never discarded here: resending its exact bytes reconciles it.
       if (state === undefined) return finish(await exchange('publish', mine.checkpoint));
       if (state === 'waiting' || pending.catalog.pending === EMPTY_HISTORY_CHECKPOINT)
