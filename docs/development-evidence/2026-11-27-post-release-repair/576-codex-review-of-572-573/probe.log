@@ -1,0 +1,10 @@
+delete-restore read after delete: {"ok":false,"refusal":"unavailable"}
+(node:73573) [ledger-integrity] Warning: Publisher ledger verification failed; operator inspection required
+delete-restore admission: {"ok":false,"refusal":"unavailable"}
+delete-restore successor rows: 0
+delete-restore old recovery read: {"ok":false,"refusal":"unavailable"}
+✔ delete-restore (117.967375ms)
+intact admission: {"v":1,"kind":"device-admission-successor","epoch":{"v":1,"kind":"device-admission-epoch","pin":{"v":1,"serviceId":"b3dabb6848050090961ce5ea387e5cc1","origin":"http://localhost:4999"
+intact successor rows: 1
+intact old recovery read: {"ok":false,"refusal":"state-changed"}
+✔ intact (86.643709ms)

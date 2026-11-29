@@ -145,7 +145,11 @@ test('cancellation, expiry and account changes between verification and the actu
     });
 });
 
-test('a competing valid membership head invalidates recovery read; corrupt accepted history cannot be hidden', async (t) => {
+// Phase 576: these two cases were one, which deleted a decision, restored it, admitted a device
+// without looking at the answer, and expected the old recovery request to meet a new membership
+// head. The publisher stays quarantined in that service process, so the admission was refused and
+// the head never moved (Codex's review of phases 572 and 573). Each behaviour now has its own case.
+test('corrupt accepted history cannot be hidden: recovery read is refused, and restoring the row in the same service process brings back neither the read nor an admission', async (t) => {
   const x = await ready(t),
     reader = await recoveryReader(x);
   await append(x, 1, 'kept');
@@ -160,8 +164,27 @@ test('a competing valid membership head invalidates recovery read; corrupt accep
         .join(',')})`,
     ).run(...Object.values(row));
   });
+  assert.deepEqual(x.f.rows('delivery_decisions'), rows);
+  // The restored bytes alone do not lift the quarantine: nothing is admitted, the membership head
+  // stays where it was, and the read stays refused for the same reason.
   const admission = await x.prepare();
-  await x.admit(admission.input);
+  assert.deepEqual(await x.admit(admission.input), { ok: false, refusal: 'unavailable' });
+  assert.equal(x.f.rows('workspace_successors').length, 0);
+  assert.equal((await reader.read(reader.request())).refusal, 'unavailable');
+});
+
+test('a competing valid membership head invalidates recovery read', async (t) => {
+  const x = await ready(t),
+    reader = await recoveryReader(x);
+  await append(x, 1, 'kept');
+  // Before the admission the same request reads.
+  const request = reader.request();
+  const before = await reader.read(request);
+  assert.equal((await verifyRecoveryReadPage(before, request, x.authority.pin)).through, 1);
+  // The admission has to have committed for that request to be out of date.
+  const admission = await x.prepare();
+  assert.equal((await x.admit(admission.input)).kind, 'device-admission-successor');
+  assert.equal(x.f.rows('workspace_successors').length, 1);
   assert.equal((await reader.read(reader.request())).refusal, 'state-changed');
 });
 

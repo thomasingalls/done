@@ -481,9 +481,16 @@ a stall. What it left:
   builder measured, in-process on a desktop: a publish or admit took 1.1 s at 2,207 uploads and
   about 17 s at 35,000 with nothing else running; a prune 2.3 s at 2,207 with nothing landing and
   65 s at 35,000 with a card every 50 ms (alone at that size: not measured). The HTTP route ends a
-  reply at 10 s; the work goes on and can commit inside the request's 60 s lifetime. So at 35,000
-  service rows a manual Create, Verify or Prune would lose its reply, and a prune under traffic its
-  commit as well. **What is not known:** how many rows the service holds for the affected account.
+  reply at 10 s; the work goes on and can commit only until the request's signed expiry, which the
+  packaged client sets **30 s** ahead (`HISTORY_EXCHANGE_REQUEST_LIFETIME_MS`; 60 s is only how
+  far ahead a verifier accepts an expiry), and the service checks that expiry again just before it
+  commits. So at 35,000 service rows a manual Create or Verify would lose its reply and may still
+  commit, and a prune that takes 65 s cannot commit at all: that run committed only because its
+  harness held the service clock still, so it shows the proofs converged under traffic and not
+  that such a prune finishes. A longer HTTP timer alone does not fix that. *Corrected in phase 576
+  from Codex's review of phases 572 and 573; this entry said "60 s lifetime", which was the
+  coordinating session's error.* Codex asks that timely completion through the real route stay
+  open for large histories before automatic maintenance is relied on there. **What is not known:** how many rows the service holds for the affected account.
   The 35,000 came from that account's desktop, which had 35,379 saved records on the device; the
   coordinating session used it as the size to measure, and it is not the service's count. The
   operator pruned that account's service history on 2026-11-27, so its commands did finish then.
@@ -492,6 +499,16 @@ a stall. What it left:
   mutation start from a verified tip or a kept complete census (security review), or give this
   route a longer timer. Bears on prune's 10 s deadline, which was never put to the operator, and on
   automatic history at size (AUTO-HIST-APPEND-ROUNDS).
+- **SVC-CENSUS-PROOF-BYTES — a census continuation shares its proof byte arrays with its
+  caller** (Codex's review of phases 572 and 573, low; read by the coordinating session in phase
+  576, not run). A completed census returns accepted and refused proofs as `Uint8Array` values
+  and keeps the same maps for a continuation (`account-service/delivery.ts` 899, 1036), copying
+  the maps but not the arrays. In Codex's two-row fixture, zeroing a returned proof and then
+  continuing left the continuation and a fresh full census agreeing on count and final
+  commitment and differing in that proof's bytes; the stored row was intact. No current
+  checkpoint caller writes those bytes. When that interface next changes: keep the
+  continuation's evidence private, or hand the caller a detached copy of the proof it asks for,
+  and add the two-row regression.
 - **SVC-WORKER-TIPS — verification in a worker.** Only if measurement still shows saturation after
   SVC-ERROR-CLEARS and SVC-PRUNE-COMMIT.
 - **SVC-OPS — deployment values in the infrastructure repository.** The API container requests 100m
@@ -749,8 +766,27 @@ a stall. What it left:
   "after `pnpm build`" do not exercise the released configuration unless a phase sets the flags
   itself, as phase 573's comparison did. Decide whether the packaged config should build with the
   released flags, or run both.
-- **TEST-RECOVERY-READ — one `test/account-recovery/read.test.mjs` case fails, at the release too**
-  (reported by Codex in phase 573; traced by the coordinating session). "a competing valid
+- **TEST-RECOVERY-HEAD-CHECK — no case shows which check refuses an out-of-date recovery read**
+  (phase 576). With the membership-head comparison in the read loop removed
+  (`account-service/lostDeviceRecovery.ts` 578 to 583), a request prepared before an admission is
+  still refused `state-changed`, so "a competing valid membership head invalidates recovery read"
+  passes either way. Another check answers first or as well; which one was not looked into. Either
+  the comparison is a second line that nothing exercises alone, or a case needs a request whose
+  attempt is still eligible while the head has moved.
+- **TEST-RECOVERED-EMPTY-READ — the packaged empty-read check can pass before the owner has
+  accepted that reply** (Codex's review of phases 572 and 573, low; read by the coordinating
+  session in phase 576, not run). `test/packaged-account/recovered-receive.ts` records the empty
+  page in the route handler before forwarding it, then checks for any successful receive time and
+  no integrity notice, both of which can already hold from the read before. The non-empty check
+  is stronger, and `test/recoveredSelfRead.test.ts` verifies an empty reply directly. To
+  strengthen: observe an owner completion that belongs to that final empty read; delaying the
+  reply should keep the assertion pending. No failure to process an empty page was seen.
+- **TEST-RECOVERY-READ — resolved in phase 576. One `test/account-recovery/read.test.mjs` case
+  failed, at the release too** (reported by Codex in phase 573; traced by the coordinating
+  session). *Cause, from Codex's review and confirmed by a probe: the case never checked its
+  admission, which was refused because the publisher stays quarantined in that service process,
+  so the membership head it expected to have moved had not. It is now two cases, each asserting
+  admission's answer; the file passes 9 of 9.* As first filed: "a competing valid
   membership head invalidates recovery read; corrupt accepted history cannot be hidden" deletes a
   service row, restores it, admits a device and expects `state-changed`; the service answers
   `unavailable`. It fails the same way with the service and protocol files as at `8e17c2dbe`

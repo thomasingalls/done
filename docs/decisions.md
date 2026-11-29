@@ -9112,3 +9112,20 @@ Tests: `test/historyCommandSteps.test.ts` grows from 19 to 38 cases. The new one
 **Review of phase 575**, by the coordinating session; the detail is in the record's "At review". The design is kept as built. Read: every place the owner replaces its base or begins a handoff retires the running command first, and all of them run inside storage tasks, so none can land in the middle of a save; the count of staged handoffs has one place where it goes down, and that place wakes a waiting save; a handoff staged in the middle of a save would fail its own final check and close the workspace, which loses nothing. Twelve wrong variants of its own, none of them the builder's: three were caught, three change nothing that can be observed, and six were caught by nothing. Four cases were added for those six: the owner's turn is given up by a waiter that stops and by a baseline change that throws, and is held by the install that takes it without waiting; a storage step whose authority check fails does no storage work; a save that did not persist is refused by what its own step read back; and the source-text check now pins that all five baseline entries wait for the turn outside their fence. The unit file holds 41 cases. Left as found, in the backlog: a save waiting for a staged handoff holds the owner's turn with no limit of its own (HIST-TURN-HELD); each save interrupts a local-reduction preparation beside it (HIST-SAVE-INTERRUPTS-REDUCTION); thirteen node cases that failed before this phase and that nobody has looked at (TEST-NODE-OLD-FAILURES).
 
 **Not decided here.** Codex's review of phases 572 and 573 arrived while phase 575 was being built. It is filed, and its findings acted on, in the next patch, so that this one holds phase 575 alone.
+
+### 2026-11-29 — Codex's review of phases 572 and 573 is filed and its findings acted on; the hold on deployment stands (phase 576)
+
+Asked on 2026-11-28 who should security-review the service fixes of phase 572, the operator answered "i've just asked codex". Codex's review of phases 572 and 573 together arrived that day and is filed unchanged in phase 572's record. It calls itself a correctness review. It keeps both repairs and reports no defect that should block either: for phase 572 it finds no gap between the comparison, the quarantine check and the commit; for phase 573 it finds the exception as narrow as recorded.
+
+**The coordinating session has not lifted the hold on deploying phases 570 and 572.** The hold waited for a security review. Whether this review is that one is the operator's to say.
+
+Its four findings, each checked before acting ([record](development-evidence/2026-11-27-post-release-repair/576-codex-review-of-572-573/README.md)):
+
+- **The failing recovery read case assumed an admission that had been refused** (medium). Confirmed with a probe. The case is now two, each asserting admission's answer, and the file passes. TEST-RECOVERY-READ is resolved.
+- **The packaged client signs a request to expire in 30 s, not 60** (medium). Confirmed by reading. The coordinating session's review of phase 572 had written that work cut off at 10 s could still commit "inside the request's 60 s lifetime"; that was its error. Corrected in SVC-MUTATION-TIME and in phase 572's record. What follows: at 35,000 service rows a prune that takes 65 s cannot commit with a packaged client, and a longer HTTP timer alone does not change that. Codex asks that timely completion at large sizes stay open before automatic maintenance is relied on there; it is, under SVC-MUTATION-TIME. The affected account's row count on the service is still not known.
+- **A census continuation shares its proof bytes with its caller** (low): filed, SVC-CENSUS-PROOF-BYTES; no code change, as the review recommends.
+- **The packaged empty-read check can pass early** (low): filed, TEST-RECOVERED-EMPTY-READ.
+
+One finding of the coordinating session's own: with the membership-head comparison removed from the recovery read loop, an out-of-date request is still refused, so no case shows which check refuses it (TEST-RECOVERY-HEAD-CHECK).
+
+No product code changes in this phase.

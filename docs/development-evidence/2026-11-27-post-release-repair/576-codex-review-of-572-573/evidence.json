@@ -1,0 +1,66 @@
+{
+  "phase": 576,
+  "date": "2026-11-29",
+  "slug": "576-codex-review-of-572-573",
+  "title": "Codex's review of phases 572 and 573: filed, and its findings acted on",
+  "base": {
+    "tree": "881fd0d1e8346b398c1573ac90eacdd14fc9409a",
+    "description": "phase 575 (patch 0001); no commit when this was written"
+  },
+  "operatorWords": {
+    "review": "i'll have codex look at this and the recovered device work together",
+    "reviewer": "i've just asked codex",
+    "patches": "go ahead and keep going with what you can by creating a series of sequential patch files that I'll sign and commit when I'm back at the keyboard"
+  },
+  "review": {
+    "file": "../572-service-history-review-fixes/correctness-review-572-573.md",
+    "by": "Codex",
+    "date": "2026-11-28",
+    "filedUnchanged": true,
+    "itsOwnTitle": "Correctness review of phases 572 and 573",
+    "conclusion": "retain both repairs; no new product defect that should block either"
+  },
+  "deploymentHold": "standing; whether this review is the security review the hold waited for is the operator's to say",
+  "productCodeChanged": false,
+  "accountServiceChanged": false,
+  "deployed": false,
+  "testSha256": {
+    "test/account-recovery/read.test.mjs": "18a243e0e3712d609801edfe0cc240c3d270dc35b26ee51e42bac8dc07585de7"
+  },
+  "findings": {
+    "1": {
+      "severity": "medium",
+      "confirmed": "by probe: delete-and-restore gives admission unavailable, 0 successor rows, old read unavailable; intact gives device-admission-successor, 1 row, old read state-changed",
+      "done": "case split in two; read.test.mjs 9 of 9; TEST-RECOVERY-READ resolved"
+    },
+    "2": {
+      "severity": "medium",
+      "confirmed": "by reading: the client signs 30 s (HISTORY_EXCHANGE_REQUEST_LIFETIME_MS); 60 s is the verifier bound; expiry checked again before commit",
+      "done": "SVC-MUTATION-TIME corrected; correction added to the phase 572 record",
+      "whoseError": "the coordinating session's"
+    },
+    "3": {
+      "severity": "low",
+      "confirmed": "read, not run",
+      "done": "filed SVC-CENSUS-PROOF-BYTES"
+    },
+    "4": {
+      "severity": "low",
+      "confirmed": "read, not run",
+      "done": "filed TEST-RECOVERED-EMPTY-READ"
+    }
+  },
+  "controls": {
+    "K1": "caught by the first case",
+    "K2": "not caught: an out-of-date request is still refused state-changed with the head comparison removed (TEST-RECOVERY-HEAD-CHECK)"
+  },
+  "notEstablished": [
+    "whether the review lifts the deployment hold",
+    "the service's row count for the affected account",
+    "which check refuses in K2"
+  ],
+  "notRun": [
+    "the other recovery node files",
+    "the full unit suite (by the operator's decision, once before merge)"
+  ]
+}
