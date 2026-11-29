@@ -1,0 +1,14 @@
+P593R case {"case":"honest-above-frontier","records":91,"path":"continued","cont":"accept","full":"accept","sameView":true,"foldDue":false,"agree":true,"ms":{"cont":4,"full":19}}
+P593R case {"case":"cuts-at-frontier-no-earlier","records":89,"path":"continued","cont":"accept","full":"accept","sameView":true,"foldDue":false,"agree":true,"ms":{"cont":3,"full":15}}
+P593R case {"case":"cuts-at-frontier","records":91,"path":"continued","cont":"accept","full":"accept","sameView":true,"foldDue":false,"agree":true,"ms":{"cont":3,"full":17}}
+P593R case {"case":"peer-cut-below-frontier-fold-due","records":89,"path":"continued","cont":"accept","full":"accept","sameView":true,"foldDue":true,"agree":true,"ms":{"cont":3,"full":14}}
+P593R case {"case":"own-cut-below-frontier-fold-due","records":89,"path":"continued","cont":"accept","full":"accept","sameView":true,"foldDue":true,"agree":true,"ms":{"cont":3,"full":14}}
+P593R case {"case":"peer-cut-conflicts-at-frontier","records":89,"path":"fallback","cont":"ContentError: History cut conflicts with received history","full":"ContentError: History cut conflicts with received history","agree":true,"ms":{"cont":15,"full":13}}
+P593R case {"case":"peer-cut-below-frontier-wrong-link","records":89,"path":"continued","cont":"accept","full":"accept","sameView":true,"foldDue":true,"agree":true,"ms":{"cont":3,"full":14}}
+P593R case {"case":"own-cut-wrong-link-above-frontier","records":91,"path":"fallback","cont":"ContentError: History cut differs from retained self stream","full":"ContentError: History cut differs from retained self stream","agree":true,"ms":{"cont":18,"full":16}}
+P593R case {"case":"update-missing","records":91,"path":"fallback","cont":"ContentError: Inbound content coverage is missing","full":"ContentError: Inbound content coverage is missing","agree":true,"ms":{"cont":16,"full":14}}
+P593R case {"case":"forged-reader","records":91,"path":"fallback","cont":"Error: History installation scope changed","full":"Error: History installation scope changed","agree":true,"ms":{"cont":16,"full":16}}
+P593R case {"case":"installation-twice","records":91,"path":"fallback","cont":"Error: History installation regressed or forked","full":"Error: History installation regressed or forked","agree":true,"ms":{"cont":18,"full":14}}
+P593R timing {"records":1722,"path":"continued","cont":"accept","full":"accept","sameView":true,"foldDue":false,"agree":true,"ms":{"cont":51,"full":528}}
+P593R summary {"variant":"prototype","total":11,"disagreements":0}
+      Tests  1 passed (1)

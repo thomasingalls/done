@@ -1,0 +1,6 @@
+P593 case {"spec":"12/4/10/0","case":"adopted-install-at-old-epoch","rows":142,"path":"continued","full":"Error: Ledger crosses membership adoption","cont":"accept","agree":false,"ms":{"cont":3,"full":0}}
+P593 case {"spec":"20/6/6/1","case":"adopted-install-at-old-epoch","rows":210,"path":"continued","full":"Error: Ledger crosses membership adoption","cont":"accept","agree":false,"ms":{"cont":4,"full":0}}
+P593 case {"spec":"8/10/4/2","case":"adopted-install-at-old-epoch","rows":160,"path":"continued","full":"Error: Ledger crosses membership adoption","cont":"accept","agree":false,"ms":{"cont":3,"full":0}}
+P593 case {"spec":"30/2/12/1","case":"adopted-install-at-old-epoch","rows":256,"path":"continued","full":"Error: Ledger crosses membership adoption","cont":"accept","agree":false,"ms":{"cont":6,"full":0}}
+P593 summary {"variant":"no-epoch-check","off":false,"total":275,"disagreements":4}
+      Tests  1 passed (1)

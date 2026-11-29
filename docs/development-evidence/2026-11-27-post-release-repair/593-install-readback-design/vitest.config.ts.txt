@@ -1,0 +1,319 @@
+/** Phase 593 prototype only: never part of `pnpm test`, never in the product build. It runs the
+ * probe files in this folder under the application's own Vite configuration and rewrites three
+ * product modules at build time (nothing on disk changes):
+ *
+ * - `incrementalAccountLedger.ts`: an opt-in `installations` argument lets an appended history
+ *   installation row join the continuation (the proposed product change), plus wrong variants.
+ * - `localBaselineReuse.ts`: the reduced continuation opts in and falls back on any refusal.
+ * - `inboundLedger.ts`: wrong variants only, active only while the continuation's own call runs
+ *   (`globalThis.__P593_CONT`); the reference checks never see them.
+ *
+ * PROTO593_VARIANT selects one wrong variant (unset: the proposed prototype).
+ * PROTO593_OFF=1 disables the prototype (today's behaviour: installations take the full check). */
+import { defineConfig, type Plugin, type UserConfig } from 'vite';
+import application from '../../vite.config';
+
+const variant = process.env['PROTO593_VARIANT'] ?? '';
+const off = process.env['PROTO593_OFF'] === '1';
+
+function replaceOnce(code: string, from: string, to: string, file: string): string {
+  const at = code.indexOf(from);
+  if (at < 0 || code.indexOf(from, at + 1) >= 0) throw Error(`P593 anchor not unique in ${file}: ${from.slice(0, 80)}`);
+  return code.slice(0, at) + to + code.slice(at + from.length);
+}
+
+function ledger(code: string): string {
+  const f = 'incrementalAccountLedger.ts';
+  let c = code;
+  c = replaceOnce(
+    c,
+    "import { isHistoryInstallTag } from './historyInstall';",
+    "import { isHistoryInstallTag, decodeHistoryInstall } from './historyInstall';",
+    f,
+  );
+  c = replaceOnce(
+    c,
+    `  equivalentContent?: () => boolean,
+  syntaxTurn?: InboundReceiptTurn,
+): Promise<Pick<AccountLedgerView, 'census' | 'delivery' | 'indexes'> | undefined> {`,
+    `  equivalentContent?: () => boolean,
+  syntaxTurn?: InboundReceiptTurn,
+  installations = false,
+): Promise<Pick<AccountLedgerView, 'census' | 'delivery' | 'indexes'> | undefined> {`,
+    f,
+  );
+  c = replaceOnce(
+    c,
+    `  let transferred = false;
+  try {
+    // Keep the old unconditional canonical/byte check for every added non-content row.`,
+    `  let transferred = false;
+  // P593: appended installation rows, in order, and the census entries they add.
+  const installs = new Map<OpenedRecord, { record: OpenedRecord; event: ReturnType<typeof decodeHistoryInstall> }>();
+  const installed: { record: OpenedRecord; event: ReturnType<typeof decodeHistoryInstall> }[] = [];
+  try {
+    // Keep the old unconditional canonical/byte check for every added non-content row.`,
+    f,
+  );
+  c = replaceOnce(
+    c,
+    `        } else if (
+          !['done/source-capture/v1', 'done/account-spool/v1', 'done/account-delivery/v1'].includes(
+            fields(row)[0] as string,
+          )
+        )
+          return;`,
+    `        } else {
+          const tag = fields(row)[0];
+          if (installations && isHistoryInstallTag(tag)) {
+            // P593: the census's own placement and syntax checks for an installation row. Its
+            // authority, chain, coverage and cuts run in verifyInboundLedger's continuation.
+            if (row.kind !== 'heads') return;
+            installs.set(row, { record: row, event: decodeHistoryInstall(row.bytes) });
+          } else if (
+            !['done/source-capture/v1', 'done/account-spool/v1', 'done/account-delivery/v1'].includes(
+              tag as string,
+            )
+          )
+            return;
+        }`,
+    f,
+  );
+  if (variant === 'own-publisher-continues')
+    // Review variant 2 (coordinator): with installations on, own-publisher receipts continue too.
+    c = replaceOnce(
+      c,
+      `          if (request.publisher === base.publisher.id) return;`,
+      `          if (request.publisher === base.publisher.id && !installations) return;`,
+      f,
+    );
+  c = replaceOnce(
+    c,
+    `      if (route.history && epoch !== route.epoch)
+        captureError('Account ledger crosses installed authority');`,
+    variant === 'no-epoch-check'
+      ? `      if (route.history && epoch !== route.epoch && !installs.has(row))
+        captureError('Account ledger crosses installed authority');`
+      : `      if (route.history && epoch !== route.epoch)
+        captureError('Account ledger crosses installed authority');`,
+    f,
+  );
+  const installBranch = {
+    '': `      const install = installs.get(row);
+      if (install) {
+        // The census refuses an installation whose authority precedes the last event.
+        if (base.history && epoch < priorEpoch) return;
+        installed.push(install);
+        continue;
+      }`,
+    'no-epoch-check': `      const install = installs.get(row);
+      if (install) {
+        installed.push(install);
+        continue;
+      }`,
+    'skip-install-event': `      const install = installs.get(row);
+      if (install) continue;`,
+  } as Record<string, string>;
+  const branch = installBranch[variant] ?? installBranch['']!;
+  c = replaceOnce(
+    c,
+    `      indexes.epoch = epoch;
+      countLedger('events');
+      spool.events.push(row.bytes);
+      indexes.witness = await extendSpoolWitness(indexes.witness, row.bytes, subtle);
+      if (inboundEvent) {`,
+    `      const priorEpoch = indexes.epoch;
+      ${variant === 'stale-index-epoch' ? 'if (!installs.has(row)) ' : ''}indexes.epoch = epoch;
+      countLedger('events');
+      ${variant === 'events-lack-install' ? 'if (!installs.has(row)) ' : ''}spool.events.push(row.bytes);
+      ${variant === 'carry-witness' ? 'if (!installs.has(row)) ' : ''}indexes.witness = await extendSpoolWitness(indexes.witness, row.bytes, subtle);
+${branch}
+      if (inboundEvent) {`,
+    f,
+  );
+  c = replaceOnce(
+    c,
+    `    if (!sameSpoolWitness(indexes.witness, counter.spool))
+      captureError('Spool ledger commitment changed');`,
+    `    if (${variant === 'carry-witness' ? '!installs.size && ' : ''}!sameSpoolWitness(indexes.witness, counter.spool))
+      captureError('Spool ledger commitment changed');`,
+    f,
+  );
+  c = replaceOnce(
+    c,
+    `      census: { ...previous.census, entries: inbound, delivery: { spool, entries, ledger } },`,
+    `      census: {
+        ...previous.census,
+        entries: inbound,
+        ...(installed.length
+          ? { installations: [...previous.census.installations, ...installed] }
+          : {}),
+        delivery: { spool, entries, ledger },
+      },`,
+    f,
+  );
+  return c;
+}
+
+function reuse(code: string): string {
+  const f = 'localBaselineReuse.ts';
+  let c = code;
+  c = replaceOnce(
+    c,
+    `          async (previous, before, candidate) => {
+            const syntaxTurn = createInboundReceiptTurn();
+            try {
+              const suffix = appendedRecords(before, candidate);`,
+    `          async (previous, before, candidate) => {
+            // P593: an appended installation may continue; any refusal falls back to full replay.
+            const p593Install = candidate
+              .slice(before.length)
+              .some((r) => r.kind === 'heads' && r.bytes[0] === 91 && new TextDecoder().decode(r.bytes.subarray(0, 32)).startsWith('["done/history-install/'));
+            try {
+            return await (async () => {
+            const syntaxTurn = createInboundReceiptTurn();
+            try {
+              const suffix = appendedRecords(before, candidate);`,
+    f,
+  );
+  c = replaceOnce(
+    c,
+    `                { memo, current: check },
+                undefined,
+                syntaxTurn,
+              );`,
+    `                { memo, current: check },
+                undefined,
+                syntaxTurn,
+                true,
+              );`,
+    f,
+  );
+  c = replaceOnce(
+    c,
+    `              const inbound = await verifyInboundLedger(
+                next.census,`,
+    `              (globalThis as { __P593_CONT?: boolean }).__P593_CONT = p593Install;
+              const inbound = await verifyInboundLedger(
+                next.census,`,
+    f,
+  );
+  c = replaceOnce(
+    c,
+    `                { state: previous.inbound, after: before.at(-1)?.seq ?? 0 },
+                syntaxTurn,
+              );
+              advanceSelfReceive(`,
+    `                { state: previous.inbound, after: before.at(-1)?.seq ?? 0 },
+                syntaxTurn,
+              ).finally(() => {
+                (globalThis as { __P593_CONT?: boolean }).__P593_CONT = false;
+              });
+              ${variant === 'no-final-self-receive' ? 'if (!p593Install) ' : ''}advanceSelfReceive(`,
+    f,
+  );
+  c = replaceOnce(
+    c,
+    `            } finally {
+              syntaxTurn.dispose();
+            }
+          },
+          cpuCheckpoint(task),`,
+    `            } finally {
+              syntaxTurn.dispose();
+            }
+            })();
+            } catch (e) {
+              const counters = ((globalThis as { __P593_COUNTS?: Record<string, number> }).__P593_COUNTS ??= {});
+              if (p593Install && ${variant === 'no-fallback' ? 'false' : 'true'} && (e as Error)?.constructor?.name !== 'MaintenanceInterrupted') {
+                counters['reducedFallbacks'] = (counters['reducedFallbacks'] ?? 0) + 1;
+                return undefined;
+              }
+              throw e;
+            }
+          },
+          cpuCheckpoint(task),`,
+    f,
+  );
+  return c;
+}
+
+function inbound(code: string): string {
+  const f = 'inboundLedger.ts';
+  const flag = '(globalThis as { __P593_CONT?: boolean }).__P593_CONT';
+  let c = code;
+  if (variant === 'no-install-chain')
+    c = replaceOnce(
+      c,
+      'verifyHistoryInstall(base, entry.record.bytes, own.installedHistory, lifetime);',
+      `verifyHistoryInstall(base, entry.record.bytes, ${flag} ? undefined : own.installedHistory, lifetime);`,
+      f,
+    );
+  if (variant === 'skip-install-coverage')
+    c = replaceOnce(
+      c,
+      `          if (reuse?.checkCoverage) await reuse.checkCoverage([result.update]);
+          else if (reuse) reuse.coverage.check(records, [result.update]);`,
+      `          if (${flag}) {
+            /* P593 wrong variant: the installed update's coverage is carried over. */
+          } else if (reuse?.checkCoverage) await reuse.checkCoverage([result.update]);
+          else if (reuse) reuse.coverage.check(records, [result.update]);`,
+      f,
+    );
+  if (variant === 'skip-conflict-precondition')
+    // Review variant 1 (coordinator): no refusal of an installation after a receive-side conflict.
+    c = replaceOnce(
+      c,
+      `        if (own.conflict || [...own.peers.values()].some((s) => s.conflict))
+          captureError('History installation after stream conflict');`,
+      `        if (!${flag} && (own.conflict || [...own.peers.values()].some((s) => s.conflict)))
+          captureError('History installation after stream conflict');`,
+      f,
+    );
+  if (variant === 'skip-cuts')
+    c = replaceOnce(
+      c,
+      `          if (result.heads)
+            await applyHistoryReceiveCuts(`,
+      `          if (result.heads && !${flag})
+            await applyHistoryReceiveCuts(`,
+      f,
+    );
+  if (variant === 'skip-own-stream-check')
+    c = replaceOnce(
+      c,
+      `    if (cut.credentialId === base.publisher.id && cut.position > 0) {`,
+      `    if (!${flag} && cut.credentialId === base.publisher.id && cut.position > 0) {`,
+      f,
+    );
+  return c;
+}
+
+const transform: Plugin = {
+  name: 'proto593',
+  enforce: 'pre',
+  transform(code, id) {
+    if (off) return;
+    if (id.endsWith('/src/crdt/incrementalAccountLedger.ts')) return ledger(code);
+    if (id.endsWith('/src/crdt/localBaselineReuse.ts')) return reuse(code);
+    if (id.endsWith('/src/crdt/inboundLedger.ts')) return inbound(code);
+    return undefined;
+  },
+};
+
+export default defineConfig((env) => {
+  const base = (typeof application === 'function' ? application(env) : application) as UserConfig;
+  return {
+    ...base,
+    plugins: [transform, ...(base.plugins ?? [])],
+    test: {
+      include: [process.env['PROTO593_FILE'] ?? 'scripts/proto593/*.probe.ts'],
+      environment: 'node',
+      setupFiles: ['./test/setup.ts'],
+      maxWorkers: 1,
+      fileParallelism: false,
+      testTimeout: 3_600_000,
+      hookTimeout: 600_000,
+    },
+  } as UserConfig;
+});

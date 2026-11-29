@@ -1,0 +1,66 @@
+# Phase 593 runs (times UTC). Lock: scratchpad/locks/browser, owner "593", released by a trap
+# (run-locked.sh.txt, run-batch.sh.txt). Every run: node node_modules/vitest/vitest.mjs run
+# --config scripts/proto593/vitest.config.ts with the environment shown. A variant run "status=1"
+# on the reduced probe means the reduced set did not catch that variant (the unreduced set did).
+
+## Without the lock (short smoke runs, each a few seconds)
+readback probe, 4 cases (1.5 s); reduced probe, 1 case (1.2 s); coverage-note probe (about 1 s);
+reduced probe, 2 cases; readback probe, adoption cases only, three times while fixing that group.
+At review: readback probe, review cases on one ledger, twice (2.7 s; the first refused own receipts
+below an earlier installation's own cut, fixed), and once each with the two review variants.
+
+## Lock hold 1, 15:06:55 to 15:07:11: first small comparison, 220 cases, 0 disagreements (superseded)
+
+## Lock hold 2, 15:11:51 to 15:15:22: first variant pass (superseded)
+9 of 11 unreduced variants caught; no-epoch-check and stale-index-epoch had no case that could see
+them, so the adoption cases were added; the reduced fold cases were not constructible with an
+earlier checkpoint and were rebuilt without one.
+
+## Lock hold 3, 15:30:23 to 15:43:07: real-size comparison, timing and control are the record's
+## numbers; the small, reduced and variant runs here are superseded by hold 4 (logs not kept)
+final-compare-small status=0 seconds=18 PROTO593_SCALE=small
+final-reduced-prototype status=0 seconds=6 PROTO593_REDUCED_TIMING=140
+final-control-off-small status=0 seconds=18 PROTO593_OFF=1 PROTO593_SCALE=small
+final-variant-skip-install-event status=0 seconds=18
+final-variant-no-epoch-check status=0 seconds=18
+final-variant-no-fallback status=0 seconds=17
+final-variant-no-final-self-receive status=0 seconds=18
+final-variant-skip-cuts status=0 seconds=18
+final-variant-skip-install-coverage status=0 seconds=18
+final-variant-no-install-chain status=0 seconds=18
+final-variant-carry-witness status=0 seconds=17
+final-variant-events-lack-install status=0 seconds=18
+final-variant-stale-index-epoch status=0 seconds=18
+final-variant-skip-own-stream-check status=0 seconds=18
+final-reduced-variant-no-fallback status=1 seconds=3
+final-reduced-variant-skip-cuts status=0 seconds=3
+final-reduced-variant-no-final-self-receive status=1 seconds=3
+final-reduced-variant-skip-install-coverage status=0 seconds=3
+final-reduced-variant-no-install-chain status=0 seconds=3
+final-compare-real status=0 seconds=458 PROTO593_SCALE=real
+final-timing status=0 seconds=53 PROTO593_MODE=timing
+
+## Lock hold 4, 16:11:45 to 16:17:48 (review): the record's small, reduced and variant numbers
+review-compare-small status=0 seconds=24 PROTO593_SCALE=small
+review-reduced-prototype status=0 seconds=6 PROTO593_REDUCED_TIMING=140
+review-variant-skip-install-event status=0 seconds=22
+review-variant-no-epoch-check status=0 seconds=24
+review-variant-no-fallback status=0 seconds=23
+review-variant-no-final-self-receive status=0 seconds=24
+review-variant-skip-cuts status=0 seconds=24
+review-variant-skip-install-coverage status=0 seconds=26
+review-variant-no-install-chain status=0 seconds=26
+review-variant-carry-witness status=0 seconds=25
+review-variant-events-lack-install status=0 seconds=24
+review-variant-stale-index-epoch status=0 seconds=23
+review-variant-skip-own-stream-check status=0 seconds=24
+review-variant-skip-conflict-precondition status=0 seconds=23
+review-variant-own-publisher-continues status=0 seconds=23
+review-reduced-variant-no-fallback status=1 seconds=3
+review-reduced-variant-skip-cuts status=0 seconds=3
+review-reduced-variant-no-final-self-receive status=1 seconds=3
+review-reduced-variant-skip-install-coverage status=0 seconds=4
+review-reduced-variant-no-install-chain status=0 seconds=3
+review-reduced-variant-skip-conflict-precondition status=1 seconds=3
+review-reduced-variant-own-publisher-continues status=1 seconds=3
+The real-size comparison was not re-run: the review cases depend on the order of rows, not on size.

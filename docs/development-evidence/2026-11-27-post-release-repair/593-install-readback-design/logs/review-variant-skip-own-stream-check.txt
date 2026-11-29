@@ -1,0 +1,10 @@
+P593 case {"spec":"12/4/10/0","case":"own-cut-beyond-sent","rows":142,"path":"continued","full":"ContentError: History cut differs from retained self stream","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 case {"spec":"12/4/10/0","case":"own-cut-at-unaccepted-sent-wrong-link","rows":148,"path":"continued","full":"ContentError: History cut differs from retained self stream","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 case {"spec":"20/6/6/1","case":"own-cut-beyond-sent","rows":210,"path":"continued","full":"ContentError: History cut differs from retained self stream","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 case {"spec":"20/6/6/1","case":"own-cut-at-unaccepted-sent-wrong-link","rows":216,"path":"continued","full":"ContentError: History cut differs from retained self stream","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 case {"spec":"8/10/4/2","case":"own-cut-beyond-sent","rows":160,"path":"continued","full":"ContentError: History cut differs from retained self stream","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 case {"spec":"8/10/4/2","case":"own-cut-at-unaccepted-sent-wrong-link","rows":166,"path":"continued","full":"ContentError: History cut differs from retained self stream","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 case {"spec":"30/2/12/1","case":"own-cut-beyond-sent","rows":256,"path":"continued","full":"ContentError: History cut differs from retained self stream","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 case {"spec":"30/2/12/1","case":"own-cut-at-unaccepted-sent-wrong-link","rows":262,"path":"continued","full":"ContentError: History cut differs from retained self stream","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 summary {"variant":"skip-own-stream-check","off":false,"total":275,"disagreements":8}
+      Tests  1 passed (1)

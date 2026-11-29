@@ -1,0 +1,22 @@
+#!/bin/bash
+# Phase 593: run the prototype probe under the shared lock. Usage: run-locked.sh <log> [ENV=VALUE ...]
+# The lock is released by a trap on any exit.
+L=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/locks/browser
+W=/Users/thomasingalls/Code/done/.claude/worktrees/agent-a47f69c291eb34d56
+LOG="$1"; shift
+deadline=$(( $(date +%s) + 1800 ))
+until mkdir "$L" 2>/dev/null; do
+  if [ "$(date +%s)" -ge "$deadline" ]; then
+    echo "LOCK-TIMEOUT owner=$(cat "$L/owner" 2>/dev/null)" >> "$LOG"
+    exit 3
+  fi
+  sleep 15
+done
+trap 'rm -rf "$L"' EXIT
+echo 593 > "$L/owner"
+echo "LOCK-TAKEN $(date -u +%FT%TZ)" >> "$LOG"
+cd "$W" || exit 4
+env "$@" node node_modules/vitest/vitest.mjs run --config scripts/proto593/vitest.config.ts >> "$LOG" 2>&1
+status=$?
+echo "LOCK-RELEASED $(date -u +%FT%TZ) status=$status" >> "$LOG"
+exit $status

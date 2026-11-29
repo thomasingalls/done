@@ -1,0 +1,836 @@
+// @vitest-environment node
+/** Phase 593 prototype probe (unreduced device). Not a product test; filed as `.txt`.
+ *
+ * Replicates `accountReceive.ts`'s `validate` on a composed, incremental, shared-record device
+ * (as `test/ledger-real-size/ledger.real-size.ts` does): `checkFull` (lines 739-882) and the
+ * continuation closure (885-962). The continuation opts into appended installations (the
+ * build-time transform in `vitest.config.ts`) and falls back to `checkFull` on any refusal while
+ * an installation is among the added rows (the proposed change to the closure).
+ *
+ * For each generated ledger: open it (a full check), append an installation the way
+ * `installHistory` writes it (the derived update, then the installation record, one witness
+ * step), possibly with a fault, and read it back. The reference is a fresh owner's full check of
+ * the same rows. Verdicts, errors, the observable view and the continuation indexes must match.
+ *
+ * PROTO593_MODE=compare (default) | timing. PROTO593_SCALE=small|real|all. */
+import { expect, it } from 'vitest';
+import { sign } from 'node:crypto';
+// @ts-expect-error JavaScript fixture.
+import { memberFixture } from '../../test/local-baseline/fixtures.mjs';
+// @ts-expect-error JavaScript oracle.
+import { hash, head, refusal, response } from '../../test/account-decisions/oracle.mjs';
+import { referenceBytes } from '../../test/inbound-page/fixtures';
+import {
+  accountLedgerLogicalRows,
+  extendAccountLedger,
+  indexVerifiedLedger,
+  sameAccountLedger,
+  type AccountLedgerView,
+} from '../../src/crdt/incrementalAccountLedger';
+import {
+  createInboundCoverage,
+  inboundMemoSlots,
+  inspectInbound,
+  verifyInboundLedger,
+} from '../../src/crdt/inboundLedger';
+import { extendSpoolWitness, networkRoute, verifySpool, verifySpoolWitness } from '../../src/crdt/spoolRecord';
+import { sealNetworkEnvelope } from '../../account-protocol/envelope';
+import { verifyDelivery, encodeDeliveryEntry } from '../../src/crdt/deliveryRecord';
+import { advanceSelfReceive } from '../../src/crdt/accountSyncState';
+import { verifyInstalledSuccessor } from '../../src/crdt/accountSuccessor';
+import { createInboundReceiptTurn } from '../../src/crdt/accountInbound';
+import { createVerificationMemo } from '../../src/crdt/verificationMemo';
+import { createVerifiedRecords, eraseVerified, sameBytes } from '../../src/crdt/verifiedRecords';
+import { emptySpoolWitness, type ContentCounter, type OpenedRecord } from '../../src/crdt/contentRecord';
+import { createHistoryCheckpoint, admitHistoryCheckpoint } from '../../src/crdt/historyCheckpoint';
+import { encodeHistoryInstall, verifyHistoryInstall } from '../../src/crdt/historyInstall';
+import { historyMembership, historyMembershipAt, historyPublisher } from '../../account-protocol/admissionHistory';
+import { membershipState } from '../../account-protocol/membership';
+import { acceptanceLink, decodePositionResponse } from '../../account-protocol/positionDecision';
+import { decodeNetworkEnvelope } from '../../account-protocol/envelope';
+import { Y } from '../../src/crdt/yjs';
+
+type Row = OpenedRecord;
+type Counter = Extract<ContentCounter, { v: 2 }>;
+type Witness = ReturnType<typeof emptySpoolWitness>;
+const ZERO = '00'.repeat(32);
+const MODE = process.env['PROTO593_MODE'] ?? 'compare';
+const SCALE = process.env['PROTO593_SCALE'] ?? 'small';
+const VARIANT = process.env['PROTO593_VARIANT'] ?? '';
+const OFF = process.env['PROTO593_OFF'] === '1';
+const out = (label: string, value: unknown) =>
+  process.stderr.write(`P593 ${label} ${JSON.stringify(value)}\n`);
+const json = (v: unknown) => new Uint8Array(Buffer.from(JSON.stringify(v)));
+const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
+const text = new TextDecoder();
+const copy = (list: readonly Row[]) => list.map((r) => ({ ...r, bytes: r.bytes.slice() }));
+const reseq = (list: readonly Row[]) => list.map((r, i) => ({ ...r, seq: i + 1 }));
+const isInstall = (r: Row) =>
+  r.kind === 'heads' && r.bytes[0] === 91 && text.decode(r.bytes.subarray(0, 32)).startsWith('["done/history-install/');
+const isEvent = (r: Row) =>
+  r.kind === 'heads' ||
+  (r.kind === 'outbound' && !text.decode(r.bytes.subarray(0, 32)).startsWith('["done/source-capture/v1"'));
+let seed = 593001;
+const rand = () => {
+  seed = (seed * 1103515245 + 12345) % 2147483648;
+  return seed / 2147483648;
+};
+
+/** One generated history on the shared real-crypto membership fixture. */
+async function ledger(spec: { own: number; pages: number; legacy: number; installsBefore: number }) {
+  const m = await memberFixture();
+  const ctx = m.ctx,
+    rows = m.rows as Row[];
+  ctx.inbound.inboundReceiptVersion = 1;
+  const base = ctx.inbound,
+    existing = base.reader.id as string,
+    peer = m.f.context.candidate.id as string,
+    kg = base.generationKey as Uint8Array;
+  const peerDoc = new Y.Doc({ gc: false });
+  const ownLinks: { position: number; link: string; envelope: Uint8Array; proof: Uint8Array }[] = [];
+  const peerLinks: { position: number; link: string }[] = [];
+  const peerUpdates: Uint8Array[] = [];
+  let lastOwnCut = 0;
+  let own = { position: 0, link: ZERO },
+    peerHead = { position: 0, link: ZERO },
+    lastCp: unknown = null,
+    installed: { sequence: number; hash: string; receiveCuts?: true } | undefined;
+  const signed = (v: unknown[], key: unknown) =>
+    json([...v, sign(null, json(v), key as Parameters<typeof sign>[2]).toString('hex')]);
+  const appendOwn = async (kind: 'accepted' | 'refused' = 'accepted') => {
+    const r = await m.appendOwn(kind);
+    if (kind === 'accepted') {
+      const h = decodePositionResponse(r.proof);
+      if (h.kind !== 'accepted') throw Error('fixture');
+      own = { position: h.head.position, link: h.head.link };
+      ownLinks.push({ ...own, envelope: r.envelope, proof: r.proof });
+    } else ownLinks.push({ position: ownLinks.length + 1, link: '', envelope: r.envelope, proof: r.proof });
+    return r;
+  };
+  const appendLegacy = async () => {
+    const r = await m.appendPeer();
+    Y.applyUpdate(peerDoc, r.update);
+    peerUpdates.push(r.update);
+    const legacy = JSON.parse(text.decode(r.record));
+    peerHead = { position: legacy[8], link: legacy[10] };
+    peerLinks.push(peerHead);
+  };
+  const appendPage = async () => {
+    const entries: { update: Uint8Array; envelope: Uint8Array; proof: Uint8Array }[] = [];
+    let first: unknown[] | undefined, last: unknown[] | undefined;
+    for (let i = 0; i < 8; i++) {
+      const e = await m.appendPeer();
+      Y.applyUpdate(peerDoc, e.update);
+      peerUpdates.push(e.update);
+      const legacy = JSON.parse(text.decode(e.record)) as unknown[];
+      first ??= legacy;
+      last = legacy;
+      entries.push(e);
+      peerLinks.push({ position: legacy[8] as number, link: legacy[10] as string });
+    }
+    rows.splice(rows.length - 16);
+    const firstPosition = first![8] as number,
+      lastPosition = last![8] as number;
+    const request = signed(
+      ['done/private-read/v2', 2, base.service.id, base.service.origin, ctx.route.workspace, existing, peer,
+        base.authority.lineage, base.authority.head, ctx.route.epoch, firstPosition - 1, 8, '96'.repeat(32), 30000],
+      m.f.keys.existing,
+    );
+    const page = signed(
+      ['done/private-read-page/v2', 2, hash(request), lastPosition, lastPosition,
+        entries.map((e) => [hex(e.envelope), hex(e.proof)])],
+      m.f.f.keys.acceptance,
+    );
+    for (const e of entries) rows.push({ seq: rows.length + 1, gen: 1, kind: 'update', bytes: e.update });
+    rows.push({
+      seq: rows.length + 1,
+      gen: 1,
+      kind: 'heads',
+      bytes: referenceBytes({
+        baseline: base.baseline.id, lineage: base.authority.lineage, head: base.authority.head,
+        reader: existing, publisher: peer, firstPosition, previous: first![9] as string,
+        lastLink: last![10] as string, firstEntry: 0, entryCount: 8, request, page,
+      }),
+    });
+    peerHead = { position: lastPosition, link: last![10] as string };
+  };
+  /** A signed snapshot and its installation record, built as the fixture's appendHistory does. */
+  const snapshot = async (o: {
+    heads?: { credentialId: string; position: number; link: string }[];
+    previous?: unknown;
+    doc?: (d: Y.Doc) => void;
+    fromUpdates?: Uint8Array[];
+    record?: Record<string, unknown>;
+    authorityEpoch?: number;
+    version?: 1 | 2;
+  } = {}) => {
+    const base = ctx.inbound; // read now: a membership adoption replaces the context
+    const history = ctx.route.history;
+    const authority = o.authorityEpoch ? historyMembershipAt(history, o.authorityEpoch) : historyMembership(history);
+    const doc = new Y.Doc({ gc: false });
+    try {
+      if (o.fromUpdates) for (const u of o.fromUpdates) Y.applyUpdate(doc, u);
+      else Y.applyUpdate(doc, Y.encodeStateAsUpdate(peerDoc));
+      doc.getMap('meta').set('schemaVersion', 4);
+      doc.getMap('meta').set('actor:' + ctx.route.principal, { kind: 'human', name: 'Fixture', color: 'blue' });
+      o.doc?.(doc);
+      const heads = (o.heads ?? [
+        { credentialId: existing, position: own.position, link: own.link },
+        { credentialId: peer, position: peerHead.position, link: peerHead.link },
+      ]).sort((a, b) => a.credentialId.localeCompare(b.credentialId));
+      const cp = await createHistoryCheckpoint(doc, kg, authority, existing, heads,
+        (o.previous === undefined ? lastCp : o.previous) as never,
+        async (b) => sign(null, b, m.f.keys.existing).toString('hex'));
+      const admission = await admitHistoryCheckpoint(cp, kg, authority, peer, doc,
+        async (b) => sign(null, b, m.f.keys.new).toString('hex'));
+      const record = encodeHistoryInstall({
+        version: o.version ?? 2, baseline: base.baseline.id, workspace: ctx.route.workspace,
+        lineage: base.authority.lineage, epoch: ctx.route.epoch, head: base.authority.head,
+        reader: existing, checkpoint: cp, admission, ...(o.record ?? {}),
+      } as never);
+      return { cp, record, state: new Uint8Array(Y.encodeStateAsUpdate(doc)) };
+    } finally {
+      doc.destroy();
+    }
+  };
+  /** The rows `installHistory` writes: the update verifyHistoryInstall derives, then the record. */
+  const installRows = async (s: Awaited<ReturnType<typeof snapshot>>, commit = true) => {
+    const base = ctx.inbound;
+    let update: Uint8Array;
+    try {
+      const v = await verifyHistoryInstall(base, s.record, installed, { assertCurrent() {} }, false);
+      update = v.update;
+      if (commit) {
+        installed = v.installed;
+        lastCp = s.cp;
+      }
+    } catch {
+      update = s.state; // a forged record no build would write: the snapshot's own state stands in
+    }
+    return [
+      { seq: 0, gen: 1, kind: 'update' as const, bytes: update },
+      { seq: 0, gen: 1, kind: 'heads' as const, bytes: s.record },
+    ];
+  };
+  // ---- History: own positions, binary pages and legacy receipts interleaved; earlier installs.
+  const total = spec.own + spec.pages + spec.legacy;
+  const installAt = new Set(
+    Array.from({ length: spec.installsBefore }, (_, i) => Math.floor(((i + 1) * total) / (spec.installsBefore + 1))),
+  );
+  let o = 0, p = 0, l = 0;
+  for (let step = 0; step < total; step++) {
+    const pick = rand() * (total - step);
+    if (pick < spec.own - o) (await appendOwn(), o++);
+    else if (pick < spec.own - o + spec.pages - p) (await appendPage(), p++);
+    else (await appendLegacy(), l++);
+    if (installAt.has(step) && own.position + peerHead.position > 0) {
+      lastOwnCut = own.position; // an installation's own cut moves the own receive cursor
+      for (const r of await installRows(await snapshot())) rows.push({ ...r, seq: rows.length + 1 });
+    }
+  }
+  return {
+    m, ctx, rows, existing, peer, kg, appendOwn, appendLegacy, appendPage, snapshot, installRows,
+    own: () => own, peerHead: () => peerHead, ownLinks, peerLinks, peerUpdates, installed: () => installed,
+    lastCp: () => lastCp,
+    lastOwnCut: () => lastOwnCut,
+    /** Review addition: a legacy receipt of one position, own-publisher or peer. */
+    receiptRow: (publisher: string, kind: 'received' | 'conflict', position: number, previous: string, link: string, envelope: Uint8Array, proof: Uint8Array): Row => {
+      const base = ctx.inbound;
+      const request = signed(
+        ['done/private-read/v2', 2, base.service.id, base.service.origin, ctx.route.workspace, existing, publisher,
+          base.authority.lineage, base.authority.head, ctx.route.epoch, position - 1, 1, '95'.repeat(32), 30000],
+        m.f.keys.existing,
+      );
+      const page = signed(['done/private-read-page/v2', 2, hash(request), position, position, [[hex(envelope), hex(proof)]]], m.f.f.keys.acceptance);
+      return { seq: 0, gen: 1, kind: 'heads', bytes: json(['done/account-inbound/v1', 1, base.baseline.id, base.authority.lineage,
+        base.authority.head, existing, publisher, kind, position, previous, link, hex(request), hex(page)]) };
+    },
+    /** Review addition: a second, different envelope the service accepted at an already received
+     * position, stored as a conflict receipt: the stream is in conflict. */
+    equivocation: async (who: 'own' | 'peer', k: number): Promise<Row> => {
+      const d = new Y.Doc({ gc: false });
+      d.getText('fork').insert(0, 'equivocated ' + who + ' ' + k);
+      const update = new Uint8Array(Y.encodeStateAsUpdate(d));
+      d.destroy();
+      const credential = who === 'own' ? existing : peer;
+      const r = who === 'own' ? ctx.route : { ...ctx.route, credential: peer, history: historyPublisher(ctx.route.history, peer) };
+      const key = await crypto.subtle.importKey('pkcs8', (who === 'own' ? m.f.keys.existing : m.f.keys.new).export({ format: 'der', type: 'pkcs8' }), 'Ed25519', false, ['sign']);
+      const envelope = await sealNetworkEnvelope({ ...networkRoute(r), seq: k }, { actor_id: ctx.route.principal, actor_kind: 'human', updates: [update] }, kg, key, crypto.getRandomValues(new Uint8Array(12)));
+      const list = who === 'own' ? ownLinks : peerLinks;
+      const previous = list.find((x) => x.position === k - 1)?.link ?? ZERO;
+      const subject = { workspace: ctx.route.workspace, credential, position: k, epoch: ctx.route.epoch, digest: hex(decodeNetworkEnvelope(envelope).digest) };
+      const accepted = head(subject, previous, ctx.route.epoch, m.f.f.keys.acceptance);
+      const proof = response({ kind: 'accepted', head: accepted, leaf: { epoch: ctx.route.epoch, digest: subject.digest } });
+      const base = ctx.inbound;
+      const request = signed(
+        ['done/private-read/v2', 2, base.service.id, base.service.origin, ctx.route.workspace, existing, credential,
+          base.authority.lineage, base.authority.head, ctx.route.epoch, k - 1, 1, '95'.repeat(32), 30000],
+        m.f.keys.existing,
+      );
+      const page = signed(['done/private-read-page/v2', 2, hash(request), k, k, [[hex(envelope), hex(proof)]]], m.f.f.keys.acceptance);
+      return { seq: 0, gen: 1, kind: 'heads', bytes: json(['done/account-inbound/v1', 1, base.baseline.id, base.authority.lineage,
+        base.authority.head, existing, credential, 'conflict', k, previous, accepted.link, hex(request), hex(page)]) };
+    },
+  };
+}
+
+const witnessOf = async (rows: readonly Row[]) => {
+  let w = emptySpoolWitness();
+  for (const r of rows) if (isEvent(r)) w = await extendSpoolWitness(w, r.bytes, crypto.subtle);
+  return w;
+};
+const counterFor = (rows: readonly Row[], spool: Witness): Counter => ({
+  v: 2, store_id: 'ee'.repeat(32), intent: '04'.repeat(16), active_gen: 1,
+  next_seq: rows.length + 1, reserved: { 1: rows.length }, spool: { ...spool }, mac: new Uint8Array(32),
+});
+
+/** The owner replica: accountReceive.ts validate, composed, incremental, shared records. */
+function owner(L: Awaited<ReturnType<typeof ledger>>, options: { memo?: ReturnType<typeof createVerificationMemo>; installations: boolean }) {
+  const { ctx } = L;
+  const route = ctx.route, base = ctx.inbound, publicKey = ctx.signer as CryptoKey;
+  const installedSuccessor = ctx.installation.successor, membership = ctx.installation.membership;
+  const verified = createVerifiedRecords<AccountLedgerView>({ ownResults: true });
+  const memo = options.memo ?? createVerificationMemo(),
+    coverage = createInboundCoverage({ incremental: true, direct: true });
+  const subtle = crypto.subtle, lifetime = { assertCurrent() {} }, reuse = { memo, current() {} };
+  const counts = { full: 0, extended: 0, refused: 0, fallbacks: 0 };
+  const validate = async (records: Row[], counter: ContentCounter) => {
+    const checkFull = async (records: Row[]) => {
+      counts.full++;
+      const syntaxTurn = createInboundReceiptTurn();
+      try {
+        const checking = coverage.bind(records);
+        const census = inspectInbound(records, route, base, undefined, syntaxTurn);
+        await verifySpoolWitness(census.delivery.spool, counter, subtle, reuse);
+        await verifyInstalledSuccessor(census.delivery.spool, route, installedSuccessor, subtle, reuse, membership, syntaxTurn);
+        await verifySpool(census.delivery.spool, route,
+          new Map([...(base.retainedGenerationKeys ?? []), [base.generation, base.generationKey]]), publicKey, subtle, reuse);
+        const delivery = await verifyDelivery(census.delivery, route, base.authority, publicKey, subtle, reuse);
+        const inbound = await verifyInboundLedger(census, records, base, lifetime, { memo, coverage: checking }, undefined, syntaxTurn);
+        advanceSelfReceive(census.delivery, delivery, inbound, route, (u) => checking.check(records, u));
+        memo.retain(new Set([
+          'admission-prefix',
+          ...census.delivery.spool.positions.flatMap((p) => ['spool:' + p.position, 'link:' + p.position]),
+          ...census.delivery.spool.events.map((_, i) => 'witness:' + i),
+          ...census.delivery.entries.map((e) => 'delivery:' + e.record.seq),
+          ...census.entries.flatMap(inboundMemoSlots),
+          ...census.installations.map((e) => 'history:' + e.record.seq),
+        ]));
+        const result: AccountLedgerView = { delivery, inbound, census };
+        const indexes = await indexVerifiedLedger(result, records, route, counter, subtle, memo.ownedBytes(), 'shared', syntaxTurn);
+        if (indexes) result.indexes = indexes;
+        syntaxTurn.complete(result);
+        return result;
+      } finally {
+        syntaxTurn.dispose();
+      }
+    };
+    const extend = async (previous: AccountLedgerView, before: readonly Row[], records: Row[]) => {
+      const install = records.slice(before.length).some(isInstall);
+      const syntaxTurn = createInboundReceiptTurn();
+      try {
+        const next = await (extendAccountLedger as (...a: unknown[]) => ReturnType<typeof extendAccountLedger>)(
+          previous, before, records, route, counter, base, publicKey, subtle,
+          { memo, current() {}, recordOwnership: 'shared' },
+          () => coverage.prepare(records) === 'equivalent', syntaxTurn, options.installations,
+        );
+        if (!next) {
+          counts.refused++;
+          return;
+        }
+        const checking = coverage.bind(records);
+        (globalThis as { __P593_CONT?: boolean }).__P593_CONT = install;
+        let inbound;
+        try {
+          inbound = await verifyInboundLedger(next.census, records, base, lifetime, { memo, coverage: checking },
+            { state: previous.inbound, after: before.at(-1)?.seq ?? 0 }, syntaxTurn);
+        } finally {
+          (globalThis as { __P593_CONT?: boolean }).__P593_CONT = false;
+        }
+        if (!(VARIANT === 'no-final-self-receive' && install))
+          advanceSelfReceive(next.census.delivery, next.delivery, inbound, route,
+            (u) => checking.check(records, u), previous.delivery.acceptedThrough);
+        const result = { ...next, inbound };
+        accountLedgerLogicalRows(result, records, memo.ownedBytes(), 'shared');
+        syntaxTurn.complete(result);
+        counts.extended++;
+        return result;
+      } catch (e) {
+        // Proposed: while an installation is among the added rows, any refusal falls back to the
+        // full check, which then gives the verdict and the error.
+        if (install && options.installations && VARIANT !== 'no-fallback' && (e as Error)?.name !== 'MaintenanceInterrupted') {
+          counts.fallbacks++;
+          return undefined;
+        }
+        throw e;
+      } finally {
+        syntaxTurn.dispose();
+      }
+    };
+    const at = performance.now();
+    await verified.verify(records, {}, checkFull, () => {}, extend);
+    return performance.now() - at;
+  };
+  return { validate, counts, verified, memo, coverage, clear: () => (verified.clear(), coverage.clear()) };
+}
+
+const deepSame = (a: unknown, b: unknown): boolean => {
+  if (Object.is(a, b)) return true;
+  if (a instanceof Uint8Array && b instanceof Uint8Array) return sameBytes(a, b);
+  if (a instanceof Map && b instanceof Map) return a.size === b.size && [...a].every(([k, v]) => b.has(k) && deepSame(v, b.get(k)));
+  if (a instanceof Set && b instanceof Set) return a.size === b.size && [...a].every((k) => b.has(k));
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ak = Object.keys(a), bk = Object.keys(b);
+  return ak.length === bk.length && ak.every((k) => Object.hasOwn(b, k) && deepSame((a as never)[k], (b as never)[k]));
+};
+const message = (e: unknown) => `${(e as Error)?.constructor?.name}: ${(e as Error)?.message}`.slice(0, 160);
+
+type Case = { name: string; rows: Row[]; counter: Counter; expect?: 'continued' | 'fallback'; existing?: true };
+
+/** Every fault kind, against one generated ledger. Each returns the rows read back. */
+async function cases(L: Awaited<ReturnType<typeof ledger>>): Promise<Case[]> {
+  const prefix = L.rows;
+  const own = L.own(), peerHead = L.peerHead();
+  const at = (rows: Row[]) => reseq(rows);
+  const make = async (name: string, rows: Row[], spool?: Witness, expectPath?: Case['expect']): Promise<Case> => {
+    const r = at(rows);
+    return { name, rows: r, counter: counterFor(r, spool ?? (await witnessOf(r))), ...(expectPath ? { expect: expectPath } : {}) };
+  };
+  const honest = await L.snapshot();
+  const rowsOf = async (s: Awaited<ReturnType<typeof L.snapshot>>) => L.installRows(s, false);
+  const out: Case[] = [];
+  const hr = await rowsOf(honest);
+  out.push(await make('honest', [...prefix, ...hr], undefined, 'continued'));
+  // A changed byte in an old row: content, spool, delivery, receipt, earlier install; early/mid/last.
+  const pick = (pred: (r: Row) => boolean, where: number) => {
+    const idx = prefix.map((r, i) => (pred(r) ? i : -1)).filter((i) => i >= 0);
+    return idx.length ? idx[Math.min(idx.length - 1, Math.floor(where * idx.length))]! : -1;
+  };
+  const kinds: [string, (r: Row) => boolean][] = [
+    ['content', (r) => r.kind === 'update'],
+    ['spool', (r) => isEvent(r) && text.decode(r.bytes.subarray(0, 26)).startsWith('["done/account-spool/v1"')],
+    ['delivery', (r) => isEvent(r) && text.decode(r.bytes.subarray(0, 30)).startsWith('["done/account-delivery/v1"')],
+    ['receipt', (r) => r.kind === 'heads' && r.bytes[0] !== 91],
+    ['install', isInstall],
+  ];
+  for (const [kind, pred] of kinds)
+    for (const where of [0, 0.5, 0.999]) {
+      const i = pick(pred, where);
+      if (i < 0) continue;
+      const changed = copy(prefix);
+      const b = changed[i]!.bytes;
+      const j = b[0] === 91 ? Math.max(1, b.length - 140) : Math.floor(b.length / 2);
+      b[j] = b[j] === 0x61 ? 0x62 : b[j]! ^ 1 || 0x61;
+      out.push(await make(`old-${kind}-changed@${where}`, [...changed, ...hr]));
+    }
+  // A missing, a duplicated and a reordered old row.
+  for (const where of [0.1, 0.6, 0.999]) {
+    const i = Math.min(prefix.length - 1, Math.floor(where * prefix.length));
+    out.push(await make(`old-row-missing@${where}`, [...prefix.filter((_, k) => k !== i), ...hr]));
+    out.push(await make(`old-row-duplicated@${where}`, [...prefix.slice(0, i + 1), prefix[i]!, ...prefix.slice(i + 1), ...hr]));
+    if (i > 0) {
+      const r = copy(prefix);
+      [r[i - 1], r[i]] = [r[i]!, r[i - 1]!];
+      out.push(await make(`old-rows-reordered@${where}`, [...r, ...hr]));
+    }
+  }
+  // The new rows: missing update, changed update, installation twice, record before update.
+  out.push(await make('new-update-missing', [...prefix, hr[1]!]));
+  {
+    const u = new Y.Doc({ gc: false });
+    u.getText('other').insert(0, 'not the snapshot');
+    out.push(await make('new-update-changed', [...prefix, { ...hr[0]!, bytes: new Uint8Array(Y.encodeStateAsUpdate(u)) }, hr[1]!]));
+    u.destroy();
+  }
+  out.push(await make('new-install-duplicated', [...prefix, ...hr, ...hr]));
+  out.push(await make('new-record-before-update', [...prefix, hr[1]!, hr[0]!]));
+  out.push(await make('new-record-as-outbound', [...prefix, hr[0]!, { ...hr[1]!, kind: 'outbound' }]));
+  // A replayed installation: an earlier installation's rows again, after the latest.
+  const earlier = prefix.findIndex(isInstall);
+  if (earlier > 0) out.push(await make('replayed-earlier-install', [...prefix, prefix[earlier - 1]!, prefix[earlier]!]));
+  // Forged records: scope fields, a regressed or forked chain, damaged ciphertext or admission.
+  const forge = async (name: string, o: Parameters<typeof L.snapshot>[0]) => {
+    try {
+      out.push(await make(name, [...prefix, ...(await rowsOf(await L.snapshot(o)))]));
+    } catch (e) {
+      out.push({ name: name + ' (not constructible: ' + message(e) + ')', rows: [], counter: counterFor([], emptySpoolWitness()) });
+    }
+  };
+  await forge('forged-reader', { record: { reader: L.peer } });
+  await forge('forged-baseline', { record: { baseline: 'ab'.repeat(32) } });
+  await forge('forged-head', { record: { head: 'cd'.repeat(32) } });
+  await forge('forged-epoch-above-tip', { record: { epoch: L.ctx.route.epoch + 1 } });
+  await forge('forged-epoch-below-tip', {
+    authorityEpoch: L.ctx.route.epoch - 1,
+    record: { epoch: L.ctx.route.epoch - 1, head: membershipState(historyMembershipAt(L.ctx.route.history, L.ctx.route.epoch - 1)).head },
+  });
+  try {
+    const fork = await rowsOf(await L.snapshot({ doc: (d) => d.getMap('meta').set('fork', 1) }));
+    out.push(await make('forked-chain-same-sequence', [...prefix, ...hr, ...fork]));
+  } catch (e) {
+    out.push({ name: 'forked-chain-same-sequence (not constructible: ' + message(e) + ')', rows: [], counter: counterFor([], emptySpoolWitness()) });
+  }
+  if (L.installed()) await forge('regressed-chain', { previous: null });
+  await forge('v1-additive', { version: 1 });
+  {
+    const s = await L.snapshot();
+    const r = await rowsOf(s);
+    const t = text.decode(r[1]!.bytes);
+    const ct = t.indexOf('"ct":"') + 10;
+    const damaged = t.slice(0, ct) + (t[ct] === 'a' ? 'b' : 'a') + t.slice(ct + 1);
+    out.push(await make('damaged-ciphertext', [...prefix, r[0]!, { ...r[1]!, bytes: new TextEncoder().encode(damaged) }]));
+    const sig = t.lastIndexOf('"') - 4;
+    const badSig = t.slice(0, sig) + (t[sig] === 'a' ? 'b' : 'a') + t.slice(sig + 1);
+    out.push(await make('damaged-admission-signature', [...prefix, r[0]!, { ...r[1]!, bytes: new TextEncoder().encode(badSig) }]));
+  }
+  // Cuts that do not match the rows.
+  const heads = (ownCut: { position: number; link: string }, peerCut: { position: number; link: string }) => [
+    { credentialId: L.existing, ...ownCut },
+    { credentialId: L.peer, ...peerCut },
+  ];
+  const ownAt = (k: number) => L.ownLinks.find((x) => x.position === k);
+  const peerAt = (k: number) => L.peerLinks.find((x) => x.position === k);
+  await forge('own-cut-wrong-link-at-accepted', { heads: heads({ position: own.position, link: 'ef'.repeat(32) }, peerHead) });
+  if (own.position > 2)
+    await forge('own-cut-below-accepted', { heads: heads({ position: own.position - 2, link: ownAt(own.position - 2)!.link }, peerHead) });
+  await forge('own-cut-zero', { heads: heads({ position: 0, link: ZERO }, peerHead) });
+  await forge('own-cut-beyond-sent', { heads: heads({ position: own.position + 3, link: 'ef'.repeat(32) }, peerHead) });
+  if (peerHead.position > 3) {
+    await forge('peer-cut-below-received', { heads: heads(own, { position: peerHead.position - 3, link: peerAt(peerHead.position - 3)!.link }) });
+    await forge('peer-cut-conflicts-with-receipt', { heads: heads(own, { position: peerHead.position - 3, link: 'ef'.repeat(32) }) });
+  }
+  await forge('peer-cut-conflicts-at-prefix', { heads: heads(own, { position: peerHead.position, link: 'ef'.repeat(32) }) });
+  await forge('peer-cut-beyond-received', { heads: heads(own, { position: peerHead.position + 5, link: 'ab'.repeat(32) }) });
+  // A snapshot that claims peer positions its content does not hold.
+  if (L.peerUpdates.length > 1)
+    await forge('claims-coverage-it-lacks', { fromUpdates: L.peerUpdates.slice(0, -1) });
+  // Wrong witness: the counter does not cover the record, or covers other bytes.
+  out.push(await make('witness-misses-record', [...prefix, ...hr], await witnessOf(prefix)));
+  out.push(await make('witness-other-bytes', [...prefix, ...hr],
+    await extendSpoolWitness(await witnessOf(prefix), new TextEncoder().encode('["other"]'), crypto.subtle)));
+  return out;
+}
+
+/** Ledger states that need their own tail: an unaccepted sent position, a refused position, a
+ * delivery conflict. Each returns its prefix and cases. */
+async function tailCases(L: Awaited<ReturnType<typeof ledger>>) {
+  const result: { prefix: Row[]; cases: Case[] }[] = [];
+  const make = async (name: string, rows: Row[], expectPath?: Case['expect']) => {
+    const r = reseq(rows);
+    return { name, rows: r, counter: counterFor(r, await witnessOf(r)), ...(expectPath ? { expect: expectPath } : {}) };
+  };
+  const heads = (ownCut: { position: number; link: string }) => [
+    { credentialId: L.existing, ...ownCut },
+    { credentialId: L.peer, ...L.peerHead() },
+  ];
+  // (1) An own position sent but not yet decided: drop the last own position's response.
+  {
+    const before = L.own();
+    const r = await L.appendOwn();
+    L.rows.splice(L.rows.length - 1, 1);
+    const env = decodeNetworkEnvelope(r.envelope);
+    const subject = { workspace: L.ctx.route.workspace, credential: L.existing, position: before.position + 1, epoch: L.ctx.route.epoch, digest: hex(env.digest) };
+    const link = await acceptanceLink(subject, before.link);
+    const prefix = reseq(copy(L.rows));
+    const cs: Case[] = [];
+    for (const [name, cut] of [
+      ['own-cut-at-unaccepted-sent', { position: before.position + 1, link }],
+      ['own-cut-at-unaccepted-sent-wrong-link', { position: before.position + 1, link: 'ef'.repeat(32) }],
+    ] as const) {
+      try {
+        cs.push(await make(name, [...prefix, ...(await L.installRows(await L.snapshot({ heads: heads(cut) }), false))]));
+      } catch (e) {
+        cs.push({ name: name + ' (not constructible: ' + message(e) + ')', rows: [], counter: counterFor([], emptySpoolWitness()) });
+      }
+    }
+    result.push({ prefix, cases: cs });
+  }
+  return result;
+}
+
+/** After a membership adoption: the first event of the new epoch is the installation. */
+async function adoptedCases(spec: Parameters<typeof ledger>[0]) {
+  const L = await ledger(spec);
+  const oldEpoch = L.ctx.route.epoch;
+  await L.m.adopt();
+  const prefix = reseq(copy(L.rows));
+  const make = async (name: string, rows: Row[]) => {
+    const r = reseq(rows);
+    return { name, rows: r, counter: counterFor(r, await witnessOf(r)) };
+  };
+  const cs: Case[] = [];
+  for (const [name, o] of [
+    ['adopted-install-at-new-epoch', {
+      heads: membershipState(historyMembership(L.ctx.route.history)).heads.map((h: { credentialId: string; position: number; link: string }) => ({ credentialId: h.credentialId, position: h.position, link: h.link })),
+    }],
+    ['adopted-old-checkpoint-new-epoch', { authorityEpoch: oldEpoch }],
+    ['adopted-install-at-old-epoch', { authorityEpoch: oldEpoch, record: { epoch: oldEpoch, head: membershipState(historyMembershipAt(L.ctx.route.history, oldEpoch)).head } }],
+  ] as const)
+    try {
+      cs.push(await make(name, [...prefix, ...(await L.installRows(await L.snapshot(o as never), false))]));
+    } catch (e) {
+      cs.push({ name: name + ' (not constructible: ' + message(e) + ')', rows: [], counter: counterFor([], emptySpoolWitness()) });
+    }
+  return { prefix, L, cases: cs };
+}
+
+/** Review addition: own-publisher receipts (before the installation, with it, alone) and
+ * receive-side stream conflicts (a peer's, this device's own) before an installation. */
+async function receiptCases(spec: Parameters<typeof ledger>[0]) {
+  const groups: { prefix: Row[]; L: Awaited<ReturnType<typeof ledger>>; cases: Case[] }[] = [];
+  const make = async (name: string, rows: Row[]) => {
+    const r = reseq(rows);
+    return { name, rows: r, counter: counterFor(r, await witnessOf(r)) };
+  };
+  const tryCase = async (cs: Case[], name: string, build: () => Promise<Row[]>) => {
+    try {
+      cs.push(await make(name, await build()));
+    } catch (e) {
+      cs.push({ name: name + ' (not constructible: ' + message(e) + ')', rows: [], counter: counterFor([], emptySpoolWitness()) });
+    }
+  };
+  const ownReceipt = (L: Awaited<ReturnType<typeof ledger>>, k: number) => {
+    const o = L.ownLinks.find((x) => x.position === k)!;
+    const previous = L.ownLinks.find((x) => x.position === k - 1)?.link ?? ZERO;
+    return L.receiptRow(L.existing, 'received', k, previous, o.link, o.envelope, o.proof);
+  };
+  const heads = (L: Awaited<ReturnType<typeof ledger>>, ownCut: { position: number; link: string }, peerCut = L.peerHead()) => [
+    { credentialId: L.existing, ...ownCut },
+    { credentialId: L.peer, ...peerCut },
+  ];
+  // (a) Own-publisher receipts for own positions 1..A-2: the receive side lags the delivery decisions.
+  {
+    const L = await ledger(spec);
+    const A = L.own().position, j = A - 2;
+    for (let k = L.lastOwnCut() + 1; k <= j; k++) L.rows.push({ ...ownReceipt(L, k), seq: L.rows.length + 1 });
+    const prefix = reseq(copy(L.rows));
+    const cs: Case[] = [];
+    const install = async (o: Parameters<typeof L.snapshot>[0] = {}) => L.installRows(await L.snapshot(o), false);
+    await tryCase(cs, 'own-receipts-before-install', async () => [...prefix, ...(await install())]);
+    await tryCase(cs, 'own-receipts-before-install-own-cut-at-receipt-prefix', async () => [...prefix, ...(await install({ heads: heads(L, { position: j, link: L.ownLinks[j - 1]!.link }) }))]);
+    await tryCase(cs, 'own-receipts-before-install-own-cut-wrong-link-at-receipt-prefix', async () => [...prefix, ...(await install({ heads: heads(L, { position: j, link: 'ef'.repeat(32) }) }))]);
+    await tryCase(cs, 'own-receipt-appended-with-install', async () => [...prefix, ownReceipt(L, j + 1), ...(await install())]);
+    await tryCase(cs, 'install-then-own-receipt-appended', async () => [...prefix, ...(await install()), ownReceipt(L, j + 1)]);
+    await tryCase(cs, 'own-receipt-appended-alone', async () => [...prefix, ownReceipt(L, j + 1)]);
+    groups.push({ prefix, L, cases: cs });
+  }
+  // (b) A peer stream in conflict before the installation.
+  {
+    const L = await ledger(spec);
+    const k = L.peerHead().position;
+    L.rows.push({ ...(await L.equivocation('peer', k)), seq: L.rows.length + 1 });
+    const prefix = reseq(copy(L.rows));
+    const cs: Case[] = [];
+    const install = async (o: Parameters<typeof L.snapshot>[0] = {}) => L.installRows(await L.snapshot(o), false);
+    await tryCase(cs, 'peer-conflict-then-install', async () => [...prefix, ...(await install())]);
+    await tryCase(cs, 'peer-conflict-then-install-peer-cut-below', async () => [...prefix, ...(await install({ heads: heads(L, L.own(), L.peerLinks[k - 3]!) }))]);
+    await tryCase(cs, 'peer-conflict-then-v1-install', async () => [...prefix, ...(await install({ version: 1 }))]);
+    groups.push({ prefix, L, cases: cs });
+  }
+  // (c) This device's own receive stream in conflict: own receipts 1..A, then a second accepted envelope at A.
+  {
+    const L = await ledger(spec);
+    const A = L.own().position;
+    for (let k = L.lastOwnCut() + 1; k <= A; k++) L.rows.push({ ...ownReceipt(L, k), seq: L.rows.length + 1 });
+    L.rows.push({ ...(await L.equivocation('own', A)), seq: L.rows.length + 1 });
+    const prefix = reseq(copy(L.rows));
+    const cs: Case[] = [];
+    const install = async (o: Parameters<typeof L.snapshot>[0] = {}) => L.installRows(await L.snapshot(o), false);
+    await tryCase(cs, 'own-conflict-then-install', async () => [...prefix, ...(await install())]);
+    await tryCase(cs, 'own-conflict-then-v1-install', async () => [...prefix, ...(await install({ version: 1 }))]);
+    groups.push({ prefix, L, cases: cs });
+  }
+  return groups;
+}
+
+/** A refused own position and a delivery conflict end own writing, so each gets its own ledger. */
+async function haltedCases(spec: Parameters<typeof ledger>[0]) {
+  const result: { prefix: Row[]; L: Awaited<ReturnType<typeof ledger>>; cases: Case[] }[] = [];
+  const make = async (name: string, rows: Row[]) => {
+    const r = reseq(rows);
+    return { name, rows: r, counter: counterFor(r, await witnessOf(r)) };
+  };
+  // (2) The last own position refused; a snapshot claims it accepted.
+  {
+    const L = await ledger(spec);
+    const before = L.own();
+    const r = await L.appendOwn('refused');
+    await L.appendLegacy();
+    const env = decodeNetworkEnvelope(r.envelope);
+    const subject = { workspace: L.ctx.route.workspace, credential: L.existing, position: before.position + 1, epoch: L.ctx.route.epoch, digest: hex(env.digest) };
+    const link = await acceptanceLink(subject, before.link);
+    const prefix = reseq(copy(L.rows));
+    const cs: Case[] = [];
+    const h = (ownCut: { position: number; link: string }) => [
+      { credentialId: L.existing, ...ownCut },
+      { credentialId: L.peer, ...L.peerHead() },
+    ];
+    for (const [name, cut] of [
+      ['own-cut-at-refused-position', { position: before.position + 1, link }],
+      ['own-cut-before-refused-position', before],
+    ] as const)
+      try {
+        cs.push(await make(name, [...prefix, ...(await L.installRows(await L.snapshot({ heads: h(cut) }), false))]));
+      } catch (e) {
+        cs.push({ name: name + ' (not constructible: ' + message(e) + ')', rows: [], counter: counterFor([], emptySpoolWitness()) });
+      }
+    result.push({ prefix, L, cases: cs });
+  }
+  // (3) A delivery conflict: the service later refuses the last accepted own position.
+  {
+    const L = await ledger(spec);
+    const last = L.ownLinks.at(-1)!;
+    const env = decodeNetworkEnvelope(last.envelope);
+    const subject = { workspace: L.ctx.route.workspace, credential: L.existing, position: last.position, epoch: L.ctx.route.epoch, digest: hex(env.digest) };
+    const refused = response({ kind: 'refused', refusal: refusal(subject, L.m.f.f.keys.acceptance) });
+    L.rows.push({ seq: L.rows.length + 1, gen: 1, kind: 'heads',
+      bytes: encodeDeliveryEntry({ type: 'response', position: last.position, wire: refused }, L.ctx.route, L.ctx.inbound.authority) });
+    await L.appendLegacy();
+    const prefix = reseq(copy(L.rows));
+    const cs: Case[] = [];
+    const prior = L.ownLinks.at(-2) ?? { position: 0, link: ZERO };
+    const h = (ownCut: { position: number; link: string }) => [
+      { credentialId: L.existing, ...ownCut },
+      { credentialId: L.peer, ...L.peerHead() },
+    ];
+    for (const [name, cut] of [
+      ['after-delivery-conflict-own-cut-below', { position: prior.position, link: prior.link }],
+      ['after-delivery-conflict-own-cut-at-refused', { position: last.position, link: last.link }],
+    ] as const)
+      try {
+        cs.push(await make(name, [...prefix, ...(await L.installRows(await L.snapshot({ heads: h(cut) }), false))]));
+      } catch (e) {
+        cs.push({ name: name + ' (not constructible: ' + message(e) + ')', rows: [], counter: counterFor([], emptySpoolWitness()) });
+      }
+    // Existing behaviour, not this design: an ordinary peer receipt after the conflict.
+    const extra = reseq(copy(L.rows));
+    await L.appendLegacy();
+    cs.push({ ...(await make('ordinary-receipt-after-delivery-conflict (existing continuation)', reseq(copy(L.rows)))), existing: true });
+    result.push({ prefix: extra, L, cases: cs });
+  }
+  return result;
+}
+
+async function compareOne(L: Awaited<ReturnType<typeof ledger>>, prefix: Row[], c: Case, memo: ReturnType<typeof createVerificationMemo>) {
+  if (!c.rows.length) return { case: c.name, rows: 0, skipped: true };
+  const prefixCounter = counterFor(prefix, await witnessOf(prefix));
+  const cand = owner(L, { memo, installations: !OFF });
+  try {
+    await cand.validate(copy(prefix), prefixCounter);
+  } catch (e) {
+    cand.clear();
+    return { case: c.name, rows: c.rows.length, prefixRefused: message(e) };
+  }
+  const before = { ...cand.counts };
+  let cOk = true, cErr = '', cMs = 0;
+  try {
+    cMs = await cand.validate(copy(c.rows), c.counter);
+  } catch (e) {
+    cOk = false;
+    cErr = message(e);
+  }
+  const path = cand.counts.extended > before.extended ? 'continued' : cand.counts.fallbacks > before.fallbacks ? 'fallback' : 'full';
+  const ref = owner(L, { installations: false });
+  let rOk = true, rErr = '', rMs = 0;
+  try {
+    rMs = await ref.validate(copy(c.rows), c.counter);
+  } catch (e) {
+    rOk = false;
+    rErr = message(e);
+  }
+  let sameView: boolean | undefined, sameIndexes: boolean | undefined;
+  if (cOk && rOk) {
+    const a = cand.verified.read(c.rows), b = ref.verified.read(c.rows);
+    sameView = sameAccountLedger(a, b);
+    sameIndexes = deepSame(a.indexes, b.indexes);
+    eraseVerified(a);
+    eraseVerified(b);
+  }
+  cand.clear();
+  ref.clear();
+  const agree = cOk === rOk && (cOk ? sameView && sameIndexes : cErr === rErr);
+  return {
+    case: c.name, rows: c.rows.length, path, full: rOk ? 'accept' : rErr, cont: cOk ? 'accept' : cErr,
+    ...(cOk && rOk ? { sameView, sameIndexes } : {}), agree,
+    ...(c.expect && c.expect !== path ? { unexpectedPath: c.expect } : {}),
+    ms: { cont: Math.round(cMs), full: Math.round(rMs) },
+  };
+}
+
+const SPECS = {
+  small: [
+    { own: 12, pages: 4, legacy: 10, installsBefore: 0 },
+    { own: 20, pages: 6, legacy: 6, installsBefore: 1 },
+    { own: 8, pages: 10, legacy: 4, installsBefore: 2 },
+    { own: 30, pages: 2, legacy: 12, installsBefore: 1 },
+  ],
+  real: [
+    { own: 120, pages: 62, legacy: 0, installsBefore: 1 }, // about 1,400 records
+    { own: 560, pages: 275, legacy: 0, installsBefore: 1 }, // about 6,400
+    { own: 1300, pages: 655, legacy: 0, installsBefore: 1 }, // about 15,000
+  ],
+};
+
+it('phase 593: the install readback continuation against the full check', async () => {
+  if (MODE === 'timing') return timing();
+  const SMOKE = process.env['PROTO593_SMOKE'] === '1';
+  const pickSpec = process.env['PROTO593_SPEC'];
+  const specs = SMOKE ? [SPECS.small[0]!] : pickSpec ? [SPECS.small[Number(pickSpec)]!] : SCALE === 'all' ? [...SPECS.small, ...SPECS.real] : SPECS[SCALE as 'small' | 'real'];
+  const results: unknown[] = [];
+  let disagreements = 0, total = 0;
+  for (const spec of specs) {
+    const L = await ledger(spec);
+    const memo = createVerificationMemo();
+    const groups: { prefix: Row[]; L: typeof L; cases: Case[] }[] = [{ prefix: reseq(copy(L.rows)), L, cases: await cases(L) }];
+    if (SMOKE) groups[0]!.cases = groups[0]!.cases.filter((c) => /honest|update-missing|own-cut-zero|peer-cut-conflicts-at-prefix/.test(c.name));
+    else {
+      for (const g of await tailCases(L)) groups.push({ ...g, L });
+      if (SCALE !== 'real' || spec.own <= 120) {
+        for (const g of await haltedCases(spec)) groups.push(g);
+        groups.push(await adoptedCases(spec));
+        for (const g of await receiptCases(spec)) groups.push(g);
+      }
+    }
+    for (const g of groups)
+      for (const c of g.cases) {
+        if (process.env['PROTO593_ONLY'] && !new RegExp(process.env['PROTO593_ONLY']).test(c.name)) continue;
+        const r = await compareOne(g.L, g.prefix, c, memo);
+        if ('agree' in r && !c.existing) {
+          total++;
+          if (!r.agree) disagreements++;
+        }
+        results.push({ spec: `${spec.own}/${spec.pages}/${spec.legacy}/${spec.installsBefore}`, ...r });
+        out('case', results.at(-1));
+      }
+    memo.clear();
+    L.m.clear();
+  }
+  out('summary', { variant: VARIANT || 'prototype', off: OFF, total, disagreements });
+  if (!VARIANT) expect(disagreements).toBe(0);
+  else expect(disagreements, 'the comparison must catch this wrong variant').toBeGreaterThan(0);
+});
+
+async function timing() {
+  const sizes = SPECS.real;
+  for (const spec of sizes) {
+    const L = await ledger(spec);
+    const prefix = reseq(copy(L.rows));
+    const prefixCounter = counterFor(prefix, await witnessOf(prefix));
+    const install = await L.installRows(await L.snapshot(), false);
+    const after = reseq([...prefix, ...install]);
+    const counter = counterFor(after, await witnessOf(after));
+    const runs: Record<string, number[]> = { today: [], prototype: [] };
+    for (let n = 0; n < 3; n++)
+      for (const [label, installations] of [['today', false], ['prototype', true]] as const) {
+        const o = owner(L, { installations });
+        await o.validate(copy(prefix), prefixCounter); // the device's verified view before the install
+        const ms = await o.validate(copy(after), counter); // the readback
+        runs[label]!.push(Math.round(ms));
+        expect(o.counts.extended).toBe(installations ? 1 : 0);
+        o.clear();
+      }
+    out('timing', { records: after.length, ownPositions: L.own().position, peerPositions: L.peerHead().position, runs });
+    L.m.clear();
+  }
+}

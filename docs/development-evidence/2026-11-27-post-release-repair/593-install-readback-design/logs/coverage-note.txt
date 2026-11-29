@@ -1,0 +1,4 @@
+P593N {"original":"peer text","saved":"peer tdxt","verdict":"covered"}
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Duration  808ms (transform 512ms, setup 30ms, import 654ms, tests 6ms, environment 0ms)

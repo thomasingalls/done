@@ -442,6 +442,17 @@ production. Pruning the log does not shrink the document; see compaction below.
   whose snapshot cut lies in retired history still holds input for that install. **Not
   established:** a phone; 150 ms; the gate for a larger snapshot; the fold path on a really
   reduced device; a real authority adoption between the readback and the final apply.
+  *Phase 593, design and prototype, not built:* option **I** has a design that meets the operator's
+  bar in the evidence gathered ([design](account-install-readback-design.md),
+  [record](development-evidence/2026-11-27-post-release-repair/593-install-readback-design/README.md)). The readback after an installation extends the verified view over the two
+  new rows instead of re-checking every saved record; while an installation is among the added
+  rows, any refusal falls back to the complete check, which gives the verdict and the error. A
+  build-time prototype agreed with the complete check in every generated case (275 small and
+  163 real-size unreduced, 11 reduced, including fold-due installs, own-publisher receipts and
+  receive-side stream conflicts), and all 13 wrong variants were caught. Node, readback only, today against the prototype: 100 against 19 ms at 1,400 records, 460 against 88 ms at 6,400, 1,100 against 206 ms at 15,000, and 533 against 54 ms on a reduced device of 1,722 records. It amends four recorded lines (the 2026-10-09
+  "cold-checks the new state", the 2026-10-10 eligibility rule, and the history fallback kept by
+  patch 405 and phase 567). It shortens the storage hold P leaves; the installation's own
+  verification and the cuts' own-stream rebuild stay. The operator has not ruled.
 - **AUTO-HIST-HINT-RESTARTS — hints that change nothing restart a paused sequence** (phase 583,
   measured). The session renewal and the notification re-subscription each call the scheduler's
   `hint`. A device's own catalog change hints that device too. Each ends a paused sequence, and
@@ -474,6 +485,35 @@ production. Pruning the log does not shrink the document; see compaction below.
   *Phase 591:* not only the active day's rendering. With the two 250,000-character cards two days
   ahead (not rendered), cards still took 90 to 107 ms at the median from their turn to the page,
   against 34 to 35 ms before the cards were added.
+- **INSTALL-READBACK-CONTINUATION — build the readback continuation over installations** (phase
+  593's design; not approved).
+  If the operator approves the design: about 45 lines in `incrementalAccountLedger.ts`,
+  `accountReceive.ts` (the continuation closure) and `localBaselineReuse.ts`; the comparison and the
+  wrong variants become tests (real-size case beside `test/ledger-real-size/`); a lab run of the
+  snapshot install (phase 588's harness) after phase 591, to see what the storage hold becomes.
+  Optional with it: mark the reference audit due after an extended installation.
+- **LEDGER-CONTINUATION-DELIVERY-CONFLICT — the continuation refuses rows the complete check
+  accepts after a delivery conflict.**
+  Found in phase 593, existing behaviour, not caused by the design. After the service refuses an own
+  position it had accepted (a delivery conflict), the next appended peer receipt is refused by the
+  continuation ("Inbound acceptance contradicts outbound decision") while the complete check of the
+  same rows accepts them: the continuation runs the sync-state check on the receive state after the
+  self-receive projection, whose observed cursor already includes the accepted positions, and the
+  complete check runs it before the projection (`accountSyncState.ts:17-31`, `:47`;
+  `accountReceive.ts:930-938`). The owner then closes where a cold open would succeed. Reached only
+  after a service contradiction. Reproduced in all four small ledgers of the phase 593 comparison.
+  For the operator's Codex review.
+- **COVERAGE-SAME-IDENTITY — the coverage proof accepts a saved update whose text differs under
+  the same Yjs identifiers.** *decision.*
+  Found in phase 593, existing behaviour, the same for both checks. A saved update row whose
+  inserted text was changed ("peer text" saved as "peer tdxt") is accepted as covering the received
+  original, because applying the original to the saved document changes nothing when its item
+  identifiers are already present (`inboundLedger.ts:631-664`). At the storage layer every row is
+  sealed with authenticated encryption, so such a row cannot come from the disk without the key;
+  the ledger check's input is the decrypted rows. Worth a decision on whether the ledger should also
+  compare received originals byte for byte with the saved rows.
+  The coordinating session agrees with that reading, and notes it is the property raised on
+  2026-10-31 about identifiers at admission. For the operator's Codex review.
 - **SYNC-STEADY-TYPING-BACKLOG — under steady typing on two devices, cards reach the other device
   later and later** (phase 583, lab, with or without a command running). With a card every 0.4 s
   on both devices, the median arrival went from 2.5 to 4.5 s in the first minute to 11.8 to 13.4 s

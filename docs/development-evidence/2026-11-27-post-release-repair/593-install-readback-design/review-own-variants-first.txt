@@ -1,0 +1,8 @@
+lock taken 16:49:53
+prototype-small status=0 seconds=18 P593 summary {"variant":"prototype","off":false,"total":232,"disagreements":0}
+own-q-any-kind status=0 seconds=18 P593 summary {"variant":"q-any-kind","off":false,"total":232,"disagreements":4}
+own-q-no-conflict-precondition status=1 seconds=19 P593 summary {"variant":"q-no-conflict-precondition","off":false,"total":232,"disagreements":0}
+own-q-own-receipts-continue status=1 seconds=18 P593 summary {"variant":"q-own-receipts-continue","off":false,"total":232,"disagreements":0}
+reduced-prototype status=0 seconds=4 
+reduced-own-q-no-conflict-precondition status=1 seconds=3 
+done 16:51:13

@@ -1,0 +1,16 @@
+P593 case {"spec":"12/4/10/0","case":"new-install-duplicated","rows":144,"path":"continued","full":"Error: History installation regressed or forked","cont":"accept","agree":false,"ms":{"cont":7,"full":0}}
+P593 case {"spec":"12/4/10/0","case":"forked-chain-same-sequence","rows":144,"path":"continued","full":"Error: History installation regressed or forked","cont":"accept","agree":false,"ms":{"cont":7,"full":0}}
+P593 case {"spec":"20/6/6/1","case":"new-install-duplicated","rows":212,"path":"continued","full":"Error: History installation regressed or forked","cont":"accept","agree":false,"ms":{"cont":8,"full":0}}
+P593 case {"spec":"20/6/6/1","case":"replayed-earlier-install","rows":210,"path":"continued","full":"Error: History installation regressed or forked","cont":"accept","agree":false,"ms":{"cont":4,"full":0}}
+P593 case {"spec":"20/6/6/1","case":"forked-chain-same-sequence","rows":212,"path":"continued","full":"Error: History installation regressed or forked","cont":"accept","agree":false,"ms":{"cont":8,"full":0}}
+P593 case {"spec":"20/6/6/1","case":"regressed-chain","rows":210,"path":"continued","full":"Error: History installation regressed or forked","cont":"accept","agree":false,"ms":{"cont":4,"full":0}}
+P593 case {"spec":"8/10/4/2","case":"new-install-duplicated","rows":162,"path":"continued","full":"Error: History installation regressed or forked","cont":"accept","agree":false,"ms":{"cont":5,"full":0}}
+P593 case {"spec":"8/10/4/2","case":"replayed-earlier-install","rows":160,"path":"continued","full":"Error: History installation regressed or forked","cont":"accept","agree":false,"ms":{"cont":3,"full":0}}
+P593 case {"spec":"8/10/4/2","case":"forked-chain-same-sequence","rows":162,"path":"continued","full":"Error: History installation regressed or forked","cont":"accept","agree":false,"ms":{"cont":6,"full":0}}
+P593 case {"spec":"8/10/4/2","case":"regressed-chain","rows":160,"path":"continued","full":"Error: History installation regressed or forked","cont":"accept","agree":false,"ms":{"cont":3,"full":0}}
+P593 case {"spec":"30/2/12/1","case":"new-install-duplicated","rows":258,"path":"continued","full":"Error: History installation regressed or forked","cont":"accept","agree":false,"ms":{"cont":11,"full":0}}
+P593 case {"spec":"30/2/12/1","case":"replayed-earlier-install","rows":256,"path":"continued","full":"Error: History installation regressed or forked","cont":"accept","agree":false,"ms":{"cont":5,"full":0}}
+P593 case {"spec":"30/2/12/1","case":"forked-chain-same-sequence","rows":258,"path":"continued","full":"Error: History installation regressed or forked","cont":"accept","agree":false,"ms":{"cont":10,"full":0}}
+P593 case {"spec":"30/2/12/1","case":"regressed-chain","rows":256,"path":"continued","full":"Error: History installation regressed or forked","cont":"accept","agree":false,"ms":{"cont":6,"full":0}}
+P593 summary {"variant":"no-install-chain","off":false,"total":275,"disagreements":14}
+      Tests  1 passed (1)

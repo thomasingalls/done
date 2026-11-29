@@ -1,0 +1,6 @@
+P593 timing {"records":1402,"ownPositions":120,"peerPositions":496,"runs":{"today":[101,100,95],"prototype":[19,18,20]}}
+P593 timing {"records":6399,"ownPositions":560,"peerPositions":2200,"runs":{"today":[468,451,460],"prototype":[87,88,91]}}
+P593 timing {"records":14999,"ownPositions":1300,"peerPositions":5240,"runs":{"today":[1104,1079,1100],"prototype":[215,206,205]}}
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Duration  52.91s (transform 578ms, setup 33ms, import 744ms, tests 52.01s, environment 0ms)
