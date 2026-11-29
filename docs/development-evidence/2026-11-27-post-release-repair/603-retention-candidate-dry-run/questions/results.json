@@ -1,0 +1,1402 @@
+{
+  "commit": "04eedae9a",
+  "platform": "macOS, Node 26.13.1",
+  "verdictsByCohort": {
+    "owner": {
+      "owner": [
+        {
+          "source": "coverage-identity-conflict",
+          "transfer": "coverage-identity-conflict",
+          "candidateOnly": "covered",
+          "cuts": 2
+        },
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "covered",
+          "cuts": 13
+        },
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "unresolved",
+          "cuts": 1
+        },
+        {
+          "source": "unresolved",
+          "transfer": "unresolved",
+          "candidateOnly": "covered",
+          "cuts": 1
+        }
+      ]
+    },
+    "corpus": {
+      "ascii": [
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "covered",
+          "cuts": 80
+        }
+      ],
+      "two-writer": [
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "covered",
+          "cuts": 99
+        },
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "unresolved",
+          "cuts": 1
+        }
+      ]
+    },
+    "gen": {
+      "holes": [
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "covered",
+          "cuts": 12
+        }
+      ],
+      "own-peer-end": [
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "covered",
+          "cuts": 8
+        }
+      ],
+      "prefix": [
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "covered",
+          "cuts": 30
+        }
+      ],
+      "rebase-actions-end-fresh": [
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "covered",
+          "cuts": 12
+        }
+      ]
+    },
+    "admitted": {
+      "account-text": [
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "covered",
+          "cuts": 6
+        },
+        {
+          "source": "unresolved",
+          "transfer": "unresolved",
+          "candidateOnly": "unresolved",
+          "cuts": 54
+        }
+      ],
+      "product": [
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "covered",
+          "cuts": 13
+        },
+        {
+          "source": "unresolved",
+          "transfer": "unresolved",
+          "candidateOnly": "unresolved",
+          "cuts": 7
+        }
+      ]
+    },
+    "product-peers": {
+      "product-peers": [
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "covered",
+          "cuts": 6
+        },
+        {
+          "source": "unresolved",
+          "transfer": "unresolved",
+          "candidateOnly": "unresolved",
+          "cuts": 54
+        }
+      ]
+    },
+    "directed": {
+      "directed-product": [
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "unresolved",
+          "cuts": 1
+        }
+      ]
+    },
+    "rebases": {
+      "rebase": [
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "covered",
+          "cuts": 48
+        }
+      ]
+    },
+    "advance": {
+      "advance": [
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "covered",
+          "cuts": 5
+        },
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "unresolved",
+          "cuts": 2
+        }
+      ]
+    },
+    "advance-gen": {
+      "following-peer": [
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "covered",
+          "cuts": 1
+        }
+      ],
+      "two-writer": [
+        {
+          "source": "covered",
+          "transfer": "covered",
+          "candidateOnly": "unresolved",
+          "cuts": 1
+        }
+      ]
+    }
+  },
+  "failureEvidence": [
+    {
+      "label": "owner",
+      "rows": 34,
+      "saved": 7,
+      "source": [
+        "covered"
+      ],
+      "transfer": "covered",
+      "reopen": "unresolved",
+      "extra": {
+        "witnesses": [
+          {
+            "deletes": [
+              [
+                1689413284,
+                [
+                  [
+                    9,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                1689413284,
+                [
+                  [
+                    9,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                1689413284,
+                [
+                  [
+                    10,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                1689413284,
+                [
+                  [
+                    10,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          }
+        ],
+        "candidate": [
+          {
+            "strings": [
+              [
+                2654642165,
+                0,
+                "local draft"
+              ],
+              [
+                2278090889,
+                0,
+                "unaccepted local writing"
+              ],
+              [
+                1689413284,
+                0,
+                "peer text"
+              ],
+              [
+                1689413284,
+                9,
+                "\ufffd\ufffd"
+              ],
+              [
+                842942590,
+                0,
+                "unaccepted local writing"
+              ]
+            ],
+            "ds": [
+              [
+                1689413284,
+                [
+                  [
+                    9,
+                    2
+                  ]
+                ]
+              ]
+            ]
+          }
+        ],
+        "surviving": [
+          {
+            "strings": [
+              [
+                2654642165,
+                0,
+                "local draft"
+              ]
+            ],
+            "ds": []
+          },
+          {
+            "strings": [
+              [
+                2278090889,
+                0,
+                "unaccepted local writing"
+              ]
+            ],
+            "ds": []
+          },
+          {
+            "strings": [
+              [
+                1689413284,
+                9,
+                "\ud83d\udcdd"
+              ]
+            ],
+            "ds": []
+          }
+        ]
+      }
+    },
+    {
+      "label": "two-writer",
+      "rows": 37,
+      "saved": 6,
+      "source": [
+        "covered"
+      ],
+      "transfer": "covered",
+      "reopen": "unresolved",
+      "extra": {
+        "witnesses": [
+          {
+            "deletes": [
+              [
+                52,
+                [
+                  [
+                    0,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                52,
+                [
+                  [
+                    0,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                52,
+                [
+                  [
+                    1,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                52,
+                [
+                  [
+                    1,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                41,
+                [
+                  [
+                    0,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "unresolved"
+          },
+          {
+            "deletes": [
+              [
+                41,
+                [
+                  [
+                    0,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "unresolved"
+          }
+        ],
+        "candidate": [
+          {
+            "strings": [
+              [
+                52,
+                0,
+                "\ufffd\ufffd"
+              ],
+              [
+                41,
+                0,
+                "x"
+              ],
+              [
+                41,
+                1,
+                "y"
+              ],
+              [
+                41,
+                2,
+                "A"
+              ]
+            ],
+            "ds": [
+              [
+                52,
+                [
+                  [
+                    0,
+                    2
+                  ]
+                ]
+              ],
+              [
+                41,
+                [
+                  [
+                    0,
+                    1
+                  ]
+                ]
+              ]
+            ]
+          }
+        ],
+        "surviving": [
+          {
+            "strings": [],
+            "ds": [
+              [
+                41,
+                [
+                  [
+                    0,
+                    1
+                  ]
+                ]
+              ]
+            ]
+          },
+          {
+            "strings": [
+              [
+                52,
+                0,
+                "\ud83d\udcdd"
+              ]
+            ],
+            "ds": []
+          }
+        ]
+      }
+    },
+    {
+      "label": "directed-product",
+      "rows": 24,
+      "saved": 5,
+      "source": [
+        "covered"
+      ],
+      "transfer": "covered",
+      "reopen": "unresolved",
+      "extra": {
+        "witnesses": [
+          {
+            "deletes": [
+              [
+                3370175769,
+                [
+                  [
+                    0,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                3370175769,
+                [
+                  [
+                    0,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                3370175769,
+                [
+                  [
+                    1,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                3370175769,
+                [
+                  [
+                    1,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          }
+        ],
+        "candidate": [
+          {
+            "strings": [
+              [
+                3751858404,
+                4,
+                "later"
+              ],
+              [
+                3370175769,
+                0,
+                "\ufffd\ufffd"
+              ]
+            ],
+            "ds": [
+              [
+                3370175769,
+                [
+                  [
+                    0,
+                    2
+                  ]
+                ]
+              ]
+            ]
+          }
+        ],
+        "surviving": [
+          {
+            "strings": [
+              [
+                3751858404,
+                4,
+                "later"
+              ]
+            ],
+            "ds": []
+          },
+          {
+            "strings": [
+              [
+                3370175769,
+                0,
+                "\ud83d\udcdd"
+              ]
+            ],
+            "ds": []
+          }
+        ]
+      }
+    },
+    {
+      "label": "advance",
+      "rows": 34,
+      "saved": 7,
+      "source": [
+        "covered"
+      ],
+      "transfer": "covered",
+      "reopen": "unresolved",
+      "extra": {
+        "witnesses": [
+          {
+            "deletes": [
+              [
+                161292099,
+                [
+                  [
+                    9,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                161292099,
+                [
+                  [
+                    9,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                161292099,
+                [
+                  [
+                    10,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                161292099,
+                [
+                  [
+                    10,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          }
+        ],
+        "candidate": [
+          {
+            "strings": [
+              [
+                2454304016,
+                0,
+                "unaccepted local writing"
+              ],
+              [
+                2393347064,
+                0,
+                "local draft"
+              ],
+              [
+                1367492694,
+                0,
+                "unaccepted local writing"
+              ],
+              [
+                161292099,
+                0,
+                "peer text"
+              ],
+              [
+                161292099,
+                9,
+                "\ufffd\ufffd"
+              ]
+            ],
+            "ds": [
+              [
+                161292099,
+                [
+                  [
+                    9,
+                    2
+                  ]
+                ]
+              ]
+            ]
+          }
+        ],
+        "surviving": [
+          {
+            "strings": [
+              [
+                2393347064,
+                0,
+                "local draft"
+              ]
+            ],
+            "ds": []
+          },
+          {
+            "strings": [
+              [
+                1367492694,
+                0,
+                "unaccepted local writing"
+              ]
+            ],
+            "ds": []
+          },
+          {
+            "strings": [
+              [
+                161292099,
+                9,
+                "\ud83d\udcdd"
+              ]
+            ],
+            "ds": []
+          }
+        ]
+      }
+    },
+    {
+      "label": "advance",
+      "rows": 41,
+      "saved": 8,
+      "source": [
+        "covered"
+      ],
+      "transfer": "covered",
+      "reopen": "unresolved",
+      "extra": {
+        "witnesses": [
+          {
+            "deletes": [
+              [
+                161292099,
+                [
+                  [
+                    9,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                161292099,
+                [
+                  [
+                    9,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                161292099,
+                [
+                  [
+                    10,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                161292099,
+                [
+                  [
+                    10,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          }
+        ],
+        "candidate": [
+          {
+            "strings": [
+              [
+                2454304016,
+                0,
+                "unaccepted local writing"
+              ],
+              [
+                2393347064,
+                0,
+                "local draft"
+              ],
+              [
+                1367492694,
+                0,
+                "unaccepted local writing"
+              ],
+              [
+                161292099,
+                0,
+                "peer text"
+              ],
+              [
+                161292099,
+                9,
+                "\ufffd\ufffd"
+              ],
+              [
+                8955387,
+                0,
+                "unaccepted local writing"
+              ]
+            ],
+            "ds": [
+              [
+                161292099,
+                [
+                  [
+                    9,
+                    2
+                  ]
+                ]
+              ]
+            ]
+          }
+        ],
+        "surviving": [
+          {
+            "strings": [
+              [
+                2393347064,
+                0,
+                "local draft"
+              ]
+            ],
+            "ds": []
+          },
+          {
+            "strings": [
+              [
+                8955387,
+                0,
+                "unaccepted local writing"
+              ]
+            ],
+            "ds": []
+          },
+          {
+            "strings": [
+              [
+                161292099,
+                9,
+                "\ud83d\udcdd"
+              ]
+            ],
+            "ds": []
+          }
+        ]
+      }
+    },
+    {
+      "label": "two-writer",
+      "rows": 37,
+      "saved": 6,
+      "source": [
+        "covered"
+      ],
+      "transfer": "covered",
+      "reopen": "unresolved",
+      "extra": {
+        "witnesses": [
+          {
+            "deletes": [
+              [
+                52,
+                [
+                  [
+                    0,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                52,
+                [
+                  [
+                    0,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                52,
+                [
+                  [
+                    1,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                52,
+                [
+                  [
+                    1,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "covered"
+          },
+          {
+            "deletes": [
+              [
+                41,
+                [
+                  [
+                    0,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "unresolved"
+          },
+          {
+            "deletes": [
+              [
+                41,
+                [
+                  [
+                    0,
+                    1
+                  ]
+                ]
+              ]
+            ],
+            "alone": "unresolved"
+          }
+        ],
+        "candidate": [
+          {
+            "strings": [
+              [
+                52,
+                0,
+                "\ufffd\ufffd"
+              ],
+              [
+                41,
+                0,
+                "x"
+              ],
+              [
+                41,
+                1,
+                "y"
+              ],
+              [
+                41,
+                2,
+                "A"
+              ]
+            ],
+            "ds": [
+              [
+                52,
+                [
+                  [
+                    0,
+                    2
+                  ]
+                ]
+              ],
+              [
+                41,
+                [
+                  [
+                    0,
+                    1
+                  ]
+                ]
+              ]
+            ]
+          }
+        ],
+        "surviving": [
+          {
+            "strings": [],
+            "ds": [
+              [
+                41,
+                [
+                  [
+                    0,
+                    1
+                  ]
+                ]
+              ]
+            ]
+          },
+          {
+            "strings": [
+              [
+                52,
+                0,
+                "\ud83d\udcdd"
+              ]
+            ],
+            "ds": []
+          }
+        ]
+      }
+    }
+  ],
+  "editorFraming": {
+    "product-peers": {
+      "unresolved_with_roundtrip_mismatch": 54,
+      "covered_without_mismatch": 6
+    },
+    "account-text": {
+      "unresolved_with_roundtrip_mismatch": 54,
+      "covered_without_mismatch": 6
+    },
+    "product": {
+      "unresolved_with_roundtrip_mismatch": 7,
+      "covered_without_mismatch": 13
+    }
+  },
+  "timingRuns": [
+    {
+      "file": "samples/owner-32-reopen.bin",
+      "calls": [
+        {
+          "saved": 1,
+          "originals": 2,
+          "verdict": "covered",
+          "ms": 6.764957999999993
+        }
+      ],
+      "rss0": 28.769287109375,
+      "rss1": 29.409957885742188,
+      "high0": 61.34375,
+      "high1": 62.828125,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/owner-32-source.bin",
+      "calls": [
+        {
+          "saved": 6,
+          "originals": 10,
+          "verdict": "coverage-identity-conflict",
+          "ms": 2.619166000000007
+        },
+        {
+          "saved": 2,
+          "originals": 3,
+          "verdict": "covered",
+          "ms": 5.721958000000001
+        },
+        {
+          "saved": 8,
+          "originals": 13,
+          "verdict": "coverage-identity-conflict",
+          "ms": 0.3861249999999927
+        }
+      ],
+      "rss0": 28.72229766845703,
+      "rss1": 29.722412109375,
+      "high0": 61.421875,
+      "high1": 63.359375,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/owner-32-transfer.bin",
+      "calls": [
+        {
+          "saved": 1,
+          "originals": 23,
+          "verdict": "coverage-identity-conflict",
+          "ms": 3.0528329999999926
+        }
+      ],
+      "rss0": 28.65979766845703,
+      "rss1": 28.97234344482422,
+      "high0": 61.296875,
+      "high1": 62.0625,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/owner-34-reopen.bin",
+      "calls": [
+        {
+          "saved": 1,
+          "originals": 3,
+          "verdict": "unresolved",
+          "ms": 2.1756670000000042
+        }
+      ],
+      "rss0": 28.45667266845703,
+      "rss1": 28.59729766845703,
+      "high0": 61.203125,
+      "high1": 61.71875,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/owner-34-source.bin",
+      "calls": [
+        {
+          "saved": 7,
+          "originals": 11,
+          "verdict": "covered",
+          "ms": 8.957166
+        },
+        {
+          "saved": 7,
+          "originals": 11,
+          "verdict": "covered",
+          "ms": 1.9408339999999953
+        }
+      ],
+      "rss0": 28.722412109375,
+      "rss1": 30.72252655029297,
+      "high0": 61.390625,
+      "high1": 64.34375,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/owner-34-transfer.bin",
+      "calls": [
+        {
+          "saved": 1,
+          "originals": 21,
+          "verdict": "covered",
+          "ms": 11.985208
+        }
+      ],
+      "rss0": 28.488037109375,
+      "rss1": 30.800674438476562,
+      "high0": 61.1875,
+      "high1": 64.4375,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/largest-editor-273-reopen.bin",
+      "calls": [
+        {
+          "saved": 1,
+          "originals": 2,
+          "verdict": "unresolved",
+          "ms": 2.090208000000004
+        }
+      ],
+      "rss0": 28.691139221191406,
+      "rss1": 29.238128662109375,
+      "high0": 61.421875,
+      "high1": 62.109375,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/largest-editor-273-source.bin",
+      "calls": [
+        {
+          "saved": 42,
+          "originals": 79,
+          "verdict": "unresolved",
+          "ms": 2.680041000000003
+        }
+      ],
+      "rss0": 28.706626892089844,
+      "rss1": 28.956626892089844,
+      "high0": 61.375,
+      "high1": 62.0625,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/largest-editor-273-transfer.bin",
+      "calls": [
+        {
+          "saved": 1,
+          "originals": 123,
+          "verdict": "unresolved",
+          "ms": 2.3796669999999978
+        }
+      ],
+      "rss0": 28.675445556640625,
+      "rss1": 28.925537109375,
+      "high0": 61.40625,
+      "high1": 61.90625,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/depth4096-36864-reopen.bin",
+      "calls": [
+        {
+          "saved": 1,
+          "originals": 2,
+          "verdict": "covered",
+          "ms": 117.77245799999999
+        }
+      ],
+      "rss0": 28.31609344482422,
+      "rss1": 78.22850036621094,
+      "high0": 60.953125,
+      "high1": 108,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/depth4096-36864-source.bin",
+      "calls": [
+        {
+          "saved": 8192,
+          "originals": 12288,
+          "verdict": "covered",
+          "ms": 197393.955041
+        },
+        {
+          "saved": 8192,
+          "originals": 12288,
+          "verdict": "covered",
+          "ms": 190667.22804099997
+        }
+      ],
+      "rss0": 33.535621643066406,
+      "rss1": 334.61061096191406,
+      "high0": 65.796875,
+      "high1": 344.203125,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/depth4096-36864-transfer.bin",
+      "calls": [
+        {
+          "saved": 1,
+          "originals": 20482,
+          "verdict": "covered",
+          "ms": 254127.322625
+        }
+      ],
+      "rss0": 34.06684875488281,
+      "rss1": 318.17029571533203,
+      "high0": 66.328125,
+      "high1": 354.609375,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/depthLedger-44900-reopen.bin",
+      "calls": [
+        {
+          "saved": 1,
+          "originals": 2,
+          "verdict": "covered",
+          "ms": 101.006125
+        }
+      ],
+      "rss0": 28.722320556640625,
+      "rss1": 79.04127502441406,
+      "high0": 61.359375,
+      "high1": 108.796875,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/depthLedger-44900-source.bin",
+      "calls": [
+        {
+          "saved": 13800,
+          "originals": 18800,
+          "verdict": "covered",
+          "ms": 369615.041292
+        }
+      ],
+      "rss0": 35.94200897216797,
+      "rss1": 379.50414276123047,
+      "high0": 68.015625,
+      "high1": 413.3125,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/depthLedger-44900-transfer.bin",
+      "calls": [
+        {
+          "saved": 1,
+          "originals": 32602,
+          "verdict": "covered",
+          "ms": 464198.65825
+        }
+      ],
+      "rss0": 36.69196319580078,
+      "rss1": 402.9894104003906,
+      "high0": 68.90625,
+      "high1": 421.96875,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/owner-34-source.bin",
+      "calls": [
+        {
+          "saved": 7,
+          "originals": 11,
+          "verdict": "covered",
+          "ms": 9.426124999999999
+        }
+      ],
+      "rss0": 28.472251892089844,
+      "rss1": 29.39421844482422,
+      "high0": 61.15625,
+      "high1": 63.0625,
+      "node": "v26.13.1"
+    },
+    {
+      "file": "samples/depth4096-36864-source.bin",
+      "calls": [
+        {
+          "saved": 8192,
+          "originals": 12288,
+          "verdict": "covered",
+          "ms": 195282.813708
+        }
+      ],
+      "rss0": 33.84807586669922,
+      "rss1": 330.5789031982422,
+      "high0": 66.046875,
+      "high1": 342.234375,
+      "node": "v26.13.1"
+    }
+  ]
+}
