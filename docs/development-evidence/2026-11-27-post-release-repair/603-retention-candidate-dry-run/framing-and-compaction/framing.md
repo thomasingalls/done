@@ -26,3 +26,9 @@ All other 19 remained covered in every column. There were 136 distinct affected 
 **Eligibility as written: no, while any of those frames remains a required source observation.** Phase 602 requires `covered` before reservation. These cuts fail immediately, and more edits or retries cannot make an old frame pass the same byte check. Even if the saved copy were normalized, its authenticated original remains subject to the check.
 
 **Recommendation for a future decision.** Accept the specific anchored-Item flag equivalence above. Keep the remaining strict framing checks and use original bytes for claim comparison and replay. Simply accepting anything `decodeUpdate` can read would also admit trailing material or collapsed sections. This investigation changed neither the committed reference nor the product. Live accounts, other Yjs versions and the general set of noncanonical frames were not tested.
+
+## Adopted in the test reference
+
+After the evidence commit `45b8286c9`, the operator approved this anchored-Item equivalence. The reference now uses the pinned V1 decoder to locate Item headers. It still requires an exact round trip at every other byte and keeps the original frame for pending identity and replay.
+
+The two focused suites passed all 36 tests. Repeating the captured editing and ordinary-compaction probes with the revised reference matched every row of the archived variant columns. All 80 editing histories passed source, transfer and candidate-only, including the 61 formerly unresolved at source. Of 262 compaction cases, 261 stayed covered and the signed collision stayed a conflict at every stage. The visible-writing check passed throughout. For reproduction, follow [the original probe instructions](reproduce.md) and copy the revised `test/coverage-identity/reference.ts` into the disposable checkout after generating the frozen variant. The original CSVs retain their pre-adoption verdicts.

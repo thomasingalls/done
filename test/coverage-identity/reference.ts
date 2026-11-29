@@ -8,14 +8,33 @@ type Frame = ReturnType<typeof decode>;
 type Cuts = Map<number, Set<number>>;
 type Claim = { struct: Y.Item | Y.GC; frame: Frame };
 
+function readV1Frame(bytes: Uint8Array) {
+  // decodeUpdate alone tolerates trailing bytes and collapses repeated delete-set sections.
+  const canonical = Y.diffUpdate(bytes, Uint8Array.of(0));
+  if (isDeepStrictEqual(bytes, canonical)) return Y.decodeUpdate(bytes);
+
+  // Pinned Yjs writes parentSub (0x20) on integrated map Items. With either origin
+  // the key is inherited. Re-encoding the detached Item clears just that header bit.
+  const normalized = bytes.slice();
+  class AnchoredItemDecoder extends Y.UpdateDecoderV1 {
+    override readInfo() {
+      const offset = this.restDecoder.pos;
+      const info = super.readInfo();
+      const hasOrigin = (info & 0xc0) !== 0;
+      const contentRef = info & 0x1f; // V1 Item content refs are 1–9, GC is 0, Skip is 10.
+      if (hasOrigin && contentRef >= 1 && contentRef <= 9) normalized[offset] = info & ~0x20;
+      return info;
+    }
+  }
+  const frame = Y.decodeUpdateV2(bytes, AnchoredItemDecoder);
+  if (!isDeepStrictEqual(normalized, canonical)) throw Error('Outside supported V1 framing');
+  return frame;
+}
+
 function decode(input: Uint8Array) {
   const cuts: Cuts = new Map();
   const bytes = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
-  // decodeUpdate alone tolerates a trailing suffix and collapses repeated delete-set sections.
-  if (!isDeepStrictEqual(Y.diffUpdate(bytes, new Uint8Array([0])), bytes)) {
-    throw Error('Outside canonical V1 framing');
-  }
-  const { structs, ds } = Y.decodeUpdate(bytes);
+  const { structs, ds } = readV1Frame(bytes);
   function cut(client: number, clock: number) {
     const set = cuts.get(client) ?? new Set<number>();
     set.add(clock);

@@ -212,6 +212,61 @@ describe('coverage independent of physical frames', () => {
     expect(compareCoverage(saved, [packed, absent])).toBe('missing');
     expect(compareCoverage(saved, [absent, packed])).toBe('missing');
   });
+  it.each(['scalar', 'nested type'] as const)(
+    'covers both V1 headers for an anchored map replacement (%s) and preserves pending bytes',
+    (kind) => {
+      const { d, rows } = writer();
+      const meta = d.getMap('meta');
+      meta.set('label', 'before');
+      meta.set('label', kind === 'scalar' ? 'after' : new Y.Text());
+      const [base, replacement] = rows as [Uint8Array, Uint8Array];
+      const roundTrip = Y.diffUpdate(replacement, Uint8Array.of(0));
+      const original = replacement.slice();
+      expect(roundTrip).not.toEqual(replacement);
+      for (const [saved, observed] of [
+        [replacement, roundTrip],
+        [roundTrip, replacement],
+      ] as const) {
+        expect(compareCoverage([base, saved], [observed])).toBe('covered');
+        expect(compareCoverage([saved], [saved])).toBe('pending');
+        expect(compareCoverage([saved], [observed])).toBe('unresolved');
+      }
+      expect(replacement).toEqual(original);
+    },
+  );
+  it('recognizes the inherited-key flag with only a right origin', () => {
+    const { d, rows } = writer();
+    const text = d.getText('goals');
+    text.insert(0, 'b');
+    text.insert(0, 'a');
+    const [base, before] = rows as [Uint8Array, Uint8Array];
+    // One ContentString Item for client 41, clock 1, anchored to the initial 'b'.
+    expect([...before.slice(0, 5)]).toEqual([1, 1, 41, 1, 0x44]);
+    const flagged = before.slice();
+    flagged[4] = 0x64;
+    expect(compareCoverage([base, before], [flagged])).toBe('covered');
+    expect(compareCoverage([base, flagged], [before])).toBe('covered');
+  });
+  it('still requires exact delete-set framing beside an accepted Item header', () => {
+    const { d, rows } = writer();
+    const meta = d.getMap('meta');
+    meta.set('label', 'before');
+    meta.set('label', 'after');
+    const [base, replacement] = rows as [Uint8Array, Uint8Array];
+    // This update deletes the original map entry at (41, 0). Add a covered peer deletion.
+    expect([...replacement.slice(-5)]).toEqual([1, 41, 1, 0, 1]);
+    const prefix = replacement.slice(0, -5);
+    const peer = insert('x', 'peer', 52);
+    const valid = Uint8Array.of(...prefix, 2, 52, 1, 0, 1, 41, 1, 0, 1);
+    expect(compareCoverage([base, peer, valid], [valid])).toBe('covered');
+    for (const invalid of [
+      Uint8Array.of(...valid, 0),
+      Uint8Array.of(...prefix, 2, 41, 1, 0, 1, 52, 1, 0, 1), // client sections out of order
+      Uint8Array.of(...prefix, 2, 41, 1, 0, 1, 41, 1, 0, 1), // repeated client section
+    ]) {
+      expect(compareCoverage([base, peer, invalid], [invalid])).toBe('unresolved');
+    }
+  });
   it('holds unsupported framing instead of certifying an exact byte match', () => {
     const trailing = new Uint8Array([...insert('x'), 0]);
     expect(compareCoverage([trailing], [trailing])).toBe('unresolved');
