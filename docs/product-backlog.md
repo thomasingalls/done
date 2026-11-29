@@ -575,7 +575,8 @@ production. Pruning the log does not shrink the document; see compaction below.
   [Phase 599 design](development-evidence/2026-11-27-post-release-repair/599-coverage-same-identity-design/README.md) proposes checking overlapping
   item identities before merging away evidence. It records the legitimate UTF-16 split and
   deletion cases, the fallback and cache boundaries, and the controls required before activation.
-  The operator adopted this evidence boundary. The test-only reference comparator precedes product integration.
+  The operator adopted this evidence boundary. The test-only reference and owner captures are complete.
+  The [phase 602 design](./development-evidence/2026-11-27-post-release-repair/602-retention-pre-deletion-design/README.md) specifies both pre-deletion checks. The next step is a test-only dry run on the detached candidate. Existing inconclusive baselines have a separate, open compatibility decision.
 - **SYNC-STEADY-TYPING-BACKLOG — under steady typing on two devices, cards reach the other device
   later and later** (phase 583, lab, with or without a command running). With a card every 0.4 s
   on both devices, the median arrival went from 2.5 to 4.5 s in the first minute to 11.8 to 13.4 s
