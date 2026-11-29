@@ -1,0 +1,397 @@
+diff --git a/test/coverage-identity/answers-capture.ts b/test/coverage-identity/answers-capture.ts
+--- a/test/coverage-identity/answers-capture.ts
++++ b/test/coverage-identity/answers-capture.ts
+@@ -2,6 +2,7 @@
+ import { serialize } from 'node:v8';
+ import { expect } from 'vitest';
+ import { compareCoverage } from './reference';
++import { compareCoverage as variant } from './generated-header-variant';
+ import { Y } from '../../src/crdt/yjs';
+
+ type F = { saved: Uint8Array[]; originals: Uint8Array[]; complete: boolean };
+@@ -22,6 +23,16 @@
+     originals = olds.flatMap((o) => o.originals);
+   const transfer: Bag = [next.saved, [...saved, ...originals, ...next.originals]],
+     reopen: Bag = [next.saved, next.originals];
++  if (process.env.FOLLOWUP === 'framing') {
++    const verdict = (compare: typeof compareCoverage) => [
++      compare(saved, originals), compare(...transfer), compare(...reopen),
++    ];
++    appendFileSync('samples/header-verdicts.jsonl', JSON.stringify({
++      label, rows, complete: olds.every(o => o.complete) && next.complete,
++      reference: verdict(compareCoverage), variant: verdict(variant),
++    }) + '\n');
++    return;
++  }
+   if (label.startsWith('depth') || label === 'owner' || label === 'largest-editor') {
+     const dump = (stage: string, bags: Bag[]) =>
+       writeFileSync('samples/' + label + '-' + rows + '-' + stage + '.bin', serialize(bags));
+@@ -33,7 +44,17 @@
+       dump('transfer', [transfer]);
+       dump('reopen', [reopen]);
+     }
+-    if (label.startsWith('depth')) {
++    if (process.env.FOLLOWUP === 'framing') {
++    const verdict = (compare: typeof compareCoverage) => [
++      compare(saved, originals), compare(...transfer), compare(...reopen),
++    ];
++    appendFileSync('samples/header-verdicts.jsonl', JSON.stringify({
++      label, rows, complete: olds.every(o => o.complete) && next.complete,
++      reference: verdict(compareCoverage), variant: verdict(variant),
++    }) + '\n');
++    return;
++  }
++  if (label.startsWith('depth')) {
+       log({
+         label,
+         rows,
+diff --git a/test/coverage-identity/planner-dry-run.ts b/test/coverage-identity/planner-dry-run.ts
+--- a/test/coverage-identity/planner-dry-run.ts
++++ b/test/coverage-identity/planner-dry-run.ts
+@@ -31,7 +31,7 @@
+
+ // Inventory comes from the completed replay and authenticated carrier. Repeated calls to
+ // a decoder cannot stand in for another required wire record, or for its second update.
+-async function observe(
++export async function observe(
+   read: () => Promise<Replay>,
+   saved: Bytes[],
+   baseline?: LocalBaseline,
+diff --git a/test/coverage-identity/anchored-header.ts b/test/coverage-identity/anchored-header.ts
+new file mode 100644
+--- /dev/null
++++ b/test/coverage-identity/anchored-header.ts
+@@ -0,0 +1,20 @@
++import { isDeepStrictEqual } from 'node:util';
++import { Y } from '../../src/crdt/yjs';
++
++// Test-only variant: require the exact canonical frame after clearing only bit 0x20
++// at an anchored Item's V1 info field. Keep the original input for all replay/identity work.
++export function acceptsAnchoredHeader(bytes: Uint8Array) {
++  const expected = Y.diffUpdate(bytes, Uint8Array.of(0));
++  if (isDeepStrictEqual(expected, bytes)) return true;
++  const normalized = bytes.slice();
++  class ObserveInfo extends Y.UpdateDecoderV1 {
++    readInfo() {
++      const at = this.restDecoder.pos,
++        info = super.readInfo();
++      if (info & 0xc0 && info & 0x1f && (info & 0x1f) !== 10) normalized[at] = info & ~0x20;
++      return info;
++    }
++  }
++  Y.decodeUpdateV2(bytes, ObserveInfo);
++  return isDeepStrictEqual(expected, normalized);
++}
+diff --git a/test/coverage-identity/make-header-variant.mjs b/test/coverage-identity/make-header-variant.mjs
+new file mode 100644
+--- /dev/null
++++ b/test/coverage-identity/make-header-variant.mjs
+@@ -0,0 +1,10 @@
++import { readFileSync, writeFileSync } from 'node:fs';
++const base = new URL('./reference.ts', import.meta.url);
++const from = readFileSync(base, 'utf8');
++const old = '!isDeepStrictEqual(Y.diffUpdate(bytes, new Uint8Array([0])), bytes)';
++if (from.split(old).length !== 2) throw Error('Reference no longer matches');
++writeFileSync(
++  new URL('./generated-header-variant.ts', base),
++  "import { acceptsAnchoredHeader } from './anchored-header';\n" +
++    from.replace(old, '!acceptsAnchoredHeader(bytes)'),
++);
+diff --git a/test/coverage-identity/header-check.test.ts b/test/coverage-identity/header-check.test.ts
+new file mode 100644
+--- /dev/null
++++ b/test/coverage-identity/header-check.test.ts
+@@ -0,0 +1,76 @@
++import { it, expect } from 'vitest';
++import { readFileSync, writeFileSync } from 'node:fs';
++import { isDeepStrictEqual } from 'node:util';
++import { Y, hasPendingUpdates } from '../../src/crdt/yjs';
++import { acceptsAnchoredHeader } from './anchored-header';
++import { compareCoverage as variant } from './generated-header-variant';
++it('checks native decoding and application on the actual predecessor of every saved editor frame', () => {
++  const unique = new Set<string>(),
++    roles: Record<string, number> = {};
++  let cases = 0,
++    prefixes = 0;
++  const changes = new Map<string, number>();
++  for (const [name, label] of [
++    ['editor-frames', 'product'],
++    ['peer-input', 'product-peers'],
++  ]) {
++    for (const h of readFileSync('samples/' + name + '.jsonl', 'utf8')
++      .trim()
++      .split('\n')
++      .map((s) => JSON.parse(s))
++      .filter((h) => h.label === label)) {
++      cases++;
++      const a = new Y.Doc({ gc: false }),
++        b = new Y.Doc({ gc: false });
++      try {
++        function check(value: string, role: string) {
++          const u = Uint8Array.from(Buffer.from(value, 'base64')),
++            r = Y.diffUpdate(u, Uint8Array.of(0));
++          expect(acceptsAnchoredHeader(u)).toBe(true);
++          if (!isDeepStrictEqual(u, r)) {
++            roles[role] = (roles[role] ?? 0) + 1;
++            if (!unique.has(value))
++              for (let i = 0; i < u.length; i++)
++                if (u[i] !== r[i]) {
++                  const c = u[i].toString(16) + '/' + r[i].toString(16);
++                  changes.set(c, (changes.get(c) ?? 0) + 1);
++                }
++            unique.add(value);
++            expect(isDeepStrictEqual(Y.decodeUpdate(u), Y.decodeUpdate(r))).toBe(true);
++          }
++          return [u, r];
++        }
++        for (const row of [{ bytes: h.start, initial: true }, ...h.rows]) {
++          for (const original of row.local ?? []) check(original, 'original');
++          const [u, r] = check(row.bytes, row.initial ? 'initial' : row.peer ? 'peer' : 'saved');
++          Y.applyUpdate(a, u);
++          Y.applyUpdate(b, r);
++          expect(hasPendingUpdates(a) || hasPendingUpdates(b)).toBe(false);
++          expect(Y.encodeStateAsUpdate(a)).toEqual(Y.encodeStateAsUpdate(b));
++          prefixes++;
++        }
++      } finally {
++        a.destroy();
++        b.destroy();
++      }
++    }
++  }
++  const example = Uint8Array.from(
++    Buffer.from('0101ab811edd0fa8ab811e080177076465766963653301ab811e010801', 'hex'),
++  );
++  expect(acceptsAnchoredHeader(example)).toBe(true);
++  for (const bytes of [
++    Uint8Array.from([...example, 0]),
++    Uint8Array.from([0, 2, 1, 1, 0, 1, 1, 1, 1, 1]),
++  ]) {
++    expect(variant([bytes], [bytes])).toBe('unresolved');
++  }
++  writeFileSync(
++    'samples/header-controls.json',
++    JSON.stringify(
++      { cases, prefixes, unique: unique.size, roles, changes: Object.fromEntries(changes) },
++      null,
++      2,
++    ),
++  );
++});
+diff --git a/test/coverage-identity/ordinary-compaction.ts b/test/coverage-identity/ordinary-compaction.ts
+new file mode 100644
+--- /dev/null
++++ b/test/coverage-identity/ordinary-compaction.ts
+@@ -0,0 +1,158 @@
++import { appendFileSync } from 'node:fs';
++import { isDeepStrictEqual } from 'node:util';
++import { expect, vi } from 'vitest';
++import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
++import { Y, hasPendingUpdates } from '../../src/crdt/yjs';
++import { createContentOwner } from '../../src/crdt/contentStore';
++import { openContentDb } from '../../src/crdt/contentDatabase';
++import * as compact from '../../src/crdt/contentCompaction';
++import { CONTENT_STORES } from '../../src/crdt/contentRecord';
++import { deriveStoreName } from '../../src/crdt/storeName';
++import { replayFullLocalHistory } from '../../src/crdt/localBaselineReplay';
++import { observe } from './planner-dry-run';
++import { compareCoverage } from './reference';
++import { compareCoverage as variant } from './generated-header-variant';
++
++const maps = new Set(['meta', 'days', 'cards', 'cardLocations']);
++const texts = new Set(['master', 'draft', 'goals', 'own', 'peer', 't', 'text']);
++const cases = new Map<string, number>();
++function visible(frames: Uint8Array[]) {
++  const d = new Y.Doc({ gc: false });
++  try {
++    for (const frame of frames) Y.applyUpdate(d, frame);
++    if (hasPendingUpdates(d)) throw Error('Unexpected incomplete fixture');
++    const roots = {};
++    for (const name of [...d.share.keys()].sort()) {
++      if (maps.has(name)) roots[name] = d.getMap(name).toJSON();
++      else if (texts.has(name)) roots[name] = d.getText(name).toDelta();
++      else throw Error('Unknown root in writing comparison: ' + name);
++    }
++    return roots;
++  } finally {
++    d.destroy();
++  }
++}
++
++export async function examineCompaction(label, owner, task, context, reopen) {
++  const index = (cases.get(label) ?? 0) + 1;
++  cases.set(label, index);
++  const capture = (o: typeof owner) =>
++    o.withBaselineCensus(task, async (input) => {
++      const rows = input.records.filter((r) => r.kind === 'update' || r.kind === 'state');
++      const kept = input.records
++        .filter((r) => r.kind !== 'update' && r.kind !== 'state')
++        .map((r) => [r.seq, r.gen, r.kind, Buffer.from(r.bytes).toString('base64')]);
++      const evidence = await observe(
++        () => replayFullLocalHistory(input, context),
++        rows.map((r) => r.bytes.slice()),
++      );
++      expect(evidence.complete).toBe(true);
++      return { ...evidence, seq: rows.map((r) => r.seq), kept };
++    });
++  const before = await capture(owner),
++    writing = visible(before.saved);
++  const stopIfChanged = (rows, stage) => {
++    if (!isDeepStrictEqual(writing, visible(rows))) {
++      appendFileSync(
++        'samples/visible-stop.jsonl',
++        JSON.stringify({ label, index, stage, writing, observed: visible(rows) }) + '\n',
++      );
++      throw Error(
++        'STOP: compaction changed visible writing at ' + label + '/' + index + ' ' + stage,
++      );
++    }
++  };
++  let proposed: Uint8Array | undefined;
++  const impl = compact.compactContent;
++  const spy = vi.spyOn(compact, 'compactContent').mockImplementation((t, o) =>
++    impl(t, {
++      ...o,
++      publish(bytes) {
++        proposed = bytes.slice();
++        stopIfChanged([proposed], 'proposal');
++        stopIfChanged([...before.saved, proposed], 'published alongside old rows');
++        return o.publish(bytes);
++      },
++    }),
++  );
++  let receipt;
++  try {
++    receipt = await owner.compact(task, () => {});
++  } finally {
++    spy.mockRestore();
++  }
++  const after = await capture(await reopen());
++  stopIfChanged(after.saved, 'cold read after trim');
++  if (proposed) {
++    expect(receipt.status).toBe('compacted');
++    expect([...receipt.removed].sort((a, b) => a - b)).toEqual(before.seq);
++    expect(after.seq).toEqual([receipt.stateSequence]);
++    expect(after.saved).toEqual([proposed]);
++  } else {
++    expect(receipt.status).toBe('unchanged');
++    expect(after.saved).toEqual(before.saved);
++  }
++  expect(after.kept).toEqual(before.kept);
++  const wire = (observations) => observations.map((b) => Buffer.from(b).toString('base64')).sort();
++  expect(wire(after.originals)).toEqual(wire(before.originals));
++  const evaluate = (compare: typeof compareCoverage) => [
++    compare(before.saved, before.originals),
++    compare(after.saved, [...before.saved, ...before.originals, ...after.originals]),
++    compare(after.saved, after.originals),
++  ];
++  const framing = [...before.saved, ...before.originals].every((u) =>
++    isDeepStrictEqual(Y.diffUpdate(u, Uint8Array.of(0)), u),
++  );
++  appendFileSync(
++    'samples/ordinary-compaction.jsonl',
++    JSON.stringify({
++      label,
++      index,
++      beforeContent: before.saved.length,
++      afterContent: after.saved.length,
++      originals: after.originals.length,
++      framing,
++      status: receipt.status,
++      reference: evaluate(compareCoverage),
++      variant: evaluate(variant),
++    }) + '\n',
++  );
++}
++
++export async function seedAndCompact(label, g) {
++  vi.stubGlobal('indexedDB', new IDBFactory());
++  vi.stubGlobal('IDBKeyRange', IDBKeyRange);
++  const { task, context, crypt, inventory, binding } = g,
++    scope = context.identity;
++  const make = () => createContentOwner(scope, 1, crypt);
++  let owner = make(),
++    db: IDBDatabase | undefined;
++  try {
++    await owner.initialize(task, { intent: binding.intent, checkCreation() {} });
++    owner.dispose();
++    db = await openContentDb(
++      task,
++      await deriveStoreName(scope.principalId, scope.workspaceId),
++      false,
++    );
++    await new Promise<void>((resolve, reject) => {
++      const tx = db!.transaction([...CONTENT_STORES], 'readwrite');
++      for (const row of inventory.rows) tx.objectStore(row.store).add(row.value, row.key);
++      for (const m of inventory.metadata) tx.objectStore('meta').put(m.value, m.key);
++      tx.oncomplete = () => resolve();
++      tx.onabort = () => reject(tx.error);
++    });
++    const reopen = async () => {
++      owner.dispose();
++      owner = make();
++      await owner.initialize(task);
++      return owner;
++    };
++    await reopen();
++    await examineCompaction(label, owner, task, context, reopen);
++  } finally {
++    owner.dispose();
++    db?.close();
++    vi.unstubAllGlobals();
++  }
++}
+diff --git a/test/localBaseline.test.ts b/test/localBaseline.test.ts
+--- a/test/localBaseline.test.ts
++++ b/test/localBaseline.test.ts
+@@ -1,3 +1,4 @@
++import { seedAndCompact } from './coverage-identity/ordinary-compaction';
+ import { probeBaseline } from './coverage-identity/planner-dry-run';
+ import { record } from './coverage-identity/answers-capture';
+ import { readFileSync } from 'node:fs';
+@@ -2098,6 +2099,7 @@
+ import { inspect as reviewCandidate } from './coverage-identity/planner-dry-run';
+ async function sampleActual(f, records, label) {
+   const g = await retentionFixture(f, records);
++  if (process.env.FOLLOWUP === 'compact') return seedAndCompact(label,g);
+   const plan = await g.plan();
+   if (plan.kind !== 'local-retention-dry-run') throw Error(plan.reason);
+   try {
+@@ -2150,8 +2152,9 @@
+     )
+       .trim()
+       .split('\n')) {
+-      const h = JSON.parse(line),
+-        f = await memberFixture();
++      const h = JSON.parse(line);
++      if (process.env.FOLLOWUP === 'compact' && what === 'admitted' && h.label !== 'product') continue;
++      const f = await memberFixture();
+       try {
+         const decode = (s) => Uint8Array.from(Buffer.from(s, 'base64'));
+         const records = [{ gen: 1, kind: 'state', seq: 1, bytes: decode(h.start) }];
+diff --git a/test/coverageIdentityOwner.test.ts b/test/coverageIdentityOwner.test.ts
+--- a/test/coverageIdentityOwner.test.ts
++++ b/test/coverageIdentityOwner.test.ts
+@@ -1,3 +1,4 @@
++import { examineCompaction } from './coverage-identity/ordinary-compaction';
+ // @vitest-environment node
+ import { afterEach, expect, it, vi } from 'vitest';
+ import * as envelopes from '../account-protocol/envelope';
+@@ -223,6 +224,8 @@
+     const draft = edit('local draft');
+     await addUnallocated(f, draft);
+
++    if(process.env.FOLLOWUP === 'compact')
++      return examineCompaction('split-emoji',f.owner,task,f.context,()=>f.reopen());
+     const raw = await capture(f);
+     expect(raw.kind).toBe('complete');
+     expect(raw.verdict).toBe('covered');
+@@ -297,6 +300,8 @@
+   await addOwn(f, x);
+   await addOwn(f, y);
+   await addOwn(f);
++  if(process.env.FOLLOWUP === 'compact')
++    return examineCompaction('signed-conflict',f.owner,task,f.context,()=>f.reopen());
+   const before = await capture(f);
+   expect(before.verdict).toBe('coverage-identity-conflict');
+   const trim = await f.owner.compact(task, noJournal);
