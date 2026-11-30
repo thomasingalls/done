@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach } from 'vitest';
+import { Y } from '../../src/crdt/yjs';
 import { cryptFor, keys } from './anchor-fixture';
 import { task } from './one-shot-fixture';
 import * as spool from '../../src/crdt/spoolRecord';
@@ -25,14 +26,27 @@ afterEach(() => {
   clean.splice(0).forEach((f) => f());
 });
 
-export async function fixture() {
+export async function fixture(options: { mergeContent?: boolean } = {}) {
   const f = await memberFixture();
   clean.push(f.clear);
   await f.appendOwn();
   await f.appendPeer();
   await f.appendHistory();
-  const context: LocalBaselineContext = f.ctx,
-    records: OpenedRecord[] = f.rows;
+  const context: LocalBaselineContext = f.ctx;
+  let records: OpenedRecord[] = f.rows;
+  if (options.mergeContent) {
+    const content = records.filter((r) => r.kind === 'state' || r.kind === 'update');
+    const keep = content.at(-1)!;
+    const merged = Y.mergeUpdates(content.map((r) => r.bytes)) as Bytes;
+    records = records.flatMap((r) =>
+      r === keep
+        ? [{ ...r, kind: 'state', bytes: merged }]
+        : r.kind === 'state' || r.kind === 'update'
+          ? []
+          : [r],
+    );
+    clean.push(() => merged.fill(0));
+  }
   let witness = emptySpoolWitness();
   for (const e of inspectInbound(records, context.route, context.inbound).delivery.spool.events)
     witness = await spool.extendSpoolWitness(witness, e, crypto.subtle);

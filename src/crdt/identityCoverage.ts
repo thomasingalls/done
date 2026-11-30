@@ -289,6 +289,23 @@ function rangesByClient(entries: Iterable<readonly [number, readonly Range[]]>) 
   return result;
 }
 
+// Replay asks whether the saved union covers a range. Coalesce only for membership queries.
+// Identity and split-witness checks above still see every original deletion endpoint.
+function coverageRanges(entries: Iterable<readonly [number, readonly Range[]]>) {
+  const groups = rangesByClient(entries);
+  for (const [client, ranges] of groups) {
+    const merged: Range[] = [];
+    for (const r of ranges) {
+      const last = merged.at(-1);
+      if (last && r.clock <= last.clock + last.len)
+        last.len = Math.max(last.len, r.clock + r.len - last.clock);
+      else merged.push({ ...r });
+    }
+    groups.set(client, merged);
+  }
+  return groups;
+}
+
 function deletionEvidence(frames: readonly Frame[]) {
   return rangesByClient(frames.flatMap((f) => [...f.ds.clients]));
 }
@@ -310,7 +327,7 @@ async function replayCoverage(
   checkpoint: CpuCheckpoint,
   ordinary = false,
 ): Promise<IdentityCoverage> {
-  const structs = rangesByClient(
+  const structs = coverageRanges(
     [...claimsByClient(saved)].map(
       ([client, claims]) =>
         [
@@ -333,7 +350,7 @@ async function replayCoverage(
       if (pause) await pause;
       Y.applyUpdate(doc, frame.bytes);
     }
-    const deletions = rangesByClient([...savedDeletes, ...Y.snapshot(doc).ds.clients]);
+    const deletions = coverageRanges([...savedDeletes, ...Y.snapshot(doc).ds.clients]);
     const pending = hasPendingUpdates(doc);
     let unresolved = erasedWithoutWitness;
     for (const frame of originals) {

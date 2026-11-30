@@ -511,11 +511,23 @@ export async function extendSpoolWitness(
     payload.fill(0);
   }
 }
+/** Bound a saved witness proof by both the number and size of its ordered inputs.
+ * A single large event keeps its ordinary single-event verification. */
+export function* preparationWitnessBlocks(events: readonly Bytes[]) {
+  for (let first = 0; first < events.length;) {
+    let end = first + 1,
+      bytes = events[first]!.length;
+    while (end < events.length && end - first < 16 && bytes + events[end]!.length <= 16 * 1024)
+      bytes += events[end++]!.length;
+    yield { first, end };
+    first = end;
+  }
+}
 export async function verifySpoolWitness(
   state: SpoolState,
   counter: ContentCounter,
   subtle: SubtleCrypto,
-  reuse?: { memo: VerificationMemo; current(): void },
+  reuse?: { memo: VerificationMemo; current(): void; groupWitness?: boolean },
 ): Promise<void> {
   requireFullSpool(state);
   if (counter.v === 1) {
@@ -524,18 +536,37 @@ export async function verifySpoolWitness(
   }
   if (counter.spool.events !== state.events.length) captureError('Spool ledger is incomplete');
   let witness = emptySpoolWitness();
-  for (const [index, bytes] of state.events.entries()) {
-    const before = witness,
-      check = () => extendSpoolWitness(before, bytes, subtle);
-    witness = reuse
-      ? await reuse.memo.check(
-          'witness:' + index,
-          JSON.stringify(before),
-          [bytes],
-          check,
-          reuse.current,
-        )
-      : await check();
-  }
+  if (reuse?.groupWitness) {
+    // The slot still denotes the witness through its final event. The context distinguishes
+    // this ordered block from an old single-event receipt ending at the same index.
+    for (const { first, end } of preparationWitnessBlocks(state.events)) {
+      const block = state.events.slice(first, end),
+        before = witness;
+      witness = await reuse.memo.check(
+        'witness:' + (end - 1),
+        JSON.stringify(['block', before]),
+        block,
+        async () => {
+          let next = before;
+          for (const event of block) next = await extendSpoolWitness(next, event, subtle);
+          return next;
+        },
+        reuse.current,
+      );
+    }
+  } else
+    for (const [index, bytes] of state.events.entries()) {
+      const before = witness,
+        check = () => extendSpoolWitness(before, bytes, subtle);
+      witness = reuse
+        ? await reuse.memo.check(
+            'witness:' + index,
+            JSON.stringify(before),
+            [bytes],
+            check,
+            reuse.current,
+          )
+        : await check();
+    }
   if (!sameSpoolWitness(witness, counter.spool)) captureError('Spool ledger commitment changed');
 }

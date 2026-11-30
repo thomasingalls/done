@@ -578,6 +578,8 @@ function contentCoverage(content: readonly OpenedRecord[], reuseBaseline = false
   }
   return {
     doc,
+    containsOriginals: (updates: readonly Bytes[]) =>
+      updates.every((update) => originals.has(update)),
     append,
     clear() {
       release();
@@ -748,6 +750,10 @@ export function createInboundCoverage(options: { incremental?: boolean; direct?:
         if (input !== records || coverage !== at) captureError('Coverage view was invalidated');
       };
       return {
+        containsOriginals(input: readonly OpenedRecord[], updates: readonly Bytes[]) {
+          current(input);
+          return at!.containsOriginals(updates);
+        },
         check(input: readonly OpenedRecord[], updates: readonly Bytes[]) {
           current(input);
           try {
