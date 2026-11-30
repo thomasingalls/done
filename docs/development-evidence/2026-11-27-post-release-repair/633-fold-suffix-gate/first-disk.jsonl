@@ -1,0 +1,12 @@
+{"reader":"full","fault":"old","injected":true,"published":false,"kind":"refused"}
+{"reader":"suffix","fault":"old","injected":true,"published":false,"kind":"refused"}
+{"reader":"full","fault":"missing","injected":true,"published":false,"kind":"refused"}
+{"reader":"suffix","fault":"missing","injected":true,"published":false,"kind":"refused"}
+{"reader":"full","fault":"head","injected":true,"published":false,"kind":"refused"}
+{"reader":"suffix","fault":"head","injected":true,"published":false,"kind":"refused"}
+{"reader":"full","fault":"counter","injected":true,"published":false,"kind":"refused"}
+{"reader":"suffix","fault":"counter","injected":true,"published":false,"kind":"refused"}
+{"reader":"full","fault":"chunk","injected":true,"published":false,"kind":"refused"}
+{"reader":"suffix","fault":"chunk","injected":true,"published":false,"kind":"refused"}
+{"reader":"full","fault":"outbound","injected":true,"published":false,"kind":"refused"}
+{"reader":"suffix","fault":"outbound","injected":true,"published":false,"kind":"refused"}

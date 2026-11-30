@@ -7,8 +7,19 @@ export function foldReadbackPlugin() {
       if (process.env.FOLD_FAULT && id.endsWith('/src/crdt/accountReceive.ts')) {
         const at = source.indexOf('  const installHistory ='),
           end = source.indexOf('  const api =', at);
-        const part = source.slice(at, end),
-          marker = '        await state(task, owner, route);';
+        // Seed the legal state row via the regular authenticated storage writer. The
+        // inbound batch itself permits only update/heads. An empty Yjs state adds no edit.
+        let part = source.slice(at, end);
+        if (process.env.FOLD_FAULT === 'state') {
+          const atWitness = '        const before = await owner.carrier.spoolWitness(task)';
+          if (part.split(atWitness).length !== 2) throw Error('Missing fixture setup point');
+          part = part.replace(
+            atWitness,
+            "        await owner.carrier.append(task, [{kind:'state',bytes:Uint8Array.of(0,0)}]);\n" +
+              atWitness,
+          );
+        }
+        const marker = '        await state(task, owner, route);';
         if (part.split(marker).length !== 2) throw Error('Fault missed readback');
         source =
           'import {damageFold} from ' +
@@ -34,7 +45,17 @@ export function foldReadbackPlugin() {
         if (part.split(marker).length !== 2) throw Error('Commit/readback boundary changed');
         return (
           source.slice(0, at) +
-          part.replace(marker, '        globalThis.candidateReadbackDue=true;\n' + marker) +
+          part.replace(
+            marker,
+            `        globalThis.candidateReadbackDue=true;
+        try { ${marker.trim()} }
+        catch {
+          globalThis.candidateReadbackDue=false;
+          globalThis.fullFoldRetry=true;
+          globalThis.foldFallbacks=(globalThis.foldFallbacks??0)+1;
+          try { ${marker.trim()} } finally {globalThis.fullFoldRetry=false;}
+        }`,
+          ) +
           source.slice(end)
         );
       }
@@ -44,20 +65,21 @@ export function foldReadbackPlugin() {
           'logical = await verifyCompleteLocalBaseline(\n                { records: opened, counter },';
         if (source.split(warm).length !== 2 || source.split(full).length !== 2)
           throw Error('Physical readback boundary changed');
-        return source
-          .replace(
-            warm,
-            'if (!globalThis.candidateReadbackDue && crypt.warmLoads && openedView && warm && !forceFullRead) {',
-          )
-          .replace(
-            full,
-            `const tryFold=globalThis.candidateReadbackDue; globalThis.candidateReadbackDue=false;
-        const canExtend=tryFold && reuse && held.counter.v===5 && !forceFullRead &&
-          baselineReuse?.matches(context) && openedView?.baseline?.anchor.hash===held.anchor.hash &&
-          openedView.baseline.anchor.revision===held.anchor.revision &&
-          openedView.baselineChunks?.length===snapshot.chunks.length &&
-          snapshot.chunks.every((row,i)=>equalStoredRecord(row,openedView.baselineChunks[i]));
+        return (
+          'import {canReadFoldSuffix} from ' +
+          JSON.stringify(resolve('test/fold-readback/eligibility.mjs')) +
+          ';\n' +
+          source
+            .replace(
+              warm,
+              'if(globalThis.fullFoldRetry){forceFullRead=true; globalThis.fullFoldRetry=false;} if (!globalThis.candidateReadbackDue && crypt.warmLoads && openedView && warm && !forceFullRead) {',
+            )
+            .replace(
+              full,
+              `const tryFold=globalThis.candidateReadbackDue; globalThis.candidateReadbackDue=false;
+        const canExtend=tryFold && canReadFoldSuffix(reuse,held,forceFullRead,baselineReuse,openedView,context,snapshot.chunks,equalStoredRecord);
         if(canExtend) logical=await baselineReuse.advance(task,opened,context,counter, {});
+        if(logical && ${!!process.env.FOLD_FORCE_DECLINE}) throw Error("Test-only suffix refusal");
         if(logical && ${!!process.env.FOLD_COMPARE}){
           const fullResult=await verifyCompleteLocalBaseline({records:opened,counter},context,baselineAuth(task),held,crypt.readBaseline===true,held.counter.v===5);
           if(!fullResult || logical.kind!==fullResult.kind || logical.firstSuffix!==fullResult.firstSuffix || logical.authorityEpoch!==fullResult.authorityEpoch || JSON.stringify(logical.anchor)!==JSON.stringify(fullResult.anchor)) throw Error('Fold reader headers disagree');
@@ -65,7 +87,8 @@ export function foldReadbackPlugin() {
           globalThis.foldCompared=(globalThis.foldCompared??0)+1;
         }
         if(!logical) logical = await verifyCompleteLocalBaseline(\n                { records: opened, counter },`,
-          );
+            )
+        );
       }
       if (!id.endsWith('/src/crdt/localBaselineReuse.ts')) return;
       const anchor = 'const next = await extendAccountLedger(';

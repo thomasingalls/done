@@ -358,6 +358,22 @@ export async function reducedDeviceInstall(
     });
     const mode = process.env.FOLD_MEASURE;
     const { foldMeasurement } = await import('./fold-measurement.mjs');
+    if (process.env.FOLD_FAULT === 'outbound') {
+      await page.evaluate(async () => {
+        const w = globalThis.retiredDevice.workspace;
+        const at = w.read().master.length;
+        await w.text({kind:'master'}).input({name:'insert',text:'Own suffix.'},
+          {ranges:[{anchor:at,head:at}],main:0}).accepted;
+        await w.whenDurable();
+        for (let i=0; i<12; i++) {
+          const step=await globalThis.drainOne();
+          if (step.kind === 'idle') return;
+          if (step.kind !== 'progress') throw Error('Invalid own-suffix fixture');
+        }
+        throw Error('Unsettled own-suffix fixture');
+      });
+      await new Promise(resolve => setTimeout(resolve, 400));
+    }
     if (process.env.FOLD_FAULT) {
       const refused = await page.evaluate(async () => {
         let kind;
@@ -368,6 +384,7 @@ export async function reducedDeviceInstall(
         }
         return {
           injected: globalThis.injectedFoldFault === true,
+          fullRetries: globalThis.foldFallbacks ?? 0,
           published: globalThis.retiredObservation.verifiedAt !== undefined,
           kind: typeof kind === 'string' ? kind : !!kind,
         };
@@ -389,6 +406,10 @@ export async function reducedDeviceInstall(
     row.reader = process.env.FOLD_READBACK;
     if (process.env.FOLD_READBACK === 'suffix') {
       row.incrementalInstalls = await page.evaluate(() => globalThis.foldExtensionCount ?? 0);
+      if (process.env.FOLD_FORCE_DECLINE) {
+        row.fullRetries = await page.evaluate(()=>globalThis.foldFallbacks ?? 0);
+        assert.equal(row.fullRetries,1);
+      }
       if (process.env.FOLD_COMPARE) {
         row.matchedFull = await page.evaluate(() => globalThis.foldCompared ?? 0);
         assert.equal(row.matchedFull, row.incrementalInstalls);

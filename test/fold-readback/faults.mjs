@@ -16,9 +16,11 @@ export async function damageFold(kind) {
   try {
     const name = ['counter', 'chunk'].includes(kind)
       ? 'meta'
-      : kind === 'head'
-        ? 'heads'
-        : 'content';
+      : kind === 'outbound'
+        ? 'outbound'
+        : kind === 'head'
+          ? 'heads'
+          : 'content';
     const tx = db.transaction(name, 'readwrite'),
       s = tx.objectStore(name),
       q = s.openCursor(null, kind === 'old' ? 'next' : 'prev');
@@ -27,6 +29,10 @@ export async function damageFold(kind) {
       const c = q.result;
       if (!c) return;
       if (name === 'meta' && (kind === 'counter') !== (c.key === 'counter')) {
+        c.continue();
+        return;
+      }
+      if (kind === 'state' && c.value.kind !== 'state') {
         c.continue();
         return;
       }
