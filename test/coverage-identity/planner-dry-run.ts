@@ -30,7 +30,7 @@ type Verdict = ReturnType<typeof compareCoverage>;
 
 // Inventory comes from the completed replay and authenticated carrier. Repeated calls to
 // a decoder cannot stand in for another required wire record, or for its second update.
-async function observe(
+export async function observe(
   read: () => Promise<Replay>,
   saved: Bytes[],
   baseline?: LocalBaseline,

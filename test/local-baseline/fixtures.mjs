@@ -98,16 +98,19 @@ export async function memberFixture() {
     ownPrevious = zero,
     lastCheckpoint = null;
   const add = (kind, data) => rows.push({ seq: rows.length + 1, gen: 1, kind, bytes: data });
-  const appendPeer = async (remove = false, insertion = 'peer text') => {
+  const appendPeer = async (remove = false, insertion = 'peer text', supplied = undefined) => {
     let update;
     const capture = (u) => {
       update = new Uint8Array(u);
     };
-    peerDoc.on('update', capture);
-    const text = peerDoc.getText('peer');
-    if (remove && text.length) text.delete(0, 1);
-    else text.insert(text.length, insertion);
-    peerDoc.off('update', capture);
+    if (supplied) update = supplied;
+    else {
+      peerDoc.on('update', capture);
+      const text = peerDoc.getText('peer');
+      if (remove && text.length) text.delete(0, 1);
+      else text.insert(text.length, insertion);
+      peerDoc.off('update', capture);
+    }
     const pr = { ...route, credential: peer.id, history: historyPublisher(history, peer.id) };
     const envelope = await sealNetworkEnvelope(
       { ...networkRoute(pr), seq: ++position },
