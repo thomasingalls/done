@@ -532,3 +532,19 @@ test('a saved snapshot left behind by a membership change is named stale, offere
   assert.equal((await f.exchange(await f.makeRequest('publish', cp))).ok, false);
   assert.equal((await f.run('create')).sequence, 1);
 });
+
+test('forgetting the producing attempt loses the witness for exact conditional cancellation', async (t) => {
+  const f = await client(t);
+  const over = await f.sized((await largestInstallable(f)) + 1);
+  await f.run('inspect');
+  const retained = { ...f.saved(), attempt: { checkpoint: over.cp, admission: null } };
+  const discard = { command: 'discard', discardTarget: over.hash, observedOwn() {} };
+  f.replaceSaved({ ...retained, attempt: null });
+  const n = f.sent.length;
+  assert.equal((await f.run(discard)).raced, true);
+  assert.ok(!f.sent.slice(n).some((r) => r.action === 'discard'));
+  f.replaceSaved(retained);
+  assert.equal((await f.run(discard)).raced, undefined);
+  assert.equal(f.sent.at(-1).action, 'discard');
+  assert.equal(f.sent.at(-1).payload, over.hash);
+});
