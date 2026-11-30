@@ -35,7 +35,10 @@ const pending = (value: HistoryMaintenanceStatus['pending']): HistoryMaintenance
   pending: value,
   canDiscard: true,
 });
-function fixture() {
+function fixture(
+  onDiscard?: (target: string | undefined) => void,
+  ownHash = () => 'ab'.repeat(32),
+) {
   vi.useFakeTimers();
   vi.setSystemTime(0);
   // Phase 580: the owner names the conditions that do not hold; `ready(false)` fails them all.
@@ -61,15 +64,17 @@ function fixture() {
     signal: controller.signal,
     observe: () => ({ unmet, hint }),
     run: async ({ command: c, discardTarget, observedOwn }) => {
-      const ownHash = 'ab'.repeat(32);
-      if (c === 'discard') expect(discardTarget).toBe(ownHash);
+      if (c === 'discard') {
+        if (onDiscard) onDiscard(discardTarget);
+        else expect(discardTarget).toBe(ownHash());
+      }
       commands.push(c);
       const entry: (typeof runs)[number] = { command: c, at: Date.now() };
       runs.push(entry);
       most = Math.max(most, ++active);
       try {
         const result = await answer(c);
-        if (result.saved || result.tooLarge?.snapshot === 'saved') observedOwn(ownHash);
+        if (result.saved || result.tooLarge?.snapshot === 'saved') observedOwn(ownHash());
         return c === 'inspect' && result.positions === undefined && since !== undefined
           ? { ...result, positions: { since, allowed: 4096 } }
           : result;
@@ -1807,4 +1812,36 @@ it('phase 592, at review: a hint while each action runs, the prune included, run
   expect(ats(f)).toEqual([B, 2 * B, 3 * B, 3 * B, 4 * B, 4 * B, 5 * B]);
   expect(f.most()).toBe(1);
   f.run.dispose();
+});
+
+it('a conditional discard that now observes a different unsendable proposal targets that replacement once', async () => {
+  const original = 'ab'.repeat(32),
+    replacement = 'cd'.repeat(32);
+  let current = original;
+  const targets: (string | undefined)[] = [];
+  const f = fixture(
+    (t) => targets.push(t),
+    () => current,
+  );
+  try {
+    f.uploads(0);
+    f.answer(async (command) => {
+      if (command === 'inspect') return mine('stale');
+      if (command !== 'discard') throw Error('Unexpected maintenance command');
+      if (targets.length === 1) {
+        current = replacement;
+        return { ...mine('stale'), raced: true };
+      }
+      return none();
+    });
+    f.run.refresh();
+    await f.tick(3 * B);
+    expect(targets).toEqual([original, replacement]);
+    expect(f.commands).toEqual(['inspect', 'discard', 'discard']);
+    expect(f.run.status.phase).not.toBe('halted');
+    await f.tick(INTERVAL);
+    expect(targets).toHaveLength(2);
+  } finally {
+    f.run.dispose();
+  }
 });
