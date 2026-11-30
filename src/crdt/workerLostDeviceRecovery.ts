@@ -1,3 +1,4 @@
+import { openingCoverageNotice } from '../account/coverageIdentityNotice';
 /** Original recovery owners and fresh approval stay in one native realm through Account opening. */
 import {
   beginLostDeviceRecovery,
@@ -215,9 +216,11 @@ export function createNativeLostRecoveryController(
               state = {
                 ...state,
                 ...(value.command === 'inspect' ? { step: 'unlock' as const } : {}),
-                error: (cause instanceof Error
-                  ? cause.message
-                  : 'Recovery could not finish. Retry the saved step.'
+                error: (
+                  openingCoverageNotice(cause) ??
+                  (cause instanceof Error
+                    ? cause.message
+                    : 'Recovery could not finish. Retry the saved step.')
                 ).slice(0, 4096),
               };
             }

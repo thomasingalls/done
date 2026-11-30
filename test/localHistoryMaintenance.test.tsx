@@ -521,3 +521,17 @@ it('words estimates as a person reads them, never as zero', () => {
   ];
   expect(rows.map(([ms]) => aboutTime(ms))).toEqual(rows.map(([, words]) => words));
 });
+
+it('names a proved identity conflict while keeping the general notice for other failures', async () => {
+  const f = await fixture();
+  const expected =
+    'Two saved records disagree about the same edit. Keep this copy and open another device to check your writing.';
+  try {
+    await f.update({ phase: 'halted', reason: 'coverage-identity-conflict' });
+    expect(f.host.textContent).toContain(expected);
+    await f.update({ phase: 'halted', reason: 'owner-error' });
+    expect(f.host.textContent).not.toContain(expected);
+  } finally {
+    await f.close();
+  }
+});

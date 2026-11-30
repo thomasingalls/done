@@ -1,3 +1,4 @@
+import { coverageIdentityNotice } from '../account/coverageIdentityNotice';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type {
   LocalRetentionDetail,
@@ -238,7 +239,9 @@ export function LocalHistoryMaintenance({
     : 'Checking and reducing technical history on this device…';
   const message =
     status.phase === 'halted'
-      ? 'Automatic maintenance stopped because a storage or verification check failed. Lock and reopen this workspace before trying again.'
+      ? status.reason === 'coverage-identity-conflict'
+        ? coverageIdentityNotice
+        : 'Automatic maintenance stopped because a storage or verification check failed. Lock and reopen this workspace before trying again.'
       : status.phase === 'running'
         ? stageMessage
         : status.phase === 'waiting' && attention

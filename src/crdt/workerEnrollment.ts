@@ -1,3 +1,4 @@
+import { openingCoverageNotice } from '../account/coverageIdentityNotice';
 /** Original protocol selector and coordinators execute only inside the genuine native UI phase. */
 import { createAccountEnrollmentCoordinator } from '../account/accountEnrollment';
 import { enrollmentMessages, type EnrollmentView } from '../account/deviceEnrollment';
@@ -150,9 +151,10 @@ export function createNativeEnrollmentController(
             } catch (cause) {
               live();
               error = (
-                cause instanceof Error
+                openingCoverageNotice(cause) ??
+                (cause instanceof Error
                   ? cause.message
-                  : 'This step did not complete. Resume with your saved code.'
+                  : 'This step did not complete. Resume with your saved code.')
               ).slice(0, 4096);
             }
           })();

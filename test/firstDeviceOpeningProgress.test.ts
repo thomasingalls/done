@@ -199,3 +199,21 @@ it('a refused provider never reaches saved-writing progress', async () => {
     error: expect.stringContaining('cancelled'),
   });
 });
+
+it('shows the approved identity-conflict notice for both page and worker open refusals', async () => {
+  const { CoverageIdentityConflict } = await import('../src/crdt/localBaselineError');
+  const { WorkerChannelError } = await import('../src/crdt/workerChannel');
+  const expected =
+    'Two saved records disagree about the same edit. Keep this copy and open another device to check your writing.';
+  for (const error of [
+    new CoverageIdentityConflict(),
+    new WorkerChannelError('coverage-identity-conflict'),
+  ]) {
+    mocks.open.mockRejectedValueOnce(error);
+    await owner!.unlock('fixture input');
+    expect(owner!.getSnapshot()).toMatchObject({ kind: 'unlock', error: expected });
+  }
+  mocks.open.mockRejectedValueOnce(new Error('coverage-identity-conflict'));
+  await owner!.unlock('fixture input');
+  expect(owner!.getSnapshot()).not.toMatchObject({ error: expected });
+});

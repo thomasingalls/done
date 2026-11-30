@@ -1,3 +1,4 @@
+import { openingCoverageNotice } from '../account/coverageIdentityNotice';
 import { WorkspaceUiProvider } from './workspaceUi';
 import { RemoveFromDeviceButton } from './DeviceDataRemoval';
 import { App } from './App';
@@ -201,9 +202,10 @@ export function AccountEnrollmentApp({
         backgroundRefresh.current = undefined;
         if (!life.current.signal.aborted)
           setError(
-            cause instanceof Error
-              ? cause.message
-              : 'This step did not complete. Resume with your saved code.',
+            openingCoverageNotice(cause) ??
+              (cause instanceof Error
+                ? cause.message
+                : 'This step did not complete. Resume with your saved code.'),
           );
       }
     })();

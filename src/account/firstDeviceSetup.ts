@@ -1,3 +1,4 @@
+import { openingCoverageNotice } from './coverageIdentityNotice';
 import { beginAccountOpen, markAccountOpen } from '../crdt/accountLedgerMetrics';
 import { defaultDeviceName } from '../lib/browser';
 import { RemovalPending } from './accountTransitionNotice';
@@ -339,23 +340,25 @@ export function createFirstDeviceCoordinator<W extends SetupWorkspacePort>(
           cause instanceof DOMException && ['NotAllowedError', 'AbortError'].includes(cause.name);
         publish({
           kind: continuation ? 'resume-setup' : fallback,
-          error: cancelled
-            ? 'Passkey request cancelled. You can try again.'
-            : continuation ||
-                cause instanceof SetupRetired ||
-                cause instanceof SetupNotice ||
-                cause instanceof PrivateServiceUnavailable ||
-                cause instanceof RemovalPending
-              ? cause.message
-              : fallback === 'storage-blocked'
-                ? 'Saved setup or browser storage could not be checked. Try again or choose another account. Your saved data has been kept.'
-                : fallback === 'unlock'
-                  ? 'Could not unlock this workspace. Check your device-lock code and try again.'
-                  : fallback === 'confirm-recovery'
-                    ? 'Could not finish connecting. Check your saved recovery code and try again. Your progress has been kept.'
-                    : fallback === 'name'
-                      ? 'Your name could not be saved. Try again.'
-                      : 'The passkey step could not finish. Try again. Your setup progress has been kept.',
+          error:
+            openingCoverageNotice(cause) ??
+            (cancelled
+              ? 'Passkey request cancelled. You can try again.'
+              : continuation ||
+                  cause instanceof SetupRetired ||
+                  cause instanceof SetupNotice ||
+                  cause instanceof PrivateServiceUnavailable ||
+                  cause instanceof RemovalPending
+                ? cause.message
+                : fallback === 'storage-blocked'
+                  ? 'Saved setup or browser storage could not be checked. Try again or choose another account. Your saved data has been kept.'
+                  : fallback === 'unlock'
+                    ? 'Could not unlock this workspace. Check your device-lock code and try again.'
+                    : fallback === 'confirm-recovery'
+                      ? 'Could not finish connecting. Check your saved recovery code and try again. Your progress has been kept.'
+                      : fallback === 'name'
+                        ? 'Your name could not be saved. Try again.'
+                        : 'The passkey step could not finish. Try again. Your setup progress has been kept.'),
         });
       })
       .finally(() => {
