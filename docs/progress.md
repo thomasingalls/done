@@ -169,6 +169,10 @@ release_validation: paused; planning inventory 1153 / 576 unresolved
 updated: 2026-11-30
 ```
 
+**Automatic history release preparation, phases 639–647 (2026-11-30).** The operator intends to ship automatic service history enabled. The ordinary build still requires explicit opt-in. The [eligibility scorer](./development-evidence/2026-11-27-post-release-repair/640-eligible-start/README.md) uses the first eligible turn. [Packaged upgrade orders and mixed clients](./development-evidence/2026-11-27-post-release-repair/643-mixed-packaged-versions/README.md) passed. The panel now exposes [automatic history and manual request availability](./development-evidence/2026-11-27-post-release-repair/645-history-status-and-manual-allowance/README.md) and [named catch-up conditions](./development-evidence/2026-11-27-post-release-repair/646-device-catch-up-notice/README.md). The producer [keeps its saved proposal](./development-evidence/2026-11-27-post-release-repair/644-producer-saved-step/README.md).
+
+Before activation, review [the 35,000-position HTTP results with concurrent cards](./development-evidence/2026-11-27-post-release-repair/642-http-history-deadlines/card-traffic.md), [held keys during local reduction](./development-evidence/2026-11-27-post-release-repair/647-chromium-reduction-typing/README.md), and [the 4,096 replay bound and exact-proposal discard question](./development-evidence/2026-11-27-post-release-repair/641-replay-limit-and-refusals/README.md). These focused checks do not resume release validation.
+
 **Phase 638.** Read-only opening skips writer activation. Two generated offline reopens opened zero write transactions on the content database. [Before and after](./development-evidence/2026-11-27-post-release-repair/638-read-only-writer-activation/README.md).
 
 **Phase 637.** Sync and History now distinguish a live publisher refusal, a signed fork and disagreement in saved writing. [Notice checks](./development-evidence/2026-11-27-post-release-repair/637-identity-conflict-notices/README.md).

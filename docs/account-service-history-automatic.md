@@ -1,9 +1,6 @@
 # Automatic service history — phase126, 2026-10-27
 
-Status: **experimental implementation, default off**. `VITE_ACCOUNT_HISTORY_AUTO=1` opts a build
-into this separate policy. Automatic local reduction does not enable it. No release configuration,
-preview or production change is made here. [Resumable preparation](account-local-retention-resumption-design.md)
-is a design; it has not solved the activation blockers below.
+**Current release objective, 2026-11-30.** The intended release enables `VITE_ACCOUNT_HISTORY_AUTO=1`. The ordinary build remains off until the operator authorizes activation. Automatic local reduction and automatic service history have separate flags. The following phase records preserve how the policy evolved. The [rollup in progress](progress.md) links to the latest measurements and open decisions.
 
 ## Owner and policy
 
@@ -85,7 +82,7 @@ local record growth measures what the service history needs bounding, expired: a
 little local growth, a session rarely lasts an hour, and what grows is the uploads the service
 accepted. A Create is now due when the last inspection showed at least **1,024 uploads since the
 latest verified snapshot** (since the account began before the first; the inspection's
-`positions.since`, counted from the signed catalog), the operator's provisional number. Local
+`positions.since`, counted from the signed catalog), the operator's retained release threshold (2026-11-30). Local
 growth and the hour no longer decide anything here, and the scheduler no longer reads the local
 hint. Once due, it waits a random 0 to 30 s and looks again (an inspection); a snapshot of another
 device pending or admitted by then means no Create from that decision. The look becomes due when

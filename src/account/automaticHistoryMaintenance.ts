@@ -11,7 +11,7 @@ export const SERVICE_HISTORY_QUIET_MS = 10000;
 /** Phase 584: a Create is due once an inspection shows at least this many uploads the service
  * accepted since the latest verified snapshot (since the account began, before the first): the
  * answer's `positions.since`, counted from the signed catalog, so a reduced device sees it too. The
- * operator's number, provisional (2026-11-27: "feels arbitrary, but fine"). This device's local
+ * operator retained 1,024 for this release on 2026-11-30. This device's local
  * record growth and an hour per session no longer decide it (they did from phase 126). */
 export const SERVICE_HISTORY_MIN_UPLOADS = 1024;
 /** Phase 584: a Create decided on waits a random 0 to 30 s, then looks again (an inspection), so that

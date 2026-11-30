@@ -109,7 +109,7 @@ production. Pruning the log does not shrink the document; see compaction below.
 - **AUTO-HIST-STAGES — a staged path.** Stage 0, refusal messages (done: history maintenance and
   sign-in in phase 551, the send and receive lanes in phase 552) and one status line. Stage 1,
   manual-flow correctness (phases 546 and 547; the scoped service cache wipe, done in phase 553). Stage 2, automatic
-  create and verify triggered by positions accepted since the latest snapshot, provisionally 1,024,
+  create and verify triggered by 1,024 positions accepted since the latest snapshot (retained on 2026-11-30),
   not by local records and an hourly clock. Stage 3, automatic prune once per snapshot by the
   admitting device. Stage 4, on by default. Investigation 568i (2026-11-27) re-cut the path as
   H1 (make the scheduler safe to leave running), H2 (trigger on uploads), H5 (automatic discard),
@@ -910,7 +910,7 @@ a stall. What it left:
   Medium, and it needs security review because it is the destructive operation.
 - **SVC-MUTATION-TIME — a history publish, admit, discard or prune verifies every ledger from its
   first row, so its time grows with the service's rows for the account** (phase 572, raised at its
-  review). *Measured in-process only; the affected account's service size is not known.* A history
+  review). *The original measurements were in-process; the affected account's service size is not known. The [phase 642 scoped HTTP measurements](development-evidence/2026-11-27-post-release-repair/642-http-history-deadlines/README.md) distinguish client timeouts, later commits, and expiry during prune.* A history
   read starts from the verified tip; these four never do (they take plain captures, by reading
   `account-service/historyCheckpoint.ts`), and that is older than phases 570 to 572. Phase 572's
   builder measured, in-process on a desktop: a publish or admit took 1.1 s at 2,207 uploads and
@@ -1503,6 +1503,7 @@ parallel job and are run locally before a release ([decision](decisions.md)).
   *Phase 589:* no progress save happened at 1,150, 2,088, 4,071 or 14,402 rows in a desktop browser;
   preparation finished in one slice (342 ms to 9.3 s). By reading, saves come where a slice is cut, on
   a slower device or a larger store; a save is still not measured in a browser.
+  Phase 647 measured a key waiting 4.65 seconds during a progress save and 1.45 seconds inside a successful final exchange in native Chromium. [All holds, regular typing and boundary controls](development-evidence/2026-11-27-post-release-repair/647-chromium-reduction-typing/README.md).
 - **SEND-EMPTY-FLUSH — two of the three journal flushes on every send are empty** (phase 574's
   survey; small). Preparing an envelope asks the page to make its journal durable twice
   (`workspaceDurable`), and each ask runs a flush with its own three-call journal read even when
