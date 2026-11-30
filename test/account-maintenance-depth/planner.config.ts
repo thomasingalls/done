@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { defineConfig } from 'vitest/config';
-const before = process.env.PLANNER_VERSION === 'before';
+const before = process.env['PLANNER_VERSION'] === 'before';
 export default defineConfig({
   // Separate identities for the disposable preparation databases. No previously signed
   // checkpoint is imported across arms. Use the actual parent of phase 610 for the old code.
@@ -15,6 +15,7 @@ export default defineConfig({
               return execFileSync('git', ['show', '5cee59172^:src/crdt/localRetentionPlan.ts'], {
                 encoding: 'utf8',
               });
+            return undefined;
           },
         },
       ]
