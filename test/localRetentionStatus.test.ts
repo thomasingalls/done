@@ -8,7 +8,12 @@ import {
   LOCAL_RETENTION_RETRY_MS as RETRY,
 } from '../src/crdt/automaticLocalRetention';
 afterEach(() => vi.useRealTimers());
-function fixture() {
+function fixture(
+  hint: { revision: number; records: number; sourceCoverage?: 'pending' | 'unresolved' } = {
+    revision: 2,
+    records: MIN,
+  },
+) {
   vi.useFakeTimers();
   vi.setSystemTime(0);
   const abort = new AbortController();
@@ -23,7 +28,7 @@ function fixture() {
   }[] = [];
   const run = createAutomaticLocalRetention({
     signal: abort.signal,
-    observe: () => ({ ready: true, hint: { revision: 2, records: MIN } }),
+    observe: () => ({ ready: true, hint }),
     remove: (revision) =>
       new Promise((finish, fail) => {
         calls.push({ revision, finish, fail });
@@ -156,6 +161,29 @@ it.each([
         local: { ...state.local, sourceCoverage: 'private string' },
       }).local?.sourceCoverage,
     ).toBeUndefined();
+    f.run.dispose();
+    expect(f.run.status.sourceCoverage).toBeUndefined();
+  },
+);
+
+it.each(['pending', 'unresolved'] as const)(
+  'reports ordinary %s before a reduction has run',
+  async (sourceCoverage) => {
+    const hint = { revision: 1, records: 3, sourceCoverage };
+    const f = fixture(hint);
+    f.run.wake();
+    expect(f.calls).toHaveLength(0);
+    expect(f.run.status.sourceCoverage).toBe(sourceCoverage);
+    const { captureAccountSessionState } = await import('../src/crdt/accountSessionBridge');
+    expect(
+      captureAccountSessionState({
+        login: 'connect',
+        sync: null,
+        automatic: null,
+        local: f.run.status,
+        devices: { remove: false, history: true, detached: false },
+      }).local?.sourceCoverage,
+    ).toBe(sourceCoverage);
     f.run.dispose();
     expect(f.run.status.sourceCoverage).toBeUndefined();
   },

@@ -839,7 +839,7 @@ export async function verifyInboundLedger(
   continuation?: { state: InboundState; after: number },
   syntaxTurn?: InboundReceiptTurn,
   observeOriginals?: (updates: readonly Bytes[], sequence: number) => void,
-  observeFork?: (updates: readonly Bytes[]) => void,
+  observeFork?: (updates: readonly Bytes[], seq: number) => void,
 ): Promise<InboundState> {
   countLedgerWork('inboundVerifications');
   const clone = (s: InboundState): InboundState => ({
@@ -950,7 +950,7 @@ export async function verifyInboundLedger(
                 selected.original,
                 result.position,
                 lifetime,
-                observeFork,
+                (updates) => observeFork(updates, record.seq),
               );
             state.conflict = true;
           } else if (result.kind === 'received') {

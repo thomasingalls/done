@@ -3,7 +3,9 @@ import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Y, hasPendingUpdates } from '../src/crdt/yjs';
 import { compareCoverage as referenceCoverage } from './coverage-identity/reference';
-import { compareIdentityCoverage } from '../src/crdt/identityCoverage';
+import { compareIdentityCoverage, compareOrdinaryCoverage } from '../src/crdt/identityCoverage';
+import { ordinaryIdentity } from '../src/crdt/ordinaryIdentity';
+import { CoverageIdentityConflict, LocalBaselineError } from '../src/crdt/localBaselineError';
 
 const differential: {
   saved: Uint8Array[];
@@ -22,6 +24,20 @@ function compareCoverage(saved: readonly Uint8Array[], originals: readonly Uint8
 afterEach(async () => {
   for (const c of differential.splice(0)) {
     expect(await compareIdentityCoverage(c.saved, c.originals, () => undefined)).toBe(c.expected);
+    const index = ordinaryIdentity(),
+      step = () => undefined;
+    try {
+      const actual = await index
+        .append({ saved: c.saved, originals: c.originals, forks: [] }, step)
+        .catch((error) => {
+          if (error instanceof CoverageIdentityConflict) return error.code;
+          if (error instanceof LocalBaselineError && error.reason === 'integrity') return 'missing';
+          throw error;
+        });
+      expect(actual).toBe(await compareOrdinaryCoverage(c.saved, c.originals, [], step));
+    } finally {
+      index.clear();
+    }
   }
 });
 
@@ -391,5 +407,44 @@ it('covers two writers replayed from update rows or a compacted snapshot', () =>
       },
     ),
     { seed: 600599, numRuns: 100 },
+  );
+});
+
+it('checks the growing ordinary index against an independent full traversal at every prefix', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(
+        fc.record({
+          second: fc.boolean(),
+          at: fc.nat(50),
+          remove: fc.boolean(),
+          text: fc.constantFrom('a', 'xy', '📝'),
+        }),
+        { minLength: 4, maxLength: 19 },
+      ),
+      async (ops) => {
+        const peers = [writer(41), writer(52)],
+          raw: Uint8Array[] = [],
+          proof = ordinaryIdentity();
+        try {
+          for (const op of ops) {
+            const i = Number(op.second),
+              own = peers[i]!,
+              t = own.d.getText('goals');
+            if (op.remove && t.length) t.delete(op.at % t.length, 1);
+            else t.insert(op.at % (t.length + 1), op.text);
+            const u = own.rows.at(-1)!;
+            Y.applyUpdate(peers[1 - i]!.d, u);
+            raw.push(u);
+            expect(
+              await proof.append({ saved: [u], originals: [u], forks: [] }, () => undefined),
+            ).toBe(await compareOrdinaryCoverage(raw, raw, [], () => undefined));
+          }
+        } finally {
+          proof.clear();
+        }
+      },
+    ),
+    { seed: 627, numRuns: 40 },
   );
 });

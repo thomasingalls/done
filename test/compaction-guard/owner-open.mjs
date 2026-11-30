@@ -3,6 +3,7 @@ import test from 'node:test';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'vite';
+import { execFileSync } from 'node:child_process';
 import { appendProfile, heapProfile } from './append-profile.mjs';
 import { native, selected as selectLegacy } from '../account-editing/fixtures.mjs';
 import { selected, args } from '../account-receive/fixtures.mjs';
@@ -19,6 +20,10 @@ async function fixture(t) {
             enforce: 'pre',
             transform(source, id) {
               if (!id.endsWith('/src/crdt/accountReceive.ts')) return;
+              // Repeat the phase 621/623 experiments against their original owner.
+              source = execFileSync('git', ['show', 'd08d378fa:src/crdt/accountReceive.ts'], {
+                encoding: 'utf8',
+              });
               const at =
                 '          const result: AccountLedgerView = { delivery, inbound, census };';
               if (source.split(at).length !== 2) throw Error('Cold verification boundary changed');
@@ -301,4 +306,41 @@ test('a receiving Account retains content on trim and reopens with identical wri
   console.log(report);
   if (process.env.OPEN_RESULT)
     writeFileSync(process.env.OPEN_RESULT, JSON.stringify(report, null, 2) + '\n');
+});
+
+test('an inconclusive historical state opens, accepts writing, keeps every row on trim and reopens', async (t) => {
+  const f = await fixture(t),
+    item = await selected(f, 'trimmed-emoji');
+  await f.page.evaluate(async (item) => {
+    const first = await Harness.openOwnedReceivingAccountWorkspace(optionsFor(item));
+    await first.workspace.whenDurable();
+    await first.workspace.close();
+    await Harness.addPositions(item.slotId, item.code, 0, 0, true);
+    const owner = await Harness.openOwnedReceivingAccountWorkspace(optionsFor(item)),
+      ws = owner.workspace;
+    try {
+      const at = ws.read().master.length;
+      await ws
+        .text({ kind: 'master' })
+        .input(
+          { name: 'insert', text: 'still editable' },
+          { ranges: [{ anchor: at, head: at }], main: 0 },
+        ).accepted;
+      await ws.whenDurable();
+      const before = await Harness.sizes(item.scope.principalId, item.scope.workspaceId);
+      await Harness.measureRetained(() => owner.compactContent());
+      const after = await Harness.sizes(item.scope.principalId, item.scope.workspaceId);
+      if (JSON.stringify(before) !== JSON.stringify(after))
+        throw Error('Inconclusive evidence changed');
+    } finally {
+      await ws.close();
+    }
+    const fresh = await Harness.openOwnedReceivingAccountWorkspace(optionsFor(item));
+    try {
+      if (!fresh.workspace.read().master.endsWith('still editable'))
+        throw Error('Accepted edit missing');
+    } finally {
+      await fresh.workspace.close();
+    }
+  }, args(item));
 });

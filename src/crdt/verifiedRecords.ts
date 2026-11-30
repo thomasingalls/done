@@ -95,6 +95,7 @@ export function createVerifiedRecords<T>(
   options: {
     /** Private Account verifiers only: callbacks transfer their result and never mutate prior data. */
     ownResults?: true;
+    trackPrefix?: true;
   } = {},
 ) {
   const ownResults = options.ownResults === true;
@@ -153,12 +154,13 @@ export function createVerifiedRecords<T>(
     async verify(
       records: readonly OpenedRecord[],
       token: unknown,
-      check: (copy: OpenedRecord[]) => Promise<T>,
+      check: (copy: OpenedRecord[], equalPrefix: number) => Promise<T>,
       current: () => void,
       extend?: (
         previous: Readonly<T>,
         before: readonly OpenedRecord[],
         candidate: OpenedRecord[],
+        equalPrefix: number,
       ) => Promise<T | undefined>,
       checkpoint?: CpuCheckpoint,
     ): Promise<void> {
@@ -192,7 +194,7 @@ export function createVerifiedRecords<T>(
         const at = ++revision;
         let prefix = 0;
         const prefixed = ledgerWorkStart();
-        if (ownResults && before)
+        if ((ownResults || options.trackPrefix) && before)
           while (prefix < Math.min(before.length, records.length)) {
             const a = before[prefix]!,
               b = records[prefix]!;
@@ -221,9 +223,9 @@ export function createVerifiedRecords<T>(
         try {
           result =
             previous !== undefined && before && extend
-              ? await extend(previous, before, candidate)
+              ? await extend(previous, before, candidate, prefix)
               : undefined;
-          result ??= await check(candidate);
+          result ??= await check(candidate, prefix);
           current();
           if (at !== revision) throw Error('Verification view was invalidated');
           // Results may reference candidate or predecessor buffers. Public projections remain copies.

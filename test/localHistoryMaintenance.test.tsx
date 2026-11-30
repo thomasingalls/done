@@ -535,3 +535,19 @@ it('names a proved identity conflict while keeping the general notice for other 
     await f.close();
   }
 });
+
+it('shows an inconclusive source verdict in History without interrupting the editor', async () => {
+  const f = await fixture();
+  try {
+    for (const sourceCoverage of ['unresolved', 'pending'] as const) {
+      await f.update({ phase: 'idle', reason: undefined, sourceCoverage });
+      expect(f.host.querySelector('code')?.textContent).toBe(sourceCoverage);
+      expect(f.host.querySelector('[role=status]')).toBeNull();
+      expect(f.host.querySelector('details')!.open).toBe(false);
+    }
+    await f.update({ phase: 'idle', reason: undefined });
+    expect(f.host.querySelector('code')).toBeNull();
+  } finally {
+    await f.close();
+  }
+});

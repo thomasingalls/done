@@ -80,6 +80,7 @@ export interface AccountLedgerIndexes {
   epoch: number;
 }
 export interface AccountLedgerView {
+  sourceCoverage?: 'covered' | 'unresolved' | 'pending';
   baseline?: Pick<
     import('./localBaselineShadow').AccountBaselineRead,
     'anchor' | 'firstSuffix' | 'records'
@@ -597,5 +598,10 @@ export function sameAccountLedger(a: AccountLedgerView, b: AccountLedgerView): b
       )
     );
   };
-  return same(a.census, b.census) && same(a.delivery, b.delivery) && same(a.inbound, b.inbound);
+  return (
+    a.sourceCoverage === b.sourceCoverage &&
+    same(a.census, b.census) &&
+    same(a.delivery, b.delivery) &&
+    same(a.inbound, b.inbound)
+  );
 }

@@ -285,6 +285,11 @@ export function LocalHistoryMaintenance({
       >
         {reduced ? reduced.lines[0] : message}
       </p>
+      {status.sourceCoverage && (
+        <p className="menu-note">
+          Source coverage <code>{status.sourceCoverage}</code>
+        </p>
+      )}
       {reduced?.lines.slice(1).map((line) => (
         <p className="menu-note" key={line}>
           {line}

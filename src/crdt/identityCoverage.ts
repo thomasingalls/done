@@ -10,7 +10,7 @@ export type IdentityCoverage =
   | 'coverage-identity-conflict';
 type Observation = 'agree' | 'unresolved' | 'coverage-identity-conflict';
 type Range = { clock: number; len: number };
-type Frame = ReturnType<typeof decode>;
+type Frame = ReturnType<typeof Y.decodeUpdate> & { bytes: Uint8Array; cuts: Cuts };
 type Cuts = Map<number, Set<number>>;
 type Claim = { struct: Y.Item | Y.GC; frame: Frame };
 
@@ -57,7 +57,7 @@ function readV1Frame(bytes: Uint8Array) {
   return frame;
 }
 
-function decode(input: Uint8Array) {
+function decode(input: Uint8Array): Frame {
   const cuts: Cuts = new Map();
   const bytes = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
   const { structs, ds } = readV1Frame(bytes);
@@ -308,6 +308,7 @@ async function replayCoverage(
   saved: Frame[],
   originals: Frame[],
   checkpoint: CpuCheckpoint,
+  ordinary = false,
 ): Promise<IdentityCoverage> {
   const structs = rangesByClient(
     [...claimsByClient(saved)].map(
@@ -319,11 +320,10 @@ async function replayCoverage(
     ),
   );
   const savedDeletes = deletionEvidence(saved);
-  if (
+  const erasedWithoutWitness =
     !justifiedErasures(saved, savedDeletes) ||
-    !justifiedErasures(originals, deletionEvidence([...saved, ...originals]))
-  )
-    return 'unresolved';
+    !justifiedErasures(originals, deletionEvidence([...saved, ...originals]));
+  if (erasedWithoutWitness && !ordinary) return 'unresolved';
   const doc = new Y.Doc({ gc: false });
   let base: ReturnType<typeof forkDoc> | undefined;
   let equalBase = false;
@@ -335,7 +335,7 @@ async function replayCoverage(
     }
     const deletions = rangesByClient([...savedDeletes, ...Y.snapshot(doc).ds.clients]);
     const pending = hasPendingUpdates(doc);
-    let unresolved = false;
+    let unresolved = erasedWithoutWitness;
     for (const frame of originals) {
       const pause = checkpoint();
       if (pause) await pause;
@@ -456,7 +456,7 @@ async function compareFrames(
       // Uninterpreted saved bytes could cover a seemingly absent frame. The independently
       // authenticated receiver still checks admitted logical coverage before this comparison.
       if (savedUnknown) return 'unresolved';
-      const replay = await replayCoverage(saved, other, step);
+      const replay = await replayCoverage(saved, other, step, true);
       if (replay === 'missing') return replay;
       return unreadable || agreement === 'unresolved' ? 'unresolved' : replay;
     }
@@ -466,3 +466,7 @@ async function compareFrames(
     return 'unresolved';
   }
 }
+
+// Shared primitives for the ordinary owner's append index. The deletion comparator
+// retains its independent traversal and replay obligations.
+export { decode as decodeIdentityFrame, overlap as identityOverlap, type Claim as IdentityClaim };

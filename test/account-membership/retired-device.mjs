@@ -9,7 +9,11 @@ import {
 import { decodeSubmit } from '../../account-protocol/deliveryTransport.ts';
 import { retiredDeviceBundle } from './retired-device-build.mjs';
 
-export async function reducedDeviceInstall(t, membershipReadingFixture) {
+export async function reducedDeviceInstall(
+  t,
+  membershipReadingFixture,
+  checkOrdinaryConflict = false,
+) {
   const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
@@ -193,6 +197,22 @@ export async function reducedDeviceInstall(t, membershipReadingFixture) {
           'Generated signed control rows ' + (startRows - count) + '/' + startRows + '\n',
         );
     }
+  }
+  if (checkOrdinaryConflict) {
+    for (const letter of ['A', 'B']) {
+      const doc = new Y.Doc({ gc: false });
+      doc.clientID = 0x614627;
+      try {
+        await send('existing', ++a, () => doc.getText('master').insert(0, letter), doc);
+      } finally {
+        doc.destroy();
+      }
+      if (letter === 'A') assert.equal((await readA()).kind, 'received');
+      else await assert.rejects(readA(), /coverage-identity-conflict/);
+    }
+    await page.evaluate(() => MembershipActivation.closeEditor());
+    await assert.rejects(open(), /coverage-identity-conflict/);
+    return;
   }
   await grow(depth - 14);
   await send('existing', ++a, () => append(' First cut.'));

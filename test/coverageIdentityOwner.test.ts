@@ -1,4 +1,6 @@
 // @vitest-environment node
+// Register the independently signed fork fixtures in the ordinary owner suite.
+import './local-baseline/replay-observation-boundary.test.mjs';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as envelopes from '../account-protocol/envelope';
 import * as retentionCoverage from '../src/crdt/retentionCoverage';

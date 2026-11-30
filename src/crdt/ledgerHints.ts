@@ -2,7 +2,9 @@
 import type { LocalRetentionHint } from './automaticLocalRetention';
 
 const key = (hint: LocalRetentionHint | undefined) =>
-  hint ? `${hint.revision}:${hint.records}${hint.fold ? ':fold' : ''}` : '';
+  hint
+    ? `${hint.revision}:${hint.records}${hint.fold ? ':fold' : ''}:${hint.sourceCoverage ?? ''}`
+    : '';
 
 /**
  * Owner-side hints derived from the last adopted ledger view.

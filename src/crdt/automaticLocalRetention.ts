@@ -20,6 +20,7 @@ export type { LocalRetentionCause, LocalRetentionDetail } from './localRetention
 export interface LocalRetentionHint {
   readonly revision: number;
   readonly records: number;
+  readonly sourceCoverage?: LocalRetentionStatus['sourceCoverage'];
   /** The adopted view holds an installation older builds cannot replay (`InboundState.foldDue`).
    * Its reduction is due now: no growth threshold or cooldown, every other check unchanged. */
   readonly fold?: true;
@@ -186,6 +187,7 @@ export function createAutomaticLocalRetention(options: {
   // Shown only beside reason `capacity`; cleared by every other outcome.
   let detail: LocalRetentionDetail | undefined;
   let sourceCoverage: LocalRetentionStatus['sourceCoverage'];
+  let openCoverage: LocalRetentionStatus['sourceCoverage'];
   let wakes = 0;
   let attempts = 0,
     interruptions = 0,
@@ -273,7 +275,9 @@ export function createAutomaticLocalRetention(options: {
             : 'idle';
     const hold = holdLevel();
     const shown = reason === 'capacity' ? detail : undefined;
-    const source = reason === 'ineligible' && !running && !closed ? sourceCoverage : undefined;
+    const source = closed
+      ? undefined
+      : (openCoverage ?? (reason === 'ineligible' && !running ? sourceCoverage : undefined));
     if (
       status.phase === phase &&
       status.reason === reason &&
@@ -340,6 +344,7 @@ export function createAutomaticLocalRetention(options: {
   };
   const observation = () => {
     const { ready, hint, synchronized, hold, deferPolls, routineSync } = options.observe();
+    openCoverage = hint?.sourceCoverage;
     const fold = hint?.fold === true;
     // The episode ends when the owner stops reporting a fold; the next one starts a new streak.
     if (hint && !fold) foldStreak = 0;

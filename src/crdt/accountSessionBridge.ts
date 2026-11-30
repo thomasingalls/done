@@ -208,8 +208,7 @@ function local(input: unknown): LocalRetentionStatus {
   const reduction = facts === undefined ? undefined : copyReductionFacts(facts);
   const v: LocalRetentionStatus = {
     ...rest,
-    ...(rest.reason === 'ineligible' &&
-    (sourceCoverage === 'pending' || sourceCoverage === 'unresolved')
+    ...(rest.phase !== 'closed' && (sourceCoverage === 'pending' || sourceCoverage === 'unresolved')
       ? { sourceCoverage }
       : {}),
     ...(detail ? { detail } : {}),

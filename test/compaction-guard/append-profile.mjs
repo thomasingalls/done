@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 // Test-only placement experiment on a generated ordinary Account with normal storage validation.
 // Use one additional edit at comparator entry to observe whether the page's input actually waits.
 export function appendProfile() {
@@ -46,6 +47,11 @@ export function heapProfile() {
     enforce: 'pre',
     transform(code, id) {
       if (!id.endsWith('/src/crdt/identityCoverage.ts')) return;
+      code = execFileSync('git', ['show', 'd08d378fa:src/crdt/identityCoverage.ts'], {
+        encoding: 'utf8',
+      });
+      // The current owner's unused transitive modules still import the observation primitives.
+      code += '\nexport { decode as decodeIdentityFrame, overlap as identityOverlap };\n';
       for (const [before, name] of [
         ['    const saved = await read(savedRows),', 'begin'],
         ['    const agreement = await compareClaims', 'decoded'],

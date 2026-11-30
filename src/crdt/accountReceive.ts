@@ -1,3 +1,7 @@
+import { CoverageIdentityConflict, LocalBaselineError } from './localBaselineError';
+import { ordinaryIdentity } from './ordinaryIdentity';
+import { replayObservations } from './replayObservations';
+import { compareOrdinaryCoverage } from './identityCoverage';
 import { receiveOriginalsFit, type ReceiveOriginalsUsage } from './receiveOriginalsBudget';
 import { WARM_AUDIT_MS, WARM_AUDIT_ROWS } from './warmContent';
 import { WARM_AUDIT_FORCE_POSITIONS } from './warmAuditStart';
@@ -296,8 +300,18 @@ async function openAccountReceiveOwner(
   const recordOwnership =
     incremental && import.meta.env?.['VITE_ACCOUNT_RECORD_OWNERSHIP'] !== '0' ? 'shared' : 'cloned';
   const verified = createVerifiedRecords<AccountLedgerView>({
+    trackPrefix: true,
     ...(recordOwnership === 'shared' ? { ownResults: true as const } : {}),
   });
+  let identityProof: ReturnType<typeof ordinaryIdentity> | undefined;
+  let checkedRows = 0;
+  let ordinaryStatus: 'pending' | 'unresolved' | undefined;
+  const clearOrdinary = () => {
+    identityProof?.clear();
+    identityProof = undefined;
+    checkedRows = 0;
+    ordinaryStatus = undefined;
+  };
   let baselineReading = false;
   let verifiedCounter: import('./contentRecord').ContentCounter | undefined;
   // Scheduling hints from the last adopted view: retention growth and the full-check path.
@@ -484,6 +498,7 @@ async function openAccountReceiveOwner(
   let invalidateFinalPermission = () => {};
   let retentionAuthority = {};
   const invalidateAuthority = (checkedTransition = false) => {
+    clearOrdinary();
     ledgerHints.withdraw();
     retentionAuthority = {};
     if (checkedTransition) baselineShadow?.authorityChanged();
@@ -696,9 +711,15 @@ async function openAccountReceiveOwner(
         } catch {
           /* No adopted view for these rows: no fold is reported. */
         }
-        return { revision, records: records.length, ...(fold ? { fold: true as const } : {}) };
+        return {
+          revision,
+          records: records.length,
+          ...(fold ? { fold: true as const } : {}),
+          ...(ordinaryStatus ? { sourceCoverage: ordinaryStatus } : {}),
+        };
       };
       if (baseline) {
+        clearOrdinary();
         // The carrier has either fully replayed the authenticated origin or extended its private
         // reduced view under fresh authority. Never send these physical suffix rows to zero-origin replay.
         try {
@@ -738,11 +759,79 @@ async function openAccountReceiveOwner(
       // Whether the view this call adopts kept its continuation indexes. Undefined: no ledger
       // check ran (byte-equal view), or reference mode, where every check is full by choice.
       let adoptedIndexes: boolean | undefined;
+      // The verified-record owner gives us the exact unchanged prefix. Rebuild on replacement,
+      // cold ownership or authority invalidation. A rejected extension discards the whole proof.
+      const observe = (
+        records: import('./contentRecord').OpenedRecord[],
+        equalPrefix: number,
+        audit = false,
+      ) => {
+        const old =
+          !audit && identityProof && checkedRows > 0 && equalPrefix >= checkedRows
+            ? checkedRows
+            : 0;
+        const expectedAuthority = retentionAuthority;
+        const after = records[old - 1]?.seq ?? 0;
+        const o = replayObservations();
+        return {
+          admitted: (updates: readonly Bytes[], seq: number) => {
+            if (seq > after) o.observe(updates);
+          },
+          fork: (updates: readonly Bytes[], seq: number) => {
+            if (seq > after) o.observeFork(updates);
+          },
+          clear: o.clear,
+          async finish(census: AccountLedgerView['census']) {
+            const step =
+              cpuCheckpoint(task) ??
+              (() => {
+                task.step(() => {});
+              });
+            const sources = census.delivery.spool.sourceRecords;
+            // Source records are in physical sequence order in both the census and its extension.
+            let start = sources.length;
+            while (start && sources[start - 1]!.seq > after) start--;
+            await o.sources(
+              sources
+                .slice(start)
+                .filter((r) => r.kind === 'outbound')
+                .map((r) => r.bytes),
+              route,
+              step,
+            );
+            const e = o.evidence(records.slice(old));
+            if (audit) {
+              const verdict = await compareOrdinaryCoverage(e.saved, e.originals, e.forks, step);
+              if (verdict === 'coverage-identity-conflict') throw new CoverageIdentityConflict();
+              if (verdict === 'missing') throw new LocalBaselineError('integrity');
+              return verdict;
+            }
+            if (expectedAuthority !== retentionAuthority)
+              throw Error('Ordinary verification authority changed');
+            if (!old) {
+              clearOrdinary();
+              identityProof = ordinaryIdentity();
+            }
+            const proof = identityProof!;
+            const verdict = await proof.append(e, step);
+            if (proof !== identityProof || expectedAuthority !== retentionAuthority) {
+              proof.clear();
+              throw Error('Ordinary verification lifetime changed');
+            }
+            task.step(() => {});
+            checkedRows = records.length;
+            ordinaryStatus = verdict === 'covered' ? undefined : verdict;
+            return verdict;
+          },
+        };
+      };
       const checkFull = async (
         records: import('./contentRecord').OpenedRecord[],
         audit = false,
+        equalPrefix = 0,
       ): Promise<AccountLedgerView> => {
         const syntaxTurn = createInboundReceiptTurn();
+        const observations = observe(records, equalPrefix, audit);
         const began = performance.now();
         countLedger('full');
         const isolated = audit ? createInboundCoverage() : undefined;
@@ -829,6 +918,8 @@ async function openAccountReceiveOwner(
             },
             undefined,
             syntaxTurn,
+            observations.admitted,
+            observations.fork,
           );
           if (composed) {
             const check = (updates: readonly Bytes[]) => checking.check(records, updates);
@@ -856,7 +947,8 @@ async function openAccountReceiveOwner(
               ...census.installations.map((e) => 'history:' + e.record.seq),
             ]),
           );
-          const result: AccountLedgerView = { delivery, inbound, census };
+          const sourceCoverage = await observations.finish(census);
+          const result: AccountLedgerView = { delivery, inbound, census, sourceCoverage };
           if (incremental && !audit) {
             const indexes = await indexVerifiedLedger(
               result,
@@ -878,6 +970,7 @@ async function openAccountReceiveOwner(
           return result;
         } finally {
           syntaxTurn.dispose();
+          observations.clear();
           isolated?.clear();
           measureLedger('full', began);
         }
@@ -887,11 +980,14 @@ async function openAccountReceiveOwner(
         await verified.verify(
           records,
           view ?? {},
-          checkFull,
+          (rows, prefix) => checkFull(rows, false, prefix),
           () => task.step(() => {}),
           incremental
-            ? async (previous, before, records) => {
+            ? async (previous, before, records, prefix) => {
+                if (!identityProof || checkedRows !== before.length || prefix !== before.length)
+                  return;
                 const syntaxTurn = createInboundReceiptTurn();
+                const observations = observe(records, prefix);
                 const began = performance.now();
                 try {
                   const next = await extendAccountLedger(
@@ -928,6 +1024,8 @@ async function openAccountReceiveOwner(
                     },
                     { state: previous.inbound, after: before.at(-1)?.seq ?? 0 },
                     syntaxTurn,
+                    observations.admitted,
+                    observations.fork,
                   );
                   if (composed)
                     advanceSelfReceive(
@@ -938,7 +1036,8 @@ async function openAccountReceiveOwner(
                       (updates) => checking.check(records, updates),
                       previous.delivery.acceptedThrough,
                     );
-                  const result = { ...next, inbound };
+                  const sourceCoverage = await observations.finish(next.census);
+                  const result = { ...next, inbound, sourceCoverage };
                   // Validate the fresh retained graph's observation inputs and extents after
                   // replay adds originals/proofs. Since phase 567 no size drops the indexes here.
                   accountLedgerLogicalRows(result, records, memo.ownedBytes(), recordOwnership);
@@ -956,6 +1055,7 @@ async function openAccountReceiveOwner(
                   return result;
                 } finally {
                   syntaxTurn.dispose();
+                  observations.clear();
                   measureLedger('incremental', began);
                 }
               }
@@ -1007,6 +1107,7 @@ async function openAccountReceiveOwner(
           throw e;
         }
         ledgerHints.abandon();
+        clearOrdinary();
         verified.clear();
         verifiedCounter = undefined;
         memo.clear();
@@ -1019,6 +1120,7 @@ async function openAccountReceiveOwner(
       );
     },
     dispose() {
+      clearOrdinary();
       auditAlive = false;
       auditWake = undefined;
       resetSemanticAudit();

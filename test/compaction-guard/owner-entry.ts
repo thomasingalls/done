@@ -42,7 +42,13 @@ const done = (t: IDBTransaction) =>
     t.oncomplete = () => yes();
     t.onabort = () => no(t.error);
   });
-export async function addPositions(slot: string, code: string, pairs: number, extra = 0) {
+export async function addPositions(
+  slot: string,
+  code: string,
+  pairs: number,
+  extra = 0,
+  trimmedEmoji = false,
+) {
   if (!usesFakeStorage()) throw Error('Expected disposable database');
   return withPromotionSlot(slot, code, async (task) => {
     const v = await readPromotion(task, slot, code),
@@ -244,6 +250,21 @@ export async function addPositions(slot: string, code: string, pairs: number, ex
           );
           previous = result.link;
           if (n % 64 === 0 || n === pairs) await flush();
+        }
+        if (trimmedEmoji) {
+          // Physical evidence retained by the historical merge: a state and an original
+          // capsule, with neither independent half-deletion still present as a saved row.
+          const text = doc.getText('master');
+          text.insert(0, '📝');
+          const original = update.slice();
+          text.delete(0, 1);
+          text.delete(0, 1);
+          await put('state', new Uint8Array(Y.encodeStateAsUpdate(doc)));
+          await put(
+            'outbound',
+            makeSourceCapsule(route, [{ actor: route.principal, kind: 'human', bytes: original }]),
+          );
+          await flush();
         }
         // Exact-depth fixture padding uses bare idempotent update rows from this same document.
         for (let i = 0; i < extra; i++) await put('update', update);

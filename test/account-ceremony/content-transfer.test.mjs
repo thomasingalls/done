@@ -8348,3 +8348,8 @@ test('retired checkpoint cut on a physically reduced device keeps a concurrent e
   const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');
   await reducedDeviceInstall(t, membershipReadingFixture);
 });
+
+test('ordinary Account refuses a contradictory peer append and cold reopen', async (t) => {
+  const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');
+  await reducedDeviceInstall(t, membershipReadingFixture, true);
+});

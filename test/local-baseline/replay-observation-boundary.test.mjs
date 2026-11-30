@@ -5,6 +5,7 @@ import { inspectInbound, verifyInboundLedger } from '../../src/crdt/inboundLedge
 import { retentionEvidence, eraseOriginals } from '../../src/crdt/retentionCoverage';
 import { compareIdentityCoverage, compareOrdinaryCoverage } from '../../src/crdt/identityCoverage';
 import { replayObservations } from '../../src/crdt/replayObservations';
+import { ordinaryIdentity } from '../../src/crdt/ordinaryIdentity';
 import { Y } from '../../src/crdt/yjs';
 
 function text(id, value) {
@@ -93,6 +94,17 @@ it.each([
         ),
       ).rejects.toThrow();
       expect(forkFrames).toBe(0);
+    }
+    const owner = ordinaryIdentity(),
+      step = () => undefined;
+    try {
+      expect(await owner.append({ ...ordinary, forks: [] }, step)).toBe('covered');
+      const next = owner.append({ saved: [], originals: [], forks: ordinary.forks }, step);
+      if (otherId === 77)
+        await expect(next).rejects.toMatchObject({ code: 'coverage-identity-conflict' });
+      else expect(await next).toBe('covered');
+    } finally {
+      owner.clear();
     }
     const deletion = await retentionEvidence(a.rows, c, a.ctx, () => undefined);
     try {
