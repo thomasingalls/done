@@ -309,6 +309,8 @@ async function openAccountReceiveOwner(
   let identityReadOnly = false;
   let retireWritableOwner: (() => void) | undefined;
   const unattributed = () => {
+    // The storage-only receiver has no readable workspace to open. Preserve its refusal.
+    if (principalId === undefined) throw new CoverageIdentityConflict();
     if (identityReadOnly) return;
     identityReadOnly = true;
     // If an audit discovers this after opening, retire the writable incarnation.
@@ -545,6 +547,7 @@ async function openAccountReceiveOwner(
   };
   const extension: CaptureExtension = {
     version: 9,
+    readOnlyAfterReplay: () => identityReadOnly,
     audit: {
       due: semanticAuditDue,
       delay: () =>
@@ -708,7 +711,7 @@ async function openAccountReceiveOwner(
     async activate(task, owner) {
       // Full ordinary startup authentication and old-journal recovery have completed before this
       // hook. Commit the floor before a writer can reserve or admit a multi-entry receipt.
-      if (!identityReadOnly && rangeWrites && inboundReceiptVersion !== 1) {
+      if (rangeWrites && inboundReceiptVersion !== 1) {
         const nextPayload = joined
           ? joinedPayload(
               await acknowledgeJoinedInboundReceiptVersion(

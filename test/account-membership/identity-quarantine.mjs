@@ -102,6 +102,17 @@ export async function checkPublisherQuarantine(
       delete globalThis.legacyFixtureRead;
       return result;
     });
+    await page.evaluate(() => {
+      const openTransaction = IDBDatabase.prototype.transaction;
+      globalThis.contentWriteTransactions = 0;
+      IDBDatabase.prototype.transaction = function (...args) {
+        if (args[1] === 'readwrite' && this.objectStoreNames.contains('outbound'))
+          globalThis.contentWriteTransactions++;
+        return openTransaction.apply(this, args);
+      };
+    });
+    const oldActivations = await page.evaluate(() => globalThis.writerActivations);
+    assert(oldActivations > 0);
     for (let i = 0; i < 2; i++) {
       await open();
       const view = await page.evaluate(async () => {
@@ -135,6 +146,12 @@ export async function checkPublisherQuarantine(
         await MembershipActivation.closeEditor();
         return v;
       });
+      assert.equal(
+        await page.evaluate(() => globalThis.writerActivations),
+        oldActivations,
+        'read-only opening entered writer activation',
+      );
+      assert.equal(await page.evaluate(() => globalThis.contentWriteTransactions), 0);
       assert.equal(view.readOnly, true);
       assert(view.text.includes('AX!'));
       assert.deepEqual(view.entries, previous);

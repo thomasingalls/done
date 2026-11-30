@@ -63,6 +63,8 @@ import type { ContentSelection } from './contentSelection';
 /** Internal composition hook; never supplied by application or transport callers. */
 export interface CaptureExtension {
   version: 7 | 8 | 9;
+  /** Evaluated after the full authenticated opening, before granting any writer upgrades. */
+  readOnlyAfterReplay?(): boolean;
   /** Private semantic oracle scheduling; readiness grants no verification or effect permission. */
   audit?: {
     due(): boolean;
@@ -197,7 +199,7 @@ export async function openAccountCaptureOwner(
           );
           await extension.initializeJoined(task, v);
           await owner.initialize(task);
-          await extension.activate(task, owner);
+          if (!extension.readOnlyAfterReplay?.()) await extension.activate(task, owner);
           return;
         }
         let v = await verifyAccountUnderPermit(task, options, extension?.version === 9 ? 9 : 8);
@@ -267,6 +269,7 @@ export async function openAccountCaptureOwner(
         );
         await extension?.initialize(task, v);
         await owner.initialize(task);
+        if (extension?.readOnlyAfterReplay?.()) return;
         if (extension) {
           if (v.marker.v < extension.version)
             await withPromotionRoot(task, v.claim, v.record, options.code, async (root, subtle) => {

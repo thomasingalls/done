@@ -25,6 +25,14 @@ export async function retiredDeviceBundle(conflictFixture = false) {
         name: 'observe-real-retired-install',
         enforce: 'pre',
         transform(source, id) {
+          if (conflictFixture === 'unattributed' && id.endsWith('/src/crdt/contentStore.ts')) {
+            const marker = 'async enableSpool(task: SessionTask) {';
+            if (source.split(marker).length !== 2) throw Error('Missing writer activation marker');
+            return source.replace(
+              marker,
+              marker + ' globalThis.writerActivations = (globalThis.writerActivations ?? 0) + 1;',
+            );
+          }
           if (conflictFixture && id.endsWith('/src/crdt/admittedWorkspace.ts')) {
             const marker = '  const read = (): WorkspaceSnapshot => {';
             if (source.split(marker).length !== 2) throw Error('Missing opened document fixture');
