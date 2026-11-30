@@ -20836,3 +20836,9 @@ The rollout of build `913b5864` completed. The operator unlocked the desktop, fo
 ### 2026-11-30 — Two-turn reduction progress save (phases 648–651)
 
 Reservation and publication each keep the journal and authority checks at page admission. Full source inspection and post-publication readback run outside admission. The generated browser runs recorded 16 progress-save holds under 100 ms. The planner completed under ten-second cuts at 36,864 records. The 44,900-record cut case remains open. [Measurements and scope](development-evidence/2026-11-27-post-release-repair/651-split-save-at-depth/README.md).
+
+### 2026-11-30 — Final replacement and interrupted progress (phases 652–657)
+
+One redundant physical census was removed. The final transaction can yield to input before its first replacement write. Once it writes, verified readback and rebinding the journal precede release. At 36,864 and 44,900 records the installed holds were 1036.2 and 959.8 ms. The 100 ms target remains open. [Final replacement measurements](development-evidence/2026-11-27-post-release-repair/657-final-replacement-at-depth/README.md).
+
+A burned progress-save reservation schedules its own retry. Separately, a test-only 500 ms fresh-work slice advanced a stuck planner by 774 verified receipts at 44,900 records. Completion at that depth under repeated ten-second cuts remains open. [Reservation retry](development-evidence/2026-11-27-post-release-repair/655-save-reservation-retry/README.md). [Ten-second planner cuts](development-evidence/2026-11-27-post-release-repair/656-planner-cut-attribution/README.md).
