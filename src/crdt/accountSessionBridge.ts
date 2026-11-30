@@ -200,14 +200,18 @@ function sync(input: unknown): SyncStatus {
   return Object.freeze(out);
 }
 function local(input: unknown): LocalRetentionStatus {
-  fields(input, ['phase', 'reason'], ['progress', 'detail', 'reduction']);
-  const { detail: raw, reduction: facts, ...rest } = input as LocalRetentionStatus;
+  fields(input, ['phase', 'reason'], ['progress', 'detail', 'reduction', 'sourceCoverage']);
+  const { detail: raw, reduction: facts, sourceCoverage, ...rest } = input as LocalRetentionStatus;
   // Presentation only: an unknown or malformed detail is dropped and the page falls back.
   const detail = rest.reason === 'capacity' ? copyRetentionDetail(raw) : undefined;
   // Phase 565, the same rule for the reduction's facts: malformed facts are dropped.
   const reduction = facts === undefined ? undefined : copyReductionFacts(facts);
   const v: LocalRetentionStatus = {
     ...rest,
+    ...(rest.reason === 'ineligible' &&
+    (sourceCoverage === 'pending' || sourceCoverage === 'unresolved')
+      ? { sourceCoverage }
+      : {}),
     ...(detail ? { detail } : {}),
     ...(reduction ? { reduction } : {}),
   };

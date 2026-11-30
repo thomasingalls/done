@@ -42,7 +42,7 @@ const done = (t: IDBTransaction) =>
     t.oncomplete = () => yes();
     t.onabort = () => no(t.error);
   });
-export async function addPositions(slot: string, code: string, pairs: number) {
+export async function addPositions(slot: string, code: string, pairs: number, extra = 0) {
   if (!usesFakeStorage()) throw Error('Expected disposable database');
   return withPromotionSlot(slot, code, async (task) => {
     const v = await readPromotion(task, slot, code),
@@ -245,6 +245,9 @@ export async function addPositions(slot: string, code: string, pairs: number) {
           previous = result.link;
           if (n % 64 === 0 || n === pairs) await flush();
         }
+        // Exact-depth fixture padding uses bare idempotent update rows from this same document.
+        for (let i = 0; i < extra; i++) await put('update', update);
+        if (extra) await flush();
       } finally {
         kg.fill(0);
         doc.destroy();

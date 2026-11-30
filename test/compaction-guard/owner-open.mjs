@@ -11,6 +11,39 @@ async function fixture(t) {
   const b = await build({
     configFile: false,
     logLevel: 'error',
+    plugins: process.env.OPEN_TARGET
+      ? [
+          {
+            name: 'time-ordinary-coverage-in-actual-owner',
+            enforce: 'pre',
+            transform(source, id) {
+              if (!id.endsWith('/src/crdt/accountReceive.ts')) return;
+              const at =
+                '          const result: AccountLedgerView = { delivery, inbound, census };';
+              if (source.split(at).length !== 2) throw Error('Cold verification boundary changed');
+              return (
+                `import {retentionEvidence, eraseOriginals} from './retentionCoverage';
+          import {compareIdentityCoverage} from './identityCoverage';
+` +
+                source.replace(
+                  at,
+                  `if(globalThis.measureOrdinaryCoverage) {
+            const start = performance.now();
+            const evidence = await retentionEvidence(records,census,{...lifetime(task),inbound:base,route},budget ?? (()=>{ task.step(()=>{}); }));
+            try {
+              const extracted = performance.now();
+              const verdict = await compareIdentityCoverage(evidence.saved,evidence.originals,budget ?? (()=>{task.step(()=>{});}));
+              const end=performance.now();
+              globalThis.ordinaryChecks.push({rows:records.length, sources:evidence.originals.length, verdict,extractMs:extracted-start,compareMs:end-extracted,ms:end-start});
+            } finally {eraseOriginals(evidence);}
+          }
+` + at,
+                )
+              );
+            },
+          },
+        ]
+      : [],
     define: {
       'import.meta.env.VITE_ACCOUNT_LEDGER_PROFILE': JSON.stringify('1'),
       'import.meta.env.VITE_ACCOUNT_LEDGER': JSON.stringify('incremental'),
@@ -83,8 +116,19 @@ test('a receiving Account retains content on trim and reopens with identical wri
     };
   });
   await page.evaluate(
-    async ({ item, pairs }) => Harness.addPositions(item.slotId, item.code, pairs),
-    { item: args(item), pairs },
+    async ({ item, pairs, target }) => {
+      const counts = await Harness.sizes(item.scope.principalId, item.scope.workspaceId);
+      const n = Object.values(counts).reduce((s, n) => s + n, 0);
+      if (target)
+        return Harness.addPositions(
+          item.slotId,
+          item.code,
+          Math.floor((target - n) / 9),
+          (target - n) % 9,
+        );
+      return Harness.addPositions(item.slotId, item.code, pairs);
+    },
+    { item: args(item), pairs, target: Number(process.env.OPEN_TARGET) || 0 },
   );
   const open = () =>
     page.evaluate(async (item) => {
@@ -124,6 +168,31 @@ test('a receiving Account retains content on trim and reopens with identical wri
         hash,
       };
     }, args(item));
+  if (process.env.OPEN_TARGET) {
+    const rows = Number(process.env.OPEN_TARGET),
+      arms = [];
+    for (const enabled of [false, true]) {
+      await page.evaluate((v) => {
+        globalThis.measureOrdinaryCoverage = v;
+        globalThis.ordinaryChecks = [];
+      }, enabled);
+      const o = await open();
+      assert.equal(
+        Object.values(o.counts).reduce((s, n) => s + n, 0),
+        rows,
+      );
+      assert.equal(o.status, 'active');
+      const checks = await page.evaluate(() => globalThis.ordinaryChecks);
+      assert.equal(checks.length, enabled ? 1 : 0);
+      if (enabled) assert.equal(checks[0].verdict, 'covered');
+      arms.push({ enabled, ms: o.ms, checks, counts: o.counts, hash: o.hash });
+    }
+    assert.equal(arms[0].hash, arms[1].hash);
+    for (const arm of arms) delete arm.hash;
+    if (process.env.OPEN_RESULT)
+      writeFileSync(process.env.OPEN_RESULT, JSON.stringify({ rows, arms }) + '\n');
+    return;
+  }
   const before = await open();
   assert.equal(before.status, 'active');
   assert.ok(before.charCount >= pairs);

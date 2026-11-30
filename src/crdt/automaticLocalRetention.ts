@@ -64,6 +64,8 @@ export interface LocalRetentionStatus {
   readonly progress?: RetentionProgress & { readonly attempt: number; readonly elapsedMs: number };
   /** Present only with reason `capacity`, when the owner knows which cause fired. */
   readonly detail?: LocalRetentionDetail;
+  /** Last inconclusive source check for this parked ordinary history. Presentation only. */
+  readonly sourceCoverage?: 'pending' | 'unresolved';
   /** Phase 565, presentation only: what the reduction in progress (or the one that just
    * finished) has done and measured during this open, from the first pass that reported progress.
    * Kept in memory; cleared when a new reduction begins after one finished. */
@@ -108,7 +110,12 @@ export interface LocalRetentionObservation {
 }
 /** The owner's measurements of an attempt, in milliseconds (phase 564). */
 export type LocalRetentionMeasure = (kind: 'setup' | 'save', ms: number) => void;
-type Outcome = { kind: string; reason?: string; detail?: unknown };
+type Outcome = {
+  kind: string;
+  reason?: string;
+  detail?: unknown;
+  coverage?: { stage: string; verdict: string };
+};
 const interruptedOutcomes = new WeakMap<Outcome, MaintenanceInterrupted>();
 /** Native scheduling metadata only. Serialization loses it and conservatively keeps 60 seconds. */
 export function localRetentionInterrupted(cause: MaintenanceInterrupted) {
@@ -178,6 +185,7 @@ export function createAutomaticLocalRetention(options: {
   let parked: string | undefined, reason: string | undefined;
   // Shown only beside reason `capacity`; cleared by every other outcome.
   let detail: LocalRetentionDetail | undefined;
+  let sourceCoverage: LocalRetentionStatus['sourceCoverage'];
   let wakes = 0;
   let attempts = 0,
     interruptions = 0,
@@ -265,11 +273,13 @@ export function createAutomaticLocalRetention(options: {
             : 'idle';
     const hold = holdLevel();
     const shown = reason === 'capacity' ? detail : undefined;
+    const source = reason === 'ineligible' && !running && !closed ? sourceCoverage : undefined;
     if (
       status.phase === phase &&
       status.reason === reason &&
       status.progress === progress &&
       status.detail === shown &&
+      status.sourceCoverage === source &&
       status.reduction === reduction &&
       publishedHold === hold
     )
@@ -280,6 +290,7 @@ export function createAutomaticLocalRetention(options: {
       reason,
       ...(progress ? { progress } : {}),
       ...(shown ? { detail: shown } : {}),
+      ...(source ? { sourceCoverage: source } : {}),
       ...(reduction ? { reduction } : {}),
     });
     for (const listener of [...listeners]) {
@@ -595,6 +606,11 @@ export function createAutomaticLocalRetention(options: {
         if (why === 'activity-or-journal') interruptions++;
         if (why === 'activity-or-journal' && holdSince !== undefined) holdCut = true;
         reason = result.reason;
+        const v = result.coverage;
+        sourceCoverage =
+          v?.stage === 'source' && (v.verdict === 'pending' || v.verdict === 'unresolved')
+            ? v.verdict
+            : undefined;
         // Presentation only: which limit fired. Parking and retry timing never read it.
         detail = why === 'capacity' ? copyRetentionDetail(result.detail) : undefined;
         const priorityOnly =

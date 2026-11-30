@@ -9564,3 +9564,16 @@ The operator clarified the scope of private messages:
 > (ii) The request and reply carry no content, keys or authority.
 > (iii) Say whether the request or reply can ever pass between two tabs. If it can, a peer that does not understand it counts as declining, with a test.
 > (iv) Report the time the exchange adds before the fence is taken, and show it does not itself delay a key.
+
+### 2026-11-30 — Opening an ordinary Account after an earlier trim
+
+> 2. Defer strict reads on existing ordinary stores, in this shape:
+>
+> (i) An inconclusive verdict ("unresolved" or "pending") never withholds opening, reading or editing. It withholds deletion only: no reduction and no trim on that store. This is the phase 602 rule applied to opening.
+> (ii) A proved `coverage-identity-conflict` still stops and keeps the evidence, as adopted in phase 599. "missing" keeps its existing integrity failure.
+> (iii) Preserve the rows in every case. Nothing in an inconclusive store is deleted or rewritten.
+> (iv) Make the verdict visible on the device without blocking: a status value the History section can show. No service logging. The wording is WAITING.
+> (v) (measure) Report what the check adds to a cold open at 36,864 and 44,900 saved records. If it adds more than 1 second, propose where it should run instead, mark that one question WAITING, and continue.
+> (vi) (measure) Count how many of the existing generated ordinary stores, trimmed by the released compactor, are inconclusive at open. Report the count and which fixtures.
+
+[Measurements and the outstanding placement decision](development-evidence/2026-11-27-post-release-repair/618-ordinary-coverage/README.md).

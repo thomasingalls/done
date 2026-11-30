@@ -14,7 +14,11 @@ function fixture() {
   const abort = new AbortController();
   const calls: {
     revision: number;
-    finish: (value: { kind: string; reason?: string }) => void;
+    finish: (value: {
+      kind: string;
+      reason?: string;
+      coverage?: { stage: string; verdict: string };
+    }) => void;
     fail: (error: Error) => void;
   }[] = [];
   const run = createAutomaticLocalRetention({
@@ -120,3 +124,39 @@ it.each([
   expect(f.calls).toHaveLength(1);
   f.abort.abort();
 });
+
+it.each([
+  ['source', 'unresolved', 'unresolved'],
+  ['source', 'pending', 'pending'],
+  ['candidate', 'unresolved', undefined],
+  ['transfer', 'pending', undefined],
+  ['source', 'private string', undefined],
+] as const)(
+  'exposes only inconclusive source verdicts to History (%s/%s)',
+  async (stage, verdict, expected) => {
+    const f = fixture();
+    f.run.wake();
+    await f.tick(QUIET);
+    f.calls[0]!.finish({ kind: 'skipped', reason: 'ineligible', coverage: { stage, verdict } });
+    await f.tick(0);
+    expect(f.run.status.phase).toBe('idle');
+    expect(f.run.status.sourceCoverage).toBe(expected);
+    const { captureAccountSessionState } = await import('../src/crdt/accountSessionBridge');
+    const state = {
+      login: 'connect',
+      sync: null,
+      automatic: null,
+      local: f.run.status,
+      devices: { remove: false, history: true, detached: false },
+    };
+    expect(captureAccountSessionState(state).local?.sourceCoverage).toBe(expected);
+    expect(
+      captureAccountSessionState({
+        ...state,
+        local: { ...state.local, sourceCoverage: 'private string' },
+      }).local?.sourceCoverage,
+    ).toBeUndefined();
+    f.run.dispose();
+    expect(f.run.status.sourceCoverage).toBeUndefined();
+  },
+);
