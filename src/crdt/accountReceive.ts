@@ -33,6 +33,7 @@ import {
   createAutomaticServiceHistory,
   hasAutomaticServiceHistory,
 } from '../account/automaticHistoryMaintenance';
+import { createPreparedHistoryFold } from './preparedHistoryFold';
 import { createRetentionReads } from './retentionReads';
 import { RetiredHistoryRequired, type RetiredCut } from './retainedHistory';
 import type { PreparedReceiveFinish } from './admissionQueue';
@@ -2147,6 +2148,7 @@ async function openAccountReceiveOwner(
     retiredEvidence?: ReadonlyMap<string, RetiredCut>,
     prepared = false,
     fencedFold?: string,
+    proof?: ReturnType<typeof createPreparedHistoryFold>,
   ) => {
     const bytes = input.slice();
     invalidateReadScheduling();
@@ -2181,20 +2183,32 @@ async function openAccountReceiveOwner(
         // Read before the cuts are applied to `current`, which moves its cursors.
         let needed: boolean | undefined;
         try {
-          const event = decodeHistoryInstall(bytes);
-          if (event.epoch !== base.authority.tip || event.head !== base.authority.head)
-            throw new ReceiveAuthorityChanged();
           if (describe(current).state === 'conflict') throw Error('Inbound stream is conflicted');
-          // Own plaintext before task.wait's final lifetime check may reject it.
-          await task.wait(async () => {
-            result = await verifyHistoryInstall(
-              base,
-              bytes,
-              current.installedHistory,
-              lifetime(task),
-              hasBaselineVerifier(),
-            );
-          });
+          const previous = current.installedHistory,
+            allowDuplicate = hasBaselineVerifier();
+          const checkedAuthority = retentionAuthority;
+          if (fencedFold && proof) {
+            // foldBlocked just freshly authenticated the live owner. This token is replaced on
+            // every authority invalidation, including custody transitions within the same epoch.
+            result = proof.take(bytes, checkedAuthority, previous, allowDuplicate);
+            if (!result) {
+              promote([]);
+              return { kind: 'prepare-again' as const };
+            }
+          } else {
+            const event = decodeHistoryInstall(bytes);
+            if (event.epoch !== base.authority.tip || event.head !== base.authority.head)
+              throw new ReceiveAuthorityChanged();
+            await task.wait(async () => {
+              result = await verifyHistoryInstall(
+                base,
+                bytes,
+                previous,
+                lifetime(task),
+                allowDuplicate,
+              );
+            });
+          }
           needed = needsSnapshot(current, result!.heads);
           if (result!.duplicate) {
             check();
@@ -2237,6 +2251,10 @@ async function openAccountReceiveOwner(
               if (prepared) {
                 const refusal = await foldBlocked(task, owner, route);
                 if (refusal) return defer(await key(), refusal);
+                if (proof) {
+                  proof.keep(bytes, checkedAuthority, previous, allowDuplicate, result!);
+                  result = undefined;
+                }
                 promote([]);
                 return { kind: 'fence-required' as const };
               }
@@ -3970,6 +3988,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
     };
     const receiveHistory = async () => {
       let bytes: Bytes | null = null;
+      const proof = createPreparedHistoryFold(carrier.signal);
       try {
         const fetched = await fetchHistory();
         if (!fetched) return false;
@@ -3979,13 +3998,13 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
         // Phase 591: through the prepared handoff, as receipts are received, the page keeps taking
         // input while the snapshot is checked, committed and read back in one storage task, and
         // shows it in a short final job. An install that would make a reduction due is redone on
-        // the fenced path, where every check runs again under the page fence.
+        // the fenced path, which rechecks every mutable input and consumes the exact verified bytes.
         // A fold needs a preflight even in the reference receive configuration.
         let fenced = !preparedRemote && !hasAutomaticLocalRetention();
         let foldKey: string | undefined;
         for (;;) {
           const installFenced = (evidence: Bytes, promote: (updates: readonly Bytes[]) => void) =>
-            installHistory(evidence, promote, fetched.check, verified, false, foldKey);
+            installHistory(evidence, promote, fetched.check, verified, false, foldKey, proof);
           const result = fenced
             ? await (foldKey
                 ? tryFold(bytes, installFenced, (reason) => {
@@ -4001,8 +4020,15 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
                   fetched.check,
                   verified,
                   true,
+                  undefined,
+                  proof,
                 ),
               );
+          if (result.kind === 'prepare-again') {
+            // Discarded on lock, changed authority, changed prior installation or changed bytes.
+            // Restart at a freshly signed catalog on the next receive turn, outside the page fence.
+            return false;
+          }
           if (result.kind === 'fence-required') {
             // The Window can have input which the storage owner has never seen. Use
             // its existing FIFO durability barrier, then inspect the resulting real sources.
@@ -4019,6 +4045,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
           if (!verified) return false;
         }
       } finally {
+        proof.clear();
         bytes?.fill(0);
       }
     };

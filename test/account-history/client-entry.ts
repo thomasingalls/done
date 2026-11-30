@@ -55,3 +55,4 @@ export {
 } from '../../src/crdt/inboundLedger';
 
 export { applyHistoryReceiveCuts } from '../../src/crdt/inboundLedger';
+export { createPreparedHistoryFold } from '../../src/crdt/preparedHistoryFold';

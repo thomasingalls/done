@@ -56,6 +56,45 @@ export async function retiredDeviceBundle() {
               encoding: 'utf8',
             });
           }
+          if (
+            process.env.FOLD_MEASURE &&
+            source.includes('const proof = createPreparedHistoryFold')
+          ) {
+            const begin = source.indexOf('  const installHistory =');
+            const end = source.indexOf('  const api =', begin);
+            let part = source.slice(begin, end);
+            for (const [needle, name] of [
+              ['        if (fencedFold) {', 'storage-task-entered'],
+              ['        const current = await state(task, owner, route);', 'readiness-checked'],
+              ['        const foldBefore =', 'state-loaded'],
+              ['          needed = needsSnapshot', 'verified-bytes-compared'],
+              ['            const rows = await owner.carrier.load(task);', 'retired-cut-checked'],
+              ['              const census = inspectCensus(rows,', 'rows-loaded'],
+              ['            if (current.foldDue && !foldBefore) {', 'cuts-and-sync-checked'],
+              [
+                '        const before = await owner.carrier.spoolWitness',
+                'write-readiness-checked',
+              ],
+              ['        await owner.carrier.appendInbound(', 'witness-prepared'],
+              ['              check();', 'commit-callback-entered'],
+              [
+                '              if (!same(next.installedHistory',
+                'commit-authority-and-state-checked',
+              ],
+              ['        committed = true;', 'append-completed'],
+              [
+                '          historyStanding = deferredHistory = undefined;\n          promote([result!.update]);',
+                'durable-readback-completed',
+              ],
+            ]) {
+              if (part.split(needle).length !== 2) throw Error('Fold step marker: ' + name);
+              part = part.replace(
+                needle,
+                'globalThis.foldStep?.(' + JSON.stringify(name) + ');\n' + needle,
+              );
+            }
+            source = source.slice(0, begin) + part + source.slice(end);
+          }
           const edits = [
             [
               '          historyStanding = deferredHistory = undefined;\n          promote([result!.update]);',

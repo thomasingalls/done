@@ -260,3 +260,71 @@ test('v2 cuts advance a certified peer, preserve later receipts and refuse overl
     old.update.fill(0);
   }
 });
+
+test('prepared fold agrees with full installation and cannot cross bytes, authority, predecessor or opening', async (t) => {
+  const f = await setup(t);
+  const verify = (bytes, base = f.base, previous) =>
+    c.verifyHistoryInstall(base, bytes, previous, lifetime);
+  const reference = await verify(f.bytes);
+  const scope = {};
+  async function prepare() {
+    const owner = new AbortController();
+    const proof = c.createPreparedHistoryFold(owner.signal);
+    const result = await verify(f.bytes);
+    proof.keep(f.bytes, scope, undefined, false, result);
+    return { proof, owner, result };
+  }
+  const valid = await prepare();
+  assert.deepEqual(valid.proof.take(f.bytes.slice(), scope, undefined, false), reference);
+  assert.equal(valid.proof.take(f.bytes, scope, undefined, false), undefined);
+  valid.result.update.fill(0);
+  const changedEvent = structuredClone(f.event);
+  changedEvent.admission.signature = 'cc'.repeat(64);
+  const changedBytes = c.encodeHistoryInstall(changedEvent);
+  const changed = await prepare();
+  assert.equal(changed.proof.take(changedBytes, scope, undefined, false), undefined);
+  assert(changed.result.update.every((b) => b === 0));
+  await assert.rejects(verify(changedBytes));
+  const newAuthority = await prepare();
+  assert.equal(newAuthority.proof.take(f.bytes, {}, undefined, false), undefined);
+  await assert.rejects(verify(f.bytes, { ...f.base, generationKey: new Uint8Array(32) }));
+  const previous = await prepare();
+  assert.equal(previous.proof.take(f.bytes, scope, reference.installed, false), undefined);
+  await assert.rejects(verify(f.bytes, f.base, reference.installed), /regressed/);
+
+  f.doc.getText('master').insert(0, 'other snapshot ');
+  const cp = await c.createHistoryCheckpoint(
+    f.doc,
+    f.key,
+    f.authority,
+    f.producer,
+    f.p.heads,
+    f.cp,
+    f.sign,
+  );
+  const admission = await c.admitHistoryCheckpoint(
+    cp,
+    f.key,
+    f.authority,
+    f.producer,
+    f.doc,
+    f.sign,
+  );
+  const other = c.encodeHistoryInstall({ ...f.event, checkpoint: cp, admission });
+  const substituted = await prepare();
+  assert.equal(substituted.proof.take(other, scope, undefined, false), undefined);
+  const independentlyVerified = await verify(other);
+  assert.notDeepEqual(independentlyVerified.installed, reference.installed);
+  independentlyVerified.update.fill(0);
+
+  const locked = await prepare();
+  locked.owner.abort();
+  assert(locked.result.update.every((b) => b === 0));
+  assert.equal(locked.proof.take(f.bytes, scope, undefined, false), undefined);
+  const reopened = c.createPreparedHistoryFold(new AbortController().signal);
+  assert.equal(reopened.take(f.bytes, scope, undefined, false), undefined);
+  const fresh = await verify(f.bytes);
+  assert.deepEqual(fresh, reference);
+  fresh.update.fill(0);
+  reference.update.fill(0);
+});

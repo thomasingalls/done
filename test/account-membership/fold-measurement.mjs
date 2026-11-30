@@ -36,6 +36,10 @@ export async function foldMeasurement(mode) {
         0,
       );
   };
+  globalThis.foldStep = (name) => {
+    const w = windows.at(-1);
+    if (w && w.end === undefined) (w.steps ??= []).push({ name, at: performance.now() - started });
+  };
   globalThis.foldEnd = () => {
     windows.at(-1).end = performance.now() - started;
   };

@@ -9577,3 +9577,9 @@ The operator clarified the scope of private messages:
 > (vi) (measure) Count how many of the existing generated ordinary stores, trimmed by the released compactor, are inconclusive at open. Report the count and which fixtures.
 
 [Measurements and the outstanding placement decision](development-evidence/2026-11-27-post-release-repair/618-ordinary-coverage/README.md).
+
+### 2026-11-30 — Prepare the fold before the fence and compare inside authenticated replay
+
+The operator approved preparing the checkpoint and verifying its signatures outside the fence. The proof must match the exact bytes and authority inside the fence. Authority, cut, storage revision, journal, readiness and durable readback still govern installation there. Changed bytes or authority require fresh preparation. The 100 ms limit covers both installed and aborted holds. [Phase 620 timings](development-evidence/2026-11-27-post-release-repair/620-prepared-fold/README.md).
+
+For the ordinary Account check the operator approved comparing during existing authenticated replay, with a one-second additional cold-open ceiling. Envelope updates, installed checkpoints and carried sources each need removal controls. Measure append cost and peak memory at both depths. A proved contradiction stops before publication. Inconclusive stores still open and keep their evidence. The accepted conflict sentence is “Two saved records disagree about the same edit. Keep this copy and open another device to check your writing.”
