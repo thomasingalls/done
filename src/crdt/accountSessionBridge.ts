@@ -146,7 +146,9 @@ function haltDetail(input: unknown): ReceiveHaltDetail | undefined {
     : undefined;
 }
 function sync(input: unknown): SyncStatus {
-  fields(input, ['send', 'receive']);
+  fields(input, ['send', 'receive'], ['identityConflict']);
+  const conflict = (input as SyncStatus).identityConflict;
+  if (conflict !== undefined && conflict !== true) throw fail();
   const out = {} as { send: SyncStatus['send']; receive: SyncStatus['receive'] };
   for (const name of ['send', 'receive'] as const) {
     const v = (input as SyncStatus)[name],
@@ -197,7 +199,10 @@ function sync(input: unknown): SyncStatus {
       }),
     });
   }
-  return Object.freeze(out);
+  return Object.freeze({
+    ...out,
+    ...(conflict ? { identityConflict: true as const } : {}),
+  });
 }
 function local(input: unknown): LocalRetentionStatus {
   fields(input, ['phase', 'reason'], ['progress', 'detail', 'reduction', 'sourceCoverage']);

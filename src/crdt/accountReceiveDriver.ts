@@ -229,7 +229,9 @@ export async function driveReceiveStep(
     kind:
       after.receivedThrough > before.receivedThrough
         ? 'progress'
-        : result.kind === 'empty'
+        : result.kind === 'empty' ||
+            result.kind === 'publisher-stopped' ||
+            result.kind === 'retry-single'
           ? 'idle'
           : gate() !== 'ready'
             ? 'paused'

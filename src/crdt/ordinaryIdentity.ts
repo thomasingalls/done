@@ -15,6 +15,8 @@ type Evidence = {
   saved: readonly Uint8Array[];
   originals: readonly Uint8Array[];
   forks: readonly Uint8Array[];
+  // Original signed receive order only. A saved content row alone names no publisher.
+  origins?: ReadonlyMap<Uint8Array, { sequence: number; publisher?: string }>;
 };
 type Pair = { a: IdentityClaim; b: IdentityClaim; from: number; to: number };
 type Entry = { claim: IdentityClaim; end: number };
@@ -27,6 +29,13 @@ function lowerBound(n: number, before: (i: number) => boolean) {
     else high = mid;
   }
   return low;
+}
+function insertClaim(group: Entry[], claim: IdentityClaim) {
+  const clock = claim.struct.id.clock,
+    end = clock + claim.struct.length;
+  const at = lowerBound(group.length, (i) => group[i]!.claim.struct.id.clock <= clock);
+  group.splice(at, 0, { claim, end: Math.max(end, group[at - 1]?.end ?? 0) });
+  for (let i = at + 1; i < group.length && group[i]!.end < end; i++) group[i]!.end = end;
 }
 // Disjoint half-open ranges. Recording a new adjacent interval has constant storage cost.
 class Ranges {
@@ -56,7 +65,8 @@ function ranges(map: Map<number, Ranges>, client: number) {
 
 /** Owned by one authenticated, append-only physical prefix. Never exported as a ledger view.
  * On failure the owner discards the entire index. Only the deletion planner can authorise removal. */
-export function ordinaryIdentity() {
+export function ordinaryIdentity(onLegacyConflict?: (publisher: string) => void) {
+  const origins = new WeakMap<Frame, { sequence: number; publisher?: string }>();
   const doc = new Y.Doc({ gc: false });
   const claims = new Map<number, Entry[]>(),
     cuts = new Map<number, Range[]>();
@@ -71,9 +81,13 @@ export function ordinaryIdentity() {
     savedErasures = new Set<Frame>(),
     pending = new Set<Frame>();
   let unknown = false;
-  function intern(bytes: Uint8Array) {
+  function bucketKey(bytes: Uint8Array) {
     let hash = 2166136261;
     for (const b of bytes) hash = Math.imul(hash ^ b, 16777619);
+    return hash;
+  }
+  function intern(bytes: Uint8Array) {
+    const hash = bucketKey(bytes);
     let group = buckets.get(hash);
     if (!group) buckets.set(hash, (group = []));
     for (const held of group) if (sameBytes(held.bytes, bytes)) return { held, fresh: false };
@@ -107,7 +121,21 @@ export function ordinaryIdentity() {
         Math.min(i + 1024, pair.to),
         cuts.get(client) ?? [],
       );
-      if (result === 'coverage-identity-conflict') throw new CoverageIdentityConflict();
+      if (result === 'coverage-identity-conflict') {
+        const a = origins.get(pair.a.frame),
+          b = origins.get(pair.b.frame);
+        if (
+          !onLegacyConflict ||
+          !a ||
+          !b ||
+          (a.sequence === b.sequence && a.publisher !== b.publisher)
+        )
+          throw new CoverageIdentityConflict();
+        const later = a.sequence > b.sequence ? a : b;
+        if (!later.publisher) throw new CoverageIdentityConflict();
+        onLegacyConflict(later.publisher);
+        return;
+      }
       unresolved ||= result === 'unresolved';
     }
     if (unresolved) {
@@ -133,9 +161,7 @@ export function ordinaryIdentity() {
         if (old.struct.id.clock >= end) break;
         if (lo < hi) await compare({ a: old, b: claim, from: lo, to: hi }, step);
       }
-      const at = lowerBound(group.length, (i) => group[i]!.claim.struct.id.clock <= clock);
-      group.splice(at, 0, { claim, end: Math.max(end, group[at - 1]?.end ?? 0) });
-      for (let i = at + 1; i < group.length && group[i]!.end < end; i++) group[i]!.end = end;
+      insertClaim(group, claim);
       claims.set(client, group);
     }
   }
@@ -190,6 +216,64 @@ export function ordinaryIdentity() {
     }
   }
   return {
+    /** Read-only preflight of one publisher's authenticated incoming originals. The
+     * per-call overlay includes earlier entries of this same page. Nothing is interned
+     * into the durable prefix, even when verification yields, refuses or is cancelled. */
+    async contradicts(updates: readonly Uint8Array[], step: CpuCheckpoint): Promise<boolean> {
+      const frames: Frame[] = [];
+      const incomingCuts = new Map<number, Range[]>();
+      const pageClaims = new Map<number, Entry[]>();
+      for (const bytes of updates) {
+        const pause = step();
+        if (pause) await pause;
+        // A replayed exact original introduces no new claim, including when it came
+        // from a different publisher and this device already holds a legacy dispute.
+        if (buckets.get(bucketKey(bytes))?.some((row) => sameBytes(row.bytes, bytes))) continue;
+        let frame: Frame;
+        try {
+          frame = decodeIdentityFrame(bytes);
+        } catch {
+          continue;
+        }
+        frames.push(frame);
+        for (const [id, rs] of frame.ds.clients) {
+          const list = incomingCuts.get(id) ?? [...(cuts.get(id) ?? [])];
+          for (const range of rs) list.push(range);
+          incomingCuts.set(id, list);
+        }
+      }
+      for (const frame of frames)
+        for (const struct of frame.structs) {
+          if (struct instanceof Y.Skip) continue;
+          const { client, clock } = struct.id,
+            end = clock + struct.length;
+          const next = { frame, struct },
+            group = claims.get(client) ?? [];
+          const previous = pageClaims.get(client) ?? [];
+          const deletions = incomingCuts.get(client) ?? cuts.get(client) ?? [];
+          const conflicts = async (other: IdentityClaim) => {
+            const until = Math.min(end, other.struct.id.clock + other.struct.length);
+            for (let i = Math.max(clock, other.struct.id.clock); i < until; i += 1024) {
+              const wait = step();
+              if (wait) await wait;
+              if (
+                identityOverlap(other, next, i, Math.min(i + 1024, until), deletions) ===
+                'coverage-identity-conflict'
+              )
+                return true;
+            }
+            return false;
+          };
+          for (const index of [group, previous]) {
+            const first = lowerBound(index.length, (i) => index[i]!.end <= clock);
+            for (let i = first; i < index.length && index[i]!.claim.struct.id.clock < end; i++)
+              if (await conflicts(index[i]!.claim)) return true;
+          }
+          insertClaim(previous, next);
+          pageClaims.set(client, previous);
+        }
+      return false;
+    },
     async append(
       e: Evidence,
       step: CpuCheckpoint,
@@ -211,6 +295,9 @@ export function ordinaryIdentity() {
             if (kind === 'saved') unknownSaved.add(held.bytes);
             continue;
           }
+          const origin = e.origins?.get(bytes);
+          if (origin && (!origins.has(f) || origin.sequence < origins.get(f)!.sequence))
+            origins.set(f, origin);
           if (fresh) {
             newClaims.push(f);
             for (const [client, rs] of f.ds.clients) {

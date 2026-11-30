@@ -508,3 +508,35 @@ it('says why a lane got no result, beside the unchanged reason, and names it in 
     vi.useRealTimers();
   }
 });
+it('keeps the approved contradiction notice visible while offline with no lane alert', async () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const lane = {
+    phase: 'offline' as const,
+    failures: 0,
+    nextAttemptAt: null,
+    reason: null,
+    issueSince: null,
+    lastSuccessAt: null,
+  };
+  const sync: SyncRuntime = {
+    status: {
+      identityConflict: true,
+      send: { ...lane, acceptedThrough: 1 },
+      receive: { ...lane, receivedThrough: 1 },
+    },
+    retry: vi.fn(),
+    onStatus: () => () => {},
+  };
+  try {
+    await act(async () => root.render(<SyncNotice sync={sync} />));
+    expect(host.querySelector('[role=status]')?.textContent).toBe(
+      'Two saved records disagree about the same edit. Keep this copy and open another device to check your writing.',
+    );
+    expect(host.querySelector('button')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    vi.restoreAllMocks();
+  }
+});

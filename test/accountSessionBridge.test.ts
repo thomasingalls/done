@@ -800,3 +800,14 @@ it('carries a history command’s progress to the page at a bounded rate, drops 
     vi.useRealTimers();
   }
 });
+it('passes only the owner’s boolean contradiction notice to the page', () => {
+  const snapshot = (flag: unknown) => ({
+    login: 'remembered',
+    sync: { ...status(), identityConflict: flag },
+    local: null,
+    automatic: null,
+    devices: { remove: false, history: false, detached: false },
+  });
+  expect(captureAccountSessionState(snapshot(true)).sync?.identityConflict).toBe(true);
+  expect(() => captureAccountSessionState(snapshot('publisher'))).toThrow();
+});

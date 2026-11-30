@@ -237,6 +237,7 @@ import {
   applyHistoryReceiveCuts,
   historyAdvances,
   heldInboundContext,
+  hasInboundFork,
   inspectInbound,
   inspectInboundCooperatively,
   verifyInboundLedger,
@@ -304,6 +305,30 @@ async function openAccountReceiveOwner(
     ...(recordOwnership === 'shared' ? { ownResults: true as const } : {}),
   });
   let identityProof: ReturnType<typeof ordinaryIdentity> | undefined;
+  // Scoped to this unlocked owner. A newly refused envelope is never stored or acknowledged.
+  const stoppedPublishers = new Set<string>();
+  // Narrow a disputed batch until its exact first refusing position is known.
+  const singlePositionReads = new Set<string>();
+  const forkNetwork = new AbortController();
+  const hasSignedFork = () => forkNetwork.signal.aborted;
+  const recordFork = (inbound: Parameters<typeof hasInboundFork>[0]) => {
+    if (hasSignedFork() || !hasInboundFork(inbound)) return;
+    forkNetwork.abort();
+    retireIdentityMaintenance?.();
+    publishIdentityStatus?.();
+  };
+  let publishIdentityStatus: (() => void) | undefined;
+  let retireIdentityMaintenance: (() => void) | undefined;
+  const stopPublisher = (publisher: string) => {
+    if (stoppedPublishers.has(publisher)) return;
+    singlePositionReads.delete(publisher);
+    stoppedPublishers.add(publisher);
+    retireIdentityMaintenance?.();
+    publishIdentityStatus?.();
+  };
+  const checkHistoryPermission = () => {
+    if (stoppedPublishers.size || hasSignedFork()) throw new CoverageIdentityConflict();
+  };
   let checkedRows = 0;
   let ordinaryStatus: 'pending' | 'unresolved' | undefined;
   const clearOrdinary = () => {
@@ -736,6 +761,7 @@ async function openAccountReceiveOwner(
             }),
             () => task.step(() => {}),
           );
+          recordFork(baseline.ledger.inbound);
           baselineReading = true;
           verifiedCounter = structuredClone(counter);
           // A reduced view never pays the zero-origin reference check on the next change.
@@ -774,11 +800,11 @@ async function openAccountReceiveOwner(
         const after = records[old - 1]?.seq ?? 0;
         const o = replayObservations();
         return {
-          admitted: (updates: readonly Bytes[], seq: number) => {
-            if (seq > after) o.observe(updates);
+          admitted: (updates: readonly Bytes[], seq: number, publisher?: string) => {
+            if (seq > after) o.observe(updates, seq, publisher);
           },
-          fork: (updates: readonly Bytes[], seq: number) => {
-            if (seq > after) o.observeFork(updates);
+          fork: (updates: readonly Bytes[], seq: number, publisher?: string) => {
+            if (seq > after) o.observeFork(updates, seq, publisher);
           },
           clear: o.clear,
           async finish(census: AccountLedgerView['census']) {
@@ -792,17 +818,25 @@ async function openAccountReceiveOwner(
             let start = sources.length;
             while (start && sources[start - 1]!.seq > after) start--;
             await o.sources(
-              sources
-                .slice(start)
-                .filter((r) => r.kind === 'outbound')
-                .map((r) => r.bytes),
+              sources.slice(start).filter((r) => r.kind === 'outbound'),
               route,
               step,
             );
             const e = o.evidence(records.slice(old));
             if (audit) {
               const verdict = await compareOrdinaryCoverage(e.saved, e.originals, e.forks, step);
-              if (verdict === 'coverage-identity-conflict') throw new CoverageIdentityConflict();
+              if (verdict === 'coverage-identity-conflict') {
+                // Require independently reconstructed attribution and replay coverage. A
+                // previously known dispute cannot excuse a missing or unattributable row.
+                const auditProof = ordinaryIdentity((publisher) => {
+                  if (!stoppedPublishers.has(publisher)) throw new CoverageIdentityConflict();
+                });
+                try {
+                  return await auditProof.append(e, step);
+                } finally {
+                  auditProof.clear();
+                }
+              }
               if (verdict === 'missing') throw new LocalBaselineError('integrity');
               return verdict;
             }
@@ -810,7 +844,7 @@ async function openAccountReceiveOwner(
               throw Error('Ordinary verification authority changed');
             if (!old) {
               clearOrdinary();
-              identityProof = ordinaryIdentity();
+              identityProof = ordinaryIdentity(stopPublisher);
             }
             const proof = identityProof!;
             const verdict = await proof.append(e, step);
@@ -948,6 +982,7 @@ async function openAccountReceiveOwner(
             ]),
           );
           const sourceCoverage = await observations.finish(census);
+          recordFork(inbound);
           const result: AccountLedgerView = { delivery, inbound, census, sourceCoverage };
           if (incremental && !audit) {
             const indexes = await indexVerifiedLedger(
@@ -1037,6 +1072,7 @@ async function openAccountReceiveOwner(
                       previous.delivery.acceptedThrough,
                     );
                   const sourceCoverage = await observations.finish(next.census);
+                  recordFork(inbound);
                   const result = { ...next, inbound, sourceCoverage };
                   // Validate the fresh retained graph's observation inputs and extents after
                   // replay adds originals/proofs. Since phase 567 no size drops the indexes here.
@@ -1216,13 +1252,17 @@ async function openAccountReceiveOwner(
   const historyTurns = createHistoryCoordination<SessionTask>({
     network: runNetworkTask,
     storage: (work) => runCaptureTask((task) => work(task)),
-    enter: assertCurrent,
+    enter: async (task) => {
+      await assertCurrent(task);
+      checkHistoryPermission();
+    },
     refresh: refreshHistoryCustody,
     pendingHandoffs: () => pendingPromotions,
     custody: () => expectedRecord,
   });
   // Phase 579: what the running history command has done and measured, in memory, for its progress
   // text only. The page's commands and the automatic scheduler's come through the same entry.
+  retireIdentityMaintenance = () => historyTurns.retire();
   const historyProgress = createHistoryCommandProgress(carrier.signal);
   const checkLocalBaseline: (() => Promise<BaselineShadowResult>) | undefined =
     composed && import.meta.env?.['VITE_ACCOUNT_BASELINE_SHADOW'] === '1'
@@ -1289,6 +1329,7 @@ async function openAccountReceiveOwner(
     await assertCurrent(task);
     // Negative permission only. An ordinary inconclusive source stays readable, but it
     // cannot enter preparation or its final exchange while this owner holds that verdict.
+    checkHistoryPermission();
     if (ordinaryStatus)
       return {
         kind: 'skipped' as const,
@@ -1310,6 +1351,7 @@ async function openAccountReceiveOwner(
         if (refused) return refused;
         const stamp = retentionAuthority;
         const checkRetained = () => {
+          checkHistoryPermission();
           const conditions = { handoff: !!handoff, authorityStamp: stamp !== retentionAuthority };
           try {
             checkActivity();
@@ -1406,6 +1448,7 @@ async function openAccountReceiveOwner(
           try {
             return await runBaselineShadow(async (task, owner, _route, checkJournal) => {
               await assertCurrent(task);
+              checkHistoryPermission();
               if (pendingPromotions)
                 return { kind: 'skipped' as const, reason: 'pending-promotion' };
               if (advanceEra || operation !== 'install') {
@@ -1488,7 +1531,7 @@ async function openAccountReceiveOwner(
     : undefined;
   const scopedOwner =
     options.networkLogin && !account.detached
-      ? new ScopedTransport(options.pin, carrier.signal)
+      ? new ScopedTransport(options.pin, AbortSignal.any([carrier.signal, forkNetwork.signal]))
       : undefined;
   const access = scopedOwner?.bind({
     login: options.networkLogin!,
@@ -1561,10 +1604,7 @@ async function openAccountReceiveOwner(
   };
   const describe = (s: Awaited<ReturnType<typeof state>>) =>
     Object.freeze({
-      state:
-        s.conflict || [...(s.peers?.values() ?? [])].some((p) => p.conflict)
-          ? ('conflict' as const)
-          : ('ready' as const),
+      state: hasInboundFork(s) ? ('conflict' as const) : ('ready' as const),
       receivedThrough:
         s.prefix.position +
         [...(s.peers?.values() ?? [])].reduce((n, p) => n + p.prefix.position, 0),
@@ -1591,7 +1631,9 @@ async function openAccountReceiveOwner(
       inbound: inboundReadCursors(v.inbound),
       pendingSelf: unresolvedSelfSubmission(v.delivery),
     }));
-    const publishers = base.history?.readers.map((r) => r.id) ?? [base.publisher.id];
+    const publishers = (base.history?.readers.map((r) => r.id) ?? [base.publisher.id]).filter(
+      (id) => !stoppedPublishers.has(id),
+    );
     const publisher =
       after === undefined
         ? receiveSelection.next(
@@ -1615,7 +1657,8 @@ async function openAccountReceiveOwner(
         : base.publisher.id;
     const s = publisherState(all, base, publisher),
       cursor = after ?? s.prefix.position;
-    if (s.conflict) throw Error('Inbound stream is conflicted');
+    if (hasSignedFork() || s.conflict || stoppedPublishers.has(publisher))
+      throw Error('Inbound stream is conflicted');
     if (
       !Number.isSafeInteger(cursor) ||
       cursor < (s.startingPoint?.position ?? 0) ||
@@ -1638,7 +1681,9 @@ async function openAccountReceiveOwner(
       signature: '00'.repeat(64),
     };
     const count =
-      grouped && (!composed || publisher !== base.publisher.id)
+      grouped &&
+      !singlePositionReads.has(publisher) &&
+      (!composed || publisher !== base.publisher.id)
         ? Math.min(
             RECEIVE_GROUP_LIMIT,
             receiveSelection.capacity(publisher),
@@ -1650,11 +1695,12 @@ async function openAccountReceiveOwner(
     const probes: { request: Bytes; capture: object }[] = [];
     try {
       const quietHit =
-        grouped && cached && publisher !== base.publisher.id
+        grouped && cached && !singlePositionReads.has(publisher) && publisher !== base.publisher.id
           ? quietOriginals?.take(base.authority, publisher, s)
           : undefined;
       const peerRange =
         rangeWrites &&
+        !singlePositionReads.has(publisher) &&
         grouped &&
         composed &&
         publisher !== base.publisher.id &&
@@ -1975,7 +2021,15 @@ async function openAccountReceiveOwner(
   let historyRequired = false;
   const fetchHistory = () =>
     runNetworkTask(async (network) => {
-      if (!access || account.detached || !canReceive() || Date.now() < historyDue) return null;
+      if (
+        hasSignedFork() ||
+        stoppedPublishers.size ||
+        !access ||
+        account.detached ||
+        !canReceive() ||
+        Date.now() < historyDue
+      )
+        return null;
       const stamp = retentionReads.capture();
       const prepared = await runCaptureTask(async (task, owner, route) => {
         stamp.check();
@@ -2273,6 +2327,7 @@ async function openAccountReceiveOwner(
       };
       try {
         check();
+        checkHistoryPermission();
         // Recheck cheap eligibility before parsing and replaying the checkpoint under a hold.
         // The authenticated check at the write boundary still runs on every successful fold.
         if (fencedFold) {
@@ -2456,7 +2511,8 @@ async function openAccountReceiveOwner(
       const page = input.slice();
       return runCaptureTask(async (task, owner, route) => {
         const s = await state(task, owner, route);
-        if (s.conflict) throw new AdmissionError('receive-refused', 'Inbound stream is conflicted');
+        if (hasSignedFork() || s.conflict)
+          throw new AdmissionError('receive-refused', 'Inbound stream is conflicted');
         if (expectedRequest && decodeInboundRequest(expectedRequest).epoch < base.authority.tip)
           throw new ReceiveAuthorityChanged();
         if (!outstanding || !outstandingStamp) throw new ReceiveAuthorityChanged();
@@ -2474,6 +2530,7 @@ async function openAccountReceiveOwner(
               'receive-refused',
               'Self receipt requires the owned publisher',
             );
+          if (stoppedPublishers.has(r.publisher)) throw new ReceiveAuthorityChanged();
           if (publisherState(s, base, r.publisher).conflict)
             throw new AdmissionError('receive-refused', 'Inbound publisher is conflicted');
           // Own successful plaintext before wait's final lifetime check can reject it.
@@ -2540,6 +2597,17 @@ async function openAccountReceiveOwner(
                 proof: decodeInboundPage(page).entries[0]!.proof.slice(),
               },
             };
+          }
+          if (
+            result.kind === 'received' &&
+            (await identityProof?.contradicts(
+              result.updates,
+              cpuCheckpoint(task) ?? (() => task.step(() => undefined)),
+            ))
+          ) {
+            task.step(() => stopPublisher(r.publisher));
+            promote([]);
+            return { kind: 'publisher-stopped' as const, recorded: false, status: describe(s) };
           }
           const evidence = result.record;
           const before = await owner.carrier.spoolWitness(task),
@@ -2706,6 +2774,7 @@ async function openAccountReceiveOwner(
         throw new AdmissionError('receive-refused', 'Own reconciliation must remain single-entry');
       const peer = publisherState(s, base, first.publisher);
       if (
+        hasSignedFork() ||
         s.conflict ||
         peer.conflict ||
         (!wide && first.after !== peer.prefix.position) ||
@@ -2713,6 +2782,7 @@ async function openAccountReceiveOwner(
           (first.after > peer.prefix.position || first.after + first.limit <= peer.prefix.position))
       )
         throw new AdmissionError('receive-refused', 'Inbound group prefix changed');
+      if (stoppedPublishers.has(first.publisher)) throw new ReceiveAuthorityChanged();
       if (peer.prefix.position !== outstandingCursor) throw new ReceiveAuthorityChanged();
       if (
         !Number.isSafeInteger(outstandingAllowance) ||
@@ -2838,6 +2908,33 @@ async function openAccountReceiveOwner(
               observedThrough: result.through,
             };
           }
+        }
+        if (
+          updates.length &&
+          (await identityProof?.contradicts(
+            updates,
+            cpuCheckpoint(task) ?? (() => task.step(() => undefined)),
+          ))
+        ) {
+          const isolated = results.length === 1;
+          task.step(() => {
+            if (isolated) stopPublisher(first.publisher);
+            else {
+              singlePositionReads.add(first.publisher);
+              rangeTail?.drop(first.publisher);
+              quietOriginals?.drop();
+              receiveSelection.invalidateQuiet();
+            }
+          });
+          promote([]);
+          return {
+            kind: isolated ? ('publisher-stopped' as const) : ('retry-single' as const),
+            recorded: false,
+            status: describe(s),
+            kinds: [],
+            counts: [],
+            positions: 0,
+          };
         }
         if (!writes.length)
           return task.step(() => {
@@ -3333,7 +3430,7 @@ async function openAccountReceiveOwner(
   const refreshAuthority = (token: AccountAccess, force = false) => {
     if (discoveryFlight) return discoveryFlight;
     const work = runNetworkTask(async (network) => {
-      if (account.detached) return { kind: 'paused' as const };
+      if (hasSignedFork() || account.detached) return { kind: 'paused' as const };
       if (!composed) throw Error('Discovery requires the composed owner');
       const continuation =
         typeof options.membershipContinuation === 'function'
@@ -3534,7 +3631,8 @@ async function openAccountReceiveOwner(
         const halted = await readState(
           task,
           owner,
-          ({ inbound, delivery }) => !!inbound.conflict || publicationState(delivery) !== 'ready',
+          ({ inbound, delivery }) =>
+            hasInboundFork(inbound) || publicationState(delivery) !== 'ready',
         );
         if (halted) throw Error('Publication is halted by retained evidence');
         return;
@@ -3544,7 +3642,8 @@ async function openAccountReceiveOwner(
       try {
         const halted = verified.read(
           records,
-          ({ inbound, delivery }) => !!inbound.conflict || publicationState(delivery) !== 'ready',
+          ({ inbound, delivery }) =>
+            hasInboundFork(inbound) || publicationState(delivery) !== 'ready',
         );
         if (halted) throw Error('Publication is halted by retained evidence');
       } finally {
@@ -3562,7 +3661,7 @@ async function openAccountReceiveOwner(
       inspect,
       verified: (records) =>
         verified.read(records, ({ inbound, delivery }) => {
-          if (inbound.conflict) throw Error('Publication halted by inbound conflict');
+          if (hasInboundFork(inbound)) throw Error('Publication halted by inbound conflict');
           return delivery;
         }),
       ...(incremental
@@ -3572,18 +3671,19 @@ async function openAccountReceiveOwner(
                 // Separate detached copies preserve the old census/state ownership boundary.
                 census: verified.select(lease, (v) => v.census.delivery),
                 state: verified.select(lease, ({ inbound, delivery }) => {
-                  if (inbound.conflict) throw Error('Publication halted by inbound conflict');
+                  if (hasInboundFork(inbound))
+                    throw Error('Publication halted by inbound conflict');
                   return delivery;
                 }),
               })),
             loadSelection: (task, owner, select) =>
               selectState(task, owner, ({ inbound, delivery }) => {
-                if (inbound.conflict) throw Error('Publication halted by inbound conflict');
+                if (hasInboundFork(inbound)) throw Error('Publication halted by inbound conflict');
                 return select(delivery);
               }),
             selectVerified: (records, select) =>
               verified.read(records, ({ inbound, delivery }) => {
-                if (inbound.conflict) throw Error('Publication halted by inbound conflict');
+                if (hasInboundFork(inbound)) throw Error('Publication halted by inbound conflict');
                 return select(delivery);
               }),
           }
@@ -3675,7 +3775,7 @@ async function openAccountReceiveOwner(
           selectState(task, owner, ({ inbound, delivery }) => ({
             ...describeDelivery(delivery),
             receivedThrough: describe(inbound).receivedThrough,
-            state: inbound.conflict ? ('conflict' as const) : publicationState(delivery),
+            state: hasInboundFork(inbound) ? ('conflict' as const) : publicationState(delivery),
           })),
         ),
       ...createEnvelopePreparation({
@@ -3770,6 +3870,7 @@ async function openAccountReceiveOwner(
             remove: (target: string) =>
               runCaptureTask(async (task) => {
                 await assertCurrent(task);
+                if (hasSignedFork()) throw Error('Account networking halted by signed fork');
                 if (
                   !base.history ||
                   target === base.reader.id ||
@@ -3831,7 +3932,10 @@ async function openAccountReceiveOwner(
           );
         }),
     }) satisfies DeviceRoster,
-    publisherCount: () => base.history?.readers.length ?? 1,
+    publisherCount: () =>
+      base.history
+        ? base.history.readers.filter((r) => !stoppedPublishers.has(r.id)).length
+        : Number(!stoppedPublishers.has(base.publisher.id)),
     sweepContext: (): object => base.authority,
     isSelfRequest: (request: Bytes) =>
       composed && decodeInboundRequest(request).publisher === base.publisher.id,
@@ -3939,6 +4043,14 @@ async function openAccountReceiveOwner(
       historyStanding = 'history-waiting';
     },
     historyStanding: () => historyStanding,
+    hasSignedFork,
+    hasIdentityConflict: () => stoppedPublishers.size > 0,
+    onIdentityStatus(listener: () => void) {
+      publishIdentityStatus = listener;
+      return () => {
+        publishIdentityStatus = undefined;
+      };
+    },
     /** The composed owner says why a reduction could not run now (undefined: it could). */
     setFoldReadiness: (readiness: () => string | undefined) => {
       foldReadiness = readiness;
@@ -4050,6 +4162,9 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
     installHistory,
     verifyRetiredHistory,
     historyStanding,
+    hasSignedFork,
+    hasIdentityConflict,
+    onIdentityStatus,
     setFoldReadiness,
     createOutbound,
     adoptSuccessor,
@@ -4688,6 +4803,12 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
         },
         receiveInterval: () => repairReceiveInterval(idleReceiveInterval(notificationHealthy)),
         standing: historyStanding,
+        identityConflict: hasIdentityConflict,
+        onIdentityStatus: (listener) =>
+          onIdentityStatus(() => {
+            if (hasSignedFork()) notifications?.dispose();
+            listener();
+          }),
         ...(batching.publication ? { publicationBatch: batching.publication } : {}),
         ...(automaticRetention ? { hold: () => automaticRetention?.hold } : {}),
         send: (beforeNewEnvelope, holdNewEnvelope) =>
@@ -4711,6 +4832,14 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
         },
       });
       async function receiveStep(sendDue: () => boolean): Promise<SyncReceiveStep> {
+        if (hasSignedFork())
+          return {
+            kind: 'blocked',
+            reason: 'conflict',
+            receivedThrough: (await api.status()).receivedThrough,
+          };
+        if (publisherCount() === 0)
+          return { kind: 'idle', receivedThrough: (await api.status()).receivedThrough };
         const authority = await refreshAuthority(operatorToken ?? '').catch((cause) => {
           receiveSweep.reset();
           throw cause;
@@ -4820,7 +4949,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
         );
         if (!carrier.beforeRelease) throw Error('Missing composed driver cleanup ownership');
         carrier.beforeRelease(scheduler.dispose);
-        if (access) {
+        if (access && !hasSignedFork()) {
           notifications = startNotifications({
             signal: carrier.signal,
             open: (signal) => access.openNotifications(signal),

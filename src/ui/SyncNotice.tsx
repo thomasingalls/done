@@ -1,3 +1,4 @@
+import { coverageIdentityNotice } from '../account/coverageIdentityNotice';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { SyncLane, SyncLaneStatus, SyncRuntime } from '../crdt/accountSyncDriver';
 import type { NetworkLoginView } from '../crdt/accountSessionBridge';
@@ -81,13 +82,14 @@ export function SyncNotice({
   }, [status]);
   const affected = lanes.filter((name) => syncNeedsAttention(status[name], online, now));
   const signInRequired = lanes.some((name) => status[name].reason === 'sign-in-required');
-  if (!details && !affected.length) return null;
+  if (!details && !affected.length && !status.identityConflict) return null;
   return (
     <aside
       className={details ? 'sync-details' : 'sync-notice'}
       aria-label="Sync status"
       role={details ? undefined : 'status'}
     >
+      {status.identityConflict && <p>{coverageIdentityNotice}</p>}
       {(details ? lanes : affected).map((name) => {
         const lane = status[name];
         const failed = lane.issueSince !== null && lane.reason !== 'local-storage';

@@ -838,8 +838,8 @@ export async function verifyInboundLedger(
   },
   continuation?: { state: InboundState; after: number },
   syntaxTurn?: InboundReceiptTurn,
-  observeOriginals?: (updates: readonly Bytes[], sequence: number) => void,
-  observeFork?: (updates: readonly Bytes[], seq: number) => void,
+  observeOriginals?: (updates: readonly Bytes[], sequence: number, publisher?: string) => void,
+  observeFork?: (updates: readonly Bytes[], seq: number, publisher?: string) => void,
 ): Promise<InboundState> {
   countLedgerWork('inboundVerifications');
   const clone = (s: InboundState): InboundState => ({
@@ -950,11 +950,11 @@ export async function verifyInboundLedger(
                 selected.original,
                 result.position,
                 lifetime,
-                (updates) => observeFork(updates, record.seq),
+                (updates) => observeFork(updates, record.seq, request.publisher),
               );
             state.conflict = true;
           } else if (result.kind === 'received') {
-            observeOriginals?.(result.updates, record.seq);
+            observeOriginals?.(result.updates, record.seq, request.publisher);
             if (reuse?.checkCoverage) await reuse.checkCoverage(result.updates);
             else if (reuse) reuse.coverage.check(records, result.updates);
             else localCoverage!.check(result.updates);
@@ -986,6 +986,10 @@ export async function verifyInboundLedger(
     localCoverage?.clear();
   }
 }
+
+/** A signed alternate digest at an already retained publisher position stops all streams. */
+export const hasInboundFork = (s: Pick<InboundState, 'conflict' | 'peers'>) =>
+  s.conflict || [...(s.peers?.values() ?? [])].some((peer) => peer.conflict);
 
 /** Read preparation only: these hints cannot verify/apply a page or establish retained history. */
 export type InboundReadCursor = Pick<InboundState, 'prefix' | 'startingPoint' | 'conflict'> & {

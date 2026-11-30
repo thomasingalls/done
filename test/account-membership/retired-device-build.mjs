@@ -6,7 +6,7 @@ import { build } from 'vite';
 import { foldReadbackPlugin } from '../fold-readback/plugin.mjs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-export async function retiredDeviceBundle() {
+export async function retiredDeviceBundle(conflictFixture = false) {
   const built = await build({
     configFile: false,
     logLevel: 'error',
@@ -25,6 +25,15 @@ export async function retiredDeviceBundle() {
         name: 'observe-real-retired-install',
         enforce: 'pre',
         transform(source, id) {
+          if (conflictFixture && id.endsWith('/src/crdt/admittedWorkspace.ts')) {
+            const marker = '  const read = (): WorkspaceSnapshot => {';
+            if (source.split(marker).length !== 2) throw Error('Missing opened document fixture');
+            return source.replace(
+              marker,
+              '  globalThis.identityPending=()=>Boolean(accepted.history.doc.store.pendingStructs || accepted.history.doc.store.pendingDs);\n' +
+                marker,
+            );
+          }
           if (id.endsWith('/test/account-membership/activation-entry.ts'))
             return (
               (process.env.ORDINARY_PEER_ROWS
@@ -55,6 +64,45 @@ export async function retiredDeviceBundle() {
             return source;
           }
           if (!id.endsWith('/src/crdt/accountReceive.ts')) return;
+          // Recreate a pre-quarantine admission, writing ordinary encrypted records. After
+          // reopening no fixture flag changes the cold reader or its signed evidence.
+          if (conflictFixture)
+            source = source.replaceAll(
+              'await identityProof?.contradicts(',
+              '!globalThis.legacyAdmissionFixture && await identityProof?.contradicts(',
+            );
+          if (conflictFixture) {
+            const control = process.env.IDENTITY_QUARANTINE_CONTROL;
+            const omissions = {
+              admission: [
+                'await identityProof?.contradicts(',
+                'false && await identityProof?.contradicts(',
+              ],
+              stop: ['    stoppedPublishers.add(publisher);', '    void publisher;'],
+              maintenance: [
+                'if (stoppedPublishers.size || hasSignedFork()) throw new CoverageIdentityConflict();',
+                'if (hasSignedFork()) throw new CoverageIdentityConflict();',
+              ],
+              prefix: ['const isolated = results.length === 1;', 'const isolated = true;'],
+            };
+            if (control) {
+              const omission = omissions[control];
+              if (!omission || !source.includes(omission[0]))
+                throw Error('Unknown or ineffective quarantine control');
+              source = source.replaceAll(...omission);
+            }
+            const accessEnd = '  });\n  const terminalAccess = scopedOwner?.bind({';
+            if (source.split(accessEnd).length !== 2)
+              throw Error('Missing history fixture transport');
+            source = source.replace(
+              accessEnd,
+              "  }) ?? {kind:'scoped-account',pin:options.pin,fetch:(path, init)=>fetch(new URL(path, options.pin.origin), init)};\n  const terminalAccess = scopedOwner?.bind({",
+            );
+            source = source.replace(
+              'throw historyCommandFailure(cause);',
+              'globalThis.lastHistoryRefusal=cause?.code; throw historyCommandFailure(cause);',
+            );
+          }
           if (process.env.FOLD_BASE === 'before') {
             source = execFileSync('git', ['show', '34f86cc1c:src/crdt/accountReceive.ts'], {
               encoding: 'utf8',

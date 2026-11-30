@@ -70,6 +70,7 @@ export interface SyncLaneStatus {
   readonly refusal?: SyncRefusal;
 }
 export interface SyncStatus {
+  readonly identityConflict?: true;
   readonly send: SyncLaneStatus & { readonly acceptedThrough: number };
   readonly receive: SyncLaneStatus & { readonly receivedThrough: number };
 }
@@ -121,6 +122,8 @@ export function createSyncScheduler(options: {
   /** Read after each receive step. Progress from other devices does not clear it; only the
    * owner reporting it gone does. */
   standing?(): SyncStanding | undefined;
+  identityConflict?(): boolean;
+  onIdentityStatus?(listener: () => void): () => void;
 }) {
   const clock = options.clock ?? clockDefault;
   const batch = options.publicationBatch
@@ -201,6 +204,7 @@ export function createSyncScheduler(options: {
   };
   const snapshot = (): SyncStatus =>
     Object.freeze({
+      ...(options.identityConflict?.() ? { identityConflict: true as const } : {}),
       send: Object.freeze({ ...laneStatus('send'), acceptedThrough: lanes.send.position }),
       receive: Object.freeze({ ...laneStatus('receive'), receivedThrough: lanes.receive.position }),
     });
@@ -545,11 +549,17 @@ export function createSyncScheduler(options: {
     }
     arm();
   };
+  const unsubscribeIdentity = options.onIdentityStatus?.(publish);
+  if (unsubscribeIdentity) {
+    if (options.signal.aborted) unsubscribeIdentity();
+    else options.signal.addEventListener('abort', unsubscribeIdentity, { once: true });
+  }
   options.signal.addEventListener('abort', stop, { once: true });
   if (options.signal.aborted) stop();
   return {
     wake,
     dispose: async () => {
+      unsubscribeIdentity?.();
       stop();
       await work;
     },

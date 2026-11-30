@@ -1,0 +1,274 @@
+import assert from 'node:assert/strict';
+
+// All calls use the same unlocked generated owner and its signed service fixture.
+export async function checkPublisherQuarantine(
+  scenario,
+  { page, Y, x, generationKey, actors, send, append, readA, open, connectTransport },
+) {
+  let position = 0;
+  if (scenario === 'AB' || scenario === 'BA') {
+    const order = scenario;
+    const role = (letter) => (letter === 'A' ? 'existing' : 'new');
+    for (const letter of 'AB') {
+      const doc = new Y.Doc({ gc: false });
+      try {
+        doc.clientID = 73;
+        await send(role(letter), 1, () => doc.getText('master').insert(0, letter + '-marker'), doc);
+      } finally {
+        doc.destroy();
+      }
+    }
+    for (const [i, letter] of [...order].entries()) {
+      const outcome = await page.evaluate(async (id) => {
+        globalThis.fixturePublisher = id;
+        const req = await retiredDevice.prepareRead();
+        return retiredDevice.receivePage(new Uint8Array(await fixtureRead([...req])));
+      }, actors[role(letter)]);
+      assert.equal(outcome.kind, i === 0 ? 'received' : 'publisher-stopped');
+    }
+    const evidence = await page.evaluate(() => ({
+      first: retiredDevice.workspace.read().master,
+      notice: retiredDevice.sync.status.identityConflict,
+    }));
+    assert(evidence.first.includes(order[0] + '-marker'));
+    assert(!evidence.first.includes(order[1] + '-marker'));
+    assert.equal(evidence.notice, true);
+    return;
+  }
+  if (scenario === 'batched') {
+    await connectTransport();
+    for (const [id, text] of [
+      [731, 'A'],
+      [732, 'Good prefix'],
+      [731, 'B'],
+    ]) {
+      const doc = new Y.Doc({ gc: false });
+      try {
+        doc.clientID = id;
+        await send('existing', ++position, () => doc.getText('master').insert(0, text), doc);
+      } finally {
+        doc.destroy();
+      }
+    }
+    const first = await readA();
+    assert.equal(first.status.observedThrough - first.status.receivedThrough, 2);
+    const next = () => page.evaluate(() => retiredDevice.receiveNext('generated-test-access'));
+    const retry = await next();
+    assert.equal(retry.kind, 'retry-single', JSON.stringify(retry));
+    assert.equal(retry.recorded, false);
+    const prefix = await next();
+    assert.equal(prefix.kind, 'received', JSON.stringify(prefix));
+    const refusal = await next();
+    assert.equal(refusal.kind, 'publisher-stopped');
+    assert.equal(refusal.recorded, false);
+    const state = await page.evaluate(async () => ({
+      saved: retiredDevice.workspace.read().master,
+      status: await retiredDevice.receiveStatus(),
+    }));
+    assert(state.saved.includes('Good prefix'));
+    assert.equal(prefix.status.receivedThrough, retry.status.receivedThrough + 1);
+    assert.equal(refusal.status.receivedThrough, prefix.status.receivedThrough);
+    assert.equal(state.status.receivedThrough, refusal.status.receivedThrough);
+    return;
+  }
+  if (scenario === 'signed fork') {
+    await connectTransport();
+    const { decodeSubmission } = await import('../../account-protocol/submission.ts');
+    const { fixtureAcceptance, head, response, signBytes, hash } =
+      await import('../account-decisions/oracle.mjs');
+    const testSigner = fixtureAcceptance(
+      { dbPath: x.f.path, pin: x.authority.pin, testOperatorKey: x.authority.key },
+      x.workspace,
+    );
+    for (const letter of ['A', 'B']) {
+      const doc = new Y.Doc({ gc: false });
+      doc.clientID = 73;
+      doc.getText('master').insert(0, letter);
+      const w = x.make(1, '', {
+        epoch: 5,
+        credential: actors.existing,
+        signer: x.keys.existing,
+        generationKey,
+        updates: [Y.encodeStateAsUpdate(doc)],
+      });
+      doc.destroy();
+      if (letter === 'A') {
+        assert.equal((await x.deliveryCall(w)).kind, 'decision');
+        assert.equal((await readA()).kind, 'received');
+      } else {
+        const req = await page.evaluate(async () => [...(await retiredDevice.prepareRead(0))]);
+        const proof = response({
+          kind: 'accepted',
+          head: head(w.subject, '00'.repeat(32), 5, testSigner),
+          leaf: w.subject,
+        });
+        const body = [
+          'done/private-read-page/v2',
+          2,
+          hash(Buffer.from(req)),
+          1,
+          1,
+          [
+            [
+              Buffer.from(decodeSubmission(w.bytes).envelope).toString('hex'),
+              Buffer.from(proof).toString('hex'),
+            ],
+          ],
+        ];
+        const bytes = Buffer.from(
+          JSON.stringify([...body, signBytes(Buffer.from(JSON.stringify(body)), testSigner)]),
+        );
+        const r = await page.evaluate(
+          (b) => retiredDevice.receivePage(Uint8Array.from(b)),
+          [...bytes],
+        );
+        assert.equal(r.kind, 'conflict');
+        assert(r.recorded);
+      }
+    }
+    for (const reopening of [false, true]) {
+      if (reopening) {
+        await page.evaluate(() => MembershipActivation.closeEditor());
+        await open();
+      }
+      const view = await page.evaluate(async () => ({
+        text: retiredDevice.workspace.read().master,
+        notice: retiredDevice.sync.status.identityConflict,
+        receive: (await retiredDevice.receiveStatus()).state,
+        send: (await drainOne()).reason,
+      }));
+      assert.equal(view.notice, true);
+      assert(view.text.includes('A'));
+      assert(!view.text.replace('Before sync began.', '').includes('B'));
+      if (reopening) assert(view.text.endsWith('!'));
+      assert.equal(view.receive, 'conflict');
+      assert.equal(view.send, 'conflict');
+      assert.equal(
+        await page.evaluate(async () => (await retiredDevice.refreshAuthority()).kind),
+        'paused',
+      );
+      await assert.rejects(
+        page.evaluate((id) => retiredDevice.devices.remove(id), actors.existing),
+        /halted by signed fork/,
+      );
+      await page.evaluate(async () => {
+        const w = retiredDevice.workspace,
+          at = w.read().master.length;
+        await w
+          .text({ kind: 'master' })
+          .input({ name: 'insert', text: '!' }, { ranges: [{ anchor: at, head: at }], main: 0 })
+          .accepted;
+        await w.whenDurable();
+      });
+    }
+    return;
+  }
+  const legacy = scenario === 'legacy';
+  await connectTransport();
+  await page.evaluate((v) => {
+    globalThis.legacyAdmissionFixture = v;
+  }, legacy);
+  const inspect = () =>
+    page.evaluate(() => ({
+      text: retiredDevice.workspace.read().master,
+      notice: retiredDevice.sync.status.identityConflict === true,
+    }));
+  const typeAfter = async (needle, letter) =>
+    page.evaluate(
+      async ({ needle, letter }) => {
+        const w = retiredDevice.workspace;
+        const text = w.read().master,
+          index = text.indexOf(needle);
+        if (index < 0) throw Error('Fixture text missing');
+        const at = index + needle.length;
+        await w
+          .text({ kind: 'master' })
+          .input({ name: 'insert', text: letter }, { ranges: [{ anchor: at, head: at }], main: 0 })
+          .accepted;
+        await w.whenDurable();
+      },
+      { needle, letter },
+    );
+  for (const value of ['A', 'BX']) {
+    const doc = new Y.Doc({ gc: false });
+    try {
+      doc.clientID = 0x614627;
+      await send('existing', ++position, () => doc.getText('master').insert(0, value), doc);
+    } finally {
+      doc.destroy();
+    }
+    const result = await readA();
+    assert.equal(result.recorded, value === 'A' || legacy);
+    assert.equal(result.kind, value === 'A' || legacy ? 'received' : 'publisher-stopped');
+  }
+  const before = await inspect();
+  const expected = legacy ? 'AX' : 'A';
+  assert(before.text.includes(expected), JSON.stringify(before));
+  if (!legacy) assert(!before.text.includes('X'));
+  assert.equal(before.notice, true);
+  await typeAfter(expected, '!');
+  for (const command of ['create', 'verify', 'prune']) {
+    await page.evaluate(() => {
+      delete globalThis.lastHistoryRefusal;
+    });
+    await assert.rejects(page.evaluate((c) => retiredDevice.devices.history(c), command));
+    assert.equal(
+      await page.evaluate(() => globalThis.lastHistoryRefusal),
+      'coverage-identity-conflict',
+    );
+  }
+  await assert.rejects(
+    page.evaluate(() => retiredDevice.removeLocalHistory(0)),
+    /coverage-identity-conflict/,
+  );
+  await send('new', 1, () => append(' Third-device writing.'));
+  await page.evaluate(
+    async ({ stopped, healthy }) => {
+      delete globalThis.fixturePublisher;
+      for (let i = 0; i < 6; i++) {
+        const req = await retiredDevice.prepareRead(),
+          publisher = JSON.parse(new TextDecoder().decode(req))[6];
+        if (publisher === stopped) throw Error('Selected the stopped publisher');
+        const reply = await retiredDevice.receivePage(new Uint8Array(await fixtureRead([...req])));
+        if (publisher === healthy && reply.kind === 'received') return;
+      }
+      throw Error('Starved the third device');
+    },
+    { stopped: actors.existing, healthy: actors.new },
+  );
+  assert((await inspect()).text.includes('Third-device writing.'));
+  // Flush and submit through the device's own real outbound owner.
+  await page.evaluate(async () => {
+    const start = await retiredDevice.outbound.deliveryStatus();
+    for (let i = 0; i < 24; i++) {
+      const r = await drainOne();
+      if (r.kind === 'idle') break;
+      if (r.kind !== 'progress') throw Error('Own send ' + r.kind);
+    }
+    const end = await retiredDevice.outbound.deliveryStatus();
+    if (end.acceptedThrough <= start.acceptedThrough) throw Error('Own edit did not send');
+  });
+  await page.evaluate(() => MembershipActivation.closeEditor());
+  await open();
+  assert.equal(await page.evaluate(() => navigator.onLine), false);
+  const reopened = await inspect();
+  assert(reopened.text.includes(expected + '!'), JSON.stringify(reopened));
+  assert(reopened.text.includes('Third-device writing.'));
+  assert.equal(reopened.notice, legacy);
+  assert.equal(await page.evaluate(() => globalThis.identityPending()), false);
+  if (!legacy) {
+    // After an offline reopen there is no durable copy of the refused position.
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true }),
+    );
+    const repeat = await readA();
+    assert.equal(await page.evaluate(() => globalThis.lastPeerCursor), 1);
+    assert.equal(repeat.recorded, false);
+    await assert.rejects(
+      page.evaluate(() => retiredDevice.prepareRead()),
+      /stream is conflicted/,
+    );
+    assert.equal(repeat.kind, 'publisher-stopped');
+    assert((await inspect()).notice);
+  }
+}

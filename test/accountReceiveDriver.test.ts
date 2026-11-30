@@ -579,3 +579,19 @@ it('terminal size observations retain only a closed reason and the authenticated
     });
   }
 });
+
+it.each(['retry-single', 'publisher-stopped'])(
+  'keeps other streams eligible after %s with no durable progress',
+  async (kind) => {
+    expect(
+      await driveReceiveStep(
+        {
+          receiveStatus: async () => ({ state: 'ready', receivedThrough: 7 }),
+          receiveNext: async () => ({ kind }),
+        },
+        'token',
+        () => 'ready',
+      ),
+    ).toEqual({ kind: 'idle', receivedThrough: 7 });
+  },
+);

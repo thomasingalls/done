@@ -25,7 +25,7 @@ export async function reducedDeviceInstall(
     }),
   );
   await page.goto('http://localhost:4999/');
-  await page.evaluate(await retiredDeviceBundle());
+  await page.evaluate(await retiredDeviceBundle(checkOrdinaryConflict));
   assert.equal(await page.evaluate(() => MembershipActivation.fakeStorage()), true);
   const signing = generateKeyPairSync('ed25519'),
     wrapping = generateKeyPairSync('x25519');
@@ -163,6 +163,7 @@ export async function reducedDeviceInstall(
     page.evaluate(async (id) => {
       globalThis.fixturePublisher = id;
       const req = await globalThis.retiredDevice.prepareRead();
+      globalThis.lastPeerCursor = JSON.parse(new TextDecoder().decode(req))[10];
       return globalThis.retiredDevice.receivePage(new Uint8Array(await fixtureRead([...req])));
     }, actors.existing);
   async function grow(count) {
@@ -198,21 +199,55 @@ export async function reducedDeviceInstall(
         );
     }
   }
+  async function connectTransport() {
+    await page.exposeFunction('fixtureSubmit', async (bytes) => {
+      const decision = await x.authority.owner.decideSubmission(
+        x.f.core,
+        decodeSubmit(new Uint8Array(bytes)),
+      );
+      assert.equal(decision.kind, 'decision');
+      return [...decision.bytes];
+    });
+    await page.evaluate(async (individualFallback) => {
+      delete globalThis.fixturePublisher;
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+      window.fetch = async (input, init) => {
+        const path = new URL(input).pathname;
+        if (path === '/account/history/v1/checkpoint') {
+          const reply = await fixtureHistory(JSON.parse(init.body));
+          return new Response(JSON.stringify(reply), {
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (path === '/account/delivery/submit') {
+          return new Response(new Uint8Array(await fixtureSubmit([...init.body])), {
+            headers: { 'Content-Type': 'application/octet-stream' },
+          });
+        }
+        if (individualFallback && path === '/account/delivery/read-v2-batch') return new Response(null, { status: 404 });
+        if (path === '/account/delivery/read-v2') {
+          return new Response(new Uint8Array(await fixtureRead([...init.body])), {
+            headers: { 'Content-Type': 'application/octet-stream' },
+          });
+        }
+        throw Error('Unexpected fixture transport');
+      };
+    }, checkOrdinaryConflict === 'batched');
+  }
   if (checkOrdinaryConflict) {
-    for (const letter of ['A', 'B']) {
-      const doc = new Y.Doc({ gc: false });
-      doc.clientID = 0x614627;
-      try {
-        await send('existing', ++a, () => doc.getText('master').insert(0, letter), doc);
-      } finally {
-        doc.destroy();
-      }
-      if (letter === 'A') assert.equal((await readA()).kind, 'received');
-      else await assert.rejects(readA(), /coverage-identity-conflict/);
-    }
-    await page.evaluate(() => MembershipActivation.closeEditor());
-    await assert.rejects(open(), /coverage-identity-conflict/);
-    return;
+    const { checkPublisherQuarantine } = await import('./identity-quarantine.mjs');
+    return checkPublisherQuarantine(checkOrdinaryConflict, {
+      page,
+      Y,
+      x,
+      generationKey: f.kg,
+      actors,
+      send,
+      append,
+      readA,
+      open,
+      connectTransport,
+    });
   }
   if (process.env.ORDINARY_PEER_ROWS) {
     const n = Number(process.env.ORDINARY_PEER_ROWS);
@@ -286,38 +321,7 @@ export async function reducedDeviceInstall(
   // The past cut is A1. This device receives A2 but still has no receipt for B1.
   await send('existing', ++a, () => append(' Later independently received.'));
   await readA();
-  await page.exposeFunction('fixtureSubmit', async (bytes) => {
-    const decision = await x.authority.owner.decideSubmission(
-      x.f.core,
-      decodeSubmit(new Uint8Array(bytes)),
-    );
-    assert.equal(decision.kind, 'decision');
-    return [...decision.bytes];
-  });
-  await page.evaluate(async () => {
-    delete globalThis.fixturePublisher;
-    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
-    window.fetch = async (input, init) => {
-      const path = new URL(input).pathname;
-      if (path === '/account/history/v1/checkpoint') {
-        const reply = await fixtureHistory(JSON.parse(init.body));
-        return new Response(JSON.stringify(reply), {
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
-      if (path === '/account/delivery/submit') {
-        return new Response(new Uint8Array(await fixtureSubmit([...init.body])), {
-          headers: { 'Content-Type': 'application/octet-stream' },
-        });
-      }
-      if (path === '/account/delivery/read-v2') {
-        return new Response(new Uint8Array(await fixtureRead([...init.body])), {
-          headers: { 'Content-Type': 'application/octet-stream' },
-        });
-      }
-      throw Error('Unexpected fixture transport');
-    };
-  });
+  await connectTransport();
   await page.evaluate(async () => {
     for (let i = 0; i < 8; i++) {
       const step = await globalThis.drainOne();

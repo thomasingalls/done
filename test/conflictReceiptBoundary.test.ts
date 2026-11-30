@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
+import { ordinaryIdentity } from '../src/crdt/ordinaryIdentity';
 import { Y, hasPendingUpdates } from '../src/crdt/yjs';
 import { verifyStoredInbound } from '../src/crdt/accountInbound';
 import { A, entry, packet } from './account-inbound/fixtures';
@@ -45,5 +46,54 @@ it('replaying legacy admitted signing evidence preserves AX! and leaves no edit 
   } finally {
     old.destroy();
     reopened.destroy();
+  }
+});
+
+it('keeps an unattributable saved observation stopped and never assigns a guilty publisher', async () => {
+  const first = text('A'),
+    second = text('B'),
+    publishers: string[] = [];
+  const proof = ordinaryIdentity((p) => publishers.push(p));
+  try {
+    await expect(
+      proof.append(
+        {
+          saved: [first, second],
+          originals: [second],
+          forks: [],
+          origins: new Map([[second, { sequence: 2, publisher: 'peer' }]]),
+        },
+        () => {},
+      ),
+    ).rejects.toMatchObject({ code: 'coverage-identity-conflict' });
+    expect(publishers).toEqual([]);
+  } finally {
+    proof.clear();
+  }
+});
+
+it('still refuses missing admitted writing after an authenticated legacy dispute is attributed', async () => {
+  const first = text('A'),
+    second = text('BX'),
+    publishers: string[] = [];
+  const proof = ordinaryIdentity((p) => publishers.push(p));
+  try {
+    await expect(
+      proof.append(
+        {
+          saved: [first],
+          originals: [first, second],
+          forks: [],
+          origins: new Map([
+            [first, { sequence: 1, publisher: 'first' }],
+            [second, { sequence: 2, publisher: 'second' }],
+          ]),
+        },
+        () => {},
+      ),
+    ).rejects.toMatchObject({ reason: 'integrity' });
+    expect(publishers).toContain('second');
+  } finally {
+    proof.clear();
   }
 });
