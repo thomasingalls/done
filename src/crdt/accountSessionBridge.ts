@@ -191,6 +191,7 @@ function sync(input: unknown): SyncStatus {
           'network-unavailable',
           'history-unverified',
           'history-waiting',
+          'history-key-unavailable',
         ].includes(v.reason))
     )
       throw fail();

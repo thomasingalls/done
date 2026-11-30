@@ -101,6 +101,7 @@ import {
 import { EMPTY_HISTORY_CHECKPOINT } from '../../account-protocol/historyCheckpoint';
 import {
   HistoryInstallSizeError,
+  HistoryInstallOpenerUnavailable,
   checkpointAuthority,
   encodeHistoryInstall,
   decodeHistoryInstall,
@@ -4070,6 +4071,12 @@ async function openAccountReceiveOwner(
       historyStanding = 'history-waiting';
     },
     historyStanding: () => historyStanding,
+    retryHistoryRead: () => {
+      // A manual retry requests a fresh catalog and proof. Keep the warning and every
+      // cursor until the checked read itself determines the outcome.
+      if (historyStanding === 'history-unverified') skippedHistory = undefined;
+      historyDue = 0;
+    },
     hasSignedFork,
     isIdentityReadOnly: () => identityReadOnly,
     identityConflict: (): import('./accountSyncDriver').IdentityConflictStatus | undefined =>
@@ -4193,6 +4200,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
     installHistory,
     verifyRetiredHistory,
     historyStanding,
+    retryHistoryRead,
     hasSignedFork,
     identityConflict,
     onIdentityStatus,
@@ -4921,6 +4929,17 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
         } catch (cause) {
           receiveSweep.reset();
           if (
+            cause instanceof HistoryInstallOpenerUnavailable ||
+            (cause instanceof AdmissionError &&
+              cause.cause instanceof HistoryInstallOpenerUnavailable)
+          ) {
+            return {
+              kind: 'blocked',
+              reason: 'history-key-unavailable',
+              receivedThrough: (await api.status()).receivedThrough,
+            };
+          }
+          if (
             cause instanceof HistoryInstallSizeError ||
             (cause instanceof AdmissionError && cause.cause instanceof HistoryInstallSizeError)
           ) {
@@ -5046,7 +5065,10 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
             return scheduler.runtime.status;
           },
           retry: (lane: Parameters<typeof scheduler.runtime.retry>[0]) => {
-            if (lane === 'receive') invalidateQuietReads();
+            if (lane === 'receive') {
+              invalidateQuietReads();
+              retryHistoryRead();
+            }
             scheduler.runtime.retry(lane);
           },
           onStatus: scheduler.runtime.onStatus,

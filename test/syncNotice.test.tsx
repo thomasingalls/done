@@ -248,7 +248,7 @@ it('names an unverified history snapshot, says what resolves it, and offers no i
   const root = createRoot(host);
   const lane = { failures: 0, nextAttemptAt: 35000, issueSince: 0, lastSuccessAt: 29000 };
   const named =
-    'Changes from your other devices may stop arriving here, because a history snapshot saved on the service could not be checked against the history this device kept. This clears when your other devices save and check a newer snapshot. Your writing on this device is kept.';
+    'This device could not verify the current snapshot against the history it kept. If older uploads are unavailable, it cannot catch up using that snapshot. It can try again with a newer verified snapshot. Your writing on this device is kept.';
   const status: SyncStatus = {
     send: { ...lane, phase: 'idle', reason: null, issueSince: null, acceptedThrough: 1 },
     // Receiving otherwise continues: the lane is idle, not blocked.
@@ -269,7 +269,10 @@ it('names an unverified history snapshot, says what resolves it, and offers no i
     expect(host.querySelector('.sync-notice')?.textContent).toContain(named);
     expect(host.querySelector('.sync-details')?.textContent).toContain(named);
     expect(host.textContent).toContain('receive:history-unverified');
-    expect(host.querySelector('button')).toBeNull();
+    const retryRead = host.querySelector('button')!;
+    expect(retryRead.textContent).toBe('Retry receiving');
+    await act(async () => retryRead.click());
+    expect(retry).toHaveBeenCalledWith('receive');
     // Checked but held until a reduction can carry it: its own sentence, still no retry.
     const waiting: SyncStatus = {
       ...status,
@@ -567,4 +570,20 @@ it('keeps the approved contradiction notice visible while offline with no lane a
     await act(async () => root.unmount());
     vi.restoreAllMocks();
   }
+});
+
+it('names a missing snapshot key only when the receive owner identified it', () => {
+  const lane = {
+    phase: 'blocked' as const,
+    failures: 0,
+    nextAttemptAt: null,
+    issueSince: 0,
+    lastSuccessAt: null,
+  };
+  expect(receiveHaltMessage({ ...lane, reason: 'history-key-unavailable' })).toContain(
+    'does not have the key',
+  );
+  expect(
+    receiveHaltMessage({ ...lane, reason: 'network-unavailable', refusal: 'unavailable' }),
+  ).toBeUndefined();
 });

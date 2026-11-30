@@ -21,6 +21,11 @@ import { Y } from './yjs';
 import type { InboundContext, InboundLifetime } from './accountInbound';
 import type { Bytes } from './custodyCrypto';
 
+export class HistoryInstallOpenerUnavailable extends Error {
+  constructor() {
+    super('No retained opener for the admitted snapshot generation');
+  }
+}
 export class HistoryInstallSizeError extends Error {
   readonly allowed = MAX_BATCH_BYTES;
   constructor(readonly needed = 0) {
@@ -127,10 +132,13 @@ export async function verifyHistoryInstall(
     )
   )
     throw Error('History installation scope changed');
-  const key = generationKey(
-    new Map([...(base.retainedGenerationKeys ?? []), [base.generation, base.generationKey]]),
-    cp.manifest.generation,
-  ).slice();
+  const keys = new Map([
+    ...(base.retainedGenerationKeys ?? []),
+    [base.generation, base.generationKey],
+  ]);
+  const key = keys.has(cp.manifest.generation)
+    ? generationKey(keys, cp.manifest.generation).slice()
+    : undefined;
   let doc: Awaited<ReturnType<typeof openHistoryCheckpoint>> | undefined;
   let update: Bytes | undefined;
   try {
@@ -152,6 +160,8 @@ export async function verifyHistoryInstall(
         (sequence === previous.sequence + 1 && cp.manifest.parent !== previous.hash))
     )
       throw Error('History installation regressed or forked');
+    lifetime.assertCurrent();
+    if (!key) throw new HistoryInstallOpenerUnavailable();
     doc = await openHistoryCheckpoint(cp, key, authority);
     update = new Uint8Array(Y.encodeStateAsUpdate(doc));
     // Keep the existing native admission bound. A larger snapshot is refused before any write.
@@ -169,6 +179,6 @@ export async function verifyHistoryInstall(
     throw cause;
   } finally {
     doc?.destroy();
-    key.fill(0);
+    key?.fill(0);
   }
 }

@@ -328,3 +328,32 @@ test('prepared fold agrees with full installation and cannot cross bytes, author
   fresh.update.fill(0);
   reference.update.fill(0);
 });
+
+test('names the missing snapshot opener only after verifying the admission and its history', async (t) => {
+  const f = await setup(t);
+  const base = {
+    ...f.base,
+    generation: f.cp.manifest.generation + 1,
+    retainedGenerationKeys: new Map(),
+  };
+  await assert.rejects(
+    c.verifyHistoryInstall(base, f.bytes, undefined, lifetime),
+    c.HistoryInstallOpenerUnavailable,
+  );
+  const event = c.decodeHistoryInstall(f.bytes);
+  const changed = c.encodeHistoryInstall({
+    ...event,
+    admission: { ...event.admission, signature: '00'.repeat(64) },
+  });
+  await assert.rejects(
+    c.verifyHistoryInstall(base, changed, undefined, lifetime),
+    (e) => !(e instanceof c.HistoryInstallOpenerUnavailable),
+  );
+  const restored = await c.verifyHistoryInstall(
+    { ...base, retainedGenerationKeys: new Map([[f.cp.manifest.generation, f.key]]) },
+    f.bytes,
+    undefined,
+    lifetime,
+  );
+  restored.update.fill(0);
+});

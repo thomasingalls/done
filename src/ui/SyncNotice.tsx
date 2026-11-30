@@ -24,10 +24,12 @@ const time = (at: number | null) =>
 const mib = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 /** Named receive halt (phase 544) or standing condition; undefined keeps the general sentence. */
 export function receiveHaltMessage(lane: SyncLaneStatus): string | undefined {
+  if (lane.reason === 'history-key-unavailable')
+    return 'This device cannot catch up using the current verified snapshot because it does not have the key to open it. Your writing on this device is kept.';
   if (lane.reason === 'history-waiting')
     return 'Changes from your other devices may stop arriving here until this device can finish history maintenance. A history snapshot saved on the service is checked and installs then. Your writing on this device is kept.';
   if (lane.reason === 'history-unverified')
-    return 'Changes from your other devices may stop arriving here, because a history snapshot saved on the service could not be checked against the history this device kept. This clears when your other devices save and check a newer snapshot. Your writing on this device is kept.';
+    return 'This device could not verify the current snapshot against the history it kept. If older uploads are unavailable, it cannot catch up using that snapshot. It can try again with a newer verified snapshot. Your writing on this device is kept.';
   const d = lane.reason === 'inbound-size' ? lane.detail : undefined;
   if (d?.cause !== 'history-snapshot') return undefined;
   const needed = mib(d.needed) === mib(d.allowed) ? `just over ${mib(d.allowed)}` : mib(d.needed);
@@ -134,8 +136,7 @@ export function SyncNotice({
               failed &&
               lane.phase !== 'closed' &&
               lane.reason !== 'sign-in-required' &&
-              // Resolved by a newer snapshot, not by retrying this device's reads.
-              lane.reason !== 'history-unverified' &&
+              // A verified fold is waiting for local readiness; re-reading cannot release it.
               lane.reason !== 'history-waiting' && (
                 <button className="menu-button" onClick={() => sync.retry(name)}>
                   Retry {name === 'send' ? 'sending' : 'receiving'}
