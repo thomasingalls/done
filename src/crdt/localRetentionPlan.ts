@@ -1,3 +1,10 @@
+import {
+  retentionEvidence,
+  eraseOriginals,
+  checkSourceCoverage,
+  checkReplacementCoverage,
+  type CoverageFailure,
+} from './retentionCoverage';
 import { inspectInboundReceipt, isInboundReceiptNamespace } from './inboundRecord';
 /** Private dry run. No database handle, allocator, sealing callback, write, or deletion operation. */
 import { type DiskRow } from './contentCompaction';
@@ -261,6 +268,7 @@ export async function planLocalRetention(
   | {
       kind: 'skipped';
       reason: 'capacity' | 'ineligible' | 'history-required';
+      coverage?: CoverageFailure;
       detail?: import('./localRetentionDetail').LocalRetentionDetail;
     }
 > {
@@ -281,6 +289,14 @@ export async function planLocalRetention(
   let projected: Awaited<ReturnType<typeof replayLocalBaseline>> | undefined;
   let counter: ContentCounter | undefined;
   let delivered = false;
+  const sourceEvidence: Awaited<ReturnType<typeof retentionEvidence>>[] = [];
+  let predecessor: ReturnType<typeof decodeLocalBaseline> | undefined;
+  let replacementEvidence: Awaited<ReturnType<typeof retentionEvidence>> | undefined;
+  const withhold = (coverage: CoverageFailure) => ({
+    kind: 'skipped' as const,
+    reason: 'ineligible' as const,
+    coverage,
+  });
   try {
     const raw = inventory.metadata.find((m) => m.key === 'counter')?.value;
     const version = (raw as { v?: number } | undefined)?.v;
@@ -374,18 +390,26 @@ export async function planLocalRetention(
     const replay = { records, counter };
     // Integrity failures in existing evidence must never be reported as capacity/ineligibility.
     reportRetentionProgress(progress, { stage: 'verifying' });
-    if (stored.v !== 5 && previous)
+    if (stored.v !== 5 && previous) {
       reference = await replayFullLocalHistory(replay, context, reuse);
+      sourceEvidence.push(await retentionEvidence(records, reference.census, context, checkpoint));
+    }
     if (previous) {
-      const old = decodeLocalBaseline(previous.baseline.payload);
+      const old = (predecessor = decodeLocalBaseline(previous.baseline.payload));
+      const suffix = records.filter((r) => r.seq >= old.cut.nextSequence);
       try {
         projected = await replayLocalBaseline(
           previous.baseline,
           previous.anchor,
-          { records: records.filter((r) => r.seq >= old.cut.nextSequence), counter },
+          { records: suffix, counter },
           context,
           crypt.auth,
         );
+        sourceEvidence.push(
+          await retentionEvidence(suffix, projected.census, context, checkpoint, old),
+        );
+        const failure = await checkSourceCoverage(sourceEvidence, checkpoint);
+        if (failure) return withhold(failure);
         if (stored.v === 5) {
           if (records.some((r) => r.seq < old.cut.nextSequence))
             corrupt('Retired physical prefix reappeared.');
@@ -400,7 +424,6 @@ export async function planLocalRetention(
             context.assertCurrent,
           );
       } finally {
-        eraseVerified(old);
         eraseVerified(projected);
         projected = undefined;
       }
@@ -442,11 +465,32 @@ export async function planLocalRetention(
         );
         candidate = prepared.candidate;
         reference = prepared.reference;
+        sourceEvidence.push(
+          await retentionEvidence(records, reference.census, context, checkpoint),
+        );
+        const failure = await checkSourceCoverage(sourceEvidence, checkpoint);
+        if (failure) return withhold(failure);
       }
     } catch (error) {
       // Full-reference verification used to run outside candidate refusal handling. Keep failures
       // from that boundary as failures even though the builder now returns both results together.
       if (!buildingCandidate) throw error;
+      // If construction itself refused this first baseline, still distinguish a proved conflict
+      // in its source from a harmless ineligible replacement.
+      if (
+        !previous &&
+        !reference &&
+        (error instanceof LocalBaselineCapacityError ||
+          (error instanceof LocalBaselineError &&
+            ['ineligible', 'history-required'].includes(error.reason)))
+      ) {
+        reference = await replayFullLocalHistory(replay, context, reuse);
+        sourceEvidence.push(
+          await retentionEvidence(records, reference.census, context, checkpoint),
+        );
+        const failure = await checkSourceCoverage(sourceEvidence, checkpoint);
+        if (failure) return withhold(failure);
+      }
       if (error instanceof LocalBaselineCapacityError)
         return {
           kind: 'skipped',
@@ -562,6 +606,17 @@ export async function planLocalRetention(
     );
     context.assertCurrent();
     task.step(() => {});
+    replacementEvidence = await retentionEvidence(
+      [],
+      projected.census,
+      context,
+      checkpoint,
+      decoded,
+    );
+    const failure = await checkReplacementCoverage(sourceEvidence, replacementEvidence, checkpoint);
+    if (failure) return withhold(failure);
+    context.assertCurrent();
+    task.step(() => {});
     const plan: LocalRetentionPlan = Object.freeze({ kind: 'local-retention-dry-run' });
     retainCurrent();
     plans.set(plan, {
@@ -597,6 +652,9 @@ export async function planLocalRetention(
     throw error;
   } finally {
     coverage.clear();
+    for (const e of sourceEvidence) eraseOriginals(e);
+    if (replacementEvidence) eraseOriginals(replacementEvidence);
+    eraseVerified(predecessor);
     eraseVerified(records);
     eraseVerified(decoded);
     eraseVerified(reference);

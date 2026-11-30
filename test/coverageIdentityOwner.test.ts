@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 import * as envelopes from '../account-protocol/envelope';
+import * as retentionCoverage from '../src/crdt/retentionCoverage';
 import * as capsules from '../src/crdt/sourceCapture';
 import * as installations from '../src/crdt/historyInstall';
 import { replayFullLocalHistory } from '../src/crdt/localBaselineReplay';
@@ -195,6 +196,26 @@ async function dryRun(f: Fixture, omission?: Parameters<typeof samplePreparation
   );
 }
 
+// Reconstruct stores that shipped writers could leave behind. This seam applies only while
+// creating those historical artifacts. First exercise the new writer on the very same evidence.
+async function oldWriter<T>(action: () => Promise<T>): Promise<T> {
+  const src = vi.spyOn(retentionCoverage, 'checkSourceCoverage').mockResolvedValue(undefined);
+  const next = vi.spyOn(retentionCoverage, 'checkReplacementCoverage').mockResolvedValue(undefined);
+  try {
+    return await action();
+  } finally {
+    next.mockRestore();
+    src.mockRestore();
+  }
+}
+async function rejectsSourceConflict(f: Fixture, revision = 0) {
+  const before = await diskImage(f.db);
+  await expect(
+    f.owner.removeHistory(task, async () => {}, noJournal, revision),
+  ).rejects.toMatchObject({ code: 'coverage-identity-conflict' });
+  expect(await diskImage(f.db)).toEqual(before);
+}
+
 it.each([
   { compactFirst: false, retainDelete: false },
   { compactFirst: true, retainDelete: false },
@@ -238,7 +259,18 @@ it.each([
       expect(compareCoverage(merged.saved, raw.saved)).toBe('covered');
       for (const del of deletes) expect(has(merged.opened, del)).toBe(true);
     }
-    const { native, oracle } = await dryRun(f);
+    const simulateHistoricalWrite = !compactFirst && !retainDelete;
+    if (simulateHistoricalWrite) {
+      const before = await diskImage(f.db);
+      expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
+        kind: 'skipped',
+        reason: 'ineligible',
+        coverage: { stage: 'candidate', verdict: 'unresolved' },
+      });
+      expect(await diskImage(f.db)).toEqual(before);
+    }
+    const makeOld = <T>(op: () => Promise<T>) => (simulateHistoricalWrite ? oldWriter(op) : op());
+    const { native, oracle } = await makeOld(() => dryRun(f));
     expect(native.kind).toBe('planned');
     expect(oracle).toMatchObject({
       source: 'covered',
@@ -246,8 +278,10 @@ it.each([
       reopen: compactFirst || retainDelete ? 'covered' : 'unresolved',
       decision: compactFirst || retainDelete ? 'eligible' : 'reopen',
     });
-    // Phase 601 then exercises the existing production removal on this disposable store.
-    expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
+    // Compare the old cold-open evidence with a currently eligible replacement.
+    expect(
+      await makeOld(() => f.owner.removeHistory(task, async () => {}, noJournal, 0)),
+    ).toMatchObject({
       kind: 'removed',
       revision: 1,
     });
@@ -292,6 +326,7 @@ it('distinguishes the conflicting signed originals before and after trim, then m
   await addOwn(f);
   const before = await capture(f);
   expect(before.verdict).toBe('coverage-identity-conflict');
+  await rejectsSourceConflict(f);
   const trim = await f.owner.compact(task, noJournal);
   expect(trim).toMatchObject({ status: 'compacted', removed: before.seq });
   const merged = await capture(f);
@@ -300,13 +335,16 @@ it('distinguishes the conflicting signed originals before and after trim, then m
   expect(merged.verdict).toBe('coverage-identity-conflict');
   expect(compareCoverage(merged.saved, [])).toBe('covered');
   expect(compareCoverage(merged.saved, before.saved)).toBe('coverage-identity-conflict');
-  expect((await dryRun(f)).oracle).toMatchObject({
+  await rejectsSourceConflict(f);
+  expect((await oldWriter(() => dryRun(f))).oracle).toMatchObject({
     source: 'coverage-identity-conflict',
     transfer: 'coverage-identity-conflict',
     reopen: 'covered',
     decision: 'source',
   });
-  expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
+  expect(
+    await oldWriter(() => f.owner.removeHistory(task, async () => {}, noJournal, 0)),
+  ).toMatchObject({
     kind: 'removed',
   });
   const reduced = await capture(f);
@@ -405,7 +443,8 @@ it('checks complete physical history alongside an authenticated non-deleting pre
     kind: 'installed',
   });
   await addPeer(f, ' suffix');
-  const { native, oracle } = await dryRun(f);
+  await rejectsSourceConflict(f, 1);
+  const { native, oracle } = await oldWriter(() => dryRun(f));
   expect(native).toMatchObject({ kind: 'planned', previousRevision: 1 });
   expect(oracle).toMatchObject({
     representations: ['coverage-identity-conflict', 'covered'],
@@ -510,4 +549,26 @@ it('preserves the native unsettled-position refusal even when source coverage is
     decision: 'native-skip',
     nativeSkip: 'ineligible',
   });
+});
+
+it('requires transfer even when old and replacement each pass independently', async () => {
+  const old = { saved: [edit('ABC', 920)], originals: [] };
+  const next = { saved: [edit('XYZ', 920)], originals: [] };
+  expect(await retentionCoverage.checkSourceCoverage([old], () => undefined)).toBeUndefined();
+  expect(await retentionCoverage.checkSourceCoverage([next], () => undefined)).toBeUndefined();
+  expect(await retentionCoverage.checkReplacementCoverage([old], next, () => undefined)).toEqual({
+    stage: 'transfer',
+    verdict: 'coverage-identity-conflict',
+  });
+});
+
+it('preserves missing coverage as a source failure and releases an interrupted comparison', async () => {
+  const obs = { saved: [edit('ABC', 920)], originals: [edit('XYZ', 921)] };
+  await expect(retentionCoverage.checkSourceCoverage([obs], () => undefined)).rejects.toMatchObject(
+    { reason: 'integrity' },
+  );
+  const cut = new Error('owner changed');
+  await expect(
+    retentionCoverage.checkSourceCoverage([obs], () => Promise.reject(cut)),
+  ).rejects.toBe(cut);
 });

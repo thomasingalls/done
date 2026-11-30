@@ -117,8 +117,8 @@ export async function addPositions(slot: string, code: string, pairs: number) {
         }
         let update = new Uint8Array(),
           previous = '00'.repeat(32);
-        doc.on('update', (u: Uint8Array<ArrayBuffer>) => {
-          update = u;
+        doc.on('update', (u: Uint8Array) => {
+          update = new Uint8Array(u);
         });
         const hash = async (b: Uint8Array<ArrayBuffer>) =>
           hex(new Uint8Array(await subtle.digest('SHA-256', b)));
