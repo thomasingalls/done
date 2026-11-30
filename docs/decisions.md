@@ -9619,3 +9619,9 @@ An offline reopen can reconstruct the dispute if both originals were admitted be
 > Option 1. The same-position fork rule takes precedence: keep both receipts and halt account networking, as today. The 2026-11-30 ruling still applies to it: the workspace opens and stays readable and editable. Report which notice the person sees in this case. If neither the existing fork notice nor the approved contradiction sentence fits, mark the wording WAITING.
 
 When the two signed envelopes also contradict at the same Yjs clocks, the open editor shows the approved contradiction sentence. Sync status reports a conflict on both lanes. The refusal of a new envelope at a later position has a different evidence lifetime. Only previously admitted writing is stored there. [Phase 634 results](development-evidence/2026-11-27-post-release-repair/634-ordinary-publisher-quarantine/README.md).
+
+### 2026-11-30 — Adopt suffix readback with a decisive full fallback
+
+> Accept the corrected sweep as the adoption evidence if the suffix reader's code is unchanged between the first sweep and the corrected one. Say so in the record. If the reader changed, run the 200 histories and the full sweep once more on the final code, and adopt only if that run is clean.
+
+The corrected phase 633 sweep used the same reader. Phase 635 also repeated both comparisons after promoting the reader to the product. The full readback decides every suffix refusal under the fence. [Final-code evidence](development-evidence/2026-11-27-post-release-repair/635-fold-readback-adoption/README.md).

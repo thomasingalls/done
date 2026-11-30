@@ -2467,7 +2467,10 @@ async function openAccountReceiveOwner(
           },
         );
         committed = true;
-        await state(task, owner, route);
+        if (fencedFold) {
+          await assertCurrent(task);
+          await owner.carrier.readInstalledFold(task);
+        } else await state(task, owner, route);
         return task.step(() => {
           check();
           historyStanding = deferredHistory = undefined;

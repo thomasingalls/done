@@ -34,6 +34,7 @@ import {
   reportRetentionProgress,
   type RetentionProgressSink,
 } from './contentMaintenance';
+import { canReadFoldSuffix } from './foldReadback';
 import { withContentSelection, type ContentSelection } from './contentSelection';
 import {
   countLedgerWork,
@@ -390,6 +391,7 @@ export const createContentOwner = (
     task: SessionTask,
     snapshot: DiskState,
     allowExactBaselineReuse = false,
+    foldReadback = false,
   ): Promise<OpenedRecord[]> => {
     const counter = snapshot.counter;
     const opened: OpenedRecord[] = [],
@@ -507,15 +509,31 @@ export const createContentOwner = (
               countLedgerWork('baselineExactReuses');
             } else {
               held = await openEncryptedBaselineSnapshot(task, owner, snapshot);
-              countLedgerWork('baselineFullReplays');
-              logical = await verifyCompleteLocalBaseline(
-                { records: opened, counter },
-                context,
-                baselineAuth(task),
-                held,
-                crypt.readBaseline === true,
-                held.counter.v === 5,
-              );
+              if (
+                foldReadback &&
+                canReadFoldSuffix(
+                  !!reuse,
+                  held,
+                  !allowExactBaselineReuse || forceFullRead,
+                  baselineReuse,
+                  prior,
+                  context,
+                  snapshot.chunks,
+                  equalStoredRecord,
+                )
+              )
+                logical = await baselineReuse!.advance(task, opened, context, counter, {}, true);
+              if (!logical) {
+                countLedgerWork('baselineFullReplays');
+                logical = await verifyCompleteLocalBaseline(
+                  { records: opened, counter },
+                  context,
+                  baselineAuth(task),
+                  held,
+                  crypt.readBaseline === true,
+                  held.counter.v === 5,
+                );
+              }
               if (oracleLoad) {
                 oracleLoad = false;
                 recordingOracle = true;
@@ -595,11 +613,16 @@ export const createContentOwner = (
       throw cause;
     }
   };
-  function load(task: SessionTask): Promise<OpenedRecord[]>;
+  function load(
+    task: SessionTask,
+    select?: undefined,
+    readback?: 'fold' | 'full',
+  ): Promise<OpenedRecord[]>;
   function load<T>(task: SessionTask, select: (lease: ContentSelection) => T): Promise<T>;
   async function load<T>(
     task: SessionTask,
     select?: (lease: ContentSelection) => T,
+    readback?: 'fold' | 'full',
   ): Promise<OpenedRecord[] | T> {
     if (select && !canSelect) throw Error('Content selection requires the private Account owner');
     const selected = () => {
@@ -617,7 +640,7 @@ export const createContentOwner = (
     countLedgerWork('loads');
     const began = ledgerWorkStart();
     try {
-      if (crypt.warmLoads && openedView && warm && !forceFullRead) {
+      if (!readback && crypt.warmLoads && openedView && warm && !forceFullRead) {
         const at = ledgerWorkStart();
         const checked = await warm.check(db!, task);
         measureLedgerWork('warmShapeCheck', at);
@@ -686,13 +709,18 @@ export const createContentOwner = (
           }
         }
       }
-      const allowExactBaselineReuse = !forceFullRead;
+      const allowExactBaselineReuse = !forceFullRead && readback !== 'full';
       forceFullRead = false;
       const at = ledgerWorkStart();
       const snapshot = await read(task, true);
       measureLedgerWork('physicalRead', at);
       countLedgerWork('loadedRows', snapshot.rows.length);
-      const result = await openSnapshot(task, snapshot, allowExactBaselineReuse);
+      const result = await openSnapshot(
+        task,
+        snapshot,
+        allowExactBaselineReuse,
+        readback === 'fold',
+      );
       // This full read completed. It settles a return to the app unless another arrived meanwhile.
       if (!forceFullRead) resumeFullRead = false;
       if (ledgerProfiling)
@@ -1363,6 +1391,15 @@ export const createContentOwner = (
       custodyDb = undefined;
     },
     load: (task: SessionTask) => load(task),
+    // The fenced installer alone can try the suffix. Both reads inspect physical storage.
+    // A suffix exception never supplies the final verdict.
+    async readInstalledFold(task: SessionTask) {
+      try {
+        eraseVerified(await load(task, undefined, 'fold'));
+      } catch {
+        eraseVerified(await load(task, undefined, 'full'));
+      }
+    },
     /** Explicit logical recovery seam; physical load/rotation/census semantics stay unchanged. */
     async loadAccount(
       task: SessionTask,

@@ -5,9 +5,9 @@ const omissions = {
   rescan: ['!forceFullRead &&', ''],
   authority: ['!!baselineReuse?.matches(context) &&', ''],
   anchor: ['prior?.baseline?.anchor.hash === held.anchor.hash &&', ''],
-  revision: ['prior.baseline.anchor.revision === held.anchor.revision &&', ''],
+  revision: ['prior!.baseline!.anchor.revision === held.anchor.revision &&', ''],
   chunks: ['prior.baselineChunks?.length === chunks.length &&', ''],
-  ciphertext: ['chunks.every((row, i) => equal(row, prior.baselineChunks[i]))', 'true'],
+  ciphertext: ['chunks.every((row, i) => equal(row, prior!.baselineChunks![i]!))', 'true'],
   indexes: ['!previous.indexes ||', ''],
   allocation: ['allocation.v !== 2 ||', ''],
   pair: ['suffix.length !== 2 ||', ''],
@@ -25,13 +25,7 @@ export function omitFoldGuard(name) {
     name: 'omit-one-fold-guard',
     enforce: 'pre',
     transform(source, id) {
-      if (
-        !id.endsWith(
-          '/test/fold-readback/' +
-            (foldGuardNames.indexOf(name) < 8 ? 'eligibility.mjs' : 'install-extension.ts'),
-        )
-      )
-        return;
+      if (!id.endsWith('/src/crdt/foldReadback.ts')) return;
       const [from, to] = omissions[name];
       if (source.split(from).length !== 2) throw Error('Missing fold guard ' + name);
       return source.replace(from, to);

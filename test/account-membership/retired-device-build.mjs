@@ -116,7 +116,7 @@ export async function retiredDeviceBundle(conflictFixture = false) {
             const end = source.indexOf('  const api =', begin);
             let part = source.slice(begin, end);
             for (const [needle, name] of [
-              ['        if (fencedFold) {', 'storage-task-entered'],
+              ['        if (fencedFold) {\n          const reason = await foldBlocked', 'storage-task-entered'],
               ['        const current = await state(task, owner, route);', 'readiness-checked'],
               ['        const foldBefore =', 'state-loaded'],
               ['          needed = needsSnapshot', 'verified-bytes-compared'],
@@ -157,8 +157,8 @@ export async function retiredDeviceBundle(conflictFixture = false) {
               "  }) ?? {kind:'scoped-account',pin:options.pin,fetch:(path,init)=>fetch(new URL(path,options.pin.origin),init)};\n  // Phase 578: history commands",
             ],
             [
-              '        committed = true;\n        await state(task, owner, route);',
-              '        committed = true; globalThis.retiredObservation.committedAt=performance.now();\n        await state(task, owner, route);',
+              '        committed = true;\n        if (fencedFold) {',
+              '        committed = true; globalThis.retiredObservation.committedAt=performance.now();\n        if (fencedFold) {',
             ],
             [
               'const publisher =\n      after === undefined',

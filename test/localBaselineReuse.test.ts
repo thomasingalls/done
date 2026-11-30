@@ -205,15 +205,10 @@ it('old-row replacement forces replay and a supported installation must match in
   const y = await fixture();
   await y.f.appendHistory();
   a = await y.suffix();
-  const installed = await y.reuse.advance(task, a.records, y.c, a.counter, {});
-  if (process.env['FOLD_READBACK'] === 'suffix') {
-    expect(installed).toBeDefined();
-    expect(sameAccountLedger(installed!.ledger, (await y.replay()).ledger)).toBe(true);
-    y.reuse.compare(await y.replay());
-  } else {
-    expect(installed).toBeUndefined();
-    expect(y.reuse.matches(y.c)).toBe(false);
-  }
+  const installed = await y.reuse.advance(task, a.records, y.c, a.counter, {}, true);
+  expect(installed).toBeDefined();
+  expect(sameAccountLedger(installed!.ledger, (await y.replay()).ledger)).toBe(true);
+  y.reuse.compare(await y.replay());
 });
 it('the reference comparison refuses changed retained delivery obligations even with identical rows', async () => {
   const x = await fixture();
@@ -326,13 +321,13 @@ it('matches complete replay before and after a fold across mixed generated suffi
       const step = async (fold = false) => {
         const a = await x.suffix();
         const reference = await x.replay();
-        const next = await reader.advance(task, a.records, x.c, a.counter, {});
+        const next = await reader.advance(task, a.records, x.c, a.counter, {}, fold);
         if (next) {
           expect(sameAccountLedger(next.ledger, reference.ledger)).toBe(true);
           expect(next.records).toEqual(reference.records);
           reader.compare(reference);
         } else {
-          if (fold && process.env['FOLD_READBACK'] === 'suffix')
+          if (fold)
             throw Error('Experimental fold was not exercised');
           reader.clear();
           reader = await createBaselineReuse(task, reference, x.c, a.counter, {});
@@ -387,7 +382,7 @@ it.skipIf(!process.env['FOLD_WIDE'])(
           const input = await x.suffix();
           const full = await x.replay().catch(() => undefined);
           const candidate = await reader
-            .advance(task, input.records, x.c, input.counter, {})
+            .advance(task, input.records, x.c, input.counter, {}, true)
             .catch(() => undefined);
           counts.installs++;
           if (candidate) {
@@ -437,7 +432,7 @@ it.skipIf(!process.env['FOLD_WIDE'])(
 );
 
 it('restricts the experimental install extension to the verified atomic suffix and witness', async () => {
-  const { installExtension } = await import('./fold-readback/install-extension');
+  const { installExtension } = await import('../src/crdt/foldReadback');
   const { indexVerifiedLedger } = await import('../src/crdt/incrementalAccountLedger');
   const x = await fixture(),
     prior = await x.suffix();

@@ -19,7 +19,7 @@ export function foldReadbackPlugin() {
               atWitness,
           );
         }
-        const marker = '        await state(task, owner, route);';
+        const marker = '          await owner.carrier.readInstalledFold(task);';
         if (part.split(marker).length !== 2) throw Error('Fault missed readback');
         source =
           'import {damageFold} from ' +
@@ -35,75 +35,40 @@ export function foldReadbackPlugin() {
           ) +
           source.slice(end);
       }
-      if (process.env.FOLD_READBACK !== 'suffix') return source;
-      // The experiment must read actual persistent bytes even when the write-through view is warm.
-      if (id.endsWith('/src/crdt/accountReceive.ts')) {
-        const at = source.indexOf('  const installHistory =');
-        const end = source.indexOf('  const api =', at);
-        const part = source.slice(at, end);
-        const marker = '        await state(task, owner, route);';
-        if (part.split(marker).length !== 2) throw Error('Commit/readback boundary changed');
-        return (
-          source.slice(0, at) +
-          part.replace(
-            marker,
-            `        globalThis.candidateReadbackDue=true;
-        try { ${marker.trim()} }
-        catch {
-          globalThis.candidateReadbackDue=false;
-          globalThis.fullFoldRetry=true;
-          globalThis.foldFallbacks=(globalThis.foldFallbacks??0)+1;
-          try { ${marker.trim()} } finally {globalThis.fullFoldRetry=false;}
-        }`,
-          ) +
-          source.slice(end)
-        );
-      }
       if (id.endsWith('/src/crdt/contentStore.ts')) {
-        const warm = 'if (crypt.warmLoads && openedView && warm && !forceFullRead) {';
-        const full =
-          'logical = await verifyCompleteLocalBaseline(\n                { records: opened, counter },';
-        if (source.split(warm).length !== 2 || source.split(full).length !== 2)
-          throw Error('Physical readback boundary changed');
-        return (
-          'import {canReadFoldSuffix} from ' +
-          JSON.stringify(resolve('test/fold-readback/eligibility.mjs')) +
-          ';\n' +
-          source
-            .replace(
-              warm,
-              'if(globalThis.fullFoldRetry){forceFullRead=true; globalThis.fullFoldRetry=false;} if (!globalThis.candidateReadbackDue && crypt.warmLoads && openedView && warm && !forceFullRead) {',
-            )
-            .replace(
-              full,
-              `const tryFold=globalThis.candidateReadbackDue; globalThis.candidateReadbackDue=false;
-        const canExtend=tryFold && canReadFoldSuffix(reuse,held,forceFullRead,baselineReuse,openedView,context,snapshot.chunks,equalStoredRecord);
-        if(canExtend) logical=await baselineReuse.advance(task,opened,context,counter, {});
-        if(logical && ${!!process.env.FOLD_FORCE_DECLINE}) throw Error("Test-only suffix refusal");
-        if(logical && ${!!process.env.FOLD_COMPARE}){
-          const fullResult=await verifyCompleteLocalBaseline({records:opened,counter},context,baselineAuth(task),held,crypt.readBaseline===true,held.counter.v===5);
-          if(!fullResult || logical.kind!==fullResult.kind || logical.firstSuffix!==fullResult.firstSuffix || logical.authorityEpoch!==fullResult.authorityEpoch || JSON.stringify(logical.anchor)!==JSON.stringify(fullResult.anchor)) throw Error('Fold reader headers disagree');
-          baselineReuse.compare(fullResult);
-          globalThis.foldCompared=(globalThis.foldCompared??0)+1;
-        }
-        if(!logical) logical = await verifyCompleteLocalBaseline(\n                { records: opened, counter },`,
-            )
+        if (process.env.FOLD_READBACK === 'full')
+          return source.replace(
+            "await load(task, undefined, 'fold')",
+            "await load(task, undefined, 'full')",
+          );
+        const at = '              if (!logical) {';
+        if (source.split(at).length !== 2) throw Error('Missing product fold comparison');
+        if (process.env.FOLD_COMPARE || process.env.FOLD_FORCE_DECLINE)
+          source = source.replace(
+            at,
+            `              if (foldReadback && logical) {
+            if (${!!process.env.FOLD_FORCE_DECLINE}) throw Error('Fixture suffix decline');
+            const full=await verifyCompleteLocalBaseline({records:opened,counter},context,baselineAuth(task),held,crypt.readBaseline===true,held.counter.v===5);
+            if (!full || logical.kind!==full.kind || logical.firstSuffix!==full.firstSuffix || logical.authorityEpoch!==full.authorityEpoch || JSON.stringify(logical.anchor)!==JSON.stringify(full.anchor)) throw Error('Fold reader headers disagree');
+            baselineReuse.compare(full);
+            globalThis.foldCompared=(globalThis.foldCompared??0)+1;
+          }
+` + at,
+          );
+        return source.replace(
+          "eraseVerified(await load(task, undefined, 'full'));",
+          "globalThis.foldFallbacks=(globalThis.foldFallbacks??0)+1; eraseVerified(await load(task, undefined, 'full'));",
         );
       }
-      if (!id.endsWith('/src/crdt/localBaselineReuse.ts')) return;
-      const anchor = 'const next = await extendAccountLedger(';
-      if (source.split(anchor).length !== 2) throw Error('Fold continuation boundary changed');
-      return (
-        'import {installExtension} from ' +
-        JSON.stringify(resolve('test/fold-readback/install-extension.ts')) +
-        ';\n' +
-        source.replace(
-          anchor,
-          `const extension=await installExtension(previous,candidate,suffix,c,allocation,guardedSubtle(check));
-        if(extension) globalThis.foldExtensionCount=(globalThis.foldExtensionCount??0)+1;
-        const next=extension ?? await extendAccountLedger(`,
-        )
-      );
+      if (id.endsWith('/src/crdt/localBaselineReuse.ts')) {
+        const marker = 'const next =';
+        return source.replace(
+          marker,
+          'if(extension) globalThis.foldExtensionCount=(globalThis.foldExtensionCount??0)+1; ' +
+            marker,
+        );
+      }
+      return source;
     },
   };
 }
