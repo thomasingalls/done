@@ -9542,3 +9542,25 @@ Asked “Stop ordinary Account trims and keep the rows until a verified reductio
 The operator ruled: “18ms of held keys would be fine, probably. under 100ms is pushing it but fine to get the release out.” They added: “i guess the measurement is what decides what's needed - i'm looking for what would be the least likely to be a perceptible pause to a user typing. i suspect that somebody typing furiously for an extended period might *also* trip this case, so i want to be sure we're not interrupting them either.”
 
 Phase 611’s 18.2 ms observation permits work to continue. The release decision uses both the full held interval at the two specified history depths and key acceptance under sustained typing. A held attempt that defers is a defect even below the time bound. The final fenced check still authorizes the commit.
+
+### 2026-11-30 — A fold can safely abort after taking the fence
+
+The operator answered “Allow a safe abort after entry, with three conditions.”
+
+> (i) Everything that can be known before entry is checked before entry. That includes the page's own typing that has not reached storage yet: flush it, or have the page report it, before the fence is taken. Someone typing steadily should not enter the fence at all.
+>
+> (ii) Under the fence, run the checks that can abort before the expensive ones, so an abort is as short as it can be. An aborted attempt's hold counts against the same 100 ms as an installed one.
+>
+> (iii) After an abort, do not take the fence again until its cause has cleared. In the 60-second typing run of 3(b), report every abort with its cause and how long input was held. Report separately how many were caused by unsent writing.
+
+“The rule in 3(d) is unchanged and covers aborted attempts too. Remove or weaken no check.”
+
+The operator clarified the scope of private messages:
+
+> 2. Allow a private conditional fold request and reply. The instruction covered messages between devices, messages to the account service, and stored formats. Those stay unchanged.
+>
+> Conditions:
+> (i) The page's reply can only decline the fence. A reply that permits it authorises nothing; the check under the fence stays the one that decides the commit.
+> (ii) The request and reply carry no content, keys or authority.
+> (iii) Say whether the request or reply can ever pass between two tabs. If it can, a peer that does not understand it counts as declining, with a test.
+> (iv) Report the time the exchange adds before the fence is taken, and show it does not itself delay a key.

@@ -56,7 +56,12 @@ export function createWorkerAccountComposition(config: {
       config.live();
       config.runtime.finishOpening();
       ready = true;
-      return { workspace: port.workspace, enqueue: queues.enqueue, prepare: queues.prepare };
+      return {
+        workspace: port.workspace,
+        enqueue: queues.enqueue,
+        tryFold: queues.tryFold,
+        prepare: queues.prepare,
+      };
     } finally {
       eraseWorkerMessage(material);
     }

@@ -12,6 +12,12 @@ import { accountLedgerMode } from './accountLedgerMode';
 import { accountTextMode } from './accountTextMode';
 import type { AccountWorkspaceOptions } from './accountWorkspace';
 
+import {
+  conditionalPageFold,
+  pageFoldEligibility,
+  type ConditionalFoldQueue,
+} from './pageFoldEligibility';
+
 export type AccountWorkspacePort = Pick<
   AdmittedWorkspace,
   'status' | 'whenDurable' | 'subscribe' | 'onStatus' | 'close'
@@ -39,6 +45,7 @@ export function listenToLocalWorkspaceChanges(
 export interface AccountWorkspaceQueues<W extends AccountWorkspacePort> {
   readonly workspace: W;
   readonly enqueue: OwnedReceiveQueue;
+  readonly tryFold: ConditionalFoldQueue;
   readonly prepare: OwnedPreparedReceiveQueue;
   readonly journalFence?: OwnedJournalFenceQueue;
 }
@@ -97,5 +104,9 @@ export const createPageAccountWorkspace: AccountWorkspaceFactory<AdmittedWorkspa
       ? accountTextMode(import.meta.env?.['VITE_ACCOUNT_TEXT_ADMISSION'])
       : 'reference',
   );
-  return { workspace, enqueue, prepare, journalFence };
+  const tryFold = conditionalPageFold(
+    pageFoldEligibility(carrier.signal, () => workspace.status),
+    enqueue,
+  );
+  return { workspace, enqueue, prepare, journalFence, tryFold };
 };

@@ -2146,14 +2146,27 @@ async function openAccountReceiveOwner(
     check: () => void = () => {},
     retiredEvidence?: ReadonlyMap<string, RetiredCut>,
     prepared = false,
+    fencedFold?: string,
   ) => {
     const bytes = input.slice();
     invalidateReadScheduling();
     return runCaptureTask(async (task, owner, route) => {
       let result: Awaited<ReturnType<typeof verifyHistoryInstall>> | undefined,
         committed = false;
+      const defer = (key: string, reason: string) => {
+        deferredHistory = key;
+        historyStanding = 'history-waiting';
+        promote([]);
+        return { kind: 'history-deferred' as const, reason };
+      };
       try {
         check();
+        // Recheck cheap eligibility before parsing and replaying the checkpoint under a hold.
+        // The authenticated check at the write boundary still runs on every successful fold.
+        if (fencedFold) {
+          const reason = await foldBlocked(task, owner, route);
+          if (reason) return defer(fencedFold, reason);
+        }
         const current = await state(task, owner, route);
         const key = async () => {
           const { historyCheckpointHash } =
@@ -2220,21 +2233,15 @@ async function openAccountReceiveOwner(
               // Older builds cannot replay this installation until a reduction carries it.
               // Commit it only when needed, and only when that reduction can follow at once.
               if (!needed) throw new RetiredHistoryRequired();
-              const defer = async (reason: string) => {
-                deferredHistory = await key();
-                historyStanding = 'history-waiting';
-                promote([]);
-                return { kind: 'history-deferred' as const, reason };
-              };
               // A prepared read can decline early. A clean result grants no authority to install.
               if (prepared) {
                 const refusal = await foldBlocked(task, owner, route);
-                if (refusal) return await defer(refusal);
+                if (refusal) return defer(await key(), refusal);
                 promote([]);
                 return { kind: 'fence-required' as const };
               }
               const blocked = await foldBlocked(task, owner, route);
-              if (blocked) return await defer(blocked);
+              if (blocked) return defer(await key(), blocked);
             }
           }
         } catch (cause) {
@@ -3787,6 +3794,22 @@ async function openAccountReceiveOwner(
     fetchHistory,
     installHistory,
     verifyRetiredHistory,
+    async preflightFold(key: string, check: () => void) {
+      return runCaptureTask(async (task, owner, route) => {
+        check();
+        const reason = await foldBlocked(task, owner, route);
+        check();
+        if (reason) {
+          deferredHistory = key;
+          historyStanding = 'history-waiting';
+        }
+        return reason;
+      });
+    },
+    deferPageFold(key: string) {
+      deferredHistory = key;
+      historyStanding = 'history-waiting';
+    },
     historyStanding: () => historyStanding,
     /** The composed owner says why a reduction could not run now (undefined: it could). */
     setFoldReadiness: (readiness: () => string | undefined) => {
@@ -3922,7 +3945,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
   const preparedRemote = import.meta.env?.['VITE_ACCOUNT_PREPARED_RECEIVE'] !== '0';
   const batching = accountBatchPolicy(import.meta.env?.['VITE_ACCOUNT_BATCH']);
   try {
-    const { workspace, enqueue, prepare } = await createWorkspace(
+    const { workspace, enqueue, prepare, tryFold } = await createWorkspace(
       carrier,
       deviceId,
       options,
@@ -3957,12 +3980,20 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
         // input while the snapshot is checked, committed and read back in one storage task, and
         // shows it in a short final job. An install that would make a reduction due is redone on
         // the fenced path, where every check runs again under the page fence.
-        let fenced = !preparedRemote;
+        // A fold needs a preflight even in the reference receive configuration.
+        let fenced = !preparedRemote && !hasAutomaticLocalRetention();
+        let foldKey: string | undefined;
         for (;;) {
+          const installFenced = (evidence: Bytes, promote: (updates: readonly Bytes[]) => void) =>
+            installHistory(evidence, promote, fetched.check, verified, false, foldKey);
           const result = fenced
-            ? await enqueue(bytes, (evidence, promote) =>
-                installHistory(evidence, promote, fetched.check, verified),
-              )
+            ? await (foldKey
+                ? tryFold(bytes, installFenced, (reason) => {
+                    fetched.check();
+                    nativeOwner.deferPageFold(fetched.key);
+                    return { kind: 'history-deferred' as const, reason };
+                  })
+                : enqueue(bytes, installFenced))
             : await prepare(bytes, (evidence, stage) =>
                 installHistory(
                   evidence,
@@ -3973,6 +4004,11 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
                 ),
               );
           if (result.kind === 'fence-required') {
+            // The Window can have input which the storage owner has never seen. Use
+            // its existing FIFO durability barrier, then inspect the resulting real sources.
+            await workspace.whenDurable();
+            if (await nativeOwner.preflightFold(fetched.key, fetched.check)) return false;
+            foldKey = fetched.key;
             fenced = true;
             continue;
           }
@@ -4364,14 +4400,22 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
       automaticRetention = maintenance;
       // A checked installation older builds cannot replay is committed only when its reduction
       // can follow at once. Saved account steps are read from storage at that moment.
+      let lastTyping = -Infinity;
+      const typing = () => {
+        lastTyping = performance.now();
+      };
+      const stopTyping = listenToLocalWorkspaceChanges(workspace, typing);
+      const quietMs = batching.publication?.quietMs ?? 300;
       setFoldReadiness(() =>
         maintenance.status.phase === 'halted' || maintenance.status.phase === 'closed'
           ? 'halted'
           : maintenance.status.reason === 'capacity'
             ? 'capacity'
-            : visible()
-              ? undefined
-              : 'hidden',
+            : !visible()
+              ? 'hidden'
+              : performance.now() - lastTyping < quietMs
+                ? 'typing'
+                : undefined,
       );
       // A validation withdraws the hint while it runs; nothing else announced its return.
       const ledgerChanged = onLedgerHint(maintenance.refresh);
@@ -4391,6 +4435,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
       carrier.beforeRelease(() => {
         maintenance.dispose();
         ledgerChanged();
+        stopTyping();
         changed();
         statusChanged();
         for (const stop of stopActivity) stop();

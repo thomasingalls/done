@@ -21,6 +21,11 @@ export async function foldMeasurement(mode) {
   globalThis.foldStart = () => {
     windows.push({ start: performance.now() - started });
     if (mode === 'single') key();
+    if (mode === 'abort-retry' && windows.length === 1)
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'hidden',
+      });
     if (mode === 'hide-at-fence')
       setTimeout(
         () =>
@@ -55,6 +60,24 @@ export async function foldMeasurement(mode) {
       pumping = undefined;
     }));
   let lastKey;
+  if (mode === 'abort-retry') {
+    await attempt();
+    if (windows.length !== 1 || windows[0].outcome !== 'hidden')
+      throw Error('Expected a visibility abort after entry');
+    await wait(5100);
+    await attempt();
+    if (windows.length !== 1 || installedAt !== undefined) throw Error('Retook fence while hidden');
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => 'visible',
+    });
+    await wait(5100);
+    await attempt();
+    await wait(0);
+    if (windows.length !== 2 || windows[1].outcome !== 'installed' || installedAt === undefined)
+      throw Error('Did not install after visibility recovered');
+    return { mode, windows, decisions, keys: 0 };
+  }
   if (mode === 'hide-at-fence') {
     if (document.visibilityState !== 'visible') throw Error('Control started hidden');
     await attempt();
@@ -67,6 +90,7 @@ export async function foldMeasurement(mode) {
     key();
     await Promise.all(tickets);
     await d.workspace.whenDurable();
+    await wait(350); // Keep the unsent-writing control independent of the typing quiet window.
     await attempt();
     if (installedAt !== undefined || windows.length || !obs.decisions.includes('unsent-writing'))
       throw Error(

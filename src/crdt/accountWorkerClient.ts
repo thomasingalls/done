@@ -351,6 +351,10 @@ export async function openAccountWorkerSession(
           if (!composedQueues) throw Error('Window workspace unavailable');
           return composedQueues.workspaceFence(input);
         },
+        workspaceTryFold: (input) => {
+          if (!composedQueues) throw Error('Window workspace unavailable');
+          return composedQueues.workspaceTryFold(input);
+        },
         workspaceContext: (input) => {
           if (!composedQueues) throw Error('Window workspace unavailable');
           return composedQueues.workspaceContext(input);

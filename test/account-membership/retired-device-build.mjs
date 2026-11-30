@@ -94,11 +94,28 @@ export async function retiredDeviceBundle() {
               "  globalThis.retiredDevice=result;globalThis.drainOne=()=>driveOutboundStep(result.outbound,operatorToken,()=> 'ready');\n  clearAccountTransition(result.accountId);",
             ],
           ];
-          if (process.env.FOLD_MEASURE)
-            edits.push([
-              '            ? await enqueue(bytes, (evidence, promote) =>\n                installHistory(evidence, promote, fetched.check, verified),\n              )',
-              '            ? await (()=>{globalThis.markFoldJob=true;try{return enqueue(bytes,(evidence,promote)=>installHistory(evidence,promote,fetched.check,verified));}finally{globalThis.markFoldJob=false;}})()',
-            ]);
+          if (process.env.FOLD_MEASURE) {
+            // Observe only the synchronous queue admission and preserve all original native arguments.
+            const call = source.match(
+              / {12}\? await enqueue\(bytes, \(evidence, promote\) =>\n +installHistory\(evidence, promote, fetched.check, verified(?:, false, foldKey)?\),\n +\)/,
+            )?.[0];
+            if (!call && !source.includes('tryFold(bytes, installFenced,'))
+              throw Error('Missing actual fold enqueue');
+            if (!call) {
+              edits.push([
+                '? tryFold(bytes, installFenced,',
+                '? (function(...args){globalThis.markFoldJob=true;try{return tryFold(...args)}finally{globalThis.markFoldJob=false}})(bytes, installFenced,',
+              ]);
+            } else {
+              const action = call.slice(call.indexOf('enqueue('));
+              edits.push([
+                call,
+                '            ? await (()=>{globalThis.markFoldJob=true;try{return ' +
+                  action +
+                  ';}finally{globalThis.markFoldJob=false;}})()',
+              ]);
+            }
+          }
           if (process.env.FOLD_MEASURE)
             edits.push([
               '      const scheduler = createSyncScheduler({\n        signal: carrier.signal,\n        gate: () => {',

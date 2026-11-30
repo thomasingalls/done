@@ -306,6 +306,7 @@ export async function reducedDeviceInstall(t, membershipReadingFixture) {
   assert.equal(reduced.revision, 1);
   assert(reduced.removed > 0);
   assert(!reduced.cards.includes('late-card'));
+  await new Promise((resolve) => setTimeout(resolve, 350)); // Generated startup editing has settled.
   if (process.env.FOLD_MEASURE) {
     assert.equal(reduced.removed, depth);
     await grow(Number(process.env.FOLD_SUFFIX || 1024));
