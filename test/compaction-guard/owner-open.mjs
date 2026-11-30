@@ -9,7 +9,7 @@ import { native, selected as selectLegacy } from '../account-editing/fixtures.mj
 import { selected, args } from '../account-receive/fixtures.mjs';
 import { fixtureAcceptance, head, response, signBytes } from '../account-decisions/oracle.mjs';
 const pairs = Number(process.env.OPEN_PAIRS ?? 4096);
-async function fixture(t) {
+async function fixture(t, retention = false) {
   const b = await build({
     configFile: false,
     logLevel: 'error',
@@ -67,6 +67,14 @@ import {compareIdentityCoverage} from './identityCoverage';\n` +
         ]
       : [],
     define: {
+      ...(retention
+        ? Object.fromEntries(
+            ['BASELINE_READ', 'BASELINE_INSTALL', 'RETENTION'].map((k) => [
+              'import.meta.env.VITE_ACCOUNT_' + k,
+              JSON.stringify('1'),
+            ]),
+          )
+        : {}),
       'import.meta.env.VITE_ACCOUNT_LEDGER_PROFILE': JSON.stringify('1'),
       'import.meta.env.VITE_ACCOUNT_LEDGER': JSON.stringify('incremental'),
       'import.meta.env.VITE_ACCOUNT_HISTORY_AUTO': JSON.stringify('0'),
@@ -309,7 +317,7 @@ test('a receiving Account retains content on trim and reopens with identical wri
 });
 
 test('an inconclusive historical state opens, accepts writing, keeps every row on trim and reopens', async (t) => {
-  const f = await fixture(t),
+  const f = await fixture(t, true),
     item = await selected(f, 'trimmed-emoji');
   await f.page.evaluate(async (item) => {
     const first = await Harness.openOwnedReceivingAccountWorkspace(optionsFor(item));
@@ -341,6 +349,25 @@ test('an inconclusive historical state opens, accepts writing, keeps every row o
         throw Error('Accepted edit missing');
     } finally {
       await fresh.workspace.close();
+    }
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    const composed = await Harness.openOwnedSyncingAccountWorkspace(
+      optionsFor(item),
+      'a'.repeat(43),
+    );
+    try {
+      const stages = [];
+      const outcome = await composed.removeLocalHistory(0, (p) => stages.push(p.stage));
+      if (
+        outcome.reason !== 'ineligible' ||
+        outcome.coverage?.verdict !== 'unresolved' ||
+        stages.some((s) => s !== 'durability')
+      )
+        throw Error(
+          'Ordinary history entered removal preparation: ' + JSON.stringify({ outcome, stages }),
+        );
+    } finally {
+      await composed.workspace.close();
     }
   }, args(item));
 });

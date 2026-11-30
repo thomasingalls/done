@@ -337,3 +337,5 @@ export async function measureRetained(
     db.transaction = transaction;
   }
 }
+
+export { openOwnedSyncingAccountWorkspace } from '../../src/crdt/accountReceive';

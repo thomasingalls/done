@@ -26,6 +26,9 @@ export async function retiredDeviceBundle() {
         transform(source, id) {
           if (id.endsWith('/test/account-membership/activation-entry.ts'))
             return (
+              (process.env.ORDINARY_PEER_ROWS
+                ? "export {snapshot as ordinaryImage} from '../ordinary-replay/storage.mjs';"
+                : '') +
               "import 'fake-indexeddb/auto'; import {IDBFactory as FixtureFactory} from 'fake-indexeddb';export const fakeStorage=()=>indexedDB instanceof FixtureFactory; export const finishFixtureSetup=(slot,code)=>withMembershipVault('joined',slot,code,signal(),o=>o.save(null));\n" +
               source
             );

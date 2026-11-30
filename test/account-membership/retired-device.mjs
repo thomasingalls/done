@@ -214,6 +214,29 @@ export async function reducedDeviceInstall(
     await assert.rejects(open(), /coverage-identity-conflict/);
     return;
   }
+  if (process.env.ORDINARY_PEER_ROWS) {
+    const n = Number(process.env.ORDINARY_PEER_ROWS);
+    const count = () =>
+      page.evaluate(async () => {
+        const image = await MembershipActivation.ordinaryImage();
+        const [content] = image.filter((db) => db.stores.some((s) => s.name === 'outbound'));
+        return content.stores
+          .filter((s) => ['outbound', 'heads', 'content'].includes(s.name))
+          .reduce((n, s) => n + s.keys.length, 0);
+      });
+    await grow(n - (await count()));
+    assert.equal(await count(), n);
+    const { measurePeer } = await import('../ordinary-replay/member-worker.mjs');
+    return measurePeer({
+      page,
+      pending,
+      x,
+      actors,
+      size: n,
+      sendPeer: () => send('existing', ++a, () => append('P')),
+      startPosition: a,
+    });
+  }
   await grow(depth - 14);
   await send('existing', ++a, () => append(' First cut.'));
   await readA();

@@ -1287,6 +1287,14 @@ async function openAccountReceiveOwner(
     )
       return { kind: 'skipped' as const, reason: 'durable-attempt' };
     await assertCurrent(task);
+    // Negative permission only. An ordinary inconclusive source stays readable, but it
+    // cannot enter preparation or its final exchange while this owner holds that verdict.
+    if (ordinaryStatus)
+      return {
+        kind: 'skipped' as const,
+        reason: 'ineligible',
+        coverage: { stage: 'source' as const, verdict: ordinaryStatus },
+      };
     return undefined;
   };
   const prepareLocalRemoval = async (
