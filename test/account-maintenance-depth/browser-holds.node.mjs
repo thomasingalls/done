@@ -115,7 +115,14 @@ test(
       name: 'held-reduction-effects',
       enforce: 'pre',
       transform(s, id) {
+        if (id.endsWith('/accountLedgerMetrics.ts')) {
+          s = once(s, 'ledgerProfiling ? performance.now() : 0', '(ledgerProfiling || globalThis.finalMeasurements) ? performance.now() : 0');
+          const entry = 'export const measureLedgerWork = (name: WorkTiming, since: number) => {';
+          return once(s, entry, entry + "if(globalThis.finalMeasurements && since > 0 && name.startsWith('retention')) globalThis.finalMeasurements.push([name,performance.timeOrigin+since,performance.timeOrigin+performance.now()]);");
+        }
         if (id.endsWith('/contentStore.ts')) {
+          const cleanup = 'await removePreparationCache(currentTask, db!.name);';
+          s = once(s, cleanup, "const cacheStart=ledgerWorkStart();"+cleanup+"measureLedgerWork('retentionAuxCleanup',cacheStart);");
           const call = 'return operation(task, preparationStorage(implementation, fresh, journal));';
           return once(s, call, "const step=[phase,performance.timeOrigin+performance.now()];(globalThis.nativeSteps??=[]).push(step);return operation(task, preparationStorage(implementation, fresh, journal)).then(v=>{step.push('ok', performance.timeOrigin+performance.now());return v},e=>{step.push(e.name,e.message,performance.timeOrigin+performance.now());throw e});");
         }
@@ -153,6 +160,8 @@ test(
               ';globalThis.onDrain?.(globalThis.measuredWindowId,globalThis.measuredDrainStart);\n      // Input can be admitted after an earlier external barrier',
           );
         if (id.endsWith('/localRetentionStorage.ts')) {
+          const erase = '                eraseVerified(actual);';
+          s = once(s, erase, "                const erasing=ledgerWorkStart();"+erase+"measureLedgerWork(replacement?'retentionReplaceErase':'retentionReserveErase',erasing);");
           return once(
             s,
             '      cut?.last();',
@@ -181,6 +190,9 @@ test(
           );
         }
         if (id.endsWith('/accountReceive.ts')) {
+          const begin = 'commit: (cut?: ReductionInputCut) =>';
+          const opened = begin+'\n        runBaselineShadow(async (task, _owner, _route, checkJournal) => {';
+          s = once(s, opened, opened+'globalThis.finalMeasurements=[["commit-start",performance.timeOrigin+performance.now(),performance.timeOrigin+performance.now()]];');
           s = once(
             s,
             "const writing = phase === 'reserve' || phase === 'publish';",
@@ -351,7 +363,8 @@ test(
     const steps = await worker.evaluate(() => globalThis.steps ?? []);
     const nativeSteps = await worker.evaluate(() => globalThis.nativeSteps ?? []);
     const saveSizes = await worker.evaluate(() => globalThis.saveSizes ?? []);
-    const record = { size, count, ...result, ids, timing, steps, nativeSteps, saveSizes };
+    const finalMeasurements = await worker.evaluate(() => globalThis.finalMeasurements ?? []);
+    const record = { size, count, finalMeasurements, ...result, ids, timing, steps, nativeSteps, saveSizes };
     writeFileSync(process.env.REDUCTION_OUTPUT, JSON.stringify(record));
     console.log(JSON.stringify({ size, windows: result.windows.length, status: result.status }));
     if (process.env.REDUCTION_TARGET_SAVE === '1') {
