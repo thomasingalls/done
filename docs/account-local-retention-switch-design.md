@@ -4,6 +4,8 @@
 
 **Revised proposal, phase 658 (2026-11-30).** The [switch and reclamation design](development-evidence/2026-11-27-post-release-repair/658-retirement-switch-design/README.md) supersedes the proposed steps below for future work. It keeps semantic reopen before input release, records each authorized deletion durably, changes queue acquisition order, and specifies one compatible representation across the 16/17-chunk boundary. The timing gate and the operator decision on detecting untracked changes remain open.
 
+**Release disposition, phase 661.** The current atomic writer stays in the release. The [operator decision](decisions.md#2026-11-30--keep-the-current-atomic-replacement-writer-for-this-release) records the deep-conversion exception. The single REDUCE-COMMIT-FENCE entry in the [product backlog](product-backlog.md) gathers the measurements, rollout costs and work needed to resume this design.
+
 ## For the reviewer — read this first
 
 **DESIGN ONLY. NOTHING HERE IS BUILT.** It changes the stored format, the removal contract and what

@@ -65,10 +65,14 @@ export default defineConfig({
                   'if(trace) trace.import=performance.now()-importing;',
               );
               if (process.env['PLANNER_CUT_PROFILE'] === 'short-retry') {
-                const retry = '...(preparationInterrupted\n                  ? {}';
+                // Recreate the historical two-second control before switching to the shorter retry.
+                const retry = '...(preparationInterrupted\n                  ? ';
+                const target = source.includes(retry + '{ sliceMs: 500 }')
+                  ? '{ sliceMs: 500 }'
+                  : '{}';
                 insert(
-                  retry,
-                  retry.replace('? {}', '? (globalThis.plannerShortRetry ? {sliceMs: 500} : {})'),
+                  retry + target,
+                  retry + '(globalThis.plannerShortRetry ? {sliceMs: 500} : {})',
                 );
               }
               return source;

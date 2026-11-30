@@ -16,8 +16,19 @@ it.runIf([36864, 44900].includes(size))(
       await f.grow(size === 36864 ? 4096 : 5000, size === 36864 ? 4096 : 1100, size === 44900);
       expect(f.count()).toBe(size);
       expect(preparationVerifierIdentity()).toMatch(/^[0-9a-f]{64}$/);
-      const split = process.env.PLANNER_VERSION === 'split-save';
-      for (const interval of split ? [10] : [0, 5, 10, 20]) {
+      const repaired = process.env.PLANNER_VERSION === 'cut-repair';
+      const split = repaired || process.env.PLANNER_VERSION === 'split-save';
+      const intervals =
+        process.env.PLANNER_INTERVALS === undefined
+          ? split && !repaired
+            ? [10]
+            : [0, 5, 10, 20]
+          : process.env.PLANNER_INTERVALS.split(',').map((value) => {
+              if (!value.trim()) throw Error('A cut interval must be a number of seconds');
+              return Number(value);
+            });
+      for (const interval of intervals) {
+        expect(Number.isFinite(interval) && interval >= 0).toBe(true);
         // The main database is read-only during preparation. Discard only the fake progress
         // database between arms so an earlier timeline cannot contribute receipts to a later one.
         for (const info of await indexedDB.databases())
@@ -163,6 +174,11 @@ it.runIf([36864, 44900].includes(size))(
               saved,
               ...(cutProfile ? { timings } : {}),
             });
+            if (process.env.PLANNER_TRACE_FILE)
+              appendFileSync(
+                process.env.PLANNER_TRACE_FILE,
+                JSON.stringify([size, interval, attempts.at(-1)]) + '\n',
+              );
             // Persistence owns the fence. A tick that elapsed during that save does not undo it.
             if (performance.now() >= deadline)
               deadline = start + (Math.floor((performance.now() - start) / period) + 1) * period;
@@ -182,6 +198,7 @@ it.runIf([36864, 44900].includes(size))(
             'Planner ' + JSON.stringify([size, interval, result, row.ms, attempts.length]) + '\n',
           );
           if (
+            (repaired && interval === 10) ||
             interval === 0 ||
             ((process.env.PLANNER_VERSION === 'resumable' || split) &&
               size === 36864 &&
