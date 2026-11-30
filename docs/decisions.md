@@ -9677,3 +9677,14 @@ A deep first conversion may take longer than the 100 ms target used for recurrin
 > let's keep the current writer for this release
 
 The longer input hold is accepted only when a reduction replaces **more than 4,096 physical rows**. This includes a first conversion or accumulated writing after an earlier reduction. At 44,900 rows on desktop the installed hold was 959.8 ms and the boundary key waited 487.0 ms. Those are observations the operator accepted, not a budget for future work. At or below 4,096 rows retain the 100 ms comparison for the whole hold and the key. Phase 660 found all twelve boundary keys under it, but all four 4,096-row holds exceeded it. Park the switch-and-reclaim proposal. The stored format stays fixed for this release.
+
+### 2026-11-30 — Repair service history at depth and settle the remaining client choices
+
+On the measured 35,000-position service problem the operator said “i'd lean towards repair, myself.” The service may change for this repair only. The operator supplied the following answers.
+
+1. “replay: bounded, resumable replay to the exact chosen cut, keeping independent peer verification. if it needs a change to a stored format or a wire message, stop and say so; the measured higher cap is the fallback.”
+2. “discard: yes for the one case, a sole producer whose own authenticated replay proves its exact saved proposal contains writing the service never accepted. include the reopen and lost-reply checks. a timeout or an unsigned refusal leaves it intact. the other 33 codes give no permission.”
+3. “an already-reduced device with inconclusive evidence follows the ordinary-store rule: it keeps access where existing checks permit, keeps its rows, deletes nothing further, and shows the reason. it does not retry on evidence that has not changed.”
+4. “sentences approved as drafted, except: "Automatic history is waiting to check again."; "Waiting for another of your devices to verify the snapshot. Open the app on it."; and "This device could not check the current snapshot against the history it kept, so it cannot catch up with that snapshot. It can try again with a newer one. Your writing on this device is kept."”
+
+[Service measurement and repair plan](development-evidence/2026-11-27-post-release-repair/666-service-history-repair-plan/README.md).
