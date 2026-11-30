@@ -39,7 +39,8 @@ import {
   type Diagnostic,
   type DiagnosticSink,
 } from '../account-protocol/diagnostics.ts';
-import { LedgerIntegrityError } from './publisherTips.ts';
+import { LedgerIntegrityError, type VerifiedPrefix } from './publisherTips.ts';
+import { createHistoryMutationPrefixes } from './historyMutationPrefix.ts';
 import type { DeliveryVerification } from './deliveryVerification.ts';
 import type { ContentTransferRow } from './contentTransfer.ts';
 import {
@@ -98,6 +99,7 @@ import {
 } from '../account-protocol/submission.ts';
 import {
   decodePositionResponse,
+  refusalId,
   headMessage,
   acceptanceLink,
   verifyPositionResponse,
@@ -835,9 +837,10 @@ type CensusState = Omit<LedgerCensus, 'complete'> & {
 };
 const COMPLETE_CENSUS = Symbol('complete ledger census');
 /**
- * Phase 572: one ledger verified from its first row through its witness, under one authority. Only
- * `census` makes one (the constructor needs a module-private key, and the class is exported as a
- * type only), and its private field makes it nominal: a census result, a copy or a look-alike
+ * Phase 572: one ledger verified from its first row through its witness, under one authority. A full
+ * census or its byte-matched reconstruction for a history mutation makes one. The constructor
+ * needs a module-private key, the class is exported as a type only, and the private field makes
+ * it nominal: a census result, a copy or a look-alike
  * object is not one, to the type checker or at run time. It is bound to the account, the stream
  * (the original device's ledger or a joined publisher's) and the exact authority object the census
  * ran under, and a continuation under anything else is refused.
@@ -1073,6 +1076,69 @@ export async function verifiedCensus(
       reuse.tips.failure(s);
     throw cause;
   }
+}
+async function restoreHistoryCensus(s: Snapshot, auth: Authority, prior: VerifiedPrefix) {
+  const accepted = new Map<number, Bytes>(),
+    refused = new Map<string, Bytes>(),
+    issued = new Map<string, number>(),
+    closedPositions = new Set<number>();
+  // Rebuild private indexes from freshly read, byte-matched rows. No mutable proof or
+  // authority object is carried over from a previous request.
+  for (let i = 0; i < prior.count; i++) {
+    const row = s.rows[i]!,
+      response = new Uint8Array(row.response);
+    if (row.kind === 'accepted') accepted.set(row.position, response);
+    else {
+      const proof = decodePositionResponse(response);
+      if (proof.kind !== 'refused') throw Error('Verified refusal changed');
+      issued.set(await refusalId(proof.refusal), row.position);
+      closedPositions.add(row.position);
+      refused.set(
+        subjectKey({ position: row.position, digest: row.digest, epoch: row.envelope_epoch }),
+        response,
+      );
+    }
+  }
+  return new CompleteLedgerCensus(COMPLETE_CENSUS, {
+    count: prior.count,
+    commitment: prior.commitment,
+    through: prior.through,
+    previous: prior.previous,
+    account: s.account.id,
+    stream: s.publisher ?? null,
+    authority: auth,
+    accepted,
+    refused,
+    issued,
+    closedPositions,
+  });
+}
+
+/** A history mutation just authenticated the authority from its complete capture. Only this
+ * caller and service lifetime can reuse its previous successful verification. */
+export function createHistoryMutationCensus() {
+  const inspect = createHistoryMutationPrefixes();
+  return async (
+    s: Snapshot,
+    auth: Authority,
+    reuse?: DeliveryVerification,
+  ): Promise<LedgerCensus> => {
+    if (!reuse?.tips || s.rows.length < 32) return verifiedCensus(s, auth, reuse);
+    let evidence: ReturnType<typeof inspect>, from: CompleteLedgerCensus | undefined;
+    try {
+      if (!reuse.tips.prefix(s)) evidence = inspect(s, auth, reuse);
+      if (evidence?.matched) from = await restoreHistoryCensus(s, auth, evidence.matched);
+    } catch {
+      // Only the original verifier classifies failures, including a closed verification owner.
+      return verifiedCensus(s, auth, reuse);
+    }
+    // Even an empty suffix checks the current witness and the boundary at the prefix end.
+    const result = from
+      ? await verifiedCensus({ ...s, rows: s.rows.slice(from.count) }, auth, reuse, from)
+      : await verifiedCensus(s, auth, reuse);
+    if (result.complete) evidence?.remember(result);
+    return result;
+  };
 }
 export function unchanged(
   db: DatabaseSync,

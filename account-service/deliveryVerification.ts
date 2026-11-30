@@ -26,6 +26,7 @@ export function createDeliveryVerification(options?: {
     string,
     { context: string; inputs: Uint8Array[]; value: unknown; size: number }
   >();
+  let historyLifetime = {};
   let bytes = 0,
     revision = 0;
   const remove = (slot: string) => {
@@ -39,12 +40,16 @@ export function createDeliveryVerification(options?: {
   return {
     tips,
     authority,
+    get historyLifetime() {
+      return historyLifetime;
+    },
     close() {
       authority.close();
       tips?.close();
       this.clear();
     },
     clear() {
+      historyLifetime = {};
       authority.clear();
       revision++;
       tips?.invalidate();

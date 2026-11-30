@@ -44,6 +44,7 @@ import {
   read,
   unchanged,
   verifiedCensus,
+  createHistoryMutationCensus,
   verifyServed,
   snapshot,
   snapshotBytes,
@@ -98,6 +99,7 @@ class HistorySnapshotChanged extends Error {}
 // after its last proof it compares once more, so it opens its write transaction at most one time
 // more than this (phase 572). Each proof covers only what landed while the last one ran.
 const APPEND_PROOFS = 8;
+const historyMutationCensus = createHistoryMutationCensus();
 const witnessOf = (s: Snapshot) =>
   (s.publisher ? s.publisherWitness : s.promotion.delivery_witness) ?? null;
 /** Everything a stream's capture holds except its rows and the two live ledger witnesses. */
@@ -557,7 +559,10 @@ export async function exchangeHistoryCheckpoint(
         };
         publisherSnapshots.set(head.credentialId, s);
         const publisherAuthority = selectPublisher(auth, head.credentialId);
-        const ledger = await verifiedCensus(s, publisherAuthority, reuse);
+        const ledger =
+          r.action === 'publish' || r.action === 'admit' || r.action === 'prune'
+            ? await historyMutationCensus(s, publisherAuthority, reuse)
+            : await verifiedCensus(s, publisherAuthority, reuse);
         ledgers.set(head.credentialId, ledger);
         ledgerAuthorities.set(head.credentialId, publisherAuthority);
         currentHeads.push({
