@@ -7,8 +7,11 @@ import { build } from 'vite';
 import { native } from '../account-editing/fixtures.mjs';
 import { args, selected } from '../account-receive/fixtures.mjs';
 import { fixtureAcceptance, head, response, signBytes } from '../account-decisions/oracle.mjs';
+import { prepareRepeatReduction, checkRepeatReduction } from './repeat-reduction.mjs';
 import { smallSwitchPlugin } from './small-switch-plugin.mjs';
 const smallReader = process.env.SMALL_SWITCH_READER;
+const repeatReduction = process.env.REDUCTION_ALREADY_REDUCED === '1';
+const predecessorPositions = Number(process.env.REDUCTION_PREDECESSOR_POSITIONS ?? 128);
 const size = Number(process.env.REDUCTION_DEPTH),
   count = Number(process.env.REDUCTION_KEYS ?? 600);
 const once = (s, a, b) => {
@@ -44,6 +47,11 @@ test(
   'scheduled typing and automatic local reduction in native IndexedDB',
   { skip: !size, timeout: 900000 },
   async (t) => {
+    if (repeatReduction) {
+      assert.ok(!smallReader && process.env.REDUCTION_COLLISION === 'exchange');
+      assert.ok(process.env.REDUCTION_TARGET_SAVE === '1' && size >= 1024);
+      assert.ok(Number.isSafeInteger(predecessorPositions) && predecessorPositions > 0);
+    }
     const seeded = await lib('test/ordinary-replay/bench-entry.mjs', 'Harness', {
       plugins: [
         {
@@ -51,7 +59,7 @@ test(
           enforce: 'pre',
           transform(s, id) {
             if (!id.endsWith('/compaction-guard/owner-entry.ts')) return;
-            if (smallReader) s += '\nexport {deriveStoreName as measuredName};';
+            if (smallReader || repeatReduction) s += '\nexport {deriveStoreName as measuredName};';
             return once(
               once(s, "import 'fake-indexeddb/auto';", ''),
               "if (!usesFakeStorage()) throw Error('Expected disposable database');",
@@ -98,8 +106,8 @@ test(
         link: accepted.link,
       };
     });
-    await page.evaluate(
-      async ({ item, size, smallReader }) => {
+    const setup = await page.evaluate(
+      repeatReduction ? prepareRepeatReduction : async ({ item, size, smallReader }) => {
         const o = await Harness.openOwnedReceivingAccountWorkspace(optionsFor(item));
         await o.workspace.whenDurable();
         await o.workspace.close();
@@ -124,7 +132,7 @@ test(
           });
         }
       },
-      { item: args(item), size, smallReader },
+      { item: args(item), size, smallReader, predecessorPositions },
     );
     const mark = 'performance.timeOrigin+performance.now()';
     const instrumentation = {
@@ -176,6 +184,13 @@ test(
               ';globalThis.onDrain?.(globalThis.measuredWindowId,globalThis.measuredDrainStart);\n      // Input can be admitted after an earlier external barrier',
           );
         if (id.endsWith('/localRetentionStorage.ts')) {
+          if (repeatReduction) {
+            // The first real replacement chunk put has been enqueued in the strict transaction.
+            const site = "                      tx.objectStore('meta').put(row, baselineChunkKey(i)),\n                    );";
+            return once(s, site, site + `\n                    globalThis.repeatSwitchWrite=${mark};
+              const ch=new BroadcastChannel('generated-reduction-measure');
+              ch.postMessage([globalThis.effectIds.at(-1)[0],'exchange']); ch.close();`);
+          }
           const reading = '        let remaining = CONTENT_STORES.length;';
           s = once(s, reading, reading + "if(replacement){const ch=new BroadcastChannel('generated-reduction-measure');ch.postMessage([globalThis.effectIds.at(-1)[0],'replacement-census']);ch.close();}");
           const erase = '                eraseVerified(actual);';
@@ -376,7 +391,7 @@ test(
       },
       {
         count,
-        checkText: process.env.SMALL_SWITCH_DETAIL === '1',
+        checkText: repeatReduction || process.env.SMALL_SWITCH_DETAIL === '1',
         targeted: process.env.REDUCTION_TARGET_SAVE === '1',
         follow: Number(process.env.REDUCTION_FOLLOW_MS ?? 120000),
         collision: process.env.REDUCTION_COLLISION ?? '',
@@ -422,6 +437,18 @@ test(
         }
       }, args(item));
     }
+    if (repeatReduction) {
+      const firstWrite = await worker.evaluate(() => globalThis.repeatSwitchWrite);
+      const [window] = result.windows.filter(w => ids.some(([id, phase]) => id === w.id && phase === 'commit'));
+      const [key] = result.keys;
+      assert.equal(result.keys.length, 1);
+      assert.ok(window?.drainStart <= firstWrite && firstWrite <= key.handler && key.handler < window.end);
+      assert.ok(window.end <= key.accepted && result.boundaryTextPreserved);
+      const after = await page.evaluate(checkRepeatReduction, args(item));
+      assert.equal(after.revision, setup.revision + 1);
+      assert.ok(after.coldTextPreserved && after.retired === 0);
+      record.repeat = { ...setup, firstWrite, after };
+    }
     writeFileSync(process.env.REDUCTION_OUTPUT, JSON.stringify(record));
     console.log(JSON.stringify({ size, windows: result.windows.length, status: result.status }));
     if (process.env.REDUCTION_TARGET_SAVE === '1') {
@@ -459,6 +486,6 @@ test(
             start >= w.drainStart && start <= w.end)), 'Key missed successful publication');
       }
     }
-    await page.evaluate(() => s.close());
+    if (!repeatReduction) await page.evaluate(() => s.close());
   },
 );

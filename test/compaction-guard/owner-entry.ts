@@ -26,6 +26,7 @@ import {
 } from '../../src/crdt/contentRecord';
 import { decodeNetworkEnvelope, sealNetworkEnvelope } from '../../account-protocol/envelope';
 import { signSubmission } from '../../account-protocol/submission';
+import { baselineCounterPayload } from '../../src/crdt/localBaselineAnchor';
 import { deriveStoreName } from '../../src/crdt/storeName';
 import { prepareAccountCustody } from '../../src/crdt/custody';
 import { Y } from '../../src/crdt/yjs';
@@ -48,6 +49,7 @@ export async function addPositions(
   pairs: number,
   extra = 0,
   trimmedEmoji = false,
+  predecessor?: { position: number; link: string },
 ) {
   if (!usesFakeStorage()) throw Error('Expected disposable database');
   return withPromotionSlot(slot, code, async (task) => {
@@ -88,6 +90,8 @@ export async function addPositions(
         );
         const counter = await req(db.transaction('meta').objectStore('meta').get('counter'));
         const id = { ...scope, storeId: v.record.store_id, rootId: v.record.root_id };
+        if (predecessor && (counter.v !== 5 || counter.baseline.revision !== 1))
+          throw Error('Expected the committed first reduction before appending the suffix');
         let pending: {
           v: 1;
           gen: number;
@@ -112,7 +116,11 @@ export async function addPositions(
         }
         async function flush() {
           counter.mac = new Uint8Array(
-            await subtle.sign('HMAC', metadata, counterPayload(id, counter)),
+            await subtle.sign(
+              'HMAC',
+              metadata,
+              predecessor ? baselineCounterPayload(id, counter) : counterPayload(id, counter),
+            ),
           );
           const tx = db.transaction(['meta', 'content', 'outbound', 'heads'], 'readwrite');
           const completion = done(tx);
@@ -122,13 +130,14 @@ export async function addPositions(
           pending = [];
         }
         let update = new Uint8Array(),
-          previous = '00'.repeat(32);
+          previous = predecessor?.link ?? '00'.repeat(32);
         doc.on('update', (u: Uint8Array) => {
           update = new Uint8Array(u);
         });
         const hash = async (b: Uint8Array<ArrayBuffer>) =>
           hex(new Uint8Array(await subtle.digest('SHA-256', b)));
-        for (let n = 1; n <= pairs; n++) {
+        for (let i = 1; i <= pairs; i++) {
+          const n = (predecessor?.position ?? 0) + i;
           doc.getText('master').insert(doc.getText('master').length, 'x');
           const capsule = makeSourceCapsule(route, [
             { actor: route.principal, kind: 'human', bytes: update },
@@ -249,7 +258,7 @@ export async function addPositions(
             true,
           );
           previous = result.link;
-          if (n % 64 === 0 || n === pairs) await flush();
+          if (i % 64 === 0 || i === pairs) await flush();
         }
         if (trimmedEmoji) {
           // Physical evidence retained by the historical merge: a state and an original
@@ -269,6 +278,7 @@ export async function addPositions(
         // Exact-depth fixture padding uses bare idempotent update rows from this same document.
         for (let i = 0; i < extra; i++) await put('update', update);
         if (extra) await flush();
+        return { position: (predecessor?.position ?? 0) + pairs, link: previous };
       } finally {
         kg.fill(0);
         doc.destroy();

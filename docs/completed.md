@@ -20850,3 +20850,7 @@ The [revised design](development-evidence/2026-11-27-post-release-repair/658-ret
 ### 2026-11-30 — Small strict switch and verified reopen (phase 659)
 
 The disposable first conversion kept every retired row. At 36,864 and 44,900 rows the full-reader switch took 0.9 and 1.0 ms, and the boundary key waited 147.8 and 185.5 ms. The fold reader required full replay in both cases. [Native switch and reopen measurements](development-evidence/2026-11-27-post-release-repair/659-small-switch-reopen/README.md).
+
+### 2026-11-30 — Routine second reduction on desktop (phase 660)
+
+Across twelve desktop Chromium runs with 1,024, 2,048 or 4,096 new rows, 12/12 boundary keys and 8/12 whole holds finished under 100 ms. The longest observed boundary key waited 96.9 ms. Both previously small and previously deep devices completed a second verified reduction and cold-reopened with the edit. [Repeat reduction timings](development-evidence/2026-11-27-post-release-repair/660-already-reduced-boundary/README.md).

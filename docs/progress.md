@@ -169,6 +169,8 @@ release_validation: paused; planning inventory 1153 / 576 unresolved
 updated: 2026-11-30
 ```
 
+**Current writer on an already-reduced device, phase 660 (2026-11-30).** Across twelve desktop Chromium runs with 1,024, 2,048 or 4,096 new rows, 12/12 boundary keys and 8/12 whole holds finished under 100 ms. The longest observed boundary key waited 96.9 ms. Both previously small and previously deep devices completed a second verified reduction and cold-reopened with the edit. [Repeat reduction timings](development-evidence/2026-11-27-post-release-repair/660-already-reduced-boundary/README.md). The operator allows a longer delay for deep first conversion. The 100 ms comparison remains in effect for the recurring case.
+
 **Small switch measurement, phase 659 (2026-11-30).** The full-reader key waited 147.8 and 185.5 ms at 36,864 and 44,900 saved rows. Releasing the old verifier state under the fence accounts for much of the reload. Next investigate immediate invalidation with bounded erasure, preserving the full committed-state replay and journal rebind. Pre-switch admission and readiness also exceeded 100 ms in some runs. The writer and the operator decision on untracked changes remain open. [Native switch and reopen measurements](development-evidence/2026-11-27-post-release-repair/659-small-switch-reopen/README.md).
 
 **Retirement switch design, phase 658 (2026-11-30).** The [revised proposal](development-evidence/2026-11-27-post-release-repair/658-retirement-switch-design/README.md) keeps verified reopen before acknowledgment and commits each cleanup cursor with the rows it deletes. A writer needs an explicit ruling on untracked changes to retired bytes and measurements of the complete switch before activation.

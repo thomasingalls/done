@@ -9665,3 +9665,9 @@ Keep reservation and publication at the actual page admission head, with indepen
 ### 2026-11-30 — Failed reduction progress reservations delay the next automatic attempt
 
 The November 27 ruling on arbitrary limits also applies to progress saves. Replace phase 649's two-abandonment park with an automatic retry deadline. Each unpublished reservation remains burned. Normal readiness and authority checks still govern every retry. A successful save clears the delay. The selected initial policy waits one minute and doubles up to eight minutes. [Automatic resumption test](development-evidence/2026-11-27-post-release-repair/655-save-reservation-retry/README.md).
+
+### 2026-11-30 — Separate the deep first reduction from routine input latency
+
+> we can definitely allow a longer delay for the separate case
+
+A deep first conversion may take longer than the 100 ms target used for recurring local reductions. The operator did not choose a larger numeric limit or a row-count cutoff. Phase 660 compared both the whole fence and the actual boundary key against 100 ms for already-reduced devices. [Repeat reduction timings](development-evidence/2026-11-27-post-release-repair/660-already-reduced-boundary/README.md).
