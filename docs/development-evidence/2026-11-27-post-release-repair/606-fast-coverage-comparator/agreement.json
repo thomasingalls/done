@@ -1,0 +1,305 @@
+{
+  "totals": {
+    "covered": 5198,
+    "unresolved": 60,
+    "coverage-identity-conflict": 386,
+    "pending": 26,
+    "missing": 5
+  },
+  "comparisons": 5675,
+  "disagreements": 0,
+  "archivedCompactionCases": 262,
+  "cohorts": [
+    {
+      "suite": "localBaseline.test.ts",
+      "cohort": "corpus",
+      "counts": {
+        "covered": 1442,
+        "unresolved": 4
+      }
+    },
+    {
+      "suite": "localBaseline.test.ts",
+      "cohort": "gen",
+      "counts": {
+        "covered": 496
+      }
+    },
+    {
+      "suite": "localBaseline.test.ts",
+      "cohort": "advance-gen",
+      "counts": {
+        "covered": 18,
+        "unresolved": 4
+      }
+    },
+    {
+      "suite": "localBaseline.test.ts",
+      "cohort": "admitted",
+      "counts": {
+        "covered": 640
+      }
+    },
+    {
+      "suite": "localBaseline.test.ts",
+      "cohort": "product-peers",
+      "counts": {
+        "covered": 480
+      }
+    },
+    {
+      "suite": "localBaseline.test.ts",
+      "cohort": "directed",
+      "counts": {
+        "covered": 10,
+        "unresolved": 2
+      }
+    },
+    {
+      "suite": "localBaseline.test.ts",
+      "cohort": "largest-editor",
+      "counts": {
+        "covered": 8
+      }
+    },
+    {
+      "suite": "localBaseline.test.ts",
+      "cohort": "rebases",
+      "counts": {
+        "covered": 192
+      }
+    },
+    {
+      "suite": "coverageIdentityOwner.test.ts",
+      "cohort": "owner",
+      "counts": {
+        "covered": 174,
+        "unresolved": 11,
+        "coverage-identity-conflict": 16,
+        "pending": 8
+      }
+    },
+    {
+      "suite": "coverageIdentityOwner.test.ts",
+      "cohort": "advance",
+      "counts": {
+        "covered": 75,
+        "unresolved": 4
+      }
+    },
+    {
+      "suite": "coverageIdentityOwner.test.ts",
+      "cohort": "directed-compaction",
+      "counts": {
+        "covered": 3,
+        "coverage-identity-conflict": 3
+      }
+    },
+    {
+      "suite": "localBaseline.test.ts",
+      "cohort": "compaction-corpus",
+      "counts": {
+        "covered": 540
+      }
+    },
+    {
+      "suite": "localBaseline.test.ts",
+      "cohort": "compaction-admitted",
+      "counts": {
+        "covered": 60
+      }
+    },
+    {
+      "suite": "localBaseline.test.ts",
+      "cohort": "compaction-product-peers",
+      "counts": {
+        "covered": 180
+      }
+    },
+    {
+      "suite": "coverageIdentityOwner.test.ts",
+      "cohort": "saved-only",
+      "counts": {
+        "coverage-identity-conflict": 28,
+        "covered": 61,
+        "unresolved": 12
+      }
+    },
+    {
+      "suite": "phase599.test.ts",
+      "cohort": "pre-reference",
+      "counts": {
+        "coverage-identity-conflict": 3,
+        "covered": 2
+      }
+    },
+    {
+      "suite": "phase595.test.ts",
+      "cohort": "pre-reference",
+      "counts": {
+        "coverage-identity-conflict": 1,
+        "covered": 1
+      }
+    },
+    {
+      "suite": "controls.test.mjs",
+      "cohort": "focused",
+      "counts": {
+        "covered": 48,
+        "unresolved": 1,
+        "coverage-identity-conflict": 15
+      }
+    },
+    {
+      "suite": "coverageIdentityOwner.test.ts",
+      "cohort": "focused",
+      "counts": {
+        "covered": 98,
+        "unresolved": 7,
+        "coverage-identity-conflict": 10,
+        "pending": 8
+      }
+    },
+    {
+      "suite": "coverageIdentityReference.test.ts",
+      "cohort": "focused",
+      "counts": {
+        "coverage-identity-conflict": 303,
+        "covered": 582,
+        "missing": 5,
+        "pending": 9,
+        "unresolved": 14
+      }
+    },
+    {
+      "suite": "fast-path.test.mjs",
+      "cohort": "focused",
+      "counts": {
+        "covered": 3,
+        "coverage-identity-conflict": 1,
+        "pending": 1
+      }
+    },
+    {
+      "suite": "archived binary owner and editor captures",
+      "counts": {
+        "covered": 43,
+        "coverage-identity-conflict": 6,
+        "unresolved": 1
+      }
+    },
+    {
+      "suite": "campaign.test.mjs",
+      "cohort": "repeated-small",
+      "counts": {
+        "covered": 12
+      }
+    },
+    {
+      "suite": "campaign.test.mjs",
+      "cohort": "repeated-mixed",
+      "counts": {
+        "covered": 12
+      }
+    }
+  ],
+  "deepTimingVerdicts": 6,
+  "deepCompactionWindows": [
+    {
+      "input": "window-1-source.bin",
+      "saved": 8192,
+      "originals": 12288,
+      "sha256": "500b99599a510035748c4501cf264bb680479347d4b6465c79bb2913b3e4ca7b",
+      "reference": "covered",
+      "fast": "covered"
+    },
+    {
+      "input": "window-1-transfer.bin",
+      "saved": 1,
+      "originals": 32768,
+      "sha256": "7bd5190e2d3dc982bc2fb41c0e3bf61280cf770b98bfde9ea78f2d58cc9c6704",
+      "reference": "covered",
+      "fast": "covered"
+    },
+    {
+      "input": "window-1-cold.bin",
+      "saved": 1,
+      "originals": 12288,
+      "sha256": "76a12c0c68fd6ecba721fd746bd735ad7e49b325a574b229518831ab509b9d6b",
+      "reference": "covered",
+      "fast": "covered"
+    },
+    {
+      "input": "window-1-coexist.bin",
+      "saved": 8193,
+      "originals": 12288,
+      "sha256": "69d932df28f8e7361626cb46b596e9997af65750e61a7d5b12d9e49a18fc16ea",
+      "reference": "covered",
+      "fast": "covered"
+    },
+    {
+      "input": "window-2-source.bin",
+      "saved": 129,
+      "originals": 12480,
+      "sha256": "336f7b7b1978a34225cc8f8e5f12987b25bd3d819d2ccf838c6490d96f1499a3",
+      "reference": "covered",
+      "fast": "covered"
+    },
+    {
+      "input": "window-2-transfer.bin",
+      "saved": 2,
+      "originals": 25089,
+      "sha256": "3d714a30fbe961d2ad9f23f30c0f5573b4a5ea60b7e69b97aaeec0b2e101b318",
+      "reference": "covered",
+      "fast": "covered"
+    },
+    {
+      "input": "window-2-cold.bin",
+      "saved": 2,
+      "originals": 12480,
+      "sha256": "7ee81fd1cf60e755bf1c6bfda2a710b31ce9e2d3a9af22f930e19168e6c2e929",
+      "reference": "covered",
+      "fast": "covered"
+    },
+    {
+      "input": "window-2-coexist.bin",
+      "saved": 130,
+      "originals": 12480,
+      "sha256": "bdf83cd25154d659f53865d64533c4ee073ecb7514575aa501e5d77cbea7d247",
+      "reference": "covered",
+      "fast": "covered"
+    },
+    {
+      "input": "window-3-source.bin",
+      "saved": 257,
+      "originals": 12672,
+      "sha256": "f035fec7a2ba69536b79e0fe91f858524358e5ed2e594dc3864213f2c037b298",
+      "reference": "covered",
+      "fast": "covered"
+    },
+    {
+      "input": "window-3-transfer.bin",
+      "saved": 2,
+      "originals": 25601,
+      "sha256": "0a1bfc5f53449a8a803a4ed0df04de608b1bafbf1f55566afb528de431f76c76",
+      "reference": "covered",
+      "fast": "covered"
+    },
+    {
+      "input": "window-3-cold.bin",
+      "saved": 2,
+      "originals": 12672,
+      "sha256": "7f40bfbf82d0de80ce47007cda37412c07081bfa8a6099b3e23bf10fbac8e146",
+      "reference": "covered",
+      "fast": "covered"
+    },
+    {
+      "input": "window-3-coexist.bin",
+      "saved": 258,
+      "originals": 12672,
+      "sha256": "5505c9fbc5a28a5011e65a5b0e37268ad7da522a3cd12d92fd23fd4629fbdab8",
+      "reference": "covered",
+      "fast": "covered"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { serialize } from 'node:v8';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -160,6 +161,15 @@ it.runIf(!!type)(
                         true,
                       ),
                     deep,
+                    process.env.GUARD_CAPTURES
+                      ? (stage, frames, originals) => {
+                          const name = join(
+                            process.env.GUARD_CAPTURES,
+                            'window-' + (i + 1) + '-' + stage + '.bin',
+                          );
+                          writeFileSync(name, serialize([[frames, originals]]), { flag: 'wx' });
+                        }
+                      : undefined,
                   );
                   kept = plan.kept;
                   use = plan.use;

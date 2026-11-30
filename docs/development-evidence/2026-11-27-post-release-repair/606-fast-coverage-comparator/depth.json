@@ -1,0 +1,122 @@
+[
+  {
+    "captured": "depth4096-36864-source.bin",
+    "sha256": "ab2ead573586b64a3dddbe6aa540fd9722c01090bede4181c068594348559089",
+    "which": "fast",
+    "saved": 8192,
+    "originals": 12288,
+    "verdict": "covered",
+    "ms": 3037.648208,
+    "node": "v26.13.1"
+  },
+  {
+    "captured": "depth4096-36864-source.bin",
+    "sha256": "ab2ead573586b64a3dddbe6aa540fd9722c01090bede4181c068594348559089",
+    "which": "reference",
+    "saved": 8192,
+    "originals": 12288,
+    "verdict": "covered",
+    "ms": 165935.418584,
+    "node": "v26.13.1"
+  },
+  {
+    "captured": "depth4096-36864-transfer.bin",
+    "sha256": "c1418f03396bde7b2b440096a53e48e856de7723e1eb43ad53fd1e4fcf67931a",
+    "which": "fast",
+    "saved": 1,
+    "originals": 20482,
+    "verdict": "covered",
+    "ms": 235.06874999999997,
+    "node": "v26.13.1"
+  },
+  {
+    "captured": "depth4096-36864-transfer.bin",
+    "sha256": "c1418f03396bde7b2b440096a53e48e856de7723e1eb43ad53fd1e4fcf67931a",
+    "which": "reference",
+    "saved": 1,
+    "originals": 20482,
+    "verdict": "covered",
+    "ms": 237856.284333,
+    "node": "v26.13.1"
+  },
+  {
+    "captured": "depth4096-36864-reopen.bin",
+    "sha256": "a8c55b069c66ecd2d08e743260cd01a393f3e59563cdc7cd307e39e2c96dd0c5",
+    "which": "fast",
+    "saved": 1,
+    "originals": 2,
+    "verdict": "covered",
+    "ms": 61.28883299999998,
+    "node": "v26.13.1"
+  },
+  {
+    "captured": "depth4096-36864-reopen.bin",
+    "sha256": "a8c55b069c66ecd2d08e743260cd01a393f3e59563cdc7cd307e39e2c96dd0c5",
+    "which": "reference",
+    "saved": 1,
+    "originals": 2,
+    "verdict": "covered",
+    "ms": 80.58324999999999,
+    "node": "v26.13.1"
+  },
+  {
+    "captured": "depthLedger-44900-source.bin",
+    "sha256": "6432ad7c9d1273bcc78ded67597ac00a20616a3e36fb18d42188c556daf3847c",
+    "which": "fast",
+    "saved": 13800,
+    "originals": 18800,
+    "verdict": "covered",
+    "ms": 6903.840709,
+    "node": "v26.13.1"
+  },
+  {
+    "captured": "depthLedger-44900-source.bin",
+    "sha256": "6432ad7c9d1273bcc78ded67597ac00a20616a3e36fb18d42188c556daf3847c",
+    "which": "reference",
+    "saved": 13800,
+    "originals": 18800,
+    "verdict": "covered",
+    "ms": 343314.8805,
+    "node": "v26.13.1"
+  },
+  {
+    "captured": "depthLedger-44900-transfer.bin",
+    "sha256": "82d4c2020d0e59d58bc05d548626bf206cb8589952ac676b070ac33d8714524a",
+    "which": "fast",
+    "saved": 1,
+    "originals": 32602,
+    "verdict": "covered",
+    "ms": 321.674709,
+    "node": "v26.13.1"
+  },
+  {
+    "captured": "depthLedger-44900-transfer.bin",
+    "sha256": "82d4c2020d0e59d58bc05d548626bf206cb8589952ac676b070ac33d8714524a",
+    "which": "reference",
+    "saved": 1,
+    "originals": 32602,
+    "verdict": "covered",
+    "ms": 472221.488125,
+    "node": "v26.13.1"
+  },
+  {
+    "captured": "depthLedger-44900-reopen.bin",
+    "sha256": "00ba1442d5c69bc1801cbc34909df957f43171a7606ffdd17c48b34fca7f1763",
+    "which": "fast",
+    "saved": 1,
+    "originals": 2,
+    "verdict": "covered",
+    "ms": 55.683291999999994,
+    "node": "v26.13.1"
+  },
+  {
+    "captured": "depthLedger-44900-reopen.bin",
+    "sha256": "00ba1442d5c69bc1801cbc34909df957f43171a7606ffdd17c48b34fca7f1763",
+    "which": "reference",
+    "saved": 1,
+    "originals": 2,
+    "verdict": "covered",
+    "ms": 71.431916,
+    "node": "v26.13.1"
+  }
+]

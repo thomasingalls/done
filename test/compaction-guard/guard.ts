@@ -40,6 +40,7 @@ export async function assess(
   evidence: Evidence,
   cold: (frames: Frame[]) => Promise<Evidence>,
   skipReference = false,
+  capture?: (stage: string, saved: Uint8Array[], originals: Uint8Array[]) => void,
 ) {
   if (!evidence.complete) throw Error('incomplete source inventory');
   const kept = protectedRows(old, merged, evidence),
@@ -58,18 +59,27 @@ export async function assess(
   }
   if (!exactSurvivors(old, next, fresh)) throw Error('lost exact observation');
   const saved = (rows: Frame[]) => rows.map((r) => r.bytes);
-  const verdicts = skipReference
-    ? null
-    : {
-        source: compareCoverage(saved(old), evidence.originals),
-        transfer: compareCoverage(saved(next), [
-          ...saved(old),
-          ...evidence.originals,
-          ...fresh.originals,
-        ]),
-        cold: compareCoverage(saved(next), fresh.originals),
-        coexist: compareCoverage(saved(coexist), interim.originals),
-      };
+  const bags = () =>
+    ({
+      source: [saved(old), evidence.originals],
+      transfer: [saved(next), [...saved(old), ...evidence.originals, ...fresh.originals]],
+      cold: [saved(next), fresh.originals],
+      coexist: [saved(coexist), interim.originals],
+    }) satisfies Record<string, [Uint8Array[], Uint8Array[]]>;
+  const inputs = !skipReference || capture ? bags() : undefined;
+  if (inputs && capture) {
+    for (const [stage, [frames, originals]] of Object.entries(inputs))
+      capture(stage, frames, originals);
+  }
+  const verdicts =
+    inputs && !skipReference
+      ? Object.fromEntries(
+          Object.entries(inputs).map(([stage, [frames, originals]]) => [
+            stage,
+            compareCoverage(frames, originals),
+          ]),
+        )
+      : null;
   const equal = sameReplay(old, next) && sameReplay(old, coexist);
   const admissible = equal && (!verdicts || Object.values(verdicts).every((v) => v === 'covered'));
   return { kept, next, rule4, equal, verdicts, use: admissible && !rule4 };
