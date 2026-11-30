@@ -9583,3 +9583,17 @@ The operator clarified the scope of private messages:
 The operator approved preparing the checkpoint and verifying its signatures outside the fence. The proof must match the exact bytes and authority inside the fence. Authority, cut, storage revision, journal, readiness and durable readback still govern installation there. Changed bytes or authority require fresh preparation. The 100 ms limit covers both installed and aborted holds. [Phase 620 timings](development-evidence/2026-11-27-post-release-repair/620-prepared-fold/README.md).
 
 For the ordinary Account check the operator approved comparing during existing authenticated replay, with a one-second additional cold-open ceiling. Envelope updates, installed checkpoints and carried sources each need removal controls. Measure append cost and peak memory at both depths. A proved contradiction stops before publication. Inconclusive stores still open and keep their evidence. The accepted conflict sentence is “Two saved records disagree about the same edit. Keep this copy and open another device to check your writing.”
+
+### 2026-11-30 — Ordinary Account replay of authenticated forks and the fold hold
+
+> yes, check both envelopes for identity conflicts, require replay coverage only for admitted writing, and keep both receipts and the stricter deletion check.
+
+> The exemption covers only an envelope held as fork evidence at a position where a different envelope was admitted, both authenticated for that publisher and position. Admitted writing that is absent is still "missing".
+
+> On append, check only the new frames against what is already verified. Do not repeat the whole comparison per append.
+
+The operator retained the one-second cold-open ceiling and requested a 60-second typing run at 100 ms intervals at both history depths. If append cost grows with history, enforce at open only and leave append waiting for a decision.
+
+> The fold hold of phase 620 (104 ms; 346 ms after typing stops) is accepted for this release.
+
+The cheaper readback is an experiment beside the full durable readback. [Fold measurements](development-evidence/2026-11-27-post-release-repair/620-prepared-fold/README.md).
