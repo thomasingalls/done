@@ -32,16 +32,20 @@ it.runIf([36864, 44900].includes(size))(
         const attempts = [],
           phases = [];
         const budget = createSaveBudget();
+        const cutProfile = process.env.PLANNER_CUT_PROFILE;
         const start = performance.now();
         const period = interval ? interval * 1000 : Infinity;
         let deadline = start + period,
           cutsWithoutGain = 0,
           atLastCut = 0,
           saved = 0;
-        let result;
+        let result, stalledAt;
+        if (cutProfile === 'short-retry') globalThis.plannerShortRetry = false;
         try {
           while (!result) {
             const began = performance.now();
+            const timings = {};
+            if (cutProfile) globalThis.plannerTrace = timings;
             let stage,
               opened = 0,
               fresh = 0,
@@ -69,6 +73,10 @@ it.runIf([36864, 44900].includes(size))(
                 0,
                 check,
                 (v) => {
+                  if (cutProfile && v.stage === 'opening' && timings.openStart === undefined)
+                    timings.openStart = performance.now() - began;
+                  if (cutProfile && v.stage === 'verifying' && timings.verifyStart === undefined)
+                    timings.verifyStart = performance.now() - began;
                   if (v.stage === 'opening') opened = v.completed;
                   stage = v.stage;
                   if (v.fresh !== undefined) {
@@ -79,6 +87,12 @@ it.runIf([36864, 44900].includes(size))(
                     if (split) saved = Math.max(saved, imported);
                   }
                 },
+                cutProfile === 'deadline' ? Date.now() + deadline - performance.now() : undefined,
+                cutProfile
+                  ? (kind, ms) => {
+                      timings[kind] = ms;
+                    }
+                  : undefined,
               );
               kind = p.kind;
               if (kind === 'preparation-checkpoint') {
@@ -129,8 +143,16 @@ it.runIf([36864, 44900].includes(size))(
               kind = 'cut';
               cutsWithoutGain = saved === atLastCut ? cutsWithoutGain + 1 : 0;
               atLastCut = saved;
-              if (cutsWithoutGain >= 3) result = 'three cuts without new durable progress';
+              if (cutsWithoutGain >= 3) {
+                if (cutProfile === 'short-retry' && stalledAt === undefined) {
+                  stalledAt = saved;
+                  cutsWithoutGain = 0;
+                  globalThis.plannerShortRetry = true;
+                } else result = 'three cuts without new durable progress';
+              }
             }
+            if (stalledAt !== undefined && saved > stalledAt && !result)
+              result = 'advanced after shorter retry';
             attempts.push({
               kind,
               stage,
@@ -139,6 +161,7 @@ it.runIf([36864, 44900].includes(size))(
               fresh,
               imported,
               saved,
+              ...(cutProfile ? { timings } : {}),
             });
             // Persistence owns the fence. A tick that elapsed during that save does not undo it.
             if (performance.now() >= deadline)
@@ -146,6 +169,7 @@ it.runIf([36864, 44900].includes(size))(
           }
           const row = {
             version: process.env.PLANNER_VERSION,
+            ...(cutProfile ? { cutProfile, stalledAt } : {}),
             size,
             interval,
             result,
@@ -165,6 +189,8 @@ it.runIf([36864, 44900].includes(size))(
           )
             expect(result).toBe('complete');
         } finally {
+          delete globalThis.plannerTrace;
+          delete globalThis.plannerShortRetry;
           owner.dispose();
         }
       }
