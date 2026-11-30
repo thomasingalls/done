@@ -29,3 +29,5 @@ The decision about automatic discard concerns the exact locally held producer pr
 **Operator question:** may a sole producer automatically discard its own exact proposal after its own authenticated replay proves `history-unaccepted-writing`? Retaining it preserves inspection and manual discard. Discarding it can unblock a fresh snapshot, provided exact-hash targeting and both refusal and cancellation checks survive reopen. None of the unsigned reasons on its own merits that treatment. This phase changes no discard behavior.
 
 Sources: src/account/historyFailureCodes.ts, src/account/historyMaintenance.ts, src/account/automaticHistoryMaintenance.ts, account-service/historyCheckpoint.ts, and the HIST-REPLAY-BOUND entry in docs/product-backlog.md.
+
+[Individual refusal review sheet](refusals.md). All 34 distinct codes in the current closed history-failure list appear once.
