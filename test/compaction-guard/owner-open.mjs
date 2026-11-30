@@ -21,24 +21,38 @@ async function fixture(t) {
               const at =
                 '          const result: AccountLedgerView = { delivery, inbound, census };';
               if (source.split(at).length !== 2) throw Error('Cold verification boundary changed');
+              const recv = '            undefined,\n            syntaxTurn,\n          );';
+              if (source.split(recv).length !== 2)
+                throw Error('Authenticated replay boundary changed');
               return (
-                `import {retentionEvidence, eraseOriginals} from './retentionCoverage';
-          import {compareIdentityCoverage} from './identityCoverage';
-` +
-                source.replace(
-                  at,
-                  `if(globalThis.measureOrdinaryCoverage) {
+                `import {replayObservations} from './replayObservations';
+import {compareIdentityCoverage} from './identityCoverage';\n` +
+                source
+                  .replace(
+                    '        const syntaxTurn = createInboundReceiptTurn();\n        const began',
+                    `        const observations = globalThis.measureOrdinaryCoverage ? replayObservations() : undefined;
+        const syntaxTurn = createInboundReceiptTurn();
+        const began`,
+                  )
+                  .replace(
+                    recv,
+                    '            undefined,\n            syntaxTurn,\n            observations?.observe,\n          );',
+                  )
+                  .replace(
+                    at,
+                    `if(observations) {
             const start = performance.now();
-            const evidence = await retentionEvidence(records,census,{...lifetime(task),inbound:base,route},budget ?? (()=>{ task.step(()=>{}); }));
+            const step=budget ?? (()=>{task.step(()=>{});});
+            await observations.sources(census.delivery.spool.sources.values(), route, step);
+            const evidence=observations.evidence(records);
             try {
               const extracted = performance.now();
-              const verdict = await compareIdentityCoverage(evidence.saved,evidence.originals,budget ?? (()=>{task.step(()=>{});}));
+              const verdict = await compareIdentityCoverage(evidence.saved,evidence.originals,step);
               const end=performance.now();
-              globalThis.ordinaryChecks.push({rows:records.length, sources:evidence.originals.length, verdict,extractMs:extracted-start,compareMs:end-extracted,ms:end-start});
-            } finally {eraseOriginals(evidence);}
-          }
-` + at,
-                )
+              globalThis.ordinaryChecks.push({rows:records.length, sources:evidence.originals.length, verdict, extractMs:extracted-start,compareMs:end-extracted,ms:end-start, originalBytes:evidence.originals.reduce((s,b)=>s+b.length,0)});
+            } finally {observations.clear();}
+          }\n` + at,
+                  )
               );
             },
           },
@@ -176,7 +190,21 @@ test('a receiving Account retains content on trim and reopens with identical wri
         globalThis.measureOrdinaryCoverage = v;
         globalThis.ordinaryChecks = [];
       }, enabled);
+      const session = await page.context().newCDPSession(page);
+      await session.send('HeapProfiler.collectGarbage');
+      const heap = [];
+      let collecting = true;
+      const sampler = (async () => {
+        do {
+          const h = await session.send('Runtime.getHeapUsage');
+          heap.push(h.usedSize + (h.backingStorageSize ?? 0));
+          await new Promise((r) => setTimeout(r, 20));
+        } while (collecting);
+      })();
       const o = await open();
+      collecting = false;
+      await sampler;
+      await session.detach();
       assert.equal(
         Object.values(o.counts).reduce((s, n) => s + n, 0),
         rows,
@@ -185,7 +213,16 @@ test('a receiving Account retains content on trim and reopens with identical wri
       const checks = await page.evaluate(() => globalThis.ordinaryChecks);
       assert.equal(checks.length, enabled ? 1 : 0);
       if (enabled) assert.equal(checks[0].verdict, 'covered');
-      arms.push({ enabled, ms: o.ms, checks, counts: o.counts, hash: o.hash });
+      arms.push({
+        enabled,
+        ms: o.ms,
+        checks,
+        counts: o.counts,
+        heapSamples: heap.length,
+        peakHeap: Math.max(...heap),
+        heapOverStart: Math.max(...heap) - heap[0],
+        hash: o.hash,
+      });
     }
     assert.equal(arms[0].hash, arms[1].hash);
     for (const arm of arms) delete arm.hash;
