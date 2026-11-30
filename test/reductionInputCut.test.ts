@@ -5,6 +5,7 @@
  * target shaped like the Worker's activity target, and the real scheduler. Input is reported at
  * each step by hooking the step timers the commit already calls after every step. */
 import { afterEach, expect, it, vi } from 'vitest';
+import { IDBObjectStore } from 'fake-indexeddb';
 import { readFileSync } from 'node:fs';
 import { preparationOwnerFixture } from './local-baseline/preparation-owner-fixture';
 import { task } from './local-baseline/one-shot-fixture';
@@ -194,6 +195,54 @@ it.each(BEFORE_RESERVE)(
   },
 );
 
+it('aborts outstanding replacement reads on input before materializing the final census', async () => {
+  const s = await store(),
+    before = await s.census(),
+    prepared = await prepare(s.owner);
+  const a = activity(),
+    cut = watchReductionInput(a.port),
+    steps: string[] = [];
+  hooks.at = (name) => {
+    steps.push(name);
+  };
+  // Trigger on the first actual request, guaranteeing it is outstanding before input.
+  const get = IDBObjectStore.prototype.getAll;
+  const spy = vi.spyOn(IDBObjectStore.prototype, 'getAll').mockImplementation(function (
+    this: IDBObjectStore,
+    ...args
+  ) {
+    const request = get.apply(this, args);
+    if (steps.includes('retentionReplaceAuthority')) queueMicrotask(a.report);
+    return request;
+  });
+  try {
+    const failure = await prepared
+      .commit(
+        task,
+        async () => {},
+        () => {},
+        () => {},
+        cut,
+      )
+      .then(
+        () => undefined,
+        (cause) => cause,
+      );
+    expect(cut.owns(failure)).toBe(true);
+    expect(steps).not.toContain('retentionReplaceCensus');
+    expect(steps).not.toContain('retentionReplaceWrites');
+    const after = await s.census();
+    expect(besidesCounter(after)).toBe(besidesCounter(before));
+    expect(s.counter(after).next_seq).toBeGreaterThan(s.counter(before).next_seq);
+    expect(s.counter(after).v).toBe(s.counter(before).v);
+  } finally {
+    spy.mockRestore();
+    hooks.at = undefined;
+    cut.stop();
+    prepared.dispose();
+  }
+});
+
 it.each(AFTER_RESERVE)(
   'input reported at %s ends the attempt before the switch: the reserved range is burned, the old era stays',
   async (at) => {
@@ -228,6 +277,7 @@ it.each(FROM_SWITCH)(
   async (at) => {
     const s = await store();
     const run = await attempt(s.owner, at);
+    expect(run.cut.input.aborted).toBe(false);
     expect(run.error).toBeUndefined();
     expect(run.result).toMatchObject({ kind: 'removed' });
     const after = await s.census();

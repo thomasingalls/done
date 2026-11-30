@@ -1107,7 +1107,7 @@ export const createContentOwner = (
         checkJournal: () => void,
         beforeMutation: () => void,
         // Phase 586: input reported during the fenced commit ends it before the era switch.
-        cut?: Pick<ReductionInputCut, 'check' | 'last'>,
+        cut?: Pick<ReductionInputCut, 'check' | 'last' | 'input'>,
       ) => {
         if (used) throw new MaintenanceInterrupted();
         used = true;

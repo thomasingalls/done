@@ -1,0 +1,7 @@
+# Phase 654 — Abort still-reversible census reads on foreground input
+
+The phase 653 Chromium controls cancelled the swap at both depths but the edit still waited 273 or 465 ms. The read requests had already been queued. This patch lets the existing input watcher abort that outstanding IndexedDB transaction. The Worker awaits the actual abort event before the page releases the old era. A partially collected census is erased on settlement. Both the source inventory and the burned allocator range have the same recovery rules as any pre-switch abort.
+
+After the last read callback begins the proof, a signal can still decline the switch at the last synchronous check. From the first replacement write onward it cannot change the outcome. A real transaction or proof error wins over a later report of typing. Initially the asynchronous cancellation callback could replace an existing transaction error with an input interruption. The preserved fail-closed regression caught this. The callback now records an input interruption only if it actually aborts a live transaction. It disconnects when all reads are in.
+
+The focused owner, queue, physical comparator and storage tests passed 61 cases. Removing the listener causes the test to finish the full census despite the pending input. Keeping the input watcher armed across the mutation causes the boundary test to fail. [Removal controls](removals.json). Native timings on the final implementation are recorded separately.

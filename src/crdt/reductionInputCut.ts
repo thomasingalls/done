@@ -19,6 +19,8 @@ import type { RuntimeActivityPort } from './runtimePorts';
 const INPUT_KINDS = ['keydown', 'beforeinput', 'pointerdown'] as const;
 
 export interface ReductionInputCut {
+  /** Fires only for real input before the final writing boundary. */
+  readonly input: AbortSignal;
   /** A point before the era switch: if input was reported, end the attempt here. */
   check(): void;
   /** The last such point, immediately before the switch begins. Nothing can end it afterwards. */
@@ -34,8 +36,12 @@ export function watchReductionInput(
   let armed = true,
     seen = false;
   const raised = new WeakSet<object>();
+  const input = new AbortController();
   const onInput = () => {
-    if (armed) seen = true;
+    if (armed) {
+      seen = true;
+      input.abort();
+    }
   };
   const stops = INPUT_KINDS.map((kind) => activity.onDocument(kind, onInput, true));
   const stop = () => {
@@ -51,6 +57,7 @@ export function watchReductionInput(
     throw cut;
   };
   return Object.freeze({
+    input: input.signal,
     check,
     last() {
       try {

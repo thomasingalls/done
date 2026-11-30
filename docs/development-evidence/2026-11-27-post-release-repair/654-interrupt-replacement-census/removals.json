@@ -1,0 +1,12 @@
+[
+  {
+    "removed": "pending reads cannot cancel",
+    "test": "aborts outstanding replacement reads",
+    "outcome": "failed"
+  },
+  {
+    "removed": "disarm at first mutation",
+    "test": "input reported at retentionReplaceWrites, from the switch on",
+    "outcome": "failed"
+  }
+]
