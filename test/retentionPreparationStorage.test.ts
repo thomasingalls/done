@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { MaintenanceInterrupted } from '../src/crdt/contentMaintenance';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import { setup, readCensus } from './local-baseline/anchor-fixture';
@@ -20,6 +21,9 @@ import {
   loadPreparationCheckpoint,
   savePreparationCheckpoint,
   savePreparationDelta,
+  createSaveBudget,
+  saveInTurns,
+  type SaveTurns,
   importPreparationCheckpoint,
   disposePreparationCheckpoint,
   preparationCheckpointRoom,
@@ -642,4 +646,129 @@ it('delta authentication and fresh context precede every native allocation', asy
   expect(await f.raw()).toBeNull();
   p.dispose();
   eraseVerified(delta);
+});
+
+async function splitFixture(f: Awaited<ReturnType<typeof fixture>>, slot = 'spool:121') {
+  const p = await f.open();
+  await p.journal.memo.check(
+    slot,
+    'physical-row',
+    [],
+    async () => {},
+    () => {},
+  );
+  const delta = await p.journal.delta({ sign: (b) => f.owner.crypt.sign(task, b) });
+  clean.push(() => eraseVerified(delta));
+  return (turn: SaveTurns, budget = createSaveBudget()) =>
+    saveInTurns(p.checkpoint, delta, turn, budget);
+}
+
+for (const phase of ['reserve', 'publish'] as const) {
+  for (const field of ['authorize', 'checkJournal'] as const) {
+    it(`a changed ${field} at ${phase} stops that effect before any durable write`, async () => {
+      const f = await fixture(),
+        save = await splitFixture(f);
+      const before = (await f.capture()).counter.next_seq;
+      const reserve = vi.spyOn(f.owner, 'reserve');
+      await expect(
+        save((at, op) => {
+          const owner =
+            at === phase
+              ? {
+                  ...f.owner,
+                  [field]: () => {
+                    throw new MaintenanceInterrupted();
+                  },
+                }
+              : f.owner;
+          return op(task, owner);
+        }),
+      ).rejects.toBeInstanceOf(MaintenanceInterrupted);
+      expect(reserve).toHaveBeenCalledTimes(phase === 'reserve' ? 0 : 1);
+      expect((await f.capture()).counter.next_seq).toBe(before + (phase === 'reserve' ? 0 : 2));
+      expect(await f.raw()).toBeNull();
+    });
+  }
+}
+
+it('a previously reserved low row arriving after sealing with the same counter prevents publication', async () => {
+  const f = await fixture(),
+    hole = await f.owner.reserve(task, 1),
+    save = await splitFixture(f);
+  const row = await f.owner.crypt.seal(
+    task,
+    { kind: 'state', v: 1, gen: hole.generation, seq: hole.first },
+    Uint8Array.of(7),
+  );
+  await expect(
+    save(async (phase, op) => {
+      const result = await op(task, f.owner);
+      if (phase === 'seal') {
+        await contentTransaction(f.db, task, ['content'], 'readwrite', (tx) =>
+          tx.objectStore('content').add(row, row.seq),
+        );
+      }
+      return result;
+    }),
+  ).rejects.toBeInstanceOf(MaintenanceInterrupted);
+  // Readback would also detect the changed prefix. The earlier check must protect the head.
+  expect(await f.raw()).toBeNull();
+});
+
+it('the exact sealed delta survives an ordinary append after reservation', async () => {
+  const f = await fixture(),
+    save = await splitFixture(f);
+  const seal = vi.spyOn(f.owner.crypt, 'seal');
+  let sealCount = 0;
+  const result = await save(async (phase, op) => {
+    const result = await op(task, f.owner);
+    if (phase === 'seal') {
+      sealCount = seal.mock.calls.length;
+      await f.carrier.append(task, [{ kind: 'state', bytes: Uint8Array.of(1) }]);
+    }
+    return result;
+  });
+  expect(result.newEntries).toBe(1);
+  expect(sealCount).toBe(2);
+  expect(seal.mock.calls.length).toBeLessThanOrEqual(sealCount + 1);
+  expect((await f.open()).status).toBe('ready');
+});
+
+it('a newer authenticated head wins over a delayed readback', async () => {
+  const f = await fixture(),
+    save = await splitFixture(f);
+  let newer;
+  await expect(
+    save(async (phase, op) => {
+      if (phase === 'readback') {
+        await one(f, 7);
+        newer = await f.raw();
+      }
+      return op(task, f.owner);
+    }),
+  ).rejects.toBeInstanceOf(MaintenanceInterrupted);
+  expect(await f.raw()).toEqual(newer);
+  expect((await f.open()).journal.statistics.entries).toBe(2);
+});
+
+it('parks after two abandoned ranges and manual reset allows one new attempt', async () => {
+  const f = await fixture(),
+    budget = createSaveBudget(),
+    reserve = vi.spyOn(f.owner, 'reserve');
+  const interrupted: SaveTurns = (phase, op) => {
+    if (phase === 'seal') throw new MaintenanceInterrupted();
+    return op(task, f.owner);
+  };
+  for (let n = 0; n < 3; n++) {
+    await expect((await splitFixture(f))(interrupted, budget)).rejects.toBeInstanceOf(
+      MaintenanceInterrupted,
+    );
+  }
+  expect(reserve).toHaveBeenCalledTimes(2);
+  expect(budget.parked).toBe(true);
+  budget.reset();
+  expect(
+    (await (await splitFixture(f))((_phase, op) => op(task, f.owner), budget)).newEntries,
+  ).toBe(1);
+  expect(reserve).toHaveBeenCalledTimes(3);
 });

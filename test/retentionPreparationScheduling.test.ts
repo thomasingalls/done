@@ -87,3 +87,34 @@ it('readiness notifications from the slice durability barrier do not manufacture
   expect(calls).toBe(2);
   run.dispose();
 });
+
+it('new ledger hints cannot spend another abandoned range before explicit retry', async () => {
+  vi.useFakeTimers();
+  let rows = MIN,
+    calls = 0;
+  const budget = {
+    parked: true,
+    reset() {
+      this.parked = false;
+    },
+  };
+  const run = createAutomaticLocalRetention({
+    signal: new AbortController().signal,
+    observe: () => ({ ready: true, hint: { revision: 0, records: rows } }),
+    saveBudget: budget,
+    remove: async () => {
+      calls++;
+      return { kind: 'skipped', reason: 'ineligible' };
+    },
+  });
+  run.wake();
+  rows++;
+  run.refresh();
+  await vi.advanceTimersByTimeAsync(QUIET * 10);
+  expect(calls).toBe(0);
+  expect(run.status.reason).toBe('capacity');
+  expect(run.retry()).toBe(true);
+  await vi.advanceTimersByTimeAsync(QUIET);
+  expect(calls).toBe(1);
+  run.dispose();
+});
