@@ -9671,3 +9671,9 @@ The November 27 ruling on arbitrary limits also applies to progress saves. Repla
 > we can definitely allow a longer delay for the separate case
 
 A deep first conversion may take longer than the 100 ms target used for recurring local reductions. The operator did not choose a larger numeric limit or a row-count cutoff. Phase 660 compared both the whole fence and the actual boundary key against 100 ms for already-reduced devices. [Repeat reduction timings](development-evidence/2026-11-27-post-release-repair/660-already-reduced-boundary/README.md).
+
+### 2026-11-30 — Keep the current atomic replacement writer for this release
+
+> let's keep the current writer for this release
+
+The longer input hold is accepted only when a reduction replaces **more than 4,096 physical rows**. This includes a first conversion or accumulated writing after an earlier reduction. At 44,900 rows on desktop the installed hold was 959.8 ms and the boundary key waited 487.0 ms. Those are observations the operator accepted, not a budget for future work. At or below 4,096 rows retain the 100 ms comparison for the whole hold and the key. Phase 660 found all twelve boundary keys under it, but all four 4,096-row holds exceeded it. Park the switch-and-reclaim proposal. The stored format stays fixed for this release.
