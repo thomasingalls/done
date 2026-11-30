@@ -140,7 +140,13 @@ export class RequestAllowance {
       this.#manualTimer = setTimeout(() => this.#updateManual(), Math.max(1, possible.at - now));
     if (ready === this.#manualReady) return;
     this.#manualReady = ready;
-    for (const listener of this.#manualListeners) listener();
+    for (const listener of this.#manualListeners) {
+      try {
+        listener();
+      } catch {
+        // A view cannot interrupt request accounting or a queued background admission.
+      }
+    }
   }
 
   /** Refills, and keeps the units at or above minus what this transport's own requests still out

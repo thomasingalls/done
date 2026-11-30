@@ -1644,3 +1644,22 @@ it('observes an immediate manual turn without reserving a place or bypassing the
   off();
   stop.forEach((done) => done('answered'));
 });
+
+it('keeps pacing if a manual availability observer fails', async () => {
+  const a = new RequestAllowance(),
+    signal = new AbortController().signal;
+  const off = a.manual.subscribe(() => {
+    throw Error('view closed');
+  });
+  try {
+    await vi.advanceTimersByTimeAsync(1000);
+    const release = await a.admit(signal, a.takeManualStart());
+    const done = a.sent(1, 0);
+    done('answered');
+    release();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(a.manual.ready()).toBe(true);
+  } finally {
+    off();
+  }
+});
