@@ -20842,3 +20842,7 @@ Reservation and publication each keep the journal and authority checks at page a
 One redundant physical census was removed. The final transaction can yield to input before its first replacement write. Once it writes, verified readback and rebinding the journal precede release. At 36,864 and 44,900 records the installed holds were 1036.2 and 959.8 ms. The 100 ms target remains open. [Final replacement measurements](development-evidence/2026-11-27-post-release-repair/657-final-replacement-at-depth/README.md).
 
 A burned progress-save reservation schedules its own retry. Separately, a test-only 500 ms fresh-work slice advanced a stuck planner by 774 verified receipts at 44,900 records. Completion at that depth under repeated ten-second cuts remains open. [Reservation retry](development-evidence/2026-11-27-post-release-repair/655-save-reservation-retry/README.md). [Ten-second planner cuts](development-evidence/2026-11-27-post-release-repair/656-planner-cut-attribution/README.md).
+
+### 2026-11-30 — Baseline switch and reclamation design (phase 658)
+
+The [revised design](development-evidence/2026-11-27-post-release-repair/658-retirement-switch-design/README.md) answers the four phase 595 findings and accounts for both destructive-transaction timings from the retained native traces. The proposed format, timing experiment and changed detection boundary await review.

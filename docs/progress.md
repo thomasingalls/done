@@ -169,6 +169,8 @@ release_validation: paused; planning inventory 1153 / 576 unresolved
 updated: 2026-11-30
 ```
 
+**Retirement switch design, phase 658 (2026-11-30).** The [revised proposal](development-evidence/2026-11-27-post-release-repair/658-retirement-switch-design/README.md) keeps verified reopen before acknowledgment and commits each cleanup cursor with the rows it deletes. A writer needs an explicit ruling on untracked changes to retired bytes and measurements of the complete switch before activation.
+
 **Final replacement, phases 652–657 (2026-11-30).** One redundant physical census was removed. The final transaction can yield to input before its first replacement write. Once it writes, verified readback and rebinding the journal precede release. At 36,864 and 44,900 records the installed holds were 1036.2 and 959.8 ms. The 100 ms target remains open. [Final replacement measurements](development-evidence/2026-11-27-post-release-repair/657-final-replacement-at-depth/README.md). A quiet device now retries burned progress-save reservations automatically. A shorter interrupted slice advanced the 44,900-row planner in a separate experiment. [Ten-second planner cuts](development-evidence/2026-11-27-post-release-repair/656-planner-cut-attribution/README.md).
 
 **Local reduction progress saves, phases 648–651 (2026-11-30).** The largest observed progress-save hold was 85.2 ms. Repeated ten-second cuts still prevent a complete plan at 44,900 records within the three-cut horizon. The separate final exchange still holds input for up to 2.03 s in these runs. [Results and remaining work](./development-evidence/2026-11-27-post-release-repair/651-split-save-at-depth/README.md).
