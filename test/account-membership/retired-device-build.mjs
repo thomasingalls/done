@@ -3,6 +3,7 @@
 // publisher to leave the other behind. Each signed response and retired-cut proof still
 // flows through the normal service and owner checks. No seam sets foldDue or delays the key.
 import { build } from 'vite';
+import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 export async function retiredDeviceBundle() {
   const built = await build({
@@ -28,7 +29,33 @@ export async function retiredDeviceBundle() {
               "import 'fake-indexeddb/auto'; import {IDBFactory as FixtureFactory} from 'fake-indexeddb';export const fakeStorage=()=>indexedDB instanceof FixtureFactory; export const finishFixtureSetup=(slot,code)=>withMembershipVault('joined',slot,code,signal(),o=>o.save(null));\n" +
               source
             );
+          if (process.env.FOLD_MEASURE && id.endsWith('/src/crdt/admissionQueue.ts')) {
+            const changes = [
+              [
+                '    queue.push(job);\n    recordQueue(job);\n    pump();\n    notify();\n    return Object.freeze({ id: job.id',
+                '    if(globalThis.markFoldJob && kind==="remote") globalThis.foldJob=job;\n    queue.push(job);\n    recordQueue(job);\n    pump();\n    notify();\n    return Object.freeze({ id: job.id',
+              ],
+              [
+                '        const result = processMeasured(queue[0]!);',
+                '        const isFold = globalThis.foldJob === queue[0]; if(isFold) globalThis.foldStart?.();\n        const result = processMeasured(queue[0]!);',
+              ],
+              [
+                '            busy = false;\n            inFlight = undefined;\n            pump();',
+                '            busy = false;\n            if(isFold){globalThis.foldJob=undefined;globalThis.foldEnd?.();}\n            inFlight = undefined;\n            pump();',
+              ],
+            ];
+            for (const [from, to] of changes) {
+              if (source.split(from).length !== 2) throw Error('Queue marker: ' + from);
+              source = source.replace(from, to);
+            }
+            return source;
+          }
           if (!id.endsWith('/src/crdt/accountReceive.ts')) return;
+          if (process.env.FOLD_BASE === 'before') {
+            source = execFileSync('git', ['show', '34f86cc1c:src/crdt/accountReceive.ts'], {
+              encoding: 'utf8',
+            });
+          }
           const edits = [
             [
               '          historyStanding = deferredHistory = undefined;\n          promote([result!.update]);',
@@ -67,6 +94,16 @@ export async function retiredDeviceBundle() {
               "  globalThis.retiredDevice=result;globalThis.drainOne=()=>driveOutboundStep(result.outbound,operatorToken,()=> 'ready');\n  clearAccountTransition(result.accountId);",
             ],
           ];
+          if (process.env.FOLD_MEASURE)
+            edits.push([
+              '            ? await enqueue(bytes, (evidence, promote) =>\n                installHistory(evidence, promote, fetched.check, verified),\n              )',
+              '            ? await (()=>{globalThis.markFoldJob=true;try{return enqueue(bytes,(evidence,promote)=>installHistory(evidence,promote,fetched.check,verified));}finally{globalThis.markFoldJob=false;}})()',
+            ]);
+          if (process.env.FOLD_MEASURE)
+            edits.push([
+              '      const scheduler = createSyncScheduler({\n        signal: carrier.signal,\n        gate: () => {',
+              "      const scheduler = createSyncScheduler({\n        signal: carrier.signal,\n        gate: () => { return 'offline';",
+            ]);
           // Phase 591 V11: discard the authenticated retired-cut evidence only on the second
           // prepared attempt. An unreduced device cannot distinguish this variant.
           if (process.env.RETIRED_DEVICE_DROP_PROOF === '1') {

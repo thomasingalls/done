@@ -3,6 +3,7 @@ import { WARM_AUDIT_MS, WARM_AUDIT_ROWS } from './warmContent';
 import { WARM_AUDIT_FORCE_POSITIONS } from './warmAuditStart';
 import { createWorkerContextQueue, type WorkerContextQueue } from './workerContextQueue';
 import { enterRetentionFence } from './retentionFence';
+import { eraseJournalSnapshot } from './journalStore';
 import {
   fencedReductionCommit,
   reductionFailureCloses,
@@ -2085,6 +2086,14 @@ async function openAccountReceiveOwner(
   ): Promise<string | undefined> => {
     const reason = foldReadiness ? foldReadiness() : 'unavailable';
     if (reason) return reason;
+    // The page owner can still have admitted writing in its journal before a flush
+    // creates source rows. The worker and page both inspect their actual journal.
+    const pending = await owner.journal.readSnapshot(task);
+    try {
+      if (pending.length) return 'unsent-writing';
+    } finally {
+      eraseJournalSnapshot(pending);
+    }
     // A reduction takes a settled cut: every allocated position of this device accepted. Writing
     // captured but not yet allocated becomes such a position at the next send, so it holds too.
     if (
@@ -2211,19 +2220,21 @@ async function openAccountReceiveOwner(
               // Older builds cannot replay this installation until a reduction carries it.
               // Commit it only when needed, and only when that reduction can follow at once.
               if (!needed) throw new RetiredHistoryRequired();
-              // Phase 591: whether unsent writing blocks it is only known with the page's journal
-              // flushed and no input admitted until the commit, which the fenced path gives.
+              const defer = async (reason: string) => {
+                deferredHistory = await key();
+                historyStanding = 'history-waiting';
+                promote([]);
+                return { kind: 'history-deferred' as const, reason };
+              };
+              // A prepared read can decline early. A clean result grants no authority to install.
               if (prepared) {
+                const refusal = await foldBlocked(task, owner, route);
+                if (refusal) return await defer(refusal);
                 promote([]);
                 return { kind: 'fence-required' as const };
               }
               const blocked = await foldBlocked(task, owner, route);
-              if (blocked) {
-                deferredHistory = await key();
-                historyStanding = 'history-waiting';
-                promote([]);
-                return { kind: 'history-deferred' as const, reason: blocked };
-              }
+              if (blocked) return await defer(blocked);
             }
           }
         } catch (cause) {

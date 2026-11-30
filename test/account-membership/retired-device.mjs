@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { signed } from '../account-ceremony/exchange-oracle.mjs';
@@ -152,13 +153,49 @@ export async function reducedDeviceInstall(t, membershipReadingFixture) {
     await verifyHistoryCheckpointPage(res.page, req, x.authority.pin);
     return res.page;
   };
-  await send('existing', 1, () => append(' First cut.'));
+  const depth = Number(process.env.FOLD_DEPTH || 14);
+  let a = 0;
   const readA = () =>
     page.evaluate(async (id) => {
       globalThis.fixturePublisher = id;
       const req = await globalThis.retiredDevice.prepareRead();
       return globalThis.retiredDevice.receivePage(new Uint8Array(await fixtureRead([...req])));
     }, actors.existing);
+  async function grow(count) {
+    const startRows = count;
+    // Each signed position contributes one heads row plus one saved row per update.
+    while (count) {
+      const rows = Math.min(count === 257 ? 255 : 256, count);
+      assert(rows >= 2);
+      const updates = [];
+      const collect = (u) => updates.push(u);
+      source.on('update', collect);
+      try {
+        for (let i = 1; i < rows; i++) append('x');
+      } finally {
+        source.off('update', collect);
+      }
+      const r = await x.deliveryCall(
+        x.make(++a, '', {
+          epoch: 5,
+          credential: actors.existing,
+          signer: x.keys.existing,
+          generationKey: f.kg,
+          updates,
+        }),
+      );
+      assert.equal(JSON.parse(Buffer.from(r.bytes).toString())[2], 'accepted');
+      const received = await readA();
+      assert.equal(received.kind, 'received', JSON.stringify(received));
+      count -= rows;
+      if (a % 32 === 0)
+        process.stderr.write(
+          'Generated signed control rows ' + (startRows - count) + '/' + startRows + '\n',
+        );
+    }
+  }
+  await grow(depth - 14);
+  await send('existing', ++a, () => append(' First cut.'));
   await readA();
   const checkpointDoc = new Y.Doc({ gc: false });
   t.after(() => checkpointDoc.destroy());
@@ -204,7 +241,7 @@ export async function reducedDeviceInstall(t, membershipReadingFixture) {
   await request('existing', 'publish', cp);
   await request('new', 'admit', receipt);
   // The past cut is A1. This device receives A2 but still has no receipt for B1.
-  await send('existing', 2, () => append(' Later independently received.'));
+  await send('existing', ++a, () => append(' Later independently received.'));
   await readA();
   await page.exposeFunction('fixtureSubmit', async (bytes) => {
     const decision = await x.authority.owner.decideSubmission(
@@ -246,19 +283,44 @@ export async function reducedDeviceInstall(t, membershipReadingFixture) {
     }
     throw Error('Generated startup writing did not settle');
   });
-  const reduced = await page.evaluate(async () => {
+  const reduced = await page.evaluate(async (measuring) => {
     const d = globalThis.retiredDevice;
-    const removal = await d.removeLocalHistory(0);
+    let removal;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      removal = await d.removeLocalHistory(0);
+      if (!measuring || removal.kind === 'removed') break;
+      if (
+        !['activity-or-journal', 'already-preparing'].includes(removal.reason) &&
+        !['checkpoint-saved', 'preparation-saved'].includes(removal.kind)
+      )
+        break;
+      await new Promise((r) => setTimeout(r, 150));
+    }
     if (removal.kind !== 'removed') throw Error('Physical reduction: ' + JSON.stringify(removal));
     return {
       revision: removal.revision,
       removed: removal.removed,
       cards: d.workspace.read().cards.map((c) => c.id),
     };
-  });
+  }, !!process.env.FOLD_MEASURE);
   assert.equal(reduced.revision, 1);
   assert(reduced.removed > 0);
   assert(!reduced.cards.includes('late-card'));
+  if (process.env.FOLD_MEASURE) {
+    assert.equal(reduced.removed, depth);
+    await grow(Number(process.env.FOLD_SUFFIX || 1024));
+    await page.evaluate(() => {
+      delete globalThis.fixturePublisher;
+    });
+    const mode = process.env.FOLD_MEASURE;
+    const { foldMeasurement } = await import('./fold-measurement.mjs');
+    const row = await page.evaluate(foldMeasurement, mode);
+    row.depth = depth;
+    row.suffix = Number(process.env.FOLD_SUFFIX || 1024);
+    appendFileSync(process.env.FOLD_RESULTS, JSON.stringify(row) + '\n');
+    t.diagnostic(JSON.stringify(row));
+    return;
+  }
   const installed = await page.evaluate(async () => {
     const d = globalThis.retiredDevice,
       observations = globalThis.retiredObservation;

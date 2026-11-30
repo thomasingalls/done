@@ -1,0 +1,251 @@
+{
+  "timelines": [
+    {
+      "version": "before",
+      "mode": "single",
+      "windows": [
+        {
+          "start": 205.80000114440918,
+          "outcome": "installed",
+          "end": 308.70000076293945
+        }
+      ],
+      "decisions": [
+        [
+          "history-required",
+          "fence-required",
+          "installed"
+        ]
+      ],
+      "keys": 1,
+      "maxKeyWait": 114.19999885559082,
+      "firstKeyWait": 114.19999885559082,
+      "afterTyping": null,
+      "installedAt": 308.70000076293945,
+      "depth": 36864,
+      "suffix": 1024
+    },
+    {
+      "version": "before",
+      "mode": "typing",
+      "windows": [
+        {
+          "start": 235.10000038146973,
+          "outcome": "installed",
+          "end": 344.29999923706055
+        }
+      ],
+      "decisions": [
+        [
+          "history-required",
+          "fence-required",
+          "installed"
+        ]
+      ],
+      "keys": 600,
+      "maxKeyWait": 17.80000114440918,
+      "firstKeyWait": 11,
+      "afterTyping": 0,
+      "installedAt": 344.29999923706055,
+      "lastKey": 59918.60000038147,
+      "depth": 36864,
+      "suffix": 1024
+    },
+    {
+      "version": "before",
+      "mode": "single",
+      "windows": [
+        {
+          "start": 233.39999961853027,
+          "outcome": "installed",
+          "end": 331.5
+        }
+      ],
+      "decisions": [
+        [
+          "history-required",
+          "fence-required",
+          "installed"
+        ]
+      ],
+      "keys": 1,
+      "maxKeyWait": 110.79999923706055,
+      "firstKeyWait": 110.79999923706055,
+      "afterTyping": null,
+      "installedAt": 331.5,
+      "depth": 44900,
+      "suffix": 1024
+    },
+    {
+      "version": "before",
+      "mode": "typing",
+      "windows": [
+        {
+          "start": 259,
+          "outcome": "installed",
+          "end": 353.5999984741211
+        }
+      ],
+      "decisions": [
+        [
+          "history-required",
+          "fence-required",
+          "installed"
+        ]
+      ],
+      "keys": 600,
+      "maxKeyWait": 59.5,
+      "firstKeyWait": 11.599998474121094,
+      "afterTyping": 0,
+      "installedAt": 353.5999984741211,
+      "lastKey": 59991.59999847412,
+      "depth": 44900,
+      "suffix": 1024
+    },
+    {
+      "version": "after",
+      "mode": "single",
+      "windows": [
+        {
+          "start": 211,
+          "outcome": "installed",
+          "end": 316.6999988555908
+        }
+      ],
+      "decisions": [
+        [
+          "history-required",
+          "fence-required",
+          "installed"
+        ]
+      ],
+      "keys": 1,
+      "maxKeyWait": 116.89999961853027,
+      "firstKeyWait": 116.89999961853027,
+      "afterTyping": null,
+      "installedAt": 316.6999988555908,
+      "depth": 36864,
+      "suffix": 1024
+    },
+    {
+      "version": "after",
+      "mode": "typing",
+      "windows": [
+        {
+          "start": 63020.5,
+          "outcome": "installed",
+          "end": 63351.10000038147
+        }
+      ],
+      "decisions": [
+        [
+          "history-required",
+          "unsent-writing"
+        ],
+        [
+          "history-required",
+          "fence-required",
+          "installed"
+        ]
+      ],
+      "keys": 600,
+      "maxKeyWait": 18.299999237060547,
+      "firstKeyWait": 10.600000381469727,
+      "afterTyping": 3436.1000003814697,
+      "installedAt": 63351.10000038147,
+      "lastKey": 59915,
+      "depth": 36864,
+      "suffix": 1024
+    },
+    {
+      "version": "after",
+      "mode": "single",
+      "windows": [
+        {
+          "start": 261.5999984741211,
+          "outcome": "installed",
+          "end": 365.5999984741211
+        }
+      ],
+      "decisions": [
+        [
+          "history-required",
+          "fence-required",
+          "installed"
+        ]
+      ],
+      "keys": 1,
+      "maxKeyWait": 117,
+      "firstKeyWait": 117,
+      "afterTyping": null,
+      "installedAt": 365.5999984741211,
+      "depth": 44900,
+      "suffix": 1024
+    },
+    {
+      "version": "after",
+      "mode": "typing",
+      "windows": [
+        {
+          "start": 61924.10000038147,
+          "outcome": "installed",
+          "end": 62271.39999961853
+        }
+      ],
+      "decisions": [
+        [
+          "history-required",
+          "unsent-writing"
+        ],
+        [
+          "history-required",
+          "fence-required",
+          "installed"
+        ]
+      ],
+      "keys": 600,
+      "maxKeyWait": 50.19999885559082,
+      "firstKeyWait": 11.599998474121094,
+      "afterTyping": 2366.199998855591,
+      "installedAt": 62271.39999961853,
+      "lastKey": 59905.20000076294,
+      "depth": 44900,
+      "suffix": 1024
+    }
+  ],
+  "controls": [
+    {
+      "mode": "known-unsent",
+      "windows": [],
+      "decisions": [
+        [
+          "history-required",
+          "unsent-writing"
+        ]
+      ],
+      "keys": 1,
+      "depth": 14,
+      "suffix": 8
+    },
+    {
+      "mode": "hide-at-fence",
+      "windows": [
+        {
+          "start": 150.79999923706055,
+          "outcome": "hidden",
+          "end": 155.5
+        }
+      ],
+      "decisions": [
+        [
+          "history-required",
+          "fence-required",
+          "hidden"
+        ]
+      ],
+      "keys": 0,
+      "depth": 14,
+      "suffix": 8
+    }
+  ]
+}
