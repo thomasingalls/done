@@ -97,3 +97,25 @@ it('still refuses missing admitted writing after an authenticated legacy dispute
     proof.clear();
   }
 });
+
+it('continues checking all admitted writing before offering a read-only projection', async () => {
+  const first = text('A'),
+    second = text('BX');
+  let disputed = false;
+  const proof = ordinaryIdentity(
+    () => {
+      throw Error('Guessed a publisher');
+    },
+    () => {
+      disputed = true;
+    },
+  );
+  try {
+    await expect(
+      proof.append({ saved: [first], originals: [second], forks: [] }, () => {}),
+    ).rejects.toMatchObject({ reason: 'integrity' });
+    expect(disputed).toBe(true);
+  } finally {
+    proof.clear();
+  }
+});

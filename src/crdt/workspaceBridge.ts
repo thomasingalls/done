@@ -179,6 +179,7 @@ export function createWorkerWorkspacePort(
   initial: AdmissionStatus,
   signal: AbortSignal,
   closeNative: () => Promise<void>,
+  readOnly = false,
 ) {
   let status = captureWorkspaceStatus(initial),
     sequence = 0,
@@ -201,6 +202,7 @@ export function createWorkerWorkspacePort(
   if (signal.aborted) stop();
   let closing: Promise<void> | undefined;
   const workspace: AccountWorkspacePort = Object.freeze({
+    ...(readOnly ? { identityReadOnly: true as const } : {}),
     get status() {
       return closed
         ? Object.freeze({ ...status, state: 'closed' as const, durable: false })

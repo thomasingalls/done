@@ -7,6 +7,7 @@ import {
   type OwnedPreparedReceiveQueue,
   type OwnedJournalFenceQueue,
 } from './admissionQueue';
+import { readOnlyAccountWorkspace, refuseIdentityWrite } from './readOnlyAccountWorkspace';
 import { accountBatchPolicy } from './accountBatchPolicy';
 import { accountLedgerMode } from './accountLedgerMode';
 import { accountTextMode } from './accountTextMode';
@@ -20,7 +21,7 @@ import {
 
 export type AccountWorkspacePort = Pick<
   AdmittedWorkspace,
-  'status' | 'whenDurable' | 'subscribe' | 'onStatus' | 'close'
+  'identityReadOnly' | 'status' | 'whenDurable' | 'subscribe' | 'onStatus' | 'close'
 > & {
   /** Original Page surface, with owned bytes. Worker scheduling uses data-free localChanges. */
   outgoing?: AdmittedWorkspace['outgoing'];
@@ -65,7 +66,17 @@ export const createPageAccountWorkspace: AccountWorkspaceFactory<AdmittedWorkspa
   carrier,
   deviceId,
   options,
+  owner,
 ) => {
+  if (owner?.isIdentityReadOnly()) {
+    const workspace = await readOnlyAccountWorkspace(carrier, options.identity, deviceId);
+    return {
+      workspace,
+      enqueue: refuseIdentityWrite,
+      prepare: refuseIdentityWrite,
+      tryFold: refuseIdentityWrite,
+    };
+  }
   let enqueue!: OwnedReceiveQueue,
     prepare!: OwnedPreparedReceiveQueue,
     journalFence!: OwnedJournalFenceQueue;

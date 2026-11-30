@@ -1,3 +1,4 @@
+import { readOnlyAccountWorkspace } from './readOnlyAccountWorkspace';
 import { createWindowSetupActorBridge } from './setupActorBridge';
 import { takeWindowAccountHandoff, type WindowAccountHandoff } from './windowAccountHandoff';
 import { watchWindowWorkerLifetime } from './windowWorkerLifetime';
@@ -85,9 +86,11 @@ export async function openAccountWorkerSession(
     ready = false,
     baselineSequence = 0;
   let readyFlight: Promise<void> | undefined,
+    readOnly: Awaited<ReturnType<typeof readOnlyAccountWorkspace>> | undefined,
     composedController: MirrorController | undefined,
     composedQueues: ReturnType<typeof createWindowWorkspaceQueues> | undefined,
     setupActor: ReturnType<typeof createWindowSetupActorBridge> | undefined,
+    workspaceRequested = false,
     observingWorkspace = false;
   let session: ReturnType<typeof createWindowAccountSession> | undefined;
   let receiveSequence = 0;
@@ -132,6 +135,11 @@ export async function openAccountWorkerSession(
   });
   cohort.signal.addEventListener('abort', () => channel?.close(), { once: true });
   cohort.disposeWith(() => eraseWorkerMessage(material));
+  function beginWorkspace(id: unknown): asserts id is string {
+    if (!composed || workspaceRequested || typeof id !== 'string' || !id.length || id.length > 256)
+      throw Error('Invalid or repeated Window workspace opening');
+    workspaceRequested = true;
+  }
   const workerIO = Object.freeze({
     async loadRecovery() {
       const read = await channel!.request<{ id: number; records: number; journal: number }>(
@@ -282,18 +290,28 @@ export async function openAccountWorkerSession(
           if (!composed || !session) throw Error('Worker session unavailable');
           session.update(input);
         },
+        workspaceReadOnly: async (input) => {
+          cohort.write(() => {});
+          workspaceQueueFields(input, ['deviceId']);
+          const id = (input as { deviceId: unknown }).deviceId;
+          beginWorkspace(id);
+          readOnly = await readOnlyAccountWorkspace(
+            {
+              signal: cohort.signal,
+              close: () => cohort.close(),
+              loadRecovery: workerIO.loadRecovery,
+            },
+            identity,
+            id,
+          );
+          cohort.write(() => {});
+          return workspaceSchedulingStatus(readOnly.status);
+        },
         workspaceOpen: async (input) => {
           cohort.write(() => {});
           workspaceQueueFields(input, ['deviceId', 'opening']);
-          if (!composed || composedController || material)
-            throw Error('Window workspace already opened');
           const value = input as { deviceId: string; opening: AccountMirrorOpening };
-          if (
-            typeof value.deviceId !== 'string' ||
-            !value.deviceId.length ||
-            value.deviceId.length > 256
-          )
-            throw Error('Worker device label changed');
+          beginWorkspace(value.deviceId);
           material = value.opening;
           composedController = await createWindowAccountMirrorController(
             cohort,
@@ -335,8 +353,9 @@ export async function openAccountWorkerSession(
         },
         workspaceDurable: async () => {
           cohort.write(() => {});
-          if (!composedController) throw Error('Window workspace unavailable');
-          await composedController.workspace.whenDurable();
+          const workspace = readOnly ?? composedController?.workspace;
+          if (!workspace) throw Error('Window workspace unavailable');
+          await workspace.whenDurable();
           cohort.write(() => {});
         },
         workspacePrepare: (input) => {
@@ -468,7 +487,11 @@ export async function openAccountWorkerSession(
     const opened = await openingRequest;
     nativeAccountId = opened.account.accountId;
     if (composed) {
-      if (!composedController || !material || opened.opening)
+      if (
+        (!readOnly && (!composedController || !material)) ||
+        opened.opening ||
+        (readOnly && (composedController || material))
+      )
         throw Error('Worker workspace omitted its handoff');
     } else {
       if (!opened.opening) throw Error('Worker omitted its opening');
@@ -513,7 +536,7 @@ export async function openAccountWorkerSession(
       account: opened.account,
       deviceId: opened.deviceId,
       opening: material,
-      composedWorkspace: composedController?.workspace,
+      composedWorkspace: readOnly ?? composedController?.workspace,
       session: composed ? session.ports : undefined,
       compositionStatus: () => channel!.request('compositionStatus'),
       compositionRoster: () =>

@@ -9,6 +9,7 @@ import type { WorkerChannel } from './workerChannel';
 import { eraseWorkerMessage } from './workerChannel';
 import { createWorkerWorkspacePort } from './workspaceBridge';
 import { createWorkerWorkspaceQueues } from './workerWorkspaceQueues';
+import { refuseIdentityWrite } from './readOnlyAccountWorkspace';
 import { journalPrefix } from './journalCodec';
 import type { AdmissionStatus } from './admissionQueue';
 
@@ -17,7 +18,7 @@ export function createWorkerAccountComposition(config: {
   runtime: ReturnType<typeof installAccountWorkerRuntime>;
   live(): void;
   failed(): void;
-  owned(owner: AccountWorkspaceOwnerContext, prefix: string): void;
+  owned(owner: AccountWorkspaceOwnerContext, prefix?: string): void;
 }) {
   let port: ReturnType<typeof createWorkerWorkspacePort> | undefined,
     queues: ReturnType<typeof createWorkerWorkspaceQueues> | undefined,
@@ -30,6 +31,29 @@ export function createWorkerAccountComposition(config: {
   ) => {
     config.live();
     if (port || !owner || owner.carrier !== carrier) throw Error('Worker workspace owner changed');
+    if (owner.isIdentityReadOnly()) {
+      // Bind recovery reads only. No key, journal prefix, writable mirror or queue crosses here.
+      config.owned(owner);
+      const initial = await config.channel.request<AdmissionStatus>('workspaceReadOnly', {
+        deviceId,
+      });
+      config.live();
+      port = createWorkerWorkspacePort(
+        config.channel,
+        initial,
+        config.runtime.signal,
+        () => carrier.close(),
+        true,
+      );
+      config.runtime.finishOpening();
+      ready = true;
+      return {
+        workspace: port.workspace,
+        enqueue: refuseIdentityWrite,
+        prepare: refuseIdentityWrite,
+        tryFold: refuseIdentityWrite,
+      };
+    }
     const material = await owner.copyMirrorOpening();
     try {
       config.live();

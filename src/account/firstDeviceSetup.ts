@@ -444,6 +444,10 @@ export function createFirstDeviceCoordinator<W extends SetupWorkspacePort>(
         void workspace?.close().catch(() => {});
       });
       code = '';
+      if (workspace.identityReadOnly) {
+        publish({ kind: 'ready', workspace, actorId: principalId, devices, sync });
+        return;
+      }
       const existingName = await execution.actorName(workspace, principalId);
       guard();
       if (!saved?.requestedName && !saved?.name && (!existingName || existingName === 'You')) {

@@ -9625,3 +9625,9 @@ When the two signed envelopes also contradict at the same Yjs clocks, the open e
 > Accept the corrected sweep as the adoption evidence if the suffix reader's code is unchanged between the first sweep and the corrected one. Say so in the record. If the reader changed, run the 200 histories and the full sweep once more on the final code, and adopt only if that run is clean.
 
 The corrected phase 633 sweep used the same reader. Phase 635 also repeated both comparisons after promoting the reader to the product. The full readback decides every suffix refusal under the fence. [Final-code evidence](development-evidence/2026-11-27-post-release-repair/635-fold-readback-adoption/README.md).
+
+### 2026-11-30 — Open unattributable disputed writing read-only
+
+> An unattributable proved contradiction opens a read-only view of the writing the device last showed, with the notice, and allows export through the existing export. No editing, and maintenance stays blocked. If the existing export cannot serve this, mark export WAITING and build the read-only view only. Editing in this case belongs to the backlog plan.
+
+The existing Markdown export operates on the same replayed document as the read-only display. Missing admitted writing still fails the integrity check. [Phase 636](development-evidence/2026-11-27-post-release-repair/636-read-only-disputed-writing/README.md).

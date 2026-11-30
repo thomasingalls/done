@@ -72,6 +72,18 @@ export async function retiredDeviceBundle(conflictFixture = false) {
               '!globalThis.legacyAdmissionFixture && await identityProof?.contradicts(',
             );
           if (conflictFixture) {
+            if (conflictFixture === 'unattributed') {
+              source = source.replace(
+                '    if (identityReadOnly) return;',
+                '    if (globalThis.legacyFixtureRead || identityReadOnly) return;',
+              );
+              source = source.replace(
+                '  rangeTail = createReceiveRangeTail',
+                `  globalThis.appendGeneratedContent = (frames) =>
+                runCaptureTask((task, owner) => owner.carrier.append(task, frames.map(bytes => ({kind:'update',bytes:Uint8Array.from(bytes)}))));
+                rangeTail = createReceiveRangeTail`,
+              );
+            }
             const control = process.env.IDENTITY_QUARANTINE_CONTROL;
             const omissions = {
               admission: [
@@ -80,8 +92,8 @@ export async function retiredDeviceBundle(conflictFixture = false) {
               ],
               stop: ['    stoppedPublishers.add(publisher);', '    void publisher;'],
               maintenance: [
-                'if (stoppedPublishers.size || hasSignedFork()) throw new CoverageIdentityConflict();',
-                'if (hasSignedFork()) throw new CoverageIdentityConflict();',
+                'if (identityReadOnly || stoppedPublishers.size || hasSignedFork())',
+                'if (identityReadOnly || hasSignedFork())',
               ],
               prefix: ['const isolated = results.length === 1;', 'const isolated = true;'],
             };
@@ -116,7 +128,10 @@ export async function retiredDeviceBundle(conflictFixture = false) {
             const end = source.indexOf('  const api =', begin);
             let part = source.slice(begin, end);
             for (const [needle, name] of [
-              ['        if (fencedFold) {\n          const reason = await foldBlocked', 'storage-task-entered'],
+              [
+                '        if (fencedFold) {\n          const reason = await foldBlocked',
+                'storage-task-entered',
+              ],
               ['        const current = await state(task, owner, route);', 'readiness-checked'],
               ['        const foldBefore =', 'state-loaded'],
               ['          needed = needsSnapshot', 'verified-bytes-compared'],

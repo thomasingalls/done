@@ -169,6 +169,8 @@ release_validation: paused; planning inventory 1153 / 576 unresolved
 updated: 2026-11-30
 ```
 
+**Phase 636.** An unattributable saved contradiction now opens the last admitted writing read-only with Markdown export. [Evidence and limits](./development-evidence/2026-11-27-post-release-repair/636-read-only-disputed-writing/README.md).
+
 **Phase 635.** Fold installs use physical suffix readback with a full fallback under the same fence. The [final-code sweep](./development-evidence/2026-11-27-post-release-repair/635-fold-readback-adoption/README.md) found zero disagreements.
 
 **2026-11-30 maintenance checkpoint (phases 630–634).** Ordinary Account owners keep editing through attributable identity conflicts. A refused new position stays on the service, while a legacy reopen retains admitted dependencies. A signed fork at the same position keeps both receipts and halts account sync. Wording for a live-only refusal and the disposition of unattributable evidence still need rulings. The prevention and repair plan is on the product backlog. Disabling the warm check left the own-stream backlog at both depths. The first widened fold comparison missed a state-row injection. Its corrected control agreed, but the production fold still does full readback. See the [conflict and notice checks](./development-evidence/2026-11-27-post-release-repair/634-ordinary-publisher-quarantine/README.md), [paired typing measurements](./development-evidence/2026-11-27-post-release-repair/632-own-stream-control/README.md) and [readback gate](./development-evidence/2026-11-27-post-release-repair/633-fold-suffix-gate/README.md).

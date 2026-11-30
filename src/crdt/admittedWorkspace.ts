@@ -103,7 +103,82 @@ export interface WorkspaceSnapshot {
   readonly undo: number;
   readonly redo: number;
 }
+export function checkWorkspaceSchema(doc: Y.Doc) {
+  const version = doc.getMap('meta').get('schemaVersion');
+  if (Number.isSafeInteger(version) && (version as number) > SCHEMA_VERSION)
+    throw new StorageCompatibilityError('Unsupported persisted workspace schema.');
+  if (
+    version !== undefined &&
+    (!Number.isSafeInteger(version) ||
+      (version as number) < 0 ||
+      (version as number) > SCHEMA_VERSION)
+  )
+    throw new ContentError('repair-required', 'Unsupported persisted workspace schema.');
+}
+
+export function workspaceSnapshot(
+  doc: Y.Doc,
+  identity: WorkspaceActorIdentity,
+  deviceLabelId: string,
+  archiveProjection: ReturnType<typeof createArchiveProjection>,
+  undo: number,
+  redo: number,
+): WorkspaceSnapshot {
+  archiveProjection.retain(new Set(listDays(doc).filter((date) => archiveOf(dayAt(doc, date)))));
+  return {
+    master: doc.getText('master').toString(),
+    cards: [...doc.getMap('cards').keys()].sort().map((id) => {
+      const c = cardAt(doc, id)!;
+      const goalsContext = cardGoalsContext(c);
+      return {
+        id,
+        text: cardBody(c),
+        author: cardAuthor(c),
+        origin: cardOrigin(c),
+        ...(goalsContext ? { goalsContext } : {}),
+        location: cardLocation(doc, id),
+      };
+    }),
+    days: listDays(doc).map((date) => ({
+      date,
+      next: cardsIn(doc, date, 'next').map((c) => c.get('id') as string),
+      scheduled: cardsIn(doc, date, 'scheduled').map((c) => c.get('id') as string),
+      done: cardsIn(doc, date, 'done').map((c) => c.get('id') as string),
+      ...(archiveOf(dayAt(doc, date))
+        ? {
+            archived: (() => {
+              const day = dayAt(doc, date);
+              const parsed = archiveProjection.read(date, archiveOf(day)!.toString());
+              for (const section of ['next', 'scheduled', 'done'] as const)
+                if (collectionOf(day, section)) parsed[section] = [];
+              return parsed;
+            })(),
+          }
+        : {}),
+    })),
+    actors: structuredClone(listActors(doc)),
+    settings: readSettings(doc.getMap('meta')),
+    deviceName:
+      typeof doc.getMap('meta').get(`device-label:${deviceLabelId}`) === 'string'
+        ? (doc.getMap('meta').get(`device-label:${deviceLabelId}`) as string)
+        : typeof doc.getMap('meta').get(`device-label:${identity.device.id}`) === 'string'
+          ? (doc.getMap('meta').get(`device-label:${identity.device.id}`) as string)
+          : identity.device.name,
+    deviceId: deviceLabelId,
+    deviceLabels: Object.fromEntries(
+      [...doc.getMap('meta')].flatMap(([key, value]) =>
+        key.startsWith('device-label:') && typeof value === 'string'
+          ? [[key.slice('device-label:'.length), value]]
+          : [],
+      ),
+    ),
+    undo: undo,
+    redo: redo,
+  };
+}
+
 export interface AdmittedWorkspace {
+  readonly identityReadOnly?: true;
   readonly status: AdmissionStatus;
   read(): WorkspaceSnapshot;
   command(command: WorkspaceCommand): WorkspaceTicket;
@@ -749,16 +824,7 @@ export const createAdmittedWorkspace = async (
   try {
     const doc = session.fork();
     try {
-      const version = doc.getMap('meta').get('schemaVersion');
-      if (Number.isSafeInteger(version) && (version as number) > SCHEMA_VERSION)
-        throw new StorageCompatibilityError('Unsupported persisted workspace schema.');
-      if (
-        version !== undefined &&
-        (!Number.isSafeInteger(version) ||
-          (version as number) < 0 ||
-          (version as number) > SCHEMA_VERSION)
-      )
-        throw new ContentError('repair-required', 'Unsupported persisted workspace schema.');
+      checkWorkspaceSchema(doc);
       accepted = {
         history: selectionHistory ? selectionHistory.create(doc, human) : workspaceUndo(doc, human),
         selections: new Map(),
@@ -895,57 +961,14 @@ export const createAdmittedWorkspace = async (
     live();
     const history = accepted!.history,
       doc = history.doc;
-    archiveProjection.retain(new Set(listDays(doc).filter((date) => archiveOf(dayAt(doc, date)))));
-    return {
-      master: doc.getText('master').toString(),
-      cards: [...doc.getMap('cards').keys()].sort().map((id) => {
-        const c = cardAt(doc, id)!;
-        const goalsContext = cardGoalsContext(c);
-        return {
-          id,
-          text: cardBody(c),
-          author: cardAuthor(c),
-          origin: cardOrigin(c),
-          ...(goalsContext ? { goalsContext } : {}),
-          location: cardLocation(doc, id),
-        };
-      }),
-      days: listDays(doc).map((date) => ({
-        date,
-        next: cardsIn(doc, date, 'next').map((c) => c.get('id') as string),
-        scheduled: cardsIn(doc, date, 'scheduled').map((c) => c.get('id') as string),
-        done: cardsIn(doc, date, 'done').map((c) => c.get('id') as string),
-        ...(archiveOf(dayAt(doc, date))
-          ? {
-              archived: (() => {
-                const day = dayAt(doc, date);
-                const parsed = archiveProjection.read(date, archiveOf(day)!.toString());
-                for (const section of ['next', 'scheduled', 'done'] as const)
-                  if (collectionOf(day, section)) parsed[section] = [];
-                return parsed;
-              })(),
-            }
-          : {}),
-      })),
-      actors: structuredClone(listActors(doc)),
-      settings: readSettings(doc.getMap('meta')),
-      deviceName:
-        typeof doc.getMap('meta').get(`device-label:${deviceLabelId}`) === 'string'
-          ? (doc.getMap('meta').get(`device-label:${deviceLabelId}`) as string)
-          : typeof doc.getMap('meta').get(`device-label:${identity.device.id}`) === 'string'
-            ? (doc.getMap('meta').get(`device-label:${identity.device.id}`) as string)
-            : identity.device.name,
-      deviceId: deviceLabelId,
-      deviceLabels: Object.fromEntries(
-        [...doc.getMap('meta')].flatMap(([key, value]) =>
-          key.startsWith('device-label:') && typeof value === 'string'
-            ? [[key.slice('device-label:'.length), value]]
-            : [],
-        ),
-      ),
-      undo: history.undoStack.length,
-      redo: history.redoStack.length,
-    };
+    return workspaceSnapshot(
+      doc,
+      identity,
+      deviceLabelId,
+      archiveProjection,
+      history.undoStack.length,
+      history.redoStack.length,
+    );
   };
   const api: AdmittedWorkspace = {
     get status() {

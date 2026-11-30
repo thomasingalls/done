@@ -374,6 +374,8 @@ export function startAccountWorkerOwner(
           );
           live();
           bindNativeOwner(owner);
+          if (owner.isIdentityReadOnly())
+            throw Error('A read-only opening requires the composed reader');
           const material = await owner.copyMirrorOpening();
           prefix = journalPrefix(material.dbName);
           try {
@@ -416,14 +418,14 @@ export function startAccountWorkerOwner(
       },
       appendBatch: async (input) => {
         live();
-        if (!owner) throw Error('Account owner unavailable');
+        if (!owner || owner.isIdentityReadOnly()) throw Error('Writable Account owner unavailable');
         const value = await owner.carrier.appendBatch(input as ContentInput[]);
         live();
         return value;
       },
       flushJournal: async () => {
         live();
-        if (!owner) throw Error('Account owner unavailable');
+        if (!owner || owner.isIdentityReadOnly()) throw Error('Writable Account owner unavailable');
         const value = await owner.carrier.flushJournal();
         live();
         return value;
@@ -506,7 +508,11 @@ export function startAccountWorkerOwner(
       );
     },
   );
-  const receives = createAccountWorkerReceive(() => owner, channel, live);
+  const receives = createAccountWorkerReceive(
+    () => (owner?.isIdentityReadOnly() ? undefined : owner),
+    channel,
+    live,
+  );
   const runtime = installAccountWorkerRuntime(m.ticket, channel, m.activity);
   const configuration = createWorkerConfiguration(runtime.signal);
   const passkey = createWorkerPasskey(

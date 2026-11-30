@@ -306,6 +306,15 @@ async function openAccountReceiveOwner(
   });
   let identityProof: ReturnType<typeof ordinaryIdentity> | undefined;
   // Scoped to this unlocked owner. A newly refused envelope is never stored or acknowledged.
+  let identityReadOnly = false;
+  let retireWritableOwner: (() => void) | undefined;
+  const unattributed = () => {
+    if (identityReadOnly) return;
+    identityReadOnly = true;
+    // If an audit discovers this after opening, retire the writable incarnation.
+    // The next unlock reconstructs the immutable projection from authenticated rows.
+    retireWritableOwner?.();
+  };
   const stoppedPublishers = new Set<string>();
   // Narrow a disputed batch until its exact first refusing position is known.
   const singlePositionReads = new Set<string>();
@@ -327,7 +336,8 @@ async function openAccountReceiveOwner(
     publishIdentityStatus?.();
   };
   const checkHistoryPermission = () => {
-    if (stoppedPublishers.size || hasSignedFork()) throw new CoverageIdentityConflict();
+    if (identityReadOnly || stoppedPublishers.size || hasSignedFork())
+      throw new CoverageIdentityConflict();
   };
   let checkedRows = 0;
   let ordinaryStatus: 'pending' | 'unresolved' | undefined;
@@ -696,7 +706,7 @@ async function openAccountReceiveOwner(
     async activate(task, owner) {
       // Full ordinary startup authentication and old-journal recovery have completed before this
       // hook. Commit the floor before a writer can reserve or admit a multi-entry receipt.
-      if (rangeWrites && inboundReceiptVersion !== 1) {
+      if (!identityReadOnly && rangeWrites && inboundReceiptVersion !== 1) {
         const nextPayload = joined
           ? joinedPayload(
               await acknowledgeJoinedInboundReceiptVersion(
@@ -827,10 +837,15 @@ async function openAccountReceiveOwner(
               const verdict = await compareOrdinaryCoverage(e.saved, e.originals, e.forks, step);
               if (verdict === 'coverage-identity-conflict') {
                 // Require independently reconstructed attribution and replay coverage. A
-                // previously known dispute cannot excuse a missing or unattributable row.
-                const auditProof = ordinaryIdentity((publisher) => {
-                  if (!stoppedPublishers.has(publisher)) throw new CoverageIdentityConflict();
-                });
+                // previously known dispute cannot excuse a missing row or a new attribution failure.
+                const auditProof = ordinaryIdentity(
+                  (publisher) => {
+                    if (!stoppedPublishers.has(publisher)) throw new CoverageIdentityConflict();
+                  },
+                  () => {
+                    if (!identityReadOnly) throw new CoverageIdentityConflict();
+                  },
+                );
                 try {
                   return await auditProof.append(e, step);
                 } finally {
@@ -844,7 +859,7 @@ async function openAccountReceiveOwner(
               throw Error('Ordinary verification authority changed');
             if (!old) {
               clearOrdinary();
-              identityProof = ordinaryIdentity(stopPublisher);
+              identityProof = ordinaryIdentity(stopPublisher, unattributed);
             }
             const proof = identityProof!;
             const verdict = await proof.append(e, step);
@@ -1201,6 +1216,9 @@ async function openAccountReceiveOwner(
     runBaselineShadow,
     copyMirrorOpening,
   } = await openAccountCaptureOwner(options, principalId, extension, joined);
+  retireWritableOwner = () => {
+    void carrier.close().catch(() => {});
+  };
   rangeTail = createReceiveRangeTail(carrier.signal);
   if (composed) quietOriginals = createReceiveQuietPages(carrier.signal);
   invalidateFinalPermission = invalidateFinalApply;
@@ -4047,6 +4065,7 @@ async function openAccountReceiveOwner(
     },
     historyStanding: () => historyStanding,
     hasSignedFork,
+    isIdentityReadOnly: () => identityReadOnly,
     hasIdentityConflict: () => stoppedPublishers.size > 0,
     onIdentityStatus(listener: () => void) {
       publishIdentityStatus = listener;
@@ -4203,6 +4222,34 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
       throw Error('Account opening was cancelled');
     }
     markAccountOpen('editor');
+    if (nativeOwner.isIdentityReadOnly()) {
+      // Expose a readable roster. No scheduler, ledger mutation, or maintenance capability
+      // accompanies this projection. In particular, skip automatic retention registration.
+      const refuse = async (): Promise<never> => {
+        throw new CoverageIdentityConflict();
+      };
+      return Object.freeze({
+        ...account,
+        kind: 'ready' as const,
+        workspace,
+        receiveStatus: api.status,
+        listCaptures: refuse,
+        dryRunLocalRetention: refuse,
+        devices: Object.freeze({ read: devices.read }) as DeviceRoster,
+        prepareRead: refuse,
+        receivePage: refuse,
+        receiveNext: refuse,
+        compactContent: refuse,
+        checkLocalBaseline: refuse,
+        installLocalBaseline: refuse,
+        replaceLocalBaseline: refuse,
+        advanceLocalRetention: refuse,
+        removeLocalHistory: refuse,
+        sync: undefined,
+        outbound: undefined,
+        receiver: undefined,
+      });
+    }
     gate = () => {
       if (
         carrier.signal.aborted ||
@@ -5112,7 +5159,7 @@ export async function openOwnedSyncingAccountWorkspace(
 ) {
   if (!isAccountAccess(operatorToken)) throw Error('Private operator token required');
   const result = await openReceivingWorkspace(input, operatorToken, true, joined);
-  if ((!result.sync || !result.outbound) && !result.detached)
+  if ((!result.sync || !result.outbound) && !result.detached && !result.workspace.identityReadOnly)
     throw Error('Missing outbound composition');
   clearAccountTransition(result.accountId);
   const {

@@ -199,3 +199,54 @@ it('detaches replaced owners and requests persistence once, accepting a late res
   }
   expect(a.statuses.size + b.statuses.size).toBe(0);
 });
+
+it('opens disputed writing with only the retained-record notice, export and lock', async () => {
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  const host = document.createElement('div'),
+    root = createRoot(host),
+    lock = vi.fn();
+  const workspace = {
+    ...fixture().workspace,
+    identityReadOnly: true as const,
+    exportEntries: () => [{ path: 'master.md', content: 'AX!' }],
+    exportArchive: vi.fn(() => new Uint8Array([80, 75])),
+  };
+  const create = vi.fn(() => 'blob:fixture');
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static override createObjectURL = create;
+      static override revokeObjectURL = vi.fn();
+    },
+  );
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  try {
+    await act(async () =>
+      root.render(
+        <WorkspaceUiProvider
+          workspace={workspace}
+          actorId="test"
+          registerEditor={() => () => {}}
+          onLock={lock}
+        >
+          <input aria-label="editable" />
+        </WorkspaceUiProvider>,
+      ),
+    );
+    expect(host.querySelector('[role=status]')?.textContent).toBe(
+      'Two saved records disagree about the same edit. Keep this copy and open another device to check your writing.',
+    );
+    expect(host.textContent).toContain('AX!');
+    expect(host.querySelector('input,textarea,[contenteditable=true]')).toBeNull();
+    const buttons = [...host.querySelectorAll('button')];
+    expect(buttons.map((b) => b.textContent)).toEqual(['Export markdown', 'Lock workspace']);
+    await act(async () => buttons[0]!.click());
+    expect(workspace.exportArchive).toHaveBeenCalledOnce();
+    expect(click).toHaveBeenCalledOnce();
+    await act(async () => buttons[1]!.click());
+    expect(lock).toHaveBeenCalledOnce();
+  } finally {
+    await act(async () => root.unmount());
+    click.mockRestore();
+  }
+});

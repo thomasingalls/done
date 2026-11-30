@@ -65,7 +65,10 @@ function ranges(map: Map<number, Ranges>, client: number) {
 
 /** Owned by one authenticated, append-only physical prefix. Never exported as a ledger view.
  * On failure the owner discards the entire index. Only the deletion planner can authorise removal. */
-export function ordinaryIdentity(onLegacyConflict?: (publisher: string) => void) {
+export function ordinaryIdentity(
+  onLegacyConflict?: (publisher: string) => void,
+  onUnattributed?: () => void,
+) {
   const origins = new WeakMap<Frame, { sequence: number; publisher?: string }>();
   const doc = new Y.Doc({ gc: false });
   const claims = new Map<number, Entry[]>(),
@@ -124,16 +127,15 @@ export function ordinaryIdentity(onLegacyConflict?: (publisher: string) => void)
       if (result === 'coverage-identity-conflict') {
         const a = origins.get(pair.a.frame),
           b = origins.get(pair.b.frame);
-        if (
-          !onLegacyConflict ||
-          !a ||
-          !b ||
-          (a.sequence === b.sequence && a.publisher !== b.publisher)
-        )
-          throw new CoverageIdentityConflict();
-        const later = a.sequence > b.sequence ? a : b;
-        if (!later.publisher) throw new CoverageIdentityConflict();
-        onLegacyConflict(later.publisher);
+        const later =
+          a && b && (a.sequence !== b.sequence || a.publisher === b.publisher)
+            ? a.sequence > b.sequence
+              ? a
+              : b
+            : undefined;
+        if (later?.publisher && onLegacyConflict) onLegacyConflict(later.publisher);
+        else if (onUnattributed) onUnattributed();
+        else throw new CoverageIdentityConflict();
         return;
       }
       unresolved ||= result === 'unresolved';

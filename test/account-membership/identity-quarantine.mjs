@@ -71,6 +71,80 @@ export async function checkPublisherQuarantine(
     assert.equal(state.status.receivedThrough, refusal.status.receivedThrough);
     return;
   }
+  if (scenario === 'unattributed') {
+    const frames = ['A', 'BX'].map((text) => {
+      const d = new Y.Doc({ gc: false });
+      try {
+        d.clientID = 0x6191;
+        d.getText('master').insert(0, text);
+        return [...Y.encodeStateAsUpdate(d)];
+      } finally {
+        d.destroy();
+      }
+    });
+    await page.evaluate(async (frames) => {
+      globalThis.legacyFixtureRead = true;
+      await appendGeneratedContent(frames);
+      await MembershipActivation.closeEditor();
+    }, frames);
+    await open();
+    const previous = await page.evaluate(async () => {
+      const w = retiredDevice.workspace,
+        text = w.read().master;
+      const at = text.indexOf('AX') + 2;
+      if (at === 1) throw Error('Missing disputed legacy text');
+      await w
+        .text({ kind: 'master' })
+        .input({ name: 'insert', text: '!' }, { ranges: [{ anchor: at, head: at }], main: 0 })
+        .accepted;
+      const result = w.exportEntries();
+      await MembershipActivation.closeEditor();
+      delete globalThis.legacyFixtureRead;
+      return result;
+    });
+    for (let i = 0; i < 2; i++) {
+      await open();
+      const view = await page.evaluate(async () => {
+        const r = retiredDevice,
+          w = r.workspace;
+        const entries = w.exportEntries();
+        const blocked = [];
+        for (const action of [
+          () => w.command({ kind: 'initialize' }),
+          () => w.text({ kind: 'master' }),
+          () => r.removeLocalHistory(0),
+          () => r.compactContent(),
+          () => r.receiveNext('generated-test-access'),
+        ]) {
+          try {
+            await action();
+            blocked.push(false);
+          } catch {
+            blocked.push(true);
+          }
+        }
+        const v = {
+          text: w.read().master,
+          readOnly: w.identityReadOnly,
+          entries,
+          zip: [...w.exportArchive().slice(0, 4)],
+          blocked,
+          history: !!r.devices.history,
+          scheduler: !!r.sync,
+        };
+        await MembershipActivation.closeEditor();
+        return v;
+      });
+      assert.equal(view.readOnly, true);
+      assert(view.text.includes('AX!'));
+      assert.deepEqual(view.entries, previous);
+      assert.deepEqual(view.zip, [80, 75, 3, 4]);
+      assert.deepEqual(view.blocked, Array(5).fill(true));
+      assert.equal(view.history, false);
+      assert.equal(view.scheduler, false);
+    }
+    return;
+  }
   if (scenario === 'signed fork') {
     await connectTransport();
     const { decodeSubmission } = await import('../../account-protocol/submission.ts');

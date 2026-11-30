@@ -1,3 +1,6 @@
+import { coverageIdentityNotice } from '../account/coverageIdentityNotice';
+import { ApprovedWriting } from './ApprovedWriting';
+import { WorkspaceExport } from './WorkspaceExport';
 import { SyncNotice } from './SyncNotice';
 import type { SyncRuntime } from '../crdt/accountSyncDriver';
 import type { NetworkLoginView } from '../crdt/accountSessionBridge';
@@ -247,6 +250,18 @@ export const WorkspaceUiProvider = ({
       onProtect,
     ],
   );
+  if (workspace.identityReadOnly)
+    return (
+      <main className="account-screen">
+        <h1>Read-only workspace</h1>
+        <p role="status">{coverageIdentityNotice}</p>
+        <WorkspaceExport workspace={workspace} />
+        <button onClick={onLock}>Lock workspace</button>
+        <ApprovedWriting
+          entries={workspace.exportEntries().filter((entry) => entry.path.endsWith('.md'))}
+        />
+      </main>
+    );
   return (
     <Context value={value}>
       {children}
