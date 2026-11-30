@@ -9642,3 +9642,18 @@ The existing Markdown export operates on the same replayed document as the read-
 > The approved sentence stays for two saved records.
 
 [Phase 637 notice checks](development-evidence/2026-11-27-post-release-repair/637-identity-conflict-notices/README.md).
+
+### 2026-11-30 — Release with automatic account history enabled
+
+The operator clarified the release objective: “the point was indeed to do a release with it on”. The default build retains `VITE_ACCOUNT_HISTORY_AUTO=0` until the operator asks for activation. Explicit candidate and measurement builds can enable it. Local reduction has a separate switch.
+
+For the following recommendations the operator answered “ok” or “yes” (“ok/yes = as recommended”).
+
+- A due automatic step starts once writing is saved and its required recheck passes. Keep both waits and count the wait already served.
+- Keep the trigger at 1,024 accepted uploads since the latest admission. Ratify phase 590’s discard of the device’s own unsendable proposal, already ruled on November 29, and phase 592’s treatment of a hint during a pause.
+- List each possible definite refusal for a parked proposal before the operator decides which qualify for automatic discard.
+- The producer clears its saved step only if doing so needs no stored-format change and it can still cancel the exact proposal later. Otherwise retain the step for this release.
+- Keep the identity contradiction repair and prevention plan on the backlog. Deciding it is not a prerequisite for enabling automatic history.
+- Keep slower manual commands in the first seconds after opening: “this is fine” and “maybe set the buttons to a disabled state when they're not usable, though?” This concerns the History section’s manual commands.
+- Present a short automatic status inside History. Expand the explanation when the person or another device must act.
+- Use regular-speed measurements: “we can use regular runs and apply a constant factor to estimate results, since everything in these slow emulation runs is on the wrong hardware anyway”. A scaled CPU estimate cannot establish phone storage latency.
