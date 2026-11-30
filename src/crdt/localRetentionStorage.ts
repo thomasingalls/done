@@ -1,5 +1,6 @@
 /** Private atomic reclamation. Only an exact, complete verified cut can clear logical stores. */
 import { ledgerWorkStart, measureLedgerWork } from './accountLedgerMetrics';
+import { MaintenanceInterrupted } from './contentMaintenance';
 import { contentTransaction } from './contentDatabase';
 import {
   CONTENT_STORES,
@@ -26,7 +27,7 @@ import { type BaselineStorageOwner } from './localBaselineStorage';
 import {
   copyRetentionMaterial,
   reservedRetentionVerifier,
-  verifyRetentionPlan,
+  matchesRetentionPlan,
   type LocalRetentionPlan,
   type RetentionBinding,
   type RetentionInventory,
@@ -71,6 +72,7 @@ function exchange(
   owner: BaselineStorageOwner,
   counter: ContentCounter | BaselineCounter,
   checkPlan: (actual: RetentionInventory) => void,
+  beforeWrite: () => void,
   replacement?: { chunks: StoredRecord[]; deleteRows: { store: string; key: number }[] },
 ) {
   const elapsed = ledgerWorkStart();
@@ -113,6 +115,7 @@ function exchange(
                 const stores = replacement
                   ? completeRemovalStores(actual, replacement.deleteRows)
                   : [];
+                beforeWrite();
                 if (replacement) {
                   replacement.chunks.forEach((row, i) =>
                     tx.objectStore('meta').put(row, baselineChunkKey(i)),
@@ -150,6 +153,7 @@ export async function removePlannedLocalHistory(
   // Phase 586: input reported during the fenced commit ends it at these points, all before the
   // replace exchange. After the reserve that burns the reserved range; the old era stays.
   cut?: Pick<ReductionInputCut, 'check' | 'last'>,
+  beforeReservation?: () => void,
 ): Promise<RetentionInventory> {
   // Snapshot caller-owned parameters before awaiting; callbacks retain their original receiver.
   owner = {
@@ -236,7 +240,22 @@ export async function removePlannedLocalHistory(
     measureLedgerWork('retentionReserveAuthority', phase);
     cut?.check();
     phase = ledgerWorkStart();
-    await exchange(task, owner, reserved, (actual) => verifyRetentionPlan(plan, actual, binding));
+    await exchange(
+      task,
+      owner,
+      reserved,
+      (actual) => {
+        if (!matchesRetentionPlan(plan, actual, binding)) {
+          // The live owner used to do this preflight in a separate readonly transaction.
+          if (beforeReservation) throw new MaintenanceInterrupted();
+          corrupt('Retention inventory changed; replan required.');
+        }
+      },
+      () => {
+        cut?.check();
+        beforeReservation?.();
+      },
+    );
     measureLedgerWork('retentionReserveExchange', phase);
     cut?.check();
     phase = ledgerWorkStart();
@@ -287,14 +306,19 @@ export async function removePlannedLocalHistory(
       phase = ledgerWorkStart();
       await task.wait(owner.assertCurrent);
       measureLedgerWork('retentionReplaceAuthority', phase);
-      // The last point at which input ends the attempt. From the replace exchange on, the era
-      // switch, readback, replay and the page's key switch run with no input in between.
-      cut?.last();
       phase = ledgerWorkStart();
-      await exchange(task, owner, next, expected.verify, {
-        chunks,
-        deleteRows: evidence.deleteRows,
-      });
+      await exchange(
+        task,
+        owner,
+        next,
+        expected.verify,
+        () => {
+          // The census can take hundreds of milliseconds. IndexedDB has still written
+          // nothing in this transaction. Stop listening immediately before its first write.
+          cut?.last();
+        },
+        { chunks, deleteRows: evidence.deleteRows },
+      );
       measureLedgerWork('retentionReplaceExchange', phase);
       // Caller must authenticate/read back this exact successor before releasing admission.
       return structuredClone({

@@ -183,7 +183,7 @@ async function run(typeAt: string) {
   return { outcome, order, shownWhileFenced, text: field.read().text, q, field };
 }
 
-it.each(['retentionPreflightRead', 'retentionReserveExchange', 'retentionReplaceAuthority'])(
+it.each(['retentionReserveCensus', 'retentionReserveExchange', 'retentionReplaceCensus'])(
   'a key typed at %s ends the attempt: the fence ends, the key shows, nothing switched',
   async (at) => {
     const r = await run(at);
@@ -202,7 +202,7 @@ it.each(['retentionPreflightRead', 'retentionReserveExchange', 'retentionReplace
   },
 );
 
-it.each(['retentionReplaceCensus', 'retentionReload', 'retentionEndAuthority'])(
+it.each(['retentionReplaceWrites', 'retentionReload', 'retentionEndAuthority'])(
   'a key typed at %s, from the switch on, waits for the whole commit and then shows',
   async (at) => {
     const r = await run(at);

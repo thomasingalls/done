@@ -160,6 +160,8 @@ test(
               ';globalThis.onDrain?.(globalThis.measuredWindowId,globalThis.measuredDrainStart);\n      // Input can be admitted after an earlier external barrier',
           );
         if (id.endsWith('/localRetentionStorage.ts')) {
+          const reading = '        let remaining = CONTENT_STORES.length;';
+          s = once(s, reading, reading + "if(replacement){const ch=new BroadcastChannel('generated-reduction-measure');ch.postMessage([globalThis.effectIds.at(-1)[0],'replacement-census']);ch.close();}");
           const erase = '                eraseVerified(actual);';
           s = once(s, erase, "                const erasing=ledgerWorkStart();"+erase+"measureLedgerWork(replacement?'retentionReplaceErase':'retentionReserveErase',erasing);");
           return once(
@@ -290,7 +292,7 @@ test(
               type(clock(), label);
             } else offer();
           };
-        } else if (collision === 'commit' || collision === 'exchange') {
+        } else if (collision === 'commit' || collision === 'exchange' || collision === 'replacement-census') {
           effects = new BroadcastChannel('generated-reduction-measure');
           const commits = new Set();
           let submitted = false;
@@ -334,6 +336,8 @@ test(
           await sleep(250);
           // The focused committed-publication control ends after acceptance and fence
           // release. The separate readback and ten-second-cut arms cover resumption.
+          if (targeted && collision === 'replacement-census' &&
+              keys.some(key => key.arm === 'boundary' && key.accepted) && globalThis.heldWindows?.at(-1)?.end) break;
           if (targeted && collision === 'commit-key' &&
               keys.some(key => key.arm === 'publish-commit' && key.accepted) &&
               globalThis.heldWindows?.at(-1)?.end) break;
@@ -368,6 +372,14 @@ test(
     writeFileSync(process.env.REDUCTION_OUTPUT, JSON.stringify(record));
     console.log(JSON.stringify({ size, windows: result.windows.length, status: result.status }));
     if (process.env.REDUCTION_TARGET_SAVE === '1') {
+      if (['exchange','replacement-census'].includes(process.env.REDUCTION_COLLISION)) {
+        const window = result.windows.find(w => ids.some(([id,phase]) => id === w.id && phase === 'commit'));
+        const key = result.keys.find(k => k.arm === 'boundary');
+        assert.ok(window && key?.accepted && window.drainStart <= key.handler && key.handler <= window.end);
+        const installed = process.env.REDUCTION_COLLISION === 'exchange';
+        assert.equal(finalMeasurements.some(([name]) => name === 'retentionReplaceWrites'), installed);
+        if (installed) assert.equal(result.status.reduction?.stage, 'complete');
+      }
       if (process.env.REDUCTION_COLLISION === 'turns') {
         assert.ok(timing.some(([stage]) => stage === 'verified'), 'Expected independent readback');
         assert.equal(result.status.reduction?.stage, 'complete');

@@ -146,24 +146,22 @@ const BEFORE_RESERVE = [
   'start',
   'retentionFinalAuthority',
   'retentionPlanCopy',
-  'retentionPreflightRead',
-  'retentionPreflightCompare',
   'retentionEvidenceCopy',
   'retentionReservePrepare',
   'retentionReserveAuthority',
-];
-const AFTER_RESERVE = [
   'retentionReserveCensus',
   'retentionReserveCompare',
+];
+const AFTER_RESERVE = [
   'retentionReserveWrites',
   'retentionReserveExchange',
   'retentionExpectedCopy',
   'retentionSeal',
   'retentionReplaceAuthority',
-];
-const FROM_SWITCH = [
   'retentionReplaceCensus',
   'retentionReplaceCompare',
+];
+const FROM_SWITCH = [
   'retentionReplaceWrites',
   'retentionReplaceExchange',
   'retentionAdapterCleanup',
@@ -184,10 +182,7 @@ it.each(BEFORE_RESERVE)(
     const cut = await attempt(s.owner, at);
     expect(cut.error).toBeInstanceOf(MaintenanceInterrupted);
     expect(cut.cut.owns(cut.error)).toBe(true);
-    // Up to the plan check the cut comes before the commit marks its first write at all.
-    expect(cut.mutating).toBe(
-      BEFORE_RESERVE.indexOf(at) > BEFORE_RESERVE.indexOf('retentionPreflightCompare'),
-    );
+    expect(cut.mutating).toBe(false);
     expect(reductionFailureCloses(cut.mutating, cut.error, cut.cut)).toBe(false);
     expect(await s.census()).toEqual(before);
     // The watcher stopped listening; a late report cannot cut anything.
@@ -244,7 +239,7 @@ it.each(FROM_SWITCH)(
 
 it('a lost report changes nothing: the commit runs to its end', async () => {
   const s = await store();
-  const run = await attempt(s.owner, 'retentionPreflightRead', false);
+  const run = await attempt(s.owner, 'retentionReserveCensus', false);
   expect(run.result).toMatchObject({ kind: 'removed' });
 });
 
@@ -341,7 +336,7 @@ it('repeated cuts after the reserve burn only the same few invocations each, sto
   expect(s.counter(await s.census()).baseline?.firstSequence).toBe(last.next_seq);
 });
 
-it.each(['retentionPreflightRead', 'retentionReserveExchange'])(
+it.each(['retentionReserveCensus', 'retentionReserveExchange'])(
   'a crash right after a cut at %s reopens unreduced and reduces normally',
   async (at) => {
     const s = await store(),

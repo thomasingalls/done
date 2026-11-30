@@ -121,12 +121,16 @@ function exact(a: unknown, b: unknown): boolean {
     Object.getPrototypeOf(b) !== Object.prototype
   )
     return false;
-  const ak = Object.keys(a).sort(),
-    bk = Object.keys(b).sort();
-  return (
-    exact(ak, bk) &&
-    ak.every((k) => exact((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
-  );
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const k of keys) {
+    if (
+      !Object.prototype.propertyIsEnumerable.call(b, k) ||
+      !exact((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])
+    )
+      return false;
+  }
+  return true;
 }
 export function sameRetentionInventory(expected: RetentionInventory, current: RetentionInventory) {
   // Synchronous comparison borrows bytes; only the ordering arrays are copied. No await,

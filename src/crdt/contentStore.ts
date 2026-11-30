@@ -965,7 +965,6 @@ export const createContentOwner = (
       disposeRetentionPlan,
       assertRetentionInventory,
       copyRetentionCandidate,
-      matchesRetentionPlan,
     } = await task.wait(() => import('./localRetentionPlan'));
     reportRetentionProgress(progress, { stage: 'reading' });
     const inventory = await retentionInventory(task);
@@ -1133,21 +1132,10 @@ export const createContentOwner = (
           phase = ledgerWorkStart();
           candidate = copyRetentionCandidate(prepared, binding);
           measureLedgerWork('retentionPlanCopy', phase);
-          phase = ledgerWorkStart();
-          actual = await retentionInventory(currentTask);
-          measureLedgerWork('retentionPreflightRead', phase);
-          cut?.check();
-          phase = ledgerWorkStart();
-          // Another owned storage job may have run between preparation and final FIFO entry.
-          // Abandon rather than broadening/reusing the cut; no nonce has been reserved yet.
-          if (!matchesRetentionPlan(prepared, actual, binding)) throw new MaintenanceInterrupted();
-          measureLedgerWork('retentionPreflightCompare', phase);
-          check();
           const { removePlannedLocalHistory } = await currentTask.wait(
             () => import('./localRetentionStorage'),
           );
           cut?.check();
-          beforeMutation();
           reportRetentionProgress(progress, { stage: 'installing' });
           phase = ledgerWorkStart();
           expected = await removePlannedLocalHistory(
@@ -1156,6 +1144,7 @@ export const createContentOwner = (
             prepared,
             binding,
             cut,
+            beforeMutation,
           );
           measureLedgerWork('retentionAdapter', phase);
           clearView();
