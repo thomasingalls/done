@@ -115,6 +115,30 @@ test(
       name: 'held-reduction-effects',
       enforce: 'pre',
       transform(s, id) {
+        if (id.endsWith('/retentionPreparationStorage.ts')) {
+          const points = [
+            ['    fresh = await owner.capture(task);', 'capture'],
+            ['    const prefix = await capturePreparationPrefix(fresh.inventory, fresh.counter);', 'matched-prefix'],
+            ['    const proof = await authenticatePreparationReceipts(', 'authenticate-delta'],
+            ['    const reservation = await owner.reserve(task, n + 1);', 'reserve', 'delta.payload.length, n'],
+            ['    const digest = await hash(delta.payload);', 'seal'],
+            ['    const db = await openForWrite(task, preparationStoreName(owner.name));', 'open-auxiliary'],
+            ["          ['head', 'chunks'],", 'transaction'],
+            ['    const observed = await owner.capture(task),', 'readback'],
+            ['      task.step(() => {});\n      return Object.freeze({', 'verified'],
+          ];
+          for (const [at, name, extra] of points) {
+            const marker = `(globalThis.saveTiming ??= []).push([globalThis.effectIds?.at(-1)?.[0], '${name}', ${mark}${extra ? ', ' + extra : ''}]);\n`;
+            if (name === 'transaction') {
+              const anchor = '    try {\n      await task.wait(() =>\n        contentTransaction<void>(';
+              s = once(s, anchor, marker + anchor);
+            } else s = once(s, at, marker + at);
+          }
+          return s;
+        }
+        if (id.endsWith('/admissionQueue.ts'))
+          return once(s, '      // Input can be admitted after an earlier external barrier',
+            '      globalThis.measuredDrainStart=' + mark + ';\n      // Input can be admitted after an earlier external barrier');
         if (id.endsWith('/localRetentionStorage.ts')) {
           return once(
             s,
@@ -127,7 +151,7 @@ test(
             once(
               s,
               '        f.fence = fence;',
-              '        const measurement={id:f.id,start:' +
+              '        const measurement={id:f.id,drainStart:globalThis.measuredDrainStart,start:' +
                 mark +
                 '};(globalThis.heldWindows??=[]).push(measurement);globalThis.onHeld?.(); f.fence = fence;',
             ),
@@ -178,7 +202,7 @@ test(
     }, args(item));
     const worker = await spawned;
     const result = await page.evaluate(
-      async ({ count, follow, collision }) => {
+      async ({ count, follow, collision, targeted }) => {
         const w = s.composedWorkspace,
           keys = [],
           ticket = [];
@@ -239,9 +263,15 @@ test(
             }
           };
         }
-        await burst('before');
-        await sleep(15000);
-        await burst('during');
+        if (targeted) {
+          // A human retry after quiet uses the same real owner and scheduler. Keep the
+          // Window's queue idle except for the deliberately placed boundary key.
+          await s.session.devices.localHistory.retry();
+        } else {
+          await burst('before');
+          await sleep(15000);
+          await burst('during');
+        }
         await Promise.all(ticket);
         const afterTyping = clock(),
           end = clock() + follow;
@@ -263,12 +293,14 @@ test(
       },
       {
         count,
+        targeted: process.env.REDUCTION_TARGET_SAVE === '1',
         follow: Number(process.env.REDUCTION_FOLLOW_MS ?? 120000),
         collision: process.env.REDUCTION_COLLISION ?? '',
       },
     );
     const ids = await worker.evaluate(() => globalThis.effectIds ?? []);
-    const record = { size, count, ...result, ids };
+    const timing = await worker.evaluate(() => globalThis.saveTiming ?? []);
+    const record = { size, count, ...result, ids, timing };
     writeFileSync(process.env.REDUCTION_OUTPUT, JSON.stringify(record));
     console.log(JSON.stringify({ size, windows: result.windows.length, status: result.status }));
     await page.evaluate(() => s.close());
