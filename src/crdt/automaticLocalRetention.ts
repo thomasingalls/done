@@ -163,6 +163,7 @@ const ownerErrorCode = (cause: unknown): string => {
 export function createAutomaticLocalRetention(options: {
   signal: AbortSignal;
   observe(): LocalRetentionObservation;
+  saveBudget?: { readonly parked: boolean; reset(): void };
   /** `protectedUntil` (wall clock): when routine sync may resume and interrupt this attempt;
    * omitted when nothing can. `measure` receives the owner's setup and save times (phase 564). */
   remove(
@@ -389,6 +390,14 @@ export function createAutomaticLocalRetention(options: {
   };
   const schedule = () => {
     clear();
+    if (options.saveBudget?.parked) {
+      releaseHold();
+      releasePoll();
+      reason = 'capacity';
+      detail = { cause: 'interrupted' };
+      publish();
+      return;
+    }
     if (closed || halted) {
       publish();
       return;
@@ -737,6 +746,7 @@ export function createAutomaticLocalRetention(options: {
     retry() {
       if (closed || halted || running) return false;
       parked = undefined;
+      options.saveBudget?.reset();
       holdSpent = false;
       // A manual check is the person asking for one more try, held if the device holds.
       holdIdleKey = undefined;

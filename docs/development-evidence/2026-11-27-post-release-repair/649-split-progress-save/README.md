@@ -1,0 +1,13 @@
+# Phase 649 — Two fenced turns for an encrypted progress save
+
+A successful progress save now enters page admission twice. The first turn drains the journal and reserves sequence numbers. The second publishes the encrypted chunks and their head in the existing strict auxiliary transaction. Both the Worker-owned editor and the in-page owner use the same conditional admission. Typing or a pending flush can decline a turn. The saved receipts grant permission to reuse verification work only. Final reduction still has its own complete destructive exchange.
+
+1. On interruptible storage work, capture the source, verify its fixed physical prefix, authenticate the new receipt delta, and check its bounds. Subscribe to attempted content writes before capture.
+2. At the actual admission head, check readiness, owner lifetime, current authority, the authenticated allocator and journal. Reserve one sequence per new encrypted chunk plus one for its head. Advance the expected counter and write marker for that exact transaction.
+3. Seal immutable bytes outside page admission and the storage queue. Changes to physical input, including a late insert into an old reserved range, invalidate the capture. An ordinary append can still qualify after an exact prefix recapture outside the fence. A second change yields the attempt.
+4. At publication, repeat the checks under admission and compare the exact previous raw head in the transaction that publishes its successor. A temporary page decline can wait for the normal flush outside admission and offer the same encrypted bytes once more.
+5. Release input, then recapture and authenticate the published head and all its chunks. Only that readback can return success. If a reply is lost or a key interrupts readback, leave the committed head in place. A fresh attempt authenticates it before importing receipts. A valid later head wins. Damaged or unavailable optional progress cannot authorize removal. The main database retains the source rows throughout the save.
+
+Each abandoned reservation costs the normal allocator write and one number per chunk plus its head. Neither key material nor a history row is replaced by a burned number. Two reservations that fail to publish between verified saves park automatic work for that owner. Polls and hints cannot reset this allowance. Explicit Retry or a new owner starts a new allowance, so the bound is per open owner between resets. It is not an account-lifetime quota.
+
+The format, old-reader behavior and verifier identity stay the same. Measurement of the previous path is in [phase 648](../648-progress-save-timing/README.md).

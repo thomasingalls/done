@@ -3,7 +3,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import { setup, readCensus } from './local-baseline/anchor-fixture';
 import { task } from './local-baseline/one-shot-fixture';
-import { contentTransaction } from '../src/crdt/contentDatabase';
+import { contentTransaction, observeContentWrites } from '../src/crdt/contentDatabase';
 import {
   counterPayload,
   reserveCounter,
@@ -72,6 +72,13 @@ async function fixture() {
     name: await deriveStoreName(f.owner.identity.principalId, f.owner.identity.workspaceId),
     crypt: f.owner.crypt,
     capture,
+    observeWrites: () => observeContentWrites(f.owner.db.name),
+    async checkCounter(t, expected) {
+      const current = (await readCensus(t, f.owner)).counter!;
+      if (!equalCounter(f.owner.identity, current, expected)) throw Error('Counter changed');
+    },
+    authorize: async (t) => t.step(() => {}),
+    checkJournal: () => {},
     reserve: async (t, n) => {
       const before = (await readCensus(t, f.owner)).counter!;
       const next = reserveCounter(before, n, 1);
@@ -92,7 +99,7 @@ async function fixture() {
         },
         'strict',
       );
-      return { first: before.next_seq, generation: 1 };
+      return { first: before.next_seq, generation: 1, counter: next };
     },
   };
   const open = async () => {

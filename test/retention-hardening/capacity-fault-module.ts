@@ -20,7 +20,7 @@ export const capacitySites = [
   [
     'retentionPreparationStorage.ts',
     'storage-delta',
-    '    if (\n      prior.length + 1 > PREPARATION_MAX_CHUNKS ||',
+    '        if (\n          prior.length + 1 > PREPARATION_MAX_CHUNKS ||',
   ],
   [
     'retentionPreparationStorage.ts',

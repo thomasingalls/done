@@ -9657,3 +9657,7 @@ For the following recommendations the operator answered “ok” or “yes” (�
 - Keep slower manual commands in the first seconds after opening: “this is fine” and “maybe set the buttons to a disabled state when they're not usable, though?” This concerns the History section’s manual commands.
 - Present a short automatic status inside History. Expand the explanation when the person or another device must act.
 - Use regular-speed measurements: “we can use regular runs and apply a constant factor to estimate results, since everything in these slow emulation runs is on the wrong hardware anyway”. A scaled CPU estimate cannot establish phone storage latency.
+
+### 2026-11-30 — Separate the two durable writes in a reduction progress save
+
+Keep reservation and publication at the actual page admission head, with independent current-authority and journal checks. Authenticate and seal outside admission, then authenticate the actual published result after releasing input. A published progress head remains available for independent readback after interruption. It provides no authority to delete writing. The operator requested the two depth timings, removal controls, the 100 ms input ceiling and completion under ten-second cuts. [Phase 649](development-evidence/2026-11-27-post-release-repair/649-split-progress-save/README.md).

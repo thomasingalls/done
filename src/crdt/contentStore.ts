@@ -12,6 +12,10 @@ import {
   disposePreparationCheckpoint,
   preparationCheckpointRoom,
   savePreparationDelta,
+  saveInTurns,
+  type SavePhase,
+  type SaveBudget,
+  type SaveTurns,
   removePreparationCache,
   type PreparationCheckpoint,
   type PreparationStorageOwner,
@@ -60,7 +64,7 @@ import { deriveStoreName } from './storeName';
 /** Internal carrier owner. Only custody constructs its crypto callbacks. No key or reservation escapes. */
 import { hex, random, type Bytes } from './custodyCrypto';
 import { CUSTODY_STORE, openCustodyDb, recordKey } from './custodyRecord';
-import { contentTransaction, openContentDb } from './contentDatabase';
+import { contentTransaction, openContentDb, observeContentWrites } from './contentDatabase';
 import {
   CONTENT_STORES,
   ContentError,
@@ -140,6 +144,10 @@ export interface ContentCreationOptions {
     mode: 'fresh' | 'resume',
   ): void | PromiseLike<void>;
 }
+export type PreparationOwnerTurn = <T>(
+  phase: SavePhase,
+  operation: (task: SessionTask, fresh: () => Promise<void>, journal: () => void) => Promise<T>,
+) => Promise<T>;
 export interface ContentReceipt {
   readonly storeId: string;
   readonly generation: number;
@@ -892,12 +900,18 @@ export const createContentOwner = (
         if (!delivered) eraseVerified(inventory);
       }
     },
-    async reserve(task, count) {
-      await fresh(task);
-      task.step(check);
+    observeWrites: () => observeContentWrites(db!.name),
+    authorize: fresh,
+    checkJournal: check,
+    async checkCounter(task, expected) {
+      const current = await currentCounter(task);
+      if (!equalCounter(scope, current, expected)) throw new MaintenanceInterrupted();
+    },
+    async reserve(task, count, expected) {
       for (;;) {
         if (disposed) throw new MaintenanceInterrupted();
         const before = await currentCounter(task);
+        if (expected && !equalCounter(scope, before, expected)) throw new MaintenanceInterrupted();
         let next = reserveCounter(before, count, generation);
         next = { ...next, mac: await crypt.sign(task, counterPayload(scope, next)) };
         if (await compareAndWrite(task, before, next, [], check)) {
@@ -910,8 +924,9 @@ export const createContentOwner = (
             task.step(() => {
               openedView!.counter = structuredClone(next);
             });
-          return { first: before.next_seq, generation };
+          return { first: before.next_seq, generation, counter: next };
         }
+        if (expected) throw new MaintenanceInterrupted();
       }
     },
   });
@@ -1224,39 +1239,48 @@ export const createContentOwner = (
       };
       pendingPreparations.add(dispose);
       transferred = true;
+      const persist = async (save: () => ReturnType<typeof savePreparationDelta>) => {
+        if (used || disposed) throw new MaintenanceInterrupted();
+        used = true;
+        const began = performance.now();
+        try {
+          const saved = await save();
+          // The next slice pays this again, so its budget counts it (phase 556).
+          preparationSaveMs = performance.now() - began;
+          preparationInterrupted = false;
+          try {
+            measure?.('save', preparationSaveMs);
+          } catch {
+            /* A measurement observer cannot change the saved result. */
+          }
+          return saved;
+        } catch (cause) {
+          if (cause instanceof MaintenanceInterrupted) preparationInterrupted = true;
+          throw cause;
+        } finally {
+          dispose();
+        }
+      };
       return Object.freeze({
         kind: 'preparation-checkpoint' as const,
         dispose,
-        async persist(
-          currentTask: SessionTask,
-          fresh: () => Promise<void>,
-          checkJournal: () => void,
-        ) {
-          if (used || disposed) throw new MaintenanceInterrupted();
-          used = true;
-          const began = performance.now();
-          try {
-            const saved = await savePreparationDelta(
+        persist(currentTask: SessionTask, fresh: () => Promise<void>, checkJournal: () => void) {
+          return persist(() =>
+            savePreparationDelta(
               currentTask,
               preparationStorage(implementation, fresh, checkJournal),
               checkpoint,
               delta,
-            );
-            // The next slice pays this again, so its budget counts it (phase 556).
-            preparationSaveMs = performance.now() - began;
-            preparationInterrupted = false;
-            try {
-              measure?.('save', preparationSaveMs);
-            } catch {
-              /* A measurement observer cannot change the saved result. */
-            }
-            return saved;
-          } catch (cause) {
-            if (cause instanceof MaintenanceInterrupted) preparationInterrupted = true;
-            throw cause;
-          } finally {
-            dispose();
-          }
+            ),
+          );
+        },
+        persistInTurns(schedule: PreparationOwnerTurn, budget: SaveBudget) {
+          const turn: SaveTurns = (phase, operation) =>
+            schedule(phase, (task, fresh, journal) => {
+              if (disposed || !pendingPreparations.has(dispose)) throw new MaintenanceInterrupted();
+              return operation(task, preparationStorage(implementation, fresh, journal));
+            });
+          return persist(() => saveInTurns(checkpoint, delta, turn, budget));
         },
       });
     } finally {

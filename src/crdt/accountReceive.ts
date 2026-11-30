@@ -6,7 +6,10 @@ import { receiveOriginalsFit, type ReceiveOriginalsUsage } from './receiveOrigin
 import { WARM_AUDIT_MS, WARM_AUDIT_ROWS } from './warmContent';
 import { WARM_AUDIT_FORCE_POSITIONS } from './warmAuditStart';
 import { createWorkerContextQueue, type WorkerContextQueue } from './workerContextQueue';
-import { enterRetentionFence } from './retentionFence';
+import { enterRetentionFence, progressSaveTurn, waitForSaveReadiness } from './retentionFence';
+import type { ConditionalFoldQueue } from './pageFoldEligibility';
+import type { PreparationOwnerTurn } from './contentStore';
+import { createSaveBudget, type SaveBudget } from './retentionPreparationStorage';
 import { eraseJournalSnapshot } from './journalStore';
 import {
   fencedReductionCommit,
@@ -1364,6 +1367,9 @@ async function openAccountReceiveOwner(
   };
   const prepareLocalRemoval = async (
     expectedRevision: number,
+    pageTurn: ConditionalFoldQueue,
+    ready: () => Promise<void>,
+    saveBudget: SaveBudget,
     progress?: RetentionProgressSink,
     protectedUntil?: number,
     measure?: LocalRetentionMeasure,
@@ -1401,17 +1407,46 @@ async function openAccountReceiveOwner(
       true, // Read-only preparation yields to queued storage; final exchange below remains exclusive.
     );
     if (prepared.kind === 'preparation-checkpoint') {
-      try {
-        const persist = () =>
-          runBaselineShadow(async (task, _owner, _route, checkJournal) => {
-            const refused = await retentionReady(task);
-            if (refused) return refused;
-            return prepared.persist(task, () => assertCurrent(task), checkJournal);
+      const stamp = retentionAuthority;
+      let refused: Awaited<ReturnType<typeof retentionReady>>;
+      const schedule: PreparationOwnerTurn = (phase, operation) => {
+        const current = () => {
+          if (stamp !== retentionAuthority || handoff) throw new MaintenanceInterrupted();
+        };
+        // Sealing touches only this owner's immutable input and reserved range. It never
+        // inspects a page journal or occupies the storage FIFO. Both effects recheck authority.
+        if (phase === 'seal')
+          return runNetworkTask(async (task) => {
+            task.step(current);
+            const result = await operation(task, async () => task.step(current), current);
+            task.step(current);
+            return result;
           });
-        // A busy Worker handoff slot refuses before anything is saved: an interruption to retry.
-        return await (contextQueue
-          ? enterRetentionFence(() => contextQueue.run(persist))
-          : persist());
+        const writing = phase === 'reserve' || phase === 'publish';
+        const run = () =>
+          runBaselineShadow(async (task, _owner, _route, journal) => {
+            const fresh = async () => {
+              await assertCurrent(task);
+              current();
+            };
+            if (writing) {
+              refused = await retentionReady(task);
+              if (refused) throw new MaintenanceInterrupted();
+            }
+            await fresh();
+            journal();
+            return operation(task, fresh, journal);
+          }, !writing);
+        if (writing) return progressSaveTurn(pageTurn, phase, carrier.signal, run, ready);
+        // The new head may be durable while a key accepted at publication still awaits
+        // its ordinary flush. Recheck outside admission; keep the same expected head.
+        return ready().then(run);
+      };
+      try {
+        return await prepared.persistInTurns(schedule, saveBudget);
+      } catch (cause) {
+        if (cause instanceof MaintenanceInterrupted && refused) return refused;
+        throw cause;
       } finally {
         prepared.dispose();
       }
@@ -4220,6 +4255,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
   } = nativeOwner;
   markAccountOpen('owner');
   operatorToken = access ?? operatorToken;
+  const saveBudget = createSaveBudget();
   let removingLocalHistory = false;
   let automaticRetention: ReturnType<typeof createAutomaticLocalRetention> | undefined;
   let automaticHistory: ReturnType<typeof createAutomaticServiceHistory> | undefined;
@@ -4579,6 +4615,9 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
                             const preparing = ledgerWorkStart();
                             const prepared = await prepareLocalRemoval(
                               expectedRevision,
+                              tryFold,
+                              () => waitForSaveReadiness(workspace, carrier.signal),
+                              saveBudget,
                               progress,
                               protectedUntil,
                               measure,
@@ -4715,6 +4754,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
           hint: localRetentionHint(),
         }),
         remove: result.removeLocalHistory,
+        saveBudget,
       });
       automaticRetention = maintenance;
       // A checked installation older builds cannot replay is committed only when its reduction
