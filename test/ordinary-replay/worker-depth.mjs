@@ -110,6 +110,10 @@ test(
       );
       return;
     }
+    const warmControl = process.env.ORDINARY_WARM_CONTROL === '1';
+    await page.evaluate((enabled) => {
+      globalThis.ordinaryMode = enabled ? 'warm-control' : 'after';
+    }, warmControl);
     const spawned = page.waitForEvent('worker');
     await page.evaluate(async (item) => {
       globalThis.ordinaryImage = await Harness.snapshot();
@@ -197,10 +201,22 @@ test(
     const final = await worker.evaluate(() => outbound.deliveryStatus());
     const appends = await worker.evaluate(() => measures);
     assert.ok(timeline.length);
+    assert.equal(keys.keys, n);
+    assert.ok(appends.length && appends.every((a) => Boolean(a.disabled) === warmControl));
     assert.equal(final.receivedThrough, final.acceptedThrough);
     writeFileSync(
       process.env.ORDINARY_RESULT,
-      JSON.stringify({ size, counts, initial, checks, keys, appends, timeline, final }),
+      JSON.stringify({
+        size,
+        warmControl,
+        counts,
+        initial,
+        checks,
+        keys,
+        appends,
+        timeline,
+        final,
+      }),
     );
     await page.evaluate(() => session.close());
   },
