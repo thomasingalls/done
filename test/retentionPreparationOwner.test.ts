@@ -16,6 +16,7 @@ const forced = vi.hoisted(() => ({
   prefix: false,
   room: undefined as number | undefined,
   rooms: [] as (number | undefined)[],
+  slices: [] as (number | undefined)[],
 }));
 vi.mock('../src/crdt/retentionPreparationBinding', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/crdt/retentionPreparationBinding')>();
@@ -34,6 +35,7 @@ vi.mock('../src/crdt/retentionPreparation', async (importOriginal) => {
     ...actual,
     createPreparationJournal(options: Parameters<typeof actual.createPreparationJournal>[0]) {
       forced.rooms.push(options.room);
+      forced.slices.push(options.sliceMs);
       // These cases force a pause with a clock that charges 2.1 s per read. Since phase 556 the
       // slice budget grows with the setup measured on that same clock, so keep the plain slice
       // target here; test/retentionSliceBudget.test.ts covers the grown budget.
@@ -53,6 +55,7 @@ afterEach(() => {
   forced.prefix = false;
   forced.room = undefined;
   forced.rooms.length = 0;
+  forced.slices.length = 0;
 });
 async function fixture() {
   const f = await preparationOwnerFixture(cleanup);
@@ -285,4 +288,55 @@ it('routine work cutting an uncached pass parks it as capacity; foreground activ
   await expect(attempt(false, { queuePriority: true })).rejects.toBeInstanceOf(
     MaintenanceInterrupted,
   );
+});
+
+it('shortens the first fresh-work slice after an interruption and restores normal budgeting after a save', async () => {
+  const f = await fixture();
+  let stopped = false;
+  await expect(
+    f.owner.prepareHistoryRemoval(
+      task,
+      async () => {},
+      () => {
+        if (stopped) throw new MaintenanceInterrupted();
+      },
+      0,
+      () => {},
+      (v) => {
+        if (v.stage === 'verifying') stopped = true;
+      },
+    ),
+  ).rejects.toBeInstanceOf(MaintenanceInterrupted);
+  const clock = budget();
+  let next;
+  try {
+    next = await f.owner.prepareHistoryRemoval(
+      task,
+      async () => {},
+      () => {},
+      0,
+      () => {},
+    );
+  } finally {
+    clock.mockRestore();
+  }
+  if (next.kind !== 'preparation-checkpoint') throw Error(next.kind);
+  try {
+    await next.persist(
+      task,
+      async () => {},
+      () => {},
+    );
+  } finally {
+    next.dispose();
+  }
+  const last = await f.owner.prepareHistoryRemoval(
+    task,
+    async () => {},
+    () => {},
+    0,
+    () => {},
+  );
+  if ('dispose' in last) last.dispose();
+  expect(forced.slices.slice(-3)).toEqual([undefined, 500, undefined]);
 });

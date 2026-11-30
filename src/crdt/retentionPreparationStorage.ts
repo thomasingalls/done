@@ -65,6 +65,8 @@ interface Held {
 }
 const held = new WeakMap<PreparationCheckpoint, Held>();
 export interface PreparationStorageOwner {
+  /** Private lifetime of an optional, bounded receipt-syntax cache. */
+  syntaxOwner?: object;
   name: string;
   crypt: Pick<ContentCrypto, 'open' | 'seal' | 'sign' | 'verify'>;
   /** Fresh native census, authenticated counter and current custody-derived context. */
@@ -344,6 +346,7 @@ export async function loadPreparationCheckpoint(
                   delta.mac,
                   { verify: (b, m) => owner.crypt.verify(task, b, m) },
                   () => task.step(() => {}),
+                  owner.syntaxOwner,
                 ),
               );
             } finally {

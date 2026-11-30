@@ -12,6 +12,7 @@ import {
   corrupt,
   parseCounter,
   parseStoredRecord,
+  viewStoredRecord,
   counterPayload,
   recordStore,
   type ContentCounter,
@@ -369,30 +370,52 @@ export async function planLocalRetention(
       completed: 0,
       total: inventory.rows.length,
     });
-    for (const row of inventory.rows) {
+    // Keep all validation on this task. Batches bound native work that can still be
+    // outstanding at a cut. Wait for every decryption before the task releases its inputs.
+    for (let first = 0; first < inventory.rows.length;) {
       const pause = checkpoint();
       if (pause) await pause;
-      const r = parseStoredRecord(row.value);
+      const previousCount = records.length;
+      const batch: StoredRecord[] = [];
+      let ciphertextBytes = 0;
+      while (first < inventory.rows.length && batch.length < 16) {
+        const row = inventory.rows[first]!;
+        const length = viewStoredRecord(row.value).ct.length;
+        if (batch.length && ciphertextBytes + length > 512 * 1024) break;
+        ciphertextBytes += length;
+        first++;
+        const r = parseStoredRecord(row.value);
+        if (
+          row.key !== r.seq ||
+          row.store !== recordStore(r.kind) ||
+          seen.has(r.seq) ||
+          r.seq >= counter.next_seq ||
+          r.gen > counter.active_gen ||
+          !counter.reserved[String(r.gen)] ||
+          (pointer &&
+            r.seq >= pointer.firstSequence &&
+            r.seq < pointer.firstSequence + pointer.chunks)
+        )
+          corrupt('Retention row placement differs.');
+        seen.add(r.seq);
+        batch.push(r);
+      }
+      const opened = await Promise.allSettled(
+        batch.map(async (r) => ({
+          seq: r.seq,
+          kind: r.kind,
+          gen: r.gen,
+          bytes: await crypt.open(r),
+        })),
+      );
+      for (const result of opened) if (result.status === 'fulfilled') records.push(result.value);
+      for (const result of opened) if (result.status === 'rejected') throw result.reason;
+      context.assertCurrent();
+      task.step(() => {});
       if (
-        row.key !== r.seq ||
-        row.store !== recordStore(r.kind) ||
-        seen.has(r.seq) ||
-        r.seq >= counter.next_seq ||
-        r.gen > counter.active_gen ||
-        !counter.reserved[String(r.gen)] ||
-        (pointer &&
-          r.seq >= pointer.firstSequence &&
-          r.seq < pointer.firstSequence + pointer.chunks)
+        Math.floor(records.length / 32) !== Math.floor(previousCount / 32) ||
+        records.length === inventory.rows.length
       )
-        corrupt('Retention row placement differs.');
-      seen.add(r.seq);
-      // Every attempt opens every row itself (phase 556). A saved `opened:` receipt cost a hash
-      // of the same ciphertext to reuse, about what authenticated decryption costs, plus its share
-      // of every save, load and readback of the journal; it saved nothing. Old receipts of that
-      // kind may still be imported from a journal and are never consulted.
-      const bytes = await crypt.open(r);
-      records.push({ seq: r.seq, kind: r.kind, gen: r.gen, bytes });
-      if (records.length % 32 === 0 || records.length === inventory.rows.length)
         reportRetentionProgress(progress, {
           stage: 'opening',
           completed: records.length,

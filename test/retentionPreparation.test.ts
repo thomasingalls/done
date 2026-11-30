@@ -371,3 +371,45 @@ it('resumes only positive identity comparisons for the ordered saved and origina
     disposePreparationReceipts(proof);
   }
 });
+
+it('a remembered syntax check confers no authentication and cannot cover different result bytes', async () => {
+  const owner = {},
+    a = await auth(),
+    j = createPreparationJournal({ context, current });
+  try {
+    await j.memo.check('spool:1', 'route', [], async () => {}, current);
+    const delta = await j.delta(a);
+    for (let n = 0; n < 2; n++)
+      disposePreparationReceipts(
+        await authenticatePreparationReceipts(context, delta.payload, delta.mac, a, current, owner),
+      );
+    await expect(
+      authenticatePreparationReceipts(
+        context,
+        delta.payload,
+        delta.mac,
+        { verify: async () => false },
+        current,
+        owner,
+      ),
+    ).rejects.toThrow();
+    const rows = decode(delta.payload) as [string, string, Bytes][];
+    rows[0]![2] = encode(17); // Structurally valid encoding, invalid result for this role.
+    const malformed = encode(rows);
+    // Even a synthetic verifier that returns true for the old MAC cannot seed syntax
+    // reuse across different bytes. A new lifetime must validate the payload too.
+    for (const scope of [owner, {}])
+      await expect(
+        authenticatePreparationReceipts(
+          context,
+          malformed,
+          delta.mac,
+          { verify: async () => true },
+          current,
+          scope,
+        ),
+      ).rejects.toThrow();
+  } finally {
+    j.dispose();
+  }
+});

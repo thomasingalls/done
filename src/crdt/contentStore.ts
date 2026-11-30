@@ -167,6 +167,7 @@ export const createContentOwner = (
     throw Error('Logical Account reads require an owned baseline verifier.');
   let db: IDBDatabase | undefined, custodyDb: IDBDatabase | undefined;
   const pendingPreparations = new Set<() => void>();
+  const syntaxOwner = {};
   // Phase 556: what the last fenced preparation save cost (undefined until one is measured, phase
   // 564), and whether a slice was cut short since.
   let preparationSaveMs: number | undefined,
@@ -874,6 +875,7 @@ export const createContentOwner = (
     fresh: (task: SessionTask) => Promise<void>,
     check: () => void,
   ): PreparationStorageOwner => ({
+    syntaxOwner,
     name: db!.name,
     crypt,
     async capture(task) {
@@ -1066,10 +1068,10 @@ export const createContentOwner = (
                   context.assertCurrent();
                 },
                 room: preparationCheckpointRoom(read.checkpoint),
-                // After an interrupted slice the next keeps the plain target until one saves, so
-                // a device interrupted at a steady rhythm still makes progress (phase 556).
+                // An interrupted attempt leaves a smaller fresh-work target on the next retry.
+                // Reserve time to carry its delta through the two write turns.
                 ...(preparationInterrupted
-                  ? {}
+                  ? { sliceMs: 500 }
                   : {
                       setupSince,
                       ...(preparationSaveMs === undefined ? {} : { carriedMs: preparationSaveMs }),

@@ -1,0 +1,9 @@
+# Phase 664 — Make room for a durable save after interruption
+
+After an interruption the owner allows 500 ms of fresh verification before it tries to save. A successful save restores the ordinary adaptive budget. The budget governs fresh work alone. Reading the encrypted store, checking authority, importing progress and completing the two write turns still take time. Phase 656 measured why the old two-second retry budget could use up the window.
+
+Every planner attempt decrypts every physical row it reaches. It can start at most 16 opens together, with at most 512 KiB of ciphertext per group or one larger row on its own. It checks placement and sequence uniqueness, waits for all opens, collects owned plaintext for erasure even on sibling failure, and checks the task and owner before proceeding. Replay receives results in their original order.
+
+Saved progress is authenticated on every import. Within one owner's lifetime the importer can reuse successful nested result-syntax checks for the same context, signature and SHA-256 digest of the exact payload. It takes private copies before yielding, verifies the MAC again, and checks the delta structure, slot names, input digests, uniqueness and bounds again. Only a fully validated delta earns a cache entry. The cache holds at most 256 commitments and is empty on a new owner. Eviction causes ordinary validation. Stored bytes, authority and deletion eligibility follow their existing rules.
+
+Four focused suites passed 48 tests. Controls cover caller mutation during authentication, rejection of changed input, authentication on every hit, full parsing on a new owner, erasure after a sibling row fails, and the 500 ms budget returning to adaptive sizing after a successful save. The [depth measurements](../665-planner-interruptions/README.md) exercise the combined changes in phases 662–664.
