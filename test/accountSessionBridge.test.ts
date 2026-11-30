@@ -800,7 +800,7 @@ it('carries a history command’s progress to the page at a bounded rate, drops 
     vi.useRealTimers();
   }
 });
-it('passes only the owner’s boolean contradiction notice to the page', () => {
+it('passes only saved, signed-fork, or a fixed publisher identifier for the contradiction notice', () => {
   const snapshot = (flag: unknown) => ({
     login: 'remembered',
     sync: { ...status(), identityConflict: flag },
@@ -809,5 +809,18 @@ it('passes only the owner’s boolean contradiction notice to the page', () => {
     devices: { remove: false, history: false, detached: false },
   });
   expect(captureAccountSessionState(snapshot(true)).sync?.identityConflict).toBe(true);
-  expect(() => captureAccountSessionState(snapshot('publisher'))).toThrow();
+  expect(captureAccountSessionState(snapshot('signed-fork')).sync?.identityConflict).toBe(
+    'signed-fork',
+  );
+  const v = { refusedPublisher: 'ab'.repeat(16) };
+  const captured = captureAccountSessionState(snapshot(v)).sync?.identityConflict;
+  expect(captured).toEqual(v);
+  v.refusedPublisher = 'cd'.repeat(16);
+  expect(captured).toEqual({ refusedPublisher: 'ab'.repeat(16) });
+  for (const invalid of [
+    'publisher',
+    { refusedPublisher: 'device name' },
+    { ...v, name: 'device name' },
+  ])
+    expect(() => captureAccountSessionState(snapshot(invalid))).toThrow();
 });

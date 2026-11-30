@@ -169,6 +169,8 @@ release_validation: paused; planning inventory 1153 / 576 unresolved
 updated: 2026-11-30
 ```
 
+**Phase 637.** Sync and History now distinguish a live publisher refusal, a signed fork and disagreement in saved writing. [Notice checks](./development-evidence/2026-11-27-post-release-repair/637-identity-conflict-notices/README.md).
+
 **Phase 636.** An unattributable saved contradiction now opens the last admitted writing read-only with Markdown export. [Evidence and limits](./development-evidence/2026-11-27-post-release-repair/636-read-only-disputed-writing/README.md).
 
 **Phase 635.** Fold installs use physical suffix readback with a full fallback under the same fence. The [final-code sweep](./development-evidence/2026-11-27-post-release-repair/635-fold-readback-adoption/README.md) found zero disagreements.

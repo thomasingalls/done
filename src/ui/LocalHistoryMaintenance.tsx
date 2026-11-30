@@ -1,4 +1,4 @@
-import { coverageIdentityNotice } from '../account/coverageIdentityNotice';
+import { identityConflictNotice, type DeviceNoticeNames } from '../account/coverageIdentityNotice';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type {
   LocalRetentionDetail,
@@ -200,10 +200,18 @@ const refused = (status: LocalRetentionStatus) =>
 export function LocalHistoryMaintenance({
   runtime,
   status,
+  sync,
+  names,
 }: {
   runtime: LocalRetentionView;
   status: LocalRetentionStatus;
+  sync?: import('../crdt/accountSyncDriver').SyncRuntime | undefined;
+  names?: DeviceNoticeNames;
 }) {
+  const dispute = useSyncExternalStore(
+    sync?.onStatus ?? noSubscription,
+    () => sync?.status.identityConflict,
+  );
   // While running, only the active pass's facts: an attempt that has not reported yet still
   // carries the last pass's, which ended.
   const facts =
@@ -240,7 +248,7 @@ export function LocalHistoryMaintenance({
   const message =
     status.phase === 'halted'
       ? status.reason === 'coverage-identity-conflict'
-        ? coverageIdentityNotice
+        ? identityConflictNotice(dispute ?? true, names)
         : 'Automatic maintenance stopped because a storage or verification check failed. Lock and reopen this workspace before trying again.'
       : status.phase === 'running'
         ? stageMessage

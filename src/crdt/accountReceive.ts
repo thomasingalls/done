@@ -316,6 +316,7 @@ async function openAccountReceiveOwner(
     retireWritableOwner?.();
   };
   const stoppedPublishers = new Set<string>();
+  let latestRefusal: Readonly<{ refusedPublisher: string }> | undefined;
   // Narrow a disputed batch until its exact first refusing position is known.
   const singlePositionReads = new Set<string>();
   const forkNetwork = new AbortController();
@@ -328,10 +329,11 @@ async function openAccountReceiveOwner(
   };
   let publishIdentityStatus: (() => void) | undefined;
   let retireIdentityMaintenance: (() => void) | undefined;
-  const stopPublisher = (publisher: string) => {
+  const stopPublisher = (publisher: string, refused = false) => {
     if (stoppedPublishers.has(publisher)) return;
     singlePositionReads.delete(publisher);
     stoppedPublishers.add(publisher);
+    if (refused) latestRefusal = Object.freeze({ refusedPublisher: publisher });
     retireIdentityMaintenance?.();
     publishIdentityStatus?.();
   };
@@ -2626,7 +2628,7 @@ async function openAccountReceiveOwner(
               cpuCheckpoint(task) ?? (() => task.step(() => undefined)),
             ))
           ) {
-            task.step(() => stopPublisher(r.publisher));
+            task.step(() => stopPublisher(r.publisher, true));
             promote([]);
             return { kind: 'publisher-stopped' as const, recorded: false, status: describe(s) };
           }
@@ -2939,7 +2941,7 @@ async function openAccountReceiveOwner(
         ) {
           const isolated = results.length === 1;
           task.step(() => {
-            if (isolated) stopPublisher(first.publisher);
+            if (isolated) stopPublisher(first.publisher, true);
             else {
               singlePositionReads.add(first.publisher);
               rangeTail?.drop(first.publisher);
@@ -4066,7 +4068,10 @@ async function openAccountReceiveOwner(
     historyStanding: () => historyStanding,
     hasSignedFork,
     isIdentityReadOnly: () => identityReadOnly,
-    hasIdentityConflict: () => stoppedPublishers.size > 0,
+    identityConflict: (): import('./accountSyncDriver').IdentityConflictStatus | undefined =>
+      hasSignedFork()
+        ? 'signed-fork'
+        : (latestRefusal ?? (stoppedPublishers.size ? true : undefined)),
     onIdentityStatus(listener: () => void) {
       publishIdentityStatus = listener;
       return () => {
@@ -4185,7 +4190,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
     verifyRetiredHistory,
     historyStanding,
     hasSignedFork,
-    hasIdentityConflict,
+    identityConflict,
     onIdentityStatus,
     setFoldReadiness,
     createOutbound,
@@ -4853,7 +4858,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
         },
         receiveInterval: () => repairReceiveInterval(idleReceiveInterval(notificationHealthy)),
         standing: historyStanding,
-        identityConflict: hasIdentityConflict,
+        identityConflict,
         onIdentityStatus: (listener) =>
           onIdentityStatus(() => {
             if (hasSignedFork()) notifications?.dispose();

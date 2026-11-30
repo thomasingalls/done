@@ -8349,7 +8349,7 @@ test('retired checkpoint cut on a physically reduced device keeps a concurrent e
   await reducedDeviceInstall(t, membershipReadingFixture);
 });
 
-for (const kind of ['live', 'legacy', 'signed fork', 'unattributed', 'batched', 'AB', 'BA'])
+for (const kind of ['live', 'legacy', 'signed fork', 'signed fork without overlapping clocks', 'unattributed', 'batched', 'AB', 'BA'])
   test('ordinary Account quarantines a contradictory publisher — ' + kind, async (t) => {
     const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');
     await reducedDeviceInstall(t, membershipReadingFixture, kind);

@@ -346,7 +346,12 @@ export const Menu = ({
       </MenuSection>
       <MenuSection title="Sync">
         {sync && (
-          <SyncNotice sync={sync} {...(networkLogin ? { login: networkLogin } : {})} details />
+          <SyncNotice
+            names={snapshot}
+            sync={sync}
+            {...(networkLogin ? { login: networkLogin } : {})}
+            details
+          />
         )}
         {devices?.detached ? (
           <p className="menu-note" role="status">
@@ -397,7 +402,12 @@ export const Menu = ({
           </button>
         </div>
         {localHistory && localHistoryStatus && (
-          <LocalHistoryMaintenance runtime={localHistory} status={localHistoryStatus} />
+          <LocalHistoryMaintenance
+            names={snapshot}
+            sync={sync}
+            runtime={localHistory}
+            status={localHistoryStatus}
+          />
         )}
         {devices?.history && (
           <AccountHistory run={devices.history} progress={devices.historyCommand} />

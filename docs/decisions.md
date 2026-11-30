@@ -9631,3 +9631,14 @@ The corrected phase 633 sweep used the same reader. Phase 635 also repeated both
 > An unattributable proved contradiction opens a read-only view of the writing the device last showed, with the notice, and allows export through the existing export. No editing, and maintenance stays blocked. If the existing export cannot serve this, mark export WAITING and build the read-only view only. Editing in this case belongs to the backlog plan.
 
 The existing Markdown export operates on the same replayed document as the read-only display. Missing admitted writing still fails the integrity check. [Phase 636](development-evidence/2026-11-27-post-release-repair/636-read-only-disputed-writing/README.md).
+
+### 2026-11-30 — Separate live refusals, signed forks and saved contradictions
+
+> Two more notices. Use the device's name from the device list where one is known, otherwise "another device".
+>
+> - New writing refused: "Writing from {device} disagrees with an edit saved here. This device has stopped taking writing from {device}. Your writing here is kept."
+> - Same-position fork: "Two records for the same edit disagree. Syncing is stopped on this device. Your writing here is kept."
+>
+> The approved sentence stays for two saved records.
+
+[Phase 637 notice checks](development-evidence/2026-11-27-post-release-repair/637-identity-conflict-notices/README.md).

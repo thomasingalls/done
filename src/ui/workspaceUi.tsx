@@ -265,7 +265,13 @@ export const WorkspaceUiProvider = ({
   return (
     <Context value={value}>
       {children}
-      {sync && <SyncNotice sync={sync} {...(networkLogin ? { login: networkLogin } : {})} />}
+      {sync && (
+        <SyncNotice
+          names={snapshot}
+          sync={sync}
+          {...(networkLogin ? { login: networkLogin } : {})}
+        />
+      )}
       <WorkspaceStatus
         workspace={workspace}
         error={error}

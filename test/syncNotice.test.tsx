@@ -534,6 +534,34 @@ it('keeps the approved contradiction notice visible while offline with no lane a
     expect(host.querySelector('[role=status]')?.textContent).toBe(
       'Two saved records disagree about the same edit. Keep this copy and open another device to check your writing.',
     );
+    const id = 'ab'.repeat(16);
+    for (const [kind, named, expected] of [
+      [
+        { refusedPublisher: id },
+        true,
+        'Writing from Office phone disagrees with an edit saved here. This device has stopped taking writing from Office phone. Your writing here is kept.',
+      ],
+      [
+        { refusedPublisher: id },
+        false,
+        'Writing from another device disagrees with an edit saved here. This device has stopped taking writing from another device. Your writing here is kept.',
+      ],
+      [
+        'signed-fork',
+        true,
+        'Two records for the same edit disagree. Syncing is stopped on this device. Your writing here is kept.',
+      ],
+    ] as const) {
+      const runtime = { ...sync, status: { ...sync.status, identityConflict: kind } };
+      const names = {
+        deviceLabels: named ? { [id]: 'Office phone' } : {},
+        deviceId: 'cd'.repeat(16),
+        deviceName: 'This device',
+      };
+      await act(async () => root.render(<SyncNotice sync={runtime} names={names} />));
+      expect(host.querySelector('[role=status]')?.textContent).toBe(expected);
+      expect(host.textContent).not.toContain(id);
+    }
     expect(host.querySelector('button')).toBeNull();
   } finally {
     await act(async () => root.unmount());

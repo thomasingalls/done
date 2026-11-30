@@ -1,4 +1,4 @@
-import { coverageIdentityNotice } from '../account/coverageIdentityNotice';
+import { identityConflictNotice, type DeviceNoticeNames } from '../account/coverageIdentityNotice';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { SyncLane, SyncLaneStatus, SyncRuntime } from '../crdt/accountSyncDriver';
 import type { NetworkLoginView } from '../crdt/accountSessionBridge';
@@ -38,10 +38,12 @@ export function receiveHaltMessage(lane: SyncLaneStatus): string | undefined {
 export function SyncNotice({
   sync,
   login,
+  names,
   details = false,
 }: {
   sync: SyncRuntime;
   login?: NetworkLoginView;
+  names?: DeviceNoticeNames;
   details?: boolean;
 }) {
   const status = useSyncExternalStore(sync.onStatus, () => sync.status);
@@ -89,7 +91,7 @@ export function SyncNotice({
       aria-label="Sync status"
       role={details ? undefined : 'status'}
     >
-      {status.identityConflict && <p>{coverageIdentityNotice}</p>}
+      {status.identityConflict && <p>{identityConflictNotice(status.identityConflict, names)}</p>}
       {(details ? lanes : affected).map((name) => {
         const lane = status[name];
         const failed = lane.issueSince !== null && lane.reason !== 'local-storage';

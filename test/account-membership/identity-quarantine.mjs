@@ -32,7 +32,7 @@ export async function checkPublisherQuarantine(
     }));
     assert(evidence.first.includes(order[0] + '-marker'));
     assert(!evidence.first.includes(order[1] + '-marker'));
-    assert.equal(evidence.notice, true);
+    assert.deepEqual(evidence.notice, { refusedPublisher: actors[role(order[1])] });
     return;
   }
   if (scenario === 'batched') {
@@ -145,7 +145,7 @@ export async function checkPublisherQuarantine(
     }
     return;
   }
-  if (scenario === 'signed fork') {
+  if (scenario === 'signed fork' || scenario === 'signed fork without overlapping clocks') {
     await connectTransport();
     const { decodeSubmission } = await import('../../account-protocol/submission.ts');
     const { fixtureAcceptance, head, response, signBytes, hash } =
@@ -156,7 +156,8 @@ export async function checkPublisherQuarantine(
     );
     for (const letter of ['A', 'B']) {
       const doc = new Y.Doc({ gc: false });
-      doc.clientID = 73;
+      doc.clientID =
+        scenario === 'signed fork without overlapping clocks' && letter === 'B' ? 74 : 73;
       doc.getText('master').insert(0, letter);
       const w = x.make(1, '', {
         epoch: 5,
@@ -211,7 +212,7 @@ export async function checkPublisherQuarantine(
         receive: (await retiredDevice.receiveStatus()).state,
         send: (await drainOne()).reason,
       }));
-      assert.equal(view.notice, true);
+      assert.equal(view.notice, 'signed-fork');
       assert(view.text.includes('A'));
       assert(!view.text.replace('Before sync began.', '').includes('B'));
       if (reopening) assert(view.text.endsWith('!'));
@@ -245,7 +246,7 @@ export async function checkPublisherQuarantine(
   const inspect = () =>
     page.evaluate(() => ({
       text: retiredDevice.workspace.read().master,
-      notice: retiredDevice.sync.status.identityConflict === true,
+      notice: retiredDevice.sync.status.identityConflict,
     }));
   const typeAfter = async (needle, letter) =>
     page.evaluate(
@@ -279,7 +280,7 @@ export async function checkPublisherQuarantine(
   const expected = legacy ? 'AX' : 'A';
   assert(before.text.includes(expected), JSON.stringify(before));
   if (!legacy) assert(!before.text.includes('X'));
-  assert.equal(before.notice, true);
+  assert.deepEqual(before.notice, legacy ? true : { refusedPublisher: actors.existing });
   await typeAfter(expected, '!');
   for (const command of ['create', 'verify', 'prune']) {
     await page.evaluate(() => {
@@ -328,7 +329,7 @@ export async function checkPublisherQuarantine(
   const reopened = await inspect();
   assert(reopened.text.includes(expected + '!'), JSON.stringify(reopened));
   assert(reopened.text.includes('Third-device writing.'));
-  assert.equal(reopened.notice, legacy);
+  assert.equal(reopened.notice, legacy ? true : undefined);
   assert.equal(await page.evaluate(() => globalThis.identityPending()), false);
   if (!legacy) {
     // After an offline reopen there is no durable copy of the refused position.

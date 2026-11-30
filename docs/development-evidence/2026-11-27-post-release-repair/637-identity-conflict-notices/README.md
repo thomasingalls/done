@@ -1,0 +1,7 @@
+# Phase 637 — Identify the kind of disagreement on this device
+
+The live receiver reports which publisher supplied a newly refused position. The Window resolves the name from the same verified workspace projection used by Devices. An absent or blank label displays “another device”. A proved signed fork at one publisher position takes precedence, including a fork whose two envelopes use completely different Yjs clocks. Both sync lanes stop. For previously saved records the original notice remains.
+
+The editor banner, Sync detail and local maintenance refusal use the same wording. The current notice names the latest live refusal if multiple streams stop. Each stream remains stopped. The private status message permits the authenticated publisher identifier and rejects arbitrary strings or extra properties. Names stay on the page. The service receives no diagnostic message. After an offline reopen a live-only refusal becomes visible again when sync reencounters that position.
+
+Eight generated Account journeys passed in Chromium with fake IndexedDB, including both same-position fork variants, both cross-publisher arrival orders and an unattributed read-only reopen. The live refused position named the correct publisher in both orders. The signed-fork notice survived reopening in both fork fixtures. Five narrow Vitest files passed 79 tests. They exercise exact notice text with named and unnamed devices, the existing saved-record notice, data-free fork status and the private status decoder. Application TypeScript passed.
