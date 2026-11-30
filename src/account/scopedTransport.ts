@@ -64,6 +64,10 @@ export interface ScopedAccess {
 /** Access for background work (history maintenance, phase 578). Its requests share the session's
  * allowance with sync but take only what sync leaves (requestPacing.ts), and a refusal for capacity
  * comes back at once, not retried with the same bytes, so the caller can wait and sign afresh. */
+export interface ManualHistoryAvailability {
+  ready(): boolean;
+  subscribe(fn: () => void): () => void;
+}
 export interface BackgroundAccess extends ScopedAccess {
   /** Waits until one background request may start; returns its release. Call it before the request
    * is built and signed, and release once that request's attempt has ended. `since` is when the
@@ -231,17 +235,32 @@ export class ScopedTransport {
     });
   }
   /** The same session and grant as `bind`, for background work (phase 578): see BackgroundAccess. */
-  background(input: GrantBinding): BackgroundAccess {
+  background(input: GrantBinding) {
     const binding = this.#binding(input);
-    return Object.freeze({
+    const access: BackgroundAccess = {
       kind: 'scoped-account' as const,
       pin: { ...this.#pin },
-      fetch: (path: string, init: RequestInit) => this.#request(binding, path, init, false, true),
+      fetch: (path, init) => this.#request(binding, path, init, false, true),
       admit: (signal: AbortSignal, since?: number) =>
         this.#allowance.admit(
           AbortSignal.any([signal, this.#stop.signal, binding.login.networkSignal]),
           since,
         ),
+    };
+    return Object.freeze({
+      ...access,
+      availability: this.#allowance.manual,
+      forManualCommand: (): BackgroundAccess => {
+        let first = true;
+        return {
+          ...access,
+          admit: (signal, since) => {
+            if (!first) return access.admit(signal, since);
+            first = false;
+            return access.admit(signal, this.#allowance.takeManualStart());
+          },
+        };
+      },
     });
   }
   async #post(

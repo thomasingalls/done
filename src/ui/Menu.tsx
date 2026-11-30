@@ -410,7 +410,12 @@ export const Menu = ({
           />
         )}
         {devices?.history && (
-          <AccountHistory run={devices.history} progress={devices.historyCommand} />
+          <AccountHistory
+            run={devices.history}
+            progress={devices.historyCommand}
+            automatic={devices.automaticHistory}
+            availability={devices.historyAvailability}
+          />
         )}
       </MenuSection>
       <InstallPanel />

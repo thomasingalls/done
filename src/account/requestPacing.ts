@@ -101,6 +101,48 @@ export class RequestAllowance {
   #waiting: Waiter[] = [];
   #timer: ReturnType<typeof setTimeout> | undefined;
 
+  #manualSince = performance.now();
+  #manualListeners = new Set<() => void>();
+  #manualTimer: ReturnType<typeof setTimeout> | undefined;
+  #manualReady = false;
+
+  /** Observing an opportunity takes no token or place. A manual command can use the time
+   * its first request has already waited. Subsequent requests use ordinary pacing. */
+  readonly manual = {
+    ready: () => this.#opportunity(),
+    subscribe: (fn: () => void) => {
+      this.#manualListeners.add(fn);
+      this.#updateManual();
+      return () => {
+        this.#manualListeners.delete(fn);
+        if (!this.#manualListeners.size) clearTimeout(this.#manualTimer);
+      };
+    },
+  };
+  takeManualStart() {
+    const since = this.#manualSince;
+    this.#manualSince = performance.now();
+    this.#updateManual();
+    return since;
+  }
+  #opportunity() {
+    if (this.#held || this.#waiting.length) return false;
+    return this.#decision(performance.now(), this.#manualSince).rule !== undefined;
+  }
+  #updateManual() {
+    clearTimeout(this.#manualTimer);
+    if (!this.#manualListeners.size) return;
+    const now = performance.now();
+    const possible =
+      !this.#held && !this.#waiting.length ? this.#decision(now, this.#manualSince) : undefined;
+    const ready = !!possible?.rule;
+    if (possible && !ready && Number.isFinite(possible.at))
+      this.#manualTimer = setTimeout(() => this.#updateManual(), Math.max(1, possible.at - now));
+    if (ready === this.#manualReady) return;
+    this.#manualReady = ready;
+    for (const listener of this.#manualListeners) listener();
+  }
+
   /** Refills, and keeps the units at or above minus what this transport's own requests still out
    * (and stopped ones still kept) could take: the service never holds less than nothing, so neither
    * does the estimate, once those are counted. Returns the requests in flight. */
@@ -133,6 +175,7 @@ export class RequestAllowance {
     this.#tokens -= cost;
     this.#active++;
     this.#activeCost += cost;
+    this.#updateManual();
     let ended = false;
     return (end) => {
       if (ended) return;
@@ -202,18 +245,12 @@ export class RequestAllowance {
     return false;
   }
 
-  /** Grants the first waiter if a rule allows it now; otherwise sets one timer for the earliest
-   * moment one could, without further requests. Every change to the estimate calls it again. */
-  #pump() {
-    clearTimeout(this.#timer);
-    this.#timer = undefined;
-    const waiter = this.#waiting[0];
-    if (!waiter || this.#held >= BACKGROUND_PACING.active) return;
-    const now = performance.now();
+  /** Shared eligibility for a real waiter and the manual button. */
+  #decision(now: number, since: number) {
     this.#prune(now);
     const inFlight = this.#settle(now),
       rate = SESSION_ALLOWANCE.perSecond / 1000,
-      started = Math.max(this.#last, waiter.since),
+      started = Math.max(this.#last, since),
       floorAt = started + BACKGROUND_PACING.floorMs,
       lastPlaceAt = started + BACKGROUND_PACING.lastPlaceMs;
     const room = inFlight <= BACKGROUND_PACING.startActive,
@@ -228,6 +265,26 @@ export class RequestAllowance {
           : lastPlace && now >= lastPlaceAt
             ? 'last-place'
             : undefined;
+    const at = Math.min(
+      room
+        ? Math.min(floorAt, now + Math.max(0, BACKGROUND_PACING.reserve + 1 - this.#tokens) / rate)
+        : Infinity,
+      lastPlace ? lastPlaceAt : Infinity,
+      ...this.#lingering.map((stopped) => stopped.until),
+    );
+    return { rule, at };
+  }
+
+  /** Grants the first waiter if a rule allows it now; otherwise sets one timer for the earliest
+   * moment one could, without further requests. Every change to the estimate calls it again. */
+  #pump() {
+    this.#updateManual();
+    clearTimeout(this.#timer);
+    this.#timer = undefined;
+    const waiter = this.#waiting[0];
+    if (!waiter || this.#held >= BACKGROUND_PACING.active) return;
+    const now = performance.now();
+    const { rule, at } = this.#decision(now, waiter.since);
     if (rule) {
       this.#waiting.shift();
       this.#held++;
@@ -245,13 +302,6 @@ export class RequestAllowance {
       this.#pump();
       return;
     }
-    const at = Math.min(
-      room
-        ? Math.min(floorAt, now + Math.max(0, BACKGROUND_PACING.reserve + 1 - this.#tokens) / rate)
-        : Infinity,
-      lastPlace ? lastPlaceAt : Infinity,
-      ...this.#lingering.map((stopped) => stopped.until),
-    );
     // Otherwise only a request ending can change the answer, and it calls this again.
     if (Number.isFinite(at)) this.#timer = setTimeout(() => this.#pump(), Math.max(1, at - now));
   }

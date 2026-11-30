@@ -824,3 +824,43 @@ it('passes only saved, signed-fork, or a fixed publisher identifier for the cont
   ])
     expect(() => captureAccountSessionState(snapshot(invalid))).toThrow();
 });
+
+it('changes manual availability without asking the Worker to run a history action', async () => {
+  const f = fixture();
+  let active = false,
+    notify = () => {};
+  Object.assign(f.source.devices, {
+    historyAvailability: {
+      ready: () => active,
+      subscribe: (fn: () => void) => {
+        notify = fn;
+        return () => {
+          notify = () => {};
+        };
+      },
+    },
+  });
+  const request = vi.fn();
+  const window = createWindowAccountSession({ request } as any, f.stop.signal, vi.fn());
+  const owner = publishAccountSession(
+    f.source,
+    f.stop.signal,
+    async (hint) => {
+      window.update(hint);
+    },
+    vi.fn(),
+  );
+  try {
+    await owner.ready;
+    const port = window.ports.devices.historyAvailability!;
+    expect(port.ready()).toBe(false);
+    active = true;
+    notify();
+    await vi.waitFor(() => expect(port.ready()).toBe(true));
+    expect(request).not.toHaveBeenCalled();
+    window.close();
+    expect(port.ready()).toBe(false);
+  } finally {
+    f.stop.abort();
+  }
+});

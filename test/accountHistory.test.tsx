@@ -532,3 +532,91 @@ it('shows the size in the status after Check history and offers the same actions
     host.remove();
   }
 });
+
+it('shows automatic history from the selected owner only, without starting a command', async () => {
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  const host = document.createElement('div'),
+    root = createRoot(host);
+  const run = vi.fn();
+  const listeners = new Set<() => void>();
+  let status: import('../src/account/automaticHistoryMaintenance').AutomaticHistoryStatus = {
+    phase: 'waiting',
+    reason: 'peer',
+  };
+  const owner = {
+    get status() {
+      return status;
+    },
+    onStatus(fn: () => void) {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+  };
+  try {
+    await act(async () => root.render(<AccountHistory run={run} automatic={owner} />));
+    expect(listeners.size).toBe(0);
+    await act(async () => host.querySelector('button')!.click());
+    expect(listeners.size).toBe(1);
+    expect(host.textContent).toContain('Waiting for another device');
+    await act(async () => {
+      status = {
+        phase: 'idle',
+        reason: undefined,
+        history: {
+          sequence: 0,
+          pending: 'verify',
+          canDiscard: false,
+          tooLarge: { snapshot: 'pending', needed: 5_000_000, allowed: 4_194_304 },
+        },
+      };
+      listeners.forEach((fn) => fn());
+    });
+    expect(host.textContent).toContain('too large for devices to install');
+    await act(async () => root.render(<AccountHistory run={run} />));
+    expect(listeners.size).toBe(0);
+    expect(host.textContent).not.toContain('too large for devices to install');
+    expect(run).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+it('changes manual button availability when the selected allowance changes', async () => {
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  const host = document.createElement('div'),
+    root = createRoot(host),
+    run = vi.fn();
+  let ready = false,
+    notify = () => {};
+  const availability = {
+    ready: () => ready,
+    subscribe: (fn: () => void) => {
+      notify = fn;
+      return () => {
+        notify = () => {};
+      };
+    },
+  };
+  try {
+    await act(async () => root.render(<AccountHistory run={run} availability={availability} />));
+    await act(async () => host.querySelector('button')!.click());
+    const check = host.querySelector('section button') as HTMLButtonElement;
+    expect(check.disabled).toBe(true);
+    check.click();
+    expect(run).not.toHaveBeenCalled();
+    await act(async () => {
+      ready = true;
+      notify();
+    });
+    expect(check.disabled).toBe(false);
+    await act(async () => {
+      ready = false;
+      notify();
+    });
+    expect(check.disabled).toBe(true);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

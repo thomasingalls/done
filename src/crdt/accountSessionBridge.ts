@@ -34,6 +34,7 @@ interface SessionState {
   automatic: AutomaticHistoryStatus | null;
   devices: { remove: boolean; history: boolean; detached: boolean; transition?: string };
   /** Phase 579: the running history command's facts, presentation only. */
+  manualReady?: boolean;
   historyCommand?: HistoryCommandFacts;
 }
 interface SessionHint {
@@ -275,7 +276,7 @@ export function captureAccountSessionState(input: unknown): Readonly<SessionStat
   fields(
     input,
     ['login', 'sync', 'local', 'automatic', 'devices'],
-    ['loginProblem', 'historyCommand'],
+    ['loginProblem', 'historyCommand', 'manualReady'],
   );
   const v = input as SessionState,
     d = v.devices;
@@ -285,6 +286,7 @@ export function captureAccountSessionState(input: unknown): Readonly<SessionStat
     : undefined;
   fields(d, ['remove', 'history', 'detached'], ['transition']);
   if (
+    (v.manualReady !== undefined && typeof v.manualReady !== 'boolean') ||
     !loginStates.includes(v.login) ||
     (Object.hasOwn(v, 'loginProblem') && !loginProblems.includes(v.loginProblem!)) ||
     ['remove', 'history', 'detached'].some((k) => typeof d[k as 'remove'] !== 'boolean') ||
@@ -292,6 +294,7 @@ export function captureAccountSessionState(input: unknown): Readonly<SessionStat
   )
     throw fail();
   return Object.freeze({
+    ...(v.manualReady !== undefined ? { manualReady: v.manualReady } : {}),
     login: v.login,
     ...(v.loginProblem ? { loginProblem: v.loginProblem } : {}),
     sync: v.sync === null ? null : sync(v.sync),
@@ -305,6 +308,9 @@ function snapshot(source: AccountSessionSource) {
   const problem = source.login.getProblem?.();
   const command = source.devices.historyCommand?.status;
   return captureAccountSessionState({
+    ...(source.devices.historyAvailability
+      ? { manualReady: source.devices.historyAvailability.ready() }
+      : {}),
     login: source.login.getSnapshot(),
     ...(problem ? { loginProblem: problem } : {}),
     sync: source.sync?.status ?? null,
@@ -397,6 +403,8 @@ export function publishAccountSession(
       if (source.devices.localHistory) attach(source.devices.localHistory.onStatus(observe));
       if (source.devices.automaticHistory)
         attach(source.devices.automaticHistory.onStatus(observe));
+      if (source.devices.historyAvailability)
+        attach(source.devices.historyAvailability.subscribe(observe));
       if (source.devices.historyCommand) attach(source.devices.historyCommand.onStatus(observe));
       observe();
     } catch (e) {
@@ -650,6 +658,10 @@ export function createWindowAccountSession(
           ? {
               history: async (command: HistoryMaintenanceCommand) =>
                 history(await request({ kind: 'history', command })),
+              historyAvailability: {
+                ready: () => !closed && read().manualReady !== false,
+                subscribe,
+              },
               historyCommand: historyCommandView,
             }
           : {}),

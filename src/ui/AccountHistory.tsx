@@ -15,7 +15,8 @@ import {
   type HistoryCommandFacts,
   type HistoryCommandView,
 } from '../crdt/historyCommandProgress';
-import { historyFailureMessage } from './historyFailureMessages';
+import type { AutomaticHistoryRuntime } from '../account/automaticHistoryMaintenance';
+import { HISTORY_FAILURE_MESSAGES, historyFailureMessage } from './historyFailureMessages';
 import {
   aboutTime,
   capital,
@@ -235,13 +236,72 @@ function ownFacts(
     : undefined;
 }
 
+/** Local snapshots of the selected owner. Mounting this panel never inspects the service. */
+function AutomaticStatus({
+  owner,
+  facts,
+  manual,
+}: {
+  owner: AutomaticHistoryRuntime;
+  facts?: HistoryCommandFacts | undefined;
+  manual: boolean;
+}) {
+  const state = useSyncExternalStore(owner.onStatus, () => owner.status);
+
+  const running = !manual && state.phase === 'running' && facts;
+  useDisplayClock(!!running);
+  if (state.phase === 'closed') return null;
+  const h = state.history;
+  const stage = running ? historyCommandMessages(running, Date.now()) : undefined;
+  const summary =
+    state.phase === 'halted'
+      ? 'Automatic history is stopped.'
+      : state.phase === 'running'
+        ? 'Automatic history is running.'
+        : state.reason === 'peer'
+          ? 'Waiting for another device to verify the snapshot.'
+          : state.reason === 'connection' || state.reason === 'raced'
+            ? 'Automatic history will check again.'
+            : state.phase === 'waiting'
+              ? 'Automatic history is waiting.'
+              : 'Automatic history is idle.';
+  const detail = h?.tooLarge
+    ? historyTooLargeMessage(h.tooLarge, h.canDiscard)
+    : h?.replay
+      ? historyReplayMessage(h.replay, h.canDiscard)
+      : state.reason === 'refused'
+        ? HISTORY_FAILURE_MESSAGES['history-unaccepted-writing']
+        : state.reason === 'peer'
+          ? WAITING_HOW
+          : state.reason === 'stale'
+            ? 'Check history to see which device can discard the unfinished snapshot.'
+            : state.phase === 'halted'
+              ? 'Check history for details.'
+              : undefined;
+  return (
+    <div aria-label="Automatic history">
+      <p className="menu-note">{summary}</p>
+      {stage && (
+        <p className="menu-note">
+          {stage.headline} {stage.detail} {stage.slowed}
+        </p>
+      )}
+      {detail && <p className="menu-note">{detail}</p>}
+    </div>
+  );
+}
+
 /** Explicit admitted snapshots and covered service-history pruning. Phase 579: while a command
  * runs, `progress` (the running command's facts, from the Worker) says which step it is on and
  * about how long it has left. */
 export function AccountHistory({
   run,
   progress,
+  automatic,
+  availability,
 }: {
+  availability?: DeviceRoster['historyAvailability'];
+  automatic?: AutomaticHistoryRuntime | undefined;
   run: NonNullable<DeviceRoster['history']>;
   progress?: HistoryCommandView | undefined;
 }) {
@@ -254,9 +314,14 @@ export function AccountHistory({
   );
   const flight = useRef(false);
   const facts = useSyncExternalStore(
-    progress?.onStatus ?? noFacts,
-    progress ? () => progress.status : absentFacts,
+    open && progress ? progress.onStatus : noFacts,
+    open && progress ? () => progress.status : absentFacts,
   );
+  const ready = useSyncExternalStore(
+    open && availability ? availability.subscribe : noFacts,
+    availability?.ready ?? (() => true),
+  );
+  const disabled = busy || !ready;
   const running = busy ? ownFacts(facts, asked) : undefined;
   useDisplayClock(running !== undefined);
   const act = async (command: HistoryMaintenanceCommand) => {
@@ -283,6 +348,7 @@ export function AccountHistory({
       </button>
       {open && (
         <section aria-label="History maintenance">
+          {automatic && <AutomaticStatus owner={automatic} facts={facts} manual={busy} />}
           <p className="menu-note">
             Save a verified encrypted snapshot of your account’s writing. If this account has
             another approved device, a snapshot made here is verified there: on that device, choose
@@ -327,38 +393,50 @@ export function AccountHistory({
               </p>
             )
           )}
-          <button className="menu-button" disabled={busy} onClick={() => void act('inspect')}>
+          <button className="menu-button" disabled={disabled} onClick={() => void act('inspect')}>
             Check history
           </button>
           {status?.pending === 'none' &&
             !status.tooLarge &&
             status.replay?.snapshot !== 'new' &&
             !pastBound && (
-              <button className="menu-button" disabled={busy} onClick={() => void act('create')}>
+              <button
+                className="menu-button"
+                disabled={disabled}
+                onClick={() => void act('create')}
+              >
                 Create history snapshot
               </button>
             )}
           {status?.pending === 'none' && status.sequence >= 2 && !status.tooLarge && (
-            <button className="menu-button" disabled={busy} onClick={() => void act('prune')}>
+            <button className="menu-button" disabled={disabled} onClick={() => void act('prune')}>
               Prune covered history
             </button>
           )}
           {status?.pending === 'verify' &&
             !status.tooLarge &&
             status.replay?.snapshot !== 'pending' && (
-              <button className="menu-button" disabled={busy} onClick={() => void act('verify')}>
+              <button
+                className="menu-button"
+                disabled={disabled}
+                onClick={() => void act('verify')}
+              >
                 Verify history snapshot
               </button>
             )}
           {status?.pending === 'resume' &&
             status.tooLarge?.snapshot !== 'saved' &&
             !noResume.has(status.saved ?? '') && (
-              <button className="menu-button" disabled={busy} onClick={() => void act('resume')}>
+              <button
+                className="menu-button"
+                disabled={disabled}
+                onClick={() => void act('resume')}
+              >
                 Resume history snapshot
               </button>
             )}
           {status?.canDiscard && (
-            <button className="menu-button" disabled={busy} onClick={() => void act('discard')}>
+            <button className="menu-button" disabled={disabled} onClick={() => void act('discard')}>
               {status.saved === 'cancelling' ? 'Finish discarding' : 'Discard unfinished snapshot'}
             </button>
           )}

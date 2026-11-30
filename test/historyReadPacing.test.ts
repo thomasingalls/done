@@ -1621,3 +1621,26 @@ it('four requests the device stopped at once, with nothing else happening: a wai
   expect(release).toBeTypeOf('function');
   release!();
 });
+
+it('observes an immediate manual turn without reserving a place or bypassing the four-place limit', async () => {
+  const a = new RequestAllowance(),
+    changes: boolean[] = [];
+  const off = a.manual.subscribe(() => changes.push(a.manual.ready()));
+  expect(a.manual.ready()).toBe(false);
+  await vi.advanceTimersByTimeAsync(999);
+  expect(a.manual.ready()).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(changes).toEqual([true]);
+  const stop = Array.from({ length: 4 }, () => a.sent(1, 0));
+  expect(a.manual.ready()).toBe(false);
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(a.manual.ready()).toBe(false);
+  stop.pop()!('answered');
+  expect(a.manual.ready()).toBe(true);
+  const acquired = await a.admit(new AbortController().signal, a.takeManualStart());
+  expect(a.manual.ready()).toBe(false);
+  acquired();
+  expect(a.manual.ready()).toBe(false);
+  off();
+  stop.forEach((done) => done('answered'));
+});

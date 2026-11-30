@@ -3890,7 +3890,7 @@ async function openAccountReceiveOwner(
                     code: options.code,
                   },
                   command,
-                  historyAccess,
+                  typeof command === 'string' ? historyAccess.forManualCommand() : historyAccess,
                 );
               }),
             remove: (target: string) =>
@@ -3937,6 +3937,7 @@ async function openAccountReceiveOwner(
                   void carrier.close().catch(() => {});
                 }
               }),
+            historyAvailability: historyAccess.availability,
             historyCommand: historyProgress.view,
           }
         : {}),
