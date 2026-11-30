@@ -8,6 +8,8 @@ export async function pairedEditors(
   browser: Browser,
   sessions = false,
   hooks: {
+    beforeJoin?: (second: Page) => Promise<void>;
+    waitingForCode?: (second: Page) => Promise<void>;
     beforeCompare?: (second: Page) => Promise<void>;
     beforeInvite?: () => Promise<'invite' | void>;
   } = {},
@@ -16,6 +18,7 @@ export async function pairedEditors(
   const other = await browser.newContext();
   const second = await other.newPage();
   try {
+    await hooks.beforeJoin?.(second);
     const next = await pending(second, first.link, first.auth);
     if (sessions) {
       await expect(second.locator('[data-enrollment-state]')).toHaveAttribute(
@@ -26,6 +29,7 @@ export async function pairedEditors(
       // A fresh first-device opening now establishes its remembered login. The
       // enrollment ceremony resumes it without another passkey prompt.
     }
+    await hooks.waitingForCode?.(second);
     const comparison = await compared(page, second);
     await hooks.beforeCompare?.(second);
     await page.getByLabel('Code on the new device').fill(comparison);
