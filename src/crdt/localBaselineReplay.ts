@@ -194,6 +194,7 @@ function documentState(records: readonly OpenedRecord[], complete: boolean): Byt
   }
 }
 /** Only the first full reference may consume receipts; candidate/readback replay never does. */
+export type ObserveReplayFrames = (updates: readonly Bytes[], sequence: number) => void;
 export interface PreparationVerification {
   memo: VerificationMemo;
   /** Phase 565, presentation only: told about how many results this full check makes. */
@@ -236,6 +237,7 @@ async function full(
   input: ReturnType<typeof captureInput>,
   c: LocalBaselineContext,
   preparation?: PreparationVerification,
+  observe?: ObserveReplayFrames,
 ) {
   const syntaxTurn = createInboundReceiptTurn();
   let delivered = false;
@@ -375,6 +377,7 @@ async function full(
         },
         undefined,
         syntaxTurn,
+        observe,
       );
       await advanceSelfReceiveCooperatively(
         census.delivery,
@@ -419,10 +422,11 @@ export async function replayFullLocalHistory(
   input: LocalReplayInput,
   context: LocalBaselineContext,
   preparation?: PreparationVerification,
+  observe?: ObserveReplayFrames,
 ) {
   const c = captureLocalBaselineContext(context);
   try {
-    return await full(captureInput(input, c), c, preparation);
+    return await full(captureInput(input, c), c, preparation, observe);
   } finally {
     clearLocalBaselineContext(c);
   }
@@ -457,6 +461,7 @@ export async function prepareLocalBaselineWithReference(
   // Reports a completed reference without exposing mutable evidence to candidate construction.
   onReferenceReady?: () => void,
   preparation?: PreparationVerification,
+  observe?: ObserveReplayFrames,
 ) {
   const c = captureLocalBaselineContext(context);
   previous = previous && { ...previous };
@@ -465,7 +470,7 @@ export async function prepareLocalBaselineWithReference(
   let delivered = false;
   try {
     const captured = captureInput(input, c);
-    reference = await full(captured, c, preparation);
+    reference = await full(captured, c, preparation, observe);
     onReferenceReady?.();
     const candidate = await summarizeBaseline(captured, reference, c, auth, previous, journalEra);
     delivered = true;

@@ -282,6 +282,7 @@ export async function planLocalRetention(
   });
   const coverage = createInboundCoverage();
   const records: OpenedRecord[] = [];
+  const receivedFrames = new Map<number, Bytes[]>();
   let previous: Awaited<ReturnType<typeof openEncryptedBaselineSnapshot>> | undefined;
   let decoded: ReturnType<typeof decodeLocalBaseline> | undefined;
   let candidate: Candidate | undefined;
@@ -350,6 +351,14 @@ export async function planLocalRetention(
       counter = parseCounter({ ...allocation, v: 2 }, scope, stored.intent);
     } else counter = stored;
     const reuse = preparation && (await preparation(counter));
+    const identity = reuse && { memo: reuse.memo, current: context.assertCurrent };
+    const observe =
+      reuse &&
+      ((updates: readonly Bytes[], sequence: number) => {
+        const frames = receivedFrames.get(sequence) ?? [];
+        if (!frames.length) receivedFrames.set(sequence, frames);
+        for (const update of updates) frames.push(update.slice());
+      });
     const seen = new Set<number>();
     reportRetentionProgress(progress, {
       stage: 'opening',
@@ -391,8 +400,17 @@ export async function planLocalRetention(
     // Integrity failures in existing evidence must never be reported as capacity/ineligibility.
     reportRetentionProgress(progress, { stage: 'verifying' });
     if (stored.v !== 5 && previous) {
-      reference = await replayFullLocalHistory(replay, context, reuse);
-      sourceEvidence.push(await retentionEvidence(records, reference.census, context, checkpoint));
+      reference = await replayFullLocalHistory(replay, context, reuse, observe);
+      sourceEvidence.push(
+        await retentionEvidence(
+          records,
+          reference.census,
+          context,
+          checkpoint,
+          undefined,
+          observe ? receivedFrames : undefined,
+        ),
+      );
     }
     if (previous) {
       const old = (predecessor = decodeLocalBaseline(previous.baseline.payload));
@@ -408,7 +426,7 @@ export async function planLocalRetention(
         sourceEvidence.push(
           await retentionEvidence(suffix, projected.census, context, checkpoint, old),
         );
-        const failure = await checkSourceCoverage(sourceEvidence, checkpoint);
+        const failure = await checkSourceCoverage(sourceEvidence, checkpoint, identity);
         if (failure) return withhold(failure);
         if (stored.v === 5) {
           if (records.some((r) => r.seq < old.cut.nextSequence))
@@ -462,13 +480,21 @@ export async function planLocalRetention(
             reportRetentionProgress(progress, { stage: 'building' });
           },
           reuse,
+          observe,
         );
         candidate = prepared.candidate;
         reference = prepared.reference;
         sourceEvidence.push(
-          await retentionEvidence(records, reference.census, context, checkpoint),
+          await retentionEvidence(
+            records,
+            reference.census,
+            context,
+            checkpoint,
+            undefined,
+            observe ? receivedFrames : undefined,
+          ),
         );
-        const failure = await checkSourceCoverage(sourceEvidence, checkpoint);
+        const failure = await checkSourceCoverage(sourceEvidence, checkpoint, identity);
         if (failure) return withhold(failure);
       }
     } catch (error) {
@@ -484,11 +510,20 @@ export async function planLocalRetention(
           (error instanceof LocalBaselineError &&
             ['ineligible', 'history-required'].includes(error.reason)))
       ) {
-        reference = await replayFullLocalHistory(replay, context, reuse);
+        for (const frames of receivedFrames.values()) eraseVerified(frames);
+        receivedFrames.clear();
+        reference = await replayFullLocalHistory(replay, context, reuse, observe);
         sourceEvidence.push(
-          await retentionEvidence(records, reference.census, context, checkpoint),
+          await retentionEvidence(
+            records,
+            reference.census,
+            context,
+            checkpoint,
+            undefined,
+            observe ? receivedFrames : undefined,
+          ),
         );
-        const failure = await checkSourceCoverage(sourceEvidence, checkpoint);
+        const failure = await checkSourceCoverage(sourceEvidence, checkpoint, identity);
         if (failure) return withhold(failure);
       }
       if (error instanceof LocalBaselineCapacityError)
@@ -613,7 +648,12 @@ export async function planLocalRetention(
       checkpoint,
       decoded,
     );
-    const failure = await checkReplacementCoverage(sourceEvidence, replacementEvidence, checkpoint);
+    const failure = await checkReplacementCoverage(
+      sourceEvidence,
+      replacementEvidence,
+      checkpoint,
+      identity,
+    );
     if (failure) return withhold(failure);
     context.assertCurrent();
     task.step(() => {});
@@ -652,6 +692,7 @@ export async function planLocalRetention(
     throw error;
   } finally {
     coverage.clear();
+    for (const frames of receivedFrames.values()) eraseVerified(frames);
     for (const e of sourceEvidence) eraseOriginals(e);
     if (replacementEvidence) eraseOriginals(replacementEvidence);
     eraseVerified(predecessor);

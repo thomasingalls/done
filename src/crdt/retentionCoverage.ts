@@ -9,10 +9,11 @@ import type { LocalBaselineContext } from './localBaselineReplay';
 import type { LocalBaseline } from './localBaselineRecord';
 import type { OpenedRecord } from './contentRecord';
 import { decodeSourceCapsule, eraseCapsule } from './sourceCapture';
-import { networkRoute } from './spoolRecord';
+import { networkRoute, positionSources } from './spoolRecord';
 import type { CpuCheckpoint } from './cpuBudget';
 import { CoverageIdentityConflict, LocalBaselineError } from './localBaselineError';
-import { compareIdentityCoverage, type IdentityCoverage } from './identityCoverage';
+import type { IdentityCoverage } from './identityCoverage';
+import { preparedIdentityCoverage, type IdentityPreparation } from './preparedIdentityCoverage';
 
 interface Evidence {
   saved: Bytes[];
@@ -30,6 +31,7 @@ export async function retentionEvidence(
   c: LocalBaselineContext,
   step: CpuCheckpoint,
   baseline?: LocalBaseline,
+  observed?: ReadonlyMap<number, readonly Bytes[]>,
 ): Promise<Evidence> {
   const originals: Bytes[] = [],
     saved = records.filter((r) => r.kind === 'update' || r.kind === 'state').map((r) => r.bytes);
@@ -79,11 +81,14 @@ export async function retentionEvidence(
     const checked = await verifyHistoryInstall(c.inbound, wire, undefined, c);
     originals.push(checked.update);
   }
+  const byId = new Map<string, Bytes[]>();
   async function source(wire: Bytes) {
     await pause();
     const capsule = decodeSourceCapsule(wire, c.route);
     try {
-      for (const s of capsule.sources) originals.push(s.bytes.slice());
+      const updates = capsule.sources.map((s) => s.bytes.slice());
+      originals.push(...updates);
+      if (observed) byId.set(capsule.id, updates);
     } finally {
       eraseCapsule(capsule);
     }
@@ -91,16 +96,33 @@ export async function retentionEvidence(
   try {
     for (const bytes of census.delivery.spool.sources.values()) await source(bytes);
     for (const p of census.delivery.spool.positions) {
+      if (observed) {
+        // Full spool replay just compared every primary and retired attempt, frame by frame,
+        // with these exact authenticated capsule members. Preserve order and multiplicity.
+        const refs = positionSources(p);
+        for (let n = 0; n < Number(!!p.wire) + (p.retries?.length ?? 0); n++)
+          for (const ref of refs) originals.push(byId.get(ref.id)![ref.index]!);
+        continue;
+      }
       if (p.wire) await envelope(p.wire, c.route.credential);
       for (const r of p.retries ?? []) await envelope(r.wire, c.route.credential);
     }
     for (const e of census.entries) {
+      const frames = observed?.get(e.record.seq);
+      if (frames && e.event.kind === 'received') {
+        for (const frame of frames) originals.push(frame.slice());
+        continue;
+      }
       const page = decodeInboundPage(e.event.page),
         extent = inboundEntryExtent(e);
       for (let i = 0; i < extent.count; i++)
         await envelope(page.entries[extent.first + i]!.envelope, e.event.publisher);
     }
-    for (const h of census.installations) await installation(h.record.bytes);
+    for (const h of census.installations) {
+      const frames = observed?.get(h.record.seq);
+      if (frames?.length === 1) originals.push(frames[0]!.slice());
+      else await installation(h.record.bytes);
+    }
     if (baseline) {
       for (const s of baseline.sources) await source(s.record.bytes);
       if (baseline.own.receipt) await envelope(baseline.own.receipt.envelope, c.route.credential);
@@ -123,6 +145,7 @@ export type CoverageFailure = {
 export async function checkSourceCoverage(
   representations: readonly Evidence[],
   step: CpuCheckpoint,
+  prep?: IdentityPreparation,
 ) {
   if (!representations.length) throw new LocalBaselineError('integrity');
   const combined = {
@@ -131,7 +154,7 @@ export async function checkSourceCoverage(
   };
   let failure: CoverageFailure | undefined;
   for (const e of representations.length === 1 ? representations : [combined, ...representations]) {
-    const verdict = await compareIdentityCoverage(e.saved, e.originals, step);
+    const verdict = await preparedIdentityCoverage(e.saved, e.originals, step, prep);
     if (verdict === 'coverage-identity-conflict') throw new CoverageIdentityConflict();
     if (verdict === 'missing') throw new LocalBaselineError('integrity');
     if (verdict !== 'covered') failure = { stage: 'source', verdict };
@@ -142,14 +165,21 @@ export async function checkReplacementCoverage(
   previous: readonly Evidence[],
   candidate: Evidence,
   step: CpuCheckpoint,
+  prep?: IdentityPreparation,
 ): Promise<CoverageFailure | undefined> {
   const observations = previous.flatMap((e) => [...e.saved, ...e.originals]);
-  const transfer = await compareIdentityCoverage(
+  const transfer = await preparedIdentityCoverage(
     candidate.saved,
     [...observations, ...candidate.originals],
     step,
+    prep,
   );
   if (transfer !== 'covered') return { stage: 'transfer', verdict: transfer };
-  const independent = await compareIdentityCoverage(candidate.saved, candidate.originals, step);
+  const independent = await preparedIdentityCoverage(
+    candidate.saved,
+    candidate.originals,
+    step,
+    prep,
+  );
   return independent === 'covered' ? undefined : { stage: 'candidate', verdict: independent };
 }

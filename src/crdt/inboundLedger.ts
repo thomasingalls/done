@@ -837,7 +837,7 @@ export async function verifyInboundLedger(
   },
   continuation?: { state: InboundState; after: number },
   syntaxTurn?: InboundReceiptTurn,
-  observeOriginals?: (updates: readonly Bytes[]) => void,
+  observeOriginals?: (updates: readonly Bytes[], sequence: number) => void,
 ): Promise<InboundState> {
   countLedgerWork('inboundVerifications');
   const clone = (s: InboundState): InboundState => ({
@@ -886,7 +886,7 @@ export async function verifyInboundLedger(
             )
           : await check();
         try {
-          observeOriginals?.([result.update]);
+          observeOriginals?.([result.update], entry.record.seq);
           if (reuse?.checkCoverage) await reuse.checkCoverage([result.update]);
           else if (reuse) reuse.coverage.check(records, [result.update]);
           else localCoverage!.check([result.update]);
@@ -943,7 +943,7 @@ export async function verifyInboundLedger(
           const result = selected.result;
           if (result.kind === 'conflict') state.conflict = true;
           else if (result.kind === 'received') {
-            observeOriginals?.(result.updates);
+            observeOriginals?.(result.updates, record.seq);
             if (reuse?.checkCoverage) await reuse.checkCoverage(result.updates);
             else if (reuse) reuse.coverage.check(records, result.updates);
             else localCoverage!.check(result.updates);

@@ -659,6 +659,39 @@ it('opens every frame of a signed peer envelope and every installed checkpoint a
     before: witness,
     after: await extendSpoolWitness(witness, head.bytes, crypto.subtle),
   });
+  await f.owner.withBaselineCensus(task, async (input) => {
+    const observed = new Map<number, Bytes[]>();
+    const replay = await replayFullLocalHistory(input, f.context, undefined, (updates, seq) => {
+      const list = observed.get(seq) ?? [];
+      for (const bytes of updates) list.push(bytes.slice());
+      observed.set(seq, list);
+    });
+    const all = [...observed.values()].flat();
+    expect(has(all, first)).toBe(true);
+    expect(has(all, second)).toBe(true);
+    expect(has(all, state.bytes)).toBe(true);
+    const opened = await retentionCoverage.retentionEvidence(
+      input.records,
+      replay.census,
+      f.context,
+      () => undefined,
+    );
+    const reused = await retentionCoverage.retentionEvidence(
+      input.records,
+      replay.census,
+      f.context,
+      () => undefined,
+      undefined,
+      observed,
+    );
+    try {
+      expect(reused.originals).toEqual(opened.originals);
+    } finally {
+      retentionCoverage.eraseOriginals(opened);
+      retentionCoverage.eraseOriginals(reused);
+      for (const frame of all) frame.fill(0);
+    }
+  });
   const real = retentionCoverage.checkSourceCoverage;
   let checked = false;
   vi.spyOn(retentionCoverage, 'checkSourceCoverage').mockImplementation(async (reps, step) => {

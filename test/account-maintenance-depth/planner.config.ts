@@ -4,7 +4,11 @@ const before = process.env['PLANNER_VERSION'] === 'before';
 export default defineConfig({
   // Separate identities for the disposable preparation databases. No previously signed
   // checkpoint is imported across arms. Use the actual parent of phase 610 for the old code.
-  define: { __ACCOUNT_PREPARATION_VERIFIER__: JSON.stringify((before ? 'b0' : 'a1').repeat(32)) },
+  define: {
+    __ACCOUNT_PREPARATION_VERIFIER__: JSON.stringify(
+      (before ? 'b0' : process.env['PLANNER_VERSION'] === 'resumable' ? 'c2' : 'a1').repeat(32),
+    ),
+  },
   plugins: before
     ? [
         {

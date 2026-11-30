@@ -121,7 +121,11 @@ it.runIf([36864, 44900].includes(size))(
           process.stderr.write(
             'Planner ' + JSON.stringify([size, interval, result, row.ms, attempts.length]) + '\n',
           );
-          if (interval === 0) expect(result).toBe('complete');
+          if (
+            interval === 0 ||
+            (process.env.PLANNER_VERSION === 'resumable' && size === 36864 && interval === 10)
+          )
+            expect(result).toBe('complete');
         } finally {
           owner.dispose();
         }
