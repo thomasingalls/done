@@ -1504,6 +1504,7 @@ parallel job and are run locally before a release ([decision](decisions.md)).
   preparation finished in one slice (342 ms to 9.3 s). By reading, saves come where a slice is cut, on
   a slower device or a larger store; a save is still not measured in a browser.
   Phase 647 measured a key waiting 4.65 seconds during a progress save and 1.45 seconds inside a successful final exchange in native Chromium. [All holds, regular typing and boundary controls](development-evidence/2026-11-27-post-release-repair/647-chromium-reduction-typing/README.md).
+  Phases 648–651 moved progress inspection, sealing and full readback outside the page fence. The longest measured progress-save hold was 85.2 ms. The 44,900-row ten-second cut horizon and the separate final replacement hold remain open. [Split-save evidence](development-evidence/2026-11-27-post-release-repair/651-split-save-at-depth/README.md).
 - **SEND-EMPTY-FLUSH — two of the three journal flushes on every send are empty** (phase 574's
   survey; small). Preparing an envelope asks the page to make its journal durable twice
   (`workspaceDurable`), and each ask runs a flush with its own three-call journal read even when

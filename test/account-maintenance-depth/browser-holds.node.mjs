@@ -115,30 +115,43 @@ test(
       name: 'held-reduction-effects',
       enforce: 'pre',
       transform(s, id) {
+        if (id.endsWith('/contentStore.ts')) {
+          const call = 'return operation(task, preparationStorage(implementation, fresh, journal));';
+          return once(s, call, "const step=[phase,performance.timeOrigin+performance.now()];(globalThis.nativeSteps??=[]).push(step);return operation(task, preparationStorage(implementation, fresh, journal)).then(v=>{step.push('ok', performance.timeOrigin+performance.now());return v},e=>{step.push(e.name,e.message,performance.timeOrigin+performance.now());throw e});");
+        }
+        if (id.endsWith('/retentionFence.ts')) {
+          return once(
+            s,
+            '    const reply = await enterRetentionFence(',
+            '    globalThis.reductionEffect=phase; const reply = await enterRetentionFence(',
+          );
+        }
         if (id.endsWith('/retentionPreparationStorage.ts')) {
-          const points = [
-            ['    fresh = await owner.capture(task);', 'capture'],
-            ['    const prefix = await capturePreparationPrefix(fresh.inventory, fresh.counter);', 'matched-prefix'],
-            ['    const proof = await authenticatePreparationReceipts(', 'authenticate-delta'],
-            ['    const reservation = await owner.reserve(task, n + 1);', 'reserve', 'delta.payload.length, n'],
-            ['    const digest = await hash(delta.payload);', 'seal'],
-            ['    const db = await openForWrite(task, preparationStoreName(owner.name));', 'open-auxiliary'],
-            ["          ['head', 'chunks'],", 'transaction'],
-            ['    const observed = await owner.capture(task),', 'readback'],
-            ['      task.step(() => {});\n      return Object.freeze({', 'verified'],
-          ];
-          for (const [at, name, extra] of points) {
-            const marker = `(globalThis.saveTiming ??= []).push([globalThis.effectIds?.at(-1)?.[0], '${name}', ${mark}${extra ? ', ' + extra : ''}]);\n`;
-            if (name === 'transaction') {
-              const anchor = '    try {\n      await task.wait(() =>\n        contentTransaction<void>(';
-              s = once(s, anchor, marker + anchor);
-            } else s = once(s, at, marker + at);
-          }
-          return s;
+          const reserve = "const r = await owner.reserve(task, n + 1, expected);";
+          s = once(s, reserve, "(globalThis.saveSizes??=[]).push({bytes:delta.payload.length,chunks:n});" + reserve);
+          const start = "return await turn('readback', async (task, owner) => {";
+          const end = '        budget?.reset();';
+          const put = "tx.objectStore('head').put(header!, 'current');";
+          s = once(s, put, put + " {const ch=new BroadcastChannel('generated-reduction-measure');ch.postMessage([globalThis.effectIds.at(-1)[0],'publish-commit']);ch.close();}");
+          return once(
+            once(
+              s,
+              start,
+              start +
+                ` const ch=new BroadcastChannel('generated-reduction-measure');ch.postMessage([0,'readback']);ch.close();(globalThis.saveTiming??=[]).push(['readback',${mark}]);`,
+            ),
+            end,
+            `(globalThis.saveTiming??=[]).push(['verified',${mark}]);` + end,
+          );
         }
         if (id.endsWith('/admissionQueue.ts'))
-          return once(s, '      // Input can be admitted after an earlier external barrier',
-            '      globalThis.measuredDrainStart=' + mark + ';\n      // Input can be admitted after an earlier external barrier');
+          return once(
+            s,
+            '      // Input can be admitted after an earlier external barrier',
+            '      globalThis.measuredDrainStart=' +
+              mark +
+              ';globalThis.onDrain?.(globalThis.measuredWindowId,globalThis.measuredDrainStart);\n      // Input can be admitted after an earlier external barrier',
+          );
         if (id.endsWith('/localRetentionStorage.ts')) {
           return once(
             s,
@@ -146,30 +159,39 @@ test(
             "      cut?.last(); if(cut){const ch=new BroadcastChannel('generated-reduction-measure');ch.postMessage([globalThis.effectIds?.at(-1)?.[0],'exchange']);ch.close();}",
           );
         }
-        if (id.endsWith('/windowWorkspaceQueues.ts'))
+        if (id.endsWith('/windowWorkspaceQueues.ts')) {
+          s = once(
+            s,
+            '      await controller.journalFence(',
+            '      globalThis.measuredWindowId=f.id; await controller.journalFence(',
+          );
+          s = once(
+            s,
+            '        f.fence = fence;',
+            '        const measurement={id:f.id,drainStart:globalThis.measuredDrainStart,start:' +
+              mark +
+              '};(globalThis.heldWindows??=[]).push(measurement);globalThis.onHeld?.(); f.fence = fence;',
+          );
           return once(
-            once(
-              s,
-              '        f.fence = fence;',
-              '        const measurement={id:f.id,drainStart:globalThis.measuredDrainStart,start:' +
-                mark +
-                '};(globalThis.heldWindows??=[]).push(measurement);globalThis.onHeld?.(); f.fence = fence;',
-            ),
+            s,
             '      return undefined;',
-            '      const m=globalThis.heldWindows?.at(-1);if(m?.id===f.id)m.end=' +
+            '      globalThis.measuredWindowId=undefined;const m=globalThis.heldWindows?.at(-1);if(m?.id===f.id)m.end=' +
               mark +
               ';return undefined;',
           );
-        if (id.endsWith('/accountReceive.ts'))
+        }
+        if (id.endsWith('/accountReceive.ts')) {
+          s = once(
+            s,
+            "const writing = phase === 'reserve' || phase === 'publish';",
+            "const event=[phase,performance.timeOrigin+performance.now()]; (globalThis.steps??=[]).push(event); const writing = phase === 'reserve' || phase === 'publish';",
+          );
           return once(
-            once(
-              s,
-              'enterRetentionFence(() => contextQueue.run(persist))',
-              "(globalThis.reductionEffect='save',enterRetentionFence(() => contextQueue.run(persist)))",
-            ),
+            s,
             'enterRetentionFence(() =>\n                                  fencedReductionCommit',
             "(globalThis.reductionEffect='commit',0) || enterRetentionFence(() =>\n                                  fencedReductionCommit",
           );
+        }
         if (id.endsWith('/workerWorkspaceQueues.ts'))
           return once(
             s,
@@ -236,7 +258,27 @@ test(
           await sleep(Math.max(0, at + 100 * count - clock()));
         };
         let effects;
-        if (collision === 'commit' || collision === 'exchange') {
+        if (collision === 'turns' || collision === 'commit-key') {
+          effects = new BroadcastChannel('generated-reduction-measure');
+          const labels = new Map(),
+            sent = new Set();
+          const offer = () => {
+            const id = globalThis.measuredWindowId,
+              label = labels.get(id);
+            if (collision !== 'turns' || !['reserve', 'publish'].includes(label) || sent.has(label)) return;
+            sent.add(label);
+            const due = clock();
+            setTimeout(() => type(due, label), 0);
+          };
+          globalThis.onDrain = offer;
+          effects.onmessage = ({ data: [id, label] }) => {
+            labels.set(id, label);
+            if ((label === 'readback' && collision === 'turns' || label === 'publish-commit' && collision === 'commit-key') && !sent.has(label)) {
+              sent.add(label);
+              type(clock(), label);
+            } else offer();
+          };
+        } else if (collision === 'commit' || collision === 'exchange') {
           effects = new BroadcastChannel('generated-reduction-measure');
           const commits = new Set();
           let submitted = false;
@@ -278,10 +320,16 @@ test(
         // Wait out cut attempts. The natural run never manufactures a commit.
         while (clock() < end) {
           await sleep(250);
+          // The focused committed-publication control ends after acceptance and fence
+          // release. The separate readback and ten-second-cut arms cover resumption.
+          if (targeted && collision === 'commit-key' &&
+              keys.some(key => key.arm === 'publish-commit' && key.accepted) &&
+              globalThis.heldWindows?.at(-1)?.end) break;
           const st = s.session.devices.localHistory.status;
           if (st.phase === 'halted' || st.reduction?.finishedAt !== undefined) break;
         }
         delete globalThis.onHeld;
+        delete globalThis.onDrain;
         effects?.close();
         await Promise.all(ticket);
         return {
@@ -300,9 +348,26 @@ test(
     );
     const ids = await worker.evaluate(() => globalThis.effectIds ?? []);
     const timing = await worker.evaluate(() => globalThis.saveTiming ?? []);
-    const record = { size, count, ...result, ids, timing };
+    const steps = await worker.evaluate(() => globalThis.steps ?? []);
+    const nativeSteps = await worker.evaluate(() => globalThis.nativeSteps ?? []);
+    const saveSizes = await worker.evaluate(() => globalThis.saveSizes ?? []);
+    const record = { size, count, ...result, ids, timing, steps, nativeSteps, saveSizes };
     writeFileSync(process.env.REDUCTION_OUTPUT, JSON.stringify(record));
     console.log(JSON.stringify({ size, windows: result.windows.length, status: result.status }));
+    if (process.env.REDUCTION_TARGET_SAVE === '1') {
+      if (process.env.REDUCTION_COLLISION === 'turns') {
+        assert.ok(timing.some(([stage]) => stage === 'verified'), 'Expected independent readback');
+        assert.equal(result.status.reduction?.stage, 'complete');
+      }
+      if (process.env.REDUCTION_COLLISION === 'commit-key') {
+        const key = result.keys.find(k => k.arm === 'publish-commit');
+        assert.ok(key?.accepted, 'Expected an accepted key during the strict publication');
+        assert.ok(result.windows.some(w => w.drainStart <= key.handler && key.handler <= w.end &&
+          ids.some(([id, phase]) => id === w.id && phase === 'publish') &&
+          nativeSteps.some(([phase, start, outcome]) => phase === 'publish' && outcome === 'ok' &&
+            start >= w.drainStart && start <= w.end)), 'Key missed successful publication');
+      }
+    }
     await page.evaluate(() => s.close());
   },
 );

@@ -20832,3 +20832,7 @@ Outcome precedes the rewrite of the implementation seat's document.
 ### Production checkpoint for PR #65
 
 The rollout of build `913b5864` completed. The operator unlocked the desktop, followed the guided passkey sign-in, confirmed the phone’s build and observed edits arriving in both directions. The cluster fetched the signed documentation checkpoint after Codeberg service recovered. [Production rollout and device evidence](https://codeberg.org/oxidationlabs/ol-infra/pulls/76)
+
+### 2026-11-30 — Two-turn reduction progress save (phases 648–651)
+
+Reservation and publication each keep the journal and authority checks at page admission. Full source inspection and post-publication readback run outside admission. The generated browser runs recorded 16 progress-save holds under 100 ms. The planner completed under ten-second cuts at 36,864 records. The 44,900-record cut case remains open. [Measurements and scope](development-evidence/2026-11-27-post-release-repair/651-split-save-at-depth/README.md).

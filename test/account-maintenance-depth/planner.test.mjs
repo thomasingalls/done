@@ -4,6 +4,7 @@ import { appendFileSync } from 'node:fs';
 import { depthStore } from './store.mjs';
 import { task } from '../local-baseline/preparation-owner-fixture';
 import { MaintenanceInterrupted } from '../../src/crdt/contentMaintenance';
+import { createSaveBudget } from '../../src/crdt/retentionPreparationStorage';
 import { preparationVerifierIdentity } from '../../src/crdt/localBaselineMode';
 
 const size = Number(process.env.PLANNER_ROWS);
@@ -15,7 +16,8 @@ it.runIf([36864, 44900].includes(size))(
       await f.grow(size === 36864 ? 4096 : 5000, size === 36864 ? 4096 : 1100, size === 44900);
       expect(f.count()).toBe(size);
       expect(preparationVerifierIdentity()).toMatch(/^[0-9a-f]{64}$/);
-      for (const interval of [0, 5, 10, 20]) {
+      const split = process.env.PLANNER_VERSION === 'split-save';
+      for (const interval of split ? [10] : [0, 5, 10, 20]) {
         // The main database is read-only during preparation. Discard only the fake progress
         // database between arms so an earlier timeline cannot contribute receipts to a later one.
         for (const info of await indexedDB.databases())
@@ -27,7 +29,9 @@ it.runIf([36864, 44900].includes(size))(
             });
         const owner = f.makeOwner();
         await owner.initialize(task);
-        const attempts = [];
+        const attempts = [],
+          phases = [];
+        const budget = createSaveBudget();
         const start = performance.now();
         const period = interval ? interval * 1000 : Infinity;
         let deadline = start + period,
@@ -70,17 +74,48 @@ it.runIf([36864, 44900].includes(size))(
                   if (v.fresh !== undefined) {
                     fresh = v.fresh;
                     imported = v.saved;
+                    // A cut after the strict publication can lose its success reply. Only
+                    // receipts independently authenticated on this attempt establish progress.
+                    if (split) saved = Math.max(saved, imported);
                   }
                 },
               );
               kind = p.kind;
               if (kind === 'preparation-checkpoint') {
                 try {
-                  const receipt = await p.persist(
-                    task,
-                    async () => {},
-                    () => {},
-                  );
+                  const receipt = split
+                    ? await p.persistInTurns(async (phase, op) => {
+                        const began = performance.now();
+                        // Once a real write turn starts it must settle. The other turns may
+                        // be cut, including the full readback following a committed publication.
+                        const writing = phase === 'reserve' || phase === 'publish';
+                        check();
+                        try {
+                          const value = await op(
+                            writing ? task : checked,
+                            async () => {},
+                            () => {},
+                          );
+                          phases.push({
+                            phase,
+                            ms: Math.round(performance.now() - began),
+                            result: 'completed',
+                          });
+                          return value;
+                        } catch (e) {
+                          phases.push({
+                            phase,
+                            ms: Math.round(performance.now() - began),
+                            result: e instanceof MaintenanceInterrupted ? 'cut' : 'failed',
+                          });
+                          throw e;
+                        }
+                      }, budget)
+                    : await p.persist(
+                        task,
+                        async () => {},
+                        () => {},
+                      );
                   saved += receipt.newEntries;
                 } finally {
                   p.dispose();
@@ -116,6 +151,7 @@ it.runIf([36864, 44900].includes(size))(
             result,
             ms: Math.round(performance.now() - start),
             attempts,
+            ...(split ? { phases, parked: budget.parked } : {}),
           };
           appendFileSync(process.env.PLANNER_RESULTS, JSON.stringify(row) + '\n');
           process.stderr.write(
@@ -123,7 +159,9 @@ it.runIf([36864, 44900].includes(size))(
           );
           if (
             interval === 0 ||
-            (process.env.PLANNER_VERSION === 'resumable' && size === 36864 && interval === 10)
+            ((process.env.PLANNER_VERSION === 'resumable' || split) &&
+              size === 36864 &&
+              interval === 10)
           )
             expect(result).toBe('complete');
         } finally {

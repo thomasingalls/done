@@ -10,4 +10,4 @@ A successful progress save now enters page admission twice. The first turn drain
 
 Each abandoned reservation costs the normal allocator write and one number per chunk plus its head. Neither key material nor a history row is replaced by a burned number. Two reservations that fail to publish between verified saves park automatic work for that owner. Polls and hints cannot reset this allowance. Explicit Retry or a new owner starts a new allowance, so the bound is per open owner between resets. It is not an account-lifetime quota.
 
-The format, old-reader behavior and verifier identity stay the same. Measurement of the previous path is in [phase 648](../648-progress-save-timing/README.md).
+The stored format and old-reader behavior stay the same. The normal build hashes the verifier source closure, including these source edits. On upgrade the new build starts a fresh preparation if the existing progress was produced under a different build identity. The test builds use explicit disposable verifier identities. Measurement of the previous path is in [phase 648](../648-progress-save-timing/README.md).

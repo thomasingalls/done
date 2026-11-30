@@ -1,4 +1,4 @@
-# Phase 648 — Where the released progress save holds input
+# Phase 648 — Where the pre-split progress save holds input
 
 Three generated saves on the phase 647 code, measured in local Chromium with native IndexedDB. Milliseconds include the drain at the actual admission head. No service login or CPU throttle. The first 36,864-row typing run ended without a save after preparation was interrupted. The 36,864-row control requested a History retry in a quiet workspace. The 44,900-row run used the phase 647 typing schedule. Each measured save received an extra boundary key. This is attribution on this machine, without a device-class or worst-case timing claim.
 
