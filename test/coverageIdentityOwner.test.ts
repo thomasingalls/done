@@ -734,3 +734,38 @@ it('collects carried source frames from the authenticated baseline even with an 
   });
   expect(checked).toBe(true);
 });
+
+it('the ordinary replay collector keeps the unconsumed member of a carried capsule', async () => {
+  const { replayObservations } = await import('../src/crdt/replayObservations');
+  const f = await storage();
+  const free = edit('unallocated continuation', 8132);
+  await addOwn(f, edit('allocated part', 8131), [free]);
+  expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
+    kind: 'removed',
+  });
+  await addPeer(f, ' suffix');
+  const original = retentionCoverage.retentionEvidence;
+  let seen = false;
+  vi.spyOn(retentionCoverage, 'retentionEvidence').mockImplementation(async (...args) => {
+    const [, , c, step, baseline] = args;
+    if (baseline?.sources.length) {
+      const collector = replayObservations();
+      try {
+        await collector.sources(
+          baseline.sources.map((s) => s.record.bytes),
+          c.route,
+          step,
+        );
+        expect(has(collector.evidence([]).originals, free)).toBe(true);
+        seen = true;
+      } finally {
+        collector.clear();
+      }
+    }
+    return original(...args);
+  });
+  expect(await f.owner.removeHistory(task, async () => {}, noJournal, 1)).toMatchObject({
+    kind: 'removed',
+  });
+  expect(seen).toBe(true);
+});

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'vite';
+import { appendProfile, heapProfile } from './append-profile.mjs';
 import { native, selected as selectLegacy } from '../account-editing/fixtures.mjs';
 import { selected, args } from '../account-receive/fixtures.mjs';
 import { fixtureAcceptance, head, response, signBytes } from '../account-decisions/oracle.mjs';
@@ -46,6 +47,7 @@ import {compareIdentityCoverage} from './identityCoverage';\n` +
             await observations.sources(census.delivery.spool.sources.values(), route, step);
             const evidence=observations.evidence(records);
             try {
+              if(globalThis.captureComparisonHeap) globalThis.profileOriginals=evidence.originals.map((b)=>b.slice());
               const extracted = performance.now();
               const verdict = await compareIdentityCoverage(evidence.saved,evidence.originals,step);
               const end=performance.now();
@@ -56,6 +58,7 @@ import {compareIdentityCoverage} from './identityCoverage';\n` +
               );
             },
           },
+          ...(process.env.OPEN_APPEND ? [appendProfile(), heapProfile()] : []),
         ]
       : [],
     define: {
@@ -170,6 +173,34 @@ test('a receiving Account retains content on trim and reopens with identical wri
       const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', snap))).join(
         ',',
       );
+      if (globalThis.captureComparisonHeap) {
+        globalThis.captureComparisonHeap = false;
+        globalThis.profileAppend = true;
+        globalThis.appendReport = {};
+        const key = () => {
+          const n = o.workspace.read().master.length;
+          return o.workspace
+            .text({ kind: 'master' })
+            .input({ name: 'insert', text: 'k' }, { ranges: [{ anchor: n, head: n }], main: 0 })
+            .accepted;
+        };
+        let ticket;
+        globalThis.atComparison = () => {
+          const at = performance.now();
+          ticket = key().then(() => {
+            globalThis.appendReport.keyWaitMs = performance.now() - at;
+          });
+        };
+        await key();
+        await o.workspace.whenDurable();
+        await o.receiveStatus();
+        if (!ticket) throw Error('Append comparison was never entered');
+        await ticket;
+        await o.workspace.whenDurable();
+        for (const b of globalThis.profileOriginals) b.fill(0);
+        globalThis.profileOriginals = undefined;
+        globalThis.profileAppend = false;
+      }
       await o.workspace.close();
       return {
         counts,
@@ -185,7 +216,19 @@ test('a receiving Account retains content on trim and reopens with identical wri
   if (process.env.OPEN_TARGET) {
     const rows = Number(process.env.OPEN_TARGET),
       arms = [];
+    let heapReport = {};
+    const extra = !!process.env.OPEN_APPEND;
+    const metricsSession = await page.context().newCDPSession(page);
+    if (extra)
+      await page.exposeFunction('sampleLiveHeap', async (name) => {
+        await metricsSession.send('HeapProfiler.collectGarbage');
+        heapReport[name] = await metricsSession.send('Runtime.getHeapUsage');
+      });
     for (const enabled of [false, true]) {
+      await page.evaluate((v) => {
+        globalThis.captureComparisonHeap = v;
+        globalThis.heapSeen = new Set();
+      }, enabled && extra);
       await page.evaluate((v) => {
         globalThis.measureOrdinaryCoverage = v;
         globalThis.ordinaryChecks = [];
@@ -226,8 +269,19 @@ test('a receiving Account retains content on trim and reopens with identical wri
     }
     assert.equal(arms[0].hash, arms[1].hash);
     for (const arm of arms) delete arm.hash;
+    const append = extra ? await page.evaluate(() => globalThis.appendReport) : undefined;
+    if (extra) {
+      assert.equal(append.verdict, 'covered');
+      assert(append.added > 0);
+      assert(append.capsules > 0);
+      assert(Object.hasOwn(heapReport, 'clone'));
+    }
+    await metricsSession.detach();
     if (process.env.OPEN_RESULT)
-      writeFileSync(process.env.OPEN_RESULT, JSON.stringify({ rows, arms }) + '\n');
+      writeFileSync(
+        process.env.OPEN_RESULT,
+        JSON.stringify({ rows, arms, append, ...(extra ? { heapReport } : {}) }) + '\n',
+      );
     return;
   }
   const before = await open();
