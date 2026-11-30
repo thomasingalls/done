@@ -8,6 +8,8 @@ import { setup } from './service-fixture.mjs';
 import { historyHttp } from './http-fixture.mjs';
 import { isPrunedDecision } from '../../account-service/prunedDecision.ts';
 import { historyCheckpointHash } from '../../account-protocol/historyCheckpoint.ts';
+const profile =
+  process.env.HISTORY_TIMING_PROFILE === '1' ? await import('./mutation-stage-profile.mjs') : undefined;
 const size = Number(process.env.HISTORY_TIMING_ROWS);
 const traffic = process.env.HISTORY_TIMING_TRAFFIC === '1';
 const selected = process.env.HISTORY_TIMING_ACTION;
@@ -43,13 +45,16 @@ test('time signed history mutations through the scoped HTTP route', { skip: !siz
   };
   for (let i = 1; i < size; i++) await upload();
   const old = await f.create(null, [head]);
+  let firstPublishMs;
   // Prerequisite for a full-depth prune. The predecessor is issued before measuring the next pair.
   for (const [action, payload] of [
     ['publish', old],
     ['admit', await f.admit(old)],
   ]) {
     const r = await request(action, payload);
+    const start = performance.now();
     assert.equal((await f.exchange(r)).ok, true, 'predecessor ' + action);
+    if (action === 'publish') firstPublishMs = Math.round(performance.now() - start);
   }
   await upload();
   const next = await f.create(old, [head]),
@@ -75,10 +80,16 @@ test('time signed history mutations through the scoped HTTP route', { skip: !siz
       began = performance.now(),
       startPosition = position;
     // Observe completion of this invocation even if HTTP closes first. Never inspect request bodies.
-    let completion;
+    let completion, stages;
     const original = f.f.core.exchangeHistoryCheckpoint;
     f.f.core.exchangeHistoryCheckpoint = function (...args) {
+      const finish = profile?.measureNextMutation();
       completion = original.apply(this, args);
+      if (finish) {
+        completion = completion.finally(() => {
+          stages = finish();
+        });
+      }
       return completion;
     };
     let done = false,
@@ -133,6 +144,7 @@ test('time signed history mutations through the scoped HTTP route', { skip: !siz
     console.log(
       JSON.stringify({
         action,
+        ...(stages && { stagesMs: stages, firstPublishMs }),
         traffic,
         startPosition,
         offered,
