@@ -161,3 +161,5 @@ Phase130 follow-up: durable local preparation is implemented behind its own defa
 `VITE_ACCOUNT_RETENTION_RESUME` experiment. This does not enable the service policy or clear its
 activation blocker: whole-client preparation/editing contention must still meet2.5s peer p95 and
 phone/session budgets must be established separately. See [the implemented boundary](account-local-retention-preparation-journal.md#implemented-boundary-phases128130).
+
+The 2026-11-30 start criterion measures from the original due time through the first eligible turn. The durability and authenticated catalog recheck waits remain. Use the [current part-A scorer](../test/automatic-history-lab/score.py) for subsequent lab runs. The phase 594 scorer and historical results retain their original definition.

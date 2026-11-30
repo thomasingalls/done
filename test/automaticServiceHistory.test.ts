@@ -1674,28 +1674,31 @@ it('phase 592 with phase 590: a paused discard still ends when the other device 
     f.run.dispose();
   }
 });
-it('phase 592: a kept condition that fails just after a recheck holds the paused action, and once it holds again the action starts at once: the wait it had done still counts', async () => {
-  const f = fixture();
-  const o = chain(f);
-  o.during = (c, index) => {
-    // The page is hidden while the recheck runs.
-    if (c === 'inspect' && index === 1) f.unmet(['sync', 'visible']);
-  };
-  f.run.refresh();
-  await f.tick(B + 10000);
-  f.run.hint();
-  await f.tick(B);
-  expect(f.commands).toEqual(['inspect', 'inspect']);
-  expect(vi.getTimerCount()).toBe(0);
-  // Visible again 30 s after the recheck, well before another whole bound.
-  await f.tick(20000);
-  f.unmet(['sync']);
-  f.run.activity();
-  await f.tick(0);
-  expect(f.commands).toEqual(['inspect', 'inspect', 'discard']);
-  expect(f.runs[2]!.at).toBe(2 * B + 30000);
-  f.run.dispose();
-});
+it.each(['visible', 'durable'] as const)(
+  'a fresh recheck keeps the served wait while %s holds the paused action',
+  async (unmet) => {
+    const f = fixture();
+    const o = chain(f);
+    o.during = (c, index) => {
+      // Visibility or pending writing can still block the action after its catalog check.
+      if (c === 'inspect' && index === 1) f.unmet(['sync', unmet]);
+    };
+    f.run.refresh();
+    await f.tick(B + 10000);
+    f.run.hint();
+    await f.tick(B);
+    expect(f.commands).toEqual(['inspect', 'inspect']);
+    expect(vi.getTimerCount()).toBe(0);
+    // Eligible again 30 s after the recheck, well before another whole bound.
+    await f.tick(20000);
+    f.unmet(['sync']);
+    f.run.activity();
+    await f.tick(0);
+    expect(f.commands).toEqual(['inspect', 'inspect', 'discard']);
+    expect(f.runs[2]!.at).toBe(2 * B + 30000);
+    f.run.dispose();
+  },
+);
 it('phase 592: an action that fails after a recheck let its sequence go on waits for a new event, as before; the hint the recheck answered does not re-arm it', async () => {
   const f = fixture();
   const o = chain(f);
