@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { CoverageIdentityConflict } from '../src/crdt/localBaselineError';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   createAutomaticLocalRetention,
@@ -98,4 +99,24 @@ it('contains observer exceptions and sends one final close snapshot, then detach
   f.calls[0]!.finish({ kind: 'removed' });
   await f.tick(RETRY);
   expect(seen).toEqual(['waiting', 'running', 'closed']);
+});
+
+it.each([
+  [new CoverageIdentityConflict(), 'coverage-identity-conflict'],
+  [
+    Object.assign(new Error('coverage-identity-conflict'), { code: 'coverage-identity-conflict' }),
+    'owner-error',
+  ],
+] as const)('reports only a proved coverage conflict on halt', async (error, reason) => {
+  const f = fixture();
+  f.run.wake();
+  await f.tick(QUIET);
+  f.calls[0]!.fail(error);
+  await f.tick(0);
+  expect(f.run.status).toEqual({ phase: 'halted', reason });
+  expect(f.run.retry()).toBe(false);
+  f.run.wake();
+  await f.tick(RETRY * 3);
+  expect(f.calls).toHaveLength(1);
+  f.abort.abort();
 });

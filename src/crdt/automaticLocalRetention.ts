@@ -7,7 +7,7 @@ import {
   isPriorityOnlyMaintenanceInterruption,
 } from './contentMaintenance';
 import { PreparationCapacity } from './preparationCapacity';
-import { LocalBaselineError } from './localBaselineError';
+import { CoverageIdentityConflict, LocalBaselineError } from './localBaselineError';
 import { copyRetentionDetail, type LocalRetentionDetail } from './localRetentionDetail';
 import { PREPARATION_SETUP_RATIO } from './retentionPreparation';
 import {
@@ -143,6 +143,7 @@ export function watchLocalRetentionHold(
   });
 }
 const ownerErrorCode = (cause: unknown): string => {
+  if (cause instanceof CoverageIdentityConflict) return 'coverage-identity-conflict';
   if (cause instanceof LocalBaselineError) {
     const code: unknown = Object.getOwnPropertyDescriptor(cause, 'reason')?.value;
     return ['scope', 'integrity', 'ineligible', 'history-required'].includes(code as string)
@@ -632,12 +633,12 @@ export function createAutomaticLocalRetention(options: {
       // failure into an automatic retry or reinterpret it as permission to remove anything.
       if (!closed) {
         halted = true;
-        reason = 'owner-error';
         detail = undefined;
         releaseHold();
         // Do not read arbitrary error names, messages, causes, stacks or getters.
         // This closed application class has data-free codes; all other failures stay generic.
         ownerError = ownerErrorCode(cause);
+        reason = ownerError === 'coverage-identity-conflict' ? ownerError : 'owner-error';
       }
     } finally {
       if (passBegun && reduction && !closed)

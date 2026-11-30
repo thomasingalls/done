@@ -11,7 +11,7 @@ import type { OpenedRecord } from './contentRecord';
 import { decodeSourceCapsule, eraseCapsule } from './sourceCapture';
 import { networkRoute } from './spoolRecord';
 import type { CpuCheckpoint } from './cpuBudget';
-import { LocalBaselineError } from './localBaselineError';
+import { CoverageIdentityConflict, LocalBaselineError } from './localBaselineError';
 import { compareIdentityCoverage, type IdentityCoverage } from './identityCoverage';
 
 interface Evidence {
@@ -116,12 +116,6 @@ export async function retentionEvidence(
   }
 }
 
-export class CoverageIdentityConflict extends Error {
-  readonly code = 'coverage-identity-conflict';
-  constructor() {
-    super('coverage-identity-conflict');
-  }
-}
 export type CoverageFailure = {
   stage: 'source' | 'transfer' | 'candidate';
   verdict: Exclude<IdentityCoverage, 'covered'>;
