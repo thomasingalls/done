@@ -9,13 +9,13 @@ import {
   verifyHistoryCheckpointPage,
 } from '../../account-protocol/historyExchange.ts';
 const zero = '00'.repeat(32);
-export async function setup(t, hook = () => {}, { writerId } = {}) {
+export async function setup(t, hook = () => {}, { writerId, now = () => 1000 } = {}) {
   const authority = authorityFixture(t);
   const options = {
     authority,
     sessions: { pin: authority.pin, operatorKey: authority.key },
     membershipContinuation: true,
-    now: () => 1000,
+    now,
     hook,
   };
   const x = await ready(t, options);
