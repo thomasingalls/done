@@ -1,0 +1,42 @@
+{
+  "pairs": 4096,
+  "before": {
+    "counts": {
+      "content": 8198,
+      "heads": 16384,
+      "outbound": 12292
+    },
+    "ms": 16178.599998474121,
+    "status": "active",
+    "charCount": 4109,
+    "fullChecks": 1,
+    "work": {
+      "coverageDirectProofs": 0,
+      "coverageBaselines": 0,
+      "startupValidations": 1,
+      "loads": 5,
+      "loadedRows": 110622,
+      "inboundVerifications": 2
+    }
+  },
+  "after": {
+    "counts": {
+      "content": 1,
+      "heads": 16384,
+      "outbound": 12292
+    },
+    "ms": 15334.30000114441,
+    "status": "active",
+    "charCount": 4109,
+    "fullChecks": 1,
+    "work": {
+      "coverageDirectProofs": 8192,
+      "coverageBaselines": 0,
+      "startupValidations": 1,
+      "loads": 5,
+      "loadedRows": 86031,
+      "inboundVerifications": 2
+    }
+  },
+  "removed": 8198
+}
