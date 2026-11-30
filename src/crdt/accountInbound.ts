@@ -396,6 +396,33 @@ async function openInboundEntry(
     throw cause;
   }
 }
+/** Stored replay has authenticated the retained and competing decisions at this position.
+ * The latter's frames are evidence only. Lend them to the identity check and erase them here. */
+export async function observeAuthenticatedFork(
+  context: InboundContext,
+  entry: { envelope: Bytes; proof: Bytes },
+  position: number,
+  lifetime: InboundLifetime,
+  observe: (updates: readonly Bytes[]) => void,
+) {
+  const current = () => lifetime.assertCurrent();
+  current();
+  if (!context.retained || position > context.prefix.position) fail('prefix');
+  const opened = await openInboundEntry(
+    context,
+    entry,
+    position,
+    context.retained.previous,
+    guardedSubtle(current),
+    current,
+  );
+  try {
+    current();
+    observe(opened.body.updates);
+  } finally {
+    for (const update of opened.body.updates) update.fill(0);
+  }
+}
 /** Private call construction only. Saved originals may have no legacy per-position encoding to
  * compare; that never makes their expired request live, or permits an empty/duplicate receipt. */
 type InboundVerificationMode =

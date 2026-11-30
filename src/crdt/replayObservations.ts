@@ -7,11 +7,15 @@ import type { CpuCheckpoint } from './cpuBudget';
  * is never a substitute. The receiver lends plaintext only until its verification callback returns. */
 export function replayObservations() {
   const originals: Bytes[] = [];
+  const forks: Bytes[] = [];
   const observe = (updates: readonly Bytes[]) => {
     for (const bytes of updates) originals.push(bytes.slice());
   };
   return {
     observe,
+    observeFork(updates: readonly Bytes[]) {
+      for (const bytes of updates) forks.push(bytes.slice());
+    },
     async sources(capsules: Iterable<Bytes>, route: CaptureRoute, step: CpuCheckpoint) {
       for (const bytes of capsules) {
         const pause = step();
@@ -28,11 +32,14 @@ export function replayObservations() {
       return {
         saved: records.filter((r) => r.kind === 'update' || r.kind === 'state').map((r) => r.bytes),
         originals,
+        forks,
       };
     },
     clear() {
       for (const bytes of originals) bytes.fill(0);
       originals.length = 0;
+      for (const bytes of forks) bytes.fill(0);
+      forks.length = 0;
     },
   };
 }

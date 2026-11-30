@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { memberFixture } from './fixtures.mjs';
 import { inspectInbound, verifyInboundLedger } from '../../src/crdt/inboundLedger';
 import { retentionEvidence, eraseOriginals } from '../../src/crdt/retentionCoverage';
-import { compareIdentityCoverage } from '../../src/crdt/identityCoverage';
+import { compareIdentityCoverage, compareOrdinaryCoverage } from '../../src/crdt/identityCoverage';
 import { replayObservations } from '../../src/crdt/replayObservations';
 import { Y } from '../../src/crdt/yjs';
 
@@ -47,12 +47,53 @@ it.each([
       undefined,
       undefined,
       o.observe,
+      o.observeFork,
     );
     expect([...state.peers.values()].some((p) => p.conflict)).toBe(true);
     const ordinary = o.evidence(a.rows);
     expect(await compareIdentityCoverage(ordinary.saved, ordinary.originals, () => undefined)).toBe(
       'covered',
     );
+    expect(ordinary.forks.length).toBe(1);
+    expect(
+      await compareOrdinaryCoverage(
+        ordinary.saved,
+        ordinary.originals,
+        ordinary.forks,
+        () => undefined,
+      ),
+    ).toBe(otherId === 77 ? 'coverage-identity-conflict' : 'covered');
+    // Even at an authenticated fork the admitted envelope still needs matching saved writing.
+    if (otherId !== 77) {
+      expect(
+        await compareOrdinaryCoverage(
+          [text(otherId, 'B')],
+          ordinary.originals,
+          ordinary.forks,
+          () => undefined,
+        ),
+      ).toBe('missing');
+      // A conflict label without the first durable receipt cannot create an exemption.
+      const orphan = a.rows.filter((row) => row.seq !== a.rows.at(-1).seq - 1);
+      const orphanCensus = inspectInbound(orphan, a.ctx.route, a.ctx.inbound);
+      let forkFrames = 0;
+      await expect(
+        verifyInboundLedger(
+          orphanCensus,
+          orphan,
+          a.ctx.inbound,
+          a.ctx,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          (updates) => {
+            forkFrames += updates.length;
+          },
+        ),
+      ).rejects.toThrow();
+      expect(forkFrames).toBe(0);
+    }
     const deletion = await retentionEvidence(a.rows, c, a.ctx, () => undefined);
     try {
       expect(deletion.originals.length).toBe(2);

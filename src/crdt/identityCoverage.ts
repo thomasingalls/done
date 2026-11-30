@@ -395,7 +395,30 @@ export async function compareIdentityCoverage(
   originals: readonly Uint8Array[],
   checkpoint: CpuCheckpoint,
 ): Promise<IdentityCoverage> {
+  return compareFrames(savedRows, originals, [], checkpoint, false);
+}
+
+/** Only ordinary replay may omit an authenticated competing envelope from the replay
+ * obligations. It remains a raw observation for clock identity. Retention always uses the
+ * stricter comparison above, including the saved competing receipt as an original. */
+export function compareOrdinaryCoverage(
+  saved: readonly Uint8Array[],
+  admitted: readonly Uint8Array[],
+  forks: readonly Uint8Array[],
+  checkpoint: CpuCheckpoint,
+) {
+  return compareFrames(saved, admitted, forks, checkpoint, true);
+}
+
+async function compareFrames(
+  savedRows: readonly Uint8Array[],
+  originals: readonly Uint8Array[],
+  forks: readonly Uint8Array[],
+  checkpoint: CpuCheckpoint,
+  ordinary: boolean,
+): Promise<IdentityCoverage> {
   let interrupted = false;
+  let unreadable = false;
   const step: CpuCheckpoint = () => {
     try {
       const pause = checkpoint();
@@ -413,14 +436,30 @@ export async function compareIdentityCoverage(
     for (const bytes of rows) {
       const pause = step();
       if (pause) await pause;
-      frames.push(decode(bytes));
+      try {
+        frames.push(decode(bytes));
+      } catch (error) {
+        if (!ordinary) throw error;
+        unreadable = true;
+      }
     }
     return frames;
   };
   try {
     const saved = await read(savedRows),
-      other = await read(originals);
-    const agreement = await compareClaims([...saved, ...other], step);
+      savedUnknown = unreadable,
+      other = await read(originals),
+      competing = await read(forks);
+    const agreement = await compareClaims([...saved, ...other, ...competing], step);
+    if (ordinary) {
+      if (agreement === 'coverage-identity-conflict') return agreement;
+      // Uninterpreted saved bytes could cover a seemingly absent frame. The independently
+      // authenticated receiver still checks admitted logical coverage before this comparison.
+      if (savedUnknown) return 'unresolved';
+      const replay = await replayCoverage(saved, other, step);
+      if (replay === 'missing') return replay;
+      return unreadable || agreement === 'unresolved' ? 'unresolved' : replay;
+    }
     return agreement === 'agree' ? await replayCoverage(saved, other, step) : agreement;
   } catch (error) {
     if (interrupted) throw error;

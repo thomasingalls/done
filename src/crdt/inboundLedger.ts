@@ -36,6 +36,7 @@ import {
 import { membershipEventEpoch } from './accountMembership';
 import {
   verifyStoredInboundReceipt,
+  observeAuthenticatedFork,
   inspectOwnedInboundReceipt,
   inspectOwnedInboundRequest,
   type InboundReceiptTurn,
@@ -838,6 +839,7 @@ export async function verifyInboundLedger(
   continuation?: { state: InboundState; after: number },
   syntaxTurn?: InboundReceiptTurn,
   observeOriginals?: (updates: readonly Bytes[], sequence: number) => void,
+  observeFork?: (updates: readonly Bytes[]) => void,
 ): Promise<InboundState> {
   countLedgerWork('inboundVerifications');
   const clone = (s: InboundState): InboundState => ({
@@ -941,8 +943,17 @@ export async function verifyInboundLedger(
         for (const selected of receipt.entries) {
           lifetime.assertCurrent();
           const result = selected.result;
-          if (result.kind === 'conflict') state.conflict = true;
-          else if (result.kind === 'received') {
+          if (result.kind === 'conflict') {
+            if (observeFork)
+              await observeAuthenticatedFork(
+                context,
+                selected.original,
+                result.position,
+                lifetime,
+                observeFork,
+              );
+            state.conflict = true;
+          } else if (result.kind === 'received') {
             observeOriginals?.(result.updates, record.seq);
             if (reuse?.checkCoverage) await reuse.checkCoverage(result.updates);
             else if (reuse) reuse.coverage.check(records, result.updates);
