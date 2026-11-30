@@ -3,6 +3,7 @@
 // publisher to leave the other behind. Each signed response and retired-cut proof still
 // flows through the normal service and owner checks. No seam sets foldDue or delays the key.
 import { build } from 'vite';
+import { foldReadbackPlugin } from '../fold-readback/plugin.mjs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 export async function retiredDeviceBundle() {
@@ -179,6 +180,9 @@ export async function retiredDeviceBundle() {
           return source;
         },
       },
+      ...(process.env.FOLD_READBACK === 'suffix' || process.env.FOLD_FAULT
+        ? [foldReadbackPlugin()]
+        : []),
     ],
     build: {
       write: false,

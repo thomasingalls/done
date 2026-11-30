@@ -358,7 +358,43 @@ export async function reducedDeviceInstall(
     });
     const mode = process.env.FOLD_MEASURE;
     const { foldMeasurement } = await import('./fold-measurement.mjs');
+    if (process.env.FOLD_FAULT) {
+      const refused = await page.evaluate(async () => {
+        let kind;
+        try {
+          kind = await globalThis.retiredReceive();
+        } catch {
+          kind = 'refused';
+        }
+        return {
+          injected: globalThis.injectedFoldFault === true,
+          published: globalThis.retiredObservation.verifiedAt !== undefined,
+          kind: typeof kind === 'string' ? kind : !!kind,
+        };
+      });
+      assert.equal(refused.injected, true);
+      assert.equal(refused.published, false);
+      assert.equal(refused.kind, 'refused');
+      appendFileSync(
+        process.env.FOLD_RESULTS,
+        JSON.stringify({
+          reader: process.env.FOLD_READBACK,
+          fault: process.env.FOLD_FAULT,
+          ...refused,
+        }) + '\n',
+      );
+      return;
+    }
     const row = await page.evaluate(foldMeasurement, mode);
+    row.reader = process.env.FOLD_READBACK;
+    if (process.env.FOLD_READBACK === 'suffix') {
+      row.incrementalInstalls = await page.evaluate(() => globalThis.foldExtensionCount ?? 0);
+      if (process.env.FOLD_COMPARE) {
+        row.matchedFull = await page.evaluate(() => globalThis.foldCompared ?? 0);
+        assert.equal(row.matchedFull, row.incrementalInstalls);
+      }
+      assert.ok(row.incrementalInstalls > 0, 'Actual committed install exercised cheaper readback');
+    }
     row.depth = depth;
     row.suffix = Number(process.env.FOLD_SUFFIX || 1024);
     appendFileSync(process.env.FOLD_RESULTS, JSON.stringify(row) + '\n');

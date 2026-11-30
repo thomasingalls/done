@@ -13,6 +13,7 @@ import {
 } from '../src/crdt/contentRecord';
 import { sameAccountLedger } from '../src/crdt/incrementalAccountLedger';
 import type { SessionTask } from '../src/crdt/writeSession';
+import { decodeHistoryInstall, encodeHistoryInstall } from '../src/crdt/historyInstall';
 import { makeSourceCapsule } from '../src/crdt/sourceCapture';
 import { encodeDeliveryEntry, publicationState } from '../src/crdt/deliveryRecord';
 import { decodePositionResponse } from '../account-protocol/positionDecision';
@@ -192,7 +193,7 @@ it('unallocated capsule coverage is checked before the view is installed', async
   await expect(x.reuse.advance(task, a.records, x.c, a.counter, {})).rejects.toThrow();
   expect(x.reuse.matches(x.c)).toBe(false);
 });
-it('old-row replacement and checkpoint installation require full replay', async () => {
+it('old-row replacement forces replay and a supported installation must match independent replay', async () => {
   const x = await fixture();
   await x.f.appendPeer();
   let a = await x.suffix();
@@ -204,8 +205,15 @@ it('old-row replacement and checkpoint installation require full replay', async 
   const y = await fixture();
   await y.f.appendHistory();
   a = await y.suffix();
-  expect(await y.reuse.advance(task, a.records, y.c, a.counter, {})).toBeUndefined();
-  expect(y.reuse.matches(y.c)).toBe(false);
+  const installed = await y.reuse.advance(task, a.records, y.c, a.counter, {});
+  if (process.env['FOLD_READBACK'] === 'suffix') {
+    expect(installed).toBeDefined();
+    expect(sameAccountLedger(installed!.ledger, (await y.replay()).ledger)).toBe(true);
+    y.reuse.compare(await y.replay());
+  } else {
+    expect(installed).toBeUndefined();
+    expect(y.reuse.matches(y.c)).toBe(false);
+  }
 });
 it('the reference comparison refuses changed retained delivery obligations even with identical rows', async () => {
   const x = await fixture();
@@ -271,4 +279,80 @@ it('the reference audit becomes due after 256 appended rows without waiting for 
   expect(await x.reuse.advance(task, a.records, x.c, a.counter, {})).toBeDefined();
   expect(x.reuse.due()).toBe(true);
   expect(x.reuse.delay()).toBe(0);
+});
+
+// The experimental suffix reader is injected by the test configuration; production falls
+// through to the full reader. Both inspect independently recomputed event witnesses.
+it.each([
+  'missing snapshot content',
+  'invalid admission signature',
+  'changed checkpoint ciphertext',
+  'different reader',
+] as const)('the readback refuses a correctly witnessed installation with %s', async (change) => {
+  const x = await fixture();
+  await x.f.appendHistory();
+  const record = x.rows.at(-1)!;
+  const install = decodeHistoryInstall(record.bytes);
+  const flip = (hex: string) => (hex.startsWith('0') ? '1' : '0') + hex.slice(1);
+  switch (change) {
+    case 'missing snapshot content':
+      x.rows.at(-2)!.bytes = Uint8Array.of(0, 0);
+      break;
+    case 'invalid admission signature':
+      install.admission.signature = flip(install.admission.signature);
+      break;
+    case 'changed checkpoint ciphertext':
+      install.checkpoint.ct = flip(install.checkpoint.ct);
+      break;
+    case 'different reader':
+      install.reader = flip(install.reader);
+      break;
+  }
+  record.bytes = encodeHistoryInstall(install);
+  await expect(x.replay()).rejects.toThrow();
+  await expect(
+    (async () => {
+      const a = await x.suffix();
+      return (await x.reuse.advance(task, a.records, x.c, a.counter, {})) ?? (await x.replay());
+    })(),
+  ).rejects.toThrow();
+});
+
+it('matches complete replay before and after a fold across mixed generated suffixes', async () => {
+  await fc.assert(
+    fc.asyncProperty(fc.array(fc.boolean(), { minLength: 2, maxLength: 6 }), async (actions) => {
+      const x = await fixture();
+      let reader = x.reuse;
+      const step = async (fold = false) => {
+        const a = await x.suffix();
+        const reference = await x.replay();
+        const next = await reader.advance(task, a.records, x.c, a.counter, {});
+        if (next) {
+          expect(sameAccountLedger(next.ledger, reference.ledger)).toBe(true);
+          expect(next.records).toEqual(reference.records);
+          reader.compare(reference);
+        } else {
+          if (fold && process.env['FOLD_READBACK'] === 'suffix')
+            throw Error('Experimental fold was not exercised');
+          reader.clear();
+          reader = await createBaselineReuse(task, reference, x.c, a.counter, {});
+          clean.push(reader.clear);
+        }
+      };
+      for (const own of actions) {
+        if (own) await x.f.appendOwn();
+        else await x.f.appendPeer();
+        await step();
+      }
+      await x.f.appendHistory();
+      await step(true);
+      await x.f.appendPeer();
+      await step();
+      await x.f.appendOwn();
+      await step();
+      await x.f.appendHistory();
+      await step(true);
+    }),
+    { seed: 629, numRuns: 8 },
+  );
 });
