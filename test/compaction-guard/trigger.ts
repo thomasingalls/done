@@ -12,7 +12,7 @@ import { Y } from '../../src/crdt/yjs';
 // The measured storage is independent of the editor. Feed the actual new content frames to its
 // native admission accounting, with the existing document as a single opening frame. This avoids
 // counting the starting backlog itself as 128 newly accepted edits.
-export async function scheduler(seed: Bytes[]) {
+export async function scheduler(seed: Bytes[], trim?: () => Promise<void>) {
   let request!: OwnedReceiveQueue;
   let fired = 0;
   const abort = new AbortController();
@@ -31,6 +31,7 @@ export async function scheduler(seed: Bytes[]) {
       abort.abort();
     },
     async compactContent() {
+      if (trim) await trim();
       fired++;
       return {
         status: 'retained',

@@ -3,11 +3,11 @@ import test from 'node:test';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'vite';
-import { native } from '../account-editing/fixtures.mjs';
+import { native, selected as selectLegacy } from '../account-editing/fixtures.mjs';
 import { selected, args } from '../account-receive/fixtures.mjs';
 import { fixtureAcceptance, head, response, signBytes } from '../account-decisions/oracle.mjs';
 const pairs = Number(process.env.OPEN_PAIRS ?? 4096);
-test('open the same generated Account through the editor before and after the first trim', async (t) => {
+async function fixture(t) {
   const b = await build({
     configFile: false,
     logLevel: 'error',
@@ -32,6 +32,27 @@ test('open the same generated Account through the editor before and after the fi
   f.page = f.context.pages()[0];
   await f.setup(f.page);
   assert.equal(await f.page.evaluate(() => Harness.usesFakeStorage()), true);
+  return f;
+}
+test('older Account editor keeps every content row during ordinary maintenance', async (t) => {
+  const f = await fixture(t);
+  const item = await selectLegacy(f, 'old-editor');
+  await f.page.evaluate(async (item) => {
+    const owner = await Harness.openOwnedAccountWorkspace(optionsFor(item));
+    try {
+      await owner.workspace.whenDurable();
+      const before = await Harness.sizes(item.scope.principalId, item.scope.workspaceId);
+      if (before.content < 2) throw Error('Need a compactable Account');
+      await Harness.measureRetained(() => owner.compactContent());
+      const after = await Harness.sizes(item.scope.principalId, item.scope.workspaceId);
+      if (JSON.stringify(before) !== JSON.stringify(after)) throw Error('Account rows changed');
+    } finally {
+      await owner.workspace.close();
+    }
+  }, args(item));
+});
+test('a receiving Account retains content on trim and reopens with identical writing', async (t) => {
+  const f = await fixture(t);
   const item = await selected(f, 'open-proof'),
     page = f.page;
   await page.evaluate(async (item) => {
@@ -85,6 +106,8 @@ test('open the same generated Account through the editor before and after the fi
             'inboundVerifications',
           ].map((k) => [k, end.work[k] - m.work[k]]),
         );
+      await o.workspace.whenDurable();
+      const retainedMs = await Harness.measureRetained(() => o.compactContent());
       const snap = o.workspace.snapshot();
       const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', snap))).join(
         ',',
@@ -92,6 +115,7 @@ test('open the same generated Account through the editor before and after the fi
       await o.workspace.close();
       return {
         counts,
+        retainedMs,
         ms,
         status,
         charCount: writing.length,
@@ -104,11 +128,11 @@ test('open the same generated Account through the editor before and after the fi
   assert.equal(before.status, 'active');
   assert.ok(before.charCount >= pairs);
   const trim = await page.evaluate((item) => Harness.trim(item.slotId, item.code), args(item));
-  assert.equal(trim.status, 'compacted');
+  assert.deepEqual([trim.status, trim.removed], ['retained', []]);
   const after = await open();
   assert.equal(after.hash, before.hash);
   assert.equal(after.status, 'active');
-  assert.equal(after.counts.content, 1);
+  assert.equal(after.counts.content, before.counts.content);
   assert.equal(after.counts.heads, before.counts.heads);
   assert.equal(after.counts.outbound, before.counts.outbound);
   const report = { pairs, before, after, removed: trim.removed.length };

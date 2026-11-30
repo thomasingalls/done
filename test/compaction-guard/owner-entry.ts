@@ -288,3 +288,28 @@ export async function sizes(principal: string, workspace: string) {
     db.close();
   }
 }
+
+// Probe only the live trim call. Fixture census, owner startup and journal flush are separate.
+export async function measureRetained(
+  trim: () => Promise<{ status: string; removed: readonly number[] }>,
+) {
+  const calls: string[] = [];
+  const probe = await req(indexedDB.open('trim-observation'));
+  const db = Object.getPrototypeOf(probe);
+  probe.close();
+  const transaction = db.transaction;
+  db.transaction = function (...args: unknown[]) {
+    calls.push('transaction');
+    return transaction.apply(this, args);
+  };
+  try {
+    const start = performance.now();
+    const receipt = await trim();
+    const elapsed = performance.now() - start;
+    if (receipt.status !== 'retained' || receipt.removed.length || calls.length)
+      throw Error('Ordinary Account trim reached storage or changed content');
+    return elapsed;
+  } finally {
+    db.transaction = transaction;
+  }
+}

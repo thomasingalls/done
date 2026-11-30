@@ -44,6 +44,7 @@ import {
 } from './accountLedgerMetrics';
 import {
   compactContent,
+  retainAccountContent,
   equalStoredRecord,
   type DiskState,
   type WorkerCompactionCommit,
@@ -148,6 +149,7 @@ export const createContentOwner = (
   scope: ContentIdentity,
   generation: number,
   crypt: ContentCrypto,
+  workspace: 'local' | 'account' = 'local',
 ) => {
   if (
     crypt.readBaseline &&
@@ -1916,6 +1918,8 @@ export const createContentOwner = (
       checkJournal: () => void,
       workerCommit?: WorkerCompactionCommit,
     ) => {
+      if (workspace === 'account')
+        return retainAccountContent(task, { storeId: scope.storeId, generation });
       if (metadata?.active()) {
         const rows = await load(task);
         eraseVerified(rows);

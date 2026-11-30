@@ -749,7 +749,7 @@ export const resumeCustodyCreation = (
 const prepareCustody = (
   input: CustodyAuthority,
   code: string,
-  content: boolean,
+  content: boolean | 'account',
   withJournal = false,
   preactive = false,
   validateRecords?: ContentCrypto['validate'],
@@ -891,7 +891,15 @@ const prepareCustody = (
           guardedSubtle(() => task.step(() => {})),
         ),
       );
-      await loadKeys(task, scope, record, root!, keys, content, withJournal || recoveryJournal);
+      await loadKeys(
+        task,
+        scope,
+        record,
+        root!,
+        keys,
+        Boolean(content),
+        withJournal || recoveryJournal,
+      );
       root!.fill(0);
       root = undefined;
       db!.close();
@@ -953,6 +961,7 @@ const prepareCustody = (
             verify: (task, payload, mac) =>
               task.wait(() => crypto.subtle.verify('HMAC', keys.metadata!, mac, payload)),
           },
+          content === 'account' ? 'account' : 'local',
         );
         const initialJournal =
           initialAccount && accountWorkerRuntime(authority.slotId)
@@ -1541,7 +1550,7 @@ export const prepareAccountCustody = (
   prepareCustody(
     input,
     code,
-    true,
+    'account',
     true,
     false,
     validateRecords,

@@ -9532,3 +9532,13 @@ The operator also requested design work on `COVERAGE-SAME-IDENTITY` before chang
 ### 2026-11-29 — Adopt the phase 599 evidence boundary for Account coverage
 
 The operator adopted the phase 599 rule. Coverage requires the existing replay and deletion evidence plus agreement among independently available descriptions of overlapping Yjs items wherever placement and live content can be compared. A demonstrated contradiction stops the operation and preserves its evidence. Native erasure or position-specific normalization can establish compatibility only to the extent the retained evidence permits. Pending dependencies keep their original framing until they can be resolved. The next authorized implementation is a test-only reference comparator with independent expected verdicts. Production integration is a later decision.
+
+### 2026-11-30 — Retain ordinary Account content rows until verified local reduction
+
+Asked “Stop ordinary Account trims and keep the rows until a verified reduction?”, the operator answered “Yes, keep the rows”. This applies to every Account owner, including the older local-only Account editor. Phase 604’s guarded writer is retired. Local workspaces retain their existing compaction policy.
+
+### 2026-11-30 — Measure held input during a retired-cut fold installation
+
+The operator ruled: “18ms of held keys would be fine, probably. under 100ms is pushing it but fine to get the release out.” They added: “i guess the measurement is what decides what's needed - i'm looking for what would be the least likely to be a perceptible pause to a user typing. i suspect that somebody typing furiously for an extended period might *also* trip this case, so i want to be sure we're not interrupting them either.”
+
+Phase 611’s 18.2 ms observation permits work to continue. The release decision uses both the full held interval at the two specified history depths and key acceptance under sustained typing. A held attempt that defers is a defect even below the time bound. The final fenced check still authorizes the commit.

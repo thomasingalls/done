@@ -53,7 +53,7 @@ import {
   type ContentCounter,
 } from './contentRecord';
 import { eraseJournalSnapshot, type ObservedEntry } from './journalStore';
-import { validateContentUpdates } from './contentCompaction';
+import { retainAccountContent } from './contentCompaction';
 import { createAdmissionOwner } from './admissionQueue';
 import { createAdmittedWorkspace } from './admittedWorkspace';
 import type { AccountWorkspaceOptions } from './accountWorkspace';
@@ -624,36 +624,7 @@ export async function openAccountCaptureOwner(
         ),
       ),
     compactContent: (interrupt?: AbortSignal) =>
-      run(async (ownedTask) => {
-        const task = maintenanceTask(ownedTask, interrupt);
-        // The generic compactor already retains every outbound row. Validate capsule syntax/identity
-        // before it may delete any content, including exact journal/disk overlap.
-        await withSnapshot(task, async (journal) => {
-          const records = await owner!.carrier.load(task);
-          let recovered;
-          try {
-            recovered = recovery(records, journal);
-          } finally {
-            for (const r of records) r.bytes.fill(0);
-            for (const r of recovered?.journal ?? []) r.bytes.fill(0);
-          }
-        });
-        return owner!.carrier.compact(task, () => {
-          const entries = owner!.journal.snapshot();
-          try {
-            for (const entry of entries) {
-              const c = decodeSourceCapsule(entry.bytes, route);
-              try {
-                validateContentUpdates(c.sources.map((s) => s.bytes));
-              } finally {
-                eraseCapsule(c);
-              }
-            }
-          } finally {
-            eraseJournalSnapshot(entries);
-          }
-        });
-      }),
+      live.run((task) => retainAccountContent(maintenanceTask(task, interrupt), owner!.describe())),
   });
   return {
     copyMirrorOpening: () =>

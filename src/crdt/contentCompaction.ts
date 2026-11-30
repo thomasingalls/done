@@ -36,6 +36,19 @@ export interface ContentCompactionReceipt {
   readonly stateSequence: number | null;
   readonly removed: readonly number[];
 }
+/** Ordinary Account maintenance preserves the original observations for verified reduction. */
+export const retainAccountContent = (
+  task: SessionTask,
+  { storeId, generation }: Pick<ContentCompactionReceipt, 'storeId' | 'generation'>,
+) =>
+  task.step(() => ({
+    status: 'retained' as const,
+    storeId,
+    generation,
+    stateSequence: null,
+    removed: [],
+  }));
+
 /** Same-realm native Worker continuation; task/verification authority never crosses the port. */
 export interface WorkerCompactionCommit {
   checkJournal(): Promise<void>;
