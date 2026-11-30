@@ -76,6 +76,10 @@ test('time signed history mutations through the scoped HTTP route', { skip: !siz
       assert.equal(ready.ok,true,'quiet setup for '+selected);
       continue;
     }
+    const coldPrune =
+      profile && selected === 'prune' && traffic
+        ? (await import('./cold-prune-timing.mjs')).captureColdPrune(f, request, size)
+        : undefined;
     const r = await request(action, payload),
       began = performance.now(),
       startPosition = position;
@@ -158,6 +162,7 @@ test('time signed history mutations through the scoped HTTP route', { skip: !siz
       }),
     );
     assert.equal(authoritative, completed.ok, 'durable result agrees after HTTP');
+    if (coldPrune) t.diagnostic('coldPrune ' + JSON.stringify(await coldPrune(payload)));
     if (selected) break;
     if (!completed.ok && action !== 'prune') {
       // Prepare the next independent operation without contention. This is setup, not a timed result.

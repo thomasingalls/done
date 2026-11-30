@@ -744,6 +744,7 @@ export async function exchangeHistoryCheckpoint(
               selectPublisher(auth, publisher),
               row.ordinal,
               auth.a.tip,
+              'prepared',
             );
             pruned.push({ publisher: stream.publisher, ordinal: row.ordinal, bytes });
           }

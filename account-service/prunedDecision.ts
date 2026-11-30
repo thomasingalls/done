@@ -118,6 +118,7 @@ export async function verifyPrunedDecision(
   auth: DeliveryAuthority,
   ordinal: number,
   maxEpoch: number,
+  kind: 'stored' | 'prepared' = 'stored',
 ) {
   if (bytes.length > 4096) throw Error('Pruned decision exceeds its bound');
   const p = parsePrunedDecision(
@@ -137,7 +138,6 @@ export async function verifyPrunedDecision(
     p.latest === p.previous
   )
     throw Error('Pruned decision scope changed');
-  await verifySignature(auth.pin.authRoot, p.signature, await prunedDecisionMessage(p));
   const e = {
     v: 2 as const,
     workspace_id: p.workspace,
@@ -148,21 +148,34 @@ export async function verifyPrunedDecision(
     nonce: unhex(p.nonce, 12),
     digest: unhex(p.digest, 32),
   };
-  if (
-    !(await crypto.subtle.verify(
+  const service = async () => {
+    await verifySignature(auth.pin.authRoot, p.signature, await prunedDecisionMessage(p));
+    return true;
+  };
+  const envelope = () =>
+    crypto.subtle.verify(
       'Ed25519',
       auth.key,
       unhex(p.envelopeSignature, 64),
       envelopeSignatureMessage(e, e.nonce, e.digest),
-    )) ||
-    !(await crypto.subtle.verify(
+    );
+  const submission = () =>
+    crypto.subtle.verify(
       'Ed25519',
       auth.key,
       unhex(p.submissionSignature, 64),
       lp('done/envelope-submission/v1', '1', p.lineage, p.envelopeHash, p.parent),
-    ))
-  )
-    throw Error('Pruned publisher signature changed');
+    );
+  if (kind === 'prepared') {
+    // All messages bind this one parsed receipt. Drain even a failed check before advancing.
+    const results = await Promise.allSettled([service(), envelope(), submission()]);
+    if (results.some((result) => result.status !== 'fulfilled' || !result.value))
+      throw Error('Pruned decision signature changed');
+  } else {
+    await service();
+    if (!(await envelope()) || !(await submission()))
+      throw Error('Pruned publisher signature changed');
+  }
   return {
     e,
     submission: { parentId: p.parent },

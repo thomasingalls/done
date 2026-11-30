@@ -20859,3 +20859,7 @@ Across twelve desktop Chromium runs with 1,024, 2,048 or 4,096 new rows, 12/12 b
 ### 2026-11-30 — Verify service history mutations at 35,000 positions (phases 666–669)
 
 Re-reading the actual unchanged bytes let publish and admit reuse the earlier complete census. Quiet / card-traffic domain times were 1.07 / 2.00 s for publish, 1.12 / 1.86 s for admit and 23.68 / 30.01 s for prune. Across the six commands 5 committed and 4 returned a reply within the HTTP wait. Sixty matched pairs agreed with the pinned verifier. The first cold census and per-row prune receipt work remain material. [Measurements and deployment inventory](development-evidence/2026-11-27-post-release-repair/669-service-mutation-remeasurement/README.md).
+
+### 2026-11-30 — Independent checks on each prepared prune receipt (phase 670)
+
+At 35,000 positions the service finished prune in 16.74 s quiet and 21.43 s with cards. The corresponding durable results were committed and committed. All three signatures remain required before the next receipt can be signed. [Evidence, cold retry and deployment files](development-evidence/2026-11-27-post-release-repair/670-prune-receipt-verification/README.md).
