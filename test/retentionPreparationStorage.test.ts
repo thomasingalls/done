@@ -751,24 +751,37 @@ it('a newer authenticated head wins over a delayed readback', async () => {
   expect((await f.open()).journal.statistics.entries).toBe(2);
 });
 
-it('parks after two abandoned ranges and manual reset allows one new attempt', async () => {
+it('an abandoned range cannot be reused or replaced until its automatic retry is due', async () => {
   const f = await fixture(),
     budget = createSaveBudget(),
     reserve = vi.spyOn(f.owner, 'reserve');
-  const interrupted: SaveTurns = (phase, op) => {
-    if (phase === 'seal') throw new MaintenanceInterrupted();
-    return op(task, f.owner);
-  };
-  for (let n = 0; n < 3; n++) {
-    await expect((await splitFixture(f))(interrupted, budget)).rejects.toBeInstanceOf(
-      MaintenanceInterrupted,
-    );
+  const first = (await f.capture()).counter.next_seq;
+  let now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+  try {
+    for (const minutes of [1, 2, 4, 8, 8]) {
+      const prior = reserve.mock.calls.length;
+      await expect(
+        (await splitFixture(f))((phase, op) => {
+          if (phase === 'seal') throw new MaintenanceInterrupted();
+          return op(task, f.owner);
+        }, budget),
+      ).rejects.toBeInstanceOf(MaintenanceInterrupted);
+      expect(budget.retryAt - now).toBe(minutes * 60_000);
+      now = budget.retryAt - 1;
+      await expect(
+        (await splitFixture(f))((_phase, op) => op(task, f.owner), budget),
+      ).rejects.toBeInstanceOf(MaintenanceInterrupted);
+      expect(reserve).toHaveBeenCalledTimes(prior + 1);
+      now++;
+    }
+    expect(
+      (await (await splitFixture(f))((_phase, op) => op(task, f.owner), budget)).newEntries,
+    ).toBe(1);
+    expect(budget.retryAt).toBe(0);
+    const allocation = (await f.capture()).counter;
+    expect(allocation.next_seq).toBe(first + reserve.mock.results.length * 2);
+  } finally {
+    clock.mockRestore();
   }
-  expect(reserve).toHaveBeenCalledTimes(2);
-  expect(budget.parked).toBe(true);
-  budget.reset();
-  expect(
-    (await (await splitFixture(f))((_phase, op) => op(task, f.owner), budget)).newEntries,
-  ).toBe(1);
-  expect(reserve).toHaveBeenCalledTimes(3);
 });

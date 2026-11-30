@@ -163,7 +163,7 @@ const ownerErrorCode = (cause: unknown): string => {
 export function createAutomaticLocalRetention(options: {
   signal: AbortSignal;
   observe(): LocalRetentionObservation;
-  saveBudget?: { readonly parked: boolean; reset(): void };
+  saveBudget?: { readonly retryAt: number; reset(): void };
   /** `protectedUntil` (wall clock): when routine sync may resume and interrupt this attempt;
    * omitted when nothing can. `measure` receives the owner's setup and save times (phase 564). */
   remove(
@@ -371,10 +371,11 @@ export function createAutomaticLocalRetention(options: {
             revision: hint.revision,
             key: key!,
             // Skip the cooldown only while the streak allows; the retry clocks always apply.
-            notBefore:
-              fold && foldStreak < LOCAL_RETENTION_FOLD_STREAK
-                ? Math.max(notBefore, foldNotBefore)
-                : Math.max(notBefore, cooldownUntil),
+            notBefore: Math.max(
+              notBefore,
+              options.saveBudget?.retryAt ?? 0,
+              fold && foldStreak < LOCAL_RETENTION_FOLD_STREAK ? foldNotBefore : cooldownUntil,
+            ),
             fold,
           }
         : undefined,
@@ -390,17 +391,13 @@ export function createAutomaticLocalRetention(options: {
   };
   const schedule = () => {
     clear();
-    if (options.saveBudget?.parked) {
-      releaseHold();
-      releasePoll();
-      reason = 'capacity';
-      detail = { cause: 'interrupted' };
-      publish();
-      return;
-    }
     if (closed || halted) {
       publish();
       return;
+    }
+    if ((options.saveBudget?.retryAt ?? 0) > Date.now()) {
+      releaseHold();
+      releasePoll();
     }
     // A running attempt keeps its flight, but a hidden page or cleared owner hint still releases
     // the lanes (for example so a hidden page can publish).
@@ -651,7 +648,10 @@ export function createAutomaticLocalRetention(options: {
         if (why !== 'activity-or-journal' && why !== 'pending-promotion') closeWindow(spend);
         // Transient refusal needs a new event, not a periodic scan of the same history. A held
         // device retries behind the same clock, bounded by the hold budget, so it cannot stall.
-        again = wakes !== started || holdSince !== undefined;
+        again =
+          wakes !== started ||
+          holdSince !== undefined ||
+          (options.saveBudget?.retryAt ?? 0) > Date.now();
       } else {
         halted = true;
         reason = 'unexpected-result';

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createSaveBudget } from '../src/crdt/retentionPreparationStorage';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   createAutomaticLocalRetention,
@@ -88,33 +89,35 @@ it('readiness notifications from the slice durability barrier do not manufacture
   run.dispose();
 });
 
-it('new ledger hints cannot spend another abandoned range before explicit retry', async () => {
+it('an abandoned reservation resumes automatically, even without a hint, Retry or reopen', async () => {
   vi.useFakeTimers();
-  let rows = MIN,
-    calls = 0;
-  const budget = {
-    parked: true,
-    reset() {
-      this.parked = false;
-    },
-  };
+  vi.setSystemTime(0);
+  const budget = createSaveBudget(),
+    starts: number[] = [];
   const run = createAutomaticLocalRetention({
     signal: new AbortController().signal,
-    observe: () => ({ ready: true, hint: { revision: 0, records: rows } }),
+    observe: () => ({ ready: true, hint: { revision: 0, records: MIN } }),
     saveBudget: budget,
     remove: async () => {
-      calls++;
-      return { kind: 'skipped', reason: 'ineligible' };
+      starts.push(Date.now());
+      if (starts.length <= 2) {
+        budget.abandon();
+        return { kind: 'skipped', reason: 'activity-or-journal' };
+      }
+      budget.reset();
+      return { kind: 'removed' };
     },
   });
   run.wake();
-  rows++;
-  run.refresh();
-  await vi.advanceTimersByTimeAsync(QUIET * 10);
-  expect(calls).toBe(0);
-  expect(run.status.reason).toBe('capacity');
-  expect(run.retry()).toBe(true);
   await vi.advanceTimersByTimeAsync(QUIET);
-  expect(calls).toBe(1);
+  expect(starts).toEqual([QUIET]);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(starts).toEqual([QUIET, QUIET + 60_000]);
+  run.refresh();
+  await vi.advanceTimersByTimeAsync(120_000 - 1);
+  expect(starts).toHaveLength(2);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(starts).toEqual([QUIET, QUIET + 60_000, QUIET + 180_000]);
+  expect(run.diagnostics.completions).toBe(1);
   run.dispose();
 });

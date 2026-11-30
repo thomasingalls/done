@@ -151,7 +151,7 @@ it.runIf([36864, 44900].includes(size))(
             result,
             ms: Math.round(performance.now() - start),
             attempts,
-            ...(split ? { phases, parked: budget.parked } : {}),
+            ...(split ? { phases, coolingDown: budget.retryAt > Date.now() } : {}),
           };
           appendFileSync(process.env.PLANNER_RESULTS, JSON.stringify(row) + '\n');
           process.stderr.write(

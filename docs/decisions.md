@@ -9661,3 +9661,7 @@ For the following recommendations the operator answered “ok” or “yes” (�
 ### 2026-11-30 — Separate the two durable writes in a reduction progress save
 
 Keep reservation and publication at the actual page admission head, with independent current-authority and journal checks. Authenticate and seal outside admission, then authenticate the actual published result after releasing input. A published progress head remains available for independent readback after interruption. It provides no authority to delete writing. The operator requested the two depth timings, removal controls, the 100 ms input ceiling and completion under ten-second cuts. [Phase 649](development-evidence/2026-11-27-post-release-repair/649-split-progress-save/README.md).
+
+### 2026-11-30 — Failed reduction progress reservations delay the next automatic attempt
+
+The November 27 ruling on arbitrary limits also applies to progress saves. Replace phase 649's two-abandonment park with an automatic retry deadline. Each unpublished reservation remains burned. Normal readiness and authority checks still govern every retry. A successful save clears the delay. The selected initial policy waits one minute and doubles up to eight minutes. [Automatic resumption test](development-evidence/2026-11-27-post-release-repair/655-save-reservation-retry/README.md).

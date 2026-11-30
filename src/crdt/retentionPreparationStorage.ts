@@ -431,16 +431,19 @@ export type SaveTurns = <T>(
 ) => Promise<T>;
 
 export function createSaveBudget() {
-  let abandoned = 0;
+  let delay = 0;
+  let retryAt = 0;
   return {
-    get parked() {
-      return abandoned >= 2;
+    get retryAt() {
+      return retryAt;
     },
     abandon() {
-      abandoned++;
+      delay = Math.min(8 * 60_000, delay ? delay * 2 : 60_000);
+      retryAt = Date.now() + delay;
     },
     reset() {
-      abandoned = 0;
+      delay = 0;
+      retryAt = 0;
     },
   };
 }
@@ -554,7 +557,7 @@ export async function saveInTurns(
       }
     };
     const reservation = await guarded('reserve', async (task, owner) => {
-      if (budget?.parked) throw new MaintenanceInterrupted();
+      if (budget && budget.retryAt > Date.now()) throw new MaintenanceInterrupted();
       const r = await owner.reserve(task, n + 1, expected);
       reserved = true;
       if (r.generation !== expected.active_gen || r.first < expected.next_seq) invalid();
