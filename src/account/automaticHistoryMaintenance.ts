@@ -158,6 +158,7 @@ export function createAutomaticServiceHistory(options: {
         steps: number;
         basis?: string;
         discardTarget?: string;
+        pruneTarget?: string;
         recheck?: { command: AutomaticCommand; basis: string };
       }
     | undefined;
@@ -421,9 +422,16 @@ export function createAutomaticServiceHistory(options: {
         if (command === 'create') uploads = decided = undefined;
         // Phase 592: an inspection answers every hint that came before it; one during it does not.
         if (command === 'inspect') needsInspect = false;
-        let observedOwn: string | undefined;
+        let observedOwn: string | undefined, admission: string | undefined;
         const value = await options.run({
           command,
+          ...(command === 'prune' && current.pruneTarget
+            ? { pruneTarget: current.pruneTarget }
+            : {}),
+          observedAdmission: (hash) => {
+            if (!/^[a-f0-9]{64}$/.test(hash)) throw Error('Invalid automatic prune target');
+            admission = hash;
+          },
           discardTarget: command === 'discard' ? current.discardTarget : undefined,
           observedOwn: (hash) => {
             observedOwn = hash;
@@ -431,10 +439,9 @@ export function createAutomaticServiceHistory(options: {
         });
         const { answer, own, since, unsendable, basis } = capture(value, observedOwn);
         // The owner performed a fresh inspection if the intended cancellation no longer applied.
-        if (command === 'discard' && value.raced) command = 'inspect';
+        if ((command === 'discard' || command === 'prune') && value.raced) command = 'inspect';
         if (closed) return;
-        if (command === 'prune' && (!answer.pruned || answer.pending !== 'none'))
-          throw Error('History prune was not confirmed');
+        if (command === 'prune' && !answer.pruned) throw Error('History prune was not confirmed');
         // Phase 590: a discard drops that snapshot or keeps its cancellation for later; an answer
         // still showing it is the owner's fault, never a reason to discard again.
         if (command === 'discard' && unsendable) throw Error('History discard was not confirmed');
@@ -454,7 +461,11 @@ export function createAutomaticServiceHistory(options: {
         // is the first inspection of a new sequence, and the next command waits as after any.
         const recheck = current.recheck;
         delete current.recheck;
-        if (recheck && basis === recheck.basis) {
+        if (
+          recheck &&
+          basis === recheck.basis &&
+          (recheck.command !== 'prune' || (admission && admission === current.pruneTarget))
+        ) {
           current.command = command = recheck.command;
           const goesOn = startAt(observe());
           if (goesOn !== undefined && goesOn <= Date.now()) continue;
@@ -471,13 +482,14 @@ export function createAutomaticServiceHistory(options: {
         // classifies this device's own snapshot again against a fresh catalog: one blocked keeps its
         // cancellation until the other snapshot is verified or discarded (phase 547).
         if (unsendable) next = 'discard';
+        else if (admission && answer.sequence >= 2 && answer.sequence > prunedSequence)
+          next = 'prune';
         else if (pending === 'waiting' || pending === 'stale')
           reason = pending === 'waiting' ? 'peer' : 'stale';
         else if (pending === 'resume' || pending === 'verify') {
           if (!parks(pending, answer)) next = pending;
           else if (parked?.refused) reason = 'refused';
-        } else if (answer.sequence >= 2 && answer.sequence > prunedSequence) next = 'prune';
-        else if (threshold()) {
+        } else if (threshold()) {
           // Phase 584: decided once, with a random delay; only a look that arrived at or after the
           // delay's end goes on to Create. With no delay, the deciding inspection is that look.
           decided ??= { sequence: answer.sequence, at: answeredAt + delay() };
@@ -489,6 +501,8 @@ export function createAutomaticServiceHistory(options: {
         }
         current.command = command = next;
         current.basis = basis;
+        if (next === 'prune' && admission) current.pruneTarget = admission;
+        else delete current.pruneTarget;
         if (next === 'discard' && observedOwn) current.discardTarget = observedOwn;
         else delete current.discardTarget;
         // Phase 592: a hint since the last inspection began (newer control evidence, phases 126

@@ -74,7 +74,7 @@ The agents' reports behind these items are kept in
   Catching up costs one snapshot install however long the device was away, and unsent writing
   survives in either order (tested with three devices, two prune cycles and conflicting edits). The
   cases that cannot catch up are an uninstallable snapshot, a cut that cannot be verified against
-  reduced history, and possibly a missed key rotation. Not designed.
+  reduced history, and a missing certified opener after rotation. [Phase 619](./development-evidence/2026-11-27-post-release-repair/619-snapshot-based-prune/README.md) designs the local diagnosis, retry and preservation of unsent writing. The guided flow is still unbuilt.
 - **HIST-FOLD-RESIDUAL — an older build still cannot open a store holding an unfolded verified
   installation.** *decision.* Phase 550 commits a snapshot installation verified against reduced
   history only when a reduction can follow at once, and that reduction carries it into the baseline
@@ -85,11 +85,7 @@ The agents' reports behind these items are kept in
   "Worker operation could not finish." on the unlock screen and writes nothing. Candidates: commit
   the installation and the new baseline atomically (not chosen on 2026-11-12), or a named message in
   a future build for a store it cannot replay.
-- **HIST-UNTESTED — two conditions were asked for and not reached.** A prune landing while a device
-  is mid-receive: four attempts all converged, but the device had installed the newer snapshot
-  first, so the condition was never created. A key rotation while a device is offline across a
-  prune: read only; the survivor adopts authority before installing and rotation records survive
-  pruning, so it should work.
+- **HIST-UNTESTED — both interleavings reached in generated fixtures in [phase 619](./development-evidence/2026-11-27-post-release-repair/619-snapshot-based-prune/README.md).** Pruning inside an outstanding page read preserved the cursor and cold recovery succeeded. A third device offline across removal, rotation and prune verified its own successor wrap, installed the covered snapshot and received the new-generation suffix. The packaged-device walkthrough remains unrun.
 - **HIST-TEST-HOOKS — the lost-phone and history-gate browser tests live only in scratch copies.**
   They need designed test hooks before they can be added: holding a device's history fetch and
   receive, allowing reduction with small thresholds, exporting document state, and a service

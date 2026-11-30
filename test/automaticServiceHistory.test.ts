@@ -58,12 +58,13 @@ function fixture(
     controller = new AbortController();
   /** When each command started and ended, and the most running at once. */
   const runs: { command: string; at: number; end?: number }[] = [];
+  let retainedAdmission: number | undefined;
   let active = 0,
     most = 0;
   const run = createAutomaticServiceHistory({
     signal: controller.signal,
     observe: () => ({ unmet, hint }),
-    run: async ({ command: c, discardTarget, observedOwn }) => {
+    run: async ({ command: c, discardTarget, observedOwn, observedAdmission, pruneTarget }) => {
       if (c === 'discard') {
         if (onDiscard) onDiscard(discardTarget);
         else expect(discardTarget).toBe(ownHash());
@@ -74,6 +75,19 @@ function fixture(
       most = Math.max(most, ++active);
       try {
         const result = await answer(c);
+        if (
+          ['verify', 'create', 'resume'].includes(c) &&
+          result.pending === 'none' &&
+          !result.raced &&
+          result.sequence >= 2
+        )
+          retainedAdmission = result.sequence;
+        if (c === 'prune') {
+          expect(pruneTarget).toBe(retainedAdmission?.toString(16).padStart(64, '0'));
+          if (result.pruned) retainedAdmission = undefined;
+        } else if (result.sequence === retainedAdmission && result.pending === 'none') {
+          observedAdmission!(retainedAdmission.toString(16).padStart(64, '0'));
+        }
         if (result.saved || result.tooLarge?.snapshot === 'saved') observedOwn(ownHash());
         return c === 'inspect' && result.positions === undefined && since !== undefined
           ? { ...result, positions: { since, allowed: 4096 } }
@@ -90,6 +104,9 @@ function fixture(
   });
   return {
     run,
+    retainedAdmission: (n: number) => {
+      retainedAdmission = n;
+    },
     commands,
     runs,
     most: () => most,
@@ -240,6 +257,7 @@ it('resumes exact saved owner work and admits peer work through existing command
 });
 it('delegates pruning only after two snapshots and deduplicates an unchanged sequence', async () => {
   const f = fixture();
+  f.retainedAdmission(2);
   f.uploads(0);
   f.answer(async (c) => (c === 'prune' ? { ...none(2), pruned: true } : none(2)));
   f.run.refresh();
@@ -337,6 +355,7 @@ it('keeps retry escalation when inspection succeeds but the mutation stays unava
 });
 it('refuses an unconfirmed prune instead of repeatedly treating it as permission', async () => {
   const f = fixture();
+  f.retainedAdmission(2);
   f.hint({ revision: 0, records: 0 });
   f.answer(async () => none(2));
   f.run.refresh();
@@ -834,6 +853,7 @@ it('every other condition is kept past the bound, with no timer, and the event t
 });
 it('a running command is never cancelled: input, a hint and the bound passing leave it running alone, its answer is used, and the hint still asks for a fresh inspection (phase 580; phase 592: the recheck shows the same catalog, so the next command follows it at once)', async () => {
   const f = fixture();
+  f.retainedAdmission(7);
   f.hint({ revision: 0, records: 0 });
   f.answer((c) =>
     f.commands.length === 1
@@ -1844,4 +1864,16 @@ it('a conditional discard that now observes a different unsendable proposal targ
   } finally {
     f.run.dispose();
   }
+});
+
+it('an established catalog alone cannot schedule prune on another device or a later opening', async () => {
+  const f = fixture();
+  f.uploads(0);
+  f.answer(async () => none(7));
+  f.run.refresh();
+  await f.tick(QUIET);
+  f.run.hint();
+  await f.tick(0);
+  expect(f.commands).toEqual(['inspect', 'inspect']);
+  f.run.dispose();
 });

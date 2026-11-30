@@ -7,6 +7,7 @@
  * load is answered from what the command last read or wrote while the owner's custody is unchanged. */
 import { readHistorySource, historyReplayStart } from './historySource';
 import { createHistoryCheckpoint, admitHistoryCheckpoint } from './historyCheckpoint';
+import { hasAutomaticServiceHistory } from '../account/automaticHistoryMaintenance';
 import { createHistoryTransport } from '../account/historyHttp';
 import {
   privateDeliveryPost,
@@ -504,6 +505,7 @@ export async function runHistoryCommand<Task>(
       command,
       {
         signal: steps.signal,
+        retainAdmissionForPrune: hasAutomaticServiceHistory(),
         load,
         replace,
         exchange,

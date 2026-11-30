@@ -533,6 +533,9 @@ export async function devices(t, count = 2, { http = false } = {}) {
       refusals,
       run: (command) =>
         c.runHistoryMaintenance(start ? { ...owner, replayStart: start } : owner, command, io),
+      retainAdmissionForPrune() {
+        io.retainAdmissionForPrune = true;
+      },
       saved: () => structuredClone(saved),
       setSaved: (next) => {
         saved = structuredClone(next);

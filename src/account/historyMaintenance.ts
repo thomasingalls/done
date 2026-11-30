@@ -116,6 +116,8 @@ export interface HistoryMaintenanceOwner {
   ): HistoryCheckpoint['heads'] | Promise<HistoryCheckpoint['heads']>;
 }
 export interface HistoryMaintenanceIO {
+  /** Keep this owner’s signed admission for the gated automatic prune after a manual Verify. */
+  retainAdmissionForPrune?: boolean;
   signal: AbortSignal;
   now?(): number;
   load(): Promise<unknown>;
@@ -143,6 +145,9 @@ export interface AutomaticHistoryRequest {
   readonly command: HistoryMaintenanceCommand;
   readonly discardTarget: string | undefined;
   observedOwn(hash: string): void;
+  /** Private scheduling hint. The owner independently verifies the pair again before pruning. */
+  readonly pruneTarget?: string;
+  observedAdmission?(hash: string): void;
 }
 export type HistoryOwnerCommand = HistoryMaintenanceCommand | AutomaticHistoryRequest;
 
@@ -200,7 +205,7 @@ export interface HistoryMaintenanceStatus {
   saved?: HistorySavedSnapshot;
   positions?: HistoryPositions;
   replay?: HistoryReplayRefused;
-  /** The catalog moved while creating, or the target of a conditional discard was no longer eligible. */
+  /** The catalog moved while creating, or a conditional discard or prune lost its target. */
   raced?: true;
   /** Reported with `positions` when there is a latest verified snapshot that devices running this
    * build can install (phase 566). A snapshot too large to install is reported as `tooLarge`. */
@@ -473,12 +478,31 @@ export async function runHistoryMaintenance(
     ...(await describe(page)),
     replay: { snapshot, needed, allowed },
   });
+  // Only this device's still-retained, signed admission can arm automatic pruning.
+  // Keep that existing attempt across close/lost replies until the exact prune is confirmed.
+  const keepAdmittingAttempt = io.retainAdmissionForPrune || !!automatic?.observedAdmission;
+  const pendingPrune = (page: HistoryCheckpointPage) => {
+    const saved = retained?.attempt;
+    if (!keepAdmittingAttempt || !saved?.admission || !page.admission || page.catalog.sequence < 2)
+      return undefined;
+    const a = saved.admission;
+    if (
+      a.admittingCredential !== credentialId ||
+      a.checkpointHash !== page.catalog.latest ||
+      !same(a, page.admission) ||
+      historySnapshotTooLarge('latest', saved.checkpoint)
+    )
+      return undefined;
+    return a.checkpointHash;
+  };
   const finish = async (
     page: HistoryCheckpointPage,
     parent?: HistoryCheckpoint | null,
   ): Promise<HistoryMaintenanceStatus> => {
     if (page.admission) {
-      await save({ ...current(), attempt: null });
+      const target = pendingPrune(page);
+      if (target && !retained?.discard) automatic?.observedAdmission?.(target);
+      else await save({ ...current(), attempt: null });
       return { sequence: page.catalog.sequence, pending: 'none', canDiscard: false } as const;
     }
     const cp = page.checkpoint!;
@@ -512,7 +536,13 @@ export async function runHistoryMaintenance(
     const hash = await historyCheckpointHash(cp);
     const fenced =
       !!retained?.discard && retained.discard !== hash && admitted.catalog.latest === hash;
-    await save({ ...current(), attempt: null, ...(fenced ? { discard: null } : {}) });
+    const target = pendingPrune(admitted);
+    if (target && (!retained?.discard || fenced)) {
+      if (fenced) await save({ ...current(), discard: null });
+      automatic?.observedAdmission?.(target);
+    } else {
+      await save({ ...current(), attempt: null, ...(fenced ? { discard: null } : {}) });
+    }
     return { sequence: admitted.catalog.sequence, pending: 'none', canDiscard: false } as const;
   };
   const cancel = async (hash: string) => {
@@ -529,7 +559,12 @@ export async function runHistoryMaintenance(
   };
   // A conditional discard must inspect its own target before it can finish any saved intent.
   const conditionalDiscard = automatic && command === 'discard';
-  if (retained?.discard && command !== 'inspect' && !conditionalDiscard) {
+  if (
+    retained?.discard &&
+    command !== 'inspect' &&
+    !conditionalDiscard &&
+    !(automatic && command === 'prune')
+  ) {
     // The service refuses a cancellation while another device's snapshot is pending, and the
     // saved catalog says when one was. Then confirm on a fresh catalog before keeping it.
     const known = retained.catalog;
@@ -565,6 +600,18 @@ export async function runHistoryMaintenance(
         tooLarge,
       };
     }
+    // A signed catalog at or beyond this admission's sequence fixes the winner. It can have
+    // advanced by several checkpoints while closed, beyond the two snapshots still retained.
+    if (
+      keepAdmittingAttempt &&
+      admission &&
+      (retained.catalog?.sequence ?? 0) >= checkpoint.manifest.sequence
+    ) {
+      const latest = await exchange('read', 'latest');
+      if (!latest.admission)
+        throw new HistoryRefusal('history-reply-unverified', 'Missing admitted snapshot');
+      return finish(latest);
+    }
     // Fresh request identity, exact saved semantic bytes; the service also resolves historical retries.
     return finish(await exchange('publish', checkpoint));
   }
@@ -580,39 +627,83 @@ export async function runHistoryMaintenance(
     );
   if (pending.checkpoint)
     await unverified(() => verifyHistoryCheckpointParent(pending.checkpoint!, latest.checkpoint));
-  if (command === 'inspect') return describe(pending, latest.checkpoint);
+  const target = pendingPrune(latest);
+  if (command === 'inspect') {
+    const status = await describe(pending, latest.checkpoint);
+    if (target && !retained?.discard) {
+      automatic?.observedAdmission?.(target);
+      return pending.checkpoint ? status : { ...status, pending: 'none' };
+    }
+    return status;
+  }
   if (command === 'prune') {
-    if (retained?.attempt || retained?.discard)
+    if (automatic && (!target || target !== automatic.pruneTarget || retained?.discard))
+      return { ...(await describe(pending, latest.checkpoint)), raced: true };
+    if ((!automatic && retained?.attempt && !target) || retained?.discard)
       throw new HistoryRefusal(
         'history-finish-saved',
         'Finish saved history maintenance before pruning',
       );
-    const latest = await exchange('read', 'latest'),
+    const latestPair = await exchange('read', 'latest'),
       previous = await exchange('read', 'previous');
     // The catalog moved between the two signed reads: another device admitted a snapshot. With
     // the same catalog, the service keeps both admitted snapshots, so a missing one is not a race.
     if (
-      latest.catalog.latest !== previous.catalog.latest ||
-      latest.catalog.previous !== previous.catalog.previous
+      latestPair.catalog.latest !== previous.catalog.latest ||
+      latestPair.catalog.previous !== previous.catalog.previous
     )
       throw new HistoryAccountMoved(
         'history-prune-unchanged',
         'Pruning requires two unchanged admitted snapshots',
       );
-    if (!latest.checkpoint || !latest.admission || !previous.checkpoint || !previous.admission)
+    if (
+      !latestPair.checkpoint ||
+      !latestPair.admission ||
+      !previous.checkpoint ||
+      !previous.admission
+    )
       throw new HistoryRefusal(
         'history-prune-unchanged',
         'Pruning requires two unchanged admitted snapshots',
       );
-    await unverified(() => verifyHistoryCheckpointParent(latest.checkpoint!, previous.checkpoint!));
+    if (
+      target &&
+      (latestPair.catalog.latest !== target ||
+        latestPair.admission.admittingCredential !== credentialId)
+    )
+      throw new HistoryAccountMoved(
+        'history-prune-unchanged',
+        'The admission selected for pruning changed',
+      );
+    await unverified(() =>
+      verifyHistoryCheckpointParent(latestPair.checkpoint!, previous.checkpoint!),
+    );
     // A device behind the pruned floor can only continue by installing the latest snapshot.
-    const tooLarge = historySnapshotTooLarge('latest', latest.checkpoint);
+    const tooLarge = historySnapshotTooLarge('latest', latestPair.checkpoint);
     if (tooLarge)
-      return { sequence: latest.catalog.sequence, pending: 'none', canDiscard: false, tooLarge };
+      return {
+        sequence: latestPair.catalog.sequence,
+        pending: 'none',
+        canDiscard: false,
+        tooLarge,
+      };
     const page = await exchange('prune', {
-      latest: latest.catalog.latest,
-      previous: latest.catalog.previous,
+      latest: latestPair.catalog.latest,
+      previous: latestPair.catalog.previous,
     });
+    if (target) {
+      if (page.catalog.latest !== target)
+        throw new HistoryAccountMoved('history-prune-unchanged', 'The pruned snapshot changed');
+      await save({ ...current(), attempt: null });
+      if (page.catalog.pending !== EMPTY_HISTORY_CHECKPOINT) {
+        const proposal = await exchange('read', 'pending');
+        const status = await describe(proposal);
+        // Only credit the sequence actually pruned. A new proposal can proceed immediately.
+        return proposal.catalog.latest === target
+          ? { ...status, pruned: true }
+          : { ...status, raced: true };
+      }
+    }
     return { sequence: page.catalog.sequence, pending: 'none', canDiscard: false, pruned: true };
   }
   if (command === 'discard') {

@@ -162,37 +162,117 @@ test('B verifies between two of A’s reads: A does not halt, and finishes its s
   assert.equal(A.saved().attempt, null);
 });
 
-test('C’s snapshot is admitted between two of A’s prune reads: A does not halt, and prunes the new pair later', async (t) => {
+test('an intervening admission stops the admitting device from pruning or retargeting to another device’s pair', async (t) => {
   const f = await devices(t, 3);
   const [A, B, C] = f.devices;
+  B.retainAdmissionForPrune();
   for (const sequence of [1, 2]) {
     await f.upload(1);
     assert.equal((await A.run('create')).pending, 'waiting');
     assert.equal((await B.run('verify')).sequence, sequence);
     assert.equal((await A.run('resume')).pending, 'none');
   }
+  assert(B.saved().attempt.admission);
   await f.upload(1);
   const advance = clock(t);
-  const a = automate(t, A, 0);
+  const b = automate(t, B, 0);
   let raced = false;
-  A.beforeSend(async (r) => {
+  B.beforeSend(async (r) => {
     if (r.action !== 'read' || r.payload !== 'previous' || raced) return;
     raced = true;
     assert.equal((await C.run('create')).pending, 'waiting');
-    assert.equal((await B.run('verify')).sequence, 3);
+    assert.equal((await A.run('verify')).sequence, 3);
   });
   advance(QUIET);
-  await a.turn(() => a.auto.refresh());
+  await b.turn(() => b.auto.refresh());
   assert(raced);
-  assert.deepEqual(a.commands, ['inspect', 'prune']);
-  assert.deepEqual(settled(a.auto.status), { phase: 'idle', reason: 'raced' });
-  A.beforeSend(null);
+  assert.deepEqual(b.commands, ['inspect', 'prune']);
+  assert.deepEqual(settled(b.auto.status), { phase: 'idle', reason: 'raced' });
+  B.beforeSend(null);
   advance(RETRY);
-  await a.notified();
-  assert.deepEqual(a.since(2), ['inspect', 'prune']);
-  assert.equal(a.auto.status.history.pruned, true);
-  assert.equal(a.auto.status.history.sequence, 3);
-  assert.deepEqual(settled(a.auto.status), { phase: 'idle', reason: undefined });
+  await b.notified();
+  assert.deepEqual(b.since(2), ['inspect', 'resume']);
+  assert.equal(b.auto.status.history.sequence, 3);
+  assert.equal(B.saved().attempt, null);
+  assert.equal(B.sent.filter((s) => s === 'prune:').length, 0);
+});
+
+test('only the admitting device resumes the exact prune across a lost reply, even with a newer proposal pending', async (t) => {
+  const f = await devices(t, 3);
+  const [A, B, C] = f.devices;
+  B.retainAdmissionForPrune();
+  for (const sequence of [1, 2]) {
+    await f.upload(1);
+    await A.run('create');
+    assert.equal((await B.run('verify')).sequence, sequence);
+    await A.run('resume');
+  }
+  const target = B.saved().attempt.admission.checkpointHash;
+  const advance = clock(t);
+  for (const other of [A, C]) {
+    const view = automate(t, other, 0);
+    advance(QUIET);
+    await view.turn(() => view.auto.refresh());
+    assert.deepEqual(view.commands, ['inspect']);
+    view.dispose();
+  }
+  await f.upload(1);
+  await C.run('create');
+  const pairs = [];
+  B.afterSend((r, result) => {
+    if (r.action !== 'prune') return;
+    assert.equal(result.ok, true);
+    pairs.push(r.payload);
+    if (pairs.length === 1) throw new c.HistoryTransportUnavailable('lost prune reply');
+  });
+  for (const lost of [true, false]) {
+    const view = automate(t, B, 0);
+    advance(QUIET);
+    await view.turn(() => view.auto.refresh());
+    assert.deepEqual(
+      view.commands,
+      lost ? ['inspect', 'prune'] : ['inspect', 'prune', 'verify', 'prune'],
+    );
+    assert.equal(view.auto.status.reason, lost ? 'connection' : undefined);
+    view.dispose();
+    if (lost) assert.equal(B.saved().attempt.admission.checkpointHash, target);
+    else assert.equal(B.saved().attempt, null);
+  }
+  assert.equal(pairs.length, 3);
+  assert.equal(pairs[0].latest, target);
+  assert.deepEqual(pairs[1], pairs[0]);
+  assert.equal(pairs[2].previous, target, 'the newer proposal survived and got its own admission');
+  assert.notEqual(pairs[2].latest, target);
+  const reopened = automate(t, B, 0);
+  advance(QUIET);
+  await reopened.turn(() => reopened.auto.refresh());
+  assert.deepEqual(reopened.commands, ['inspect']);
+});
+
+test('a losing verifier cannot arm a prune with its own valid signature on another actor’s admitted snapshot', async (t) => {
+  const f = await devices(t, 3);
+  const [A, B, C] = f.devices;
+  B.retainAdmissionForPrune();
+  await f.upload(1);
+  await A.run('create');
+  await C.run('verify');
+  await A.run('resume');
+  await f.upload(1);
+  await A.run('create');
+  B.beforeSend((r) => {
+    if (r.action === 'admit') throw new c.HistoryTransportUnavailable('no commit');
+  });
+  await assert.rejects(B.run('verify'), c.HistoryTransportUnavailable);
+  B.beforeSend(null);
+  assert(B.saved().attempt.admission);
+  assert.equal((await C.run('verify')).sequence, 2);
+  const advance = clock(t);
+  const b = automate(t, B, 0);
+  advance(QUIET);
+  await b.turn(() => b.auto.refresh());
+  assert.deepEqual(b.commands, ['inspect', 'resume']);
+  assert.equal(B.saved().attempt, null);
+  assert.equal(B.sent.filter((r) => r === 'prune:').length, 0);
 });
 
 test('a page-requested command that meets the same races ends with the same code, sentence and message as before', async (t) => {
