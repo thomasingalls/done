@@ -1,0 +1,9 @@
+# Phase 615 — Regression controls for the reduction checks
+
+The owner now has six direct source-withholding tests. Each reports either pending or unresolved from the real planner’s source comparison on its first conversion, its baseline-backed conversion, and its source replay after a builder capacity refusal. Each checks the exact reason and stage, unchanged persisted bytes and that replacement checking was never reached. These exercise the planner response independently of which byte sequence elicited the verdict.
+
+A generated signed peer envelope contains two independently identifiable updates. The planner is observed at the entrance to its own source check and must present both updates and a freshly verified installed checkpoint. A real baseline with an unallocated source supplies that frame even when the suffix inventory is empty. Independently valid physical and baseline evidence with contradictory claims at the same clocks fails their combined comparison. The regular reference fixture now also checks the production comparator on copies of each directed and generated input against the unchanged pinned reference.
+
+The 47 focused owner and reference tests passed. Removing each withholding return separately failed its two verdict cases. Retaining only the first envelope frame, ignoring installations, dropping the carried-source loop, and omitting the combined comparison each independently failed its regression assertion. Changing the product comparator to return covered for a detected collision failed the permanent differential. Each of the eight one-at-a-time controls ran only the relevant test against a temporary module transform. No product code or reference algorithm was changed in this phase.
+
+Run `node_modules/.bin/vitest run --config test/compaction-guard/vitest.config.ts test/coverageIdentityOwner.test.ts test/coverageIdentityReference.test.ts`.

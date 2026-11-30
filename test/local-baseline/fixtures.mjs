@@ -98,7 +98,12 @@ export async function memberFixture() {
     ownPrevious = zero,
     lastCheckpoint = null;
   const add = (kind, data) => rows.push({ seq: rows.length + 1, gen: 1, kind, bytes: data });
-  const appendPeer = async (remove = false, insertion = 'peer text', supplied = undefined) => {
+  const appendPeer = async (
+    remove = false,
+    insertion = 'peer text',
+    supplied = undefined,
+    extra = [],
+  ) => {
     let update;
     const capture = (u) => {
       update = new Uint8Array(u);
@@ -114,7 +119,7 @@ export async function memberFixture() {
     const pr = { ...route, credential: peer.id, history: historyPublisher(history, peer.id) };
     const envelope = await sealNetworkEnvelope(
       { ...networkRoute(pr), seq: ++position },
-      { actor_id: history.principal, actor_kind: 'human', updates: [update] },
+      { actor_id: history.principal, actor_kind: 'human', updates: [update, ...extra] },
       kg,
       await signing(f.keys.new),
       crypto.getRandomValues(new Uint8Array(12)),
@@ -179,7 +184,7 @@ export async function memberFixture() {
       hex(request),
       hex(page),
     ]);
-    add('update', update);
+    for (const frame of [update, ...extra]) add('update', frame);
     add('heads', record);
     previous = accepted.link;
     return { update, record, envelope, proof };

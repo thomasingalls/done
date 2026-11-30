@@ -2,7 +2,28 @@
 import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Y, hasPendingUpdates } from '../src/crdt/yjs';
-import { compareCoverage } from './coverage-identity/reference';
+import { compareCoverage as referenceCoverage } from './coverage-identity/reference';
+import { compareIdentityCoverage } from '../src/crdt/identityCoverage';
+
+const differential: {
+  saved: Uint8Array[];
+  originals: Uint8Array[];
+  expected: ReturnType<typeof referenceCoverage>;
+}[] = [];
+function compareCoverage(saved: readonly Uint8Array[], originals: readonly Uint8Array[]) {
+  const expected = referenceCoverage(saved, originals);
+  differential.push({
+    saved: saved.map((u) => u.slice()),
+    originals: originals.map((u) => u.slice()),
+    expected,
+  });
+  return expected;
+}
+afterEach(async () => {
+  for (const c of differential.splice(0)) {
+    expect(await compareIdentityCoverage(c.saved, c.originals, () => undefined)).toBe(c.expected);
+  }
+});
 
 const docs: Y.Doc[] = [];
 function writer(id = 41, gc = false) {

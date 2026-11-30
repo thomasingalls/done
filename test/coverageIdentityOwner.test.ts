@@ -4,6 +4,9 @@ import * as envelopes from '../account-protocol/envelope';
 import * as retentionCoverage from '../src/crdt/retentionCoverage';
 import * as capsules from '../src/crdt/sourceCapture';
 import * as installations from '../src/crdt/historyInstall';
+import * as replay from '../src/crdt/localBaselineReplay';
+import { inspectInbound } from '../src/crdt/inboundLedger';
+import { LocalBaselineCapacityError } from '../src/crdt/localBaselineRecord';
 import { replayFullLocalHistory } from '../src/crdt/localBaselineReplay';
 import type { OpenedRecord } from '../src/crdt/contentRecord';
 import type { Bytes } from '../src/crdt/custodyCrypto';
@@ -571,4 +574,130 @@ it('preserves missing coverage as a source failure and releases an interrupted c
   await expect(
     retentionCoverage.checkSourceCoverage([obs], () => Promise.reject(cut)),
   ).rejects.toBe(cut);
+});
+
+for (const verdict of ['pending', 'unresolved'] as const) {
+  it.each(['first', 'predecessor', 'refused builder'] as const)(
+    'withholds a ' + verdict + ' source at the %s branch',
+    async (branch) => {
+      const f = await storage();
+      if (branch === 'predecessor') {
+        expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
+          kind: 'removed',
+        });
+        await addPeer(f, ' later');
+      }
+      if (branch === 'refused builder') {
+        vi.spyOn(replay, 'prepareLocalBaselineWithReference').mockImplementation(
+          async (...args) => {
+            args[5]?.();
+            throw new LocalBaselineCapacityError();
+          },
+        );
+      }
+      const source = vi
+        .spyOn(retentionCoverage, 'checkSourceCoverage')
+        .mockResolvedValue({ stage: 'source', verdict });
+      const transfer = vi.spyOn(retentionCoverage, 'checkReplacementCoverage');
+      const before = await diskImage(f.db);
+      expect(
+        await f.owner.removeHistory(
+          task,
+          async () => {},
+          noJournal,
+          branch === 'predecessor' ? 1 : 0,
+        ),
+      ).toMatchObject({
+        kind: 'skipped',
+        reason: 'ineligible',
+        coverage: { stage: 'source', verdict },
+      });
+      expect(source).toHaveBeenCalledOnce();
+      expect(transfer).not.toHaveBeenCalled();
+      expect(await diskImage(f.db)).toEqual(before);
+    },
+  );
+}
+
+it('compares overlapping claims across the two physical and baseline representations', async () => {
+  const physical = { saved: [edit('first', 1312)], originals: [] };
+  const baseline = { saved: [edit('other', 1312)], originals: [] };
+  for (const e of [physical, baseline])
+    expect(await retentionCoverage.checkSourceCoverage([e], () => undefined)).toBeUndefined();
+  await expect(
+    retentionCoverage.checkSourceCoverage([physical, baseline], () => undefined),
+  ).rejects.toMatchObject({ code: 'coverage-identity-conflict' });
+});
+
+it('opens every frame of a signed peer envelope and every installed checkpoint as original evidence', async () => {
+  const f = await storage();
+  const first = edit('first peer frame', 492),
+    second = edit('another independent frame', 493);
+  const multi = await f.protocol.appendPeer(false, '', first, [second]);
+  const before = await f.owner.spoolWitness(task);
+  await f.owner.appendInbound(
+    task,
+    [
+      { kind: 'update', bytes: first },
+      { kind: 'update', bytes: second },
+      { kind: 'heads', bytes: multi.record },
+    ],
+    {
+      before,
+      after: await extendSpoolWitness(before, multi.record, crypto.subtle),
+      beforeCommit: async () => {},
+    },
+  );
+  const firstRow = f.protocol.rows.length;
+  await f.protocol.appendHistory();
+  const [state, head] = (f.protocol.rows as OpenedRecord[]).slice(firstRow);
+  if (state?.kind !== 'state' || head?.kind !== 'heads')
+    throw Error('Expected a signed fixture checkpoint');
+  await f.owner.append(task, [state]);
+  const witness = await f.owner.spoolWitness(task);
+  await f.owner.appendSpool(task, head, {
+    before: witness,
+    after: await extendSpoolWitness(witness, head.bytes, crypto.subtle),
+  });
+  const real = retentionCoverage.checkSourceCoverage;
+  let checked = false;
+  vi.spyOn(retentionCoverage, 'checkSourceCoverage').mockImplementation(async (reps, step) => {
+    for (const b of [first, second, state.bytes]) expect(has(reps[0]!.originals, b)).toBe(true);
+    checked = true;
+    return real(reps, step);
+  });
+  expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
+    kind: 'removed',
+  });
+  expect(checked).toBe(true);
+});
+
+it('collects carried source frames from the authenticated baseline even with an empty suffix inventory', async () => {
+  const f = await storage(),
+    free = edit('unallocated continuation', 8132);
+  await addOwn(f, edit('allocated part', 8131), [free]);
+  expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
+    kind: 'removed',
+  });
+  await addPeer(f, ' suffix');
+  const real = retentionCoverage.retentionEvidence;
+  let checked = false;
+  vi.spyOn(retentionCoverage, 'retentionEvidence').mockImplementation(
+    async (records, census, c, step, baseline) => {
+      if (baseline && baseline.sources.length) {
+        const only = await real([], inspectInbound([], c.route, c.inbound), c, step, baseline);
+        try {
+          expect(has(only.originals, free)).toBe(true);
+          checked = true;
+        } finally {
+          retentionCoverage.eraseOriginals(only);
+        }
+      }
+      return real(records, census, c, step, baseline);
+    },
+  );
+  expect(await f.owner.removeHistory(task, async () => {}, noJournal, 1)).toMatchObject({
+    kind: 'removed',
+  });
+  expect(checked).toBe(true);
 });
