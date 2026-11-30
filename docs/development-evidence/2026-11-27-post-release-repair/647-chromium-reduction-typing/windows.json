@@ -1,0 +1,261 @@
+[
+  {
+    "run": "holds-36864",
+    "records": 36864,
+    "regularKeys": 1200,
+    "boundaryKeys": 0,
+    "maxRegularWaitMs": 9.0,
+    "progress": "complete",
+    "reasonAtEnd": null,
+    "windows": [
+      {
+        "kind": "save",
+        "startMs": 152743.0,
+        "holdMs": 2065.0,
+        "keysDue": 0,
+        "handlersInFence": 0,
+        "maxScheduledToAcceptedMs": null,
+        "maxHandlerToAcceptedMs": null
+      },
+      {
+        "kind": "commit",
+        "startMs": 178923.1,
+        "holdMs": 2090.7,
+        "keysDue": 0,
+        "handlersInFence": 0,
+        "maxScheduledToAcceptedMs": null,
+        "maxHandlerToAcceptedMs": null
+      }
+    ]
+  },
+  {
+    "run": "holds-44900",
+    "records": 44900,
+    "regularKeys": 1200,
+    "boundaryKeys": 0,
+    "maxRegularWaitMs": 8.7,
+    "progress": "complete",
+    "reasonAtEnd": null,
+    "windows": [
+      {
+        "kind": "save",
+        "startMs": 154031.1,
+        "holdMs": 2616.6,
+        "keysDue": 0,
+        "handlersInFence": 0,
+        "maxScheduledToAcceptedMs": null,
+        "maxHandlerToAcceptedMs": null
+      },
+      {
+        "kind": "save",
+        "startMs": 177122.6,
+        "holdMs": 4473.3,
+        "keysDue": 0,
+        "handlersInFence": 0,
+        "maxScheduledToAcceptedMs": null,
+        "maxHandlerToAcceptedMs": null
+      },
+      {
+        "kind": "commit",
+        "startMs": 204101.4,
+        "holdMs": 2169.4,
+        "keysDue": 0,
+        "handlersInFence": 0,
+        "maxScheduledToAcceptedMs": null,
+        "maxHandlerToAcceptedMs": null
+      }
+    ]
+  },
+  {
+    "run": "collision-36864",
+    "records": 36864,
+    "regularKeys": 1200,
+    "boundaryKeys": 1,
+    "maxRegularWaitMs": 14.4,
+    "progress": "verifying",
+    "reasonAtEnd": "preparation-saved",
+    "windows": [
+      {
+        "kind": "save",
+        "startMs": 153601.0,
+        "holdMs": 2203.7,
+        "keysDue": 1,
+        "handlersInFence": 1,
+        "maxScheduledToAcceptedMs": 2206.2,
+        "maxHandlerToAcceptedMs": 2206.0
+      }
+    ]
+  },
+  {
+    "run": "collision-44900",
+    "records": 44900,
+    "regularKeys": 1200,
+    "boundaryKeys": 2,
+    "maxRegularWaitMs": 8.5,
+    "progress": "complete",
+    "reasonAtEnd": null,
+    "windows": [
+      {
+        "kind": "save",
+        "startMs": 156010.2,
+        "holdMs": 2389.1,
+        "keysDue": 1,
+        "handlersInFence": 1,
+        "maxScheduledToAcceptedMs": 2390.6,
+        "maxHandlerToAcceptedMs": 2390.5
+      },
+      {
+        "kind": "save",
+        "startMs": 190099.9,
+        "holdMs": 4644.4,
+        "keysDue": 1,
+        "handlersInFence": 1,
+        "maxScheduledToAcceptedMs": 4646.9,
+        "maxHandlerToAcceptedMs": 4646.6
+      },
+      {
+        "kind": "commit",
+        "startMs": 226962.1,
+        "holdMs": 2475.5,
+        "keysDue": 0,
+        "handlersInFence": 0,
+        "maxScheduledToAcceptedMs": null,
+        "maxHandlerToAcceptedMs": null
+      }
+    ]
+  },
+  {
+    "run": "commitkey-36864",
+    "records": 36864,
+    "regularKeys": 1200,
+    "boundaryKeys": 1,
+    "maxRegularWaitMs": 13.5,
+    "progress": "coverage",
+    "reasonAtEnd": "activity-or-journal",
+    "windows": [
+      {
+        "kind": "save",
+        "startMs": 155147.4,
+        "holdMs": 2321.8,
+        "keysDue": 0,
+        "handlersInFence": 0,
+        "maxScheduledToAcceptedMs": null,
+        "maxHandlerToAcceptedMs": null
+      },
+      {
+        "kind": "commit",
+        "startMs": 182438.1,
+        "holdMs": 19.7,
+        "keysDue": 1,
+        "handlersInFence": 1,
+        "maxScheduledToAcceptedMs": 21.9,
+        "maxHandlerToAcceptedMs": 21.8
+      }
+    ]
+  },
+  {
+    "run": "commitkey-44900",
+    "records": 44900,
+    "regularKeys": 1200,
+    "boundaryKeys": 1,
+    "maxRegularWaitMs": 15.7,
+    "progress": "coverage",
+    "reasonAtEnd": "activity-or-journal",
+    "windows": [
+      {
+        "kind": "save",
+        "startMs": 154442.9,
+        "holdMs": 2700.5,
+        "keysDue": 0,
+        "handlersInFence": 0,
+        "maxScheduledToAcceptedMs": null,
+        "maxHandlerToAcceptedMs": null
+      },
+      {
+        "kind": "save",
+        "startMs": 180443.3,
+        "holdMs": 5283.4,
+        "keysDue": 0,
+        "handlersInFence": 0,
+        "maxScheduledToAcceptedMs": null,
+        "maxHandlerToAcceptedMs": null
+      },
+      {
+        "kind": "commit",
+        "startMs": 212548.3,
+        "holdMs": 27.2,
+        "keysDue": 1,
+        "handlersInFence": 1,
+        "maxScheduledToAcceptedMs": 30.3,
+        "maxHandlerToAcceptedMs": 30.0
+      }
+    ]
+  },
+  {
+    "run": "exchangekey-36864",
+    "records": 36864,
+    "regularKeys": 1200,
+    "boundaryKeys": 1,
+    "maxRegularWaitMs": 14.3,
+    "progress": "complete",
+    "reasonAtEnd": null,
+    "windows": [
+      {
+        "kind": "save",
+        "startMs": 155895.8,
+        "holdMs": 2266.5,
+        "keysDue": 0,
+        "handlersInFence": 0,
+        "maxScheduledToAcceptedMs": null,
+        "maxHandlerToAcceptedMs": null
+      },
+      {
+        "kind": "commit",
+        "startMs": 184988.4,
+        "holdMs": 2354.6,
+        "keysDue": 1,
+        "handlersInFence": 1,
+        "maxScheduledToAcceptedMs": 1453.6,
+        "maxHandlerToAcceptedMs": 1453.4
+      }
+    ]
+  },
+  {
+    "run": "exchangekey-44900",
+    "records": 44900,
+    "regularKeys": 1200,
+    "boundaryKeys": 1,
+    "maxRegularWaitMs": 11.4,
+    "progress": "complete",
+    "reasonAtEnd": null,
+    "windows": [
+      {
+        "kind": "save",
+        "startMs": 153969.5,
+        "holdMs": 2486.2,
+        "keysDue": 0,
+        "handlersInFence": 0,
+        "maxScheduledToAcceptedMs": null,
+        "maxHandlerToAcceptedMs": null
+      },
+      {
+        "kind": "save",
+        "startMs": 176324.2,
+        "holdMs": 4197.3,
+        "keysDue": 0,
+        "handlersInFence": 0,
+        "maxScheduledToAcceptedMs": null,
+        "maxHandlerToAcceptedMs": null
+      },
+      {
+        "kind": "commit",
+        "startMs": 200738.4,
+        "holdMs": 2320.1,
+        "keysDue": 1,
+        "handlersInFence": 1,
+        "maxScheduledToAcceptedMs": 1386.2,
+        "maxHandlerToAcceptedMs": 1386.1
+      }
+    ]
+  }
+]
