@@ -1,0 +1,98 @@
+// Keep the generated device in one document so its fake IndexedDB survives an owner restart.
+// Expose the real read, delivery and installation entry points. The fixture chooses one
+// publisher to leave the other behind. Each signed response and retired-cut proof still
+// flows through the normal service and owner checks. No seam sets foldDue or delays the key.
+import { build } from 'vite';
+import { resolve } from 'node:path';
+export async function retiredDeviceBundle() {
+  const built = await build({
+    configFile: false,
+    logLevel: 'error',
+    define: Object.fromEntries(
+      Object.entries({
+        ACCOUNT_LEDGER: 'incremental',
+        ACCOUNT_BASELINE_READ: '1',
+        ACCOUNT_BASELINE_INSTALL: '1',
+        ACCOUNT_RETENTION: '1',
+        ACCOUNT_RETENTION_AUTO: '1',
+        ACCOUNT_HISTORY_AUTO: '0',
+      }).map(([key, value]) => ['import.meta.env.VITE_' + key, JSON.stringify(value)]),
+    ),
+    plugins: [
+      {
+        name: 'observe-real-retired-install',
+        enforce: 'pre',
+        transform(source, id) {
+          if (id.endsWith('/test/account-membership/activation-entry.ts'))
+            return (
+              "import 'fake-indexeddb/auto'; import {IDBFactory as FixtureFactory} from 'fake-indexeddb';export const fakeStorage=()=>indexedDB instanceof FixtureFactory; export const finishFixtureSetup=(slot,code)=>withMembershipVault('joined',slot,code,signal(),o=>o.save(null));\n" +
+              source
+            );
+          if (!id.endsWith('/src/crdt/accountReceive.ts')) return;
+          const edits = [
+            [
+              '          historyStanding = deferredHistory = undefined;\n          promote([result!.update]);',
+              '          historyStanding = deferredHistory = undefined;\n          globalThis.retiredObservation.verifiedAt=performance.now();\n          promote([result!.update]);',
+            ],
+            [
+              '  });\n  // Phase 578: history commands',
+              "  }) ?? {kind:'scoped-account',pin:options.pin,fetch:(path,init)=>fetch(new URL(path,options.pin.origin),init)};\n  // Phase 578: history commands",
+            ],
+            [
+              '        committed = true;\n        await state(task, owner, route);',
+              '        committed = true; globalThis.retiredObservation.committedAt=performance.now();\n        await state(task, owner, route);',
+            ],
+            [
+              'const publisher =\n      after === undefined',
+              'const publisher = globalThis.fixturePublisher ?? (after === undefined',
+            ],
+            [
+              ': base.publisher.id;\n    const s = publisherState',
+              ': base.publisher.id);\n    const s = publisherState',
+            ],
+            [
+              '    const receivePage = (bytes: Bytes, request?: Bytes) => {',
+              '    globalThis.retiredReceive=receiveHistory;globalThis.retiredObservation={decisions:[]};\n    const receivePage = (bytes: Bytes, request?: Bytes) => {',
+            ],
+            [
+              "          if (result.kind === 'fence-required') {",
+              "          globalThis.retiredObservation.decisions.push(result.reason ?? result.kind);\n          if (result.kind === 'fence-required') {",
+            ],
+            [
+              '              const blocked = await foldBlocked(task, owner, route);',
+              '              globalThis.retiredObservation.onFenced?.();\n              const blocked = await foldBlocked(task, owner, route);',
+            ],
+            [
+              '  clearAccountTransition(result.accountId);',
+              "  globalThis.retiredDevice=result;globalThis.drainOne=()=>driveOutboundStep(result.outbound,operatorToken,()=> 'ready');\n  clearAccountTransition(result.accountId);",
+            ],
+          ];
+          // Phase 591 V11: discard the authenticated retired-cut evidence only on the second
+          // prepared attempt. An unreduced device cannot distinguish this variant.
+          if (process.env.RETIRED_DEVICE_DROP_PROOF === '1') {
+            edits.push([
+              '                  fetched.check,\n                  verified,\n                  true,',
+              '                  fetched.check,\n                  undefined,\n                  true,',
+            ]);
+          }
+          for (const [from, to] of edits) {
+            if (source.split(from).length !== 2)
+              throw Error('Fixture observation missing: ' + from);
+            source = source.replace(from, to);
+          }
+          return source;
+        },
+      },
+    ],
+    build: {
+      write: false,
+      minify: false,
+      lib: {
+        entry: resolve('test/account-membership/activation-entry.ts'),
+        name: 'MembershipActivation',
+        formats: ['iife'],
+      },
+    },
+  });
+  return (Array.isArray(built) ? built[0] : built).output.find((o) => o.type === 'chunk').code;
+}

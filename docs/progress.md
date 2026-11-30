@@ -166,8 +166,10 @@ status: in flight # phases 563 to 565 merged as PR 66; their rollout and the aff
 scope: the work the operator scheduled for after the release, and what the affected account's first reading requires
 blocks_on: the rollout of PR 66 and the affected account's reading; the operator decisions under Next
 release_validation: paused; planning inventory 1153 / 576 unresolved
-updated: 2026-11-29
+updated: 2026-11-30
 ```
+
+**2026-11-30 checkpoint.** The unsigned patch series reaches phase 611. Local reduction now checks the current observations and the actual replacement before reservation. A generated, physically reduced Account preserved the newly received card and the concurrent key on reopening. The verified fold held that key for 18.2 ms. Work paused at the operator’s stated input-hold condition, with the default for automatic service history still off. [Results, pending work and operator question](./development-evidence/2026-11-27-post-release-repair/611-retired-cut-typing/README.md)
 
 **Active outcome.** Phases 535 to 562 merged on 2026-11-27 as `5d0705fc2` and, by the operator's report, were released that day; that slice's outcome, the affected account's first reading and the rollback notes for phases 538 to 562 are in [completed.md](./completed.md). This branch is cut from that merge. Phase 563 ends a sync setup on a final notice when another tab removes its data (SETUP-CLOSING-STUCK, resolved). It adds one product sentence, which awaits the operator's review, and files CEREMONY-STALE-AFTER-REMOVAL for enrollment and recovery.
 

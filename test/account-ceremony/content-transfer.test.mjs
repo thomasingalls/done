@@ -8064,3 +8064,8 @@ for (const later of [false, true])
     h.reuse.close();
     await assert.rejects(run(h.reuse), /Inactive read authority cache/);
   });
+
+test('retired checkpoint cut on a physically reduced device keeps a concurrent edit and missing card through reopen', async (t) => {
+  const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');
+  await reducedDeviceInstall(t, membershipReadingFixture);
+});
