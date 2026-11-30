@@ -20854,3 +20854,8 @@ The disposable first conversion kept every retired row. At 36,864 and 44,900 row
 ### 2026-11-30 — Routine second reduction on desktop (phase 660)
 
 Across twelve desktop Chromium runs with 1,024, 2,048 or 4,096 new rows, 12/12 boundary keys and 8/12 whole holds finished under 100 ms. The longest observed boundary key waited 96.9 ms. Both previously small and previously deep devices completed a second verified reduction and cold-reopened with the edit. [Repeat reduction timings](development-evidence/2026-11-27-post-release-repair/660-already-reduced-boundary/README.md).
+
+
+### 2026-11-30 — Verify service history mutations at 35,000 positions (phases 666–669)
+
+Re-reading the actual unchanged bytes let publish and admit reuse the earlier complete census. Quiet / card-traffic domain times were 1.07 / 2.00 s for publish, 1.12 / 1.86 s for admit and 23.68 / 30.01 s for prune. Across the six commands 5 committed and 4 returned a reply within the HTTP wait. Sixty matched pairs agreed with the pinned verifier. The first cold census and per-row prune receipt work remain material. [Measurements and deployment inventory](development-evidence/2026-11-27-post-release-repair/669-service-mutation-remeasurement/README.md).

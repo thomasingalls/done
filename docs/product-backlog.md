@@ -910,7 +910,7 @@ a stall. What it left:
   Medium, and it needs security review because it is the destructive operation.
 - **SVC-MUTATION-TIME — a history publish, admit, discard or prune verifies every ledger from its
   first row, so its time grows with the service's rows for the account** (phase 572, raised at its
-  review). *The original measurements were in-process; the affected account's service size is not known. The [phase 642 scoped HTTP measurements](development-evidence/2026-11-27-post-release-repair/642-http-history-deadlines/README.md) distinguish client timeouts, later commits, and expiry during prune.* A history
+  review). *Phases 666–669:* publish, admit and prune now reuse a complete physically matched prefix. Cold verification, the final comparison and first-time receipt conversion still scale with depth. Discard retains the original check. [Repaired timings and remaining cost](development-evidence/2026-11-27-post-release-repair/669-service-mutation-remeasurement/README.md). *The original measurements were in-process; the affected account's service size is not known. The [phase 642 scoped HTTP measurements](development-evidence/2026-11-27-post-release-repair/642-http-history-deadlines/README.md) distinguish client timeouts, later commits, and expiry during prune.* A history
   read starts from the verified tip; these four never do (they take plain captures, by reading
   `account-service/historyCheckpoint.ts`), and that is older than phases 570 to 572. Phase 572's
   builder measured, in-process on a desktop: a publish or admit took 1.1 s at 2,207 uploads and
