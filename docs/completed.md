@@ -20846,3 +20846,7 @@ A burned progress-save reservation schedules its own retry. Separately, a test-o
 ### 2026-11-30 — Baseline switch and reclamation design (phase 658)
 
 The [revised design](development-evidence/2026-11-27-post-release-repair/658-retirement-switch-design/README.md) answers the four phase 595 findings and accounts for both destructive-transaction timings from the retained native traces. The proposed format, timing experiment and changed detection boundary await review.
+
+### 2026-11-30 — Small strict switch and verified reopen (phase 659)
+
+The disposable first conversion kept every retired row. At 36,864 and 44,900 rows the full-reader switch took 0.9 and 1.0 ms, and the boundary key waited 147.8 and 185.5 ms. The fold reader required full replay in both cases. [Native switch and reopen measurements](development-evidence/2026-11-27-post-release-repair/659-small-switch-reopen/README.md).

@@ -7,6 +7,8 @@ import { build } from 'vite';
 import { native } from '../account-editing/fixtures.mjs';
 import { args, selected } from '../account-receive/fixtures.mjs';
 import { fixtureAcceptance, head, response, signBytes } from '../account-decisions/oracle.mjs';
+import { smallSwitchPlugin } from './small-switch-plugin.mjs';
+const smallReader = process.env.SMALL_SWITCH_READER;
 const size = Number(process.env.REDUCTION_DEPTH),
   count = Number(process.env.REDUCTION_KEYS ?? 600);
 const once = (s, a, b) => {
@@ -49,6 +51,7 @@ test(
           enforce: 'pre',
           transform(s, id) {
             if (!id.endsWith('/compaction-guard/owner-entry.ts')) return;
+            if (smallReader) s += '\nexport {deriveStoreName as measuredName};';
             return once(
               once(s, "import 'fake-indexeddb/auto';", ''),
               "if (!usesFakeStorage()) throw Error('Expected disposable database');",
@@ -96,7 +99,7 @@ test(
       };
     });
     await page.evaluate(
-      async ({ item, size }) => {
+      async ({ item, size, smallReader }) => {
         const o = await Harness.openOwnedReceivingAccountWorkspace(optionsFor(item));
         await o.workspace.whenDurable();
         await o.workspace.close();
@@ -107,8 +110,21 @@ test(
         await Harness.addPositions(item.slotId, item.code, Math.floor(n / 9), n % 9);
         delete globalThis.disposableDepthSeed;
         if (total(await counts()) !== size) throw Error('Incorrect native fixture depth');
+        if (smallReader) {
+          const name = await Harness.measuredName(item.scope.principalId, item.scope.workspaceId);
+          await new Promise((ok, fail) => {
+            const request = indexedDB.open(name, 2);
+            request.onblocked = () => fail(Error('Disposable schema upgrade blocked'));
+            request.onupgradeneeded = () => request.result.createObjectStore('measured-retirement');
+            request.onerror = () => fail(request.error);
+            request.onsuccess = () => {
+              request.result.close();
+              ok();
+            };
+          });
+        }
       },
-      { item: args(item), size },
+      { item: args(item), size, smallReader },
     );
     const mark = 'performance.timeOrigin+performance.now()';
     const instrumentation = {
@@ -214,9 +230,10 @@ test(
           );
       },
     };
+    const probes = smallReader ? [instrumentation, smallSwitchPlugin(smallReader)] : [instrumentation];
     const built = await lib('test/account-sync/worker-receive-browser.ts', null, {
-      plugins: [instrumentation],
-      worker: { format: 'es', plugins: () => [instrumentation] },
+      plugins: probes,
+      worker: { format: 'es', plugins: () => probes },
     });
     for (const c of built)
       await f.context.route(f.server.origin + '/' + c.fileName, (r) =>
@@ -238,12 +255,13 @@ test(
     }, args(item));
     const worker = await spawned;
     const result = await page.evaluate(
-      async ({ count, follow, collision, targeted }) => {
+      async ({ count, follow, collision, targeted, checkText }) => {
         const w = s.composedWorkspace,
           keys = [],
           ticket = [];
         const clock = () => performance.timeOrigin + performance.now();
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const originalText = checkText ? w.read().master : undefined;
         const type = (due, arm) => {
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
           const handler = clock(),
@@ -351,12 +369,14 @@ test(
         return {
           keys,
           afterTyping,
+          ...(checkText && { boundaryTextPreserved: w.read().master === originalText + 'k' }),
           windows: globalThis.heldWindows ?? [],
           status: s.session.devices.localHistory.status,
         };
       },
       {
         count,
+        checkText: process.env.SMALL_SWITCH_DETAIL === '1',
         targeted: process.env.REDUCTION_TARGET_SAVE === '1',
         follow: Number(process.env.REDUCTION_FOLLOW_MS ?? 120000),
         collision: process.env.REDUCTION_COLLISION ?? '',
@@ -369,6 +389,39 @@ test(
     const saveSizes = await worker.evaluate(() => globalThis.saveSizes ?? []);
     const finalMeasurements = await worker.evaluate(() => globalThis.finalMeasurements ?? []);
     const record = { size, count, finalMeasurements, ...result, ids, timing, steps, nativeSteps, saveSizes };
+    if (smallReader) {
+      record.reader = smallReader;
+      record.switch = await worker.evaluate(() => globalThis.smallSwitch);
+      record.physical = await page.evaluate(async (item) => {
+        const name = await Harness.measuredName(item.scope.principalId, item.scope.workspaceId);
+        const db = await new Promise((ok, fail) => {
+          const request = indexedDB.open(name);
+          request.onsuccess = () => ok(request.result);
+          request.onerror = () => fail(request.error);
+        });
+        try {
+          const stores = ['heads', 'content', 'outbound'];
+          return await new Promise((ok, fail) => {
+            const tx = db.transaction([...stores, 'meta', 'measured-retirement']);
+            const head = tx.objectStore('measured-retirement').get('active');
+            const counter = tx.objectStore('meta').get('counter');
+            const counts = [];
+            counter.onsuccess = () => {
+              const retired = IDBKeyRange.upperBound(counter.result.baseline.firstSequence, true);
+              for (const name of stores) counts.push(tx.objectStore(name).count(retired));
+            };
+            tx.onabort = () => fail(tx.error);
+            tx.oncomplete = () => ok({
+              retired: counts.reduce((sum, request) => sum + request.result, 0),
+              revision: counter.result.baseline.revision,
+              headBytes: head.result?.mac.length,
+            });
+          });
+        } finally {
+          db.close();
+        }
+      }, args(item));
+    }
     writeFileSync(process.env.REDUCTION_OUTPUT, JSON.stringify(record));
     console.log(JSON.stringify({ size, windows: result.windows.length, status: result.status }));
     if (process.env.REDUCTION_TARGET_SAVE === '1') {
@@ -377,7 +430,20 @@ test(
         const key = result.keys.find(k => k.arm === 'boundary');
         assert.ok(window && key?.accepted && window.drainStart <= key.handler && key.handler <= window.end);
         const installed = process.env.REDUCTION_COLLISION === 'exchange';
-        assert.equal(finalMeasurements.some(([name]) => name === 'retentionReplaceWrites'), installed);
+        if (smallReader) {
+          const stat = record.switch;
+          assert.equal(stat.rows, size);
+          assert.equal(record.physical.retired, size);
+          assert.equal(record.physical.headBytes, 32);
+          assert.ok(stat.write <= key.handler && key.handler < window.end && key.accepted >= window.end);
+          assert.ok(window.rebindStart < window.rebindEnd && window.rebindEnd <= window.end);
+          assert.ok(stat.reopened && stat.fullReplays === 1);
+          if (process.env.SMALL_SWITCH_DETAIL === '1') {
+            assert.equal(result.boundaryTextPreserved, true);
+            assert.equal(window.boundRevision, record.physical.revision);
+          }
+          if (smallReader === 'fold') assert.equal(stat.foldEligible, false);
+        } else assert.equal(finalMeasurements.some(([name]) => name === 'retentionReplaceWrites'), installed);
         if (installed) assert.equal(result.status.reduction?.stage, 'complete');
       }
       if (process.env.REDUCTION_COLLISION === 'turns') {
