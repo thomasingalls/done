@@ -1,5 +1,7 @@
 // Opt-in disposable SQLite and scoped HTTP measurement; no service instrumentation or request log.
 import test from 'node:test';
+import { randomUUID } from 'node:crypto';
+import { client as c } from './client.mjs';
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 import { setup } from './service-fixture.mjs';
@@ -8,6 +10,8 @@ import { isPrunedDecision } from '../../account-service/prunedDecision.ts';
 import { historyCheckpointHash } from '../../account-protocol/historyCheckpoint.ts';
 const size = Number(process.env.HISTORY_TIMING_ROWS);
 const traffic = process.env.HISTORY_TIMING_TRAFFIC === '1';
+const selected = process.env.HISTORY_TIMING_ACTION;
+if (selected && !['publish','admit','prune'].includes(selected)) throw Error('Unknown action');
 test('time signed history mutations through the scoped HTTP route', { skip: !size }, async (t) => {
   const origin = performance.now();
   const now = () => 1000 + Math.floor(performance.now() - origin);
@@ -16,8 +20,26 @@ test('time signed history mutations through the scoped HTTP route', { skip: !siz
     f.makeRequest(action, payload, { expiresAt: now() + 30_000 });
   let position = 0,
     head;
-  const upload = async () => {
-    head = await f.upload(++position, 'generated');
+  const upload = async (card = false) => {
+    let update;
+    if (card) {
+      const id = randomUUID(),
+        location = { date: '2026-11-30', section: 'done' };
+      f.doc.once('update', (bytes) => {
+        update = bytes;
+      });
+      f.doc.transact(() => {
+        const day = c.ensureDay(f.doc, 'generated', location.date);
+        const item = c.newCard('Generated arrival ' + (position + 1), f.p.principalId, {
+          id,
+          createdAt: '2026-11-30T12:00:00Z',
+        });
+        c.registerCard(f.doc, id, item, location);
+        c.collectionOf(day, location.section).push([id]);
+      });
+      assert.ok(update?.length);
+    }
+    head = await f.upload(++position, 'generated', update);
   };
   for (let i = 1; i < size; i++) await upload();
   const old = await f.create(null, [head]);
@@ -43,6 +65,12 @@ test('time signed history mutations through the scoped HTTP route', { skip: !siz
     ['admit', await f.admit(next)],
     ['prune', { latest, previous }],
   ]) {
+    if (selected && selected !== action) {
+      // A fresh independent store per action keeps the measured starting position exact.
+      const ready = await f.exchange(await request(action, payload));
+      assert.equal(ready.ok,true,'quiet setup for '+selected);
+      continue;
+    }
     const r = await request(action, payload),
       began = performance.now(),
       startPosition = position;
@@ -62,7 +90,7 @@ test('time signed history mutations through the scoped HTTP route', { skip: !siz
         await wait(Math.max(0, began + (offered + 1) * 50 - performance.now()));
         if (done) break;
         offered++;
-        await upload();
+        await upload(true);
         accepted++;
       }
     })();
@@ -118,6 +146,7 @@ test('time signed history mutations through the scoped HTTP route', { skip: !siz
       }),
     );
     assert.equal(authoritative, completed.ok, 'durable result agrees after HTTP');
+    if (selected) break;
     if (!completed.ok && action !== 'prune') {
       // Prepare the next independent operation without contention. This is setup, not a timed result.
       const setup = await f.exchange(await request(action, payload));

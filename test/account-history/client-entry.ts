@@ -56,3 +56,5 @@ export {
 
 export { applyHistoryReceiveCuts } from '../../src/crdt/inboundLedger';
 export { createPreparedHistoryFold } from '../../src/crdt/preparedHistoryFold';
+
+export { newCard, ensureDay, registerCard, collectionOf } from '../../src/crdt/days';

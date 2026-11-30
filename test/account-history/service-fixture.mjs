@@ -60,8 +60,10 @@ export async function setup(t, hook = () => {}, { writerId, now = () => 1000 } =
     assert.equal(result.ok, true, JSON.stringify(result));
     return verifyHistoryCheckpointPage(result.page, r, authority.pin);
   };
-  const upload = async (position, tag) => {
-    const w = x.make(position, tag, { updates: [new Uint8Array(c.Y.encodeStateAsUpdate(doc))] });
+  const upload = async (position, tag, update) => {
+    const w = x.make(position, tag, {
+      updates: [update ?? new Uint8Array(c.Y.encodeStateAsUpdate(doc))],
+    });
     const result = await x.call(w);
     assert.equal(result.kind, 'decision');
     const proof = JSON.parse(Buffer.from(result.bytes).toString());

@@ -1,5 +1,7 @@
 # History mutations at 35,000 service positions
 
+For the requested distinct-card traffic at the exact starting depth, see [the final card measurements](card-traffic.md). The earlier traffic below is the repeated-document signed-upload control.
+
 **WAITING.** All six calls outlived the 10-second HTTP wait. Both publish and admit requests committed before their 30-second expiry in each condition. Neither prune committed. An HTTP timeout gives the caller an unknown outcome. Retrying from stale local state or treating it as a definite refusal would be incorrect.
 
 | Operation | Quiet HTTP / domain, s | With uploads HTTP / domain, s | Concurrent accepted uploads |
