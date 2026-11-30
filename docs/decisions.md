@@ -9597,3 +9597,11 @@ The operator retained the one-second cold-open ceiling and requested a 60-second
 > The fold hold of phase 620 (104 ms; 346 ms after typing stops) is accepted for this release.
 
 The cheaper readback is an experiment beside the full durable readback. [Fold measurements](development-evidence/2026-11-27-post-release-repair/620-prepared-fold/README.md).
+
+### 2026-11-30 — Keep the workspace usable after an attributable identity contradiction
+
+Asked “When a device finds a proved contradiction, should it open with the notice and that stream stopped, or stay stopped?”, the operator answered:
+
+> Option 2, but we need a proper repair and/or prevention plan as a backlog item
+
+The operator's accompanying behavioral instructions specify an editable workspace, a stopped publisher stream, both records preserved, continued sending and healthy peer receiving, and no local reduction, trim or shared snapshot work while the contradiction remains. The first text already admitted on this device stays. Local arrival order does not establish which publisher caused the discrepancy or what all devices should ultimately show. Missing admitted writing and inconclusive comparisons retain their previous dispositions. The historical dependency and attribution cases are recorded in [phase 630](development-evidence/2026-11-27-post-release-repair/630-conflict-reopen/README.md).
