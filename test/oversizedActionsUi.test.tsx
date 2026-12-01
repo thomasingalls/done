@@ -8,7 +8,7 @@ import { EditorSelection } from '@codemirror/state';
 import { afterEach, expect, it, vi } from 'vitest';
 import { WorkspaceUiProvider, useWorkspaceUi } from '../src/ui/workspaceUi';
 import { Collection } from '../src/ui/Collection';
-import { UnfinishedCard } from '../src/crdt/admittedWorkspace';
+import { UnfinishedCard } from '../src/crdt/workspaceTicket';
 import { Compose } from '../src/ui/Compose';
 import { createAdmittedEditor } from '../src/editor/admittedEditor';
 import type { AdmittedWorkspace } from '../src/crdt/admittedWorkspace';

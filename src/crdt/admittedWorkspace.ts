@@ -1,3 +1,5 @@
+import { UnfinishedCard, type WorkspaceTicket } from './workspaceTicket';
+export type { WorkspaceTicket } from './workspaceTicket';
 import { createCardPlanner } from './accountCardPreparation';
 import { accountTextPreparation } from './accountTextPreparation';
 /** One admission owner and one human undo history for every workspace mutation surface. */
@@ -19,7 +21,6 @@ import {
   MAX_PENDING_BYTES,
   type AdmissionOptions,
   type AdmissionSession,
-  type AdmissionReceipt,
   type AdmissionStatus,
 } from './admission';
 import { type CustodyAuthority, MAX_JOURNAL_UPDATE } from './custody';
@@ -78,24 +79,10 @@ import type { AdmittedTextSurface, TextAction, TextSelection } from '../editor/a
 import { countLedgerWork } from './accountLedgerMetrics';
 
 export type { WorkspaceCommand, TextTarget } from './workspaceCommands';
-export interface WorkspaceTicket {
-  /** Present on potentially sliced compose tickets. Reads the last durable slice only. */
-  readonly savedCardId?: () => string | undefined;
-  readonly id: number;
-  readonly accepted: Promise<AdmissionReceipt & { readonly value: CommandValue }>;
-}
 type ComposeSuffix = Extract<WorkspaceIntent['command'], { kind: 'text' }> & {
   action: { name: 'insert'; text: string };
   target: { kind: 'card'; id: string };
 };
-export class UnfinishedCard extends Error {
-  constructor(
-    readonly remainingText: string,
-    readonly retry: () => WorkspaceTicket,
-  ) {
-    super('Part of this card was saved. Retry to save the remaining text.');
-  }
-}
 export interface WorkspaceSnapshot {
   readonly master: string;
   readonly cards: readonly {

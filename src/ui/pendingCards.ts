@@ -1,8 +1,5 @@
-import {
-  UnfinishedCard,
-  type WorkspaceTicket,
-  type AdmittedWorkspace,
-} from '../crdt/admittedWorkspace';
+import { UnfinishedCard, type WorkspaceTicket } from '../crdt/workspaceTicket';
+import type { AdmittedWorkspace } from '../crdt/admittedWorkspace';
 import {
   ActionTooLarge,
   TOO_LARGE_FOR_ONE_ACTION,

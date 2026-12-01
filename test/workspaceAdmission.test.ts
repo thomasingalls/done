@@ -2117,6 +2117,9 @@ describe('Account card preparation against full admission', () => {
       'frozen',
       'discard',
       'retry',
+      'tampered-source',
+      'missing-source',
+      'extra-source',
     ] as const;
     try {
       await fc.assert(
@@ -2132,6 +2135,38 @@ describe('Account card preparation against full admission', () => {
                 for (const f of [a, b]) {
                   nextId = n * 4;
                   const cmd = (text: string) => f.doc.command({ kind: 'compose', to: done, text });
+                  if (
+                    kind === 'tampered-source' ||
+                    kind === 'missing-source' ||
+                    kind === 'extra-source'
+                  ) {
+                    const unrelated = remote(f.doc, (d) =>
+                      d.getText('master').insert(0, 'unrelated'),
+                    );
+                    f.changeSources((frames) => {
+                      if (kind === 'missing-source') return frames.slice(0, -1);
+                      const altered = { ...frames.at(-1)!, bytes: unrelated };
+                      return kind === 'extra-source'
+                        ? [...frames, altered]
+                        : [...frames.slice(0, -1), altered];
+                    });
+                    const before = f.doc.read(),
+                      count = f.emitted.length;
+                    const ticket = cmd('damaged capture');
+                    await until(() => f.doc.status.state === 'blocked');
+                    expect(f.doc.status.pressure?.code).toBe('prepare-failed');
+                    expect(f.doc.read()).toEqual(before);
+                    expect(f.emitted).toHaveLength(count);
+                    f.doc.discardPending();
+                    observed.push(
+                      await ticket.accepted.then(
+                        (r) => r.value,
+                        (e) => e.code,
+                      ),
+                    );
+                    f.changeSources(undefined);
+                    continue;
+                  }
                   if (kind === 'insert')
                     observed.push((await master(f.doc).input(insert('x')).accepted).slices);
                   else if (kind === 'undo' || kind === 'redo')
@@ -2224,6 +2259,34 @@ describe('Account card preparation against full admission', () => {
     } finally {
       fork.mockRestore();
       compare.mockRestore();
+      await f.doc.close();
+    }
+  });
+  it('retires the speculative document on discard and its replacement on close', async () => {
+    const fork = vi.spyOn(historySeam, 'forkDoc');
+    const f = await makeFixture(undefined, 'account-text');
+    const copies = () =>
+      fork.mock.calls.flatMap((args, i) =>
+        args[1] === false ? [fork.mock.results[i]!.value as ReturnType<typeof createDoc>] : [],
+      );
+    try {
+      const first = copies().at(-1)!;
+      expect(first.isDestroyed).toBe(false);
+      f.refuse();
+      f.fail();
+      const t = f.doc.command({ kind: 'compose', to: done, text: 'discard' });
+      await until(() => f.doc.status.state === 'blocked');
+      f.doc.discardPending();
+      await expect(t.accepted).rejects.toHaveProperty('code', 'discarded');
+      expect(first.isDestroyed).toBe(true);
+      await f.doc.command({ kind: 'compose', to: done, text: 'replacement' }).accepted;
+      const second = copies().at(-1)!;
+      expect(second).not.toBe(first);
+      expect(second.isDestroyed).toBe(false);
+      await f.doc.close();
+      expect(second.isDestroyed).toBe(true);
+    } finally {
+      fork.mockRestore();
       await f.doc.close();
     }
   });
