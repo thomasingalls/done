@@ -885,6 +885,15 @@ export async function census(
   reuse?: DeliveryVerification,
   from?: CompleteLedgerCensus,
 ): Promise<LedgerCensus> {
+  return readLedger(s, auth, reuse, from);
+}
+async function readLedger(
+  s: Snapshot,
+  auth: Authority,
+  reuse?: DeliveryVerification,
+  from?: CompleteLedgerCensus,
+  parallelHistoryRows = false,
+): Promise<LedgerCensus> {
   // `from` (phase 570; bound to its ledger in phase 572): a complete census of the rows before
   // `s.rows`, which then holds only the rows after them. Its maps are copied, so each later row is
   // checked exactly as one census of the whole ledger would check it, and the witness `s` carries
@@ -952,10 +961,12 @@ export async function census(
     }
   };
   await checkBoundary();
-  for (const row of s.rows) {
-    const bytes = new Uint8Array(row.submission),
-      response = new Uint8Array(row.response),
-      before = previous;
+  const authenticate = async (
+    row: DecisionRow,
+    before: string,
+    response = new Uint8Array(row.response),
+  ) => {
+    const bytes = new Uint8Array(row.submission);
     const verify = async () => {
       const issuance =
         boundaries.find((b) => row.ordinal <= (b.witness?.events ?? 0))?.authority ?? auth.a;
@@ -971,15 +982,49 @@ export async function census(
       );
       return { ...opened, proof, issuance };
     };
-    const { e, submission, subject, proof, issuance, originalHash } =
+    const result =
       reuse && !reuse.tips
         ? await reuse.check(
             s.account.id + ':' + auth.credential + ':' + row.ordinal,
-            scope + ':' + boundaryScope + ':' + previous,
+            scope + ':' + boundaryScope + ':' + before,
             [bytes, response],
             verify,
           )
         : await verify();
+    return { ...result, bytes, response, before };
+  };
+  // Only an uncached history mutation batches independent signatures. A decoded link is
+  // a proposed input to verification; the ordered ledger below must establish it first.
+  let batch: PromiseSettledResult<Awaited<ReturnType<typeof authenticate>>>[] = [];
+  let batchStart = 0;
+  for (let i = 0; i < s.rows.length; i++) {
+    const row = s.rows[i]!;
+    if (parallelHistoryRows && i === batchStart + batch.length) {
+      batchStart = i;
+      const inputs: { row: DecisionRow; before: string; response: Bytes }[] = [];
+      let before = previous,
+        byteCount = 0;
+      for (const next of s.rows.slice(i, i + 16)) {
+        const size = next.submission.byteLength + next.response.byteLength;
+        if (inputs.length && byteCount + size > 1024 * 1024) break;
+        const response = new Uint8Array(next.response);
+        inputs.push({ row: next, before, response });
+        byteCount += size;
+        if (next.kind === 'accepted') {
+          const decision = decodePositionResponse(response);
+          if (decision.kind !== 'accepted') throw Error('Invalid accepted decision');
+          before = decision.head.link;
+        }
+      }
+      batch = await Promise.allSettled(
+        inputs.map(({ row, before, response }) => authenticate(row, before, response)),
+      );
+    }
+    const prepared = batch[i - batchStart];
+    if (prepared?.status === 'rejected') throw prepared.reason;
+    const verified = prepared?.value ?? (await authenticate(row, previous));
+    if (verified.before !== previous) throw Error('Delivery ledger predecessor');
+    const { bytes, response, e, submission, subject, proof, issuance, originalHash } = verified;
     if (
       row.account_id !== s.account.id ||
       row.ordinal !== count + 1 ||
@@ -1065,8 +1110,17 @@ export async function verifiedCensus(
   reuse?: DeliveryVerification,
   from?: CompleteLedgerCensus,
 ): Promise<LedgerCensus> {
+  return verifyCapturedLedger(s, auth, reuse, from);
+}
+async function verifyCapturedLedger(
+  s: Snapshot,
+  auth: Authority,
+  reuse?: DeliveryVerification,
+  from?: CompleteLedgerCensus,
+  parallelHistoryRows = false,
+) {
   try {
-    return await (from === undefined ? census(s, auth, reuse) : census(s, auth, reuse, from));
+    return await readLedger(s, auth, reuse, from, parallelHistoryRows);
   } catch (cause) {
     if (
       reuse?.tips &&
@@ -1135,7 +1189,7 @@ export function createHistoryMutationCensus() {
     // Even an empty suffix checks the current witness and the boundary at the prefix end.
     const result = from
       ? await verifiedCensus({ ...s, rows: s.rows.slice(from.count) }, auth, reuse, from)
-      : await verifiedCensus(s, auth, reuse);
+      : await verifyCapturedLedger(s, auth, reuse, undefined, !!evidence);
     if (result.complete) evidence?.remember(result);
     return result;
   };

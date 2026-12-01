@@ -140,8 +140,12 @@ for (const action of ['publish', 'admit', 'prune']) {
     if (action === 'publish') cases.push(['signed wrong cut', false]);
     if (action === 'prune')
       cases.push(['changed retention pair', false], ['damaged retired row on retry', false]);
-    for (const [label, expected] of cases)
-      await t.test(label, async () => {
+    const trials = cases.flatMap(([label, expected]) =>
+      [false, true].map((cold) => ({ label, expected, cold })),
+    );
+    for (const [index, trial] of trials.entries())
+      await t.test((trial.cold ? 'fresh owner: ' : 'warm owner: ') + trial.label, async () => {
+        const { label, expected, cold } = trial;
         let r = request;
         if (label === 'signed wrong cut')
           r = await f.makeRequest(
@@ -152,8 +156,7 @@ for (const action of ['publish', 'admit', 'prune']) {
           r = await f.makeRequest(action, { ...boundary, previous: boundary.latest });
         const outcomes = [];
         for (const [i, run] of [reference, exchangeHistoryCheckpoint].entries()) {
-          const path =
-            f.authority.dir + '/' + cases.findIndex((v) => v[0] === label) + '-' + i + '.sqlite';
+          const path = f.authority.dir + '/' + index + '-' + i + '.sqlite';
           const db = fork(template, path);
           const reuse = createDeliveryVerification({ db, path, signal() {} });
           try {
@@ -170,25 +173,27 @@ for (const action of ['publish', 'admit', 'prune']) {
               db.prepare('UPDATE promotions SET delivery_witness=?').run(signedWitness);
             };
             appendRow(refusedRow, refusedWitness);
-            const prewarm = fingerprint(db);
-            assert.equal(
-              (
-                await run(
-                  db,
-                  warmRequest,
-                  issuer,
-                  () => 1000,
-                  () => {},
-                  reuse,
-                )
-              ).ok,
-              true,
-            );
-            assert.equal(
-              fingerprint(db),
-              prewarm,
-              'exact predecessor retry leaves the seed intact',
-            );
+            if (!cold) {
+              const prewarm = fingerprint(db);
+              assert.equal(
+                (
+                  await run(
+                    db,
+                    warmRequest,
+                    issuer,
+                    () => 1000,
+                    () => {},
+                    reuse,
+                  )
+                ).ok,
+                true,
+              );
+              assert.equal(
+                fingerprint(db),
+                prewarm,
+                'exact predecessor retry leaves the seed intact',
+              );
+            }
             const damage = {
               'response bytes': "UPDATE delivery_decisions SET response=X'00' WHERE ordinal=18",
               'submission bytes': "UPDATE delivery_decisions SET submission=X'00' WHERE ordinal=33",
