@@ -247,6 +247,21 @@ export default defineConfig(async (env) => {
   const original = base.worker?.plugins;
   return {
     ...base,
+    ...(process.env['LAB_DENSE_ENTRY']
+      ? {
+          build: {
+            ...base.build,
+            rollupOptions: {
+              ...base.build?.rollupOptions,
+              input: {
+                app: 'index.html',
+                local: 'local.html',
+                dense: 'test/history-create-lab/dense.html',
+              },
+            },
+          },
+        }
+      : {}),
     plugins: [...(base.plugins ?? []), probe(false)],
     worker: {
       ...base.worker,
