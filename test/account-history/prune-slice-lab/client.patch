@@ -1,0 +1,45 @@
+--- a/src/account/automaticHistoryMaintenance.ts
++++ b/src/account/automaticHistoryMaintenance.ts
+@@ -124,0 +125 @@
++  committedPruneSteps?: boolean;
+@@ -400,0 +402 @@
++  let outstandingPair: string | undefined;
+@@ -427,0 +430,2 @@
++        if (options.committedPruneSteps && command === 'prune' && current.pruneTarget)
++          outstandingPair = current.pruneTarget;
+@@ -444,0 +449,13 @@
++        if (options.committedPruneSteps) {
++          if (command === 'inspect' && admission !== outstandingPair) outstandingPair = undefined;
++          if (command === 'prune' && value.prunePending) {
++            if (value.prunePending !== current.pruneTarget || value.pruned || value.raced)
++              throw Error('Prune progress has the wrong target');
++            if (closed) return;
++            if (needsInspect) recheckFirst(current);
++            notBefore = Date.now() + 1000;
++            dueSince = Date.now();
++            break;
++          }
++          if (value.pruned || value.raced) outstandingPair = undefined;
++        }
+@@ -556 +573 @@
+-          waitForEvent = !unanswered;
++          waitForEvent = !unanswered && !outstandingPair;
+--- a/src/account/historyMaintenance.ts
++++ b/src/account/historyMaintenance.ts
+@@ -117,0 +118 @@
++  committedPruneSteps?: boolean;
+@@ -201,0 +203 @@
++  prunePending?: string;
+@@ -692 +694 @@
+-    const page = await exchange('prune', {
++    const page = await exchange(automatic && io.committedPruneSteps ? 'prune-step' : 'prune', {
+@@ -695,0 +698,9 @@
++    if (target && page.remaining !== undefined && page.remaining > 0) {
++      // Only a verified reply for this exact pair reaches here. Preserve the admission.
++      return {
++        sequence: page.catalog.sequence,
++        pending: 'none',
++        canDiscard: false,
++        prunePending: target,
++      };
++    }
