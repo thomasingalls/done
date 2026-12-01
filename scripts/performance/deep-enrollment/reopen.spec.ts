@@ -16,9 +16,10 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
     mode !== 'cut' &&
     mode !== 'gate' &&
     mode !== 'live' &&
-    mode !== 'park'
+    mode !== 'park' &&
+    mode !== 'resume-park'
   )
-    throw Error('Expected released or cut');
+    throw Error('Unknown joining fixture mode');
   mkdirSync(root, { mode: 0o700 });
   for (const name of mode === 'released'
     ? ['service', 'B', 'seed.json']
@@ -58,7 +59,7 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
   try {
     const postCheckpointCard = 'New card after the joining snapshot';
     let acceptedAfterCheckpoint = 0;
-    if (mode !== 'released') {
+    if (mode !== 'released' && mode !== 'resume-park') {
       const sender = JSON.parse(readFileSync(join(root, 'seed.json'), 'utf8')).actors.find(
         (a: { role: string }) => a.role === 'A',
       );
@@ -91,6 +92,45 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
     let ctx = await profile();
     try {
       let parkedReads = 0;
+      if (mode === 'resume-park') {
+        const started = Date.now();
+        const p = await enter(ctx);
+        const open = p.getByRole('button', { name: 'Open your writing', exact: true });
+        const card = p.locator('.card').filter({ hasText: postCheckpointCard });
+        let pressed = false;
+        await expect
+          .poll(
+            async () => {
+              if (!pressed && (await open.isVisible()) && (await open.isEnabled())) {
+                pressed = true;
+                await open.click();
+              }
+              if (await card.isVisible()) return true;
+              const status = await p.getByRole('status').allTextContents();
+              const alert = await p.getByRole('alert').allTextContents();
+              writeFileSync(
+                join(root, 'waiting.json'),
+                JSON.stringify({ elapsedMs: Date.now() - started, status, alert, pressed }),
+              );
+              return false;
+            },
+            { timeout: 360000, intervals: [1000, 2000] },
+          )
+          .toBe(true);
+        const installedMs = Date.now() - started;
+        await ctx.close();
+        ctx = await profile();
+        const offline = await enter(ctx, true);
+        await expect(offline.locator('.card').filter({ hasText: postCheckpointCard })).toBeVisible({
+          timeout: 180000,
+        });
+        writeFileSync(
+          join(root, 'result.json'),
+          JSON.stringify({ mode, installedMs, pressed, offlineEditor: true }),
+        );
+        return;
+      }
+
       if (mode === 'park') {
         // Fixture generation goes directly to the real bounded, signature-checking SQLite
         // read owner. No relaxed reader, signatures, or fabricated head enter the saved slot.

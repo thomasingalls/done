@@ -1,3 +1,4 @@
+import { installJoinedEvents } from './joinedInstall';
 import { inboundReceiptEventWork } from './inboundRecord';
 import { hasBaselineReader, hasBaselineVerifier } from './localBaselineMode';
 import { authorityClaim, type AccountAuthorityRows } from './accountAuthorityInventory';
@@ -79,11 +80,11 @@ import { probeDatabase } from './startupStorage';
 import { localCensus, localRoute, readLocalSlot } from './localGenesisStorage';
 import { selectIndex } from './promotionHandoff';
 import { prepareAccountCustody, withRecoveryUnderPermit } from './custody';
-import { MAX_BATCH_BYTES, emptySpoolWitness } from './contentRecord';
+import { MAX_BATCH_BYTES } from './contentRecord';
 import { openContentCheckpoint } from './contentCheckpoint';
 import { type InboundContext } from './accountInbound';
 import { inspectInbound, verifyInboundLedger } from './inboundLedger';
-import { verifySpoolWitness, verifySpool, extendSpoolWitness } from './spoolRecord';
+import { verifySpoolWitness, verifySpool } from './spoolRecord';
 import { verifyDelivery } from './deliveryRecord';
 import { verifySyncState } from './accountSyncState';
 import { capturedRecovery, type CaptureRoute } from './sourceCapture';
@@ -1051,51 +1052,21 @@ export async function verifyJoinedAccount(task: SessionTask, options: AccountSta
           await owner.carrier.enableSpool(task);
           rows = await owner.carrier.load(task);
           try {
-            const expected = [
-              { kind: 'update', bytes: b.initial },
-              ...b.events.flatMap((e) => [
-                ...e.updates.map((bytes) => ({ kind: 'update', bytes })),
-                { kind: 'heads', bytes: e.record },
-              ]),
-            ];
-            if (
-              rows.length > expected.length ||
-              rows.some(
-                (r, i) => r.kind !== expected[i]!.kind || hex(r.bytes) !== hex(expected[i]!.bytes),
-              )
-            )
-              throw Error('Unexpected content during device installation');
-            let count = 1,
-              before = emptySpoolWitness();
-            for (const event of b.events) {
-              const after = await extendSpoolWitness(before, event.record, crypto.subtle);
-              const end = count + event.updates.length + 1;
-              if (rows.length > count && rows.length < end)
-                throw Error('Partial inbound installation');
-              if (rows.length <= count)
-                await owner.carrier.appendInbound(
-                  task,
-                  [
-                    ...event.updates.map((bytes) => ({ kind: 'update' as const, bytes })),
-                    { kind: 'heads', bytes: event.record },
-                  ],
-                  {
-                    before,
-                    after,
-                    beforeCommit: async () => {
-                      if (
-                        !same(
-                          (await readJoinedAccount(task, options.slotId, options.code)).marker,
-                          state.marker,
-                        )
-                      )
-                        throw Error('Certified installation changed');
-                    },
-                  },
-                );
-              before = after;
-              count = end;
-            }
+            await installJoinedEvents(rows, b.initial, b.events, async (group, before, after) => {
+              await owner.carrier.appendInbound(task, group, {
+                before,
+                after,
+                beforeCommit: async () => {
+                  if (
+                    !same(
+                      (await readJoinedAccount(task, options.slotId, options.code)).marker,
+                      state.marker,
+                    )
+                  )
+                    throw Error('Certified installation changed');
+                },
+              });
+            });
           } finally {
             for (const r of rows) r.bytes.fill(0);
           }
