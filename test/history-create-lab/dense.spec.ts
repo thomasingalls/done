@@ -45,5 +45,16 @@ test('one isolated trusted Enter on 12,000 directly generated cards', async ({ p
   const trace = await page.evaluate(() => globalThis.__createLab.dump());
   expect(trace.rows.filter((r) => r[1] === 'entry').map((r) => r[3])).toEqual(['local']);
   expect(trace.rows.filter((r) => r[1] === 'journalled')).toHaveLength(1);
+  if (process.env['LAB_DENSE_DETAIL']) {
+    for (const stage of [
+      'intent-draft-fork',
+      'command-fork',
+      'source-proof-fork',
+      'source-proof-compare',
+    ]) {
+      expect(trace.rows.filter((row) => row[1] === stage + '-start')).toHaveLength(1);
+      expect(trace.rows.filter((row) => row[1] === stage + '-end')).toHaveLength(1);
+    }
+  }
   writeFileSync(process.env['LAB_DENSE_RESULT']!, JSON.stringify({ fixture, trace }, null, 2));
 });

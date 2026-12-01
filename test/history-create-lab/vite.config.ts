@@ -127,6 +127,40 @@ function probe(worker: boolean): Plugin {
           },[workspace]);`,
         );
       }
+      if (process.env['LAB_DENSE_DETAIL'] && !worker) {
+        if (file === 'admissionDocument.ts') {
+          let code = edit(
+            source,
+            'const draft = cloneDocument(canonical)',
+            "const draft = createLab.sync('intent-draft-fork',()=>cloneDocument(canonical))",
+          );
+          code = edit(
+            code,
+            'const sourced = cloneDocument(canonical)',
+            "const sourced = createLab.sync('source-proof-fork',()=>cloneDocument(canonical))",
+          );
+          code = edit(
+            code,
+            'if (!sameDocState(sourced, draft))',
+            "if (!createLab.sync('source-proof-compare',()=>sameDocState(sourced,draft)))",
+          );
+          return imp + code;
+        }
+        if (file === 'yjs.ts') {
+          const label = 'export const sameDocState = (a: YDoc, b: YDoc): boolean => {';
+          return (
+            imp +
+            edit(source, label, 'const denseComparedState = (a: YDoc,b: YDoc):boolean => {') +
+            "\nexport const sameDocState=(a:YDoc,b:YDoc)=>createLab.sync('compare-documents',()=>denseComparedState(a,b));"
+          );
+        }
+        if (file === 'admittedWorkspace.ts')
+          source = edit(
+            source,
+            'applyUpdate(draft, result.update);',
+            "createLab.sync('apply-command-to-draft',()=>applyUpdate(draft,result.update));",
+          );
+      }
       if (!worker && file !== 'admissionQueue.ts' && file !== 'admittedWorkspace.ts') return;
       let c = source;
       const mark = (at: string, tag: string, extra = '') => {
