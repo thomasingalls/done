@@ -215,3 +215,21 @@ test('the checker imports no test bodies or runner modules', (t) => {
   f.write('scripts/example/run.mjs', "throw Error('must never execute runner');");
   assert.equal(f.build().counts.requiredTestFiles, 1);
 });
+
+test('a JS browser spec records its own config alongside a differently configured TS sibling', (t) => {
+  const f = fixture(t);
+  f.write('test/example/seed.spec.ts', "test('seed', () => {});");
+  f.write('test/example/cycle.spec.mjs', "test('cycle', () => {});");
+  f.write('test/example/seed.config.ts', 'export default {};');
+  f.write('test/example/cycle.config.mjs', 'export default {};');
+  f.policy.playwright['test/example'] = ['test/example/seed.config.ts'];
+  f.policy.playwright['test/example/cycle.spec.mjs'] = ['test/example/cycle.config.mjs'];
+  const specs = f.build().tests.filter((t) => t.path.includes('.spec.'));
+  assert.deepEqual(
+    specs.map((t) => [t.status, t.invocation.config]),
+    [
+      ['required', 'test/example/cycle.config.mjs'],
+      ['required', 'test/example/seed.config.ts'],
+    ],
+  );
+});
