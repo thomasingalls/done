@@ -1,0 +1,73 @@
+{
+  "image": "sha256:3550c2a772a45e66d6703f695f34eed80be981e8b238884ca0769fb2dde27e86",
+  "cards": 99,
+  "elapsedSeconds": 343,
+  "before": {
+    "counts": [
+      {
+        "accepted": 1000,
+        "retiredInside": 0,
+        "retiredOutside": 0
+      },
+      {
+        "accepted": 101,
+        "retiredInside": 0,
+        "retiredOutside": 0
+      }
+    ],
+    "snapshots": [
+      {
+        "sequence": 1,
+        "independent": true
+      }
+    ]
+  },
+  "after": {
+    "counts": [
+      {
+        "accepted": 1051,
+        "retiredInside": 80,
+        "retiredOutside": 0
+      },
+      {
+        "accepted": 150,
+        "retiredInside": 9,
+        "retiredOutside": 0
+      }
+    ],
+    "snapshots": [
+      {
+        "sequence": 1,
+        "independent": true
+      },
+      {
+        "sequence": 2,
+        "independent": true
+      }
+    ]
+  },
+  "actions": [
+    {
+      "role": "B",
+      "action": "publish",
+      "status": 200,
+      "sequence": 1,
+      "elapsedSeconds": 211
+    },
+    {
+      "role": "A",
+      "action": "admit",
+      "status": 200,
+      "sequence": 2,
+      "elapsedSeconds": 278
+    },
+    {
+      "role": "A",
+      "action": "prune-step",
+      "status": 200,
+      "sequence": 2,
+      "remaining": 0,
+      "elapsedSeconds": 340
+    }
+  ]
+}

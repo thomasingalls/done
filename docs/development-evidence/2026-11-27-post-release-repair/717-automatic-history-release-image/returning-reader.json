@@ -1,0 +1,148 @@
+[
+  {
+    "n": 2051,
+    "sliced": false,
+    "traffic": false,
+    "isolatedTraffic": false,
+    "cardWaitMs": [],
+    "firstUsefulMs": 1233,
+    "totalMs": 1677,
+    "readerProbeMs": 445,
+    "progress": [
+      {
+        "duration": 1228,
+        "before": 0,
+        "after": 2050,
+        "remaining": 0
+      }
+    ],
+    "prefixes": [
+      2050
+    ],
+    "stableReaderTurn": true,
+    "cards": 0,
+    "maxCardWaitMs": 0,
+    "peakProcessRssKiB": 442240,
+    "expired": false,
+    "restarted": false,
+    "lost": false
+  },
+  {
+    "n": 2051,
+    "sliced": true,
+    "traffic": false,
+    "isolatedTraffic": false,
+    "cardWaitMs": [],
+    "firstUsefulMs": 1274,
+    "totalMs": 2911,
+    "readerProbeMs": 849,
+    "progress": [
+      {
+        "duration": 1270,
+        "before": 0,
+        "after": 2048,
+        "remaining": 2
+      },
+      {
+        "duration": 432,
+        "before": 2048,
+        "after": 2048,
+        "expired": true
+      },
+      {
+        "duration": 74,
+        "before": 2048,
+        "after": 2050,
+        "remaining": 0
+      },
+      {
+        "duration": 70,
+        "before": 2050,
+        "after": 2050,
+        "remaining": 0
+      }
+    ],
+    "prefixes": [
+      2048,
+      2050,
+      2050
+    ],
+    "stableReaderTurn": true,
+    "cards": 0,
+    "maxCardWaitMs": 0,
+    "peakProcessRssKiB": 503168,
+    "expired": true,
+    "restarted": true,
+    "lost": true
+  },
+  {
+    "n": 2051,
+    "sliced": false,
+    "traffic": true,
+    "isolatedTraffic": false,
+    "cardWaitMs": [
+      3163
+    ],
+    "firstUsefulMs": 1577,
+    "totalMs": 3689,
+    "readerProbeMs": 2076,
+    "progress": [
+      {
+        "duration": 1573,
+        "before": 0,
+        "after": 2050,
+        "remaining": 0
+      }
+    ],
+    "prefixes": [
+      2050
+    ],
+    "stableReaderTurn": true,
+    "cards": 1,
+    "maxCardWaitMs": 3163,
+    "peakProcessRssKiB": 540928,
+    "expired": false,
+    "restarted": false,
+    "lost": false
+  },
+  {
+    "n": 2051,
+    "sliced": true,
+    "traffic": true,
+    "isolatedTraffic": false,
+    "cardWaitMs": [
+      1855,
+      5,
+      5,
+      43
+    ],
+    "firstUsefulMs": 1674,
+    "totalMs": 2994,
+    "readerProbeMs": 1094,
+    "progress": [
+      {
+        "duration": 1665,
+        "before": 0,
+        "after": 2048,
+        "remaining": 2
+      },
+      {
+        "duration": 77,
+        "before": 2048,
+        "after": 2050,
+        "remaining": 0
+      }
+    ],
+    "prefixes": [
+      2048,
+      2050
+    ],
+    "stableReaderTurn": true,
+    "cards": 4,
+    "maxCardWaitMs": 1855,
+    "peakProcessRssKiB": 540928,
+    "expired": false,
+    "restarted": false,
+    "lost": false
+  }
+]
