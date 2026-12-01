@@ -201,6 +201,8 @@ export interface HistoryMaintenanceStatus {
   pruned?: true;
   /** A verified intermediate slice for this device's still-saved exact admission. */
   prunePending?: string;
+  /** Private scheduling request after a confirmed automatic prune. Discovery has its own turn. */
+  inspectAfterPrune?: true;
   /** Present when a snapshot this command met could not be installed by devices running this
    * build. Because of it, nothing was saved, published, admitted or pruned for that snapshot. */
   tooLarge?: HistorySnapshotTooLarge;
@@ -708,14 +710,14 @@ export async function runHistoryMaintenance(
       if (page.catalog.latest !== target)
         throw new HistoryAccountMoved('history-prune-unchanged', 'The pruned snapshot changed');
       await save({ ...current(), attempt: null });
-      if (page.catalog.pending !== EMPTY_HISTORY_CHECKPOINT) {
-        const proposal = await exchange('read', 'pending');
-        const status = await describe(proposal);
-        // Only credit the sequence actually pruned. A new proposal can proceed immediately.
-        return proposal.catalog.latest === target
-          ? { ...status, pruned: true }
-          : { ...status, raced: true };
-      }
+      if (automatic && page.catalog.pending !== EMPTY_HISTORY_CHECKPOINT)
+        return {
+          sequence: page.catalog.sequence,
+          pending: 'none',
+          canDiscard: false,
+          pruned: true,
+          inspectAfterPrune: true,
+        };
     }
     return { sequence: page.catalog.sequence, pending: 'none', canDiscard: false, pruned: true };
   }

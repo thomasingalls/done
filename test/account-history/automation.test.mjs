@@ -230,9 +230,10 @@ test('only the admitting device resumes the exact prune across a lost reply, eve
     const view = automate(t, B, 0);
     advance(QUIET);
     await view.turn(() => view.auto.refresh());
+    if (!lost) await view.ran(5);
     assert.deepEqual(
       view.commands,
-      lost ? ['inspect', 'prune'] : ['inspect', 'prune', 'verify', 'prune'],
+      lost ? ['inspect', 'prune'] : ['inspect', 'prune', 'inspect', 'verify', 'prune'],
     );
     assert.equal(view.auto.status.reason, lost ? 'connection' : undefined);
     view.dispose();

@@ -290,6 +290,7 @@ function AutomaticStatus({
           {stage.headline} {stage.detail} {stage.slowed}
         </p>
       )}
+      {h?.pruned && <p className="menu-note">{pendingMessage(h)}</p>}
       {detail && <p className="menu-note">{detail}</p>}
     </div>
   );

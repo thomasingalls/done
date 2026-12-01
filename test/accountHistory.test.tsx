@@ -564,10 +564,15 @@ it('shows automatic history from the selected owner only, without starting a com
     );
     for (const reason of ['connection', 'raced'] as const) {
       await act(async () => {
-        status = { phase: 'waiting', reason };
+        status = {
+          phase: 'waiting',
+          reason,
+          history: { sequence: 2, pruned: true, pending: 'none', canDiscard: false },
+        };
         listeners.forEach((fn) => fn());
       });
       expect(host.textContent).toContain('Automatic history is waiting to check again.');
+      expect(host.textContent).toContain('Covered service history removed.');
     }
     await act(async () => {
       status = {

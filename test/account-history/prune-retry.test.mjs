@@ -19,6 +19,11 @@ async function pruneFixture(t, fault) {
   await write('publish', checkpoint);
   const admission = await f.admit(checkpoint);
   const { catalog } = await write('admit', admission);
+  if (fault === 'pending-read') {
+    // Another proposal is waiting when the service confirms the older pair.
+    const proposal = await f.create(checkpoint, [await f.upload(3, 'three')]);
+    await write('publish', proposal);
+  }
   const original = { checkpoint, admission };
   let saved = {
     v: 1,
@@ -56,7 +61,7 @@ async function pruneFixture(t, fault) {
           sign: f.signer,
           authorityAt: async () => f.membership,
           prepare: assert.fail,
-          admit: assert.fail,
+          admit: fault === 'pending-read' ? f.admit : assert.fail,
         },
         operation,
         {
@@ -77,6 +82,18 @@ async function pruneFixture(t, fault) {
                 1,
               );
               injected = true;
+            }
+            if (
+              fault === 'pending-read' &&
+              !injected &&
+              replies.length &&
+              request.action === 'read' &&
+              request.payload === 'pending'
+            ) {
+              injected = true;
+              throw new c.HistoryTransportUnavailable('Lost proposal discovery reply', {
+                code: 'history-timeout',
+              });
             }
             let page;
             try {
@@ -159,5 +176,29 @@ test(
     assert.equal(x.attempt(), null);
     t.mock.timers.tick(2 * 60 * 60 * 1000);
     assert.equal(x.commands.length, 4);
+  },
+);
+
+test(
+  'a later failed proposal read preserves confirmed prune and retries discovery alone',
+  { timeout: 15000 },
+  async (t) => {
+    const x = await pruneFixture(t, 'pending-read');
+    await x.turn(c.SERVICE_HISTORY_OPENING_MS);
+    assert.deepEqual(x.commands, ['inspect', 'prune']);
+    assert.deepEqual(x.replies, [0]);
+    assert.equal(x.attempt(), null);
+    assert.equal(x.auto.status.history.pruned, true);
+    await x.turn(0);
+    assert.deepEqual(x.commands, ['inspect', 'prune', 'inspect']);
+    assert.equal(x.auto.status.reason, 'connection');
+    assert.equal(x.auto.status.history.pruned, true);
+    await x.turn(c.SERVICE_HISTORY_RETRY_MS);
+    assert.deepEqual(x.commands, ['inspect', 'prune', 'inspect', 'inspect', 'verify', 'prune']);
+    assert.equal(x.auto.status.history.sequence, 3);
+    assert.equal(x.auto.status.history.pruned, true);
+    t.mock.timers.tick(2 * 60 * 60 * 1000);
+    assert.equal(x.commands.length, 6);
+    assert.equal(x.attempt(), null);
   },
 );

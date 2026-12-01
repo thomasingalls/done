@@ -404,6 +404,9 @@ export function createAutomaticServiceHistory(options: {
   // An unconfirmed request can already have committed. Keep rechecking only while this
   // exact saved admission is outstanding; every turn reauthorizes against the current pair.
   let outstandingAdmission: string | undefined;
+  // A signed zero can also announce another proposal. Retry its inspection independently until
+  // a fresh catalog answers; it grants no permission to prune the previously confirmed pair.
+  let pendingAfterPrune = false;
   const attempt = async () => {
     if (running) return;
     const at = due() ? startAt(observe()) : undefined;
@@ -450,8 +453,10 @@ export function createAutomaticServiceHistory(options: {
         // The owner performed a fresh inspection if the intended cancellation no longer applied.
         if ((command === 'discard' || command === 'prune') && value.raced) command = 'inspect';
         if (closed) return;
-        if (command === 'inspect' && admission !== outstandingAdmission)
-          outstandingAdmission = undefined;
+        if (command === 'inspect') {
+          pendingAfterPrune = false;
+          if (admission !== outstandingAdmission) outstandingAdmission = undefined;
+        }
         if (value.prunePending !== undefined) {
           if (
             command !== 'prune' ||
@@ -481,6 +486,12 @@ export function createAutomaticServiceHistory(options: {
         if (decided && (decided.sequence !== answer.sequence || !threshold())) decided = undefined;
         if (command === 'prune' && answer.pruned) prunedSequence = answer.sequence;
         publish();
+        if (command === 'prune' && answer.pruned && value.inspectAfterPrune) {
+          pendingAfterPrune = true;
+          needsInspect = true;
+          turn = undefined;
+          break;
+        }
         // Phase 592: a recheck showing the catalog the paused command was chosen from lets that
         // command follow at once, in its place among the three actions and after the wait it had
         // already done; only the kept conditions are asked again. A recheck showing anything else
@@ -586,7 +597,7 @@ export function createAutomaticServiceHistory(options: {
           // Events, not a periodic retry scan, re-arm failed work. Hints never reset this clock.
           // Phase 592: a hint an inspection has answered does not re-arm it; one no inspection has
           // answered yet does, wherever it arrived (fixed at review: a hint during a recheck).
-          waitForEvent = !unanswered && !outstandingAdmission;
+          waitForEvent = !unanswered && !outstandingAdmission && !pendingAfterPrune;
         } else {
           halted = true;
           reason = 'owner-error';
