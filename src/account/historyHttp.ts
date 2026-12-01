@@ -16,7 +16,7 @@ import {
   type HistoryFailureCode,
 } from './historyFailure';
 
-/** No usable answer, or a refusal; both are retried as before. `code` only chooses a sentence. */
+/** An unsigned transport outcome. Its code informs presentation and retry scheduling. */
 export class HistoryTransportUnavailable extends Error {
   readonly code: HistoryFailureCode;
   constructor(message: string, options?: ErrorOptions & { code?: HistoryFailureCode }) {
@@ -37,7 +37,7 @@ export class HistoryReplyRefused extends Error {
 }
 const REFUSAL_BODY_LIMIT = 512;
 /** Which refusal a non-200 reply is. Only the service's exact `{ ok: false, refusal }` body counts,
- * and its reason chooses a code and nothing else. A gateway page or any other body is no answer. */
+ * and its reason can affect presentation and retries only. A gateway page or any other body is no answer. */
 async function refusalCode(response: Response, signal: AbortSignal): Promise<HistoryFailureCode> {
   const declared = response.headers.get('content-length');
   if (

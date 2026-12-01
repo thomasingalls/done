@@ -1,4 +1,5 @@
 /** Scheduling only. Every command still belongs to the authenticated, serial history owner. */
+import { HistoryTransportUnavailable } from './historyHttp';
 import { automaticDiscardEligible } from './automaticHistoryDiscard';
 import type {
   AutomaticHistoryRequest,
@@ -91,6 +92,7 @@ export interface AutomaticHistoryStatus {
     | 'peer'
     | 'stale'
     | 'connection'
+    | 'ledger-integrity'
     | 'raced'
     | 'refused'
     | 'owner-error'
@@ -220,7 +222,7 @@ export function createAutomaticServiceHistory(options: {
         ? 'halted'
         : running
           ? 'running'
-          : timer !== undefined
+          : timer !== undefined || reason === 'ledger-integrity'
             ? 'waiting'
             : 'idle';
     if (status.phase === phase && status.reason === reason && status.history === history) return;
@@ -567,7 +569,16 @@ export function createAutomaticServiceHistory(options: {
         const unanswered = needsInspect;
         needsInspect = true;
         const retryable = options.retryable(cause);
-        if (retryable || options.raced(cause)) {
+        if (
+          cause instanceof HistoryTransportUnavailable &&
+          cause.code === 'history-ledger-integrity'
+        ) {
+          // A definite service refusal changes scheduling only. Keep the saved admission and
+          // resume at inspection on the next control hint or manual check, even after a lost reply.
+          reason = 'ledger-integrity';
+          waitForEvent = true;
+          failures = 0;
+        } else if (retryable || options.raced(cause)) {
           // A race is not a fault: the next event's inspection starts from the moved catalog.
           reason = retryable ? 'connection' : 'raced';
           failures = Math.min(failures + 1, 5);

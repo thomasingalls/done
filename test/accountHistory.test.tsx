@@ -583,6 +583,11 @@ it('shows automatic history from the selected owner only, without starting a com
       listeners.forEach((fn) => fn());
     });
     expect(host.textContent).toContain('too large for devices to install');
+    await act(async () => {
+      status = { ...status, phase: 'waiting', reason: 'ledger-integrity' };
+      listeners.forEach((fn) => fn());
+    });
+    expect(host.textContent).toContain(HISTORY_FAILURE_MESSAGES['history-ledger-integrity']);
     await act(async () => root.render(<AccountHistory run={run} />));
     expect(listeners.size).toBe(0);
     expect(host.textContent).not.toContain('too large for devices to install');
