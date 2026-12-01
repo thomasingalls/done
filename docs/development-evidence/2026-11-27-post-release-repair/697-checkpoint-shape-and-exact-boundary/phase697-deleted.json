@@ -1,0 +1,22 @@
+{
+  "shape": "deleted",
+  "rows": [
+    {
+      "chars": 1320000,
+      "encoded": 1578697,
+      "ciphertext": 1578713,
+      "vectorBytes": 10,
+      "deleteSetBytes": 36746,
+      "headBytes": 279,
+      "installRecord": 3306553,
+      "needed": 4885265,
+      "actual": 4885250,
+      "clientGuard": true,
+      "installer": "refused-size"
+    }
+  ],
+  "partial": 30542,
+  "finished": 4117,
+  "beforeKiB": 226624,
+  "peakKiB": 470960
+}

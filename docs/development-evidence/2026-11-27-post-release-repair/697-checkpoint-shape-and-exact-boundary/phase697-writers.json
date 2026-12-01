@@ -1,0 +1,22 @@
+{
+  "shape": "writers",
+  "rows": [
+    {
+      "chars": 1320000,
+      "encoded": 1578732,
+      "ciphertext": 1578748,
+      "vectorBytes": 38,
+      "deleteSetBytes": 36746,
+      "headBytes": 279,
+      "installRecord": 3306735,
+      "needed": 4885482,
+      "actual": 4885467,
+      "clientGuard": true,
+      "installer": "refused-size"
+    }
+  ],
+  "partial": 30542,
+  "finished": 4117,
+  "beforeKiB": 224560,
+  "peakKiB": 456496
+}
