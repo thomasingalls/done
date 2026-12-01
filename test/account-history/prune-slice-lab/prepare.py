@@ -22,6 +22,10 @@ for name in ["account-service", "account-protocol", "test", "src"]:
 for name in ["node_modules", "wasm", "scripts"]:
     (target / name).symlink_to(repo / name, target_is_directory=True)
 shutil.copyfile(repo / "package.json", target / "package.json")
+if args.warm_tip:
+    fixture = Path("docs/account-crypto/first-authority.json")
+    (target / fixture.parent).mkdir(parents=True)
+    shutil.copyfile(repo / fixture, target / fixture)
 parts = ["service"] + (["warm-tip"] if args.warm_tip else []) + (["client"] if args.client else [])
 for part in parts:
     hashes = json.loads((lab / (part + ".sha256.json")).read_text())

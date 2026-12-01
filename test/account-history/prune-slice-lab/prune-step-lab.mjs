@@ -21,6 +21,8 @@ const unchanged = await import(
   pathToFileURL(resolve(old, 'account-protocol/historyExchange.ts')).href
 );
 const isolatedTraffic = process.env.PRUNE_LAB_ISOLATED_TRAFFIC === '1';
+const sharedReader = process.env.PRUNE_LAB_SHARED_READER === '1';
+const stableReaderTurn = process.env.PRUNE_LAB_STABLE_READER_TURN === '1';
 const retryBusyReader = process.env.PRUNE_LAB_RETRY_BUSY_READER === '1';
 const n = Number(process.env.PRUNE_LAB_ROWS || 250);
 test('committed slices against atomic on matched signed SQLite ledgers', async (t) => {
@@ -75,7 +77,7 @@ test('committed slices against atomic on matched signed SQLite ledgers', async (
       const current = () =>
         sliced ? new AccountCore(path, policy, options) : new Released(path, policy, options);
       core = current();
-      const reader = new Released(path, policy, f.options);
+      const reader = sharedReader ? undefined : new Released(path, policy, f.options);
       const count = () =>
         Number(
           db
@@ -189,7 +191,7 @@ test('committed slices against atomic on matched signed SQLite ledgers', async (
             const checking = performance.now();
             const observe = async () => {
               const checkpoint = await request('read', 'latest');
-              const cp = await call(reader, checkpoint);
+              const cp = await call(reader ?? core, checkpoint);
               if (!cp.ok && cp.refusal === 'state-changed') return 'checkpoint';
               assert.equal(cp.ok, true, JSON.stringify(cp));
               const legacy = await unchanged.verifyHistoryCheckpointPage(
@@ -203,7 +205,7 @@ test('committed slices against atomic on matched signed SQLite ledgers', async (
                 [after, 'decision'],
               ]) {
                 const q = query(f, position, 1);
-                const read = await f.authority.owner.readInbound(reader, q);
+                const read = await f.authority.owner.readInbound(reader ?? core, q);
                 if (read.kind === 'unknown' && read.reason === 'state-changed')
                   return 'position-' + position;
                 if (expected === 'unavailable')
@@ -212,6 +214,10 @@ test('committed slices against atomic on matched signed SQLite ledgers', async (
               }
               return null;
             };
+            if (stableReaderTurn && traffic) {
+              pauseWriter = true;
+              await inFlight;
+            }
             const busy = await observe();
             if (busy && retryBusyReader && traffic) {
               // An old service core uses a second SQLite connection. Give its retry a stable
@@ -226,6 +232,7 @@ test('committed slices against atomic on matched signed SQLite ledgers', async (
                 pauseWriter = false;
               }
             } else assert.equal(busy, null);
+            if (stableReaderTurn) pauseWriter = false;
             readerProbeMs += performance.now() - checking;
             prefixes.push(after);
           }
@@ -260,6 +267,8 @@ test('committed slices against atomic on matched signed SQLite ledgers', async (
           terminalRefusal,
           progress,
           prefixes,
+          ...(sharedReader ? { sharedReader } : {}),
+          ...(stableReaderTurn ? { stableReaderTurn } : {}),
           ...(retryBusyReader ? { readerRetries } : {}),
           cards: keys.length,
           maxCardWaitMs: Math.max(0, ...keys),
@@ -274,7 +283,7 @@ test('committed slices against atomic on matched signed SQLite ledgers', async (
         pumping = false;
         if (pump) await pump;
         db.close();
-        reader.close();
+        reader?.close();
         core.close();
         time = 0;
         offset = 0;

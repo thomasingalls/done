@@ -130,3 +130,46 @@ for (const [label, sql] of [
       assert.ok((await step()).page.remaining > 0);
     },
   );
+
+test('both publisher histories preserve their authenticated appends across one slice', async (t) => {
+  const { devices } = await import('./devices-fixture.mjs');
+  const { isPrunedDecision } = await import('../../account-service/prunedDecision.ts');
+  const f = await devices(t, 2);
+  const [a, b] = f.devices;
+  for (let generation = 1; generation <= 2; generation++) {
+    for (const role of f.roles) await f.upload(3, role);
+    assert.equal((await a.run('create')).pending, 'waiting');
+    assert.equal((await b.run('verify')).sequence, generation);
+    assert.equal((await a.run('resume')).pending, 'none');
+  }
+  const { latest, previous } = f.catalog();
+  const core = f.x.f.core,
+    original = core.exchangeHistoryCheckpoint;
+  let prepared = 0;
+  core.exchangeHistoryCheckpoint = function (input, issuer) {
+    return original.call(this, input, {
+      ...issuer,
+      async historyPage(value) {
+        const signed = await issuer.historyPage(value);
+        if (++prepared === 1) for (const role of f.roles) await f.upload(1, role);
+        return signed;
+      },
+    });
+  };
+  try {
+    const result = await a.request('prune-step', { latest, previous });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(result.page.remaining, 0);
+    assert.equal(prepared, 1, 'append proof kept the original prune attempt');
+  } finally {
+    delete core.exchangeHistoryCheckpoint;
+  }
+  for (const role of f.roles) await f.upload(1, role);
+  for (const table of ['delivery_decisions', 'publisher_decisions']) {
+    const rows = f.x.f.rows(table).sort((a, b) => a.ordinal - b.ordinal);
+    assert.deepEqual(
+      rows.map((r) => [r.position, r.kind, isPrunedDecision(r.submission)]),
+      Array.from({ length: 8 }, (_, i) => [i + 1, 'accepted', i < 3]),
+    );
+  }
+});
