@@ -171,6 +171,8 @@ updated: 2026-11-30
 
 **Interrupted local reduction, phases 662–665 (2026-11-30).** On a generated 44,900-row Account, the planner returned a complete removal plan in 148.61 s with cuts every ten seconds. The shortest completing schedule on the one-second grid was 9 s. Each retry authenticated the store and saved progress on the existing owner. The final physical exchange remains the current writer. [Phase 613 table, threshold sweep and method](development-evidence/2026-11-27-post-release-repair/665-planner-interruptions/README.md).
 
+**Unlocked exact-cut replay, phase 675.** Create, independent Verify and the recovery source reader can continue beyond 4,096 positions. Close or lock restarts unfinished replay. [Tests and depth measurements](development-evidence/2026-11-27-post-release-repair/675-unlocked-exact-cut/README.md).
+
 **Cold service history, phases 671–672.** First prune after restart committed 34,999 rows in 22.360 s at 35,000 positions. Fresh publish and admit returned in 7.151 and 6.719 s. The first subsequent mutation did a full check of the rewritten ledger. [Evidence, verifier comparison and deployment inventory](development-evidence/2026-11-27-post-release-repair/672-cold-census/README.md).
 
 **Prune at depth, phase 670.** Independent verification of the three signatures on each newly prepared receipt ran together. The final measurements, cold-start behavior and five-file service deployment inventory are in [the phase record](development-evidence/2026-11-27-post-release-repair/670-prune-receipt-verification/README.md).

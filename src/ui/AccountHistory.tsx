@@ -55,6 +55,7 @@ export const HISTORY_RACED_MESSAGE = `Another device made a snapshot while this 
  * "make another one". */
 export function historyPositionsMessage(p: HistoryPositions, verified: boolean, waiting = false) {
   const accepted = `The service has accepted ${count(p.since)} positions (uploads from your devices) ${verified ? 'since the last verified snapshot' : 'since this account began'}`;
+  if (p.allowed === undefined) return `${accepted}.`;
   if (waiting && p.since * 4 > p.allowed * 3)
     return p.since > p.allowed
       ? `${accepted}, more than the ${count(p.allowed)} a new snapshot can cover. ${WAITING_COUNT}`
@@ -339,7 +340,8 @@ export function AccountHistory({
       setBusy(false);
     }
   };
-  const pastBound = !!status?.positions && status.positions.since > status.positions.allowed;
+  const pastBound =
+    status?.positions?.allowed !== undefined && status.positions.since > status.positions.allowed;
   const said = running ? historyCommandMessages(running, Date.now()) : undefined;
   return (
     <>

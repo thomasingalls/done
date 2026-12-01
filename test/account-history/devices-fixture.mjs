@@ -434,7 +434,6 @@ export async function devices(t, count = 2, { http = false } = {}) {
       prepares = 0,
       admits = 0,
       gate = null,
-      start = null,
       before = null,
       after = null,
       prepareFault = null,
@@ -531,8 +530,7 @@ export async function devices(t, count = 2, { http = false } = {}) {
       name: role.name,
       sent,
       refusals,
-      run: (command) =>
-        c.runHistoryMaintenance(start ? { ...owner, replayStart: start } : owner, command, io),
+      run: (command) => c.runHistoryMaintenance(owner, command, io),
       retainAdmissionForPrune() {
         io.retainAdmissionForPrune = true;
       },
@@ -577,11 +575,6 @@ export async function devices(t, count = 2, { http = false } = {}) {
       afterSend(fn) {
         after = fn;
       },
-      /** Count this device's replay from these cuts, as a device joined by a handoff would. */
-      replayFrom(heads) {
-        start = heads ? () => structuredClone(heads) : null;
-      },
-      /** A request this device signs now, for a delayed or repeated delivery. */
       async request(action, payload) {
         const r = {
           v: 1,

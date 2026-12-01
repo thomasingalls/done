@@ -318,7 +318,9 @@ export function createAutomaticServiceHistory(options: {
       tooLarge === null ||
       replay === null ||
       (positions !== undefined &&
-        (!positions || !count(positions.since) || !count(positions.allowed)))
+        (!positions ||
+          !count(positions.since) ||
+          (positions.allowed !== undefined && !count(positions.allowed))))
     )
       throw Error('Invalid history scheduling result');
     const unsendable = automaticDiscardEligible(value);

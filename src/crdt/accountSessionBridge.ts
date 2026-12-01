@@ -117,8 +117,8 @@ function history(input: unknown): HistoryMaintenanceStatus {
   // Phase 547: positions since the latest admitted snapshot, and a replay-bound refusal.
   if (Object.hasOwn(v, 'positions')) {
     const n = v.positions!;
-    fields(n, ['since', 'allowed']);
-    if (!number(n.since) || !number(n.allowed)) throw fail();
+    fields(n, ['since'], ['allowed']);
+    if (!number(n.since) || (Object.hasOwn(n, 'allowed') && !number(n.allowed))) throw fail();
     out.positions = Object.freeze({ ...n });
   }
   if (Object.hasOwn(v, 'replay')) {

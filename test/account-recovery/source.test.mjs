@@ -84,3 +84,28 @@ test('empty first-device history works without a certification checkpoint or ano
     doc.destroy();
   }
 });
+
+for (const size of [33, ...(process.env.HISTORY_DEEP_RECOVERY === '1' ? [4097] : [])])
+  test(`recovery verifies the frozen signed head at ${size} despite a concurrent append`, async (t) => {
+    const x = await ready(t);
+    const bytes = Y.encodeStateAsUpdate(x.root);
+    for (let i = 1; i <= size; i++) await x.append(i, [bytes]);
+    const reads = [];
+    const result = await client.readRecoverySource({
+      ...x.input,
+      read: async (req) => {
+        const page = await x.reader.read(req);
+        if (!req.history && !req.checkpoint) {
+          reads.push(req.after);
+          if (reads.length === 1) await x.append(size + 1, [bytes]);
+        }
+        return page;
+      },
+    });
+    try {
+      assert.equal(result.heads[0].position, size);
+      assert.equal(reads.at(-1), size - 1);
+    } finally {
+      result.snapshot.fill(0);
+    }
+  });

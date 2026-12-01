@@ -44,7 +44,7 @@ import { fields, hkdf, hex, random, type Bytes } from './custodyCrypto';
 import { unhex } from '../../account-protocol/recovery';
 import { Y, genesisCoverage, genesisCoverageParts, hasPendingUpdates, type YDoc } from './yjs';
 import { actors } from './promotionGenesis';
-import { HISTORY_REPLAY_EVENTS, HistoryReplayLimit } from '../account/historyReplayBound';
+import { HISTORY_REPLAY_EVENTS, historyReplayTurns } from '../account/historyReplayBound';
 import { historyReplaySender } from '../account/historyRequestLifetime';
 import { HistoryAccountMoved } from '../account/historyFailure';
 export { HISTORY_REPLAY_EVENTS };
@@ -73,21 +73,6 @@ export interface HistorySourceInput {
    * again after a refusal that executed nothing, and nothing waits between signing and sending.
    * Without it, `attempt` runs once. */
   request?<T>(attempt: () => Promise<T>): Promise<T>;
-}
-/** The cuts `readHistorySource` starts its position replay from, in its own order: the previous
- * snapshot when this device holds its generation, else a recovery or replacement baseline, else
- * genesis. A count for the replay bound only (phase 547); the replay still verifies everything. */
-export function historyReplayStart(input: {
-  previous: HistoryCheckpoint | null;
-  keys: ReadonlyMap<number, unknown>;
-  recovery?: Pick<RecoveryReading, 'successor'>;
-  replacement?: { checkpoint: Pick<ReplacementCheckpoint, 'heads'> };
-}): HistoryCheckpoint['heads'] {
-  const { previous, keys, recovery, replacement } = input;
-  if (previous && keys.has(previous.manifest.generation)) return previous.heads;
-  if (recovery) return recovery.successor.epoch.heads;
-  if (replacement) return replacement.checkpoint.heads;
-  return [];
 }
 /** Returns a caller-owned doc only after every source and cut verifies. All failures erase key/plain buffers.
  * A recovery baseline substitutes for unavailable old openers only with signed exact coverage. */
@@ -429,13 +414,10 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
           (baselineHeads.find((h) => h.credentialId === cut.credentialId)?.position ?? 0)),
       0,
     );
-    // Refuse before any position is read (phase 547). The loop keeps its own check as a backstop.
-    if (remaining > HISTORY_REPLAY_EVENTS)
-      throw new HistoryReplayLimit(remaining, HISTORY_REPLAY_EVENTS);
     // A display count must not round a sum of individually safe authenticated positions.
     const total = Number.isSafeInteger(remaining) ? remaining : null;
-    let events = 0,
-      checkedEvents = 0;
+    const turns = historyReplayTurns(guard);
+    let checkedEvents = 0;
     progress({ stage: 'history', completed: 0, total });
     for (const cut of cuts) {
       const before = baselineHeads.find((h) => h.credentialId === cut.credentialId) ?? {
@@ -465,12 +447,10 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
       };
       while (context.prefix.position < cut.position) {
         guard();
-        if (events >= HISTORY_REPLAY_EVENTS)
-          throw new HistoryReplayLimit(remaining, HISTORY_REPLAY_EVENTS);
         const limit = Math.min(
           READ_COUNT_LIMIT,
           cut.position - context.prefix.position,
-          HISTORY_REPLAY_EVENTS - events,
+          turns.remaining,
         );
         const after = context.prefix.position;
         let request: Bytes | undefined,
@@ -518,7 +498,6 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
           guard();
           if (pages.length !== 1) throw Error('Unexpected history read pages');
           result = await verifyHistoryPage(context, request, pages[0]!, cut, lifetime);
-          events += result.count;
           for (const bytes of result.updates) {
             addBytes(bytes.length);
             Y.applyUpdate(doc, bytes);
@@ -534,6 +513,7 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
           for (const bytes of [...(request ? [request] : []), ...pages, ...(result?.updates ?? [])])
             bytes.fill(0);
         }
+        await turns.accepted(context.prefix.position - after);
       }
     }
     guard();

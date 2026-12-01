@@ -113,12 +113,6 @@ export interface HistoryMaintenanceOwner {
   /** Independent cold replay; never sign merely because the producer or service signed. The
    * proposal must equal that replay (phase 571). */
   admit(checkpoint: HistoryCheckpoint): Promise<HistoryCheckpointAdmission>;
-  /** The cuts this device's replay would start from after `previous`, only to count positions
-   * against the replay bound before any replay (phase 547). Defaults to `previous`'s cuts, or
-   * genesis, which is where an original device starts. */
-  replayStart?(
-    previous: HistoryCheckpoint | null,
-  ): HistoryCheckpoint['heads'] | Promise<HistoryCheckpoint['heads']>;
 }
 export interface HistoryMaintenanceIO {
   /** Keep this owner’s signed admission for the gated automatic prune after a manual Verify. */
@@ -190,7 +184,8 @@ export type HistorySavedSnapshot =
  * replay bound they are measured against (phase 547). Reported when history is checked. */
 export interface HistoryPositions {
   since: number;
-  allowed: number;
+  /** Older bounded owners may still report a hard replay limit. */
+  allowed?: number;
 }
 /** Preparing (`new`) or verifying (`pending`) a snapshot here would read more positions than one
  * replay may. Found before any position was read; nothing was saved, published or admitted. */
@@ -248,10 +243,6 @@ export async function runHistoryMaintenance(
       sign: input.sign.bind(input),
       prepare: input.prepare.bind(input),
       admit: input.admit.bind(input),
-      replayStart: async (previous: HistoryCheckpoint | null) =>
-        input.replayStart
-          ? structuredClone(await input.replayStart(structuredClone(previous)))
-          : structuredClone(previous?.heads ?? []),
     },
     guard = () => io.signal.throwIfAborted();
   guard();
@@ -451,7 +442,6 @@ export async function runHistoryMaintenance(
         ? {
             positions: {
               since: historyReplayPositions(page.heads, latest?.heads ?? []),
-              allowed: HISTORY_REPLAY_EVENTS,
             },
           }
         : {}),
@@ -500,10 +490,7 @@ export async function runHistoryMaintenance(
       return undefined;
     return a.checkpointHash;
   };
-  const finish = async (
-    page: HistoryCheckpointPage,
-    parent?: HistoryCheckpoint | null,
-  ): Promise<HistoryMaintenanceStatus> => {
+  const finish = async (page: HistoryCheckpointPage): Promise<HistoryMaintenanceStatus> => {
     if (page.admission) {
       const target = pendingPrune(page);
       if (target && !retained?.discard) automatic?.observedAdmission?.(target);
@@ -519,11 +506,6 @@ export async function runHistoryMaintenance(
     if (historySnapshotTooLarge('pending', cp)) return describe(page);
     let admission = retained?.attempt?.admission;
     if (!admission) {
-      // Count this device's replay against the bound before any replay starts (phase 547).
-      if (parent !== undefined) {
-        const needed = historyReplayPositions(cp.heads, await owner.replayStart(parent));
-        if (needed > HISTORY_REPLAY_EVENTS) return refused(page, 'pending', needed);
-      }
       try {
         admission = await owner.admit(structuredClone(cp));
       } catch (cause) {
@@ -791,12 +773,10 @@ export async function runHistoryMaintenance(
     );
   if (pending.checkpoint) {
     if (command === 'create') return describe(pending);
-    return finish(pending, latest.checkpoint);
+    return finish(pending);
   }
   if (command !== 'create') return describe(pending);
   // Count this device's replay against the bound before any replay starts (phase 547).
-  const needed = historyReplayPositions(pending.heads, await owner.replayStart(latest.checkpoint));
-  if (needed > HISTORY_REPLAY_EVENTS) return refused(pending, 'new', needed);
   let checkpoint: HistoryCheckpoint;
   try {
     checkpoint = await owner.prepare(

@@ -392,8 +392,10 @@ test('a lost publish: A still gets its proposal to the service, then waits witho
 
 test('a Create refused past the replay bound is not started again until the catalog changes', async (t) => {
   const f = await devices(t, 2);
-  await f.upload(4097);
+  await f.upload(UPLOADS);
   const [A, B] = f.devices;
+  A.failPrepare(new c.HistoryReplayLimit(4097, 4096));
+  A.failAdmit(new c.HistoryReplayLimit(4097, 4096));
   const advance = clock(t);
   const a = automate(t, A);
   const replay = (snapshot) => ({ snapshot, needed: 4097, allowed: 4096 });
@@ -409,11 +411,11 @@ test('a Create refused past the replay bound is not started again until the cata
   }
   assert.deepEqual(a.since(2), ['inspect', 'inspect', 'inspect']);
   assert.deepEqual(a.auto.status.history.replay, replay('new'), 'kept while parked');
-  assert.equal(A.stats().prepares, 0);
+  assert.equal(A.stats().prepares, 1);
   assert.equal(A.saved()?.attempt ?? null, null);
-  // The catalog changes: B, whose replay starts one position later, publishes a snapshot. A may
+  // The catalog changes: B can prepare the checkpoint its own owner verifies. A may
   // act again, and verifying it meets the same bound once.
-  B.replayFrom([{ credentialId: A.id, position: 1, link: '' }]);
+
   assert.equal((await B.run('create')).pending, 'waiting');
   await a.notified();
   assert.deepEqual(a.since(5), ['inspect', 'verify']);
@@ -424,7 +426,7 @@ test('a Create refused past the replay bound is not started again until the cata
     await a.notified();
   }
   assert.deepEqual(a.since(7), ['inspect', 'inspect', 'inspect']);
-  assert.equal(A.stats().admits, 0);
+  assert.equal(A.stats().admits, 1);
   // B discards it: the catalog changed again, so A tries Create once more and parks again.
   assert.equal((await B.run('discard')).pending, 'none');
   await a.notified();
@@ -432,7 +434,7 @@ test('a Create refused past the replay bound is not started again until the cata
   assert.deepEqual(a.auto.status.history.replay, replay('new'));
   await a.notified();
   assert.deepEqual(a.since(12), ['inspect']);
-  assert.equal(A.stats().prepares, 0);
+  assert.equal(A.stats().prepares, 2);
 });
 
 test('B refuses A’s snapshot holding writing the service never accepted, then does not check it again on later events; once A discards it and creates again, B verifies that one (phase 571)', async (t) => {

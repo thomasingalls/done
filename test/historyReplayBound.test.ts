@@ -6,8 +6,7 @@ import {
   HistoryReplayLimit,
   historyReplayPositions,
 } from '../src/account/historyReplayBound';
-import { HISTORY_REPLAY_EVENTS as REPLAYED, historyReplayStart } from '../src/crdt/historySource';
-import type { HistoryCheckpoint } from '../account-protocol/historyCheckpoint';
+import { HISTORY_REPLAY_EVENTS as REPLAYED } from '../src/crdt/historySource';
 
 const head = (credentialId: string, position: number) => ({
   credentialId,
@@ -31,21 +30,16 @@ it('counts every publisher from its own start, and a publisher without one from 
   expect(historyReplayPositions([head('a', 5)], [head('a', 9)])).toBe(0);
 });
 
-it('starts where the replay starts: the previous snapshot it can open, else a handoff, else genesis', () => {
-  const previous = {
-    manifest: { generation: 2 },
-    heads: [head('a', 10)],
-  } as unknown as HistoryCheckpoint;
-  const recovery = { successor: { epoch: { heads: [head('a', 20)] } } } as never;
-  const replacement = { checkpoint: { heads: [head('a', 30)] } } as never;
-  expect(historyReplayStart({ previous, keys: new Map([[2, 1]]) })).toEqual([head('a', 10)]);
-  expect(historyReplayStart({ previous, keys: new Map([[2, 1]]), recovery, replacement })).toEqual([
-    head('a', 10),
-  ]);
-  // Without the previous snapshot's generation, the device's own baseline is used.
-  expect(historyReplayStart({ previous, keys: new Map([[1, 1]]), recovery, replacement })).toEqual([
-    head('a', 20),
-  ]);
-  expect(historyReplayStart({ previous, keys: new Map(), replacement })).toEqual([head('a', 30)]);
-  expect(historyReplayStart({ previous: null, keys: new Map([[1, 1]]) })).toEqual([]);
+it('yields at a full work turn and rechecks the owner before allowing another page', async () => {
+  const { historyReplayTurns } = await import('../src/account/historyReplayBound');
+  let live = true;
+  const turns = historyReplayTurns(() => {
+    if (!live) throw Error('locked');
+  });
+  const first = turns.remaining;
+  await turns.accepted(first - 1);
+  expect(turns.remaining).toBe(1);
+  const crossing = turns.accepted(1);
+  live = false;
+  await expect(crossing).rejects.toThrow('locked');
 });

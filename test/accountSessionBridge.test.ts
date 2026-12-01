@@ -472,6 +472,10 @@ it('carries where a saved snapshot stands, positions since the last one and a re
     replay,
     raced: true,
   };
+  expect(
+    captureAccountSessionState(state({ ...history, positions: { since: 4097 } })).automatic!
+      .history!.positions,
+  ).toEqual({ since: 4097 });
   const kept = captureAccountSessionState(state(history)).automatic!.history!;
   expect(kept).toEqual(history);
   expect(Object.isFrozen(kept.positions)).toBe(true);
@@ -485,7 +489,7 @@ it('carries where a saved snapshot stands, positions since the last one and a re
     { ...history, raced: false },
     { ...history, positions: { ...positions, since: -1 } },
     { ...history, positions: { ...positions, extra: 1 } },
-    { ...history, positions: { since: 1 } },
+    { ...history, positions: { since: 1, allowed: -1 } },
     { ...history, replay: { ...replay, snapshot: 'latest' } },
     { ...history, replay: { ...replay, needed: 1.5 } },
     { ...history, replay: { ...replay, more: 1 } },

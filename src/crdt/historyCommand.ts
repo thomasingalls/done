@@ -5,7 +5,7 @@
  * phase 571 no step reads this device's own saved writing: a new snapshot is the accepted replay.
  * Since phase 575 each step is its own queued storage task (historyBesideSync.ts), and a progress
  * load is answered from what the command last read or wrote while the owner's custody is unchanged. */
-import { readHistorySource, historyReplayStart } from './historySource';
+import { readHistorySource } from './historySource';
 import { createHistoryCheckpoint, admitHistoryCheckpoint } from './historyCheckpoint';
 import { hasAutomaticServiceHistory } from '../account/automaticHistoryMaintenance';
 import { createHistoryTransport } from '../account/historyHttp';
@@ -491,16 +491,6 @@ export async function runHistoryCommand<Task>(
             note?.({ kind: 'admitted' });
           }
         },
-        // The same start the replay above chooses, so the bound is checked before it runs.
-        replayStart: (prior) =>
-          historyReplayStart({
-            previous: prior,
-            keys: source.keys,
-            ...(source.snapshot?.kind === 'recovery-reading' ? { recovery: source.snapshot } : {}),
-            ...(source.snapshot?.kind === 'replacement-checkpoint' && source.installed
-              ? { replacement: { checkpoint: source.snapshot } }
-              : {}),
-          }),
       },
       command,
       {

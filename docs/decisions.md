@@ -9688,3 +9688,7 @@ On the measured 35,000-position service problem the operator said “i'd lean to
 4. “sentences approved as drafted, except: "Automatic history is waiting to check again."; "Waiting for another of your devices to verify the snapshot. Open the app on it."; and "This device could not check the current snapshot against the history it kept, so it cannot catch up with that snapshot. It can try again with a newer one. Your writing on this device is kept."”
 
 [Service measurement and repair plan](development-evidence/2026-11-27-post-release-repair/666-service-history-repair-plan/README.md).
+
+### 2026-12-01 — Lifetime of partial exact-cut replay
+
+The operator chose “resume within an unlocked operation; restart replay after close” and asked to investigate durable resume after the next release. Across turns, retain the private replay document and authenticated publisher links inside that operation. Lock, closure or a changed authority invalidates it. Independent peer verification remains required. No partial replay is saved as a completed checkpoint or admission.

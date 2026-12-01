@@ -33,7 +33,8 @@ The agents' reports behind these items are kept in
   good.** *decision.* The halt has been deliberate since 2026-10-09. Phase 544 stops new ones being
   published, admitted or pruned past; an account that already holds one stays halted. Skipping it,
   as the code already does for a snapshot needing retired history, would restore receive.
-- **HIST-REPLAY-BOUND — no snapshot can be created or verified past 4,096 positions since the last
+- **HIST-REPLAY-REOPEN — investigate durable partial replay after the next release.** The current owner can yield while unlocked. A closed owner has to begin again at an authenticated baseline. Investigate how to bind an encrypted partial document and verified publisher prefixes to the exact cut, source set, authority and generation, how to invalidate it on change, and how an older reader can reopen safely. Measure saved work, extra writes and cleanup cost before proposing a stored format.
+- **HIST-REPLAY-BOUND — resolved in phase 675 for checkpoint creation, independent admission and the recovery source reader.** The previous finding follows. No snapshot can be created or verified past 4,096 positions since the last
   admitted one** (`HISTORY_REPLAY_EVENTS`, `src/crdt/historySource.ts`; verified at node level,
   4,096 replays and 4,097 is refused). Phase 547 warns before the bound. Removing it needs a larger
   bound with memory and time evidence, or a chunked replay. A code trace on 2026-11-27 (read, not
