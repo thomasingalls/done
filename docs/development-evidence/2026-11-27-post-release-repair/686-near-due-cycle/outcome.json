@@ -1,0 +1,148 @@
+{
+  "stoppedBy": "pruned-and-quiet",
+  "typeMs": 400,
+  "rtt": 0,
+  "serviceProcessIsSeparate": true,
+  "initialDecisions": {
+    "original": {
+      "accepted": 1000,
+      "retired": 0
+    },
+    "peers": {
+      "accepted": 101,
+      "retired": 0
+    }
+  },
+  "finalDecisions": {
+    "original": {
+      "accepted": 1379,
+      "retired": 80
+    },
+    "peers": {
+      "accepted": 477,
+      "retired": 9
+    }
+  },
+  "records": [
+    {
+      "sequence": 1,
+      "admitted": 1,
+      "bytes": 4269,
+      "installBytes": 6636,
+      "independent": true
+    },
+    {
+      "sequence": 2,
+      "admitted": 1,
+      "bytes": 657499,
+      "installBytes": 987041,
+      "independent": true
+    }
+  ],
+  "daysUsed": [
+    "2026-12-01",
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-05"
+  ],
+  "shownTwice": {
+    "A": {
+      "cards": 2269,
+      "twice": []
+    },
+    "B": {
+      "cards": 2269,
+      "twice": []
+    }
+  },
+  "startedAt": 1796128765265,
+  "endedAt": 1796129266283,
+  "marks": {
+    "unlockA": 1796128767846,
+    "shellA": 1796128771228,
+    "readyA": 1796128771232,
+    "typingA": 1796128771233,
+    "panelA": 50,
+    "panelAtA": 1796128771634,
+    "openB": 1796128832289,
+    "unlockB": 1796128833989,
+    "shellB": 1796128837307,
+    "readyB": 1796128837318,
+    "typingB": 1796128837319,
+    "panelB": 44,
+    "panelAtB": 1796128837722,
+    "stopTyping": 1796129257800,
+    "typingEnded": 1796129258002,
+    "settled": 1796129264607
+  },
+  "missingAfterSettle": {
+    "A": [],
+    "B": [],
+    "counts": [
+      0,
+      0
+    ]
+  },
+  "typingErrors": [],
+  "errors": [],
+  "commands": {
+    "A": [
+      [
+        1796128984928.001,
+        "end",
+        "create",
+        1,
+        "waiting",
+        false,
+        false,
+        "waiting",
+        null,
+        null
+      ],
+      [
+        1796129187734.001,
+        "end",
+        "resume",
+        2,
+        "none",
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    ],
+    "B": [
+      [
+        1796129112975.001,
+        "end",
+        "verify",
+        2,
+        "none",
+        false,
+        false,
+        null,
+        null,
+        null
+      ],
+      [
+        1796129179777.001,
+        "end",
+        "prune",
+        2,
+        "none",
+        true,
+        false,
+        null,
+        null,
+        null
+      ]
+    ]
+  },
+  "rawTrace": {
+    "bytes": 4570187,
+    "sha256": "4ea172323403c38d0acc00a59b73f9543bf70a70208cc2a3d167b25bd4d9e607",
+    "file": ".dev/lab-fixtures/phase686-cycle.json.gz (hash applies after decompression)"
+  }
+}

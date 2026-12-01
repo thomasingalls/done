@@ -1,0 +1,13 @@
+{
+  "counts": {
+    "no-enter-or-before-peer-ready": 241,
+    "continuously-on-day": 1902,
+    "outside-continuous-day-window": 90,
+    "first-seen-during-census": 36
+  },
+  "sameDayPeerMs": {
+    "median": 3910.6,
+    "p95": 8314.4,
+    "max": 13125.1
+  }
+}

@@ -3,11 +3,12 @@
 @@ -21 +21 @@
 - * LAB_CONTROL_TYPING_MS, LAB_TIMEOUT_MS. */
 + * LAB_CONTROL_TYPING_MS, LAB_DAY_MS (120000), LAB_TIMEOUT_MS. */
-@@ -29 +29,2 @@
+@@ -29 +29,3 @@
 -import { startDevelopmentAccountServer } from '../../../account-service/development-server.ts';
++import { historyInstallBytes } from '../../../account-protocol/historyCheckpoint';
 +import { startLabService } from '../../../test/automatic-history-lab/service.mjs';
 +import { currentDay, offsetDay, visitDay, inspectDays } from '../../../test/automatic-history-lab/days';
-@@ -196,7 +197 @@
+@@ -196,7 +198 @@
 -  const backend = await startDevelopmentAccountServer({
 -    directory: join(work, 'service'),
 -    port: servicePort,
@@ -16,10 +17,21 @@
 -    membershipContinuation: true,
 -  });
 +  const backend = await startLabService(join(work, 'service'), origin, servicePort);
-@@ -216 +211 @@
+@@ -216 +212 @@
 -    foreignAtStart: foreign(),
 +    foreignAtStart: foreign(), serviceProcessIsSeparate: backend.pid !== process.pid,
-@@ -230,0 +226,8 @@
+@@ -228 +224 @@
+-        'SELECT sequence, admission IS NOT NULL AS admitted, length(checkpoint) AS bytes FROM history_checkpoint_records ORDER BY sequence',
++        'SELECT sequence, admission IS NOT NULL AS admitted, length(checkpoint) AS bytes, checkpoint, admission FROM history_checkpoint_records ORDER BY sequence',
+@@ -230 +226,15 @@
+-      .all();
++      .all().map(row => {
++        const checkpoint = JSON.parse(String(row.checkpoint));
++        const admission = row.admission && JSON.parse(String(row.admission));
++        return { sequence: row.sequence, admitted: row.admitted, bytes: row.bytes,
++          installBytes: historyInstallBytes(checkpoint),
++          independent: !!admission && checkpoint.manifest.producer !== admission.admittingCredential };
++      });
 +  const storedDecisions = () => {
 +    const counts = (table: 'delivery_decisions' | 'publisher_decisions') =>
 +      db.prepare(`SELECT count(*) AS accepted,
@@ -28,26 +40,26 @@
 +    return { original: counts('delivery_decisions'), peers: counts('publisher_decisions') };
 +  };
 +  result['initialDecisions'] = storedDecisions();
-@@ -421,0 +425,4 @@
+@@ -421,0 +432,4 @@
 +    let dayOrigin: string | undefined, dayStarted: number | undefined;
 +    const daysUsed = new Set<string>();
 +    const dayMs = Number(process.env['LAB_DAY_MS'] ?? 120000);
 +    if (!Number.isSafeInteger(dayMs) || dayMs < 1000) throw Error('Invalid lab day length');
-@@ -424,0 +432 @@
+@@ -424,0 +439 @@
 +      let lastDay: string | undefined;
-@@ -450,0 +459,5 @@
+@@ -450,0 +466,5 @@
 +        dayOrigin ??= await currentDay(page);
 +        dayStarted ??= Date.now();
 +        const day = offsetDay(dayOrigin, Math.floor((Date.now() - dayStarted) / dayMs));
 +        if (day !== lastDay) { await visitDay(page, day); lastDay = day; }
 +        daysUsed.add(day);
-@@ -478 +491 @@
+@@ -478 +498 @@
 -          cards.push({ id, role, k, slot, ready, held, sent, enter, acked: Date.now() });
 +          cards.push({ id, role, k, day, slot, ready, held, sent, enter, acked: Date.now() });
-@@ -555,0 +569,2 @@
+@@ -555,0 +576,2 @@
 +    const days = [...daysUsed].sort();
 +    result['daysUsed'] = days;
-@@ -557,6 +572,5 @@
+@@ -557,6 +579,5 @@
 -    while (Date.now() < settleDeadline) {
 -      const seenA = (await pages.A!.evaluate(() => Object.keys((globalThis as any).__lab583.seen))) as string[];
 -      const seenB = (await pages.B!.evaluate(() => Object.keys((globalThis as any).__lab583.seen))) as string[];
@@ -59,10 +71,10 @@
 +      missing = { A: typed.filter(id => !maps[0]!.has(id)), B: typed.filter(id => !maps[1]!.has(id)) };
 +      const count = (m: Map<string, number>) => ({ cards: m.size, twice: [...m].filter(([,n]) => n > 1).map(([id]) => id) });
 +      result['shownTwice'] = { A: count(maps[0]!), B: count(maps[1]!) };
-@@ -565 +579 @@
+@@ -565 +586 @@
 -    }
 +    } while (Date.now() < settleDeadline);
-@@ -568,11 +581,0 @@
+@@ -568,11 +588,0 @@
 -    // Lab 594: any card shown twice on a page (writing applied twice), by its id.
 -    const twice = (page: Page) =>
 -      page.evaluate(() => {
@@ -74,7 +86,7 @@
 -        return { cards: ids.length, twice: ids.filter((id) => n[id] > 1).slice(0, 50) };
 -      });
 -    result['shownTwice'] = { A: await twice(pages.A!), B: await twice(pages.B!) };
-@@ -652,0 +656 @@
+@@ -652,0 +663 @@
 +    result['finalDecisions'] = storedDecisions();
 --- a/vite.config.ts
 +++ b/vite.config.ts
@@ -125,3 +137,18 @@
 @@ -283 +273 @@
 -      c = after(c, "      const f = begin(input, ['id', 'counts'], 'prepared');", '\n      ' + M('w:prep-in', 'f.id'));
 +      c = after(c, "const f = begin(input, ['id', 'counts'], 'prepared');", '\n      ' + M('w:prep-in', 'f.id'));
+--- a/instrument578.ts
++++ b/instrument578.ts
+@@ -48,0 +49,3 @@
++// Keep the order of scheduler and readiness callbacks that share a Date.now millisecond.
++let lastEventTime = 0;
++const eventTime = () => (lastEventTime = Math.max(Date.now(), lastEventTime + 0.001));
+@@ -87 +90 @@
+-    push(this.s, [Date.now(), ...row]);
++    push(this.s, [eventTime(), ...row]);
+@@ -108 +111 @@
+-    push(this.s, [Date.now(), 'sched', ...row.map((x) => (x === undefined ? null : x))]);
++    push(this.s, [eventTime(), 'sched', ...row.map((x) => (x === undefined ? null : x))]);
+@@ -114 +117 @@
+-    push(this.u, [Date.now(), key]);
++    push(this.u, [eventTime(), key]);

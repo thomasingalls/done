@@ -1,0 +1,11 @@
+{
+  "sequence": 1,
+  "cuts": [
+    80,
+    9
+  ],
+  "distance": 1012,
+  "threshold": 1024,
+  "installBytes": 6636,
+  "independentAdmission": true
+}
