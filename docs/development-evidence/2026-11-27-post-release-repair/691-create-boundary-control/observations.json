@@ -1,0 +1,188 @@
+[
+  {
+    "mode": "idle",
+    "stagesMsFromEnterDispatch": [],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 1.1,
+    "journalMs": [
+      9.7
+    ],
+    "domMs": 12.7,
+    "frameMs": 15,
+    "composeStates": [
+      [
+        -28.4,
+        false,
+        true,
+        false
+      ],
+      [
+        -19.8,
+        false,
+        false,
+        false
+      ],
+      [
+        12.7,
+        true,
+        false,
+        false
+      ],
+      [
+        13,
+        true,
+        true,
+        false
+      ],
+      [
+        13.1,
+        false,
+        true,
+        false
+      ],
+      [
+        16.4,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        15.9,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ]
+  },
+  {
+    "mode": "create",
+    "stagesMsFromEnterDispatch": [
+      [
+        -48,
+        "prepare"
+      ],
+      [
+        -0.7,
+        "replay-start"
+      ],
+      [
+        7965.4,
+        "replay-end"
+      ],
+      [
+        7965.6,
+        "canonical-copy"
+      ],
+      [
+        7966,
+        "encode"
+      ],
+      [
+        7966.2,
+        "coverage",
+        8069
+      ],
+      [
+        7966.6,
+        "encrypt"
+      ],
+      [
+        7966.7,
+        "encrypted"
+      ],
+      [
+        7967.2,
+        "verify-sealed"
+      ],
+      [
+        7969,
+        "checkpoint-ready"
+      ],
+      [
+        7969,
+        "prepared"
+      ],
+      [
+        7970.4,
+        "size-verdict",
+        "new",
+        26711,
+        false
+      ],
+      [
+        8417.6,
+        "size-verdict",
+        "pending",
+        26711,
+        false
+      ]
+    ],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 1.9,
+    "journalMs": [
+      7.5
+    ],
+    "domMs": 10.5,
+    "frameMs": 12.4,
+    "composeStates": [
+      [
+        -298.1,
+        false,
+        true,
+        false
+      ],
+      [
+        -291.3,
+        false,
+        false,
+        false
+      ],
+      [
+        10.4,
+        true,
+        false,
+        false
+      ],
+      [
+        10.5,
+        true,
+        true,
+        false
+      ],
+      [
+        10.6,
+        false,
+        true,
+        false
+      ],
+      [
+        13.8,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        13.3,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ]
+  }
+]
