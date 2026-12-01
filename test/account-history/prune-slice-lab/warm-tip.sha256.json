@@ -1,0 +1,18 @@
+{
+  "account-service/delivery.ts": {
+    "before": "47ef117649e1a4f79e6a86749d31d62f4502db8e16d96abfdc7d4ab0b8c545eb",
+    "after": "a799f8ddf66fe15207a7123d81e75cae1c80ad42fe2240d850d9670398cc2555"
+  },
+  "account-service/historyCheckpoint.ts": {
+    "before": "b6418c780940939d220f945197140f1e40696fcf30c336e7c2d5617ccea087a0",
+    "after": "3745143661f73631bf4f85dc3abdb001967eb1c6ccc2b3788b43f7c6513fd88a"
+  },
+  "account-service/historyMutationPrefix.ts": {
+    "before": "853e460a56416bc1d443ecd6b0a26e7f7fef8a23622725ab1ee94745063f461a",
+    "after": "594a2dcf626fb087f60647f15d8dc53ed51a8fc5ede7b3b1f203734a94e4aaba"
+  },
+  "account-service/publisherTips.ts": {
+    "before": "757b627a6485e6d78453f5065206569a488b5bbb1d55480cfdeb65e334cbac86",
+    "after": "04b38c52e79fefba9c4fb41311f9f6b8dca2cc09e5c0292d1f0deca20a0d747e"
+  }
+}

@@ -1,0 +1,150 @@
+[
+  {
+    "arm": "no-prune",
+    "positions": 149,
+    "cold": {
+      "ms": 82,
+      "census": [
+        {
+          "rows": 149,
+          "ms": 74
+        }
+      ],
+      "recapture": 0
+    },
+    "warm": {
+      "ms": 4,
+      "census": [
+        {
+          "rows": 1,
+          "ms": 1
+        }
+      ],
+      "recapture": 0
+    },
+    "after": {
+      "ms": 4,
+      "census": [
+        {
+          "rows": 1,
+          "ms": 1
+        }
+      ],
+      "recapture": 0
+    },
+    "turns": 0,
+    "overlapped": 0
+  },
+  {
+    "arm": "one-slice",
+    "positions": 149,
+    "cold": {
+      "ms": 82,
+      "census": [
+        {
+          "rows": 149,
+          "ms": 74
+        }
+      ],
+      "recapture": 0
+    },
+    "warm": {
+      "ms": 4,
+      "census": [
+        {
+          "rows": 1,
+          "ms": 1
+        }
+      ],
+      "recapture": 0
+    },
+    "after": {
+      "ms": 3,
+      "census": [
+        {
+          "rows": 0,
+          "ms": 0
+        }
+      ],
+      "recapture": 0
+    },
+    "turns": 1,
+    "overlapped": 0
+  },
+  {
+    "arm": "continuing-slices",
+    "positions": 149,
+    "cold": {
+      "ms": 83,
+      "census": [
+        {
+          "rows": 149,
+          "ms": 74
+        }
+      ],
+      "recapture": 0
+    },
+    "warm": {
+      "ms": 3,
+      "census": [
+        {
+          "rows": 1,
+          "ms": 1
+        }
+      ],
+      "recapture": 0
+    },
+    "after": {
+      "ms": 3,
+      "census": [
+        {
+          "rows": 0,
+          "ms": 0
+        }
+      ],
+      "recapture": 0
+    },
+    "turns": 4,
+    "overlapped": 0
+  },
+  {
+    "arm": "capture-before-commit",
+    "positions": 149,
+    "cold": {
+      "ms": 83,
+      "census": [
+        {
+          "rows": 149,
+          "ms": 74
+        }
+      ],
+      "recapture": 0
+    },
+    "warm": {
+      "ms": 4,
+      "census": [
+        {
+          "rows": 1,
+          "ms": 1
+        }
+      ],
+      "recapture": 0
+    },
+    "after": {
+      "ms": 37,
+      "census": [
+        {
+          "rows": 0,
+          "ms": 0
+        },
+        {
+          "rows": 0,
+          "ms": 0
+        }
+      ],
+      "recapture": 1
+    },
+    "turns": 2,
+    "overlapped": 1
+  }
+]

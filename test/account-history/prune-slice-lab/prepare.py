@@ -9,6 +9,7 @@ import subprocess
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("destination", type=Path)
 parser.add_argument("--client", action="store_true", help="include the pending-only scheduler")
+parser.add_argument("--warm-tip", action="store_true", help="reuse verified uploads after committed slices")
 args = parser.parse_args()
 lab = Path(__file__).resolve().parent
 repo = lab.parents[2]
@@ -21,7 +22,7 @@ for name in ["account-service", "account-protocol", "test", "src"]:
 for name in ["node_modules", "wasm", "scripts"]:
     (target / name).symlink_to(repo / name, target_is_directory=True)
 shutil.copyfile(repo / "package.json", target / "package.json")
-parts = ["service", "client"] if args.client else ["service"]
+parts = ["service"] + (["warm-tip"] if args.warm_tip else []) + (["client"] if args.client else [])
 for part in parts:
     hashes = json.loads((lab / (part + ".sha256.json")).read_text())
 
@@ -36,6 +37,6 @@ for part in parts:
     check_bytes("after")
 for name in ["prune-step-lab.mjs", "prune-step-paired-lab.mjs", "measure-upload.mjs"] + (
     ["prune-step-scheduler-lab.mjs"] if args.client else []
-):
+) + (["prune-step-tip-lab.mjs"] if args.warm_tip else []):
     shutil.copyfile(lab / name, target / "test" / "account-history" / name)
 print(target)

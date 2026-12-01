@@ -33,6 +33,19 @@ registerHooks({
       'if (!unchanged(db, s, reuse)) {',
       'if (!unchanged(db, s, reuse)) { if(globalThis.__uploadProbe)globalThis.__uploadProbe.recapture++;',
     );
+    if (process.env.PRUNE_LAB_HELD_SUBMIT === '1')
+      replace(
+        "hook('after-verify', 'decide-submission');",
+        `
+        hook('after-verify', 'decide-submission');
+        const gate = globalThis.__holdUpload;
+        if (gate) {
+          delete globalThis.__holdUpload;
+          gate.enter.resolve();
+          await gate.release.promise;
+        }
+      `,
+      );
     return {
       format: 'module-typescript',
       shortCircuit: true,
@@ -71,7 +84,9 @@ test('upload verification between committed prune slices', async (t) => {
   const seed = new DatabaseSync(f.f.path),
     results = [];
   t.after(() => seed.close());
-  for (const arm of ['no-prune', 'one-slice', 'continuing-slices']) {
+  const arms = ['no-prune', 'one-slice', 'continuing-slices'];
+  if (process.env.PRUNE_LAB_HELD_SUBMIT === '1') arms.push('capture-before-commit');
+  for (const arm of arms) {
     const path = join(f.authority.dir, arm + '.sqlite');
     seed.prepare('VACUUM INTO ?').run(path);
     const core = new AccountCore(path, policy, f.options);
@@ -112,11 +127,31 @@ test('upload verification between committed prune slices', async (t) => {
         assert.ok(remaining > 0);
       }
       let accepted = false;
+      const gate =
+        arm === 'capture-before-commit'
+          ? { enter: Promise.withResolvers(), release: Promise.withResolvers() }
+          : null;
+      if (gate) globalThis.__holdUpload = gate;
       const measured = upload().then((r) => {
         accepted = true;
         return r;
       });
       measured.catch(() => {});
+      if (gate) {
+        try {
+          await Promise.race([
+            gate.enter.promise,
+            measured.then(() => assert.fail('upload missed barrier')),
+          ]);
+          const last = remaining;
+          remaining = await prune();
+          assert.ok(remaining < last);
+          turns++;
+          overlapped++;
+        } finally {
+          gate.release.resolve();
+        }
+      }
       if (arm === 'continuing-slices') {
         while (remaining > 0) {
           await delay(1000);
@@ -128,6 +163,16 @@ test('upload verification between committed prune slices', async (t) => {
         }
       }
       const after = await measured;
+      if (process.env.PRUNE_LAB_EXPECT_WARM === '1') {
+        assert.ok(
+          after.census.every((x) => x.rows <= 1),
+          JSON.stringify(after),
+        );
+        if (gate) {
+          assert.equal(after.recapture, 1);
+          assert.equal(after.census.length, 2);
+        }
+      }
       results.push({ arm, positions: n, cold, warm, after, turns, overlapped });
       writeFileSync(process.env.PRUNE_LAB_OUTPUT, JSON.stringify(results, null, 2));
     } finally {

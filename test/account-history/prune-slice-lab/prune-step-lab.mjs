@@ -21,6 +21,7 @@ const unchanged = await import(
   pathToFileURL(resolve(old, 'account-protocol/historyExchange.ts')).href
 );
 const isolatedTraffic = process.env.PRUNE_LAB_ISOLATED_TRAFFIC === '1';
+const retryBusyReader = process.env.PRUNE_LAB_RETRY_BUSY_READER === '1';
 const n = Number(process.env.PRUNE_LAB_ROWS || 250);
 test('committed slices against atomic on matched signed SQLite ledgers', async (t) => {
   let time = 0,
@@ -88,7 +89,9 @@ test('committed slices against atomic on matched signed SQLite ledgers', async (
         prefixes = [];
       let cursor = n,
         pumping = false;
-      let pump;
+      let pump, inFlight;
+      let pauseWriter = false;
+      const readerRetries = [];
       const started = performance.now();
       time = started;
       offset = 0;
@@ -112,6 +115,7 @@ test('committed slices against atomic on matched signed SQLite ledgers', async (
                 const intended = performance.now() + 50;
                 await delay(50);
                 if (!pumping) break;
+                if (pauseWriter) continue;
                 let update;
                 f.doc.once('update', (bytes) => {
                   update = bytes;
@@ -129,10 +133,11 @@ test('committed slices against atomic on matched signed SQLite ledgers', async (
                 });
                 assert.ok(update?.length);
                 const w = f.make(++cursor, 'card-' + cursor, { updates: [update] });
-                const result = await f.authority.owner.decideSubmission(core, {
+                inFlight = f.authority.owner.decideSubmission(core, {
                   workspaceId: f.workspace,
                   bytes: w.bytes,
                 });
+                const result = await inFlight;
                 assert.equal(result.kind, 'decision');
                 assert.equal(JSON.parse(Buffer.from(result.bytes).toString())[2], 'accepted');
                 keys.push(Math.round(performance.now() - intended));
@@ -182,25 +187,45 @@ test('committed slices against atomic on matched signed SQLite ledgers', async (
           progress.push({ duration, before, after, remaining: page.remaining ?? 0 });
           if (!isolatedTraffic) {
             const checking = performance.now();
-            const checkpoint = await request('read', 'latest');
-            const cp = await call(reader, checkpoint);
-            assert.equal(cp.ok, true, JSON.stringify(cp));
-            const legacy = await unchanged.verifyHistoryCheckpointPage(
-              cp.page,
-              checkpoint,
-              f.authority.pin,
-            );
-            assert.equal(await historyCheckpointHash(legacy.checkpoint), target.latest);
-            for (const [position, expected] of [
-              [0, 'unavailable'],
-              [after, 'decision'],
-            ]) {
-              const q = query(f, position, 1);
-              const read = await f.authority.owner.readInbound(reader, q);
-              if (expected === 'unavailable')
-                assert.deepEqual(read, { kind: 'unknown', reason: 'unavailable' });
-              else assert.equal(read.kind, 'decision', JSON.stringify(read));
-            }
+            const observe = async () => {
+              const checkpoint = await request('read', 'latest');
+              const cp = await call(reader, checkpoint);
+              if (!cp.ok && cp.refusal === 'state-changed') return 'checkpoint';
+              assert.equal(cp.ok, true, JSON.stringify(cp));
+              const legacy = await unchanged.verifyHistoryCheckpointPage(
+                cp.page,
+                checkpoint,
+                f.authority.pin,
+              );
+              assert.equal(await historyCheckpointHash(legacy.checkpoint), target.latest);
+              for (const [position, expected] of [
+                [0, 'unavailable'],
+                [after, 'decision'],
+              ]) {
+                const q = query(f, position, 1);
+                const read = await f.authority.owner.readInbound(reader, q);
+                if (read.kind === 'unknown' && read.reason === 'state-changed')
+                  return 'position-' + position;
+                if (expected === 'unavailable')
+                  assert.deepEqual(read, { kind: 'unknown', reason: 'unavailable' });
+                else assert.equal(read.kind, 'decision', JSON.stringify(read));
+              }
+              return null;
+            };
+            const busy = await observe();
+            if (busy && retryBusyReader && traffic) {
+              // An old service core uses a second SQLite connection. Give its retry a stable
+              // read turn if concurrent uploads prevented its first transaction from committing.
+              // The next slice is still withheld until all three ordinary reads really pass.
+              readerRetries.push({ prefix: after, read: busy });
+              pauseWriter = true;
+              try {
+                await inFlight;
+                assert.equal(await observe(), null);
+              } finally {
+                pauseWriter = false;
+              }
+            } else assert.equal(busy, null);
             readerProbeMs += performance.now() - checking;
             prefixes.push(after);
           }
@@ -235,6 +260,7 @@ test('committed slices against atomic on matched signed SQLite ledgers', async (
           terminalRefusal,
           progress,
           prefixes,
+          ...(retryBusyReader ? { readerRetries } : {}),
           cards: keys.length,
           maxCardWaitMs: Math.max(0, ...keys),
           peakProcessRssKiB: process.resourceUsage().maxRSS,

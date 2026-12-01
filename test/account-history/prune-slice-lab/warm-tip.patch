@@ -1,0 +1,193 @@
+--- a/account-service/delivery.ts
++++ b/account-service/delivery.ts
+@@ -1206 +1206 @@
+-    afterOwnedReplacement(
++    prepareOwnedReplacement(
+@@ -1212 +1212,9 @@
+-      if (result.complete) inspect(s, auth, reuse)?.remember(result);
++      const verified = CompleteLedgerCensus.start(result.complete, s, auth);
++      if (verified.count !== s.rows.length)
++        throw new CensusContinuationError('Incomplete replacement');
++      const evidence = inspect(s, auth, reuse);
++      const publishTip = reuse.tips?.prepareReplacement(s, auth, verified);
++      return () => {
++        evidence?.remember(verified);
++        publishTip?.();
++      };
+--- a/account-service/historyCheckpoint.ts
++++ b/account-service/historyCheckpoint.ts
+@@ -1,0 +2 @@
++import { sameDecisionRows } from './historyMutationPrefix.ts';
+@@ -171 +172 @@
+-  // the same authority: never reuse that account's tips through it (phase 553).
++  // the same authority. Retire the account's tips unless an owned slice proves its exact rewrite.
+@@ -854,0 +856,39 @@
++      // Capture the exact postimage before changing a row. Any later appends already passed
++      // appendView's full comparison. Only the original fully verified prefix seeds delivery.
++      const replacements = new Map<string | undefined, Map<number, Uint8Array>>();
++      const readbacks: (() => () => void)[] = [];
++      if (r.action === 'prune-step' && reuse?.tips) {
++        for (const row of pruned) {
++          const stream = replacements.get(row.publisher) ?? new Map<number, Uint8Array>();
++          stream.set(row.ordinal, row.bytes);
++          replacements.set(row.publisher, stream);
++        }
++        for (const [id, source] of publisherSnapshots) {
++          const changes = replacements.get(source.publisher);
++          if (!changes) continue;
++          const tail = snapshot(db, r.workspaceId, source.publisher, source.rows.length);
++          if (!tail) throw new LedgerIntegrityError();
++          const rows = source.rows.map((row) => {
++            const bytes = changes.get(row.ordinal);
++            return bytes ? { ...row, submission: bytes } : row;
++          });
++          const expected = rows.concat(tail.rows);
++          const header = snapshotBytes({ ...tail, rows: [] });
++          readbacks.push(() => {
++            const stored = snapshot(db, r.workspaceId, source.publisher);
++            if (
++              !stored ||
++              snapshotBytes({ ...stored, rows: [] }) !== header ||
++              !sameDecisionRows(stored.rows, expected)
++            )
++              throw new LedgerIntegrityError();
++            return historyMutationCensus.prepareOwnedReplacement(
++              { ...source, rows },
++              ledgerAuthorities.get(id)!,
++              reuse,
++              ledgers.get(id)!,
++            );
++          });
++        }
++        if (readbacks.length !== replacements.size) throw new LedgerIntegrityError();
++      }
+@@ -898,0 +939 @@
++      const transfers = readbacks.map((read) => read());
+@@ -902,24 +943,2 @@
+-      if (r.action === 'prune-step' && reuse && pruned.length) {
+-        for (const [id, snapshot] of publisherSnapshots) {
+-          const replacements = new Map(
+-            pruned
+-              .filter((row) => row.publisher === snapshot.publisher)
+-              .map((row) => [row.ordinal, row.bytes]),
+-          );
+-          if (!replacements.size) continue;
+-          const rows = snapshot.rows.map((row) =>
+-            replacements.has(row.ordinal)
+-              ? { ...row, submission: replacements.get(row.ordinal)! }
+-              : row,
+-          );
+-          const authority = ledgerAuthorities.get(id),
+-            result = ledgers.get(id);
+-          if (authority && result)
+-            historyMutationCensus.afterOwnedReplacement(
+-              { ...snapshot, rows },
+-              authority,
+-              reuse,
+-              result,
+-            );
+-        }
+-      }
++      for (const install of transfers) install();
++      if (r.action === 'prune-step' && reuse?.tips) pruning = undefined;
+@@ -935 +954 @@
+-      // After every attempt, including one that committed and then failed to answer. Authority
++      // Atomic prune and unsuccessful slice attempts retire the old captures. Authority
+--- a/account-service/historyMutationPrefix.ts
++++ b/account-service/historyMutationPrefix.ts
+@@ -34,0 +35,17 @@
++}
++
++/** Exact same ordered SQLite rows, including both BLOBs and their metadata. */
++export function sameDecisionRows(actual: DecisionRow[], expected: DecisionRow[]) {
++  return (
++    actual.length === expected.length &&
++    actual.every((row, i) => {
++      const other = expected[i]!,
++        header = rowHeader(row);
++      return (
++        header !== undefined &&
++        header === rowHeader(other) &&
++        Buffer.compare(row.submission, other.submission) === 0 &&
++        Buffer.compare(row.response, other.response) === 0
++      );
++    })
++  );
+--- a/account-service/publisherTips.ts
++++ b/account-service/publisherTips.ts
+@@ -284,0 +285,14 @@
++  const storeTip = (key: string, compact: Tip, replacing = false) => {
++    tips.delete(key);
++    tips.set(key, compact);
++    let bytes = 0;
++    for (const v of tips.values()) bytes += 2 * JSON.stringify(v).length;
++    while (tips.size > MAX_PUBLISHERS || bytes > MAX_BYTES) {
++      const first = tips.keys().next().value!;
++      bytes -= 2 * JSON.stringify(tips.get(first)).length;
++      tips.delete(first);
++      queued.delete(first);
++    }
++    if (!replacing && tips.has(key) && compact.count - compact.audited >= AUDIT_ROWS)
++      queue(key, compact);
++  };
+@@ -496,0 +511,47 @@
++    /** The mutation verifier supplies only the prefix whose exact new representation it checked
++     * in this write transaction. The caller publishes this handoff synchronously after COMMIT. */
++    prepareReplacement(s: Snapshot, auth: DeliveryAuthority, prefix: VerifiedPrefix) {
++      if (!db.isTransaction || prefix.count !== s.rows.length) throw Error('Invalid replacement');
++      const key = ledgerKey(s);
++      check(key);
++      const capturedVersion = checkVersion(),
++        capturedRevision = revision;
++      const owner = captureOwner(key),
++        commit = owner.commit;
++      let consumed = false;
++      const compact: Tip = {
++        count: prefix.count,
++        commitment: prefix.commitment,
++        through: prefix.through,
++        previous: prefix.previous,
++        context: publisherContext(s),
++        witness: witness(s),
++        workspace: s.promotion.workspace_id,
++        publisher: auth.credential,
++        pin: { ...auth.pin },
++        audited: Math.min(tips.get(key)?.audited ?? prefix.count, prefix.count),
++        extendable: !s.rows.length || s.rows.at(-1)?.kind === 'accepted',
++      };
++      return () => {
++        if (consumed) return;
++        consumed = true;
++        if (
++          closed ||
++          db.isTransaction ||
++          checkVersion() !== capturedVersion ||
++          capturedRevision !== revision ||
++          owners.get(key) !== owner ||
++          owner.commit !== commit
++        )
++          return;
++        check(key);
++        const auditDue = queued.has(key) || active?.key === key;
++        invalidatePublisher(key);
++        captureOwner(key);
++        storeTip(key, compact, true);
++        if (tips.has(key) && (auditDue || compact.count - compact.audited >= AUDIT_ROWS)) {
++          queued.set(key, compact);
++          pump();
++        }
++      };
++    },
+@@ -537,11 +598 @@
+-      tips.delete(c.key);
+-      tips.set(c.key, compact);
+-      let bytes = 0;
+-      for (const v of tips.values()) bytes += 2 * JSON.stringify(v).length;
+-      while (tips.size > MAX_PUBLISHERS || bytes > MAX_BYTES) {
+-        const first = tips.keys().next().value!;
+-        bytes -= 2 * JSON.stringify(tips.get(first)).length;
+-        tips.delete(first);
+-        queued.delete(first);
+-      }
+-      if (tips.has(c.key) && compact.count - compact.audited >= AUDIT_ROWS) queue(c.key, compact);
++      storeTip(c.key, compact);
