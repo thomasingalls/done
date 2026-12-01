@@ -74,6 +74,13 @@ jobs:
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
 
+      - name: Check ledger reuse, prune prefixes and cold membership reads
+        run: >-
+          node --test --test-concurrency=1
+          test/account-history/mutation-prefix.test.mjs
+          test/account-history/committed-prune.test.mjs
+          test/account-history/mutation-differential.node.mjs
+
       - name: Check native sync authority and evidence regressions
         run: >-
           node --test --test-concurrency=1

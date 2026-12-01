@@ -1,0 +1,9 @@
+# Phase 733 · Grouped verification and mixed prune controls
+
+Ordinary CI now invokes the native mutation-prefix, committed-prune and paired historical verifier files. The pinned comparison substitutes the three service verifier modules from 5b215616c; their other dependencies are today's checkout. The command passed all 148 tests/subtests in 24.5 seconds locally.
+
+The new pending-read case creates a real proposal with the joined publisher at position seven, certifies a third device and extends the joined stream to position forty under the new authority. Two fresh verification owners, one per implementation, read identical signed requests on copies of the same SQLite state. The intact signed pages agree including the nonempty pending proposal and its older cut. Damaging the stored submission at position seven or eight produces the same ledger-integrity refusal on both implementations. The retained history tables match their pre-read fingerprints.
+
+The drain case holds the second row's signature verification while failing the first in a forty-row cold ledger. The route remains pending until release, refuses, signs no page, records no completed census and leaves decision rows intact. A disposable removal control that propagates the first rejection without draining failed this assertion. The warm mutation control counted 255 signature checks cold, 16 on an exact retry and 19 after an append.
+
+The three-snapshot case covers 23 eligible decisions and one older snapshot. Under the existing twenty-replacement test budget the signed remaining counts were 4, 0, 0. The persisted state after the first turn contained the exact older snapshot receipt plus the first 19 decisions retired. At zero, 23 were retired, position 24 and the latest two full snapshots remained. No service code changed.

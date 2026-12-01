@@ -224,7 +224,7 @@ function continuationExchange(x, admission, entry) {
 }
 
 /** A third device joins through the continuation ceremony; all three are certified at epoch 5. */
-async function thirdDevice(x) {
+export async function thirdDevice(x) {
   const binding = await x.authority.owner.promotionBinding(x.f.core, {
     retryKey: x.account.retryKey,
     requestDigest: x.receipt.offer.epoch.requestDigest,

@@ -6,6 +6,7 @@ import { setup } from '../service-fixture.mjs';
 import { enableMembershipStore } from '../../../account-service/membershipStore.ts';
 import { createDeliveryVerification } from '../../../account-service/deliveryVerification.ts';
 import { exchangeHistoryCheckpoint } from '../../../account-service/historyCheckpoint.ts';
+import { isPrunedDecision } from '../../../account-service/prunedDecision.ts';
 import { decideSubmission } from '../../../account-service/delivery.ts';
 import { historyCheckpointHash } from '../../../account-protocol/historyCheckpoint.ts';
 
@@ -136,7 +137,6 @@ for (const [label, sql] of [
 
 test('both publisher histories preserve their authenticated appends across one slice', async (t) => {
   const { devices } = await import('../devices-fixture.mjs');
-  const { isPrunedDecision } = await import('../../../account-service/prunedDecision.ts');
   const f = await devices(t, 2);
   const [a, b] = f.devices;
   for (let generation = 1; generation <= 2; generation++) {
@@ -208,4 +208,44 @@ test('a progress reply is signed, bound to this request and absent from the lega
   assert.equal('remaining' in (await f.check(legacy, done)), false);
   const extra = await issuer.historyPage({ ...done.page, remaining: 0 });
   await assert.rejects(() => f.check(legacy, { ok: true, page: extra }), /progress/i);
+});
+
+test('signed remaining includes an older snapshot and the decisions retired alongside it', async (t) => {
+  const f = await setup(t);
+  const write = async (action, payload) => {
+    const r = await f.makeRequest(action, payload);
+    return f.check(r, await f.exchange(r));
+  };
+  let parent = null,
+    head,
+    pair;
+  for (let i = 1; i <= 24; i++) {
+    head = await f.upload(i, 'mixed');
+    if (![1, 23, 24].includes(i)) continue;
+    const checkpoint = await f.create(parent, [head]);
+    await write('publish', checkpoint);
+    const { catalog } = await write('admit', await f.admit(checkpoint));
+    pair = { latest: catalog.latest, previous: catalog.previous };
+    parent = checkpoint;
+  }
+  for (const [remaining, retired] of [
+    [4, 19],
+    [0, 23],
+    [0, 23],
+  ]) {
+    assert.equal((await write('prune-step', pair)).remaining, remaining);
+    const snapshots = f.f
+      .rows('history_checkpoint_records')
+      .sort((a, b) => a.sequence - b.sequence);
+    assert.deepEqual(
+      snapshots.map((row) => JSON.parse(row.checkpoint).kind),
+      ['pruned-history-checkpoint', parent.kind, parent.kind],
+    );
+    const rows = f.f.rows('delivery_decisions').sort((a, b) => a.ordinal - b.ordinal);
+    assert.equal(rows.length, 24);
+    assert.deepEqual(
+      rows.filter((row) => isPrunedDecision(row.submission)).map((row) => row.position),
+      Array.from({ length: retired }, (_, i) => i + 1),
+    );
+  }
 });

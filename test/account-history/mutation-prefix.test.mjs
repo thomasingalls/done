@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { decodeSubmission } from '../../account-protocol/submission.ts';
+import { createDeliveryVerification } from '../../account-service/deliveryVerification.ts';
+import { enableMembershipStore } from '../../account-service/membershipStore.ts';
+import { exchangeHistoryCheckpoint } from '../../account-service/historyCheckpoint.ts';
 import { setup } from './service-fixture.mjs';
 
 test('a repeated mutation verifies unchanged rows once per owner, authenticates new rows, and observes an altered old row', async (t) => {
@@ -59,3 +63,79 @@ test('a change in verified membership requires a fresh census of the old rows', 
   assert.equal((await publish()).ok, true);
   assert.ok(calls < 40 * 3, 'the new verified context can be reused');
 });
+
+test(
+  'a failed cold group drains every started row check before refusing the read',
+  { timeout: 10000 },
+  async (t) => {
+    const f = await setup(t);
+    for (let i = 1; i <= 40; i++) await f.upload(i, 'group');
+    const r = await f.makeRequest('read', 'catalog');
+    const db = new DatabaseSync(f.f.path);
+    enableMembershipStore(db);
+    const owner = createDeliveryVerification({ db, path: f.f.path, signal() {} });
+    const base = f.authority.owner.exchangeHistoryCheckpoint({
+      exchangeHistoryCheckpoint: (_r, i) => i,
+    });
+    let pages = 0;
+    const issuer = {
+      ...base,
+      historyPage(value) {
+        pages++;
+        return base.historyPage(value);
+      },
+    };
+    const rows = db.prepare('SELECT * FROM delivery_decisions ORDER BY ordinal').all();
+    const signatures = rows
+      .slice(0, 2)
+      .map((row) => Buffer.from(decodeSubmission(row.submission).signature));
+    const held = Promise.withResolvers(),
+      failed = Promise.withResolvers(),
+      release = Promise.withResolvers();
+    const real = crypto.subtle.verify.bind(crypto.subtle);
+    t.mock.method(crypto.subtle, 'verify', async (...args) => {
+      const sig = Buffer.from(args[2]);
+      if (sig.equals(signatures[1])) {
+        held.resolve();
+        await release.promise;
+      } else if (sig.equals(signatures[0])) {
+        await held.promise;
+        failed.resolve();
+        return false;
+      }
+      return real(...args);
+    });
+    let settled = false;
+    const read = exchangeHistoryCheckpoint(
+      db,
+      r,
+      issuer,
+      () => 1000,
+      () => {},
+      owner,
+    ).finally(() => {
+      settled = true;
+    });
+    try {
+      await Promise.race([
+        failed.promise,
+        read.then((result) => {
+          throw Error('Read settled before its grouped checks: ' + JSON.stringify(result));
+        }),
+      ]);
+      // Let the rejected row and route propagate. The independently held signature is still pending.
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(settled, false, 'a refusal escaped with a signature check still running');
+      release.resolve();
+      assert.deepEqual(await read, { ok: false, refusal: 'ledger-integrity' });
+      assert.equal(pages, 0);
+      assert.equal(owner.tips.status().fullCensuses, 0);
+      assert.deepEqual(db.prepare('SELECT * FROM delivery_decisions ORDER BY ordinal').all(), rows);
+    } finally {
+      release.resolve();
+      await read;
+      owner.close();
+      db.close();
+    }
+  },
+);

@@ -4,9 +4,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { registerHooks } from 'node:module';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes, sign } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
 import { setup } from './service-fixture.mjs';
+import { devices, thirdDevice } from './devices-fixture.mjs';
+import {
+  historyExchangeMessage,
+  verifyHistoryCheckpointPage,
+} from '../../account-protocol/historyExchange.ts';
 import { createDeliveryVerification } from '../../account-service/deliveryVerification.ts';
 import { enableMembershipStore } from '../../account-service/membershipStore.ts';
 import { decodePositionResponse } from '../../account-protocol/positionDecision.ts';
@@ -335,7 +341,14 @@ test('cold checkpoint read replies match the pinned reader before and immediatel
             for (const read of reads) {
               const owner = createDeliveryVerification({ db, path, signal() {} });
               try {
-                const result = await run(db, read, issuer, () => 1000, () => {}, owner);
+                const result = await run(
+                  db,
+                  read,
+                  issuer,
+                  () => 1000,
+                  () => {},
+                  owner,
+                );
                 assert.equal(result.ok, !damage);
                 assert.equal(fingerprint(db), before);
                 replies.push(result);
@@ -350,5 +363,87 @@ test('cold checkpoint read replies match the pinned reader before and immediatel
         }
         assert.deepEqual(results[0], results[1]);
       });
+  }
+});
+
+test('cold pending read across a joined publisher membership boundary agrees with the pinned verifier', async (t) => {
+  const f = await devices(t, 2);
+  const [a, b] = f.devices;
+  await f.upload(2);
+  await f.upload(7, f.roles[1]);
+  assert.equal((await a.run('create')).pending, 'waiting');
+  const pending = a.saved().attempt.checkpoint;
+  const before = await b.request('read', 'pending');
+  assert.equal(before.ok, true);
+  const third = await thirdDevice(f.x);
+  const epoch = third.continuations.at(-1).epoch.epoch;
+  for (let position = 8; position <= 40; position++) {
+    const wire = f.x.make(position, 'after join ' + position, {
+      epoch,
+      credential: b.id,
+      signer: f.roles[1].key,
+    });
+    const answer = await f.x.deliveryCall(wire);
+    assert.equal(JSON.parse(Buffer.from(answer.bytes))[2], 'accepted');
+  }
+  const r = {
+    v: 1,
+    kind: 'history-checkpoint-request',
+    workspaceId: f.p.workspaceId,
+    lineageId: f.p.lineageId,
+    epoch,
+    head: third.head,
+    credentialId: b.id,
+    nonce: randomBytes(32).toString('hex'),
+    expiresAt: 31000,
+    action: 'read',
+    payload: 'pending',
+    signature: '00'.repeat(64),
+  };
+  r.signature = sign(null, await historyExchangeMessage(r), f.roles[1].key).toString('hex');
+  const issuer = f.x.authority.owner.exchangeHistoryCheckpoint({
+    exchangeHistoryCheckpoint: (_r, i) => i,
+  });
+  const source = new DatabaseSync(f.x.f.path);
+  t.after(() => source.close());
+  for (const damaged of [0, 7, 8]) {
+    const pages = [];
+    for (const [index, run] of [reference, exchangeHistoryCheckpoint].entries()) {
+      const path = join(f.x.authority.dir, 'pending-' + damaged + '-' + index + '.sqlite');
+      const db = fork(source, path);
+      const owner = createDeliveryVerification({ db, path, signal() {} });
+      try {
+        if (damaged)
+          assert.equal(
+            db
+              .prepare("UPDATE publisher_decisions SET submission=X'00' WHERE ordinal=?")
+              .run(damaged).changes,
+            1,
+          );
+        const initial = fingerprint(db);
+        const page = await run(
+          db,
+          r,
+          issuer,
+          () => 1000,
+          () => {},
+          owner,
+        );
+        assert.equal(fingerprint(db), initial);
+        if (damaged) assert.deepEqual(page, { ok: false, refusal: 'ledger-integrity' });
+        else {
+          assert.equal(page.ok, true, JSON.stringify(page));
+          const checked = await verifyHistoryCheckpointPage(page.page, r, f.x.authority.pin);
+          assert.deepEqual(checked.checkpoint, pending);
+          assert.equal(checked.heads.find((h) => h.credentialId === b.id).position, 40);
+          assert.equal(checked.checkpoint.heads.find((h) => h.credentialId === b.id).position, 7);
+        }
+        pages.push(page);
+      } finally {
+        owner.close();
+        db.close();
+      }
+    }
+    assert.deepEqual(pages[1], pages[0]);
   }
 });
