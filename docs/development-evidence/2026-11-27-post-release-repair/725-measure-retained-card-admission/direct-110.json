@@ -1,0 +1,65 @@
+{
+  "fixture": {
+    "cards": 110,
+    "bytes": 31170,
+    "openMs": 29.600000381469727,
+    "fullCardPath": false
+  },
+  "samples": [
+    {
+      "domMs": 21.39990234375,
+      "frameMs": 27.7998046875,
+      "commandForks": 0,
+      "fullComparisons": 0,
+      "journals": 1,
+      "frozenMs": 1.2000007629394531,
+      "refusedWrites": 0
+    },
+    {
+      "domMs": 3.7001953125,
+      "frameMs": 8.400146484375,
+      "commandForks": 0,
+      "fullComparisons": 0,
+      "journals": 1,
+      "frozenMs": 0.8999996185302734,
+      "refusedWrites": 0
+    },
+    {
+      "domMs": 3.300048828125,
+      "frameMs": 4,
+      "commandForks": 0,
+      "fullComparisons": 0,
+      "journals": 1,
+      "frozenMs": 0.5,
+      "refusedWrites": 0
+    },
+    {
+      "domMs": 2.900146484375,
+      "frameMs": 6.60009765625,
+      "commandForks": 0,
+      "fullComparisons": 0,
+      "journals": 1,
+      "frozenMs": 0.6000003814697266,
+      "refusedWrites": 0
+    },
+    {
+      "domMs": 2.800048828125,
+      "frameMs": 3.800048828125,
+      "commandForks": 0,
+      "fullComparisons": 0,
+      "journals": 1,
+      "frozenMs": 0.8000011444091797,
+      "refusedWrites": 0
+    },
+    {
+      "domMs": 2.60009765625,
+      "frameMs": 3.400146484375,
+      "commandForks": 0,
+      "fullComparisons": 0,
+      "journals": 1,
+      "frozenMs": 0.5,
+      "refusedWrites": 0
+    }
+  ],
+  "storageMs": 2.1999988555908203
+}

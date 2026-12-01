@@ -1,5 +1,7 @@
 // Standalone Window cost probe. Only the worker's already-verified recovery input is
 // generated. The page uses its normal Web Lock, encrypted localStorage journal and editor.
+import { accountLedgerMode } from '../../src/crdt/accountLedgerMode';
+import { accountTextMode } from '../../src/crdt/accountTextMode';
 import { createRoot } from 'react-dom/client';
 import '../../src/styles/index.css';
 import { App } from '../../src/ui/App';
@@ -18,6 +20,8 @@ import type { SessionTask } from '../../src/crdt/writeSession';
 import type { ISODate } from '../../src/lib/date';
 
 async function open() {
+  const count = Number(new URL(location.href).searchParams.get('cards') ?? 12000);
+  if (![110, 2048, 12000].includes(count)) throw Error('Unsupported generated size');
   const started = performance.now();
   const scope = {
     slotId: 'account-' + '01'.repeat(16),
@@ -42,11 +46,11 @@ async function open() {
     actor = registerWorkspaceActor(doc, identity);
   openTree(doc, actor.origin);
   doc.transact(() => {
-    for (let d = 0; d < 120; d++) {
+    for (let d = 0; d * 100 < count; d++) {
       const date = new Date(Date.UTC(2040, 0, d + 1)).toISOString().slice(0, 10) as ISODate;
       const day = ensureDay(doc, actor.origin, date);
       const ids: string[] = [];
-      for (let i = 0; i < 100; i++) {
+      for (let i = 0; i < Math.min(100, count - d * 100); i++) {
         const id = 'generated-' + d + '-' + i;
         registerCard(
           doc,
@@ -88,6 +92,8 @@ async function open() {
     }
     return { storeId: scope.storeId, generation: 1, sequences };
   };
+  let refuseBatch = false;
+  const openStarted = performance.now();
   const workspace = await createWindowAccountMirror(
     cohort,
     {
@@ -104,7 +110,10 @@ async function open() {
         records: records.map((r) => ({ ...r, bytes: r.bytes.slice() })),
         journal: [],
       }),
-      appendBatch: async (input) => commit(input.map((r) => r.bytes)),
+      appendBatch: async (input) => {
+        if (refuseBatch) throw Error('Disposable batch refusal');
+        return commit(input.map((r) => r.bytes));
+      },
       flushJournal: async () => {
         const entries = journal.snapshot();
         try {
@@ -116,6 +125,7 @@ async function open() {
     },
     { identity },
   );
+  const openMs = performance.now() - openStarted;
   createRoot(document.getElementById('root')!).render(
     <WorkspaceUiProvider
       workspace={workspace}
@@ -129,7 +139,60 @@ async function open() {
   );
   Object.assign(globalThis, {
     __denseFixture: {
+      fullCardPath:
+        accountLedgerMode(import.meta.env['VITE_ACCOUNT_LEDGER']) === 'reference' ||
+        accountTextMode(import.meta.env['VITE_ACCOUNT_TEXT_ADMISSION']) === 'account-snapshots',
       provisionMs,
+      openMs,
+      async refuse() {
+        const start = performance.now();
+        const result = await workspace.command({
+          kind: 'compose',
+          to: { date: '2000-01-01', section: 'done' },
+          text: 'frozen',
+        }).accepted;
+        const ms = performance.now() - start;
+        if (result.value !== false) throw Error('Frozen destination accepted');
+        return ms;
+      },
+      async storageRefusal() {
+        const original = Storage.prototype.setItem;
+        const blocked = new Promise<void>((resolve) => {
+          const detach = workspace.onStatus((s) => {
+            if (s.state === 'blocked') {
+              detach();
+              resolve();
+            }
+          });
+        });
+        refuseBatch = true;
+        Storage.prototype.setItem = () => {
+          throw new DOMException('Fixture quota', 'QuotaExceededError');
+        };
+        try {
+          const start = performance.now();
+          const receipt = workspace.command({
+            kind: 'compose',
+            to: { date: '2040-01-01', section: 'done' },
+            text: 'not saved',
+          }).accepted;
+          await blocked;
+          const ms = performance.now() - start;
+          // The blocked notification precedes the finalizer that releases the write lease.
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          workspace.discardPending();
+          await receipt.then(
+            () => {
+              throw Error('Discard succeeded as a write');
+            },
+            () => {},
+          );
+          return ms;
+        } finally {
+          Storage.prototype.setItem = original;
+          refuseBatch = false;
+        }
+      },
       bytes: bytes.length,
       count: workspace.read().cards.length,
       settle: () => workspace.whenDurable(),

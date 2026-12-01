@@ -1,15 +1,17 @@
 import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: '.',
-  testMatch: process.env['LAB_DENSE_URL']
-    ? 'dense.spec.ts'
-    : process.env['LAB_COMPOSE']
-      ? 'compose.spec.ts'
-      : process.env['LAB_SEED_OUTPUT']
-        ? 'seed.spec.ts'
-        : process.env['LAB_LIFECYCLE']
-          ? 'lifecycle.spec.ts'
-          : 'boundary.spec.ts',
+  testMatch: process.env['LAB_CARD_DEPTH']
+    ? 'compose-depth.spec.ts'
+    : process.env['LAB_DENSE_URL']
+      ? 'dense.spec.ts'
+      : process.env['LAB_COMPOSE']
+        ? 'compose.spec.ts'
+        : process.env['LAB_SEED_OUTPUT']
+          ? 'seed.spec.ts'
+          : process.env['LAB_LIFECYCLE']
+            ? 'lifecycle.spec.ts'
+            : 'boundary.spec.ts',
   ...(process.env['LAB_DENSE_URL']
     ? {
         webServer: {

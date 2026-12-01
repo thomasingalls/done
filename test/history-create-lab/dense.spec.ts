@@ -10,7 +10,12 @@ test('one isolated trusted Enter on 12,000 directly generated cards', async ({ p
   const fixture = await page.evaluate(async () => {
     const f = (globalThis as any).__denseFixture;
     await f.settle();
-    return { provisionMs: f.provisionMs, bytes: f.bytes, count: f.count };
+    return {
+      provisionMs: f.provisionMs,
+      bytes: f.bytes,
+      count: f.count,
+      fullCardPath: f.fullCardPath,
+    };
   });
   expect(fixture.count).toBe(12000);
   await field.fill('boundary691sent');
@@ -52,8 +57,12 @@ test('one isolated trusted Enter on 12,000 directly generated cards', async ({ p
       'source-proof-fork',
       'source-proof-compare',
     ]) {
-      expect(trace.rows.filter((row) => row[1] === stage + '-start')).toHaveLength(1);
-      expect(trace.rows.filter((row) => row[1] === stage + '-end')).toHaveLength(1);
+      expect(trace.rows.filter((row) => row[1] === stage + '-start')).toHaveLength(
+        fixture.fullCardPath ? 1 : 0,
+      );
+      expect(trace.rows.filter((row) => row[1] === stage + '-end')).toHaveLength(
+        fixture.fullCardPath ? 1 : 0,
+      );
     }
   }
   writeFileSync(process.env['LAB_DENSE_RESULT']!, JSON.stringify({ fixture, trace }, null, 2));
