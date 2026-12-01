@@ -28,7 +28,16 @@ test('automatic prune with an uncertain HTTP outcome', { skip: !size }, async (t
   await use('publish', next);
   const admitted = await use('admit', admission);
   t.mock.method(Date, 'now', now);
-  const network = await historyHttp(t, f),
+  let routeHints = 0, onHistoryHint;
+  const network = await historyHttp(t, f, {
+    committed(_scope, _checkpoint, content) {
+      // Match the worker notification handler. Only control events wake History.
+      if (content) return;
+      routeHints++;
+      onHistoryHint?.();
+    },
+    reconcile() {},
+  }),
     controller = new AbortController();
   t.after(() => controller.abort());
   const remote = network.connect(f.membership, f.credential, f.signer, controller.signal);
@@ -137,6 +146,10 @@ test('automatic prune with an uncertain HTTP outcome', { skip: !size }, async (t
       mark('status', { phase: state.phase, reason: state.reason ?? null });
     }
   });
+  onHistoryHint = () => {
+    mark('service control hint');
+    auto.hint();
+  };
   auto.refresh();
   while (recognized === undefined && performance.now() - clock < 210000) {
     await wait(100);
@@ -159,6 +172,7 @@ test('automatic prune with an uncertain HTTP outcome', { skip: !size }, async (t
         size,
         signed,
         overlap,
+        routeHints,
         commit,
         recognized: recognized ?? null,
         converted,

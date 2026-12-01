@@ -22,7 +22,7 @@ class Throttle extends ScopedRequestBudget {
  * `x`: a service fixture with `f.core`, `authority`, `account` and `workspace`.
  * Returns `connect(membership, credentialId, signer)`, giving one device's history exchange.
  */
-export async function historyHttp(t, x) {
+export async function historyHttp(t, x, notifications) {
   globalThis.location = { origin: x.authority.pin.origin };
   const retryKey = randomBytes(32).toString('base64url');
   const begun = x.f.core.sessions.begin({ retryKey, accountId: x.account.result.accountId });
@@ -43,7 +43,7 @@ export async function historyHttp(t, x) {
     x.f.core,
     x.authority.owner,
     x.authority.pin,
-    undefined,
+    notifications,
     budget,
   );
   const server = createServer((req, res) => void handler(req, res));
