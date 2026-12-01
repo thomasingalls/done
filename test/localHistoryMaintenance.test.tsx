@@ -133,6 +133,10 @@ it('says which limit or condition parked maintenance, and falls back without a k
     [undefined, general],
     [{ cause: 'a-later-cause', needed: 1, allowed: 2 }, general],
     [
+      { cause: 'snapshot-size', needed: 8421620, allowed: 8388608 },
+      `The smaller history snapshot would need ${(8421620).toLocaleString()} bytes, and this version saves snapshots of up to ${(8388608).toLocaleString()} bytes. ${kept} ${recheck}`,
+    ],
+    [
       { cause: 'snapshot-size', needed: 9856614, allowed: 8388608 },
       `The smaller history snapshot would need 9.4 MiB, and this version saves snapshots of up to 8.0 MiB. ${kept} ${recheck}`,
     ],

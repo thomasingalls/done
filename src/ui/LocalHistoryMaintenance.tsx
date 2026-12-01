@@ -40,6 +40,8 @@ export function localHistoryCapacityMessage(detail: LocalRetentionDetail | undef
   const first = (() => {
     switch (detail?.cause) {
       case 'snapshot-size':
+        if (sized && needed > allowed && mib(needed) === mib(allowed))
+          return `The smaller history snapshot would need ${needed.toLocaleString()} bytes, and this version saves snapshots of up to ${allowed.toLocaleString()} bytes.`;
         return sized
           ? `The smaller history snapshot would need ${mib(needed)}, and this version saves snapshots of up to ${mib(allowed)}.`
           : 'The smaller history snapshot is larger than this version saves.';

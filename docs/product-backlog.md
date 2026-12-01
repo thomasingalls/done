@@ -29,6 +29,7 @@ The agents' reports behind these items are kept in
   larger batch for installation only, or a chunked install with a resumable journal. Since phase
   566, Check history shows the latest verified snapshot's install size against the limit. The
   limit is unchanged, and growth since that snapshot still shows only when a new one is refused.
+  For the automatic History release both limits are retained. The 112-card fixture installed at 4,183,180 bytes but could not replace its local baseline (8,421,620 bytes). A future repair must cover a reduced device with local suffix rows, independent verification, safe replacement and cold offline reopening. A successful shared installation alone cannot establish local reducibility. [Native capacity comparison](development-evidence/2026-11-27-post-release-repair/708-snapshot-install-and-baseline-capacity/README.md).
 - **HIST-SKIP-UNINSTALLABLE — a device that meets an uninstallable latest snapshot halts receive for
   good.** *decision.* The halt has been deliberate since 2026-10-09. Phase 544 stops new ones being
   published, admitted or pruned past; an account that already holds one stays halted. Skipping it,
