@@ -27,7 +27,11 @@ const retain = async (
   fixture: { wires: number[][]; updates: number[][] },
   replies: number[][],
 ) => {
-  if (location.hostname !== 'localhost' || fixture.wires.length !== 4098 || replies.length !== 4098)
+  if (
+    location.hostname !== 'localhost' ||
+    ![64, 4098].includes(fixture.wires.length) ||
+    replies.length !== fixture.wires.length
+  )
     throw Error('Disposable localhost fixture only');
   return withPromotionSlot(slot, code, async (task) => {
     const state = await readPromotion(task, slot, code);
@@ -107,7 +111,7 @@ const retain = async (
   });
 };
 const provision = async (slot: string, code: string, sample: number[], count: number) => {
-  if (location.hostname !== 'localhost' || count !== 4098)
+  if (location.hostname !== 'localhost' || ![64, 4098].includes(count))
     throw Error('Disposable localhost fixture only');
   return withPromotionSlot(slot, code, async (task) => {
     const state = await readPromotion(task, slot, code);

@@ -9708,3 +9708,7 @@ The operator wants the alpha warning “Input is waiting to be saved” retained
 ### 2026-12-01 — Keep composing while earlier cards save
 
 The operator approved clearing the one compose field at Enter and remembering each subsequent Enter. This supersedes keeping the submitted draft read-only in the field until admission. The unlocked workspace holds each submission with its original day and section and submits them in order. A refusal keeps its text. On presentation the operator asked for the cards “inline where they'd normally be in order but with different styling” and for all pending cards to say “waiting to save”. The existing storage warning stays visible during a wait. Durable admission retains its existing meaning.
+
+### 2026-12-01 — Complete first open on forward and compatible rollback readers
+
+The operator approved shipping a reader for an interrupted first join and retaining a compatible rollback before enabling partial installers. First open requires the original publisher's verified position to reach the saved signed target with dependency-complete writing. The ordinary receiver may run while the joining screen is visible. A closed app resumes from authenticated local receipts. Completed devices retain offline access. The earlier reader in phase 701 could open the partial slot offline; it is unsuitable as a rollback once a partial installer can write.

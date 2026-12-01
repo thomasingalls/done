@@ -1,3 +1,4 @@
+import { initialJoinWait, type InitialJoinTarget } from './initialJoin';
 import { CoverageIdentityConflict, LocalBaselineError } from './localBaselineError';
 import { ordinaryIdentity } from './ordinaryIdentity';
 import { replayObservations } from './replayObservations';
@@ -347,6 +348,7 @@ async function openAccountReceiveOwner(
     if (identityReadOnly || stoppedPublishers.size || hasSignedFork())
       throw new CoverageIdentityConflict();
   };
+  let initialJoinTarget: InitialJoinTarget | undefined;
   let checkedRows = 0;
   let ordinaryStatus: 'pending' | 'unresolved' | undefined;
   const clearOrdinary = () => {
@@ -673,6 +675,16 @@ async function openAccountReceiveOwner(
       });
     },
     async initializeJoined(task, v) {
+      const marker = v.marker!;
+      if (
+        marker.v === 1 &&
+        marker.reading.prefix.position < marker.reading.prefix.observedThrough
+      ) {
+        initialJoinTarget = {
+          publisher: marker.authority.base.request.certification.members[0].id,
+          through: marker.reading.prefix.observedThrough,
+        };
+      }
       invalidateAuthority();
       inboundReceiptVersion = v.marker!.inboundReceiptVersion;
       expectedPayload = joinedPayload(v.marker!);
@@ -4007,6 +4019,16 @@ async function openAccountReceiveOwner(
           );
         }),
     }) satisfies DeviceRoster,
+    initialJoin: initialJoinTarget
+      ? () =>
+          runCaptureTask(async (task, owner) => {
+            const target = initialJoinTarget;
+            if (!target) return null;
+            const wait = await readState(task, owner, (view) => initialJoinWait(view, target));
+            if (!wait) initialJoinTarget = undefined;
+            return wait;
+          })
+      : undefined,
     publisherCount: () =>
       base.history
         ? base.history.readers.filter((r) => !stoppedPublishers.has(r.id)).length
@@ -4297,6 +4319,7 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
         ...account,
         kind: 'ready' as const,
         workspace,
+        initialJoin: nativeOwner.initialJoin,
         receiveStatus: api.status,
         listCaptures: refuse,
         dryRunLocalRetention: refuse,
@@ -4594,6 +4617,18 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
           : {}),
       }),
       workspace,
+      initialJoin: nativeOwner.initialJoin
+        ? async () => {
+            const wait = await nativeOwner.initialJoin!();
+            // A durable receipt can precede its Window apply. Let its existing receive turn finish
+            // before exposing the editor, including when a refresh lands just after commit.
+            if (!wait) {
+              await flight;
+              await workspace.whenDurable();
+            }
+            return wait;
+          }
+        : undefined,
       receiveStatus: api.status,
       prepareRead: api.prepareRead,
       receivePage: (bytes: Bytes) => receivePage(bytes),

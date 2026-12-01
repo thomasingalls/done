@@ -60,6 +60,7 @@ const kinds = [
   'compare',
   'display',
   'approved',
+  'catching-up',
   'certified',
   'editing',
   'mismatch',
@@ -79,6 +80,7 @@ export function enrollmentPresentation(input: unknown): EnrollmentPresentation {
     'retryPending',
     'canCancel',
     'canOpenWriting',
+    'canReconnect',
   ]) {
     const d = Object.getOwnPropertyDescriptor(input, k);
     if (d) {
@@ -117,7 +119,7 @@ export function enrollmentPresentation(input: unknown): EnrollmentPresentation {
   for (const k of ['link', 'code'])
     if (out[k] !== undefined && (typeof out[k] !== 'string' || (out[k] as string).length > 4096))
       throw Error('Enrollment text changed');
-  for (const k of ['retryPending', 'canCancel', 'canOpenWriting'])
+  for (const k of ['retryPending', 'canCancel', 'canOpenWriting', 'canReconnect'])
     if (out[k] !== undefined && typeof out[k] !== 'boolean') throw Error('Enrollment flag changed');
   return Object.freeze(structuredClone(out)) as EnrollmentPresentation;
 }

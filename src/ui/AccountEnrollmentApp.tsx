@@ -170,6 +170,7 @@ export function AccountEnrollmentApp({
       previous.code === next.code &&
       previous.canCancel === next.canCancel &&
       previous.canOpenWriting === next.canOpenWriting &&
+      previous.canReconnect === next.canReconnect &&
       previous.editor === next.editor
         ? previous
         : next,
@@ -233,6 +234,12 @@ export function AccountEnrollmentApp({
   );
   const stateKind = state?.kind;
   const retryPending = state?.retryPending === true;
+  // The sync owner already receives and retries. Refresh only its local verified progress.
+  useEffect(() => {
+    if (stateKind !== 'catching-up' || error) return;
+    const timer = setInterval(() => void refresh(true), 2000);
+    return () => clearInterval(timer);
+  }, [stateKind, error, refresh]);
   useEffect(() => {
     if (
       error ||
@@ -555,23 +562,25 @@ export function AccountEnrollmentApp({
         {stage === 'open' && state && (
           <>
             <h2>
-              {['approved', 'certified'].includes(state.kind)
-                ? 'Device approved'
-                : state.kind === 'mismatch'
-                  ? 'Codes did not match'
-                  : state.kind === 'display'
-                    ? 'Your comparison code'
-                    : state.kind === 'compare'
-                      ? 'Compare the devices'
-                      : state.kind === 'invite'
-                        ? 'Invite your other device'
-                        : state.kind === 'enroll'
-                          ? 'Verify your account'
-                          : state.kind === 'reconnect'
-                            ? 'Reconnect sync'
-                            : state.kind === 'waiting'
-                              ? 'Waiting for the other device'
-                              : 'Attempt stopped'}
+              {state.kind === 'catching-up'
+                ? 'Loading your writing'
+                : ['approved', 'certified'].includes(state.kind)
+                  ? 'Device approved'
+                  : state.kind === 'mismatch'
+                    ? 'Codes did not match'
+                    : state.kind === 'display'
+                      ? 'Your comparison code'
+                      : state.kind === 'compare'
+                        ? 'Compare the devices'
+                        : state.kind === 'invite'
+                          ? 'Invite your other device'
+                          : state.kind === 'enroll'
+                            ? 'Verify your account'
+                            : state.kind === 'reconnect'
+                              ? 'Reconnect sync'
+                              : state.kind === 'waiting'
+                                ? 'Waiting for the other device'
+                                : 'Attempt stopped'}
             </h2>
             <p role="status">{state.message}</p>
             {state.kind === 'certified' && state.canOpenWriting !== false && (
@@ -597,7 +606,7 @@ export function AccountEnrollmentApp({
                 </button>
               </>
             )}
-            {state.kind === 'reconnect' && (
+            {(state.kind === 'reconnect' || state.canReconnect) && (
               <button
                 disabled={busy}
                 onClick={() => {
@@ -645,9 +654,14 @@ export function AccountEnrollmentApp({
                 <button disabled={busy}>Compare and approve</button>
               </form>
             )}
-            {!['certified', 'mismatch', 'expired', 'restart-required', 'cancelled'].includes(
-              state.kind,
-            ) && (
+            {![
+              'certified',
+              'catching-up',
+              'mismatch',
+              'expired',
+              'restart-required',
+              'cancelled',
+            ].includes(state.kind) && (
               <>
                 <button
                   disabled={busy}

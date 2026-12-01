@@ -11,7 +11,8 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
     root = process.env['LAB_OUT']!,
     mode = process.env['LAB_JOIN_CHECK']!,
     origin = 'http://localhost:53221';
-  if (mode !== 'released' && mode !== 'cut') throw Error('Expected released or cut');
+  if (mode !== 'released' && mode !== 'cut' && mode !== 'gate')
+    throw Error('Expected released or cut');
   mkdirSync(root, { mode: 0o700 });
   for (const name of mode === 'released'
     ? ['service', 'B', 'seed.json']
@@ -51,7 +52,7 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
   try {
     const postCheckpointCard = 'New card after the joining snapshot';
     let acceptedAfterCheckpoint = 0;
-    if (mode === 'cut') {
+    if (mode !== 'released') {
       const sender = JSON.parse(readFileSync(join(root, 'seed.json'), 'utf8')).actors.find(
         (a: { role: string }) => a.role === 'A',
       );
@@ -119,6 +120,47 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
     ctx = await profile();
     try {
       const p = await enter(ctx, true);
+      if (mode === 'gate') {
+        await expect(p.getByRole('heading', { name: 'Loading your writing' })).toBeVisible();
+        await expect(p.getByRole('status').filter({ hasText: 'changes checked' })).toContainText(
+          'of ' + acceptedAfterCheckpoint,
+        );
+        await expect(p.locator('.shell')).toHaveCount(0);
+        const offline = await p
+          .getByRole('status')
+          .filter({ hasText: 'changes checked' })
+          .innerText();
+        writeFileSync(
+          join(root, 'result.json'),
+          JSON.stringify({ mode, acceptedAfterCheckpoint, offline }),
+        );
+        if (process.env['LAB_JOIN_OFFLINE_ONLY']) return;
+        await ctx.setOffline(false);
+        await expect(p.locator('.card').filter({ hasText: postCheckpointCard })).toBeVisible({
+          timeout: 150000,
+        });
+        await ctx.close();
+        ctx = await profile();
+        const reopened = await enter(ctx, true);
+        await expect(
+          reopened.locator('.card').filter({ hasText: postCheckpointCard }),
+        ).toBeVisible();
+        await add(reopened, 'Completed join opens offline');
+        await expect(
+          reopened.locator('.card').filter({ hasText: 'Completed join opens offline' }),
+        ).toBeVisible();
+        writeFileSync(
+          join(root, 'result.json'),
+          JSON.stringify({
+            mode,
+            acceptedAfterCheckpoint,
+            offline,
+            received: true,
+            offlineEditor: true,
+          }),
+        );
+        return;
+      }
       await expect(p.locator('.shell')).toBeVisible({ timeout: 45000 });
       const missing =
         (await p.locator('.card').filter({ hasText: postCheckpointCard }).count()) === 0;

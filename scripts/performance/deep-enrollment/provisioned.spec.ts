@@ -8,6 +8,7 @@ import { openMenuSection } from '../../../test/geometry/openApp';
 import { startService, stopService } from '../../../test/packaged-account/server';
 
 test('provision signed entries directly and park a certified first join at the opening boundary', async () => {
+  const count = process.env['LAB_JOIN_SHORT'] ? 64 : 4098;
   const root = process.env['LAB_OUT']!;
   mkdirSync(root, { mode: 0o700 });
   const dir = join(root, 'service'),
@@ -74,9 +75,9 @@ test('provision signed entries directly and park a certified first join at the o
         }, entry[0]!);
         const began = Date.now();
         const fixture = await fixturePage.evaluate(
-          async ({ slot, code, sample }) =>
-            (globalThis as any).__signJoinFixture(slot, code, sample, 4098),
-          { slot, code: first.code, sample: Array.from(last.submission as Uint8Array) },
+          async ({ slot, code, sample, count }) =>
+            (globalThis as any).__signJoinFixture(slot, code, sample, count),
+          { slot, code: first.code, count, sample: Array.from(last.submission as Uint8Array) },
         );
         const file = join(root, 'generated-submissions.json');
         writeFileSync(file, JSON.stringify(fixture.wires), { mode: 0o600 });
@@ -99,7 +100,7 @@ test('provision signed entries directly and park a certified first join at the o
             .prepare("SELECT max(position) AS n FROM delivery_decisions WHERE kind='accepted'")
             .get()!.n,
         );
-        expect(head - cut).toBeGreaterThan(4096);
+        expect(head - cut).toBeGreaterThanOrEqual(count);
         const replies = db
           .prepare(
             "SELECT response FROM delivery_decisions WHERE position>? AND kind='accepted' ORDER BY position",

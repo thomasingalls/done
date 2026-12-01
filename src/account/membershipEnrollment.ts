@@ -1,3 +1,4 @@
+import { joinedEditorView } from './enrollmentExecution';
 import {
   pageEnrollmentWorkspace,
   createPageMembershipEnrollmentBrowser,
@@ -371,13 +372,18 @@ export function createMembershipEnrollmentCoordinator<W extends SetupWorkspacePo
         canCancel: result.canCancel === true,
       });
     });
+  let editorPrincipal: string | undefined;
   const openEditor = async () => {
     if (role !== 'new') return null;
-    if (opened) return last;
+    if (opened)
+      return last.kind === 'editing'
+        ? last
+        : (last = await joinedEditorView(opened, editorPrincipal!, networkLogin, guard));
     const joined = await hasJoinedAccount(slotId, code, lifetime.signal);
     if (!joined) return null;
     if (workspaceId !== joined.workspaceId)
       throw Error('Saved workspace differs from this connection');
+    editorPrincipal = joined.principalId;
     opened = await execution.open(
       {
         slotId,
@@ -399,16 +405,7 @@ export function createMembershipEnrollmentCoordinator<W extends SetupWorkspacePo
     guard();
     notificationBinding = undefined;
     code = '';
-    return view('editing', {
-      editor: {
-        workspace: opened.workspace,
-        sync: opened.sync,
-        devices: opened.devices,
-        actorId: joined.principalId,
-        accountId: opened.accountId,
-        ...(networkLogin ? { networkLogin } : {}),
-      },
-    });
+    return (last = await joinedEditorView(opened, editorPrincipal, networkLogin, guard));
   };
   const operate = (input?: Parameters<typeof runOperation>[0], open = false) => {
     guard();
@@ -446,7 +443,13 @@ export function createMembershipEnrollmentCoordinator<W extends SetupWorkspacePo
   return {
     refresh: () => operate(undefined, true),
     enroll: () => operate({ enroll: true }),
-    reconnect: () => operate({ reconnect: true }),
+    reconnect: async () => {
+      if (opened && last.kind === 'catching-up' && networkLogin) {
+        await networkLogin.connect();
+        return (await openEditor())!;
+      }
+      return operate({ reconnect: true });
+    },
     compare: (typed: string) => operate({ typed }),
     cancel: () => operate({ cancel: true }),
     openWriting: async () => {
