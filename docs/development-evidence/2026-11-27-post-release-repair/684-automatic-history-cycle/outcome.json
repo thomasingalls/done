@@ -1,0 +1,231 @@
+{
+  "stoppedBy": "deadline",
+  "typeMs": 400,
+  "daysUsed": [
+    "2026-12-01",
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-05",
+    "2026-12-06",
+    "2026-12-07",
+    "2026-12-08",
+    "2026-12-09",
+    "2026-12-10",
+    "2026-12-11",
+    "2026-12-12",
+    "2026-12-13",
+    "2026-12-14",
+    "2026-12-15",
+    "2026-12-16",
+    "2026-12-17",
+    "2026-12-18",
+    "2026-12-19",
+    "2026-12-20",
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24",
+    "2026-12-25",
+    "2026-12-26",
+    "2026-12-27",
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30",
+    "2026-12-31",
+    "2027-01-01",
+    "2027-01-02",
+    "2027-01-03",
+    "2027-01-04",
+    "2027-01-05",
+    "2027-01-06",
+    "2027-01-07",
+    "2027-01-08",
+    "2027-01-09",
+    "2027-01-10",
+    "2027-01-11",
+    "2027-01-12",
+    "2027-01-13",
+    "2027-01-14",
+    "2027-01-15"
+  ],
+  "marks": {
+    "unlockA": 1796120931957,
+    "shellA": 1796120938304,
+    "readyA": 1796120938308,
+    "typingA": 1796120938310,
+    "panelA": 49,
+    "panelAtA": 1796120938710,
+    "openB": 1796121000352,
+    "unlockB": 1796121001879,
+    "shellB": 1796121007251,
+    "readyB": 1796121007260,
+    "typingB": 1796121007260,
+    "panelB": 76,
+    "panelAtB": 1796121007664,
+    "stopTyping": 1796126338895,
+    "typingEnded": 1796126341476,
+    "settled": 1796126483539
+  },
+  "serviceProcessIsSeparate": true,
+  "initialDecisions": {
+    "original": {
+      "accepted": 2000,
+      "retired": 0
+    },
+    "peers": {
+      "accepted": 201,
+      "retired": 0
+    }
+  },
+  "finalDecisions": {
+    "original": {
+      "accepted": 2681,
+      "retired": 0
+    },
+    "peers": {
+      "accepted": 1002,
+      "retired": 0
+    }
+  },
+  "records": [
+    {
+      "sequence": 1,
+      "admitted": 1,
+      "bytes": 642597
+    }
+  ],
+  "shownTwice": {
+    "A": {
+      "cards": 11712,
+      "twice": []
+    },
+    "B": {
+      "cards": 11760,
+      "twice": []
+    }
+  },
+  "endedAt": 1796126491807,
+  "cards": 11892,
+  "missingByPublisher": {
+    "A": {
+      "B": 180
+    },
+    "B": {
+      "A": 132
+    }
+  },
+  "missingCounts": [
+    180,
+    132
+  ],
+  "readinessAtFlaggedStarts": {
+    "A": [
+      {
+        "start": 1796120998575,
+        "reported": "started before eligibility",
+        "lastReadinessAt": 1796120998575,
+        "lastReadiness": "sync,durable,history",
+        "precedingReadiness": "sync"
+      },
+      {
+        "start": 1796121872770,
+        "reported": "started before eligibility",
+        "lastReadinessAt": 1796121872770,
+        "lastReadiness": "sync,durable,history",
+        "precedingReadiness": "sync"
+      },
+      {
+        "start": 1796122168956,
+        "reported": "started before eligibility",
+        "lastReadinessAt": 1796122168956,
+        "lastReadiness": "sync,durable,history",
+        "precedingReadiness": "sync"
+      },
+      {
+        "start": 1796123047309,
+        "reported": "started before eligibility",
+        "lastReadinessAt": 1796123047309,
+        "lastReadiness": "sync,durable,history",
+        "precedingReadiness": "sync"
+      },
+      {
+        "start": 1796123345406,
+        "reported": "started before eligibility",
+        "lastReadinessAt": 1796123345406,
+        "lastReadiness": "sync,durable,history",
+        "precedingReadiness": "sync"
+      },
+      {
+        "start": 1796123923350,
+        "reported": "started before eligibility",
+        "lastReadinessAt": 1796123923350,
+        "lastReadiness": "sync,history",
+        "precedingReadiness": "sync"
+      },
+      {
+        "start": 1796125172945,
+        "reported": "started before eligibility",
+        "lastReadinessAt": 1796125172945,
+        "lastReadiness": "sync,durable,history",
+        "precedingReadiness": "sync"
+      },
+      {
+        "start": 1796125499583,
+        "reported": "started before eligibility",
+        "lastReadinessAt": 1796125499583,
+        "lastReadiness": "sync,durable,history",
+        "precedingReadiness": "sync"
+      },
+      {
+        "start": 1796125690903,
+        "reported": "started before eligibility",
+        "lastReadinessAt": 1796125690903,
+        "lastReadiness": "sync,durable,history",
+        "precedingReadiness": "sync"
+      }
+    ],
+    "B": [
+      {
+        "start": 1796121253264,
+        "reported": "started before eligibility",
+        "lastReadinessAt": 1796121253264,
+        "lastReadiness": "sync,durable,history",
+        "precedingReadiness": "sync"
+      },
+      {
+        "start": 1796122823091,
+        "reported": "started before eligibility",
+        "lastReadinessAt": 1796122823091,
+        "lastReadiness": "sync,durable,history",
+        "precedingReadiness": "sync"
+      },
+      {
+        "start": 1796123111379,
+        "reported": "started before eligibility",
+        "lastReadinessAt": 1796123111379,
+        "lastReadiness": "sync,durable,history",
+        "precedingReadiness": "sync"
+      },
+      {
+        "start": 1796124966235,
+        "reported": "started before eligibility",
+        "lastReadinessAt": 1796124966235,
+        "lastReadiness": "sync,durable,history",
+        "precedingReadiness": "sync"
+      },
+      {
+        "start": 1796125758571,
+        "reported": "started before eligibility",
+        "lastReadinessAt": 1796125758571,
+        "lastReadiness": "sync,durable,history",
+        "precedingReadiness": "sync"
+      }
+    ]
+  },
+  "rawTrace": {
+    "file": "/private/tmp/done-save-turns.W1vPeb/phase684-cycle.json",
+    "sha256": "0fbfea3b09fea06cd0b84150531ca4c3bebf223be1685977bc7a38e50d935773",
+    "bytes": 21047527
+  }
+}

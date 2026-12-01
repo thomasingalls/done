@@ -19,26 +19,35 @@
 @@ -216 +211 @@
 -    foreignAtStart: foreign(),
 +    foreignAtStart: foreign(), serviceProcessIsSeparate: backend.pid !== process.pid,
-@@ -421,0 +417,4 @@
+@@ -230,0 +226,8 @@
++  const storedDecisions = () => {
++    const counts = (table: 'delivery_decisions' | 'publisher_decisions') =>
++      db.prepare(`SELECT count(*) AS accepted,
++        count(CASE WHEN substr(submission,1,1)=X'7B' THEN 1 END) AS retired
++        FROM ${table} WHERE kind='accepted'`).get();
++    return { original: counts('delivery_decisions'), peers: counts('publisher_decisions') };
++  };
++  result['initialDecisions'] = storedDecisions();
+@@ -421,0 +425,4 @@
 +    let dayOrigin: string | undefined, dayStarted: number | undefined;
 +    const daysUsed = new Set<string>();
 +    const dayMs = Number(process.env['LAB_DAY_MS'] ?? 120000);
 +    if (!Number.isSafeInteger(dayMs) || dayMs < 1000) throw Error('Invalid lab day length');
-@@ -424,0 +424 @@
+@@ -424,0 +432 @@
 +      let lastDay: string | undefined;
-@@ -450,0 +451,5 @@
+@@ -450,0 +459,5 @@
 +        dayOrigin ??= await currentDay(page);
 +        dayStarted ??= Date.now();
 +        const day = offsetDay(dayOrigin, Math.floor((Date.now() - dayStarted) / dayMs));
 +        if (day !== lastDay) { await visitDay(page, day); lastDay = day; }
 +        daysUsed.add(day);
-@@ -478 +483 @@
+@@ -478 +491 @@
 -          cards.push({ id, role, k, slot, ready, held, sent, enter, acked: Date.now() });
 +          cards.push({ id, role, k, day, slot, ready, held, sent, enter, acked: Date.now() });
-@@ -555,0 +561,2 @@
+@@ -555,0 +569,2 @@
 +    const days = [...daysUsed].sort();
 +    result['daysUsed'] = days;
-@@ -557,6 +564,5 @@
+@@ -557,6 +572,5 @@
 -    while (Date.now() < settleDeadline) {
 -      const seenA = (await pages.A!.evaluate(() => Object.keys((globalThis as any).__lab583.seen))) as string[];
 -      const seenB = (await pages.B!.evaluate(() => Object.keys((globalThis as any).__lab583.seen))) as string[];
@@ -50,10 +59,10 @@
 +      missing = { A: typed.filter(id => !maps[0]!.has(id)), B: typed.filter(id => !maps[1]!.has(id)) };
 +      const count = (m: Map<string, number>) => ({ cards: m.size, twice: [...m].filter(([,n]) => n > 1).map(([id]) => id) });
 +      result['shownTwice'] = { A: count(maps[0]!), B: count(maps[1]!) };
-@@ -565 +571 @@
+@@ -565 +579 @@
 -    }
 +    } while (Date.now() < settleDeadline);
-@@ -568,11 +573,0 @@
+@@ -568,11 +581,0 @@
 -    // Lab 594: any card shown twice on a page (writing applied twice), by its id.
 -    const twice = (page: Page) =>
 -      page.evaluate(() => {
@@ -65,6 +74,8 @@
 -        return { cards: ids.length, twice: ids.filter((id) => n[id] > 1).slice(0, 50) };
 -      });
 -    result['shownTwice'] = { A: await twice(pages.A!), B: await twice(pages.B!) };
+@@ -652,0 +656 @@
++    result['finalDecisions'] = storedDecisions();
 --- a/vite.config.ts
 +++ b/vite.config.ts
 @@ -106,2 +106,2 @@
@@ -77,7 +88,13 @@
 -        c = after(c, "      await config.channel.request('workspaceFence', { id: f.id });", '\n      ' + M('q:fence-done', 'f.id'));
 +        let c = before(code, "      const reply = await config.channel.request(decline ? 'workspaceTryFold' : 'workspaceFence', {\n        id: f.id,\n      });", M('q:fence-req', 'f.id') + '\n');
 +        c = after(c, "      const reply = await config.channel.request(decline ? 'workspaceTryFold' : 'workspaceFence', {\n        id: f.id,\n      });", '\n      ' + M('q:fence-reply', 'f.id', 'reply ?? null'));
-@@ -172,16 +172,3 @@
+@@ -141 +141,4 @@
+-        return after(code, '      this.#permit = permit;', `\n      ${L}?.paced(waiter.since, now, rule, inFlight);`);
++        let c = swap(code, '    return { rule, at };', '    return { rule, at, inFlight };');
++        c = swap(c, '    const { rule, at } = this.#decision(now, waiter.since);',
++          '    const { rule, at, inFlight } = this.#decision(now, waiter.since);');
++        return after(c, '      this.#permit = permit;', `\n      ${L}?.paced(waiter.since, now, rule, inFlight);`);
+@@ -172,16 +175,3 @@
 -        c = swap(
 -          c,
 -          '        const { answer, own, since, unsendable, basis } = capture(await options.run(command));',
@@ -97,14 +114,14 @@
 +        c = before(c, '        const value = await options.run({', `        ${L}?.sch('start', command, dueSince ?? null, notBefore, quietUntil, current.steps, decided?.at ?? null, current.recheck ? 1 : 0);\n`);
 +        c = before(c, "        if ((command === 'discard' || command === 'prune') && value.raced)", `        ${L}?.sch('end', command, value.sequence, value.pending, value.pruned === true, value.raced === true, value.saved ?? null, value.tooLarge ? 'tooLarge' : value.replay ? 'replay' : null, value.positions?.since ?? null);\n`);
 +        c = after(c, '    } catch (cause) {\n      turn = undefined;', `\n      ${L}?.sch('fail', command, String((cause as any)?.code ?? (cause as any)?.name ?? 'error'));`);
-@@ -277,2 +264,2 @@
+@@ -277,2 +267,2 @@
 -      c = after(c, "      const f = begin(input, ['id'], 'fenced');", '\n      ' + M('w:fence-in', 'f.id'));
 -      c = after(c, '          f.fence = fence;', '\n          ' + M('w:fence-head', 'f.id'));
 +      c = after(c, "const f = begin(input, ['id'], 'fenced');", '\n      ' + M('w:fence-in', 'f.id'));
 +      c = after(c, 'f.fence = fence;', '\n          ' + M('w:fence-head', 'f.id'));
-@@ -280 +267 @@
+@@ -280 +270 @@
 -      c = before(c, '          live();\n          fence.check();\n          if (!f.applied) throw workspaceQueueRefused();', '          ' + M('w:commit-done', 'f.id') + '\n');
 +      c = before(c, '        live();\n        fence.check();\n        if (!f.applied) throw workspaceQueueRefused();', M('w:commit-done', 'f.id') + '\n');
-@@ -283 +270 @@
+@@ -283 +273 @@
 -      c = after(c, "      const f = begin(input, ['id', 'counts'], 'prepared');", '\n      ' + M('w:prep-in', 'f.id'));
 +      c = after(c, "const f = begin(input, ['id', 'counts'], 'prepared');", '\n      ' + M('w:prep-in', 'f.id'));

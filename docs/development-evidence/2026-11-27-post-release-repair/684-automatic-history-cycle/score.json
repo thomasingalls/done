@@ -1,0 +1,2211 @@
+{
+  "name": "phase684-cycle.json",
+  "rtt": 0,
+  "stoppedBy": "deadline",
+  "typingSeconds": 5401,
+  "gate1": {
+    "devices": {
+      "A": {
+        "starts": [
+          {
+            "command": "inspect",
+            "due": 1796120938063,
+            "start": 1796120998575,
+            "durableAfterBoundMs": 511,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796120999648,
+            "start": 1796121070691,
+            "durableAfterBoundMs": 760,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "create",
+            "due": 1796121070959,
+            "start": 1796121131113,
+            "durableAfterBoundMs": 154,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796121152272,
+            "start": 1796121212289,
+            "durableAfterBoundMs": 17,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796121229140,
+            "start": 1796121290730,
+            "durableAfterBoundMs": 1590,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "resume",
+            "due": 1796121291982,
+            "start": 1796121353020,
+            "durableAfterBoundMs": 1038,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796121519698,
+            "start": 1796121583787,
+            "durableAfterBoundMs": 4089,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796121811128,
+            "start": 1796121872770,
+            "durableAfterBoundMs": 1641,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796122103449,
+            "start": 1796122168956,
+            "durableAfterBoundMs": 5507,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796122399945,
+            "start": 1796122461197,
+            "durableAfterBoundMs": 1252,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796122691319,
+            "start": 1796122754497,
+            "durableAfterBoundMs": 3178,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796122984320,
+            "start": 1796123047309,
+            "durableAfterBoundMs": 2989,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796123280683,
+            "start": 1796123345406,
+            "durableAfterBoundMs": 4723,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796123571167,
+            "start": 1796123634299,
+            "durableAfterBoundMs": 3132,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796123861531,
+            "start": 1796123923350,
+            "durableAfterBoundMs": 1813,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796124157456,
+            "start": 1796124223422,
+            "durableAfterBoundMs": 5966,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796124449425,
+            "start": 1796124513759,
+            "durableAfterBoundMs": 4334,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796124746057,
+            "start": 1796124806066,
+            "durableAfterBoundMs": 0,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796125038551,
+            "start": 1796125105216,
+            "durableAfterBoundMs": 6665,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796125111365,
+            "start": 1796125172945,
+            "durableAfterBoundMs": 9,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "create",
+            "due": 1796125179356,
+            "start": 1796125245263,
+            "durableAfterBoundMs": 5907,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796125436671,
+            "start": 1796125499583,
+            "durableAfterBoundMs": 2912,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796125628926,
+            "start": 1796125690903,
+            "durableAfterBoundMs": 1977,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796125919094,
+            "start": 1796125980277,
+            "durableAfterBoundMs": 1183,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796126220882,
+            "start": 1796126280897,
+            "durableAfterBoundMs": 0,
+            "recheckAfterBoundMs": 0
+          }
+        ],
+        "failures": [
+          [
+            1796120998575,
+            "started before eligibility"
+          ],
+          [
+            1796121872770,
+            "started before eligibility"
+          ],
+          [
+            1796122168956,
+            "started before eligibility"
+          ],
+          [
+            1796123047309,
+            "started before eligibility"
+          ],
+          [
+            1796123345406,
+            "started before eligibility"
+          ],
+          [
+            1796123923350,
+            "started before eligibility"
+          ],
+          [
+            1796125172945,
+            "started before eligibility"
+          ],
+          [
+            1796125499583,
+            "started before eligibility"
+          ],
+          [
+            1796125690903,
+            "started before eligibility"
+          ]
+        ],
+        "pass": false
+      },
+      "B": {
+        "starts": [
+          {
+            "command": "inspect",
+            "due": 1796121006912,
+            "start": 1796121067258,
+            "durableAfterBoundMs": 346,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796121068147,
+            "start": 1796121130425,
+            "durableAfterBoundMs": 0,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796121131303,
+            "start": 1796121191829,
+            "durableAfterBoundMs": 526,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "verify",
+            "due": 1796121193243,
+            "start": 1796121253264,
+            "durableAfterBoundMs": 0,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796121278923,
+            "start": 1796121341619,
+            "durableAfterBoundMs": 2696,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796121588818,
+            "start": 1796121648819,
+            "durableAfterBoundMs": 0,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796121879567,
+            "start": 1796121942053,
+            "durableAfterBoundMs": 2486,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796122173237,
+            "start": 1796122233306,
+            "durableAfterBoundMs": 69,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796122463383,
+            "start": 1796122525395,
+            "durableAfterBoundMs": 2012,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796122758404,
+            "start": 1796122823091,
+            "durableAfterBoundMs": 4677,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796123048680,
+            "start": 1796123111379,
+            "durableAfterBoundMs": 2699,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796123340855,
+            "start": 1796123400861,
+            "durableAfterBoundMs": 0,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796123638934,
+            "start": 1796123704933,
+            "durableAfterBoundMs": 5999,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796123929413,
+            "start": 1796123989429,
+            "durableAfterBoundMs": 0,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796124224472,
+            "start": 1796124286457,
+            "durableAfterBoundMs": 1985,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796124523252,
+            "start": 1796124586331,
+            "durableAfterBoundMs": 3079,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796124816996,
+            "start": 1796124877290,
+            "durableAfterBoundMs": 0,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796124879679,
+            "start": 1796124966235,
+            "durableAfterBoundMs": 887,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "create",
+            "due": 1796124972276,
+            "start": 1796125038126,
+            "durableAfterBoundMs": 5556,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796125204963,
+            "start": 1796125269712,
+            "durableAfterBoundMs": 4749,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796125402090,
+            "start": 1796125463245,
+            "durableAfterBoundMs": 1155,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796125696648,
+            "start": 1796125758571,
+            "durableAfterBoundMs": 1923,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796125987240,
+            "start": 1796126047477,
+            "durableAfterBoundMs": 0,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796126279444,
+            "start": 1796126339993,
+            "durableAfterBoundMs": 549,
+            "recheckAfterBoundMs": 0
+          }
+        ],
+        "failures": [
+          [
+            1796121253264,
+            "started before eligibility"
+          ],
+          [
+            1796122823091,
+            "started before eligibility"
+          ],
+          [
+            1796123111379,
+            "started before eligibility"
+          ],
+          [
+            1796124966235,
+            "started before eligibility"
+          ],
+          [
+            1796125758571,
+            "started before eligibility"
+          ]
+        ],
+        "pass": false
+      }
+    },
+    "pass": false
+  },
+  "gate2": {
+    "create": 3,
+    "verify": 1,
+    "prune": 0,
+    "resume": 1,
+    "discard": 0,
+    "inspect": 44,
+    "failed": [],
+    "parked": [
+      [
+        "B",
+        "create",
+        "tooLarge"
+      ],
+      [
+        "A",
+        "create",
+        "tooLarge"
+      ]
+    ],
+    "halted": {
+      "A": 0,
+      "B": 0
+    },
+    "times": [
+      [
+        "A",
+        "create",
+        192.8,
+        21.2
+      ],
+      [
+        "B",
+        "verify",
+        315.0,
+        25.7
+      ],
+      [
+        "A",
+        "resume",
+        414.7,
+        2.5
+      ],
+      [
+        "B",
+        "create",
+        4099.8,
+        166.8
+      ],
+      [
+        "A",
+        "create",
+        4307.0,
+        191.4
+      ]
+    ],
+    "inspectSeconds": [
+      1.1,
+      0.9,
+      0.3,
+      0.9,
+      1.4,
+      2.1,
+      1.3,
+      1.6,
+      2.1,
+      1.7,
+      1.3,
+      2.0,
+      1.0,
+      0.9,
+      4.7,
+      1.2,
+      1.0,
+      1.2,
+      1.3,
+      1.3,
+      4.9,
+      3.3,
+      5.0,
+      1.5,
+      4.5,
+      3.1,
+      8.4,
+      5.7,
+      1.2,
+      1.4,
+      4.1,
+      2.4,
+      6.0,
+      6.1,
+      6.4,
+      1.4,
+      6.9,
+      7.7,
+      1.1,
+      1.4,
+      7.3,
+      5.4,
+      6.7,
+      2.2
+    ],
+    "pass": false
+  },
+  "installs": {
+    "A": [
+      {
+        "at": 339.3,
+        "result": [
+          "installed",
+          null
+        ],
+        "update": 319918,
+        "rows": 17773,
+        "storageTask": 4023,
+        "pageWait": 129,
+        "handoff": "prepared",
+        "fetchToResult": 4785
+      }
+    ],
+    "B": [
+      {
+        "at": 343.7,
+        "result": [
+          "installed",
+          null
+        ],
+        "update": 319918,
+        "rows": 8825,
+        "storageTask": 2044,
+        "pageWait": 104,
+        "handoff": "prepared",
+        "fetchToResult": 2517
+      }
+    ]
+  },
+  "gate3": {
+    "A": {
+      "idleN": 4432,
+      "idleMax": 4676,
+      "idleP50": 925,
+      "bound": 9352,
+      "gatedN": 493,
+      "gatedMax": 19615,
+      "maxBy": {
+        "command": 19615,
+        "admission": 327,
+        "install": 205
+      },
+      "nBy": {
+        "command": 437,
+        "admission": 47,
+        "install": 9
+      },
+      "over": [
+        [
+          4354.0,
+          18479,
+          "command"
+        ],
+        [
+          4354.4,
+          19615,
+          "command"
+        ]
+      ],
+      "overN": 2,
+      "heldMax": 18025,
+      "errors": 0,
+      "typed": 6056
+    },
+    "B": {
+      "idleN": 4303,
+      "idleMax": 4451,
+      "idleP50": 935,
+      "bound": 8902,
+      "gatedN": 511,
+      "gatedMax": 6567,
+      "maxBy": {
+        "command": 6567,
+        "admission": 249,
+        "install": 287
+      },
+      "nBy": {
+        "command": 450,
+        "admission": 47,
+        "install": 14
+      },
+      "over": [],
+      "overN": 0,
+      "heldMax": 5170,
+      "errors": 0,
+      "typed": 5836
+    }
+  },
+  "gate3pass": false,
+  "gate3local": [
+    {
+      "what": "A inspect",
+      "at": 60.3,
+      "seconds": 1.1,
+      "A": {
+        "max": 223,
+        "n": 3,
+        "localIdleN": 222,
+        "localIdleMax": 296,
+        "localBound": 592,
+        "over": 0
+      },
+      "B": {
+        "max": null,
+        "n": 0,
+        "localIdleN": 145,
+        "localIdleMax": 213,
+        "localBound": 426,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 128.9,
+      "seconds": 0.9,
+      "A": {
+        "max": 73,
+        "n": 2,
+        "localIdleN": 289,
+        "localIdleMax": 296,
+        "localBound": 592,
+        "over": 0
+      },
+      "B": {
+        "max": 86,
+        "n": 3,
+        "localIdleN": 212,
+        "localIdleMax": 213,
+        "localBound": 426,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 132.4,
+      "seconds": 0.3,
+      "A": {
+        "max": 70,
+        "n": 1,
+        "localIdleN": 296,
+        "localIdleMax": 296,
+        "localBound": 592,
+        "over": 0
+      },
+      "B": {
+        "max": 73,
+        "n": 1,
+        "localIdleN": 219,
+        "localIdleMax": 213,
+        "localBound": 426,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 192.1,
+      "seconds": 0.9,
+      "A": {
+        "max": 126,
+        "n": 2,
+        "localIdleN": 265,
+        "localIdleMax": 372,
+        "localBound": 744,
+        "over": 0
+      },
+      "B": {
+        "max": 224,
+        "n": 3,
+        "localIdleN": 264,
+        "localIdleMax": 541,
+        "localBound": 1082,
+        "over": 0
+      }
+    },
+    {
+      "what": "A create",
+      "at": 192.8,
+      "seconds": 21.2,
+      "A": {
+        "max": 168,
+        "n": 52,
+        "localIdleN": 270,
+        "localIdleMax": 372,
+        "localBound": 744,
+        "over": 0
+      },
+      "B": {
+        "max": 179,
+        "n": 53,
+        "localIdleN": 269,
+        "localIdleMax": 541,
+        "localBound": 1082,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 253.5,
+      "seconds": 1.4,
+      "A": {
+        "max": 137,
+        "n": 4,
+        "localIdleN": 198,
+        "localIdleMax": 372,
+        "localBound": 744,
+        "over": 0
+      },
+      "B": {
+        "max": 216,
+        "n": 3,
+        "localIdleN": 198,
+        "localIdleMax": 541,
+        "localBound": 1082,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 274.0,
+      "seconds": 2.1,
+      "A": {
+        "max": 645,
+        "n": 6,
+        "localIdleN": 248,
+        "localIdleMax": 387,
+        "localBound": 774,
+        "over": 0
+      },
+      "B": {
+        "max": 240,
+        "n": 5,
+        "localIdleN": 248,
+        "localIdleMax": 541,
+        "localBound": 1082,
+        "over": 0
+      }
+    },
+    {
+      "what": "B verify",
+      "at": 315.0,
+      "seconds": 25.7,
+      "A": {
+        "max": 520,
+        "n": 64,
+        "localIdleN": 228,
+        "localIdleMax": 896,
+        "localBound": 1792,
+        "over": 0
+      },
+      "B": {
+        "max": 391,
+        "n": 64,
+        "localIdleN": 228,
+        "localIdleMax": 1164,
+        "localBound": 2328,
+        "over": 0
+      }
+    },
+    {
+      "what": "admission B",
+      "at": 340.6,
+      "seconds": 20.0,
+      "A": {
+        "max": 327,
+        "n": 53,
+        "localIdleN": 278,
+        "localIdleMax": 896,
+        "localBound": 1792,
+        "over": 0
+      },
+      "B": {
+        "max": 249,
+        "n": 50,
+        "localIdleN": 278,
+        "localIdleMax": 1164,
+        "localBound": 2328,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 352.4,
+      "seconds": 1.3,
+      "A": {
+        "max": 292,
+        "n": 3,
+        "localIdleN": 260,
+        "localIdleMax": 896,
+        "localBound": 1792,
+        "over": 0
+      },
+      "B": {
+        "max": 221,
+        "n": 3,
+        "localIdleN": 260,
+        "localIdleMax": 1164,
+        "localBound": 2328,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 403.3,
+      "seconds": 1.6,
+      "A": {
+        "max": 228,
+        "n": 4,
+        "localIdleN": 339,
+        "localIdleMax": 896,
+        "localBound": 1792,
+        "over": 0
+      },
+      "B": {
+        "max": 475,
+        "n": 4,
+        "localIdleN": 339,
+        "localIdleMax": 1164,
+        "localBound": 2328,
+        "over": 0
+      }
+    },
+    {
+      "what": "A resume",
+      "at": 414.7,
+      "seconds": 2.5,
+      "A": {
+        "max": 663,
+        "n": 6,
+        "localIdleN": 370,
+        "localIdleMax": 896,
+        "localBound": 1792,
+        "over": 0
+      },
+      "B": {
+        "max": 246,
+        "n": 6,
+        "localIdleN": 370,
+        "localIdleMax": 1164,
+        "localBound": 2328,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 645.5,
+      "seconds": 2.1,
+      "A": {
+        "max": 1245,
+        "n": 3,
+        "localIdleN": 448,
+        "localIdleMax": 1259,
+        "localBound": 2518,
+        "over": 0
+      },
+      "B": {
+        "max": 584,
+        "n": 5,
+        "localIdleN": 448,
+        "localIdleMax": 1247,
+        "localBound": 2494,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 710.5,
+      "seconds": 1.7,
+      "A": {
+        "max": 712,
+        "n": 3,
+        "localIdleN": 413,
+        "localIdleMax": 1417,
+        "localBound": 2834,
+        "over": 0
+      },
+      "B": {
+        "max": 1112,
+        "n": 2,
+        "localIdleN": 413,
+        "localIdleMax": 1270,
+        "localBound": 2540,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 934.5,
+      "seconds": 1.3,
+      "A": {
+        "max": 1304,
+        "n": 1,
+        "localIdleN": 344,
+        "localIdleMax": 1828,
+        "localBound": 3656,
+        "over": 0
+      },
+      "B": {
+        "max": 917,
+        "n": 3,
+        "localIdleN": 337,
+        "localIdleMax": 1743,
+        "localBound": 3486,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 1003.7,
+      "seconds": 2.0,
+      "A": {
+        "max": 1160,
+        "n": 2,
+        "localIdleN": 324,
+        "localIdleMax": 1886,
+        "localBound": 3772,
+        "over": 0
+      },
+      "B": {
+        "max": 1581,
+        "n": 2,
+        "localIdleN": 320,
+        "localIdleMax": 1743,
+        "localBound": 3486,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 1230.6,
+      "seconds": 1.0,
+      "A": {
+        "max": 901,
+        "n": 1,
+        "localIdleN": 291,
+        "localIdleMax": 1617,
+        "localBound": 3234,
+        "over": 0
+      },
+      "B": {
+        "max": 1346,
+        "n": 1,
+        "localIdleN": 290,
+        "localIdleMax": 1719,
+        "localBound": 3438,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 1295.0,
+      "seconds": 0.9,
+      "A": {
+        "max": 617,
+        "n": 1,
+        "localIdleN": 283,
+        "localIdleMax": 1804,
+        "localBound": 3608,
+        "over": 0
+      },
+      "B": {
+        "max": 608,
+        "n": 1,
+        "localIdleN": 280,
+        "localIdleMax": 1719,
+        "localBound": 3438,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 1522.9,
+      "seconds": 4.7,
+      "A": {
+        "max": 1974,
+        "n": 4,
+        "localIdleN": 246,
+        "localIdleMax": 2130,
+        "localBound": 4260,
+        "over": 0
+      },
+      "B": {
+        "max": 983,
+        "n": 5,
+        "localIdleN": 245,
+        "localIdleMax": 2623,
+        "localBound": 5246,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 1587.1,
+      "seconds": 1.2,
+      "A": {
+        "max": 753,
+        "n": 1,
+        "localIdleN": 221,
+        "localIdleMax": 2289,
+        "localBound": 4578,
+        "over": 0
+      },
+      "B": {
+        "max": 1190,
+        "n": 1,
+        "localIdleN": 220,
+        "localIdleMax": 2623,
+        "localBound": 5246,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 1816.2,
+      "seconds": 1.0,
+      "A": {
+        "max": 1115,
+        "n": 1,
+        "localIdleN": 215,
+        "localIdleMax": 2232,
+        "localBound": 4464,
+        "over": 0
+      },
+      "B": {
+        "max": 1289,
+        "n": 2,
+        "localIdleN": 212,
+        "localIdleMax": 2164,
+        "localBound": 4328,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 1884.8,
+      "seconds": 1.2,
+      "A": {
+        "max": 1180,
+        "n": 1,
+        "localIdleN": 211,
+        "localIdleMax": 2232,
+        "localBound": 4464,
+        "over": 0
+      },
+      "B": {
+        "max": 801,
+        "n": 1,
+        "localIdleN": 209,
+        "localIdleMax": 2111,
+        "localBound": 4222,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 2109.0,
+      "seconds": 1.3,
+      "A": {
+        "max": 891,
+        "n": 1,
+        "localIdleN": 192,
+        "localIdleMax": 2317,
+        "localBound": 4634,
+        "over": 0
+      },
+      "B": {
+        "max": 866,
+        "n": 1,
+        "localIdleN": 188,
+        "localIdleMax": 2543,
+        "localBound": 5086,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 2173.1,
+      "seconds": 1.3,
+      "A": {
+        "max": 1028,
+        "n": 2,
+        "localIdleN": 187,
+        "localIdleMax": 2317,
+        "localBound": 4634,
+        "over": 0
+      },
+      "B": {
+        "max": 1012,
+        "n": 1,
+        "localIdleN": 182,
+        "localIdleMax": 2798,
+        "localBound": 5596,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 2407.1,
+      "seconds": 4.9,
+      "A": {
+        "max": 2741,
+        "n": 3,
+        "localIdleN": 179,
+        "localIdleMax": 3225,
+        "localBound": 6450,
+        "over": 0
+      },
+      "B": {
+        "max": 1250,
+        "n": 4,
+        "localIdleN": 174,
+        "localIdleMax": 2904,
+        "localBound": 5808,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 2462.6,
+      "seconds": 3.3,
+      "A": {
+        "max": 1191,
+        "n": 3,
+        "localIdleN": 174,
+        "localIdleMax": 3351,
+        "localBound": 6702,
+        "over": 0
+      },
+      "B": {
+        "max": 2554,
+        "n": 2,
+        "localIdleN": 168,
+        "localIdleMax": 3233,
+        "localBound": 6466,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 2696.0,
+      "seconds": 5.0,
+      "A": {
+        "max": 2716,
+        "n": 3,
+        "localIdleN": 177,
+        "localIdleMax": 2336,
+        "localBound": 4672,
+        "over": 0
+      },
+      "B": {
+        "max": 1366,
+        "n": 4,
+        "localIdleN": 173,
+        "localIdleMax": 3097,
+        "localBound": 6194,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 2766.6,
+      "seconds": 1.5,
+      "A": {
+        "max": 1119,
+        "n": 1,
+        "localIdleN": 171,
+        "localIdleMax": 2336,
+        "localBound": 4672,
+        "over": 0
+      },
+      "B": {
+        "max": 1119,
+        "n": 1,
+        "localIdleN": 166,
+        "localIdleMax": 2856,
+        "localBound": 5712,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 2985.0,
+      "seconds": 4.5,
+      "A": {
+        "max": 3592,
+        "n": 2,
+        "localIdleN": 155,
+        "localIdleMax": 3273,
+        "localBound": 6546,
+        "over": 0
+      },
+      "B": {
+        "max": 1193,
+        "n": 4,
+        "localIdleN": 151,
+        "localIdleMax": 2792,
+        "localBound": 5584,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 3051.1,
+      "seconds": 3.1,
+      "A": {
+        "max": 2015,
+        "n": 2,
+        "localIdleN": 150,
+        "localIdleMax": 3273,
+        "localBound": 6546,
+        "over": 0
+      },
+      "B": {
+        "max": 4208,
+        "n": 2,
+        "localIdleN": 147,
+        "localIdleMax": 2792,
+        "localBound": 5584,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 3285.1,
+      "seconds": 8.4,
+      "A": {
+        "max": 4200,
+        "n": 4,
+        "localIdleN": 151,
+        "localIdleMax": 3305,
+        "localBound": 6610,
+        "over": 0
+      },
+      "B": {
+        "max": 2834,
+        "n": 6,
+        "localIdleN": 148,
+        "localIdleMax": 3501,
+        "localBound": 7002,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 3348.1,
+      "seconds": 5.7,
+      "A": {
+        "max": 2803,
+        "n": 4,
+        "localIdleN": 151,
+        "localIdleMax": 3305,
+        "localBound": 6610,
+        "over": 0
+      },
+      "B": {
+        "max": 3438,
+        "n": 3,
+        "localIdleN": 147,
+        "localIdleMax": 3572,
+        "localBound": 7144,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 3575.4,
+      "seconds": 1.2,
+      "A": {
+        "max": 1279,
+        "n": 1,
+        "localIdleN": 157,
+        "localIdleMax": 2648,
+        "localBound": 5296,
+        "over": 0
+      },
+      "B": {
+        "max": 1149,
+        "n": 1,
+        "localIdleN": 153,
+        "localIdleMax": 3572,
+        "localBound": 7144,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 3648.0,
+      "seconds": 1.4,
+      "A": {
+        "max": 1180,
+        "n": 1,
+        "localIdleN": 156,
+        "localIdleMax": 2656,
+        "localBound": 5312,
+        "over": 0
+      },
+      "B": {
+        "max": 1210,
+        "n": 1,
+        "localIdleN": 153,
+        "localIdleMax": 3814,
+        "localBound": 7628,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 3867.8,
+      "seconds": 4.1,
+      "A": {
+        "max": 2867,
+        "n": 3,
+        "localIdleN": 148,
+        "localIdleMax": 2849,
+        "localBound": 5698,
+        "over": 0
+      },
+      "B": {
+        "max": 2539,
+        "n": 3,
+        "localIdleN": 146,
+        "localIdleMax": 3570,
+        "localBound": 7140,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 3939.0,
+      "seconds": 2.4,
+      "A": {
+        "max": 1286,
+        "n": 2,
+        "localIdleN": 124,
+        "localIdleMax": 2978,
+        "localBound": 5956,
+        "over": 0
+      },
+      "B": {
+        "max": 3051,
+        "n": 2,
+        "localIdleN": 123,
+        "localIdleMax": 2956,
+        "localBound": 5912,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 4027.9,
+      "seconds": 6.0,
+      "A": {
+        "max": 2981,
+        "n": 5,
+        "localIdleN": 104,
+        "localIdleMax": 2978,
+        "localBound": 5956,
+        "over": 0
+      },
+      "B": {
+        "max": 3575,
+        "n": 3,
+        "localIdleN": 103,
+        "localIdleMax": 3045,
+        "localBound": 6090,
+        "over": 0
+      }
+    },
+    {
+      "what": "B create",
+      "at": 4099.8,
+      "seconds": 166.8,
+      "A": {
+        "max": 3640,
+        "n": 121,
+        "localIdleN": 81,
+        "localIdleMax": 3009,
+        "localBound": 6018,
+        "over": 0
+      },
+      "B": {
+        "max": 6567,
+        "n": 113,
+        "localIdleN": 81,
+        "localIdleMax": 3045,
+        "localBound": 6090,
+        "over": 1
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 4166.9,
+      "seconds": 6.1,
+      "A": {
+        "max": 3614,
+        "n": 3,
+        "localIdleN": 38,
+        "localIdleMax": 2803,
+        "localBound": 5606,
+        "over": 0
+      },
+      "B": {
+        "max": 1536,
+        "n": 4,
+        "localIdleN": 37,
+        "localIdleMax": 3045,
+        "localBound": 6090,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 4234.6,
+      "seconds": 6.4,
+      "A": {
+        "max": 3640,
+        "n": 3,
+        "localIdleN": 14,
+        "localIdleMax": 3009,
+        "localBound": 6018,
+        "over": 0
+      },
+      "B": {
+        "max": 1456,
+        "n": 5,
+        "localIdleN": 14,
+        "localIdleMax": 2618,
+        "localBound": 5236,
+        "over": 0
+      }
+    },
+    {
+      "what": "A create",
+      "at": 4307.0,
+      "seconds": 191.4,
+      "A": {
+        "max": 19615,
+        "n": 98,
+        "localIdleN": 44,
+        "localIdleMax": 4676,
+        "localBound": 9352,
+        "over": 2
+      },
+      "B": {
+        "max": 3346,
+        "n": 112,
+        "localIdleN": 42,
+        "localIdleMax": 2908,
+        "localBound": 5816,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 4331.4,
+      "seconds": 1.4,
+      "A": {
+        "max": 1776,
+        "n": 1,
+        "localIdleN": 14,
+        "localIdleMax": 3009,
+        "localBound": 6018,
+        "over": 0
+      },
+      "B": {
+        "max": null,
+        "n": 0,
+        "localIdleN": 14,
+        "localIdleMax": 2618,
+        "localBound": 5236,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 4524.9,
+      "seconds": 6.9,
+      "A": {
+        "max": 1522,
+        "n": 3,
+        "localIdleN": 52,
+        "localIdleMax": 4676,
+        "localBound": 9352,
+        "over": 0
+      },
+      "B": {
+        "max": 3934,
+        "n": 3,
+        "localIdleN": 51,
+        "localIdleMax": 2908,
+        "localBound": 5816,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 4561.3,
+      "seconds": 7.7,
+      "A": {
+        "max": 4560,
+        "n": 3,
+        "localIdleN": 74,
+        "localIdleMax": 4676,
+        "localBound": 9352,
+        "over": 0
+      },
+      "B": {
+        "max": 2820,
+        "n": 4,
+        "localIdleN": 72,
+        "localIdleMax": 3561,
+        "localBound": 7122,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 4752.6,
+      "seconds": 1.1,
+      "A": {
+        "max": null,
+        "n": 0,
+        "localIdleN": 121,
+        "localIdleMax": 3365,
+        "localBound": 6730,
+        "over": 0
+      },
+      "B": {
+        "max": 1486,
+        "n": 1,
+        "localIdleN": 120,
+        "localIdleMax": 4283,
+        "localBound": 8566,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 4820.3,
+      "seconds": 1.4,
+      "A": {
+        "max": 1500,
+        "n": 1,
+        "localIdleN": 122,
+        "localIdleMax": 4559,
+        "localBound": 9118,
+        "over": 0
+      },
+      "B": {
+        "max": 1496,
+        "n": 1,
+        "localIdleN": 119,
+        "localIdleMax": 4422,
+        "localBound": 8844,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 5042.0,
+      "seconds": 7.3,
+      "A": {
+        "max": 4008,
+        "n": 3,
+        "localIdleN": 119,
+        "localIdleMax": 4255,
+        "localBound": 8510,
+        "over": 0
+      },
+      "B": {
+        "max": 1802,
+        "n": 5,
+        "localIdleN": 118,
+        "localIdleMax": 4451,
+        "localBound": 8902,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 5109.2,
+      "seconds": 5.4,
+      "A": {
+        "max": 2077,
+        "n": 3,
+        "localIdleN": 116,
+        "localIdleMax": 4403,
+        "localBound": 8806,
+        "over": 0
+      },
+      "B": {
+        "max": 3105,
+        "n": 3,
+        "localIdleN": 114,
+        "localIdleMax": 4451,
+        "localBound": 8902,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 5342.6,
+      "seconds": 6.7,
+      "A": {
+        "max": 4202,
+        "n": 3,
+        "localIdleN": 83,
+        "localIdleMax": 4094,
+        "localBound": 8188,
+        "over": 0
+      },
+      "B": {
+        "max": 3440,
+        "n": 3,
+        "localIdleN": 84,
+        "localIdleMax": 4275,
+        "localBound": 8550,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 5401.7,
+      "seconds": 2.2,
+      "A": {
+        "max": null,
+        "n": 0,
+        "localIdleN": 49,
+        "localIdleMax": 4094,
+        "localBound": 8188,
+        "over": 0
+      },
+      "B": {
+        "max": null,
+        "n": 0,
+        "localIdleN": 50,
+        "localIdleMax": 4275,
+        "localBound": 8550,
+        "over": 0
+      }
+    }
+  ],
+  "gate3localPass": false,
+  "gate4": {
+    "idleN": 8381,
+    "idleMax": 2294981.800048828,
+    "bound": 4589963.600097656,
+    "duringN": 901,
+    "duringMax": 1465038.9001464844,
+    "allMax": 2413255.6000976562,
+    "medianAll": 31694,
+    "over": 0,
+    "notSeen": 303,
+    "bound583": 77700,
+    "pass": true,
+    "passAgainst583": false
+  },
+  "gate5": {
+    "history": 0,
+    "other": 0,
+    "otherRows": [],
+    "requests": 6101,
+    "page429": 0,
+    "pass": true
+  },
+  "hints": {
+    "A": {
+      "hints": 39,
+      "whilePaused": 0,
+      "whileRunning": 3,
+      "recheckSame": 0,
+      "recheckChanged": 0,
+      "rechecks": []
+    },
+    "B": {
+      "hints": 39,
+      "whilePaused": 1,
+      "whileRunning": 3,
+      "recheckSame": 0,
+      "recheckChanged": 1,
+      "rechecks": [
+        [
+          254.9,
+          "create",
+          false
+        ]
+      ]
+    }
+  },
+  "due": {
+    "A": {
+      "uploads": [
+        [
+          61.3,
+          0,
+          2254
+        ],
+        [
+          132.6,
+          0,
+          2368
+        ],
+        [
+          276.1,
+          0,
+          2544
+        ],
+        [
+          353.7,
+          1,
+          142
+        ],
+        [
+          647.6,
+          1,
+          343
+        ],
+        [
+          935.8,
+          1,
+          469
+        ],
+        [
+          1231.7,
+          1,
+          551
+        ],
+        [
+          1527.5,
+          1,
+          621
+        ],
+        [
+          1817.2,
+          1,
+          679
+        ],
+        [
+          2110.3,
+          1,
+          734
+        ],
+        [
+          2412.0,
+          1,
+          787
+        ],
+        [
+          2701.0,
+          1,
+          837
+        ],
+        [
+          2989.6,
+          1,
+          884
+        ],
+        [
+          3293.5,
+          1,
+          928
+        ],
+        [
+          3576.6,
+          1,
+          971
+        ],
+        [
+          3871.9,
+          1,
+          1015
+        ],
+        [
+          4173.1,
+          1,
+          1054
+        ],
+        [
+          4241.0,
+          1,
+          1061
+        ],
+        [
+          4568.9,
+          1,
+          1092
+        ],
+        [
+          4753.7,
+          1,
+          1115
+        ],
+        [
+          5049.3,
+          1,
+          1151
+        ],
+        [
+          5349.3,
+          1,
+          1187
+        ]
+      ],
+      "decided": [
+        [
+          61.3,
+          0,
+          10.3
+        ],
+        [
+          132.6,
+          0,
+          -61.0
+        ],
+        [
+          4173.1,
+          1,
+          1.6
+        ],
+        [
+          4241.0,
+          1,
+          -66.4
+        ]
+      ]
+    },
+    "B": {
+      "uploads": [
+        [
+          129.8,
+          0,
+          2365
+        ],
+        [
+          193.0,
+          0,
+          2456
+        ],
+        [
+          254.9,
+          0,
+          2524
+        ],
+        [
+          404.9,
+          1,
+          185
+        ],
+        [
+          712.2,
+          1,
+          375
+        ],
+        [
+          1005.7,
+          1,
+          491
+        ],
+        [
+          1295.9,
+          1,
+          567
+        ],
+        [
+          1588.3,
+          1,
+          634
+        ],
+        [
+          1885.9,
+          1,
+          692
+        ],
+        [
+          2174.4,
+          1,
+          745
+        ],
+        [
+          2465.8,
+          1,
+          797
+        ],
+        [
+          2768.1,
+          1,
+          847
+        ],
+        [
+          3054.2,
+          1,
+          893
+        ],
+        [
+          3353.8,
+          1,
+          937
+        ],
+        [
+          3649.4,
+          1,
+          982
+        ],
+        [
+          3941.4,
+          1,
+          1025
+        ],
+        [
+          4034.0,
+          1,
+          1038
+        ],
+        [
+          4332.8,
+          1,
+          1072
+        ],
+        [
+          4531.8,
+          1,
+          1087
+        ],
+        [
+          4821.7,
+          1,
+          1124
+        ],
+        [
+          5114.6,
+          1,
+          1159
+        ],
+        [
+          5403.9,
+          1,
+          1193
+        ]
+      ],
+      "decided": [
+        [
+          129.8,
+          0,
+          2.3
+        ],
+        [
+          193.0,
+          0,
+          -60.9
+        ],
+        [
+          3941.4,
+          1,
+          25.7
+        ],
+        [
+          4034.0,
+          1,
+          -66.9
+        ]
+      ]
+    }
+  },
+  "missingAfterSettle": [
+    180,
+    132
+  ],
+  "shownTwice": {
+    "A": 0,
+    "B": 0
+  },
+  "records": [
+    {
+      "sequence": 1,
+      "admitted": 1,
+      "bytes": 642597
+    }
+  ],
+  "errors": [],
+  "typingErrors": [],
+  "alerts": [],
+  "machine": {
+    "load1": [
+      4.7529296875,
+      21.80615234375
+    ],
+    "samplesWithOtherTests": 0,
+    "samples": 186,
+    "uploads": [
+      [
+        -8.5,
+        2000
+      ],
+      [
+        111.5,
+        2084
+      ],
+      [
+        231.5,
+        2141
+      ],
+      [
+        351.5,
+        2181
+      ],
+      [
+        471.5,
+        2217
+      ],
+      [
+        591.5,
+        2250
+      ],
+      [
+        711.5,
+        2279
+      ],
+      [
+        831.6,
+        2304
+      ],
+      [
+        951.6,
+        2323
+      ],
+      [
+        1071.6,
+        2339
+      ],
+      [
+        1191.6,
+        2352
+      ],
+      [
+        1311.6,
+        2366
+      ],
+      [
+        1431.7,
+        2378
+      ],
+      [
+        1551.8,
+        2391
+      ],
+      [
+        1671.8,
+        2403
+      ],
+      [
+        1791.8,
+        2415
+      ],
+      [
+        1911.8,
+        2425
+      ],
+      [
+        2031.8,
+        2436
+      ],
+      [
+        2151.8,
+        2447
+      ],
+      [
+        2271.8,
+        2456
+      ],
+      [
+        2392.0,
+        2466
+      ],
+      [
+        2512.0,
+        2476
+      ],
+      [
+        2632.0,
+        2486
+      ],
+      [
+        2752.0,
+        2496
+      ],
+      [
+        2872.1,
+        2506
+      ],
+      [
+        2992.1,
+        2515
+      ],
+      [
+        3112.1,
+        2523
+      ],
+      [
+        3232.1,
+        2532
+      ],
+      [
+        3352.4,
+        2540
+      ],
+      [
+        3472.4,
+        2549
+      ],
+      [
+        3592.4,
+        2558
+      ],
+      [
+        3712.4,
+        2567
+      ],
+      [
+        3832.5,
+        2575
+      ],
+      [
+        3952.5,
+        2584
+      ],
+      [
+        4072.5,
+        2592
+      ],
+      [
+        4192.6,
+        2602
+      ],
+      [
+        4312.6,
+        2612
+      ],
+      [
+        4432.7,
+        2612
+      ],
+      [
+        4552.7,
+        2616
+      ],
+      [
+        4672.7,
+        2624
+      ],
+      [
+        4792.8,
+        2630
+      ],
+      [
+        4912.8,
+        2637
+      ],
+      [
+        5032.8,
+        2644
+      ],
+      [
+        5152.8,
+        2651
+      ],
+      [
+        5272.8,
+        2658
+      ],
+      [
+        5393.0,
+        2664
+      ],
+      [
+        5513.0,
+        2676
+      ]
+    ],
+    "foreignAtStart": [],
+    "foreignAtEnd": []
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "buildTreeSha256": "6541c8a7490e166e48390cbefd99a5c7a23b14b4b4f00d0e4d269ce27b0f0f4e",
+  "stoppedBy": "halted",
+  "typingSeconds": 99,
+  "commandFailures": [
+    [
+      "A",
+      "inspect",
+      "ReferenceError"
+    ]
+  ],
+  "retirements": {
+    "original": {
+      "accepted": 2077,
+      "retired": 0
+    },
+    "peers": {
+      "accepted": 238,
+      "retired": 0
+    }
+  },
+  "cardCounts": {
+    "A": {
+      "cards": 326,
+      "twice": []
+    },
+    "B": {
+      "cards": 326,
+      "twice": []
+    }
+  },
+  "missing": [
+    0,
+    0
+  ],
+  "accountOwnerBundleDiagnostic": [
+    "'inFlight' is not defined."
+  ]
+}
