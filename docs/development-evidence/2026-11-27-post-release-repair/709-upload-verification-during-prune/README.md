@@ -1,0 +1,15 @@
+# Phase 709. Why an upload waits during sliced pruning
+
+A single committed slice turned a 6 ms warm upload into a 16.91 s upload. Its service owner checked all 35,002 ledger rows again. While the remaining 17 slices committed, a warm uploader had to check that same number of rows three times. Its two failed transaction guards discarded the first two checks. It eventually returned accepted after 77.23 s. This directly identifies repeated verification on the delivery path. The earlier phase 706 card was submitted at a different point and was initially cold.
+
+| Fresh native service owner per arm, 35,000 seeded positions | First upload | Following warm upload | Measured upload | Its census sizes and elapsed times | Transaction guard retries |
+| --- | ---: | ---: | ---: | --- | ---: |
+| No prune | 17.57 s | 6 ms | 5 ms | 1 row, 1 ms | 0 |
+| After first committed slice, pruning then stopped | 17.15 s | 6 ms | 16.91 s | 35,002 rows, 16.23 s | 0 |
+| After first committed slice, remaining 17 continue | 17.12 s | 5 ms | 77.23 s | 35,002 rows each, 28.61 + 27.74 + 19.19 s | 2 |
+
+The same two pre-measurement uploads warmed each owner. All submits used real signed envelopes. Only the matched disposable prototype changes the representation of retired rows. The last condition waits one second between requests. Every further slice began with the measured upload outstanding. The census timer includes work other operations do while verification yields. Thus 75.54 s is elapsed occupancy, not sampled CPU. No network or browser delay is included. Each condition ran once. The parallel generated snapshot fixture shared the host for some of this run. The census sizes and failed commit counts do not depend on clock calibration.
+
+**Recommended next prototype.** Invalidate all live pre-rewrite captures, as required today, so none can authorize with stale bytes. Give the service a way to install the *new* verified delivery tip after a successful owned rewrite. Bind it to the exact post-commit evidence and current authority. Preserve the witness check, served-row verification, external writer and authority invalidation, quarantine, and audit ownership. Test a submit captured on either side of the commit, an external change, restart and altered old rows. Rerun these three arms as well as the phase 706 pinned and returning-reader comparisons. Merely sleeping longer between slices would still make a warm upload cold after the first slice in the second row.
+
+Prepare the phase 706 disposable overlay. In that directory run `PRUNE_LAB_ROWS=35000 PRUNE_LAB_OUTPUT=/tmp/upload-35000.json node --test test/account-history/measure-upload.mjs`. For the fast control use `PRUNE_LAB_ROWS=149 PRUNE_LAB_SLICE_ROWS=48`. Node's temporary module hook times only the submitter's existing verified census and counts its existing changed-snapshot guard. It records counts and elapsed time per experimental condition, without adding service request logging or changing the verdict. [Deep measurements](35000-positions.json) · [Small control](149-positions.json).

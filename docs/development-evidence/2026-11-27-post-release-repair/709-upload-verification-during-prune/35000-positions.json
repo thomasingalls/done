@@ -1,0 +1,118 @@
+[
+  {
+    "arm": "no-prune",
+    "positions": 35000,
+    "cold": {
+      "ms": 17571,
+      "census": [
+        {
+          "rows": 35000,
+          "ms": 16773
+        }
+      ],
+      "recapture": 0
+    },
+    "warm": {
+      "ms": 6,
+      "census": [
+        {
+          "rows": 1,
+          "ms": 1
+        }
+      ],
+      "recapture": 0
+    },
+    "after": {
+      "ms": 5,
+      "census": [
+        {
+          "rows": 1,
+          "ms": 1
+        }
+      ],
+      "recapture": 0
+    },
+    "turns": 0,
+    "overlapped": 0
+  },
+  {
+    "arm": "one-slice",
+    "positions": 35000,
+    "cold": {
+      "ms": 17151,
+      "census": [
+        {
+          "rows": 35000,
+          "ms": 16415
+        }
+      ],
+      "recapture": 0
+    },
+    "warm": {
+      "ms": 6,
+      "census": [
+        {
+          "rows": 1,
+          "ms": 1
+        }
+      ],
+      "recapture": 0
+    },
+    "after": {
+      "ms": 16914,
+      "census": [
+        {
+          "rows": 35002,
+          "ms": 16225
+        }
+      ],
+      "recapture": 0
+    },
+    "turns": 1,
+    "overlapped": 0
+  },
+  {
+    "arm": "continuing-slices",
+    "positions": 35000,
+    "cold": {
+      "ms": 17121,
+      "census": [
+        {
+          "rows": 35000,
+          "ms": 16385
+        }
+      ],
+      "recapture": 0
+    },
+    "warm": {
+      "ms": 5,
+      "census": [
+        {
+          "rows": 1,
+          "ms": 1
+        }
+      ],
+      "recapture": 0
+    },
+    "after": {
+      "ms": 77226,
+      "census": [
+        {
+          "rows": 35002,
+          "ms": 28607
+        },
+        {
+          "rows": 35002,
+          "ms": 27744
+        },
+        {
+          "rows": 35002,
+          "ms": 19191
+        }
+      ],
+      "recapture": 2
+    },
+    "turns": 18,
+    "overlapped": 17
+  }
+]

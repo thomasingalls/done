@@ -34,7 +34,7 @@ for part in parts:
     subprocess.run(["git", "apply", "--no-index", "--unidiff-zero", str(lab / (part + ".patch"))],
                    cwd=target, check=True)
     check_bytes("after")
-for name in ["prune-step-lab.mjs", "prune-step-paired-lab.mjs"] + (
+for name in ["prune-step-lab.mjs", "prune-step-paired-lab.mjs", "measure-upload.mjs"] + (
     ["prune-step-scheduler-lab.mjs"] if args.client else []
 ):
     shutil.copyfile(lab / name, target / "test" / "account-history" / name)
