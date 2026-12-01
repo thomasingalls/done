@@ -1,9 +1,33 @@
 /** Scheduling hints only. Never a verification result, retention proof or effect permission. */
 import type { LocalRetentionHint } from './automaticLocalRetention';
 
+import type { AccountBaselineRead } from './localBaselineShadow';
+
+/** Within an exclusive owner the verified suffix is append-only. A new anchor replaces the
+ * entire origin. Own delivery acknowledgements and retries add no independent update frames:
+ * spool verification already compared each envelope to the same captured originals. */
+export function reducedCoverageKey(
+  baseline: Pick<AccountBaselineRead, 'anchor' | 'ledger'>,
+  authorityHead: string,
+) {
+  const { entries, installations, delivery } = baseline.ledger.census;
+  const rows = delivery.spool.sourceRecords;
+  return [
+    baseline.anchor.hash,
+    baseline.anchor.revision,
+    authorityHead,
+    rows.length,
+    rows.at(-1)?.seq,
+    entries.length,
+    entries.at(-1)?.record.seq,
+    installations.length,
+    installations.at(-1)?.record.seq,
+  ].join(':');
+}
+
 const key = (hint: LocalRetentionHint | undefined) =>
   hint
-    ? `${hint.revision}:${hint.records}${hint.fold ? ':fold' : ''}:${hint.sourceCoverage ?? ''}`
+    ? `${hint.revision}:${hint.records}${hint.fold ? ':fold' : ''}:${hint.sourceCoverage ?? ''}:${hint.reducedCoverageKey ?? ''}`
     : '';
 
 /**

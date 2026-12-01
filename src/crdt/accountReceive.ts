@@ -34,7 +34,7 @@ import {
   watchLocalRetentionHold,
   type LocalRetentionMeasure,
 } from './automaticLocalRetention';
-import { createLedgerHints } from './ledgerHints';
+import { createLedgerHints, reducedCoverageKey } from './ledgerHints';
 import {
   automaticHistoryUnmet,
   createAutomaticServiceHistory,
@@ -784,7 +784,19 @@ async function openAccountReceiveOwner(
           baselineReading = true;
           verifiedCounter = structuredClone(counter);
           // A reduced view never pays the zero-origin reference check on the next change.
-          ledgerHints.settle(retentionHint(baseline.anchor.revision), false);
+          const hint = retentionHint(baseline.anchor.revision);
+          ledgerHints.settle(
+            hint && baseline.reduced
+              ? {
+                  ...hint,
+                  reducedCoverageKey: reducedCoverageKey(
+                    baseline,
+                    base.history?.current.head ?? base.authority.head,
+                  ),
+                }
+              : hint,
+            false,
+          );
           resetSemanticAudit();
           auditDue = auditDeferred = false;
           memo.clear();

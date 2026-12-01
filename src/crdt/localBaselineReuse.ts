@@ -82,6 +82,7 @@ export async function createBaselineReuse(
     prefix = copyRecords(initial.records.filter((r) => r.seq < initial.firstSuffix)),
     header = {
       kind: initial.kind,
+      ...(initial.reduced ? { reduced: true as const } : {}),
       anchor: { ...initial.anchor },
       firstSuffix: initial.firstSuffix,
       authorityEpoch: initial.authorityEpoch,

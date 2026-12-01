@@ -20,6 +20,8 @@ export type { LocalRetentionCause, LocalRetentionDetail } from './localRetention
 export interface LocalRetentionHint {
   readonly revision: number;
   readonly records: number;
+  /** Private identity of the reduced owner's source comparison inputs. */
+  readonly reducedCoverageKey?: string;
   readonly sourceCoverage?: LocalRetentionStatus['sourceCoverage'];
   /** The adopted view holds an installation older builds cannot replay (`InboundState.foldDue`).
    * Its reduction is due now: no growth threshold or cooldown, every other check unchanged. */
@@ -185,6 +187,7 @@ export function createAutomaticLocalRetention(options: {
     foldNotBefore = 0,
     foldStreak = 0;
   let parked: string | undefined, reason: string | undefined;
+  let inconclusiveEvidence: string | undefined;
   // Shown only beside reason `capacity`; cleared by every other outcome.
   let detail: LocalRetentionDetail | undefined;
   let sourceCoverage: LocalRetentionStatus['sourceCoverage'];
@@ -352,6 +355,7 @@ export function createAutomaticLocalRetention(options: {
     const valid =
       ready &&
       hint &&
+      (inconclusiveEvidence === undefined || hint.reducedCoverageKey !== inconclusiveEvidence) &&
       Number.isSafeInteger(hint.revision) &&
       hint.revision >= 0 &&
       Number.isSafeInteger(hint.records) &&
@@ -369,6 +373,7 @@ export function createAutomaticLocalRetention(options: {
       hint: valid
         ? {
             revision: hint.revision,
+            evidence: hint.reducedCoverageKey,
             key: key!,
             // Skip the cooldown only while the streak allows; the retry clocks always apply.
             notBefore: Math.max(
@@ -622,6 +627,7 @@ export function createAutomaticLocalRetention(options: {
           v?.stage === 'source' && (v.verdict === 'pending' || v.verdict === 'unresolved')
             ? v.verdict
             : undefined;
+        inconclusiveEvidence = sourceCoverage ? hint.evidence : undefined;
         // Presentation only: which limit fired. Parking and retry timing never read it.
         detail = why === 'capacity' ? copyRetentionDetail(result.detail) : undefined;
         const priorityOnly =
@@ -632,7 +638,8 @@ export function createAutomaticLocalRetention(options: {
         // Retrying an unchanged refusal cannot help. A different authenticated ledger hint
         // permits another attempt, still behind the retry clock. A saved account attempt (a
         // history snapshot, approval or rotation still in progress) waits the same way.
-        if (['capacity', 'history-required', 'ineligible', 'durable-attempt'].includes(why))
+        if (inconclusiveEvidence !== undefined) parked = undefined;
+        else if (['capacity', 'history-required', 'ineligible', 'durable-attempt'].includes(why))
           parked = hint.key;
         // Any other outcome lifts that block. Most come from past the saved-attempt check; one
         // that did not (an interruption before it) costs at most one held check, on new history.
@@ -745,6 +752,10 @@ export function createAutomaticLocalRetention(options: {
     },
     retry() {
       if (closed || halted || running) return false;
+      if (inconclusiveEvidence !== undefined) {
+        const hint = options.observe().hint;
+        if (!hint || hint.reducedCoverageKey === inconclusiveEvidence) return false;
+      }
       parked = undefined;
       options.saveBudget?.reset();
       holdSpent = false;
