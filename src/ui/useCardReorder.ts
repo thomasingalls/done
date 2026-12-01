@@ -62,7 +62,7 @@ export interface CardReorderController {
 }
 
 const cardElements = (list: HTMLDivElement): HTMLElement[] =>
-  Array.from(list.querySelectorAll<HTMLElement>('.card[data-card]'));
+  Array.from(list.querySelectorAll<HTMLElement>('.card[data-card], .pending-card[data-card]'));
 
 const elementFor = (list: HTMLDivElement, id: string): HTMLElement | undefined =>
   cardElements(list).find((element) => element.dataset['card'] === id);

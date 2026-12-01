@@ -446,7 +446,8 @@ describe.each(preparations)('%s split compose', (preparation) => {
     expect(prefix.text.length).toBeGreaterThan(0);
     f.workspace.discardPending();
     await expect.poll(() => list.read()[0]?.refusal).toContain('Part of this card');
-    expect(list.read()[0]!.text).toBe(text.slice(prefix.text.length));
+    expect(list.read()[0]!.remainingText).toBe(text.slice(prefix.text.length));
+    expect(list.partial()?.savedId).toBe(prefix.id);
     list.retry(list.read()[0]!.id);
     await expect.poll(() => list.read().length).toBe(0);
     await f.workspace.whenDurable();
@@ -470,7 +471,7 @@ describe.each(preparations)('%s split compose', (preparation) => {
     list.submit({ date: TODAY, section: 'done' }, text);
     await expect.poll(() => list.read()[0]?.refusal).toContain('Part of this card');
     const card = f.workspace.read().cards[0]!;
-    expect(card.text + list.read()[0]!.text).toBe(text);
+    expect(card.text + list.read()[0]!.remainingText).toBe(text);
     expect(card.text.length).toBe(TEXT_SLICE_UNITS);
     const head = list.read()[0]!;
     list.retry(head.id);

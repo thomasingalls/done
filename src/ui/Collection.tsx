@@ -12,7 +12,7 @@
  * an error after the fact.
  */
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { NEXT_CAP, type Section } from '../crdt/days';
 import type { WorkspaceSnapshot } from '../crdt/admittedWorkspace';
 import { useWorkspaceUi } from './workspaceUi';
@@ -20,7 +20,7 @@ import type { CardHooks } from '../editor/cardCommands';
 import { renderStatic } from '../editor/staticRender';
 import { addDays, type ISODate } from '../lib/date';
 import { Card, type CardAction, type CardReorder } from './Card';
-import { PendingCardList } from './PendingCardList';
+import { PendingCard, PendingCardList } from './PendingCardList';
 import { Compose } from './Compose';
 import { useCardReorder } from './useCardReorder';
 
@@ -78,6 +78,14 @@ export const Collection = ({
   const ids = day?.[section] ?? [];
   const byId = new Map(snapshot.cards.map((card) => [card.id, card]));
   const cards = ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []));
+  const partial = useSyncExternalStore(pendingCards.subscribe, pendingCards.partial);
+  const inlineId =
+    partial?.date === date &&
+    partial.section === section &&
+    partial.savedId &&
+    ids.includes(partial.savedId)
+      ? partial.savedId
+      : undefined;
   const archived = day?.archived?.[section] ?? [];
   const nextIsFull = (day?.next.length ?? 0) >= NEXT_CAP;
 
@@ -97,7 +105,7 @@ export const Collection = ({
       mergeBackwards: () => {
         const index = cards.findIndex((card) => card.id === id);
         const previous = index > 0 ? cards[index - 1] : undefined;
-        if (!previous) return null;
+        if (!previous || previous.id === inlineId) return null;
         void execute({ kind: 'merge', id }).then((at) => {
           if (typeof at === 'number') onFocusCard(date, { id: previous.id, at });
         });
@@ -105,7 +113,7 @@ export const Collection = ({
       },
       leave: () => onLeaveCard(id),
     }),
-    [execute, cards, date, onFocusCard, onLeaveCard],
+    [execute, cards, date, onFocusCard, onLeaveCard, inlineId],
   );
 
   const actionsFor = useCallback(
@@ -223,10 +231,12 @@ export const Collection = ({
       )}
       <div className="card-list" ref={reorder.listRef} data-reordering={reorder.drag !== null}>
         {section !== 'next' && (
-          <PendingCardList cards={pendingCards} date={date} section={section} />
+          <PendingCardList cards={pendingCards} date={date} section={section} inlineId={inlineId} />
         )}
         {cards.map((card) => {
           const id = card.id;
+          if (partial && id === inlineId)
+            return <PendingCard key={id} card={partial} cards={pendingCards} inlineId={id} />;
           const cardReorder: CardReorder | undefined = reorder.enabled
             ? {
                 dragging: reorder.drag?.id === id,

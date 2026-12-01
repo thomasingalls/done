@@ -7,6 +7,8 @@ import { createRoot } from 'react-dom/client';
 import { EditorSelection } from '@codemirror/state';
 import { afterEach, expect, it, vi } from 'vitest';
 import { WorkspaceUiProvider, useWorkspaceUi } from '../src/ui/workspaceUi';
+import { Collection } from '../src/ui/Collection';
+import { UnfinishedCard } from '../src/crdt/admittedWorkspace';
 import { Compose } from '../src/ui/Compose';
 import { createAdmittedEditor } from '../src/editor/admittedEditor';
 import type { AdmittedWorkspace } from '../src/crdt/admittedWorkspace';
@@ -42,13 +44,25 @@ const workspaceWith = (command: AdmittedWorkspace['command']) =>
     discardPending: vi.fn(),
     command: vi.fn(command),
   }) as unknown as AdmittedWorkspace;
-const render = async (workspace: AdmittedWorkspace) => {
+const render = async (workspace: AdmittedWorkspace, collection = false) => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
   function Field() {
     const { pendingCards } = useWorkspaceUi();
+    if (collection)
+      return (
+        <Collection
+          date="2026-09-08"
+          section="done"
+          active
+          frozen={false}
+          focusCard={null}
+          onFocusCard={() => {}}
+          onLeaveCard={() => {}}
+        />
+      );
     return (
       <>
         <PendingCardList cards={pendingCards} date="2026-09-08" section="done" />
@@ -308,5 +322,77 @@ it('keeps refused and queued cards across provider replacement until the owner c
     for (const listener of [...listeners]) listener({ ...active, state: 'closing' });
   });
   expect(ownerQueue.read()).toEqual([]);
+  expect(workspacePendingCards(workspace)).toBe(ownerQueue);
   expect(returned.host.querySelector('.pending-card')).toBeNull();
+});
+
+it('renders a durable prefix as one non-editable pending card, then exposes the saved prefix on discard', async () => {
+  let saved: string | undefined, fail!: (cause: Error) => void;
+  const workspace = workspaceWith(() => ({
+    id: 1,
+    savedCardId: () => saved,
+    accepted: new Promise((_, no) => {
+      fail = no;
+    }),
+  }));
+  const listeners = new Set<() => void>();
+  workspace.subscribe = (cb) => {
+    listeners.add(cb);
+    return () => {
+      listeners.delete(cb);
+    };
+  };
+  const date = '2026-09-08',
+    id = 'split';
+  workspace.read = () =>
+    ({
+      master: '',
+      days: [{ date, done: saved ? [id] : [], next: [], scheduled: [] }],
+      cards: saved
+        ? [
+            {
+              id,
+              text: 'prefix',
+              author: 'test',
+              origin: null,
+              location: { date, section: 'done' },
+            },
+          ]
+        : [],
+      actors: [],
+      undo: 0,
+      redo: 0,
+      settings: { rolloverHour: 0 },
+      deviceName: 'test',
+      deviceId: 'dev',
+      deviceLabels: {},
+    }) as ReturnType<AdmittedWorkspace['read']>;
+  const page = await render(workspace, true);
+  await page.submit('prefix and suffix');
+  await act(async () => {
+    saved = id;
+    for (const cb of listeners) cb();
+  });
+  expect(page.host.querySelectorAll('.pending-card')).toHaveLength(1);
+  expect(page.host.querySelector('.card[data-card]')).toBeNull();
+  expect(
+    page.host.querySelector('.pending-card[data-card="split"] .card-surface')?.textContent,
+  ).toBe('prefix and suffix');
+  await act(async () =>
+    fail(
+      new UnfinishedCard(' and suffix', () => {
+        throw Error('unused');
+      }),
+    ),
+  );
+  const partial = page.host.querySelector('.pending-card')!;
+  expect(partial.getAttribute('aria-label')).toBe('Partly saved');
+  const discard = [...partial.querySelectorAll('button')].find(
+    (b) => b.textContent === 'Discard remaining text',
+  )!;
+  await act(async () => discard.click());
+  expect(page.host.querySelector('.pending-card')).toBeNull();
+  expect(page.host.querySelector('.card[data-card="split"] .card-surface')?.textContent).toBe(
+    'prefix',
+  );
 });

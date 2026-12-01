@@ -79,6 +79,8 @@ import { countLedgerWork } from './accountLedgerMetrics';
 
 export type { WorkspaceCommand, TextTarget } from './workspaceCommands';
 export interface WorkspaceTicket {
+  /** Present on potentially sliced compose tickets. Reads the last durable slice only. */
+  readonly savedCardId?: () => string | undefined;
   readonly id: number;
   readonly accepted: Promise<AdmissionReceipt & { readonly value: CommandValue }>;
 }
@@ -931,7 +933,13 @@ export const createAdmittedWorkspace = async (
           outcomes.delete(group);
         });
       void completed.catch(() => {});
-      return Object.freeze({ id: ticket.id, accepted: completed });
+      return Object.freeze({
+        id: ticket.id,
+        accepted: completed,
+        ...(command.kind === 'compose' && command.text.length * 3 > COMPOSE_WHOLE_BYTES
+          ? { savedCardId: () => savedSuffix.get(group)?.target.id }
+          : {}),
+      });
     } finally {
       bytes.fill(0);
     }

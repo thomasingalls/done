@@ -3,15 +3,16 @@ import { renderStatic } from '../editor/staticRender';
 import type { ISODate } from '../lib/date';
 import type { PendingCards, Submission } from './pendingCards';
 
-function PendingCard({
+export function PendingCard({
   card,
-  status,
   cards,
+  inlineId,
 }: {
   card: Submission;
-  status: string;
   cards: PendingCards;
+  inlineId?: string;
 }) {
+  const status = card.refusal ? (card.savedId ? 'Partly saved' : 'Not saved') : 'Waiting to save';
   const render = useCallback(
     (host: HTMLDivElement | null) => {
       if (host) renderStatic(host, card.text);
@@ -19,7 +20,7 @@ function PendingCard({
     [card.text],
   );
   return (
-    <article className="pending-card" aria-label={status}>
+    <article className="pending-card" data-card={inlineId} aria-label={status}>
       <div className="card-surface md-render" ref={render} />
       <div className="card-actions">
         <div className="card-action-buttons">
@@ -27,10 +28,10 @@ function PendingCard({
           {card.refusal && (
             <>
               <button type="button" className="card-action" onClick={() => cards.retry(card.id)}>
-                Retry card
+                {card.savedId ? 'Retry remaining text' : 'Retry card'}
               </button>
               <button type="button" className="card-action" onClick={() => cards.discard(card.id)}>
-                Discard card
+                {card.savedId ? 'Discard remaining text' : 'Discard card'}
               </button>
             </>
           )}
@@ -45,23 +46,20 @@ export function PendingCardList({
   cards,
   date,
   section,
+  inlineId,
 }: {
   cards: PendingCards;
   date: ISODate;
   section: 'done' | 'scheduled';
+  inlineId?: string | undefined;
 }) {
   const rows = useSyncExternalStore(cards.subscribe, cards.read);
   // Compose inserts accepted cards at the front. Saving the oldest submission first
   // therefore replaces the lowest pending row, directly above the previously saved cards.
   return rows
-    .filter((r) => r.date === date && r.section === section)
+    .filter(
+      (r) => r.date === date && r.section === section && !(inlineId && r.savedId === inlineId),
+    )
     .reverse()
-    .map((card) => (
-      <PendingCard
-        key={card.id}
-        card={card}
-        cards={cards}
-        status={card.refusal ? 'Not saved' : 'Waiting to save'}
-      />
-    ));
+    .map((card) => <PendingCard key={card.id} card={card} cards={cards} />);
 }
