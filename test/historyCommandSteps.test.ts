@@ -1784,6 +1784,23 @@ it('a command retired while a history exchange is in flight ends as an account m
   erased(a);
 });
 
+it('captures the staged join handoff, releases at its apply and refuses an unacknowledged close', async () => {
+  const s = besideSync(await account(1));
+  s.stage();
+  let published = false;
+  const target = s.coordination.whenHandoffsSettled(s.session.signal).then(() => { published = true; });
+  await Promise.resolve();
+  expect(published).toBe(false);
+  s.apply();
+  // A later handoff can already be in progress when the progress read resumes.
+  s.stage();
+  await within(target, 500, 'the completed join waited for a later handoff');
+  expect(published).toBe(true);
+  const unfinished = s.coordination.whenHandoffsSettled(s.session.signal);
+  s.session.abort(Error('Join owner closed'));
+  await expect(unfinished).rejects.toThrow('Join owner closed');
+});
+
 it('stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)', async () => {
   // A baseline change waiting for the turn while a command runs.
   const a = await account(3),

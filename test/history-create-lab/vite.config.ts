@@ -41,6 +41,31 @@ function probe(worker: boolean): Plugin {
     transform(source, id) {
       const file = id.split('/').at(-1);
       if (!id.includes('/src/') || !file) return;
+      if (process.env['LAB_JOIN_LATE_READ'] && worker && file === 'accountReceive.ts') {
+        // Put a real receiveNext flight between proof and editor exposure. Its failure occurs
+        // before any content is staged. First refuse one progress check to exercise in-place retry.
+        let code = edit(source, 'let flight: Promise<unknown> | undefined;',
+          'let flight: Promise<unknown> | undefined; let joinProbe = 0;');
+        const fetch = 'const { request, page, requests, pages, oversized, quiet } = await fetchPage(operatorToken);';
+        code = edit(code, fetch, `if (joinProbe === 2) {
+          joinProbe = 3;
+          await new Promise(resolve => setTimeout(resolve, 20));
+          throw Error('Fixture later receive failed before publication');
+        }
+        ` + fetch);
+        const proof = 'const wait = await nativeOwner.initialJoin!();';
+        return edit(code, proof, proof + `
+          if (!wait && joinProbe === 0) {
+            joinProbe = 1;
+            throw Error('Fixture progress check interrupted');
+          }
+          if (!wait && joinProbe === 1) {
+            await flight?.catch(() => {});
+            joinProbe = 2;
+            void receiveNext(operatorToken!).catch(e => console.info(e.message));
+            if (Number(joinProbe) !== 3) throw Error('Late receive was not started');
+          }`);
+      }
       if (
         process.env['LAB_JOIN_FENCE_BUILD'] &&
         (file === 'privateDeliveryHttp.ts' || file === 'historyHttp.ts')

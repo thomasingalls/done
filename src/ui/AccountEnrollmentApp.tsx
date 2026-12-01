@@ -654,24 +654,12 @@ export function AccountEnrollmentApp({
                 <button disabled={busy}>Compare and approve</button>
               </form>
             )}
-            {![
-              'certified',
-              'catching-up',
-              'mismatch',
-              'expired',
-              'restart-required',
-              'cancelled',
-            ].includes(state.kind) && (
-              <>
-                <button
-                  disabled={busy}
-                  onClick={() => {
-                    void refresh();
-                  }}
-                >
-                  Check again
-                </button>
-              </>
+            {(state.kind === 'catching-up'
+              ? !!error
+              : !['certified', 'mismatch', 'expired', 'restart-required', 'cancelled'].includes(state.kind)) && (
+              <button disabled={busy} onClick={() => void refresh()}>
+                Check again
+              </button>
             )}
             {(state.canCancel === true ||
               (state.canCancel !== false && ['compare', 'display'].includes(state.kind))) && (

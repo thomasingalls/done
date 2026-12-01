@@ -241,6 +241,11 @@ export function createHistoryCoordination<Task extends StepTask>(ports: HistoryO
     retire() {
       current?.retire();
     },
+    /** Capture the publication barrier while the join's verified storage turn still owns its cut.
+     * The caller awaits outside storage, so the Window can acknowledge the staged writing. */
+    whenHandoffsSettled(signal: AbortSignal): Promise<void> {
+      return turn(signal, async () => {});
+    },
     /** The receive owner applied a staged handoff. */
     handoffSettled() {
       for (const wake of [...turns]) wake();

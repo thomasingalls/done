@@ -349,6 +349,7 @@ async function openAccountReceiveOwner(
       throw new CoverageIdentityConflict();
   };
   let initialJoinTarget: InitialJoinTarget | undefined;
+  let joinPublished: Promise<void> | undefined;
   let checkedRows = 0;
   let ordinaryStatus: 'pending' | 'unresolved' | undefined;
   const clearOrdinary = () => {
@@ -4020,14 +4021,24 @@ async function openAccountReceiveOwner(
         }),
     }) satisfies DeviceRoster,
     initialJoin: initialJoinTarget
-      ? () =>
-          runCaptureTask(async (task, owner) => {
+      ? async () => {
+          const wait = await runCaptureTask(async (task, owner) => {
             const target = initialJoinTarget;
             if (!target) return null;
             const wait = await readState(task, owner, (view) => initialJoinWait(view, target));
-            if (!wait) initialJoinTarget = undefined;
+            if (!wait) {
+              // This proof can observe a durable receipt/checkpoint before its Window apply.
+              // Capture that handoff here, in the same serialized storage turn as the proof.
+              joinPublished = historyTurns.whenHandoffsSettled(carrier.signal);
+              // A close can also refuse the storage task before its caller reaches this await.
+              void joinPublished.catch(() => {});
+              initialJoinTarget = undefined;
+            }
             return wait;
-          })
+          });
+          if (!wait) await joinPublished;
+          return wait;
+        }
       : undefined,
     publisherCount: () =>
       base.history
@@ -4620,12 +4631,9 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
       initialJoin: nativeOwner.initialJoin
         ? async () => {
             const wait = await nativeOwner.initialJoin!();
-            // A durable receipt can precede its Window apply. Let its existing receive turn finish
-            // before exposing the editor, including when a refresh lands just after commit.
-            if (!wait) {
-              await flight;
-              await workspace.whenDurable();
-            }
+            // The native check waits for the proven writing's publication. The Window still
+            // owns its admission barrier. A subsequent network read belongs to the sync lane.
+            if (!wait) await workspace.whenDurable();
             return wait;
           }
         : undefined,

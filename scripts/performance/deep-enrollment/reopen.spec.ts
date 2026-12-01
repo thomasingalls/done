@@ -16,6 +16,7 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
     mode !== 'cut' &&
     mode !== 'gate' &&
     mode !== 'live' &&
+    mode !== 'late-read' &&
     mode !== 'park' &&
     mode !== 'resume-park'
   )
@@ -166,8 +167,26 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
         });
       }
       const p = await enter(ctx);
+      let laterReadFailed = false;
+      if (mode === 'late-read') {
+        p.on('console', (msg) => {
+          if (msg.text() === 'Fixture later receive failed before publication') laterReadFailed = true;
+        });
+      }
       const button = p.getByRole('button', { name: 'Open your writing', exact: true });
       await button.click();
+      if (mode === 'late-read') {
+        await expect(p.getByText('Loading your writing', { exact: true })).toBeVisible();
+        const retry = p.getByRole('button', { name: 'Check again', exact: true });
+        await expect(retry).toBeVisible({ timeout: 90000 });
+        await expect(p.locator('.shell')).toHaveCount(0);
+        await retry.click();
+        await expect.poll(() => laterReadFailed, { timeout: 10000 }).toBe(true);
+        await expect(p.locator('.card').filter({ hasText: postCheckpointCard })).toBeVisible({
+          timeout: 10000,
+        });
+        return;
+      }
       if (mode === 'live') {
         const started = Date.now();
         const status = (page: typeof p) =>
