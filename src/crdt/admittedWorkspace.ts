@@ -78,6 +78,18 @@ export interface WorkspaceTicket {
   readonly id: number;
   readonly accepted: Promise<AdmissionReceipt & { readonly value: CommandValue }>;
 }
+type ComposeSuffix = Extract<WorkspaceIntent['command'], { kind: 'text' }> & {
+  action: { name: 'insert'; text: string };
+  target: { kind: 'card'; id: string };
+};
+export class UnfinishedCard extends Error {
+  constructor(
+    readonly remainingText: string,
+    readonly retry: () => WorkspaceTicket,
+  ) {
+    super('Part of this card was saved. Retry to save the remaining text.');
+  }
+}
 export interface WorkspaceSnapshot {
   readonly master: string;
   readonly cards: readonly {
@@ -317,6 +329,15 @@ export const createAdmittedWorkspace = async (
   const listeners = new Set<() => void>(),
     senders = new Set<(b: Bytes) => void>(),
     outcomes = new Map<number, CommandValue>();
+  // A preparation can be discarded. Only promotion advances the ticket's retry point.
+  const preparedSuffix = new WeakMap<State, ComposeSuffix>();
+  const savedSuffix = new Map<number, ComposeSuffix>();
+  const recordOutcome = (state: State) => {
+    outcomes.set(state.group, state.value);
+    const suffix = preparedSuffix.get(state);
+    if (suffix) savedSuffix.set(state.group, suffix);
+    preparedSuffix.delete(state);
+  };
   let accepted: State | undefined,
     pending: State | undefined,
     nextGroup = 0,
@@ -513,6 +534,14 @@ export const createAdmittedWorkspace = async (
         dispose(refused);
         update = own(new Uint8Array([0, 0]));
       }
+      if (remaining?.continuation && remaining.command.kind === 'text') {
+        const { target, action } = remaining.command;
+        if (target.kind === 'card' && action.name === 'insert') {
+          const selection = selections.get(targetKey(target));
+          if (!selection) throw Error('Missing continuation selection');
+          preparedSuffix.set(state, { kind: 'text', target, action, selection });
+        }
+      }
       scope?.ownState(state);
       owned = true;
       if (selectionHistory && scope) {
@@ -565,7 +594,7 @@ export const createAdmittedWorkspace = async (
       retired = previous;
     } else dispose(previous);
     transferred.add(state);
-    outcomes.set(state.group, state.value);
+    recordOutcome(state);
     return retired;
   };
   // Full equality establishes the basis. Text promotion extends it with the same update on
@@ -750,6 +779,7 @@ export const createAdmittedWorkspace = async (
     pending = accepted = undefined;
     selectionHistory?.close();
     outcomes.clear();
+    savedSuffix.clear();
     listeners.clear();
     senders.clear();
   };
@@ -791,6 +821,7 @@ export const createAdmittedWorkspace = async (
     command: WorkspaceIntent['command'],
     split?: WorkspaceIntent['split'],
     masterMove?: WorkspaceIntent['masterMove'],
+    retrySuffix?: ComposeSuffix,
   ): WorkspaceTicket => {
     live();
     if (command.kind === 'compose' && command.text.length > MAX_ACTION_TEXT_UNITS)
@@ -799,6 +830,7 @@ export const createAdmittedWorkspace = async (
       bytes = encode({
         command,
         group,
+        ...(retrySuffix ? { continuation: true } : {}),
         ...(split ? { split } : {}),
         ...(masterMove ? { masterMove } : {}),
       });
@@ -808,11 +840,22 @@ export const createAdmittedWorkspace = async (
       if (bytes.length * 2 + MAX_JOURNAL_UPDATE > MAX_PENDING_BYTES) throw new ActionTooLarge();
       const ticket = session.submit(bytes);
       const completed = ticket.accepted
-        .then((receipt) => ({
-          ...receipt,
-          value: outcomes.has(group) ? outcomes.get(group)! : false,
-        }))
+        .then((receipt) => {
+          const value = outcomes.has(group) ? outcomes.get(group)! : false;
+          return {
+            ...receipt,
+            value: retrySuffix && value ? { id: retrySuffix.target.id } : value,
+          };
+        })
+        .catch((cause) => {
+          const suffix = savedSuffix.get(group) ?? retrySuffix;
+          if (!suffix || closed || failure) throw cause;
+          throw new UnfinishedCard(suffix.action.text, () =>
+            submit(suffix, undefined, undefined, suffix),
+          );
+        })
         .finally(() => {
+          savedSuffix.delete(group);
           outcomes.delete(group);
         });
       void completed.catch(() => {});
@@ -873,7 +916,7 @@ export const createAdmittedWorkspace = async (
           watchProjection(accepted.history);
           pending = undefined;
           dispose(previous);
-          outcomes.set(accepted.group, accepted.value);
+          recordOutcome(accepted);
         } else {
           // Invalidate before apply and publication: a subscriber may submit input before
           // the queued membership repair runs, including when dependencies become visible.

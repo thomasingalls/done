@@ -1,4 +1,8 @@
-import type { AdmittedWorkspace } from '../crdt/admittedWorkspace';
+import {
+  UnfinishedCard,
+  type WorkspaceTicket,
+  type AdmittedWorkspace,
+} from '../crdt/admittedWorkspace';
 import {
   ActionTooLarge,
   TOO_LARGE_FOR_ONE_ACTION,
@@ -15,6 +19,7 @@ export function pendingCards(workspace: Pick<AdmittedWorkspace, 'command'>) {
   let rows: readonly Submission[] = [];
   let serial = 0;
   let running = false;
+  let resumeHead: (() => WorkspaceTicket) | undefined;
   const listeners = new Set<() => void>();
   const publish = (next: readonly Submission[]) => {
     rows = next;
@@ -25,19 +30,29 @@ export function pendingCards(workspace: Pick<AdmittedWorkspace, 'command'>) {
     if (!head || head.refusal || running) return;
     running = true;
     let refusal: string | undefined;
+    let text = head.text;
+    let resume = resumeHead;
     try {
-      const { value } = await workspace.command({
-        kind: 'compose',
-        to: { date: head.date, section: head.section },
-        text: head.text,
-      }).accepted;
+      const { value } = await (
+        resume
+          ? resume()
+          : workspace.command({
+              kind: 'compose',
+              to: { date: head.date, section: head.section },
+              text: head.text,
+            })
+      ).accepted;
       if (value === TOO_LARGE_FOR_ONE_ACTION) refusal = TOO_LARGE_FOR_ONE_ACTION_MESSAGE;
       else if (!value)
         refusal =
           'That action could not be applied. Check the destination and whether the day is frozen.';
     } catch (error) {
+      if (error instanceof UnfinishedCard) {
+        text = error.remainingText;
+        resume = error.retry;
+      }
       refusal =
-        error instanceof ActionTooLarge
+        error instanceof UnfinishedCard || error instanceof ActionTooLarge
           ? error.message
           : 'That action was not saved. Check storage and try again.';
     }
@@ -45,7 +60,8 @@ export function pendingCards(workspace: Pick<AdmittedWorkspace, 'command'>) {
     // change the next session or start a second command in the closed workspace.
     if (rows[0] !== head) return;
     running = false;
-    publish(refusal ? [{ ...head, refusal }, ...rows.slice(1)] : rows.slice(1));
+    resumeHead = refusal ? resume : undefined;
+    publish(refusal ? [{ ...head, text, refusal }, ...rows.slice(1)] : rows.slice(1));
     if (!refusal) void save();
   }
   return {
@@ -69,10 +85,12 @@ export function pendingCards(workspace: Pick<AdmittedWorkspace, 'command'>) {
     },
     discard(id: number) {
       if (rows[0]?.id !== id || !rows[0].refusal) return;
+      resumeHead = undefined;
       publish(rows.slice(1));
       void save();
     },
     clear() {
+      resumeHead = undefined;
       running = false;
       if (rows.length) publish([]);
     },

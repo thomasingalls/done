@@ -15,6 +15,7 @@ import {
 import { COMPOSE_WHOLE_BYTES, TEXT_SLICE_UNITS } from '../src/crdt/workspaceCommands';
 import { Y } from '../src/crdt/yjs';
 import { compose as composeDirect } from '../src/crdt';
+import { pendingCards } from '../src/ui/pendingCards';
 import { harness, type Harness } from './workspace';
 
 const identity = {
@@ -428,6 +429,34 @@ describe.each(preparations)('%s split compose', (preparation) => {
     await settle(w.command({ kind: 'undo' }));
     expect((await settle(w.command({ kind: 'redo' }))).value).toBe(true);
     expect(w.read().cards.map((c) => c.text)).toEqual(['short']);
+  });
+  it('retries only the unsaved compose suffix after a partial discard, including on cold reopen', async () => {
+    let calls = 0;
+    const f = await fixture(preparation, [], () => {
+      if (++calls === 3) throw Error('disk busy');
+    });
+    const text = 'a'.repeat(16000) + '\nlast';
+    const list = pendingCards(f.workspace);
+    const to = { date: TODAY, section: 'done' as const };
+    list.submit(to, text);
+    list.submit(to, 'later');
+    await expect.poll(() => f.workspace.status.state).toBe('blocked');
+    const prefix = f.workspace.read().cards[0]!;
+    expect(prefix.text.length).toBeGreaterThan(0);
+    f.workspace.discardPending();
+    await expect.poll(() => list.read()[0]?.refusal).toContain('Part of this card');
+    expect(list.read()[0]!.text).toBe(text.slice(prefix.text.length));
+    list.retry(list.read()[0]!.id);
+    await expect.poll(() => list.read().length).toBe(0);
+    await f.workspace.whenDurable();
+    const cold = await fixture(preparation, [...f.disk, ...f.wal]);
+    expect(
+      cold.workspace
+        .read()
+        .cards.map((c) => c.text)
+        .sort(),
+    ).toEqual([text, 'later'].sort());
+    expect(cardText(cold.workspace, prefix.id)).toBe(text);
   });
   it('a crash between slices leaves the card with its saved slices; the rest is not kept', async () => {
     let armed = 0,
