@@ -1,0 +1,74 @@
+{
+  "stoppedBy": "pruned-and-quiet",
+  "rtt": 0,
+  "serviceProcessIsSeparate": true,
+  "typeMs": 400,
+  "daysUsed": [
+    "2026-12-01",
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-05"
+  ],
+  "initialDecisions": {
+    "original": {
+      "accepted": 1000,
+      "retired": 0
+    },
+    "peers": {
+      "accepted": 101,
+      "retired": 0
+    }
+  },
+  "finalDecisions": {
+    "original": {
+      "accepted": 1389,
+      "retired": 80
+    },
+    "peers": {
+      "accepted": 485,
+      "retired": 9
+    }
+  },
+  "shownTwice": {
+    "A": {
+      "cards": 2281,
+      "twice": []
+    },
+    "B": {
+      "cards": 2281,
+      "twice": []
+    }
+  },
+  "missingAfterSettle": {
+    "A": [],
+    "B": [],
+    "counts": [
+      0,
+      0
+    ]
+  },
+  "records": [
+    {
+      "sequence": 1,
+      "admitted": 1,
+      "bytes": 4269,
+      "installBytes": 6636,
+      "independent": true
+    },
+    {
+      "sequence": 2,
+      "admitted": 1,
+      "bytes": 585835,
+      "installBytes": 879040,
+      "independent": true
+    }
+  ],
+  "accountResponses": 2251,
+  "errors": [],
+  "typingErrors": [],
+  "trace": {
+    "bytes": 4560448,
+    "sha256": "c9644ddf2e8fefdd93c87a5ab69f07d223e037d6386a40fe2ae20c049b634d5a"
+  }
+}
