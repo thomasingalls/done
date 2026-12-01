@@ -1,9 +1,7 @@
 import { cpSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { chromium, expect, test } from '@playwright/test';
-// @ts-expect-error The native test service is a JavaScript fixture.
 import { startLabService } from '../automatic-history-lab/service.mjs';
-// @ts-expect-error The packaged gateway is a JavaScript fixture.
 import { startAccountGateway } from '../../scripts/lib/account-gateway.mjs';
 import { openFixture } from './open';
 

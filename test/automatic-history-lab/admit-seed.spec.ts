@@ -7,12 +7,12 @@ import { restoreAuthenticator, type SavedCredential } from '../packaged-account/
 import { openMenuSection } from '../geometry/openApp';
 
 test('admit the earlier snapshot independently on the two disposable devices', async () => {
-  const root = process.env.LAB_PREFIX!, origin = 'http://localhost:54611';
+  const root = process.env['LAB_PREFIX']!, origin = 'http://localhost:54611';
   const backend = await startLabService(join(root, 'service'), origin, 54624);
   const contexts: BrowserContext[] = [];
   let gateway;
   try {
-    gateway = await startAccountGateway({ port: 54611, origin, servicePort: 54624, packaged: process.env.LAB_BUILD! });
+    gateway = await startAccountGateway({ port: 54611, origin, servicePort: 54624, packaged: process.env['LAB_BUILD']! });
     const actors: { role: string; joined: boolean; credentials: SavedCredential[]; code: string }[] =
       JSON.parse(readFileSync(join(root, 'seed.json'), 'utf8')).actors;
     for (const actor of actors.slice().sort((a,b) => a.role.localeCompare(b.role))) {

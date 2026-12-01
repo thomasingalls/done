@@ -7,7 +7,7 @@ import { A, entry, packet } from './account-inbound/fixtures';
 import { context, eventWire, hex, live } from './account-inbound-codecs/oracle';
 
 it('reopens the exact saved prefix and continues below the advertised service head', async () => {
-  const end = process.env.HANDOFF_DEEP_HISTORY === '1' ? 4098 : 34;
+  const end = process.env['HANDOFF_DEEP_HISTORY'] === '1' ? 4098 : 34;
   const handoff = 32;
   const writer = new Y.Doc({ gc: false });
   const reader = new Y.Doc({ gc: false });
@@ -24,7 +24,7 @@ it('reopens the exact saved prefix and continues below the advertised service he
       const nonce = Buffer.alloc(12);
       nonce.writeUInt32BE(position, 8);
       const e = entry(
-        { publisher: A, updates: [Y.encodeStateAsUpdate(writer, before)] },
+        { publisher: A, updates: [Uint8Array.from(Y.encodeStateAsUpdate(writer, before))] },
         position,
         previous,
         { nonce },

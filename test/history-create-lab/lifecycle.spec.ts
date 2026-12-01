@@ -28,9 +28,9 @@ const inspect = async (page: Page) => {
   return panel;
 };
 test('publish, independently admit, observe durable install and cold-open the accepted boundary fixture', async () => {
-  const seed = process.env.LAB_SNAPSHOT!,
-    build = process.env.LAB_BUILD!,
-    output = process.env.LAB_LIFECYCLE!;
+  const seed = process.env['LAB_SNAPSHOT']!,
+    build = process.env['LAB_BUILD']!,
+    output = process.env['LAB_LIFECYCLE']!;
   const root = mkdtempSync(join(dirname(output), 'boundary-lifecycle-'));
   const started = Date.now();
   const events: { atMs: number; stage: string; data: unknown }[] = [];
@@ -87,8 +87,8 @@ test('publish, independently admit, observe durable install and cold-open the ac
           const row = db
             .prepare('SELECT checkpoint,admission FROM history_checkpoint_records WHERE sequence=2')
             .get()!;
-          const cp = JSON.parse(String(row.checkpoint)),
-            admission = JSON.parse(String(row.admission));
+          const cp = JSON.parse(String(row['checkpoint'])),
+            admission = JSON.parse(String(row['admission']));
           expect(admission.admittingCredential).not.toEqual(cp.manifest.producer);
           observed('independently-admitted', { ciphertextBytes: cp.ct.length / 2 });
         } finally {

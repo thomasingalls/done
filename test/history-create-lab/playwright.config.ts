@@ -3,11 +3,11 @@ export default defineConfig({
   testDir: '.',
   testMatch: process.env['LAB_DENSE_URL']
     ? 'dense.spec.ts'
-    : process.env.LAB_COMPOSE
+    : process.env['LAB_COMPOSE']
       ? 'compose.spec.ts'
-      : process.env.LAB_SEED_OUTPUT
+      : process.env['LAB_SEED_OUTPUT']
         ? 'seed.spec.ts'
-        : process.env.LAB_LIFECYCLE
+        : process.env['LAB_LIFECYCLE']
           ? 'lifecycle.spec.ts'
           : 'boundary.spec.ts',
   ...(process.env['LAB_DENSE_URL']
@@ -24,5 +24,5 @@ export default defineConfig({
   retries: 0,
   timeout: 420000,
   expect: { timeout: 60000 },
-  outputDir: process.env.LAB_ARTIFACTS,
+  ...(process.env['LAB_ARTIFACTS'] ? { outputDir: process.env['LAB_ARTIFACTS'] } : {}),
 });

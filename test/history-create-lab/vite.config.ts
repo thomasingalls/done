@@ -338,38 +338,14 @@ function probe(worker: boolean): Plugin {
 export default defineConfig(async (env) => {
   const base = await (typeof application === 'function' ? application(env) : application);
   const original = base.worker?.plugins;
+  const input: Record<string, string> = { app: 'index.html', local: 'local.html' };
+  if (process.env['LAB_JOIN_ENTRY']) input['provision'] = 'scripts/performance/deep-enrollment/provision.html';
+  else if (process.env['LAB_DENSE_ENTRY']) input['dense'] = 'test/history-create-lab/dense.html';
   return {
     ...base,
-    ...(process.env['LAB_DENSE_ENTRY']
-      ? {
-          build: {
-            ...base.build,
-            rollupOptions: {
-              ...base.build?.rollupOptions,
-              input: {
-                app: 'index.html',
-                local: 'local.html',
-                dense: 'test/history-create-lab/dense.html',
-              },
-            },
-          },
-        }
-      : {}),
-    ...(process.env['LAB_JOIN_ENTRY']
-      ? {
-          build: {
-            ...base.build,
-            rollupOptions: {
-              ...base.build?.rollupOptions,
-              input: {
-                app: 'index.html',
-                local: 'local.html',
-                provision: 'scripts/performance/deep-enrollment/provision.html',
-              },
-            },
-          },
-        }
-      : {}),
+    ...(input['dense'] || input['provision'] ? {
+      build: { ...base.build, rollupOptions: { ...base.build?.rollupOptions, input } },
+    } : {}),
     plugins: [...(base.plugins ?? []), probe(false)],
     worker: {
       ...base.worker,

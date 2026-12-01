@@ -88,11 +88,11 @@ function observe({ field, marker }: { field: string; marker: string }) {
 }
 for (const mode of ['idle', 'create'] as const)
   test(mode, async () => {
-    const seed = process.env.LAB_SNAPSHOT!,
-      output = process.env.LAB_RESULT_PREFIX!;
+    const seed = process.env['LAB_SNAPSHOT']!,
+      output = process.env['LAB_RESULT_PREFIX']!;
     const root = mkdtempSync(join(dirname(output), 'boundary-'));
     const marker = 'boundary691sent';
-    const withPeer = process.env.LAB_PEER === '1';
+    const withPeer = process.env['LAB_PEER'] === '1';
     const client: { name: string; time: number }[] = [];
     const mark = (name: string) => client.push({ name, time: Date.now() });
     try {
@@ -104,7 +104,7 @@ for (const mode of ['idle', 'create'] as const)
           port: 54611,
           origin,
           servicePort: 54624,
-          packaged: process.env.LAB_BUILD!,
+          packaged: process.env['LAB_BUILD']!,
         });
         try {
           const ctx = await chromium.launchPersistentContext(join(root, 'A'), {
@@ -149,7 +149,7 @@ for (const mode of ['idle', 'create'] as const)
             await expect(create).toBeEnabled();
             const owner = page.workers().find((w) => w.url().includes('firstDeviceOwner.worker'))!;
             expect(owner).toBeDefined();
-            const served = readdirSync(join(process.env.LAB_BUILD!, 'assets')).filter((n) =>
+            const served = readdirSync(join(process.env['LAB_BUILD']!, 'assets')).filter((n) =>
               /^firstDeviceOwner\.worker-[^/]+\.js$/.test(n),
             );
             const workerAsset = new URL(owner.url()).pathname.split('/').at(-1);
@@ -221,7 +221,7 @@ for (const mode of ['idle', 'create'] as const)
               page.keyboard.press('Enter').then(() => mark('enter-return')),
               follow('z', 25),
             ];
-            const second = Number(process.env.LAB_SECOND_MS || 0);
+            const second = Number(process.env['LAB_SECOND_MS'] || 0);
             if (second) {
               if (!Number.isSafeInteger(second) || second < 250)
                 throw Error('Invalid second card time');

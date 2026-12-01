@@ -7,9 +7,9 @@ import { startAccountGateway } from '../../scripts/lib/account-gateway.mjs';
 import { openFixture } from './open';
 
 test('seed generated off-day cards via native admission and real delivery', async () => {
-  const count = Number(process.env.LAB_SEED_COUNT),
-    size = Number(process.env.LAB_SEED_SIZE),
-    group = Number(process.env.LAB_SEED_GROUP || 1);
+  const count = Number(process.env['LAB_SEED_COUNT']),
+    size = Number(process.env['LAB_SEED_SIZE']),
+    group = Number(process.env['LAB_SEED_GROUP'] || 1);
   if (
     !Number.isSafeInteger(count) ||
     count <= 0 ||
@@ -23,8 +23,8 @@ test('seed generated off-day cards via native admission and real delivery', asyn
     size > 12288
   )
     throw Error('Invalid size');
-  const output = process.env.LAB_SEED_OUTPUT!,
-    parent = process.env.LAB_SNAPSHOT!;
+  const output = process.env['LAB_SEED_OUTPUT']!,
+    parent = process.env['LAB_SNAPSHOT']!;
   if (existsSync(output)) throw Error('Output already exists');
   const root = mkdtempSync(join(dirname(output), 'provision-'));
   const origin = 'http://localhost:54611';
@@ -37,7 +37,7 @@ test('seed generated off-day cards via native admission and real delivery', asyn
         port: 54611,
         origin,
         servicePort: 54624,
-        packaged: process.env.LAB_BUILD!,
+        packaged: process.env['LAB_BUILD']!,
       });
       try {
         const ctx = await chromium.launchPersistentContext(join(root, 'A'), {
@@ -72,14 +72,14 @@ test('seed generated off-day cards via native admission and real delivery', asyn
               expect(result).toBe(length);
             }
             await expect
-              .poll(() => Number(statement.get()!.bytes) - Number(first.bytes), { timeout: 100000 })
+              .poll(() => Number(statement.get()!['bytes']) - Number(first['bytes']), { timeout: 100000 })
               .toBeGreaterThanOrEqual(count * size);
             let last = 0,
               changed = Date.now();
             await expect
               .poll(
                 () => {
-                  const rows = Number(statement.get()!.positions);
+                  const rows = Number(statement.get()!['positions']);
                   if (last !== rows) {
                     last = rows;
                     changed = Date.now();

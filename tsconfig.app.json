@@ -34,6 +34,7 @@
    * (test/relayAuth.test.ts). Naming the one file keeps the relay's server, and
    * therefore `ws` and `@y/websocket-server`, out of the app's program.
    */
+  "exclude": ["test/history-create-lab/vite.config.ts"],
   "include": [
     "account-protocol",
     "src",
