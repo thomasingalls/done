@@ -1,0 +1,124 @@
+--- a/account-protocol/historyExchange.ts
++++ b/account-protocol/historyExchange.ts
+@@ -64 +64,3 @@
+-    !['read', 'publish', 'admit', 'discard', 'source', 'prune'].includes(r['action'] as string)
++    !['read', 'publish', 'admit', 'discard', 'source', 'prune', 'prune-step'].includes(
++      r['action'] as string,
++    )
+@@ -67 +69,8 @@
+-  const action = r['action'] as 'read' | 'publish' | 'admit' | 'discard' | 'source' | 'prune';
++  const action = r['action'] as
++    | 'read'
++    | 'publish'
++    | 'admit'
++    | 'discard'
++    | 'source'
++    | 'prune'
++    | 'prune-step';
+@@ -69 +78 @@
+-  if (action === 'prune') {
++  if (action === 'prune' || action === 'prune-step') {
+@@ -200,0 +210 @@
++  remaining?: number;
+@@ -214,0 +225 @@
++    ...(input && typeof input === 'object' && 'remaining' in input ? ['remaining'] : []),
+@@ -234,0 +246 @@
++    ...('remaining' in r ? { remaining: integer(r['remaining']) } : {}),
+@@ -249,0 +262 @@
++  if ((r.action === 'prune-step') !== 'remaining' in p) throw Error('Negotiated progress mismatch');
+@@ -271 +284 @@
+-  if (r.action === 'prune') {
++  if (r.action === 'prune' || r.action === 'prune-step') {
+--- a/account-service/historyCheckpoint.ts
++++ b/account-service/historyCheckpoint.ts
+@@ -167 +167,2 @@
+-    r.action === 'prune';
++    r.action === 'prune' ||
++    r.action === 'prune-step';
+@@ -212 +213 @@
+-          ...(r.action === 'prune' && catalog
++          ...((r.action === 'prune' || r.action === 'prune-step') && catalog
+@@ -373 +374 @@
+-      if (r.action === 'prune') pruning = before.original.account.id;
++      if (r.action === 'prune' || r.action === 'prune-step') pruning = before.original.account.id;
+@@ -564 +565,4 @@
+-          r.action === 'publish' || r.action === 'admit' || r.action === 'prune'
++          r.action === 'publish' ||
++          r.action === 'admit' ||
++          r.action === 'prune' ||
++          r.action === 'prune-step'
+@@ -686 +690,26 @@
+-      if (r.action === 'prune') {
++      let remaining = 0,
++        inputBytes = 0;
++      const sliceStarted = performance.now();
++      const rowLimit = Number(process.env.PRUNE_LAB_SLICE_ROWS ?? 2048);
++      if (
++        r.action === 'prune-step' &&
++        (!Number.isSafeInteger(rowLimit) || rowLimit < 1 || rowLimit > 2048)
++      )
++        throw Error('Invalid laboratory slice limit');
++      const take = (size: number) => {
++        if (r.action !== 'prune-step') return true;
++        const count = retiredSnapshots.length + pruned.length;
++        if (
++          remaining ||
++          (count > 0 &&
++            (count >= rowLimit ||
++              inputBytes + size > 4 * 1024 * 1024 ||
++              performance.now() - sliceStarted > 3500))
++        ) {
++          remaining++;
++          return false;
++        }
++        inputBytes += size;
++        return true;
++      };
++      if (r.action === 'prune' || r.action === 'prune-step') {
+@@ -705,0 +735 @@
++          if (!take(Buffer.byteLength(JSON.stringify(old.checkpoint)))) continue;
+@@ -737,0 +768 @@
++            if (!take(row.submission.byteLength + row.response.byteLength)) continue;
+@@ -761,0 +793 @@
++        ...(r.action === 'prune-step' ? { remaining } : {}),
+@@ -869,0 +902,24 @@
++      if (r.action === 'prune-step' && reuse && pruned.length) {
++        for (const [id, snapshot] of publisherSnapshots) {
++          const replacements = new Map(
++            pruned
++              .filter((row) => row.publisher === snapshot.publisher)
++              .map((row) => [row.ordinal, row.bytes]),
++          );
++          if (!replacements.size) continue;
++          const rows = snapshot.rows.map((row) =>
++            replacements.has(row.ordinal)
++              ? { ...row, submission: replacements.get(row.ordinal)! }
++              : row,
++          );
++          const authority = ledgerAuthorities.get(id),
++            result = ledgers.get(id);
++          if (authority && result)
++            historyMutationCensus.afterOwnedReplacement(
++              { ...snapshot, rows },
++              authority,
++              reuse,
++              result,
++            );
++        }
++      }
+--- a/account-service/delivery.ts
++++ b/account-service/delivery.ts
+@@ -1184 +1184 @@
+-  return async (
++  const verify = async (
+@@ -1204,0 +1205,10 @@
++  return Object.assign(verify, {
++    afterOwnedReplacement(
++      s: Snapshot,
++      auth: Authority,
++      reuse: DeliveryVerification,
++      result: LedgerCensus,
++    ) {
++      if (result.complete) inspect(s, auth, reuse)?.remember(result);
++    },
++  });

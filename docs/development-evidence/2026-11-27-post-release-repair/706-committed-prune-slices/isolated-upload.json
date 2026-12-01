@@ -1,0 +1,158 @@
+[
+  {
+    "n": 35000,
+    "sliced": false,
+    "traffic": true,
+    "isolatedTraffic": true,
+    "cardWaitMs": [
+      50160
+    ],
+    "firstUsefulMs": 24239,
+    "totalMs": 50226,
+    "readerProbeMs": 0,
+    "progress": [
+      {
+        "duration": 24200,
+        "before": 0,
+        "after": 34999,
+        "remaining": 0
+      }
+    ],
+    "prefixes": [],
+    "cards": 1,
+    "maxCardWaitMs": 50160,
+    "peakProcessRssKiB": 1852480,
+    "expired": false,
+    "restarted": false,
+    "lost": false
+  },
+  {
+    "n": 35000,
+    "sliced": true,
+    "traffic": true,
+    "isolatedTraffic": true,
+    "cardWaitMs": [
+      85269
+    ],
+    "firstUsefulMs": 7643,
+    "totalMs": 85332,
+    "readerProbeMs": 0,
+    "progress": [
+      {
+        "duration": 7614,
+        "before": 0,
+        "after": 2048,
+        "remaining": 32951
+      },
+      {
+        "duration": 1851,
+        "before": 2048,
+        "after": 4096,
+        "remaining": 30903
+      },
+      {
+        "duration": 1870,
+        "before": 4096,
+        "after": 6144,
+        "remaining": 28855
+      },
+      {
+        "duration": 1895,
+        "before": 6144,
+        "after": 8192,
+        "remaining": 26807
+      },
+      {
+        "duration": 2211,
+        "before": 8192,
+        "after": 10240,
+        "remaining": 24759
+      },
+      {
+        "duration": 1922,
+        "before": 10240,
+        "after": 12288,
+        "remaining": 22711
+      },
+      {
+        "duration": 2038,
+        "before": 12288,
+        "after": 14336,
+        "remaining": 20663
+      },
+      {
+        "duration": 1945,
+        "before": 14336,
+        "after": 16384,
+        "remaining": 18615
+      },
+      {
+        "duration": 1955,
+        "before": 16384,
+        "after": 18432,
+        "remaining": 16567
+      },
+      {
+        "duration": 2045,
+        "before": 18432,
+        "after": 20480,
+        "remaining": 14519
+      },
+      {
+        "duration": 2063,
+        "before": 20480,
+        "after": 22528,
+        "remaining": 12471
+      },
+      {
+        "duration": 2181,
+        "before": 22528,
+        "after": 24576,
+        "remaining": 10423
+      },
+      {
+        "duration": 2042,
+        "before": 24576,
+        "after": 26624,
+        "remaining": 8375
+      },
+      {
+        "duration": 2062,
+        "before": 26624,
+        "after": 28672,
+        "remaining": 6327
+      },
+      {
+        "duration": 2073,
+        "before": 28672,
+        "after": 30720,
+        "remaining": 4279
+      },
+      {
+        "duration": 2202,
+        "before": 30720,
+        "after": 32768,
+        "remaining": 2231
+      },
+      {
+        "duration": 2401,
+        "before": 32768,
+        "after": 34816,
+        "remaining": 183
+      },
+      {
+        "duration": 1339,
+        "before": 34816,
+        "after": 34999,
+        "remaining": 0
+      }
+    ],
+    "prefixes": [],
+    "cards": 1,
+    "maxCardWaitMs": 85269,
+    "peakProcessRssKiB": 2061488,
+    "expired": false,
+    "restarted": false,
+    "lost": false
+  }
+]

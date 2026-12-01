@@ -1,0 +1,14 @@
+{
+  "account-protocol/historyExchange.ts": {
+    "before": "6ada6ad8a29f5c535b2b97e96ba0bc888d3d20bff56f837a2b510117945a4053",
+    "after": "3fe5514416f4bdb61a9fa2032d4423f27272cd6c48bbc66ae325b9a0e1c31e59"
+  },
+  "account-service/historyCheckpoint.ts": {
+    "before": "9df0057488f9ac6ba0b6ff61aebddf7298557067b1033946187972fc032024c4",
+    "after": "b6418c780940939d220f945197140f1e40696fcf30c336e7c2d5617ccea087a0"
+  },
+  "account-service/delivery.ts": {
+    "before": "f6f6843b3e6aa1db6a4084df08dedbcdace73dfb19b19891137b23a43d07f72c",
+    "after": "47ef117649e1a4f79e6a86749d31d62f4502db8e16d96abfdc7d4ab0b8c545eb"
+  }
+}

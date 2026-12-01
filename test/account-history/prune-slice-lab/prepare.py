@@ -1,0 +1,38 @@
+"""Install the measured prototype in a new disposable directory; leave checkout files alone."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("destination", type=Path)
+args = parser.parse_args()
+lab = Path(__file__).resolve().parent
+repo = lab.parents[2]
+target = args.destination.resolve()
+if target.exists() or target.is_relative_to(repo):
+    parser.error("use a new disposable directory outside the checkout")
+target.mkdir(parents=True)
+for name in ["account-service", "account-protocol", "test", "src"]:
+    shutil.copytree(repo / name, target / name)
+for name in ["node_modules", "wasm", "scripts"]:
+    (target / name).symlink_to(repo / name, target_is_directory=True)
+shutil.copyfile(repo / "package.json", target / "package.json")
+parts = ["service"]
+for part in parts:
+    hashes = json.loads((lab / (part + ".sha256.json")).read_text())
+
+    def check_bytes(key):
+        for name, pair in hashes.items():
+            if hashlib.sha256((target / name).read_bytes()).hexdigest() != pair[key]:
+                raise ValueError(f"{part}: unexpected {key} image for {name}")
+
+    check_bytes("before")
+    subprocess.run(["git", "apply", "--no-index", "--unidiff-zero", str(lab / (part + ".patch"))],
+                   cwd=target, check=True)
+    check_bytes("after")
+for name in ["prune-step-lab.mjs", "prune-step-paired-lab.mjs"]:
+    shutil.copyfile(lab / name, target / "test" / "account-history" / name)
+print(target)
