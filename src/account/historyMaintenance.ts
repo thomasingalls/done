@@ -38,7 +38,12 @@ import {
   HistoryReplayLimit,
   historyReplayPositions,
 } from './historyReplayBound';
-import { HistoryAccountMoved, HistoryRefusal, namedHistoryFailure } from './historyFailure';
+import {
+  HistoryAccountMoved,
+  HistoryRefusal,
+  UnacceptedCheckpointWriting,
+  namedHistoryFailure,
+} from './historyFailure';
 
 export interface HistoryMaintenanceProgress {
   v: 1;
@@ -522,6 +527,21 @@ export async function runHistoryMaintenance(
       try {
         admission = await owner.admit(structuredClone(cp));
       } catch (cause) {
+        // A transport refusal cannot establish what this account's own replay contained.
+        // Persist the exact cancellation intent before dispatch, just like manual discard.
+        if (
+          automatic &&
+          cause instanceof UnacceptedCheckpointWriting &&
+          p.certificate.members.length === 1 &&
+          cp.manifest.producer === credentialId &&
+          !retained?.discard &&
+          retained?.attempt &&
+          !retained.attempt.admission &&
+          page.catalog.pending === cause.checkpointHash &&
+          (await historyCheckpointHash(cp)) === cause.checkpointHash &&
+          (await historyCheckpointHash(retained.attempt.checkpoint)) === cause.checkpointHash
+        )
+          return cancel(cause.checkpointHash);
         if (!(cause instanceof HistoryReplayLimit)) throw cause;
         return refused(page, 'pending', cause.needed, cause.allowed);
       }

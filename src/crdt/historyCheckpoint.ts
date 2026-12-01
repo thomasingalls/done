@@ -25,7 +25,7 @@ import { GENESIS_LIMIT } from '../../account-protocol/genesis';
 import { fields, hkdf, hex, random, type Bytes } from './custodyCrypto';
 import { Y, genesisCoverageParts, sameDocState, hasPendingUpdates, type YDoc } from './yjs';
 import { actors } from './promotionGenesis';
-import { HistoryRefusal } from '../account/historyFailure';
+import { UnacceptedCheckpointWriting } from '../account/historyFailure';
 
 const keyFor = (key: Bytes, c: HistoryCheckpoint) =>
   hkdf(
@@ -208,10 +208,7 @@ export async function admitHistoryCheckpoint(
     if (!sameDocState(doc, check)) throw Error('History checkpoint omits accepted writing');
     // Nothing the replay lacks: no insertion, deletion or other content under an accepted identifier.
     if (!sameDocState(doc, baseline))
-      throw new HistoryRefusal(
-        'history-unaccepted-writing',
-        'History checkpoint holds writing that was not accepted',
-      );
+      throw new UnacceptedCheckpointWriting(await historyCheckpointHash(c));
     const a = await historyCheckpointAdmissionBody(c, credential);
     // Construct from decrypted coverage, never a claimed coverage pair.
     const parts = genesisCoverageParts(doc);
