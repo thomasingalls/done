@@ -1,5 +1,6 @@
 type Entry = [number, string, ...Array<string | number | boolean>];
 const rows: Entry[] = [];
+const aggregates = new Map<string, { count: number; ms: number }>();
 let enabled = false;
 let dropped = 0;
 let site = '';
@@ -8,12 +9,20 @@ const waiters = new Map<string, () => void>();
 
 export const trace = {
   start() {
+    aggregates.clear();
     rows.length = 0;
     dropped = 0;
     enabled = true;
   },
   dump() {
-    return { rows, dropped };
+    return { rows, dropped, aggregates: Object.fromEntries(aggregates) };
+  },
+  elapsed(tag: string, start: number) {
+    if (!enabled) return;
+    const value = aggregates.get(tag) ?? { count: 0, ms: 0 };
+    value.count++;
+    value.ms += performance.now() - start;
+    aggregates.set(tag, value);
   },
   wait(tag: string) {
     return new Promise<void>((resolve) => waiters.set(tag, resolve));

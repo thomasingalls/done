@@ -8,11 +8,16 @@ import { openFixture } from './open';
 
 test('seed generated off-day cards via native admission and real delivery', async () => {
   const count = Number(process.env.LAB_SEED_COUNT),
-    size = Number(process.env.LAB_SEED_SIZE);
+    size = Number(process.env.LAB_SEED_SIZE),
+    group = Number(process.env.LAB_SEED_GROUP || 1);
   if (
     !Number.isSafeInteger(count) ||
     count <= 0 ||
-    count > 256 ||
+    count > 12000 ||
+    !Number.isSafeInteger(group) ||
+    group < 1 ||
+    group > 32 ||
+    group * size > 12288 ||
     !Number.isSafeInteger(size) ||
     size < 32 ||
     size > 12288
@@ -47,19 +52,24 @@ test('seed generated off-day cards via native admission and real delivery', asyn
               "SELECT coalesce(sum(length(submission)),0) AS bytes, count(*) AS positions FROM delivery_decisions WHERE kind='accepted'",
             );
             const first = statement.get()!;
-            for (let i = 0; i < count; i++) {
+            for (let i = 0; i < count; i += group) {
+              const length = Math.min(group, count - i);
               const result = await page.evaluate(
-                async ({ i, size }) => {
+                async ({ i, size, length }) => {
                   const seed = (
                     globalThis as unknown as {
-                      __seedHistoryCard: (label: string, n: number) => Promise<unknown>;
+                      __seedHistoryCards: (
+                        i: number,
+                        size: number,
+                        count: number,
+                      ) => Promise<number>;
                     }
-                  ).__seedHistoryCard;
-                  return seed('seed691' + i.toString(36).padStart(3, '0'), size);
+                  ).__seedHistoryCards;
+                  return seed(i, size, length);
                 },
-                { i, size },
+                { i, size, length },
               );
-              expect(result).toBe(1);
+              expect(result).toBe(length);
             }
             await expect
               .poll(() => Number(statement.get()!.bytes) - Number(first.bytes), { timeout: 100000 })
@@ -81,7 +91,7 @@ test('seed generated off-day cards via native admission and real delivery', asyn
               .toBeGreaterThan(5000);
             writeFileSync(
               join(root, 'seed-size.json'),
-              JSON.stringify({ count, size, first, last: statement.get() }) + '\n',
+              JSON.stringify({ count, size, group, first, last: statement.get() }) + '\n',
             );
           } finally {
             db.close();

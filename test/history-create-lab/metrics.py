@@ -29,6 +29,10 @@ def summarize(path):
             'nextKey':[[round(t-origin,2),*v] for t,k,*v in inp if k=='keydown' and v[0]=='z'],
             'nextKeyRetained':d['secondKeyValue']=='z' or any(e[1]=='second-card-dom' for e in inp),'dropped':[d[k]['dropped'] for k in ('owner','page')]}
 
+    if 'workerAsset' in d:
+        result['workerAsset'] = d['workerAsset']
+    if 'aggregates' in d['owner']:
+        result['replayAggregates'] = d['owner']['aggregates']
     if 'dispatch-second-enter' in client:
         second = client['dispatch-second-enter']
         shown2 = next(x[0] for x in inp if x[1] == 'second-card-dom')

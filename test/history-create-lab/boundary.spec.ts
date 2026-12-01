@@ -1,4 +1,12 @@
-import { existsSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  readdirSync,
+  existsSync,
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, dirname } from 'node:path';
 import { chromium, expect, test } from '@playwright/test';
 import { startLabService } from '../automatic-history-lab/service.mjs';
@@ -115,6 +123,12 @@ for (const mode of ['idle', 'create'] as const)
             await expect(create).toBeEnabled();
             const owner = page.workers().find((w) => w.url().includes('firstDeviceOwner.worker'))!;
             expect(owner).toBeDefined();
+            const served = readdirSync(join(process.env.LAB_BUILD!, 'assets')).filter((n) =>
+              /^firstDeviceOwner\.worker-[^/]+\.js$/.test(n),
+            );
+            const workerAsset = new URL(owner.url()).pathname.split('/').at(-1);
+            expect(served).toEqual([workerAsset]);
+
             await owner.evaluate(() => globalThis.__createLab.start());
             await page.evaluate(() => globalThis.__createLab.start());
             await page.evaluate(observe, { field, marker });
@@ -192,6 +206,7 @@ for (const mode of ['idle', 'create'] as const)
             await delay(500);
             const data = {
               mode,
+              workerAsset,
               client,
               owner: await owner.evaluate(() => globalThis.__createLab.dump()),
               page: await page.evaluate(() => globalThis.__createLab.dump()),

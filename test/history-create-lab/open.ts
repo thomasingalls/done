@@ -7,10 +7,20 @@ export async function openFixture(ctx: BrowserContext, root: string) {
     (a: { role: string }) => a.role === 'A',
   );
   const page = ctx.pages()[0] ?? (await ctx.newPage());
-  await restoreAuthenticator(page, actor.credentials);
+  // Only for the disposable clone. Keep the durable workspace, login and local journal.
+  const cdp = await ctx.newCDPSession(page);
+  try {
+    await cdp.send('Storage.clearDataForOrigin', {
+      origin: 'http://localhost:54611',
+      storageTypes: 'service_workers,cache_storage',
+    });
+  } finally {
+    await cdp.detach();
+  }
   await page.goto('/');
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await page.reload();
+  await restoreAuthenticator(page, actor.credentials);
   const code = page.getByLabel('Unlock code', { exact: true });
   const saved = page.getByRole('button', { name: /^Unlock Device owner/ }).first();
   await expect.poll(async () => (await code.isVisible()) || (await saved.isVisible())).toBe(true);

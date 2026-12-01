@@ -47,11 +47,13 @@ function probe(worker: boolean): Plugin {
           'const [snapshot, setSnapshot] = useState(() => workspace.read());',
           `const [snapshot, setSnapshot] = useState(() => workspace.read());
           useLayoutEffect(() => {
-            (globalThis as any).__seedHistoryCard = async (label:string, size:number) => {
-              if (!/^seed691[a-z0-9]+$/.test(label) || size < label.length || size > 12288) throw Error('Invalid seed part');
-              return (await workspace.command({kind:'copy', to:{date:'2040-01-03',section:'done'},lines:[label.padEnd(size,'x')]}).accepted).value;
+            (globalThis as any).__seedHistoryCards = async (start:number, size:number, count:number) => {
+              if (!Number.isSafeInteger(start) || start<0 || !Number.isSafeInteger(count) || count<1 || count>32 || size<32 || size*count>12288) throw Error('Invalid seed part');
+              const date = new Date(Date.UTC(2040,0,3+Math.floor(start/128))).toISOString().slice(0,10);
+              const lines = Array.from({length:count},(_,i)=>('seed691'+(start+i).toString(36).padStart(3,'0')).padEnd(size,'x'));
+              return (await workspace.command({kind:'copy',to:{date,section:'done'},lines}).accepted).value;
             };
-            return () => { delete (globalThis as any).__seedHistoryCard };
+            return () => { delete (globalThis as any).__seedHistoryCards };
           },[workspace]);`,
         );
       }
@@ -76,6 +78,44 @@ function probe(worker: boolean): Plugin {
             "settleForeground?.(); createLab.mark('queue-release', probeId);",
           );
         }
+      } else if (file === 'historySource.ts') {
+        c = edit(
+          c,
+          '({ request, pages } = await sendReplay(\n            async (expires) => {',
+          `let signReady=performance.now();
+          const sendStart=signReady;
+          ({ request, pages } = await sendReplay(
+            async (expires) => {
+              createLab.elapsed('until-sign',signReady);`,
+        );
+        c = edit(
+          c,
+          'const request = encodeInboundRequest(body);',
+          `const request = encodeInboundRequest(body);
+              const transportStart=performance.now();`,
+        );
+        c = edit(
+          c,
+          'request.fill(0);\n                throw cause;\n              }',
+          `request.fill(0);
+                throw cause;
+              } finally { createLab.elapsed('read-transport',transportStart);signReady=performance.now(); }`,
+        );
+        c = edit(
+          c,
+          'if (pages.length !== 1)',
+          "createLab.elapsed('paced-read',sendStart); const verifyStart=performance.now(); if (pages.length !== 1)",
+        );
+        c = edit(
+          c,
+          'for (const bytes of result.updates) {',
+          "createLab.elapsed('verify-page',verifyStart); const applyStart=performance.now(); for (const bytes of result.updates) {",
+        );
+        c = edit(
+          c,
+          'checkedEvents += result.count;',
+          "createLab.elapsed('apply-page',applyStart); checkedEvents += result.count;",
+        );
       } else if (file === 'historyCommand.ts') {
         mark("note?.({ kind: 'prepare' });", 'prepare');
         c = edit(
@@ -92,8 +132,12 @@ function probe(worker: boolean): Plugin {
           'coverage',
           ', bytes.length',
         );
-        mark('const sealed = new Uint8Array(', 'encrypt');
-        mark('c.ct = hex(sealed);', 'encrypted');
+        mark(
+          'const sealed = new Uint8Array(',
+          'encrypt',
+          ', c.manifest.sv.length/2, c.manifest.ds.length/2, c.heads.length, c.sources.length',
+        );
+        mark('c.ct = hex(sealed);', 'encrypted', ', sealed.length');
         mark('const reopened = await openHistoryCheckpoint(c, held, authority);', 'verify-sealed');
         mark('return c;', 'checkpoint-ready');
         c = edit(
