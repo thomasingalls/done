@@ -187,14 +187,15 @@ test('an intervening admission stops the admitting device from pruning or retarg
   await b.turn(() => b.auto.refresh());
   assert(raced);
   assert.deepEqual(b.commands, ['inspect', 'prune']);
-  assert.deepEqual(settled(b.auto.status), { phase: 'idle', reason: 'raced' });
+  // The saved admission still needs a fresh inspection after the bounded retry.
+  assert.deepEqual(settled(b.auto.status), { phase: 'waiting', reason: 'raced' });
   B.beforeSend(null);
   advance(RETRY);
   await b.notified();
   assert.deepEqual(b.since(2), ['inspect', 'resume']);
   assert.equal(b.auto.status.history.sequence, 3);
   assert.equal(B.saved().attempt, null);
-  assert.equal(B.sent.filter((s) => s === 'prune:').length, 0);
+  assert.equal(B.sent.filter((s) => s === 'prune-step:').length, 0);
 });
 
 test('only the admitting device resumes the exact prune across a lost reply, even with a newer proposal pending', async (t) => {
@@ -220,7 +221,7 @@ test('only the admitting device resumes the exact prune across a lost reply, eve
   await C.run('create');
   const pairs = [];
   B.afterSend((r, result) => {
-    if (r.action !== 'prune') return;
+    if (r.action !== 'prune-step') return;
     assert.equal(result.ok, true);
     pairs.push(r.payload);
     if (pairs.length === 1) throw new c.HistoryTransportUnavailable('lost prune reply');
@@ -272,7 +273,7 @@ test('a losing verifier cannot arm a prune with its own valid signature on anoth
   await b.turn(() => b.auto.refresh());
   assert.deepEqual(b.commands, ['inspect', 'resume']);
   assert.equal(B.saved().attempt, null);
-  assert.equal(B.sent.filter((r) => r === 'prune:').length, 0);
+  assert.equal(B.sent.filter((r) => r === 'prune-step:').length, 0);
 });
 
 test('a page-requested command that meets the same races ends with the same code, sentence and message as before', async (t) => {
@@ -494,7 +495,7 @@ test('phase 584: a reduced device with no local growth creates once the service 
   const [, B] = f.devices;
   await snapshotThen(f, 1100);
   // What B's own inspection reads from the service: the count does not depend on B's local rows.
-  assert.deepEqual((await B.run('inspect')).positions, { since: 1100, allowed: 4096 });
+  assert.deepEqual((await B.run('inspect')).positions, { since: 1100 });
   const advance = clock(t);
   // B has reduced its local history and wrote nothing since: its owner reports no local records.
   const b = automate(t, B, 0);
@@ -513,7 +514,7 @@ test('phase 584: a device with 2,000 local records but 10 uploads since the last
   const f = await devices(t, 2);
   const [A] = f.devices;
   await snapshotThen(f, 10);
-  assert.deepEqual((await A.run('inspect')).positions, { since: 10, allowed: 4096 });
+  assert.deepEqual((await A.run('inspect')).positions, { since: 10 });
   const advance = clock(t);
   const a = automate(t, A, 2000);
   advance(QUIET);

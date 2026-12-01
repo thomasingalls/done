@@ -267,6 +267,42 @@ it('delegates pruning only after two snapshots and deduplicates an unchanged seq
   expect(f.commands).toEqual(['inspect', 'prune', 'inspect']);
   f.run.dispose();
 });
+it('continues a partial prune without an event and stops scheduling after the confirmed reply', async () => {
+  const f = fixture();
+  f.retainedAdmission(2);
+  f.uploads(0);
+  let steps = 0;
+  f.answer(async (command) => {
+    if (command !== 'prune') return none(2);
+    return ++steps === 1
+      ? { ...none(2), prunePending: '2'.padStart(64, '0') }
+      : { ...none(2), pruned: true };
+  });
+  f.run.refresh();
+  await f.tick(QUIET);
+  expect(f.commands).toEqual(['inspect', 'prune']);
+  await f.tick(999);
+  expect(steps).toBe(1);
+  await f.tick(1);
+  expect(f.commands).toEqual(['inspect', 'prune', 'prune']);
+  await f.tick(2 * RETRY);
+  expect(f.commands).toHaveLength(3);
+  f.run.dispose();
+});
+it('refuses progress for a different saved admission', async () => {
+  const f = fixture();
+  f.retainedAdmission(2);
+  f.uploads(0);
+  f.answer(async (c) =>
+    c === 'prune' ? { ...none(2), prunePending: '3'.padStart(64, '0') } : none(2),
+  );
+  f.run.refresh();
+  await f.tick(QUIET);
+  expect(f.run.status.phase).toBe('halted');
+  await f.tick(2 * RETRY);
+  expect(f.commands).toEqual(['inspect', 'prune']);
+  f.run.dispose();
+});
 it('input and newer control evidence stop the action chain and force a fresh inspect', async () => {
   const f = fixture();
   let done!: (v: HistoryMaintenanceStatus) => void;

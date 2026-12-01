@@ -199,6 +199,8 @@ export interface HistoryMaintenanceStatus {
   pending: 'none' | 'resume' | 'verify' | 'waiting' | 'stale';
   canDiscard: boolean;
   pruned?: true;
+  /** A verified intermediate slice for this device's still-saved exact admission. */
+  prunePending?: string;
   /** Present when a snapshot this command met could not be installed by devices running this
    * build. Because of it, nothing was saved, published, admitted or pruned for that snapshot. */
   tooLarge?: HistorySnapshotTooLarge;
@@ -689,10 +691,19 @@ export async function runHistoryMaintenance(
         canDiscard: false,
         tooLarge,
       };
-    const page = await exchange('prune', {
+    const page = await exchange(automatic ? 'prune-step' : 'prune', {
       latest: latestPair.catalog.latest,
       previous: latestPair.catalog.previous,
     });
+    if (target && page.remaining !== undefined && page.remaining > 0) {
+      // Only a verified reply for this exact pair reaches here. Preserve the admission.
+      return {
+        sequence: page.catalog.sequence,
+        pending: 'none',
+        canDiscard: false,
+        prunePending: target,
+      };
+    }
     if (target) {
       if (page.catalog.latest !== target)
         throw new HistoryAccountMoved('history-prune-unchanged', 'The pruned snapshot changed');

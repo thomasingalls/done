@@ -136,13 +136,14 @@ test('experimental scoped owner creates once, coordinates manual work, prunes tw
     }
     expect(actions).toContain('publish');
     expect(actions).toContain('admit');
+    expect(actions).not.toContain('prune-step');
     expect(actions).not.toContain('prune');
     await add(page, 'Manual second snapshot writing');
     await inspect(page);
     await expect(panel(page)).toContainText('Verified snapshot 1 is saved.');
     await panel(page).getByRole('button', { name: 'Create history snapshot', exact: true }).click();
     await expect(panel(page)).toContainText('Verified snapshot 2 is saved.', { timeout: 15000 });
-    await expect.poll(() => actions.includes('prune'), { timeout: 45000 }).toBe(true);
+    await expect.poll(() => actions.includes('prune-step'), { timeout: 45000 }).toBe(true);
     expect(count(db, true)).toBe(2);
     expect(actions).not.toContain('discard');
     await openMenuSection(page, 'Account');

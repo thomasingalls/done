@@ -344,7 +344,7 @@ test('verification never admits a pending snapshot too large to install, and ins
   assert.deepEqual(await f.run('inspect'), {
     tooLarge,
     // Phase 547: checking history also reports positions since the last admitted snapshot.
-    positions: { since: 0, allowed: 4096 },
+    positions: { since: 0 },
     sequence: 0,
     pending: 'verify',
     canDiscard: true,
@@ -380,7 +380,7 @@ test('pruning is refused while the latest snapshot is too large to install', asy
   assert.deepEqual(await f.run('inspect'), {
     tooLarge,
     // Phase 547: checking history also reports positions since the last admitted snapshot.
-    positions: { since: 0, allowed: 4096 },
+    positions: { since: 0 },
     sequence: 2,
     pending: 'none',
     canDiscard: false,
@@ -399,7 +399,7 @@ test('checking history reports the latest verified snapshot’s install size aga
   const reads = (from) => f.sent.slice(from).map((r) => r.action + ':' + r.payload);
   // No verified snapshot: no size.
   assert.deepEqual(await f.run('inspect'), {
-    positions: { since: 0, allowed: 4096 },
+    positions: { since: 0 },
     sequence: 0,
     pending: 'none',
     canDiscard: false,
@@ -409,7 +409,7 @@ test('checking history reports the latest verified snapshot’s install size aga
   const work = f.stats();
   let n = f.sent.length;
   assert.deepEqual(await f.run('inspect'), {
-    positions: { since: 0, allowed: 4096 },
+    positions: { since: 0 },
     latestSize: { needed: c.historyInstallBytes(first), allowed: c.HISTORY_INSTALL_LIMIT },
     sequence: 1,
     pending: 'none',
@@ -450,7 +450,7 @@ test('checking history reports the latest verified snapshot’s install size aga
       needed: c.historyInstallBytes(over.cp),
       allowed: c.HISTORY_INSTALL_LIMIT,
     },
-    positions: { since: 0, allowed: 4096 },
+    positions: { since: 0 },
     sequence: 3,
     pending: 'none',
     canDiscard: false,
@@ -500,7 +500,7 @@ test('a latest snapshot that needs exactly the limit is installable: its size is
     { sequence: 10, latest: exact.hash, previous: parent.hash },
   );
   assert.deepEqual(await f.run('inspect'), {
-    positions: { since: 0, allowed: 4096 },
+    positions: { since: 0 },
     latestSize: { needed: c.HISTORY_INSTALL_LIMIT, allowed: c.HISTORY_INSTALL_LIMIT },
     sequence: 10,
     pending: 'none',

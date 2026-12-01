@@ -1,0 +1,7 @@
+# Phase 715. Automatic History completes committed slices
+
+The automatic owner signs a fresh prune-step request for the same two verified snapshots. A positive signed remaining count keeps the exact saved admission and schedules another turn after at least one second, subject to normal eligibility. Only zero remaining confirms pruning. A lost response keeps the retry clock active while the admission is outstanding. A reinspection that no longer finds that admission cancels the outstanding target. A manual command and an older client can still send the atomic prune action.
+
+The 149-position HTTP fixture retired all 148 eligible positions in eight committed slices. It dropped the last response, then the scheduler confirmed independently at 78.02 seconds with its ninth signed request, zero overlaps and zero service hints. It made no further command during the idle observation. [Scheduler trace](automatic.json).
+
+74 focused Vitest cases and 47 real-owner client and automatic-maintenance cases passed. One race assertion now expects a pending recheck for the admitting device. It still proves the scheduler never prunes a different device’s pair. Six pre-existing tests expected a fixed 4,096-position ceiling in the inspection status. Phase 675 replaced that ceiling with bounded exact-cut replay; the assertions now check the actual count and retain their original snapshot-size and trigger checks. The 4 MiB installation and 8 MiB reduced-baseline write allowances are unchanged.

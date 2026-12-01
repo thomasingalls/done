@@ -13,6 +13,7 @@ export const SERVICE_HISTORY_QUIET_MS = 10000;
  * answer's `positions.since`, counted from the signed catalog, so a reduced device sees it too. The
  * operator retained 1,024 for this release on 2026-11-30. This device's local
  * record growth and an hour per session no longer decide it (they did from phase 126). */
+const SERVICE_HISTORY_PRUNE_STEP_DELAY_MS = 1000;
 export const SERVICE_HISTORY_MIN_UPLOADS = 1024;
 /** Phase 584: a Create decided on waits a random 0 to 30 s, then looks again (an inspection), so that
  * two devices that see the threshold together rarely both build a snapshot. The look decides: a
@@ -398,6 +399,9 @@ export function createAutomaticServiceHistory(options: {
         ? Object.freeze({ ...answer, ...parked.outcome })
         : answer;
   };
+  // An unconfirmed request can already have committed. Keep rechecking only while this
+  // exact saved admission is outstanding; every turn reauthorizes against the current pair.
+  let outstandingAdmission: string | undefined;
   const attempt = async () => {
     if (running) return;
     const at = due() ? startAt(observe()) : undefined;
@@ -425,6 +429,7 @@ export function createAutomaticServiceHistory(options: {
         // Phase 592: an inspection answers every hint that came before it; one during it does not.
         if (command === 'inspect') needsInspect = false;
         let observedOwn: string | undefined, admission: string | undefined;
+        if (command === 'prune' && current.pruneTarget) outstandingAdmission = current.pruneTarget;
         const value = await options.run({
           command,
           ...(command === 'prune' && current.pruneTarget
@@ -443,6 +448,23 @@ export function createAutomaticServiceHistory(options: {
         // The owner performed a fresh inspection if the intended cancellation no longer applied.
         if ((command === 'discard' || command === 'prune') && value.raced) command = 'inspect';
         if (closed) return;
+        if (command === 'inspect' && admission !== outstandingAdmission)
+          outstandingAdmission = undefined;
+        if (value.prunePending !== undefined) {
+          if (
+            command !== 'prune' ||
+            !current.pruneTarget ||
+            value.prunePending !== current.pruneTarget ||
+            value.pruned ||
+            value.raced
+          )
+            throw Error('Prune progress has the wrong target');
+          if (needsInspect) recheckFirst(current);
+          notBefore = Date.now() + SERVICE_HISTORY_PRUNE_STEP_DELAY_MS;
+          dueSince = Date.now();
+          break;
+        }
+        if (value.pruned || value.raced) outstandingAdmission = undefined;
         if (command === 'prune' && !answer.pruned) throw Error('History prune was not confirmed');
         // Phase 590: a discard drops that snapshot or keeps its cancellation for later; an answer
         // still showing it is the owner's fault, never a reason to discard again.
@@ -553,7 +575,7 @@ export function createAutomaticServiceHistory(options: {
           // Events, not a periodic retry scan, re-arm failed work. Hints never reset this clock.
           // Phase 592: a hint an inspection has answered does not re-arm it; one no inspection has
           // answered yet does, wherever it arrived (fixed at review: a hint during a recheck).
-          waitForEvent = !unanswered;
+          waitForEvent = !unanswered && !outstandingAdmission;
         } else {
           halted = true;
           reason = 'owner-error';
