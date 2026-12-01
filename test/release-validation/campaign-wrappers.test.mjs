@@ -1474,13 +1474,13 @@ function receiveEditorEvidence() {
   };
   return r;
 }
-test('receive-editor wrapper preserves three original commands, 324 cases and disposable browser without unused history', () => {
+test('receive-editor wrapper preserves three original commands, 334 cases and disposable browser without unused history', () => {
   const graph = JSON.parse(readFileSync('docs/release-validation-graph.json')),
     m = compileManifest(process.cwd(), graph),
     [s, ...rest] = selectStages(m, 'wrapper-account-receive-editor');
   assert.deepEqual(rest, []);
   validateStage(s);
-  assert.equal(s.expect.cases.length, 324);
+  assert.equal(s.expect.cases.length, 334);
   assert.deepEqual(
     s.expect.steps.map((s) => s.deadlineMs),
     [30000, 60000, 480000],
@@ -2257,13 +2257,13 @@ function receiveDriverEvidence() {
     };
   return r;
 }
-test('receive-driver wrapper binds all six commands, 37 cases and inherited browser process ownership', () => {
+test('receive-driver wrapper binds all six commands, 39 cases and inherited browser process ownership', () => {
   const graph = JSON.parse(readFileSync('docs/release-validation-graph.json')),
     m = compileManifest(process.cwd(), graph),
     [s, ...rest] = selectStages(m, 'wrapper-account-receive-driver');
   assert.deepEqual(rest, []);
   validateStage(s);
-  assert.equal(s.expect.cases.length, 37);
+  assert.equal(s.expect.cases.length, 39);
   assert.deepEqual(
     s.expect.steps.map((s) => s.deadlineMs),
     [60000, 60000, 180000, 90000, 90000, 270000],
@@ -2766,13 +2766,13 @@ function syncEvidence() {
   };
   return JSON.parse(JSON.stringify(r));
 }
-test('sync wrapper binds all six commands, 86 cases and inherited browser process ownership', () => {
+test('sync wrapper binds all six commands, 88 cases and inherited browser process ownership', () => {
   const graph = JSON.parse(readFileSync('docs/release-validation-graph.json')),
     m = compileManifest(process.cwd(), graph),
     [s, ...rest] = selectStages(m, 'wrapper-account-sync');
   assert.deepEqual(rest, []);
   validateStage(s);
-  assert.equal(s.expect.cases.length, 86);
+  assert.equal(s.expect.cases.length, 88);
   assert.deepEqual(
     s.expect.steps.map((s) => s.deadlineMs),
     [60000, 60000, 600000, 90000, 150000, 450000],
