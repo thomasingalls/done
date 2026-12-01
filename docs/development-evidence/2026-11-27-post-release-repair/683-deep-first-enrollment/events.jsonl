@@ -1,0 +1,56 @@
+{"at":1796113692591,"event":"snapshot","value":{"sequence":1,"cut":4,"accepted":4}}
+{"at":1796113692993,"event":"growth","value":{"accepted":5,"distance":1,"entered":1}}
+{"at":1796113744169,"event":"growth","value":{"accepted":133,"distance":129,"entered":129}}
+{"at":1796113799540,"event":"growth","value":{"accepted":261,"distance":257,"entered":257}}
+{"at":1796113859760,"event":"growth","value":{"accepted":389,"distance":385,"entered":385}}
+{"at":1796113925579,"event":"growth","value":{"accepted":517,"distance":513,"entered":513}}
+{"at":1796113995968,"event":"growth","value":{"accepted":645,"distance":641,"entered":641}}
+{"at":1796114071439,"event":"growth","value":{"accepted":773,"distance":769,"entered":769}}
+{"at":1796114152136,"event":"growth","value":{"accepted":901,"distance":897,"entered":897}}
+{"at":1796114238115,"event":"growth","value":{"accepted":1029,"distance":1025,"entered":1025}}
+{"at":1796114330497,"event":"growth","value":{"accepted":1157,"distance":1153,"entered":1153}}
+{"at":1796114428119,"event":"growth","value":{"accepted":1285,"distance":1281,"entered":1281}}
+{"at":1796114530653,"event":"growth","value":{"accepted":1413,"distance":1409,"entered":1409}}
+{"at":1796114638662,"event":"growth","value":{"accepted":1541,"distance":1537,"entered":1537}}
+{"at":1796114754955,"event":"growth","value":{"accepted":1669,"distance":1665,"entered":1665}}
+{"at":1796114876807,"event":"growth","value":{"accepted":1797,"distance":1793,"entered":1793}}
+{"at":1796115005131,"event":"growth","value":{"accepted":1925,"distance":1921,"entered":1921}}
+{"at":1796115140967,"event":"growth","value":{"accepted":2053,"distance":2049,"entered":2049}}
+{"at":1796115283793,"event":"growth","value":{"accepted":2181,"distance":2177,"entered":2177}}
+{"at":1796115438171,"event":"growth","value":{"accepted":2309,"distance":2305,"entered":2305}}
+{"at":1796115604605,"event":"growth","value":{"accepted":2437,"distance":2433,"entered":2433}}
+{"at":1796115783939,"event":"growth","value":{"accepted":2565,"distance":2561,"entered":2561}}
+{"at":1796115973262,"event":"growth","value":{"accepted":2693,"distance":2689,"entered":2689}}
+{"at":1796116164891,"event":"growth","value":{"accepted":2821,"distance":2817,"entered":2817}}
+{"at":1796116367811,"event":"growth","value":{"accepted":2949,"distance":2945,"entered":2945}}
+{"at":1796116575159,"event":"growth","value":{"accepted":3077,"distance":3073,"entered":3073}}
+{"at":1796116802046,"event":"growth","value":{"accepted":3205,"distance":3201,"entered":3201}}
+{"at":1796117030270,"event":"growth","value":{"accepted":3333,"distance":3329,"entered":3329}}
+{"at":1796117273312,"event":"growth","value":{"accepted":3461,"distance":3457,"entered":3457}}
+{"at":1796117526794,"event":"growth","value":{"accepted":3589,"distance":3585,"entered":3585}}
+{"at":1796117780400,"event":"growth","value":{"accepted":3717,"distance":3713,"entered":3713}}
+{"at":1796118043841,"event":"growth","value":{"accepted":3845,"distance":3841,"entered":3841}}
+{"at":1796118326669,"event":"growth","value":{"accepted":3973,"distance":3969,"entered":3969}}
+{"at":1796118617404,"event":"growth","value":{"accepted":4101,"distance":4097,"entered":4097}}
+{"at":1796118620320,"event":"atInvitation","value":{"cut":4,"accepted":4102,"distance":4098,"admitted":1}}
+{"at":1796118656788,"event":"certifiedBeforeOpen","value":{"first":{"editor":true,"stage":null,"alerts":[],"status":[]},"second":{"editor":false,"stage":"certified","alerts":[],"status":["Content access is installed and certified."]}}}
+{"at":1796118660703,"event":"openWriting","value":{"click":1,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796118680797,"event":"openWriting","value":{"click":8,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796118718139,"event":"openWriting","value":{"click":16,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796118769546,"event":"openWriting","value":{"click":24,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796118833009,"event":"openWriting","value":{"click":32,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796118910644,"event":"openWriting","value":{"click":40,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796119001238,"event":"openWriting","value":{"click":48,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796119104871,"event":"openWriting","value":{"click":56,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796119222641,"event":"openWriting","value":{"click":64,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796119355619,"event":"openWriting","value":{"click":72,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796119502820,"event":"openWriting","value":{"click":80,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796119660124,"event":"openWriting","value":{"click":88,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796119825364,"event":"openWriting","value":{"click":96,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796120012002,"event":"openWriting","value":{"click":104,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796120222228,"event":"openWriting","value":{"click":112,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796120440498,"event":"openWriting","value":{"click":120,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796120677884,"event":"openWriting","value":{"click":128,"messages":"More writing remains to load. Check again to continue."}}
+{"at":1796120683061,"event":"openWriting","value":{"click":129,"messages":"Reader history limit or conflicting update"}}
+{"at":1796120683491,"event":"refused","value":{"click":129,"messages":"Reader history limit or conflicting update","first":{"editor":true,"stage":null,"alerts":[],"status":[]},"second":{"editor":false,"stage":"certified","alerts":["Reader history limit or conflicting update"],"status":["Content access is installed and certified."]}}}
+{"at":1796120683528,"event":"firstCanEdit","value":true}

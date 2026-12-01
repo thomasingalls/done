@@ -9692,3 +9692,7 @@ On the measured 35,000-position service problem the operator said “i'd lean to
 ### 2026-12-01 — Lifetime of partial exact-cut replay
 
 The operator chose “resume within an unlocked operation; restart replay after close” and asked to investigate durable resume after the next release. Across turns, retain the private replay document and authenticated publisher links inside that operation. Lock, closure or a changed authority invalidates it. Independent peer verification remains required. No partial replay is saved as a completed checkpoint or admission.
+
+### 2026-12-01 — Large prunes must make bounded progress before automatic history is enabled
+
+The operator requested “bounded progress for a large prune, before the flag goes on. design first, no code.” A quiet unlocked device with an outstanding prune must reach confirmation without an outside event. No periodic history requests when nothing is pending. The 10-second client wait is the ordinary-response goal, and the complete verifier remains the acceptance criterion. Partial retirement visibility, the service tracking schema, a progress message and the client scheduler rule are decisions for the operator before implementation. [Phase 682 design and alternatives](development-evidence/2026-11-27-post-release-repair/682-bounded-prune-design/README.md).
