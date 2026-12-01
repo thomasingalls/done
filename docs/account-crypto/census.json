@@ -85,7 +85,7 @@
     },
     {
       "path": "account-protocol/historyExchange.ts",
-      "sha256": "6ada6ad8a29f5c535b2b97e96ba0bc888d3d20bff56f837a2b510117945a4053"
+      "sha256": "22f434723043a63bdbbb9de81ebd524f65e46d9f043f32c4c9258ed0583c96ec"
     },
     {
       "path": "account-protocol/historySourceRefs.ts",
@@ -269,11 +269,11 @@
     },
     {
       "path": "account-service/delivery.ts",
-      "sha256": "d2f6b259a995c6c210ed62f45acfdffe4d46ee18367f7d60eef5e48d5861679d"
+      "sha256": "a799f8ddf66fe15207a7123d81e75cae1c80ad42fe2240d850d9670398cc2555"
     },
     {
       "path": "account-service/deliveryVerification.ts",
-      "sha256": "99011fbb1c93b478c52fd58d1d941f055563e4c355aac2cbb72e2a072a35d73c"
+      "sha256": "9bbba339a3a7bf43faff4b84df3739300e5a90a6110008f88366fe37f517978f"
     },
     {
       "path": "account-service/deliveryWitness.ts",
@@ -309,7 +309,11 @@
     },
     {
       "path": "account-service/historyCheckpoint.ts",
-      "sha256": "96ebc18aa0c5b7feb45d059d91ad3c88fb5c436d247896aad1284fa3dcbeac01"
+      "sha256": "d2d084f4925a8a548650e8baa53728ef318d2d0b0dc7cdce07786dbf898e3ac4"
+    },
+    {
+      "path": "account-service/historyMutationPrefix.ts",
+      "sha256": "594a2dcf626fb087f60647f15d8dc53ed51a8fc5ede7b3b1f203734a94e4aaba"
     },
     {
       "path": "account-service/historySources.ts",
@@ -385,7 +389,7 @@
     },
     {
       "path": "account-service/prunedDecision.ts",
-      "sha256": "329360b00222034e7f8d4611d6b796ee159de51e49db9416b92a3e5aeacbae60"
+      "sha256": "c8b73f72767354d5ea852a8fd4aab099ded7897e86d686ce691536eab01f7636"
     },
     {
       "path": "account-service/public-config.ts",
@@ -417,7 +421,7 @@
     },
     {
       "path": "account-service/publisherTips.ts",
-      "sha256": "757b627a6485e6d78453f5065206569a488b5bbb1d55480cfdeb65e334cbac86"
+      "sha256": "04b38c52e79fefba9c4fb41311f9f6b8dca2cc09e5c0292d1f0deca20a0d747e"
     },
     {
       "path": "account-service/recovery.ts",
@@ -524,8 +528,12 @@
       "sha256": "b62106503763a3d2a2e563bba873691169dc20bb8177de312589f3887fece381"
     },
     {
+      "path": "src/account/automaticHistoryDiscard.ts",
+      "sha256": "1c2d56d663a265e009edb3c776be06f7b3085c7ac6f312da2f5ce36e21de6ffd"
+    },
+    {
       "path": "src/account/automaticHistoryMaintenance.ts",
-      "sha256": "0e8fd9800068d7b1fba3c33fa1d16e71b6872ade7beece2969314517dea526d3"
+      "sha256": "58d9cd0491a319a1c8c6babb018a63bbede2979f8b12611c36b7549683aaf036"
     },
     {
       "path": "src/account/bootstrapHttp.ts",
@@ -545,7 +553,11 @@
     },
     {
       "path": "src/account/contentReader.ts",
-      "sha256": "25643e249a2ce569815788aab826cad106a4a663a84845105bd286f656dd2aaf"
+      "sha256": "1130d2c7078ff62565ec05cc13b08d888989bd14dee4ba1fc13defe1c172e8a4"
+    },
+    {
+      "path": "src/account/coverageIdentityNotice.ts",
+      "sha256": "17aca6c4fea4790503eefd6c2d77e7bb163aa72e59ce1a73531bad7820e0005c"
     },
     {
       "path": "src/account/deviceConnectionRoutes.ts",
@@ -553,7 +565,7 @@
     },
     {
       "path": "src/account/deviceEnrollment.ts",
-      "sha256": "cf78d973e2b0b46706e36cb6f333f358c1b337cf9e959d1dcad9668f0d1cabb4"
+      "sha256": "75c6a955011ab4e44a6f4b2b0d3d5f96f3e6ad9a0ec679f4391d298e07b908f4"
     },
     {
       "path": "src/account/devicePreparationError.ts",
@@ -573,7 +585,7 @@
     },
     {
       "path": "src/account/deviceRoster.ts",
-      "sha256": "860570594660eb7feccf698a3bc8f379eabb0ce9eab0fca316933f1501a10f97"
+      "sha256": "2b74036d335ea261d4dcd4c488c19efcd701873bb6bedfe21f3caf6696c6637a"
     },
     {
       "path": "src/account/enrollmentChallenge.ts",
@@ -581,7 +593,7 @@
     },
     {
       "path": "src/account/enrollmentExecution.ts",
-      "sha256": "c998c298d1b512912cc45b8a524cdfb6bd644f11d1dca5a77fa5f8613fb7faaf"
+      "sha256": "aee5b7a9d2e36eacdf161e84f667e02b2cd4710634f3a63cdcb24154342eff63"
     },
     {
       "path": "src/account/enrollmentLogin.ts",
@@ -589,7 +601,7 @@
     },
     {
       "path": "src/account/enrollmentWorkerProtocol.ts",
-      "sha256": "45f2a8ae213affd9143bb018b8b3301f227109bccdb7a2165df2cef9618aebee"
+      "sha256": "1b60e140cc49f57bb45151ea3ff84e6cf6b1c1861626a94ef355404a4eacadfb"
     },
     {
       "path": "src/account/es256Signature.ts",
@@ -597,7 +609,7 @@
     },
     {
       "path": "src/account/firstDeviceSetup.ts",
-      "sha256": "addc7af7f293ad0854254f8dcfe9b6d768168828cb360353570ae37dd8189bcc"
+      "sha256": "4d36d84ede4ed44591c8030b0cd9ce7e0ce7e57fec4b05fcda9b68975ee50ae9"
     },
     {
       "path": "src/account/generationWrap.ts",
@@ -605,7 +617,7 @@
     },
     {
       "path": "src/account/historyFailure.ts",
-      "sha256": "b1c39e69e8f94d8f1243d9f599c2eddc6093bfb2257fe33ec09c6ec01f0f62bb"
+      "sha256": "0e7ca457638fa0edc55f03726958a599a96f25b0ff34aad02950efc1007eabc9"
     },
     {
       "path": "src/account/historyFailureCodes.ts",
@@ -617,7 +629,7 @@
     },
     {
       "path": "src/account/historyMaintenance.ts",
-      "sha256": "0893bb7b19c6868e0736195b98c3aefc9be44c0070bd2ba2c989d08332fc81dc"
+      "sha256": "bcf69f080a6874f8f6f94d80b94af0e31f497adea30b81dde16f18654f9eed4b"
     },
     {
       "path": "src/account/historyPacing.ts",
@@ -629,7 +641,11 @@
     },
     {
       "path": "src/account/historyReplayBound.ts",
-      "sha256": "c78a15053c33c01bfcb701cb68090ee251044614f800931d9a0a1ffa21eb185e"
+      "sha256": "72d951fbbdd50de41d243555a400cdc196b63776ed112bab2a2d15499de48bd3"
+    },
+    {
+      "path": "src/account/historyRequestLifetime.ts",
+      "sha256": "1b2ba50e41a1198839278852f7c8af5f26df87f01cff73ff734e9b08ecb6ad4b"
     },
     {
       "path": "src/account/lostDeviceRecovery.ts",
@@ -653,7 +669,7 @@
     },
     {
       "path": "src/account/membershipEnrollment.ts",
-      "sha256": "fd5093222ad04a9ad6a7458189abab6287625eb81713118dd0d2090d959879e3"
+      "sha256": "b66357d07465c40f19a891d1fb6ace1a4a247465c2b7a79737fb235940e320a4"
     },
     {
       "path": "src/account/membershipHandoff.ts",
@@ -708,6 +724,10 @@
       "sha256": "1c24327e68aca839c8c37dc56ffae92a248a83ed9c2d1c7ae87298d8b8ad87f7"
     },
     {
+      "path": "src/account/receiveHaltMessage.ts",
+      "sha256": "fd2637197c1bcd2cac153e84c177388a74ccb6cf43b79bf3135e687dc3edea08"
+    },
+    {
       "path": "src/account/recovery.ts",
       "sha256": "62b288238e64db88b8da1a784bac10856e803c142992a07ee46a7d93ed04e67f"
     },
@@ -737,11 +757,11 @@
     },
     {
       "path": "src/account/requestPacing.ts",
-      "sha256": "4c397312198831ef6fde61f46aae736983dda5cfff396ae886d5ebedd7a3241b"
+      "sha256": "cd739b1d046529e64bfcc5420e76eee27677c24fddf38d55821f38a0086feb50"
     },
     {
       "path": "src/account/scopedTransport.ts",
-      "sha256": "8058d576444bbcf56310830a362fe96522c790cee970d15f27fbbd5f5a639ace"
+      "sha256": "8d854ed78d2d32923a28e8f6cc88c990c7aead57adab6e768f185747d4836ccf"
     },
     {
       "path": "src/account/sessionVault.ts",
@@ -769,7 +789,7 @@
     },
     {
       "path": "src/account/setupWorkspace.ts",
-      "sha256": "3bca85d4a756e12846baeaf1142edf9cdbadab56346723bd370dba118fd3ea51"
+      "sha256": "deca1e27559824badc5ae02cd358164967de6d873eae6a63ba460721faab088f"
     },
     {
       "path": "src/account/slotUnlock.ts",
@@ -801,7 +821,11 @@
     },
     {
       "path": "src/crdt/accountCapture.ts",
-      "sha256": "81ee1e7bf277dccd7ebebd1a6c2acd3754f268b42ef62f77549941ef9c89bb74"
+      "sha256": "49bc70116a75691a2bca7e54689985ce6b077ab51baceee080ee075c23249d9d"
+    },
+    {
+      "path": "src/crdt/accountCardPreparation.ts",
+      "sha256": "c3afbb1c9871278eabc26500b5f564479eca66baaf17430da7e65ed3c4be3996"
     },
     {
       "path": "src/crdt/accountCatchup.ts",
@@ -821,7 +845,7 @@
     },
     {
       "path": "src/crdt/accountInbound.ts",
-      "sha256": "3c3af7d4ec8227d655273afea8f3d1be40195d4aecb35650ed891050902a812c"
+      "sha256": "f3ad246237d003a0d0df7da57b934cf5e1766b8e7bff156e8e032074c26e5b08"
     },
     {
       "path": "src/crdt/accountJournal.ts",
@@ -857,11 +881,11 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "ce754ef590413974c7bc9bd5ba3194c05deefed418a05630457c235055c93f0e"
+      "sha256": "4cf83d5d0d138fac9bb88402ddc9c053e26656afd48cbe285b5fa3af4d6f5405"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",
-      "sha256": "98598a612fc4ddafd59ff05c8c5a4bd10e5a1832bc088e421430708ec3e32fe6"
+      "sha256": "b441957a3f4d96239c87d3c5c0d8276705316ecdc18059a8f529e5ac8a684e50"
     },
     {
       "path": "src/crdt/accountRotation.ts",
@@ -869,7 +893,7 @@
     },
     {
       "path": "src/crdt/accountSessionBridge.ts",
-      "sha256": "d9bdd228eea7f71efde69732e3505e8cb13e0b1e4fd76c4c59fe6c99beb0be79"
+      "sha256": "7d7a7d5d171240e3f97fccde48c6e71d6668839f213901b78e13f616650f1bc0"
     },
     {
       "path": "src/crdt/accountSpool.ts",
@@ -885,7 +909,7 @@
     },
     {
       "path": "src/crdt/accountSyncDriver.ts",
-      "sha256": "974d35b6a9931d65a76a5d96d002de6621157a7a5f66b1c26e8596a5839dfa18"
+      "sha256": "b1e08811a4cddb368eadba844188c0eeb09f280be86827da33d29930632dde96"
     },
     {
       "path": "src/crdt/accountSyncState.ts",
@@ -897,7 +921,7 @@
     },
     {
       "path": "src/crdt/accountTextPreparation.ts",
-      "sha256": "cd1cf6580cbf08b29d1cbfb22136975f957cc6856a4bf59fec69734626834c44"
+      "sha256": "2149fe7dac390ac2aac54b650729afd1c3e3e7397fab9a5541c3b499fd22e2c6"
     },
     {
       "path": "src/crdt/accountUploadActivation.ts",
@@ -905,7 +929,7 @@
     },
     {
       "path": "src/crdt/accountWorkerClient.ts",
-      "sha256": "da373ae78eaddf8ced5244fd13538f223737617370f5ecc3817c6716b1ceddb3"
+      "sha256": "d1685fc446e5576320f9890d4886b113ad7599cfe676731ff3fb5bcffe5ca290"
     },
     {
       "path": "src/crdt/accountWorkerCohort.ts",
@@ -917,7 +941,7 @@
     },
     {
       "path": "src/crdt/accountWorkerOwner.ts",
-      "sha256": "adbecc4270ab21f1cb5e9cf1323c02fe61b06a9a63453486393b76896922be44"
+      "sha256": "2b66276ad482aa9411602e469460c3ba9d24b4212aa2240bd863be45212b1bf8"
     },
     {
       "path": "src/crdt/accountWorkerReceive.ts",
@@ -937,7 +961,7 @@
     },
     {
       "path": "src/crdt/accountWorkspacePort.ts",
-      "sha256": "0c1fb64f0358321163cf3bd60eecfb2e996a220bcb964a77ba5057e489906d62"
+      "sha256": "f4a6242f770f0f988605ff0463039747b4be0e4a51f691c461af5a80ea7d0091"
     },
     {
       "path": "src/crdt/acknowledgedPresentation.ts",
@@ -965,11 +989,11 @@
     },
     {
       "path": "src/crdt/admissionQueue.ts",
-      "sha256": "07519eb2efbfc8949d756113b4db0fd4501a40e7985b4efaff1084998ed862e0"
+      "sha256": "e91039c81811cd32370703b089d512df4804e288cd280c7e3f8515174d214850"
     },
     {
       "path": "src/crdt/admittedWorkspace.ts",
-      "sha256": "f6fb19276d8041490136e23c6414b195f84cb573e4073a13374a9f902740e29a"
+      "sha256": "321c6e99d2e534035529c060bb19c3d83963d0f29d1fac498c43c0a5017d5024"
     },
     {
       "path": "src/crdt/archiveProjection.ts",
@@ -977,7 +1001,7 @@
     },
     {
       "path": "src/crdt/automaticLocalRetention.ts",
-      "sha256": "476775f9ba2f1b6f64592609fa28d33a3999748c6a24bbcdb94b466878a5c97a"
+      "sha256": "3fb40986ae400a2b66a48259102649138b8ce675587ca027742b6c93e4a184df"
     },
     {
       "path": "src/crdt/automaticOpening.ts",
@@ -1009,11 +1033,11 @@
     },
     {
       "path": "src/crdt/contentCompaction.ts",
-      "sha256": "53249af17efaf4abcfccd71f6e413937e0699e0a3c81f117426d480d6e084d13"
+      "sha256": "52d9d19ac5437b028159bfb8d0453d34f40b0f88bdbf7e80de6eb80a5dc2cd78"
     },
     {
       "path": "src/crdt/contentDatabase.ts",
-      "sha256": "d42d487e9b232af4fa980506123f825e5478fbaf3a8c388ebae16823b2da272d"
+      "sha256": "9a021259a853fad59d202896136b2eba7e25a36d861fe68589d1b7d49df61ae7"
     },
     {
       "path": "src/crdt/contentMaintenance.ts",
@@ -1033,7 +1057,7 @@
     },
     {
       "path": "src/crdt/contentStore.ts",
-      "sha256": "6638508652bd7262c886a09da48b282324419f7ea6d759c88b5934a663e25cab"
+      "sha256": "3af044ba4e93cd6720ddaa9e272008bc68c6ad9a20b15d1429627cffe3b2179d"
     },
     {
       "path": "src/crdt/coveredLocalJournal.ts",
@@ -1049,7 +1073,7 @@
     },
     {
       "path": "src/crdt/custody.ts",
-      "sha256": "e39eaf5efdb163d1235d2a9912f42814844fd7e393339273fae15db388ca5f1e"
+      "sha256": "38f3f98c80e94432b636d2b601bee2fae30c685897fac35e333d9f285c3f4d0d"
     },
     {
       "path": "src/crdt/custodyCrypto.ts",
@@ -1092,6 +1116,10 @@
       "sha256": "6493d2e075ad41c10b6043d711c61b83c4c508ceac0850a80aa62d86511ad320"
     },
     {
+      "path": "src/crdt/foldReadback.ts",
+      "sha256": "07cadee9d1132fe8fefa4498922601cca3285e325d25769571f5ab52d0d79cc0"
+    },
+    {
       "path": "src/crdt/freeze.ts",
       "sha256": "3f6503f10d6c08f882c2e8357d1f7a820d37c9fc352bcf9e3c20e259a91a2e2f"
     },
@@ -1113,11 +1141,11 @@
     },
     {
       "path": "src/crdt/historyCheckpoint.ts",
-      "sha256": "f983ba43ac8aa46d08d7980a9d1e8d17272443900761b8367641d0821a340e0f"
+      "sha256": "3243ccdb0fe910ca5b52c3871c15aeca01683ab13647d3f4abe68b5c1948deaf"
     },
     {
       "path": "src/crdt/historyCommand.ts",
-      "sha256": "754977beb7afba577f4a16e4702bb86ecef84623e4c11110c19de8da9e5900c8"
+      "sha256": "2e0765ddfc1d3c5b2e9ba4a2ffc7ef503aa9354063f6e4446179f5ba15ac1526"
     },
     {
       "path": "src/crdt/historyCommandProgress.ts",
@@ -1129,11 +1157,11 @@
     },
     {
       "path": "src/crdt/historyInstall.ts",
-      "sha256": "12ebc3aae160e256469e690d9d77628660f5a30ab56c0059cbcbf8863b73ca22"
+      "sha256": "cc891b195c220e3a7bb0d6ac645130a27242326c4a7dd85acbcdc88437029ed7"
     },
     {
       "path": "src/crdt/historyOwner.ts",
-      "sha256": "a72830fc8f7048e0f7af3d44b5502fbde8791f3d3315b8a159b8950048c080ed"
+      "sha256": "ad971ea202f07d4f6274510611cd6372645b57b6a3d4e79baf898c27cd78a750"
     },
     {
       "path": "src/crdt/historyReceiveFence.ts",
@@ -1141,11 +1169,15 @@
     },
     {
       "path": "src/crdt/historySource.ts",
-      "sha256": "b16efca1db30e19d835ce50a11f50e08f6c3b3a4ec955ed6bb990252a23937af"
+      "sha256": "f98c3696ba9a2edc4b530f59d7b4cda330ce9a454a6b55f5af4bc3fb80f97b4b"
+    },
+    {
+      "path": "src/crdt/identityCoverage.ts",
+      "sha256": "ced7adaa6a8acbb096e86e052ac6f8e12ece08bfeef2c4dbb2dd6475ef1f56ae"
     },
     {
       "path": "src/crdt/inboundLedger.ts",
-      "sha256": "5c9e9ba7d14675e25e937e71177089ce39df681145cdee25f3a5675a083beacf"
+      "sha256": "a84b49deef506f0909a90a2e6a3dcff7c2693a56c6b8e5332649ef18254c46b2"
     },
     {
       "path": "src/crdt/inboundReceiptVersion.ts",
@@ -1157,15 +1189,23 @@
     },
     {
       "path": "src/crdt/incrementalAccountLedger.ts",
-      "sha256": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31"
+      "sha256": "7dfb7c0d4e40cce0849e9705a1bad9a4a4e86cde57674f054dd67b84ec87bfd0"
     },
     {
       "path": "src/crdt/index.ts",
       "sha256": "02cec4ca13ed2c92d544938d471faabb4ce24d1e6c3590a975f7056cc00e78e3"
     },
     {
+      "path": "src/crdt/initialJoin.ts",
+      "sha256": "f33fb3e3789236c19e03903091576179f6cf68aa8f4f32b9e21a42a1e4038223"
+    },
+    {
       "path": "src/crdt/joinedAccount.ts",
-      "sha256": "3495919cd11a809ae15b7cff44c50109b08dab5ca0018688019fa2e8fb11603d"
+      "sha256": "33187156d66745791ab8300044e5e2e6f6f1808c89fb17f977e29bc6eb46d3d9"
+    },
+    {
+      "path": "src/crdt/joinedInstall.ts",
+      "sha256": "af8637d7fc2c9e17782944ffaad664e41d67fb322bdb25d29e0d8449390aba1f"
     },
     {
       "path": "src/crdt/journalCodec.ts",
@@ -1181,7 +1221,7 @@
     },
     {
       "path": "src/crdt/ledgerHints.ts",
-      "sha256": "dafa03dc876262fbcfa50f4e98169aad5545b41844fe200ff8bec85243d60f45"
+      "sha256": "d8996962401e4b7fff62921f9c2aa7dd1bdec58119a69b2b9d39f69041422d63"
     },
     {
       "path": "src/crdt/legacyCleanup.ts",
@@ -1245,7 +1285,7 @@
     },
     {
       "path": "src/crdt/localBaselineError.ts",
-      "sha256": "c38288e8694e99deed03df1d3caf48b8f210cb379a7b1dfb28fd7e9b7baeff9d"
+      "sha256": "3f45a39f8eaeb24b70cc4d265b5ff71df608d406e66dc3e35360411349373a37"
     },
     {
       "path": "src/crdt/localBaselineMetadata.ts",
@@ -1261,15 +1301,15 @@
     },
     {
       "path": "src/crdt/localBaselineReplay.ts",
-      "sha256": "48b97246e50e30a96dbd081b01330b4493eba8d04b78efe54e16462aa766de61"
+      "sha256": "3711a3d539c58ae49228620a00f923b7fc575213fd4d41bea6b5c1e76cfffa36"
     },
     {
       "path": "src/crdt/localBaselineReuse.ts",
-      "sha256": "1a54dffcb5108fc332f2ea4ce2dbcd0ca7e2662f11f0f381ca87168f5f674a6b"
+      "sha256": "2882acb7916b7c7562ffec534ba7bb4d04a3fd40e19179d7a562496d763776d3"
     },
     {
       "path": "src/crdt/localBaselineShadow.ts",
-      "sha256": "ac75aeb50b1c7e1877ea36e09bb029079b645d095174de3e451c06d736a67729"
+      "sha256": "cba25769f1171a03ddf37c4421906b722e779ce94ef854c0b8a2aa3f57cc5875"
     },
     {
       "path": "src/crdt/localBaselineStorage.ts",
@@ -1321,11 +1361,11 @@
     },
     {
       "path": "src/crdt/localRetentionPlan.ts",
-      "sha256": "890cafb6abf44a01e2eb35a00622b1e31bdfafaedadd20536a937c1148a86997"
+      "sha256": "b581c3cbbe099dbdee30eb90582d27c5ae9c33ab5f66802764517347c0dd97aa"
     },
     {
       "path": "src/crdt/localRetentionStorage.ts",
-      "sha256": "70d289d0fdef9ef7e00e28a2b5e839e2adf66de48cbe26dd951eee9b37d21052"
+      "sha256": "884ae2b3bb65fc674b64341ff7e0eb7669e49da3cb0da8e9247386777313afda"
     },
     {
       "path": "src/crdt/localStartup.worker.ts",
@@ -1361,11 +1401,15 @@
     },
     {
       "path": "src/crdt/moves.ts",
-      "sha256": "a6c3ea56daff2f43d2ca427e295a6c65d08771fd5874b302da3de5fd15a6c811"
+      "sha256": "cc3bf0af86617ee561da61e7b9ca5384508cfbef34920dbf2ff30954b25b0b22"
     },
     {
       "path": "src/crdt/nativeCoordination.ts",
       "sha256": "57bdc42780bc232426d1d2491d90f03ee36664bb86b68291434ff0dfd9162c9b"
+    },
+    {
+      "path": "src/crdt/ordinaryIdentity.ts",
+      "sha256": "fd24c3d7bb61f746d928d6c787fc8ec36ea67581c37aa9f39410398792423e77"
     },
     {
       "path": "src/crdt/ownedCredentialPrompt.ts",
@@ -1374,6 +1418,10 @@
     {
       "path": "src/crdt/ownedStartup.ts",
       "sha256": "b73e5df0686f7e2460a80f030e04eadfc791e350320316e2913aacb5bb84a3db"
+    },
+    {
+      "path": "src/crdt/pageFoldEligibility.ts",
+      "sha256": "89e79cf45ee061b581d03a20bba67cb2fdf929a0347d214580bb1cf98a5e1617"
     },
     {
       "path": "src/crdt/persistence.ts",
@@ -1389,7 +1437,15 @@
     },
     {
       "path": "src/crdt/preparationValue.ts",
-      "sha256": "4f1f80c4af0934ff5605206358830014e34896a0679938124417e99f9b4df5ff"
+      "sha256": "0c1d2b98e708cb944bdda556c5f1b21cfc1f46e6bff89ab8a8661b3093bcb6eb"
+    },
+    {
+      "path": "src/crdt/preparedHistoryFold.ts",
+      "sha256": "4911fa6473ac2dae1eae3cfb05562771d14251e25fab918dd422613aa42a414c"
+    },
+    {
+      "path": "src/crdt/preparedIdentityCoverage.ts",
+      "sha256": "9a4ecf3efefc72db59178ab5e8e37ac3edb31afb3f48c65139df22a96064cbf2"
     },
     {
       "path": "src/crdt/promotionAdmission.ts",
@@ -1418,6 +1474,10 @@
     {
       "path": "src/crdt/protectionEnvironment.ts",
       "sha256": "d44ed39f41f8ccff725b429c427e663d671647677de0bdfd98bfd2b55aab698d"
+    },
+    {
+      "path": "src/crdt/readOnlyAccountWorkspace.ts",
+      "sha256": "081f476620a091b1bba22ded5dd5046f2861065ddfe4d85c5cc320fdc3977001"
     },
     {
       "path": "src/crdt/receiveGroup.ts",
@@ -1465,11 +1525,11 @@
     },
     {
       "path": "src/crdt/recoverySource.ts",
-      "sha256": "253dd4a779fbe64bb3b4a1d1554d6080e84987fefc665331d421192c084e1bdd"
+      "sha256": "2692cd540bbf6afde2f8430502d73c8aeaae0f50ea9624dd4fbc3df5c1bf0ca7"
     },
     {
       "path": "src/crdt/reductionInputCut.ts",
-      "sha256": "ccb3895eae6732dfd9b63593aa9dfa8f8bd0b2a8816fd930b105b78f87b33396"
+      "sha256": "237ba086856f8b9c7d3fc5ea4f9a65992c02f7e489814e2a59baff4ee301ae6b"
     },
     {
       "path": "src/crdt/reductionProgress.ts",
@@ -1484,6 +1544,10 @@
       "sha256": "c5010e9b23981cf6007fa493f688faa9e02af8505d1d7e9d8690be47c3ff941a"
     },
     {
+      "path": "src/crdt/replayObservations.ts",
+      "sha256": "f1f10a903a04e6f5101521e332fae2e5ad7f0674eb9cb4a7e6d3471dcaf6451c"
+    },
+    {
       "path": "src/crdt/retainedHistory.ts",
       "sha256": "6568b3936005e918ee412771caee06cba849d0136e7d0e428ce8aa76eba5d863"
     },
@@ -1496,12 +1560,16 @@
       "sha256": "fee4818341e42cd7d015a6e555bce9d83ef406702e959ee040d0bdb581545264"
     },
     {
+      "path": "src/crdt/retentionCoverage.ts",
+      "sha256": "0f823681e7047ffa263b1e1c108769e8dbd914a431985f1b0e7878c38e56c358"
+    },
+    {
       "path": "src/crdt/retentionFence.ts",
-      "sha256": "e466bc254ef3a70200a5ec27bb72f98c2dff5fba6508912ee33e734cfdd3a099"
+      "sha256": "80321bd7f2c8714faffa1c143210a2d8e428caf003cede3a5719d498c6e58e57"
     },
     {
       "path": "src/crdt/retentionPreparation.ts",
-      "sha256": "a13d5489efbc12270b16a309292189bbc7ece48b90ee5df3b5483b587dfe3cef"
+      "sha256": "a8613e91cd47d8c966d4fa07a48e87105996d4751bb577fe9eac5dd5ae26baed"
     },
     {
       "path": "src/crdt/retentionPreparationBinding.ts",
@@ -1513,7 +1581,7 @@
     },
     {
       "path": "src/crdt/retentionPreparationStorage.ts",
-      "sha256": "3d06cbc8f36f6cdfe37e62d067d795767b51cfeabb04ef4ba8774244f73c0d66"
+      "sha256": "7def893474a8e19f5e3a7ced9ddaa41291aee7e55ec95c0e3f006608209bf22f"
     },
     {
       "path": "src/crdt/retentionReads.ts",
@@ -1561,7 +1629,7 @@
     },
     {
       "path": "src/crdt/spoolRecord.ts",
-      "sha256": "26150419d06eda8185e43a7b1afa54668b7144cc2e1cde77fa8d0e7cf4597b8d"
+      "sha256": "3cf03b3cc3c79914661df44bf09123ebc70d43f2a3004f099841d77defc11921"
     },
     {
       "path": "src/crdt/startupClassification.ts",
@@ -1597,7 +1665,7 @@
     },
     {
       "path": "src/crdt/verifiedRecords.ts",
-      "sha256": "9bbfe6d77bbb26cf0d4aa3bc089cc2d1b208805d4a06dac55d10bc095a3a3582"
+      "sha256": "2bcb0d4d1254f87ef71d2027e01948fe57f86cad505c0d791c4a67e32f637988"
     },
     {
       "path": "src/crdt/warmAuditScheduler.ts",
@@ -1649,11 +1717,11 @@
     },
     {
       "path": "src/crdt/windowWorkspaceQueues.ts",
-      "sha256": "f5250ac61f6a844342238ff6c713e996868cdaed014fa8bae5770059eade3ae3"
+      "sha256": "c6997611562fe6d60884ec15adc1b7abf60c2eeda758ff8b149ec68715e3558f"
     },
     {
       "path": "src/crdt/workerAccountComposition.ts",
-      "sha256": "60d1c45758eaec575ebc58871d74cddfa2fedc8150b516a16c452f494d4123ef"
+      "sha256": "923e460f5e57017eefa29f95324d2dc2219be3b6324e0d60b0247656d19ca2f7"
     },
     {
       "path": "src/crdt/workerAccountContext.ts",
@@ -1693,7 +1761,7 @@
     },
     {
       "path": "src/crdt/workerEnrollment.ts",
-      "sha256": "1cdb280aae5e68803b23a61186ba6460223b4f6667702ef3db39d1a62c1b92ce"
+      "sha256": "2f4df4704ef8843a7f11524c92bd4cf866929482a900a7599722ddf560a568a6"
     },
     {
       "path": "src/crdt/workerEnrollmentNotifications.ts",
@@ -1729,7 +1797,7 @@
     },
     {
       "path": "src/crdt/workerLostDeviceRecovery.ts",
-      "sha256": "e18518ca4dfdf04e85e1b5083c9229d5f6820d746c18ca3b80944427cecd3c13"
+      "sha256": "d16e700db4cdf9aa4ff73f9c44f42141e98a5aefdafdaec1ba2dc1cf5e8feca0"
     },
     {
       "path": "src/crdt/workerNativeLifetime.ts",
@@ -1749,11 +1817,11 @@
     },
     {
       "path": "src/crdt/workerWorkspaceQueues.ts",
-      "sha256": "7602a251586ea5863e3708210e64ec62ba6ec1a4de633b9d51a7a0aff2b1f3ba"
+      "sha256": "f785c66f9ce3a6148ea4d7ed5cf97164da32e803b2a76ad94c6f1e85b8316678"
     },
     {
       "path": "src/crdt/workspaceBridge.ts",
-      "sha256": "f7bd65ea88a17abf246b5918e0dacbeb0a1cc6d98a1c7501a992b2e04a0570fd"
+      "sha256": "45f34250090cf12c4edf99bb3fcca31be31933e3ba31fe27806436725fdedf7a"
     },
     {
       "path": "src/crdt/workspaceChannel.ts",
@@ -1761,11 +1829,15 @@
     },
     {
       "path": "src/crdt/workspaceCommands.ts",
-      "sha256": "177ffe9be07618ae0fc02c44123f2742e0111228091ee272ae82514c1ca41269"
+      "sha256": "c6f34da7a42b67cfb2df9d44b751c0bac1706e5022280714c1a3151b8f4206c8"
     },
     {
       "path": "src/crdt/workspacePreparation.ts",
       "sha256": "e6cca82eb2b86a42e31e190a32b88b6c66ce9565e6058a33fbf203c72f3103f3"
+    },
+    {
+      "path": "src/crdt/workspaceTicket.ts",
+      "sha256": "e6b9c33636fac801e5a6574e1c001fdb94a69bb2d50fae644ee55774551b4918"
     },
     {
       "path": "src/crdt/writeSession.ts",
@@ -1773,7 +1845,7 @@
     },
     {
       "path": "src/crdt/yjs.ts",
-      "sha256": "be4bb25ed3e7a6d34ca92c4499e25b47941f84b24136ed848d8c5978e8abc88d"
+      "sha256": "68f83630ae5c047d82e42808d4b16d0d94f8cd398ae028a4a321cebc3195c826"
     },
     {
       "path": "src/editor/admittedCommands.ts",
@@ -1905,11 +1977,11 @@
     },
     {
       "path": "src/ui/AccountEnrollmentApp.tsx",
-      "sha256": "aef442d95b4ac0a3c748823d8524ca19190599d520036d9d1a5ce73241595209"
+      "sha256": "c81aaee22dde058204bd78f19e7d53eb0cec7eecabeed65cca0eb25572e2ed12"
     },
     {
       "path": "src/ui/AccountHistory.tsx",
-      "sha256": "8bb1e0cabb45818ada4dd1a14edc43ad3dfd9143a969d960b72bf1ef786fe6e5"
+      "sha256": "28ae8b24a44c5e0ca126dd55195889f99c75c668aa6ad256372159cdc87ac1fa"
     },
     {
       "path": "src/ui/AccountIdentity.tsx",
@@ -1921,7 +1993,7 @@
     },
     {
       "path": "src/ui/AccountRecoveryApp.tsx",
-      "sha256": "163ce381fc3f3edeb28f608f7f2da183b983c7e18d72ddfa9e4d43d1fe89898e"
+      "sha256": "be69e0363aa687f79a4024463dbfcd378189830dafb2e11a2cc5c4a48c71a849"
     },
     {
       "path": "src/ui/AccountSetupApp.tsx",
@@ -1949,11 +2021,11 @@
     },
     {
       "path": "src/ui/Collection.tsx",
-      "sha256": "8fdd5a8c43061b2a2f462a47d77a63cce40564d7797b3b1b602c07effae0dac3"
+      "sha256": "5734f988f6d8d998972e6942d0999a6fe4a164447c3437dca299acd4dd035a25"
     },
     {
       "path": "src/ui/Compose.tsx",
-      "sha256": "4a4078ff1cda75aa5d443e6ef26bb35e10c06b537d963956d843f6b510aba923"
+      "sha256": "bb5fdcf44555d367971ed5de3a8b8f3ed1733d80876df83e846a9dfd459df4a2"
     },
     {
       "path": "src/ui/DayPanel.tsx",
@@ -1997,7 +2069,7 @@
     },
     {
       "path": "src/ui/LocalHistoryMaintenance.tsx",
-      "sha256": "6eb339b1a65f37f950f20d68281eed1a76251e21b173b2ed6f46bd6c61594d38"
+      "sha256": "61658248b64d8b9deb0e3d74098be7f71ba20cf236ddf78782518eeaa9177150"
     },
     {
       "path": "src/ui/LocalRecovery.tsx",
@@ -2005,7 +2077,7 @@
     },
     {
       "path": "src/ui/Menu.tsx",
-      "sha256": "93a4cb58135db29d7e6f5d4967cc233b813f87fd246f9e4509f78229d292bf94"
+      "sha256": "579a3d262b59e0987d8077c20b02e2d1d29b3f811a24bb62de54cdf5ed85013c"
     },
     {
       "path": "src/ui/MenuSection.tsx",
@@ -2014,6 +2086,10 @@
     {
       "path": "src/ui/NetworkLoginNotice.tsx",
       "sha256": "038aa6f4f38b9a5c7c9fa6e8743dbedfba6e8199518ea906a998613c13e20778"
+    },
+    {
+      "path": "src/ui/PendingCardList.tsx",
+      "sha256": "4cb8524c9c733893365b2d3ba285abe6176bdee4afaad057cf39db501e3bc9a6"
     },
     {
       "path": "src/ui/PrivateMigrationApp.tsx",
@@ -2029,7 +2105,7 @@
     },
     {
       "path": "src/ui/SyncNotice.tsx",
-      "sha256": "eb712829185d7655d4ef6f6d5ec50c595af718406c31e8349d42b49a0639ecdc"
+      "sha256": "f22e44add957137902582f87b4835165e03ca00adc7a0fbf5e4e57ee305f897d"
     },
     {
       "path": "src/ui/UnfiledPanel.tsx",
@@ -2042,6 +2118,10 @@
     {
       "path": "src/ui/WorkspaceBackdrop.tsx",
       "sha256": "590ed1c4da1bbc98ab2cf439b27ab51acfb3499915e8f7b778c1f89d71c9d7e3"
+    },
+    {
+      "path": "src/ui/WorkspaceExport.tsx",
+      "sha256": "b98047061a1fda7587e1c7cac1f2567af97f1141fca37a7dda2654b25a1fae9c"
     },
     {
       "path": "src/ui/accountEnrollmentPage.ts",
@@ -2088,6 +2168,10 @@
       "sha256": "663bf7bae21d24ed85b7394da3f6bd7ba2a9c3da70fdf4abe421cccd4d365245"
     },
     {
+      "path": "src/ui/pendingCards.ts",
+      "sha256": "a2916666c6f3edc7c91fe02feacaf1c15aa4d605e67f196f5b12b21970b1ba3b"
+    },
+    {
       "path": "src/ui/pendingDeviceWorker.ts",
       "sha256": "9e9ca6f2de369c46cd06f17a686001f44745d831213d39d8965e4e919cbb420e"
     },
@@ -2117,7 +2201,7 @@
     },
     {
       "path": "src/ui/useCardReorder.ts",
-      "sha256": "0dced82eed31e91b6880c067c9929fcb9eab81f72850cf4dd448a34061412529"
+      "sha256": "5c245a826dd90c544fd6d93e72a36be56fcbbfb09736b0b66b3709ab562d8cdb"
     },
     {
       "path": "src/ui/useGentleContext.ts",
@@ -2145,7 +2229,7 @@
     },
     {
       "path": "src/ui/workspaceUi.tsx",
-      "sha256": "4b83830ea44ac2446ec1c30097fa6d5bf08674cf569158df3bc9d4da1e93923e"
+      "sha256": "5a5a24f3c4b03f0eff1873f1e0b2bfbf2a5960dfecd60d1729e9c1f2f4b56eba"
     }
   ],
   "domains": [
@@ -2235,19 +2319,19 @@
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 281
+          "line": 282
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 364
+          "line": 365
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 443
+          "line": 444
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",
-          "line": 528
+          "line": 634
         }
       ]
     },
@@ -2313,7 +2397,7 @@
       "sites": [
         {
           "path": "src/crdt/accountReceive.ts",
-          "line": 983
+          "line": 1169
         }
       ]
     },
@@ -2447,19 +2531,19 @@
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 237
+          "line": 238
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 280
+          "line": 281
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 364
+          "line": 365
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",
-          "line": 527
+          "line": 633
         },
         {
           "path": "src/crdt/spoolRecord.ts",
@@ -2537,7 +2621,7 @@
       "sites": [
         {
           "path": "src/crdt/joinedAccount.ts",
-          "line": 165
+          "line": 166
         }
       ]
     },
@@ -2611,7 +2695,7 @@
         },
         {
           "path": "src/crdt/historySource.ts",
-          "line": 290
+          "line": 274
         },
         {
           "path": "src/crdt/promotionGenesis.ts",
@@ -3101,7 +3185,7 @@
         },
         {
           "path": "account-service/prunedDecision.ts",
-          "line": 162
+          "line": 167
         }
       ]
     },
@@ -3225,7 +3309,7 @@
       "sites": [
         {
           "path": "account-protocol/historyExchange.ts",
-          "line": 177
+          "line": 186
         }
       ]
     },
@@ -3245,7 +3329,7 @@
       "sites": [
         {
           "path": "account-protocol/historyExchange.ts",
-          "line": 240
+          "line": 252
         }
       ]
     },
@@ -3255,7 +3339,7 @@
       "sites": [
         {
           "path": "account-protocol/historyExchange.ts",
-          "line": 98
+          "line": 107
         }
       ]
     },
@@ -3275,7 +3359,7 @@
       "sites": [
         {
           "path": "src/crdt/historyInstall.ts",
-          "line": 31
+          "line": 36
         }
       ]
     },
@@ -3285,7 +3369,7 @@
       "sites": [
         {
           "path": "src/crdt/historyInstall.ts",
-          "line": 32
+          "line": 37
         }
       ]
     },
@@ -3309,11 +3393,11 @@
         },
         {
           "path": "src/crdt/joinedAccount.ts",
-          "line": 564
+          "line": 565
         },
         {
           "path": "src/crdt/joinedAccount.ts",
-          "line": 573
+          "line": 574
         }
       ]
     },
@@ -3504,6 +3588,16 @@
         {
           "path": "src/crdt/localGenesisRecord.ts",
           "line": 190
+        }
+      ]
+    },
+    {
+      "label": "done/local-identity-coverage/v1",
+      "kind": "literal",
+      "sites": [
+        {
+          "path": "src/crdt/preparedIdentityCoverage.ts",
+          "line": 52
         }
       ]
     },
@@ -4169,7 +4263,7 @@
       "sites": [
         {
           "path": "account-service/delivery.ts",
-          "line": 781
+          "line": 783
         }
       ]
     },
@@ -4273,15 +4367,15 @@
       "sites": [
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 364
+          "line": 365
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 408
+          "line": 409
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",
-          "line": 521
+          "line": 627
         },
         {
           "path": "src/crdt/sourceCapture.ts",
