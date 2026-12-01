@@ -1,3 +1,4 @@
+import { receiveHaltMessage } from './receiveHaltMessage';
 /** UI effect boundaries only. Original native enrollment owners still verify every transition. */
 import type { AccountWorkspaceOptions } from '../crdt/accountWorkspace';
 import type { AccountAccess } from './accountHttp';
@@ -62,17 +63,18 @@ export async function joinedEditorView<W extends SetupWorkspacePort>(
     const lane = opened.sync?.status.receive;
     const signIn = lane?.reason === 'sign-in-required';
     const message =
-      !lane || lane.phase === 'closed' || lane.phase === 'blocked'
-        ? 'Receiving is stopped (' + (lane?.reason ?? 'unavailable') + ').'
-        : lane.phase === 'offline'
-          ? 'Connect to the network to continue.'
-          : signIn
-            ? 'Reconnect sync to continue.'
+      (lane && receiveHaltMessage(lane)) ??
+      (signIn
+        ? 'Reconnect sync to continue.'
+        : !lane || lane.phase === 'closed' || lane.phase === 'blocked'
+          ? 'Receiving is stopped (' + (lane?.reason ?? 'unavailable') + ').'
+          : lane.phase === 'offline'
+            ? 'Connect to the network to continue.'
             : lane.reason
               ? 'Waiting to receive (' + lane.reason + ').'
               : wait.completed === wait.total
                 ? 'Waiting for writing that earlier edits depend on.'
-                : 'Receiving your writing…';
+                : 'Receiving your writing…');
     return {
       kind: 'catching-up',
       message: message + ' ' + wait.completed + ' of ' + wait.total + ' changes checked.',

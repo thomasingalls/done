@@ -41,6 +41,27 @@ function probe(worker: boolean): Plugin {
     transform(source, id) {
       const file = id.split('/').at(-1);
       if (!id.includes('/src/') || !file) return;
+      if (
+        process.env['LAB_JOIN_FENCE_BUILD'] &&
+        (file === 'privateDeliveryHttp.ts' || file === 'historyHttp.ts')
+      ) {
+        const anchor =
+          file === 'historyHttp.ts'
+            ? "const response = await send('/account/history/v1/checkpoint'"
+            : "const response = await accountServiceFetch(pin, token, '/account/delivery/' + path";
+        const when = file === 'historyHttp.ts' ? 'true' : "path.startsWith('read-v2')";
+        return edit(
+          source,
+          anchor,
+          (file === 'privateDeliveryHttp.ts'
+            ? "if (path==='submit' && globalThis.__joinBlockSubmit) return null;\n"
+            : '') +
+            'if ((' +
+            when +
+            ') && globalThis.__joinGate) await globalThis.__joinGate();\n' +
+            anchor,
+        );
+      }
       if (process.env['LAB_JOIN_PARK'] && file === 'contentReader.ts') {
         // Assemble authentic single-entry receipts directly in a disposable vault. Save the old
         // tuple once at its real cap, without 128 UI presses or 4,095 intermediate rewrites.
