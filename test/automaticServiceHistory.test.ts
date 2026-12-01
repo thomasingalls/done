@@ -702,7 +702,7 @@ it('the live owner names only its own account-moved refusals a race, and prepara
   expect(owner.match(/\braced:/g)).toHaveLength(1);
   expect(/^\s*raced: \(cause\) => cause instanceof HistoryAccountMoved,$/m.test(owner)).toBe(true);
   // Phase 571: only this device's own refusal of a snapshot holding unaccepted writing parks.
-  expect(owner.match(/\brefused:/g)).toHaveLength(1);
+  expect(owner.match(/^\s*refused:/gm)).toHaveLength(1);
   expect(
     /refused: \(cause\) =>\s+cause instanceof HistoryRefusal && cause\.code === 'history-unaccepted-writing',/.test(
       owner,

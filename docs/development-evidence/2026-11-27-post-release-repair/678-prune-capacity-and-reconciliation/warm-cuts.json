@@ -1,0 +1,51 @@
+[
+  {
+    "size": 72001,
+    "cut": 48000,
+    "ms": 23182,
+    "result": "committed",
+    "rows": 48000
+  },
+  {
+    "size": 72001,
+    "cut": 56000,
+    "ms": 26701,
+    "result": "committed",
+    "rows": 56000
+  },
+  {
+    "size": 72001,
+    "cut": 60000,
+    "ms": 31534,
+    "result": "unavailable",
+    "rows": 0
+  },
+  {
+    "size": 72001,
+    "cut": 62000,
+    "ms": 30779,
+    "result": "unavailable",
+    "rows": 0
+  },
+  {
+    "size": 72001,
+    "cut": 64000,
+    "ms": 30905,
+    "result": "unavailable",
+    "rows": 0
+  },
+  {
+    "size": 72001,
+    "cut": 68000,
+    "ms": 32783,
+    "result": "unavailable",
+    "rows": 0
+  },
+  {
+    "size": 72001,
+    "cut": 72000,
+    "ms": 34170,
+    "result": "unavailable",
+    "rows": 0
+  }
+]
