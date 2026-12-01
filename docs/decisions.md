@@ -9696,3 +9696,11 @@ The operator chose “resume within an unlocked operation; restart replay after 
 ### 2026-12-01 — Large prunes must make bounded progress before automatic history is enabled
 
 The operator requested “bounded progress for a large prune, before the flag goes on. design first, no code.” A quiet unlocked device with an outstanding prune must reach confirmation without an outside event. No periodic history requests when nothing is pending. The 10-second client wait is the ordinary-response goal, and the complete verifier remains the acceptance criterion. Partial retirement visibility, the service tracking schema, a progress message and the client scheduler rule are decisions for the operator before implementation. [Phase 682 design and alternatives](development-evidence/2026-11-27-post-release-repair/682-bounded-prune-design/README.md).
+
+### 2026-12-01 — Larger shared snapshot rollout and the bounded prune prototype
+
+Asked “May a returning old device be required to update the app before it catches up?”, the operator answered “yes”. Ship the compatible reader and rollback image first. Enable any larger writer separately. The two alpha users are on the current release. A returning older device may need the update to resume sync. No larger write limit has been selected.
+
+Asked “Large prune: committed slices, or all at once?”, the operator answered “slices putatively. let's measure first. not sure about the trade-offs here.” After the Create/typing and deep-join work, try committed slices with phase 687's physical digest. A negotiated progress reply and a retry timer only while work is pending are in scope for the prototype. The legacy route retains its all-complete meaning. Production adoption and the choice of slice size depend on measurement, including what returning readers actually see at intermediate commits.
+
+The operator wants the alpha warning “Input is waiting to be saved” retained as a diagnostic and the cause of the pause addressed. [Experiment order and retained-trace timings](development-evidence/2026-11-27-post-release-repair/690-automatic-history-next-experiments/README.md).
