@@ -1,25 +1,27 @@
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { pendingCards } from '../src/ui/pendingCards';
-import type { AdmittedWorkspace, WorkspaceCommand } from '../src/crdt/admittedWorkspace';
+import type { WorkspaceTicket, WorkspaceCommand } from '../src/crdt/admittedWorkspace';
 
 const done = { date: '2026-12-01', section: 'done' } as const;
 const scheduled = { date: '2026-12-02', section: 'scheduled' } as const;
 function fixture() {
   const commands: WorkspaceCommand[] = [];
-  let finish!: (value: unknown) => void;
-  const command = vi.fn((c: WorkspaceCommand) => {
+  type Receipt = Awaited<WorkspaceTicket['accepted']>;
+  let finish!: (value: Receipt['value']) => void;
+  const command = (c: WorkspaceCommand): WorkspaceTicket => {
     commands.push(c);
     return {
-      accepted: new Promise((resolve) => {
-        finish = (value) => resolve({ value });
+      id: commands.length,
+      accepted: new Promise<Receipt>((resolve) => {
+        finish = (value) => resolve({ id: commands.length, source: 'local', revision: commands.length, slices: 1, value });
       }),
     };
-  });
-  const cards = pendingCards({ command: command as AdmittedWorkspace['command'] });
+  };
+  const cards = pendingCards({command});
   return {
     cards,
     commands,
-    finish: async (value: unknown) => {
+    finish: async (value: Receipt['value']) => {
       finish(value);
       await Promise.resolve();
     },

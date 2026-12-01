@@ -41,12 +41,27 @@ function probe(worker: boolean): Plugin {
     transform(source, id) {
       const file = id.split('/').at(-1);
       if (!id.includes('/src/') || !file) return;
+      if (process.env['LAB_JOIN_CUT'] && file === 'contentReader.ts')
+        return edit(
+          source,
+          "if (batch === 31) throw Error('More writing remains to load. Check again to continue.');",
+          'if (batch === 31) break;',
+        );
+      if (process.env['LAB_JOIN_CUT'] && file === 'deviceEnrollment.ts') {
+        const afterInstall = /(await owner\.installWriting\([\s\S]*?\);\s*)(return view\()/;
+        if (!afterInstall.test(source)) throw Error('Missing durable joining install boundary');
+        return source.replace(
+          afterInstall,
+          "$1throw Error('Fixture cut after durable joined install'); $2",
+        );
+      }
       if (!worker && file === 'workspaceUi.tsx') {
         return edit(
           source,
           'const [snapshot, setSnapshot] = useState(() => workspace.read());',
           `const [snapshot, setSnapshot] = useState(() => workspace.read());
           useLayoutEffect(() => {
+            (globalThis as any).__fixtureSlotId=slotId;
             (globalThis as any).__seedHistoryCards = async (start:number, size:number, count:number) => {
               if (!Number.isSafeInteger(start) || start<0 || !Number.isSafeInteger(count) || count<1 || count>32 || size<32 || size*count>12288) throw Error('Invalid seed part');
               const date = new Date(Date.UTC(2040,0,3+Math.floor(start/128))).toISOString().slice(0,10);
@@ -257,6 +272,21 @@ export default defineConfig(async (env) => {
                 app: 'index.html',
                 local: 'local.html',
                 dense: 'test/history-create-lab/dense.html',
+              },
+            },
+          },
+        }
+      : {}),
+    ...(process.env['LAB_JOIN_ENTRY']
+      ? {
+          build: {
+            ...base.build,
+            rollupOptions: {
+              ...base.build?.rollupOptions,
+              input: {
+                app: 'index.html',
+                local: 'local.html',
+                provision: 'scripts/performance/deep-enrollment/provision.html',
               },
             },
           },
