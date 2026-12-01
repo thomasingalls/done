@@ -1,0 +1,7 @@
+# Phase 696. Does the near-limit checkpoint reach both devices?
+
+Yes. The same 110-card fixture that required 4,108,972 installation bytes in phase 692 completed Create, independent admission, native install, and a cold offline open on both devices. A's Create took 11.87 s to display successful publication. B's independent Verify took 13.88 s to the confirmed result. A read-only service query verified that the two signers differed. On each device the instrumented production owner reported sequence 2 after its native commit and readback. The derived update was 1,368,812 bytes and the local installation record was 2,740,145 bytes, or 4,108,957 bytes together. The conservative estimate uses a wider reader epoch.
+
+Both browser processes were closed. Each reopened offline with its saved device credential and device-lock code and showed 110 generated cards totalling 1,320,000 characters in the workspace view. This census checks count and text length. The signed install and its readback perform the product's integrity checks. This case does not measure a baseline replacement or the cost on a phone. No limits were raised.
+
+[Device, service and reopen observations](events.json). Use LAB_SNAPSHOT for phase 692's 110-card fixture, LAB_BUILD for this phase's test-only build, LAB_ARTIFACTS for disposable output and LAB_LIFECYCLE for the event JSON path. Run Playwright with test/history-create-lab/playwright.config.ts. Production code has no hook. No connection to a real account or public service is required.

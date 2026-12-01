@@ -53,7 +53,11 @@ function probe(worker: boolean): Plugin {
               const lines = Array.from({length:count},(_,i)=>('seed691'+(start+i).toString(36).padStart(3,'0')).padEnd(size,'x'));
               return (await workspace.command({kind:'copy',to:{date,section:'done'},lines}).accepted).value;
             };
-            return () => { delete (globalThis as any).__seedHistoryCards };
+            (globalThis as any).__generatedCensus = () => {
+              const cards = workspace.read().cards.filter(c=>c.text.startsWith('seed691'));
+              return {count:cards.length, total:cards.reduce((sum,c)=>sum+c.text.length,0)};
+            };
+            return () => { delete (globalThis as any).__seedHistoryCards; delete (globalThis as any).__generatedCensus };
           },[workspace]);`,
         );
       }
@@ -64,6 +68,12 @@ function probe(worker: boolean): Plugin {
       };
       if (file === 'accountCapture.ts' || file === 'accountReceive.ts') {
         c = sites(c, file);
+        if (file === 'accountReceive.ts')
+          mark(
+            'promote([result!.update]);',
+            'installed-after-readback',
+            ', result!.installed.sequence, result!.update.length, bytes.length',
+          );
         if (file === 'accountCapture.ts') {
           c = edit(
             c,

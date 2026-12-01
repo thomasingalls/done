@@ -1,0 +1,86 @@
+[
+  {
+    "atMs": 8129,
+    "stage": "A-online",
+    "data": {
+      "asset": "firstDeviceOwner.worker-CKy3sFIq.js"
+    }
+  },
+  {
+    "atMs": 11810,
+    "stage": "create",
+    "data": null
+  },
+  {
+    "atMs": 23676,
+    "stage": "published",
+    "data": null
+  },
+  {
+    "atMs": 28012,
+    "stage": "B-online",
+    "data": {
+      "asset": "enrollmentOwner.worker-CdDvphDn.js"
+    }
+  },
+  {
+    "atMs": 31663,
+    "stage": "verify",
+    "data": null
+  },
+  {
+    "atMs": 45544,
+    "stage": "independently-admitted",
+    "data": {
+      "ciphertextBytes": 1368828
+    }
+  },
+  {
+    "atMs": 48533,
+    "stage": "A-installed",
+    "data": [
+      2,
+      1368812,
+      2740145
+    ]
+  },
+  {
+    "atMs": 49401,
+    "stage": "B-installed",
+    "data": [
+      2,
+      1368812,
+      2740145
+    ]
+  },
+  {
+    "atMs": 57160,
+    "stage": "A-cold-offline",
+    "data": {
+      "asset": "firstDeviceOwner.worker-CKy3sFIq.js"
+    }
+  },
+  {
+    "atMs": 57166,
+    "stage": "A-offline-census",
+    "data": {
+      "count": 110,
+      "total": 1320000
+    }
+  },
+  {
+    "atMs": 62204,
+    "stage": "B-cold-offline",
+    "data": {
+      "asset": "enrollmentOwner.worker-CdDvphDn.js"
+    }
+  },
+  {
+    "atMs": 62210,
+    "stage": "B-offline-census",
+    "data": {
+      "count": 110,
+      "total": 1320000
+    }
+  }
+]
