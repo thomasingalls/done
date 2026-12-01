@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
-import { setup } from './service-fixture.mjs';
-import { enableMembershipStore } from '../../account-service/membershipStore.ts';
-import { createDeliveryVerification } from '../../account-service/deliveryVerification.ts';
-import { exchangeHistoryCheckpoint } from '../../account-service/historyCheckpoint.ts';
-import { decideSubmission } from '../../account-service/delivery.ts';
-import { historyCheckpointHash } from '../../account-protocol/historyCheckpoint.ts';
+import { setup } from '../service-fixture.mjs';
+import { enableMembershipStore } from '../../../account-service/membershipStore.ts';
+import { createDeliveryVerification } from '../../../account-service/deliveryVerification.ts';
+import { exchangeHistoryCheckpoint } from '../../../account-service/historyCheckpoint.ts';
+import { decideSubmission } from '../../../account-service/delivery.ts';
+import { historyCheckpointHash } from '../../../account-protocol/historyCheckpoint.ts';
 
 async function fixture(t) {
   const f = await setup(t);
@@ -72,6 +72,9 @@ async function fixture(t) {
     }
   };
   return {
+    f,
+    pair,
+    issuer,
     path: f.f.path,
     db,
     owner,
@@ -132,8 +135,8 @@ for (const [label, sql] of [
   );
 
 test('both publisher histories preserve their authenticated appends across one slice', async (t) => {
-  const { devices } = await import('./devices-fixture.mjs');
-  const { isPrunedDecision } = await import('../../account-service/prunedDecision.ts');
+  const { devices } = await import('../devices-fixture.mjs');
+  const { isPrunedDecision } = await import('../../../account-service/prunedDecision.ts');
   const f = await devices(t, 2);
   const [a, b] = f.devices;
   for (let generation = 1; generation <= 2; generation++) {
@@ -172,4 +175,37 @@ test('both publisher histories preserve their authenticated appends across one s
       Array.from({ length: 8 }, (_, i) => [i + 1, 'accepted', i < 3]),
     );
   }
+});
+
+test('a progress reply is signed, bound to this request and absent from the legacy reply', async (t) => {
+  const { f, pair, issuer, db, owner } = await fixture(t);
+  const request = await f.makeRequest('prune-step', pair, { expiresAt: 31000 });
+  const result = await exchangeHistoryCheckpoint(
+    db,
+    request,
+    issuer,
+    () => 1000,
+    () => {},
+    owner,
+  );
+  const page = await f.check(request, result);
+  assert.ok(page.remaining > 0);
+  await assert.rejects(() => f.check(request, { ok: true, page: { ...page, remaining: 0 } }));
+  const { remaining, ...body } = page;
+  const unsignedShape = await issuer.historyPage(body);
+  await assert.rejects(() => f.check(request, { ok: true, page: unsignedShape }), /progress/i);
+  const next = await f.makeRequest('prune-step', pair, { expiresAt: 31000 });
+  await assert.rejects(() => f.check(next, result), /request changed/);
+  const legacy = await f.makeRequest('prune', pair, { expiresAt: 31000 });
+  const done = await exchangeHistoryCheckpoint(
+    db,
+    legacy,
+    issuer,
+    () => 1000,
+    () => {},
+    owner,
+  );
+  assert.equal('remaining' in (await f.check(legacy, done)), false);
+  const extra = await issuer.historyPage({ ...done.page, remaining: 0 });
+  await assert.rejects(() => f.check(legacy, { ok: true, page: extra }), /progress/i);
 });

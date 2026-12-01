@@ -34,6 +34,23 @@ function rowHeader(row: DecisionRow) {
   ]);
 }
 
+/** Exact same ordered SQLite rows, including both BLOBs and their metadata. */
+export function sameDecisionRows(actual: DecisionRow[], expected: DecisionRow[]) {
+  return (
+    actual.length === expected.length &&
+    actual.every((row, i) => {
+      const other = expected[i]!,
+        header = rowHeader(row);
+      return (
+        header !== undefined &&
+        header === rowHeader(other) &&
+        Buffer.compare(row.submission, other.submission) === 0 &&
+        Buffer.compare(row.response, other.response) === 0
+      );
+    })
+  );
+}
+
 /** Private to one mutation verifier. A service owner's clear or close drops its lifetime key. */
 export function createHistoryMutationPrefixes() {
   const owners = new WeakMap<object, Map<string, Evidence>>();

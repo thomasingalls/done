@@ -1,4 +1,5 @@
 import type { DeliveryVerification } from './deliveryVerification.ts';
+import { sameDecisionRows } from './historyMutationPrefix.ts';
 import { LedgerIntegrityError } from './publisherTips.ts';
 import {
   isPrunedCheckpoint,
@@ -100,6 +101,11 @@ class HistorySnapshotChanged extends Error {}
 // after its last proof it compares once more, so it opens its write transaction at most one time
 // more than this (phase 572). Each proof covers only what landed while the last one ran.
 const APPEND_PROOFS = 8;
+// A legal first record always makes progress, even when it alone exceeds the input budget.
+const PRUNE_SLICE_MAX_ROWS = 2048;
+const PRUNE_SLICE_MAX_BYTES = 4 * 1024 * 1024;
+const PRUNE_SLICE_PREPARE_MS = 3500;
+
 const historyMutationCensus = createHistoryMutationCensus();
 const witnessOf = (s: Snapshot) =>
   (s.publisher ? s.publisherWitness : s.promotion.delivery_witness) ?? null;
@@ -164,10 +170,11 @@ export async function exchangeHistoryCheckpoint(
     r.action === 'publish' ||
     r.action === 'admit' ||
     r.action === 'discard' ||
-    r.action === 'prune';
+    r.action === 'prune' ||
+    r.action === 'prune-step';
   // Publish, admit and discard write only history tables, which no verified tip or authority proof
   // reads, so they retire nothing. A prune replaces old wire bytes of the account it prunes under
-  // the same authority: never reuse that account's tips through it (phase 553).
+  // the same authority. Retire the account's tips unless an owned slice proves its exact rewrite.
   let pruning: string | undefined;
   const catalogRead = r.action === 'read' && r.payload === 'catalog';
   const capture = (authorityOnly = false) => {
@@ -209,7 +216,7 @@ export async function exchangeHistoryCheckpoint(
           catalog?.previous,
           catalog?.pending,
           requestedHash,
-          ...(r.action === 'prune' && catalog
+          ...((r.action === 'prune' || r.action === 'prune-step') && catalog
             ? db
                 .prepare(
                   'SELECT hash FROM history_checkpoint_records WHERE workspace_id=? AND sequence<? AND admission IS NOT NULL',
@@ -370,7 +377,7 @@ export async function exchangeHistoryCheckpoint(
       let before = capture(catalogRead);
       db.exec('ROLLBACK');
       if (!before) return no('unavailable');
-      if (r.action === 'prune') pruning = before.original.account.id;
+      if (r.action === 'prune' || r.action === 'prune-step') pruning = before.original.account.id;
       const { authority: auth, history } = catalogRead
         ? await reuseWorkspaceAuthorityHistory(before.original, issuer, reuse)
         : await verifyCurrentWorkspaceAuthorityWithHistory(before.original, issuer);
@@ -561,7 +568,10 @@ export async function exchangeHistoryCheckpoint(
         publisherSnapshots.set(head.credentialId, s);
         const publisherAuthority = selectPublisher(auth, head.credentialId);
         const ledger =
-          r.action === 'publish' || r.action === 'admit' || r.action === 'prune'
+          r.action === 'publish' ||
+          r.action === 'admit' ||
+          r.action === 'prune' ||
+          r.action === 'prune-step'
             ? await historyMutationCensus(s, publisherAuthority, reuse)
             : r.action === 'read'
               ? await verifiedHistoryReadCensus(s, publisherAuthority, reuse)
@@ -683,7 +693,26 @@ export async function exchangeHistoryCheckpoint(
       }
       const retiredSnapshots: { hash: string; receipt: string }[] = [];
       const pruned: { publisher: string | undefined; ordinal: number; bytes: Uint8Array }[] = [];
-      if (r.action === 'prune') {
+      let remaining = 0,
+        inputBytes = 0;
+      const sliceStarted = performance.now();
+      const take = (size: number) => {
+        if (r.action !== 'prune-step') return true;
+        const count = retiredSnapshots.length + pruned.length;
+        if (
+          remaining ||
+          (count > 0 &&
+            (count >= PRUNE_SLICE_MAX_ROWS ||
+              inputBytes + size > PRUNE_SLICE_MAX_BYTES ||
+              performance.now() - sliceStarted > PRUNE_SLICE_PREPARE_MS))
+        ) {
+          remaining++;
+          return false;
+        }
+        inputBytes += size;
+        return true;
+      };
+      if (r.action === 'prune' || r.action === 'prune-step') {
         if (
           !latest?.admission ||
           !previous?.admission ||
@@ -703,6 +732,8 @@ export async function exchangeHistoryCheckpoint(
           if (!old) continue; // Already compacted receipts were authenticated by get.
           if (!old.admission) throw Error('Unadmitted history cannot be pruned');
           await verifyCuts(old.checkpoint);
+          if (r.action === 'prune-step' && !take(Buffer.byteLength(JSON.stringify(old.checkpoint))))
+            continue;
           const receipt = await preparePrunedCheckpoint(
             old.checkpoint,
             old.admission,
@@ -735,6 +766,7 @@ export async function exchangeHistoryCheckpoint(
               isPrunedDecision(row.submission)
             )
               continue;
+            if (!take(row.submission.byteLength + row.response.byteLength)) continue;
             const bytes = await preparePrunedDecision(
               row,
               selectPublisher(auth, publisher),
@@ -759,6 +791,7 @@ export async function exchangeHistoryCheckpoint(
         v: 1,
         kind: 'history-checkpoint-page',
         requestHash: await historyExchangeHash(r),
+        ...(r.action === 'prune-step' ? { remaining } : {}),
         catalog: signedCatalog,
         checkpoint: selected?.checkpoint ?? null,
         admission: selected?.admission ?? completedAdmission,
@@ -820,6 +853,45 @@ export async function exchangeHistoryCheckpoint(
         credentialId: r.credentialId,
         action: 'checkpoint',
       });
+      // Capture the exact postimage before changing a row. Any later appends already passed
+      // appendView's full comparison. Only the original fully verified prefix seeds delivery.
+      const replacements = new Map<string | undefined, Map<number, Uint8Array>>();
+      const readbacks: (() => () => void)[] = [];
+      if (r.action === 'prune-step' && reuse?.tips) {
+        for (const row of pruned) {
+          const stream = replacements.get(row.publisher) ?? new Map<number, Uint8Array>();
+          stream.set(row.ordinal, row.bytes);
+          replacements.set(row.publisher, stream);
+        }
+        for (const [id, source] of publisherSnapshots) {
+          const changes = replacements.get(source.publisher);
+          if (!changes) continue;
+          const tail = snapshot(db, r.workspaceId, source.publisher, source.rows.length);
+          if (!tail) throw new LedgerIntegrityError();
+          const rows = source.rows.map((row) => {
+            const bytes = changes.get(row.ordinal);
+            return bytes ? { ...row, submission: bytes } : row;
+          });
+          const expected = rows.concat(tail.rows);
+          const header = snapshotBytes({ ...tail, rows: [] });
+          readbacks.push(() => {
+            const stored = snapshot(db, r.workspaceId, source.publisher);
+            if (
+              !stored ||
+              snapshotBytes({ ...stored, rows: [] }) !== header ||
+              !sameDecisionRows(stored.rows, expected)
+            )
+              throw new LedgerIntegrityError();
+            return historyMutationCensus.prepareOwnedReplacement(
+              { ...source, rows },
+              ledgerAuthorities.get(id)!,
+              reuse,
+              ledgers.get(id)!,
+            );
+          });
+        }
+        if (readbacks.length !== replacements.size) throw new LedgerIntegrityError();
+      }
       for (const item of retiredSnapshots)
         db.prepare(
           'UPDATE history_checkpoint_records SET checkpoint=? WHERE workspace_id=? AND hash=?',
@@ -864,9 +936,12 @@ export async function exchangeHistoryCheckpoint(
           'INSERT INTO history_checkpoint_catalog VALUES (?,?) ON CONFLICT(workspace_id) DO UPDATE SET value=excluded.value',
         ).run(p.workspaceId, JSON.stringify(signedCatalog));
       hook('before-commit', 'history-checkpoint');
+      const transfers = readbacks.map((read) => read());
       checkHistoryExchangeLifetime(r.expiresAt, now());
       complete?.();
       db.exec('COMMIT');
+      for (const install of transfers) install();
+      if (r.action === 'prune-step' && reuse?.tips) pruning = undefined;
       hook('after-commit', 'history-checkpoint');
       return { ok: true as const, page };
     } catch (cause) {
@@ -876,7 +951,7 @@ export async function exchangeHistoryCheckpoint(
       rethrowAuthorization(cause);
       return no('unavailable');
     } finally {
-      // After every attempt, including one that committed and then failed to answer. Authority
+      // Atomic prune and unsuccessful slice attempts retire the old captures. Authority
       // proofs stay: a prune changes no authority header byte, and they are keyed by those bytes.
       if (pruning) reuse?.tips?.invalidateAccount(pruning);
     }

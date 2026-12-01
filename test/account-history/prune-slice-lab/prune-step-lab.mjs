@@ -5,14 +5,14 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { writeFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import { AccountCore } from '../../account-service/core.ts';
+import { AccountCore } from '../../../account-service/core.ts';
 import { randomUUID } from 'node:crypto';
-import { client as c } from './client.mjs';
-import { setup } from './service-fixture.mjs';
-import { policy } from '../account-core/fixtures.mjs';
-import { query } from '../account-service-inbound/oracle.mjs';
-import { historyCheckpointHash } from '../../account-protocol/historyCheckpoint.ts';
-import { verifyHistoryCheckpointPage } from '../../account-protocol/historyExchange.ts';
+import { client as c } from '../client.mjs';
+import { setup } from '../service-fixture.mjs';
+import { policy } from '../../account-core/fixtures.mjs';
+import { query } from '../../account-service-inbound/oracle.mjs';
+import { historyCheckpointHash } from '../../../account-protocol/historyCheckpoint.ts';
+import { verifyHistoryCheckpointPage } from '../../../account-protocol/historyExchange.ts';
 const old = process.env.PRUNE_LAB_REFERENCE;
 const { AccountCore: Released } = await import(
   pathToFileURL(resolve(old, 'account-service/core.ts')).href

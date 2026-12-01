@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 import { DatabaseSync } from 'node:sqlite';
-import { setup } from './service-fixture.mjs';
-import { historyHttp } from './http-fixture.mjs';
-import { client as c } from './client.mjs';
+import { setup } from '../service-fixture.mjs';
+import { historyHttp } from '../http-fixture.mjs';
+import { client as c } from '../client.mjs';
 
 const size = Number(process.env.HISTORY_AUTO_PRUNE_ROWS);
 test('automatic prune with an uncertain HTTP outcome', { skip: !size }, async (t) => {

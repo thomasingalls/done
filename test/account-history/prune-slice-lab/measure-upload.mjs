@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 // Installed beside service-fixture.mjs in the disposable overlay. Time only the submitting
 // owner's census. Each arm has one measured upload; timings include time yielded to other work.
-const delivery = new URL('../../account-service/delivery.ts', import.meta.url).href;
+const delivery = new URL('../../../account-service/delivery.ts', import.meta.url).href;
 registerHooks({
   load(url, ctx, next) {
     if (url !== delivery) return next(url, ctx);
@@ -53,10 +53,10 @@ registerHooks({
     };
   },
 });
-const { setup } = await import('./service-fixture.mjs');
-const { AccountCore } = await import('../../account-service/core.ts');
-const { policy } = await import('../account-core/fixtures.mjs');
-const { historyCheckpointHash } = await import('../../account-protocol/historyCheckpoint.ts');
+const { setup } = await import('../service-fixture.mjs');
+const { AccountCore } = await import('../../../account-service/core.ts');
+const { policy } = await import('../../account-core/fixtures.mjs');
+const { historyCheckpointHash } = await import('../../../account-protocol/historyCheckpoint.ts');
 
 test('upload verification between committed prune slices', async (t) => {
   const n = Number(process.env.PRUNE_LAB_ROWS || 149);

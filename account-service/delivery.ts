@@ -1181,7 +1181,7 @@ async function restoreHistoryCensus(s: Snapshot, auth: Authority, prior: Verifie
  * caller and service lifetime can reuse its previous successful verification. */
 export function createHistoryMutationCensus() {
   const inspect = createHistoryMutationPrefixes();
-  return async (
+  const verify = async (
     s: Snapshot,
     auth: Authority,
     reuse?: DeliveryVerification,
@@ -1202,6 +1202,24 @@ export function createHistoryMutationCensus() {
     if (result.complete) evidence?.remember(result);
     return result;
   };
+  return Object.assign(verify, {
+    prepareOwnedReplacement(
+      s: Snapshot,
+      auth: Authority,
+      reuse: DeliveryVerification,
+      result: LedgerCensus,
+    ) {
+      const verified = CompleteLedgerCensus.start(result.complete, s, auth);
+      if (verified.count !== s.rows.length)
+        throw new CensusContinuationError('Incomplete replacement');
+      const evidence = inspect(s, auth, reuse);
+      const publishTip = reuse.tips?.prepareReplacement(s, auth, verified);
+      return () => {
+        evidence?.remember(verified);
+        publishTip?.();
+      };
+    },
+  });
 }
 export function unchanged(
   db: DatabaseSync,

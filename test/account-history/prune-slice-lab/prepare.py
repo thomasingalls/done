@@ -27,6 +27,14 @@ if args.warm_tip:
     (target / fixture.parent).mkdir(parents=True)
     shutil.copyfile(repo / fixture, target / fixture)
 parts = ["service"] + (["warm-tip"] if args.warm_tip else []) + (["client"] if args.client else [])
+# Reconstruct the historical experiment from the exact seven source files it overlaid.
+# The product has since adopted sliced pruning. The archived input hashes still have to match.
+pinned = "56672b3cd61230514a71a3caf373c1010c6e7a2e"
+inputs = {name for part in ("service", "client", "warm-tip")
+          for name in json.loads((lab / (part + ".sha256.json")).read_text())}
+for name in inputs:
+    (target / name).write_bytes(subprocess.check_output(
+        ["git", "show", f"{pinned}:{name}"], cwd=repo))
 for part in parts:
     hashes = json.loads((lab / (part + ".sha256.json")).read_text())
 
@@ -42,5 +50,6 @@ for part in parts:
 for name in ["prune-step-lab.mjs", "prune-step-paired-lab.mjs", "measure-upload.mjs"] + (
     ["prune-step-scheduler-lab.mjs"] if args.client else []
 ) + (["prune-step-tip-lab.mjs"] if args.warm_tip else []):
-    shutil.copyfile(lab / name, target / "test" / "account-history" / name)
+    (target / "test" / "account-history" / name).write_text(
+        f"import './prune-slice-lab/{name}';\n")
 print(target)

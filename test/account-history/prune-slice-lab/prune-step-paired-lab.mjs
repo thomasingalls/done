@@ -6,13 +6,13 @@ import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { setup } from './service-fixture.mjs';
-import { enableMembershipStore } from '../../account-service/membershipStore.ts';
-import { createDeliveryVerification } from '../../account-service/deliveryVerification.ts';
-import { exchangeHistoryCheckpoint } from '../../account-service/historyCheckpoint.ts';
-import { historyCheckpointHash } from '../../account-protocol/historyCheckpoint.ts';
+import { setup } from '../service-fixture.mjs';
+import { enableMembershipStore } from '../../../account-service/membershipStore.ts';
+import { createDeliveryVerification } from '../../../account-service/deliveryVerification.ts';
+import { exchangeHistoryCheckpoint } from '../../../account-service/historyCheckpoint.ts';
+import { historyCheckpointHash } from '../../../account-protocol/historyCheckpoint.ts';
 const base = '5b215616c61f8dabed06f3df918917f12a208400';
-const root = new URL('../../', import.meta.url);
+const root = new URL('../../../', import.meta.url);
 const referenceFiles = new Set(['historyCheckpoint.ts', 'delivery.ts', 'prunedDecision.ts']);
 const marker = '?history-verification-reference';
 const loaded = new Set();
@@ -36,13 +36,13 @@ registerHooks({
       format: 'module-typescript',
       shortCircuit: true,
       source: execFileSync('git', ['show', base + ':account-service/' + file], {
-        cwd: process.env.PRUNE_LAB_REFERENCE,
+        cwd: process.env.PRUNE_LAB_REFERENCE ?? root,
       }),
     };
   },
 });
 const { exchangeHistoryCheckpoint: reference } = await import(
-  '../../account-service/historyCheckpoint.ts' + marker
+  '../../../account-service/historyCheckpoint.ts' + marker
 );
 assert.deepEqual(loaded, referenceFiles);
 
@@ -164,10 +164,12 @@ test('each committed prefix agrees with the pinned full verifier', async (t) => 
       bad = await run(exchangeHistoryCheckpoint, db, owner, 'prune-step');
     assert.equal(bad.ok, false);
     assert.equal(fingerprint(db), before);
-    writeFileSync(
-      process.env.PRUNE_LAB_PAIRED_OUTPUT,
-      JSON.stringify({ results, warmChangeRefused: true }, null, 2),
-    );
+    assert.ok(new Set(results.map((r) => r.prefix)).size > 1);
+    if (process.env.PRUNE_LAB_PAIRED_OUTPUT)
+      writeFileSync(
+        process.env.PRUNE_LAB_PAIRED_OUTPUT,
+        JSON.stringify({ results, warmChangeRefused: true }, null, 2),
+      );
   } finally {
     owner.close();
     db.close();
