@@ -42,6 +42,7 @@ const fixture = async (
   preparation: Preparation,
   seed: Uint8Array[] = [],
   beforeBatch?: (n: number) => Promise<void> | void,
+  today = () => TODAY,
 ) => {
   const disk: Uint8Array[] = seed.map((b) => b.slice()),
     wal: Uint8Array[] = [];
@@ -75,7 +76,7 @@ const fixture = async (
     (options) => createAdmissionOwner(carrier, options),
     {
       identity,
-      today: () => TODAY,
+      today,
       validateReceive: () => {},
       ...(preparation === 'account-text'
         ? { captureSources: true, suppressEmptySources: true }
@@ -457,6 +458,29 @@ describe.each(preparations)('%s split compose', (preparation) => {
         .sort(),
     ).toEqual([text, 'later'].sort());
     expect(cardText(cold.workspace, prefix.id)).toBe(text);
+  });
+  it('retains the unsaved suffix if the day freezes after the first slice', async () => {
+    let date = TODAY;
+    const f = await fixture(preparation, [], undefined, () => date);
+    const list = pendingCards(f.workspace);
+    const text = 's'.repeat(16000);
+    const detach = f.workspace.outgoing(() => {
+      date = '2027-01-01';
+    });
+    list.submit({ date: TODAY, section: 'done' }, text);
+    await expect.poll(() => list.read()[0]?.refusal).toContain('Part of this card');
+    const card = f.workspace.read().cards[0]!;
+    expect(card.text + list.read()[0]!.text).toBe(text);
+    expect(card.text.length).toBe(TEXT_SLICE_UNITS);
+    const head = list.read()[0]!;
+    list.retry(head.id);
+    await expect.poll(() => list.read()[0]?.refusal).toContain('Part of this card');
+    expect(list.read()[0]!.text).toBe(head.text);
+    detach();
+    date = TODAY;
+    list.retry(head.id);
+    await expect.poll(() => list.read().length).toBe(0);
+    expect(f.workspace.read().cards.map((c) => [c.id, c.text])).toEqual([[card.id, text]]);
   });
   it('a crash between slices leaves the card with its saved slices; the rest is not kept', async () => {
     let armed = 0,

@@ -513,7 +513,13 @@ export const createAdmittedWorkspace = async (
         }
       }
       // A later slice of a split command reports the business result of its first slice.
-      state.value = intent.continuation ? basis.value : result.value;
+      state.value =
+        intent.continuation &&
+        result.value &&
+        intent.command.kind === 'text' &&
+        intent.command.target.kind === 'card'
+          ? { id: intent.command.target.id }
+          : result.value;
       let update = own(new Uint8Array(updates.length ? Y.mergeUpdates(updates) : [0, 0])),
         remaining = result.remaining;
       if (update.length > MAX_JOURNAL_UPDATE) {
@@ -696,7 +702,10 @@ export const createAdmittedWorkspace = async (
           basis.selections = selections;
           basis.group = intent.group;
           // A later slice of a split command reports the business result of its first slice.
-          if (!intent.continuation) basis.value = true;
+          basis.value =
+            intent.continuation && command.target.kind === 'card'
+              ? { id: command.target.id }
+              : true;
           outcomes.set(intent.group, basis.value);
           directRevision = verifiedRevision = revision;
           verifiedTransactions = projectionTransactions;
@@ -842,10 +851,12 @@ export const createAdmittedWorkspace = async (
       const completed = ticket.accepted
         .then((receipt) => {
           const value = outcomes.has(group) ? outcomes.get(group)! : false;
-          return {
-            ...receipt,
-            value: retrySuffix && value ? { id: retrySuffix.target.id } : value,
-          };
+          if (
+            (!value || value === TOO_LARGE_FOR_ONE_ACTION) &&
+            (savedSuffix.has(group) || retrySuffix)
+          )
+            throw Error('Compose continuation was refused');
+          return { ...receipt, value };
         })
         .catch((cause) => {
           const suffix = savedSuffix.get(group) ?? retrySuffix;
