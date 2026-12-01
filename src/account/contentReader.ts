@@ -220,7 +220,21 @@ export async function openApprovedWriting(
         state.active = true;
         await input.save();
       }
-      for (let batch = 0; batch < 32; batch++) {
+      const handoff = import.meta.env?.['VITE_ACCOUNT_JOIN_HANDOFF'] === '1' && !!state.history;
+      for (let batch = 0; ; batch++) {
+        // Only a freshly replayed prefix with a verified history anchor can transfer to the
+        // ordinary receiver. The signed observed head is its fixed first-open goal.
+        if (
+          handoff &&
+          (batch >= 32 || count >= 4096) &&
+          base.prefix.position < base.prefix.observedThrough
+        ) {
+          if (!hasPendingUpdates(doc)) break;
+          if (count >= 4096)
+            throw Error(
+              'This device needs a newer writing snapshot to finish loading its dependencies. The saved connection is kept.',
+            );
+        }
         guard();
         const r = {
           serviceId: base.service.id,
@@ -263,7 +277,8 @@ export async function openApprovedWriting(
           state.prefix = { ...base.prefix };
           await input.save();
           if (base.prefix.position === base.prefix.observedThrough) break;
-          if (batch === 31) throw Error('More writing remains to load. Check again to continue.');
+          if (!handoff && batch === 31)
+            throw Error('More writing remains to load. Check again to continue.');
         } finally {
           bytes.fill(0);
           page.fill(0);

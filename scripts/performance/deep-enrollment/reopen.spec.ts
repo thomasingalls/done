@@ -11,7 +11,13 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
     root = process.env['LAB_OUT']!,
     mode = process.env['LAB_JOIN_CHECK']!,
     origin = 'http://localhost:53221';
-  if (mode !== 'released' && mode !== 'cut' && mode !== 'gate')
+  if (
+    mode !== 'released' &&
+    mode !== 'cut' &&
+    mode !== 'gate' &&
+    mode !== 'live' &&
+    mode !== 'park'
+  )
     throw Error('Expected released or cut');
   mkdirSync(root, { mode: 0o700 });
   for (const name of mode === 'released'
@@ -84,9 +90,153 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
     }
     let ctx = await profile();
     try {
+      let parkedReads = 0;
+      if (mode === 'park') {
+        // Fixture generation goes directly to the real bounded, signature-checking SQLite
+        // read owner. No relaxed reader, signatures, or fabricated head enter the saved slot.
+        const { AccountCore } = await import('../../../account-service/core.ts');
+        const { PrivateAuthority } = await import('../../../account-service/authority.ts');
+        const dir = join(root, 'service'),
+          pin = JSON.parse(readFileSync(join(dir, 'pin.json'), 'utf8'));
+        const key = readFileSync(join(dir, 'operator.key'));
+        const signer = PrivateAuthority.open(join(dir, 'authority.sqlite'), pin, key);
+        const core = new AccountCore(
+          join(dir, 'account.sqlite'),
+          { origin, rpId: 'localhost' },
+          { sessions: { pin, operatorKey: key }, membershipContinuation: true },
+        );
+        ctx.once('close', () => {
+          core.close();
+          signer.close();
+          key.fill(0);
+        });
+        await ctx.route(origin + '/__join_fixture_signed_page', async (route) => {
+          const wire = route.request().postDataBuffer();
+          if (!wire) throw Error('Missing fixture request');
+          const answer = await signer.readInbound(core, new Uint8Array(wire));
+          if (answer.kind !== 'decision') throw Error('Fixture page refused');
+          parkedReads++;
+          if (parkedReads % 256 === 0)
+            writeFileSync(join(root, 'park.json'), JSON.stringify({ parkedReads }));
+          await route.fulfill({
+            status: 200,
+            body: Buffer.from(answer.bytes),
+            contentType: 'application/octet-stream',
+          });
+        });
+      }
       const p = await enter(ctx);
       const button = p.getByRole('button', { name: 'Open your writing', exact: true });
       await button.click();
+      if (mode === 'live') {
+        const started = Date.now();
+        const status = (page: typeof p) =>
+          page.getByRole('status').filter({ hasText: 'changes checked' });
+        const position = async (page: typeof p) => {
+          const value = (await status(page).allTextContents()).join(' ');
+          return Number(/(\d+) of \d+ changes checked/.exec(value)?.[1] ?? 0);
+        };
+        await expect(status(p)).toBeVisible({ timeout: 120000 });
+        const installed = await position(p);
+        expect(installed).toBeLessThan(acceptedAfterCheckpoint);
+        await expect.poll(() => position(p), { timeout: 120000 }).toBeGreaterThan(installed);
+        const beforeClose = await position(p);
+        await ctx.close();
+        ctx = await profile();
+        const resumed = await enter(ctx);
+        await expect(status(resumed)).toBeVisible({ timeout: 120000 });
+        const afterOpen = await position(resumed);
+        expect(afterOpen).toBeGreaterThanOrEqual(beforeClose);
+        const card = resumed.locator('.card').filter({ hasText: postCheckpointCard });
+        const observations: { ms: number; position: number }[] = [];
+        try {
+          await expect
+            .poll(
+              async () => {
+                const n = await position(resumed);
+                if (n && n !== observations.at(-1)?.position) {
+                  observations.push({ ms: Date.now() - started, position: n });
+                  writeFileSync(join(root, 'progress.json'), JSON.stringify(observations));
+                }
+                return card.isVisible();
+              },
+              {
+                timeout: Number(process.env['LAB_JOIN_WAIT_MS'] ?? 1500000),
+                intervals: [1000, 2000],
+              },
+            )
+            .toBe(true);
+        } catch (e) {
+          console.info(
+            'Joining status at deadline:',
+            (await status(resumed).allTextContents()).join(' '),
+          );
+          throw e;
+        }
+        const finishedMs = Date.now() - started;
+        await ctx.close();
+        ctx = await profile();
+        const offline = await enter(ctx, true);
+        await expect(
+          offline.locator('.card').filter({ hasText: postCheckpointCard }),
+        ).toBeVisible();
+        await add(offline, 'Completed join opens offline');
+        await expect(
+          offline.locator('.card').filter({ hasText: 'Completed join opens offline' }),
+        ).toBeVisible();
+        writeFileSync(
+          join(root, 'result.json'),
+          JSON.stringify({
+            mode,
+            acceptedAfterCheckpoint,
+            installed,
+            beforeClose,
+            afterOpen,
+            finishedMs,
+            offlineEditor: true,
+          }),
+        );
+        return;
+      }
+      if (mode === 'park') {
+        await expect(
+          p.getByText('Fixture saved 4096 verified receipts', { exact: false }),
+        ).toBeVisible({ timeout: 900000 });
+        expect(parkedReads).toBe(4096);
+        await ctx.close();
+        await stopService(host);
+        host = await startService(
+          join(root, 'service'),
+          process.env['LAB_OLDER_BUILD']!,
+          true,
+          true,
+        );
+        ctx = await profile();
+        const restored = await enter(ctx);
+        await restored.getByRole('button', { name: 'Open your writing', exact: true }).click();
+        const started = Date.now();
+        await expect(restored.locator('.card').filter({ hasText: postCheckpointCard })).toBeVisible(
+          { timeout: 850000 },
+        );
+        const installedMs = Date.now() - started;
+        await ctx.close();
+        ctx = await profile();
+        const offline = await enter(ctx, true);
+        await expect(offline.locator('.card').filter({ hasText: postCheckpointCard })).toBeVisible({
+          timeout: 180000,
+        });
+        writeFileSync(
+          join(root, 'result.json'),
+          JSON.stringify({
+            mode,
+            parkedReads,
+            acceptedAfterCheckpoint,
+            installedMs,
+            offlineEditor: true,
+          }),
+        );
+        return;
+      }
       const reason =
         mode === 'released'
           ? 'More writing remains to load. Check again to continue.'

@@ -41,12 +41,35 @@ function probe(worker: boolean): Plugin {
     transform(source, id) {
       const file = id.split('/').at(-1);
       if (!id.includes('/src/') || !file) return;
-      if (process.env['LAB_JOIN_CUT'] && file === 'contentReader.ts')
-        return edit(
-          source,
-          "if (batch === 31) throw Error('More writing remains to load. Check again to continue.');",
-          'if (batch === 31) break;',
+      if (process.env['LAB_JOIN_PARK'] && file === 'contentReader.ts') {
+        // Assemble authentic single-entry receipts directly in a disposable vault. Save the old
+        // tuple once at its real cap, without 128 UI presses or 4,095 intermediate rewrites.
+        const begin = source.indexOf('page = await privateDeliveryPost(');
+        const end = source.indexOf('if (!page)', begin);
+        if (begin < 0 || end < 0) throw Error('Join fixture page call changed');
+        source =
+          source.slice(0, begin) +
+          "page = new Uint8Array(await (await fetch('/__join_fixture_signed_page', {method:'POST',body:bytes,signal:input.signal})).arrayBuffer());\n" +
+          source.slice(end);
+        const assigned = source.indexOf(
+          'state.prefix =',
+          source.indexOf('state.events.push(wire)'),
         );
+        const save = source.indexOf('await input.save()', assigned);
+        if (assigned < 0 || save < 0) throw Error('Join fixture save boundary changed');
+        source =
+          source.slice(0, save) +
+          source
+            .slice(save)
+            .replace(
+              'await input.save()',
+              "if (count === 4096) {await input.save(); throw Error('Fixture saved 4096 verified receipts');}",
+            );
+        return edit(source, 'if (!handoff && batch === 31)', 'if (false && batch === 31)');
+      }
+      if (process.env['LAB_JOIN_CUT'] && file === 'contentReader.ts') {
+        return edit(source, "import.meta.env?.['VITE_ACCOUNT_JOIN_HANDOFF'] === '1'", 'true');
+      }
       if (process.env['LAB_JOIN_CUT'] && file === 'deviceEnrollment.ts') {
         const afterInstall = /(await owner\.installWriting\([\s\S]*?\);\s*)(return view\()/;
         if (!afterInstall.test(source)) throw Error('Missing durable joining install boundary');
