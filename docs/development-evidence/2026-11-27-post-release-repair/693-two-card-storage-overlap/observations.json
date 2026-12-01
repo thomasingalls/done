@@ -1,0 +1,820 @@
+[
+  {
+    "mode": "idle",
+    "stagesMsFromEnterDispatch": [],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 1.6,
+    "journalMs": [
+      9.3,
+      657
+    ],
+    "domMs": 11.8,
+    "frameMs": 13.8,
+    "composeStates": [
+      [
+        -28.2,
+        false,
+        true,
+        false
+      ],
+      [
+        -19.9,
+        false,
+        false,
+        false
+      ],
+      [
+        11.7,
+        true,
+        false,
+        false
+      ],
+      [
+        11.9,
+        true,
+        true,
+        false
+      ],
+      [
+        12,
+        false,
+        true,
+        false
+      ],
+      [
+        28,
+        false,
+        false,
+        false
+      ],
+      [
+        659,
+        true,
+        false,
+        false
+      ],
+      [
+        659.2,
+        true,
+        true,
+        false
+      ],
+      [
+        659.3,
+        false,
+        true,
+        false
+      ],
+      [
+        677,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        27.3,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ],
+    "secondCard": {
+      "offsetMs": 652,
+      "trustedKeydownMs": 1.5,
+      "journalMs": [
+        5
+      ],
+      "domMs": 7,
+      "frameMs": 8.3,
+      "nextKeyRetained": true,
+      "activeAtDispatch": [
+        {
+          "site": "accountReceive.ts:deliveryStatus:3848",
+          "entryMs": -339.6,
+          "grantMs": -318.6,
+          "releaseMs": 615.4
+        }
+      ]
+    }
+  },
+  {
+    "mode": "create",
+    "stagesMsFromEnterDispatch": [
+      [
+        -52.3,
+        "prepare"
+      ],
+      [
+        -2,
+        "replay-start"
+      ],
+      [
+        7820.8,
+        "replay-end"
+      ],
+      [
+        7821,
+        "canonical-copy"
+      ],
+      [
+        7821.7,
+        "encode"
+      ],
+      [
+        7821.8,
+        "coverage",
+        8069
+      ],
+      [
+        7822.1,
+        "encrypt"
+      ],
+      [
+        7822.3,
+        "encrypted"
+      ],
+      [
+        7822.7,
+        "verify-sealed"
+      ],
+      [
+        7824.9,
+        "checkpoint-ready"
+      ],
+      [
+        7825,
+        "generated-cards",
+        0,
+        0
+      ],
+      [
+        7825,
+        "prepared"
+      ],
+      [
+        7826.4,
+        "size-verdict",
+        "new",
+        26711,
+        false
+      ],
+      [
+        8268.8,
+        "size-verdict",
+        "pending",
+        26711,
+        false
+      ]
+    ],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 1.4,
+    "journalMs": [
+      7.3,
+      655.6
+    ],
+    "domMs": 9.5,
+    "frameMs": 11.5,
+    "composeStates": [
+      [
+        -313,
+        false,
+        true,
+        false
+      ],
+      [
+        -305.9,
+        false,
+        false,
+        false
+      ],
+      [
+        9.5,
+        true,
+        false,
+        false
+      ],
+      [
+        9.6,
+        true,
+        true,
+        false
+      ],
+      [
+        9.7,
+        false,
+        true,
+        false
+      ],
+      [
+        27.9,
+        false,
+        false,
+        false
+      ],
+      [
+        657.5,
+        true,
+        false,
+        false
+      ],
+      [
+        657.5,
+        true,
+        true,
+        false
+      ],
+      [
+        657.6,
+        false,
+        true,
+        false
+      ],
+      [
+        677.3,
+        false,
+        false,
+        false
+      ],
+      [
+        8397.2,
+        false,
+        false,
+        true
+      ],
+      [
+        8400,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        27.4,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ],
+    "secondCard": {
+      "offsetMs": 650,
+      "trustedKeydownMs": 1.9,
+      "journalMs": [
+        5.6
+      ],
+      "domMs": 7.5,
+      "frameMs": 9,
+      "nextKeyRetained": true,
+      "activeAtDispatch": [
+        {
+          "site": "accountReceive.ts:deliveryStatus:3848",
+          "entryMs": -318.2,
+          "grantMs": -311.8,
+          "releaseMs": 666.1
+        }
+      ]
+    }
+  },
+  {
+    "mode": "idle",
+    "stagesMsFromEnterDispatch": [],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 1.6,
+    "journalMs": [
+      26.1,
+      671.8
+    ],
+    "domMs": 29.9,
+    "frameMs": 32.7,
+    "composeStates": [
+      [
+        -27.1,
+        false,
+        true,
+        false
+      ],
+      [
+        -18.1,
+        false,
+        false,
+        false
+      ],
+      [
+        29.8,
+        true,
+        false,
+        false
+      ],
+      [
+        30.1,
+        true,
+        true,
+        false
+      ],
+      [
+        30.1,
+        false,
+        true,
+        false
+      ],
+      [
+        32,
+        false,
+        false,
+        false
+      ],
+      [
+        676.3,
+        true,
+        false,
+        false
+      ],
+      [
+        676.6,
+        true,
+        true,
+        false
+      ],
+      [
+        676.6,
+        false,
+        true,
+        false
+      ],
+      [
+        678.9,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        31.6,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ],
+    "secondCard": {
+      "offsetMs": 651,
+      "trustedKeydownMs": 1.8,
+      "journalMs": [
+        20.8
+      ],
+      "domMs": 25.4,
+      "frameMs": 26.7,
+      "nextKeyRetained": true,
+      "activeAtDispatch": []
+    }
+  },
+  {
+    "mode": "create",
+    "stagesMsFromEnterDispatch": [
+      [
+        -51.9,
+        "prepare"
+      ],
+      [
+        -1.7,
+        "replay-start"
+      ],
+      [
+        8264.1,
+        "replay-end"
+      ],
+      [
+        8264.5,
+        "canonical-copy"
+      ],
+      [
+        8267.8,
+        "encode"
+      ],
+      [
+        8270,
+        "coverage",
+        1368812
+      ],
+      [
+        8270.4,
+        "encrypt"
+      ],
+      [
+        8271.4,
+        "encrypted"
+      ],
+      [
+        8317.5,
+        "verify-sealed"
+      ],
+      [
+        8475.8,
+        "checkpoint-ready"
+      ],
+      [
+        8476,
+        "generated-cards",
+        110,
+        1320000
+      ],
+      [
+        8476.2,
+        "prepared"
+      ],
+      [
+        8646.4,
+        "size-verdict",
+        "new",
+        4108972,
+        false
+      ]
+    ],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 1.6,
+    "journalMs": [
+      20.8,
+      671.7
+    ],
+    "domMs": 24.4,
+    "frameMs": 26.7,
+    "composeStates": [
+      [
+        -712.4,
+        false,
+        true,
+        false
+      ],
+      [
+        -700.6,
+        false,
+        false,
+        false
+      ],
+      [
+        24.4,
+        true,
+        false,
+        false
+      ],
+      [
+        24.6,
+        true,
+        true,
+        false
+      ],
+      [
+        24.6,
+        false,
+        true,
+        false
+      ],
+      [
+        28,
+        false,
+        false,
+        false
+      ],
+      [
+        676.4,
+        true,
+        false,
+        false
+      ],
+      [
+        676.6,
+        true,
+        true,
+        false
+      ],
+      [
+        676.6,
+        false,
+        true,
+        false
+      ],
+      [
+        678.8,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        27.5,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ],
+    "secondCard": {
+      "offsetMs": 650,
+      "trustedKeydownMs": 2.2,
+      "journalMs": [
+        21.7
+      ],
+      "domMs": 26.5,
+      "frameMs": 27.7,
+      "nextKeyRetained": true,
+      "activeAtDispatch": [
+        {
+          "site": "accountReceive.ts:deliveryStatus:3848",
+          "entryMs": -305.1,
+          "grantMs": -299.7,
+          "releaseMs": 1136.7
+        }
+      ]
+    }
+  },
+  {
+    "mode": "idle",
+    "stagesMsFromEnterDispatch": [],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 1.8,
+    "journalMs": [
+      30.1,
+      670.4
+    ],
+    "domMs": 34.8,
+    "frameMs": 37.8,
+    "composeStates": [
+      [
+        -30.9,
+        false,
+        true,
+        false
+      ],
+      [
+        -19.8,
+        false,
+        false,
+        false
+      ],
+      [
+        34.7,
+        true,
+        false,
+        false
+      ],
+      [
+        34.9,
+        true,
+        true,
+        false
+      ],
+      [
+        35,
+        false,
+        true,
+        false
+      ],
+      [
+        37.1,
+        false,
+        false,
+        false
+      ],
+      [
+        674.2,
+        true,
+        false,
+        false
+      ],
+      [
+        674.4,
+        true,
+        true,
+        false
+      ],
+      [
+        674.5,
+        false,
+        true,
+        false
+      ],
+      [
+        676.7,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        36.7,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ],
+    "secondCard": {
+      "offsetMs": 652,
+      "trustedKeydownMs": 1.3,
+      "journalMs": [
+        18.4
+      ],
+      "domMs": 22.2,
+      "frameMs": 23.5,
+      "nextKeyRetained": true,
+      "activeAtDispatch": []
+    }
+  },
+  {
+    "mode": "create",
+    "stagesMsFromEnterDispatch": [
+      [
+        -51.4,
+        "prepare"
+      ],
+      [
+        -2.4,
+        "replay-start"
+      ],
+      [
+        8286.5,
+        "replay-end"
+      ],
+      [
+        8286.7,
+        "canonical-copy"
+      ],
+      [
+        8290.7,
+        "encode"
+      ],
+      [
+        8293.4,
+        "coverage",
+        1492512
+      ],
+      [
+        8293.9,
+        "encrypt"
+      ],
+      [
+        8295,
+        "encrypted"
+      ],
+      [
+        8343.2,
+        "verify-sealed"
+      ],
+      [
+        8513.3,
+        "checkpoint-ready"
+      ],
+      [
+        8513.5,
+        "generated-cards",
+        120,
+        1440000
+      ],
+      [
+        8513.5,
+        "prepared"
+      ],
+      [
+        8695.5,
+        "size-verdict",
+        "new",
+        4480072,
+        true
+      ]
+    ],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 1,
+    "journalMs": [
+      26.3,
+      669.4
+    ],
+    "domMs": 30.8,
+    "frameMs": 34.1,
+    "composeStates": [
+      [
+        -806.4,
+        false,
+        true,
+        false
+      ],
+      [
+        -797.6,
+        false,
+        false,
+        false
+      ],
+      [
+        30.8,
+        true,
+        false,
+        false
+      ],
+      [
+        31,
+        true,
+        true,
+        false
+      ],
+      [
+        31.1,
+        false,
+        true,
+        false
+      ],
+      [
+        33.4,
+        false,
+        false,
+        false
+      ],
+      [
+        673.3,
+        true,
+        false,
+        false
+      ],
+      [
+        673.4,
+        true,
+        true,
+        false
+      ],
+      [
+        673.4,
+        false,
+        true,
+        false
+      ],
+      [
+        677.2,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        33,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ],
+    "secondCard": {
+      "offsetMs": 651,
+      "trustedKeydownMs": 1.3,
+      "journalMs": [
+        18.4
+      ],
+      "domMs": 22.3,
+      "frameMs": 23.5,
+      "nextKeyRetained": true,
+      "activeAtDispatch": [
+        {
+          "site": "accountReceive.ts:deliveryStatus:3848",
+          "entryMs": -317.3,
+          "grantMs": -293.2,
+          "releaseMs": 1166.1
+        }
+      ]
+    }
+  }
+]

@@ -29,10 +29,13 @@ function observe({ field, marker }: { field: string; marker: string }) {
       before = JSON.stringify(mode);
     }
   }
-  let seen = false;
+  const pending = new Map([
+    [marker, 'card'],
+    ['zsecondboundaryprobe', 'second-card'],
+  ]);
   const observer = new MutationObserver((records) => {
     sample();
-    if (seen) return;
+    if (!pending.size) return;
     for (const rec of records)
       for (const n of rec.type === 'characterData' ? [rec.target] : rec.addedNodes) {
         const el = n instanceof Element ? n : n.parentElement;
@@ -40,11 +43,11 @@ function observe({ field, marker }: { field: string; marker: string }) {
         const cards = el.closest('.card')
           ? [el.closest('.card')!]
           : Array.from(el.querySelectorAll('.card'));
-        if (cards.some((c) => c.textContent?.includes(marker))) {
-          seen = true;
-          rows.push([now(), 'card-dom']);
-          requestAnimationFrame(() => rows.push([now(), 'card-frame']));
-          return;
+        for (const [needle, name] of pending) {
+          if (!cards.some((c) => c.textContent?.includes(needle))) continue;
+          pending.delete(needle);
+          rows.push([now(), name + '-dom']);
+          requestAnimationFrame(() => rows.push([now(), name + '-frame']));
         }
       }
   });
@@ -127,29 +130,51 @@ for (const mode of ['idle', 'create'] as const)
             }
             // No editable, empty or saved precondition between the two dispatched inputs.
             const cdp = await ctx.newCDPSession(page);
-            const zAt = Date.now() + 25;
-            client.push({ name: 'scheduled-z', time: zAt });
+            const start = Date.now();
+            const at = (offset: number) => delay(Math.max(0, start + offset - Date.now()));
+            const follow = async (letter: string, offset: number) => {
+              client.push({ name: 'scheduled-' + letter, time: start + offset });
+              await at(offset);
+              mark('dispatch-' + letter);
+              const code = 'Key' + letter.toUpperCase();
+              const windowsVirtualKeyCode = letter.toUpperCase().charCodeAt(0);
+              await cdp.send('Input.dispatchKeyEvent', {
+                type: 'keyDown',
+                key: letter,
+                code,
+                text: letter,
+                windowsVirtualKeyCode,
+              });
+              await cdp.send('Input.dispatchKeyEvent', {
+                type: 'keyUp',
+                key: letter,
+                code,
+                windowsVirtualKeyCode,
+              });
+              mark(letter + '-return');
+            };
             mark('dispatch-enter');
-            await Promise.all([
+            const actions = [
               page.keyboard.press('Enter').then(() => mark('enter-return')),
-              delay(Math.max(0, zAt - Date.now())).then(async () => {
-                mark('dispatch-z');
-                await cdp.send('Input.dispatchKeyEvent', {
-                  type: 'keyDown',
-                  key: 'z',
-                  code: 'KeyZ',
-                  text: 'z',
-                  windowsVirtualKeyCode: 90,
-                });
-                await cdp.send('Input.dispatchKeyEvent', {
-                  type: 'keyUp',
-                  key: 'z',
-                  code: 'KeyZ',
-                  windowsVirtualKeyCode: 90,
-                });
-                mark('z-return');
-              }),
-            ]);
+              follow('z', 25),
+            ];
+            const second = Number(process.env.LAB_SECOND_MS || 0);
+            if (second) {
+              if (!Number.isSafeInteger(second) || second < 250)
+                throw Error('Invalid second card time');
+              actions.push(
+                (async () => {
+                  await at(125);
+                  await page.keyboard.type('secondboundaryprobe');
+                  await at(second);
+                  mark('dispatch-second-enter');
+                  await page.keyboard.press('Enter');
+                  mark('second-enter-return');
+                })(),
+                follow('q', second + 25),
+              );
+            }
+            await Promise.all(actions);
             await cdp.detach();
             await expect(page.locator('.card').filter({ hasText: marker }).first()).toBeAttached();
             if (mode === 'create')
@@ -183,6 +208,11 @@ for (const mode of ['idle', 'create'] as const)
               ]);
             }
             writeFileSync(output + '-' + mode + '.json', JSON.stringify(data));
+            expect(data.secondKeyValue).toBe(second ? 'q' : 'z');
+            if (second)
+              expect((data.input as unknown[][]).some((r) => r[1] === 'second-card-dom')).toBe(
+                true,
+              );
           } finally {
             await ctx.close();
           }
