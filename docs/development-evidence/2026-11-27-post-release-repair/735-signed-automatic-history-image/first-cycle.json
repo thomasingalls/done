@@ -1,0 +1,59 @@
+{
+  "image": "sha256:70dae8145662500087a53f0d6abea794b41910b318fa923b80689210fc7be2fa",
+  "cards": 101,
+  "elapsedSeconds": 353,
+  "before": {
+    "counts": [
+      {
+        "accepted": 1000,
+        "retiredInside": 0,
+        "retiredOutside": 0
+      },
+      {
+        "accepted": 101,
+        "retiredInside": 0,
+        "retiredOutside": 0
+      }
+    ],
+    "snapshots": [
+      {
+        "sequence": 1,
+        "independent": true
+      }
+    ]
+  },
+  "after": {
+    "counts": [
+      {
+        "accepted": 1052,
+        "retiredInside": 80,
+        "retiredOutside": 0
+      },
+      {
+        "accepted": 151,
+        "retiredInside": 9,
+        "retiredOutside": 0
+      }
+    ],
+    "snapshots": [
+      {
+        "sequence": 1,
+        "independent": true
+      },
+      {
+        "sequence": 2,
+        "independent": true
+      }
+    ]
+  },
+  "actions": [
+    {
+      "role": "B",
+      "action": "prune-step",
+      "status": 200,
+      "sequence": 2,
+      "remaining": 0,
+      "elapsedSeconds": 349
+    }
+  ]
+}

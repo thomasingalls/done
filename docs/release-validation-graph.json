@@ -2165,7 +2165,7 @@
     {"path":"test/automatic-history-lab/admit-seed.spec.ts","sha256":"74c84899bdea3b67a17dfa7661edc74d562586e42a8440ff2b2e102d007ac082"},
     {"path":"test/automatic-history-lab/days.ts","sha256":"ef688b141dba8a26ae7dd02949e683836574db1aefbfae6eb55aa1bd5899806f"},
     {"path":"test/automatic-history-lab/near-due.mjs","sha256":"63a0588f58cfbe4b462dfe52298a8ed2ca3d0c4bae8d33c32f664d8790633ecd"},
-    {"path":"test/automatic-history-lab/release-cycle.spec.mjs","sha256":"db9593e44dd679a0224536e202b0bc447f7086c0ed18352e1a00377bc676e87e"},
+    {"path":"test/automatic-history-lab/release-cycle.spec.mjs","sha256":"89883c7958c593f2fb5868f2f463d4e1807548b9803d7fa1504d60a79d0233d3"},
     {"path":"test/automatic-history-lab/release-service.mjs","sha256":"2c8039dff8d46b6794b622b6eaf6b0073842caf2d4ccc3ca11f96ce2193b704b"},
     {"path":"test/automatic-history-lab/release.config.mjs","sha256":"123d397bec0d2b184fc3f3b3a56b50fa3e1333fed7f39aedf377be5d4af4e6bf"},
     {"path":"test/automatic-history-lab/seed.config.ts","sha256":"830d648e02f3e8ffed5e44b56b2bce85de1570965a1ff6c83483cc6e0f145e01"},

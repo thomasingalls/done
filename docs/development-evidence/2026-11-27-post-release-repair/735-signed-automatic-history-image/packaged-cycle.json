@@ -1,0 +1,81 @@
+{
+  "image": "sha256:70dae8145662500087a53f0d6abea794b41910b318fa923b80689210fc7be2fa",
+  "cards": 99,
+  "elapsedSeconds": 343,
+  "before": {
+    "counts": [
+      {
+        "accepted": 1000,
+        "retiredInside": 0,
+        "retiredOutside": 0
+      },
+      {
+        "accepted": 101,
+        "retiredInside": 0,
+        "retiredOutside": 0
+      }
+    ],
+    "snapshots": [
+      {
+        "sequence": 1,
+        "producer": "A",
+        "verifier": "B"
+      }
+    ]
+  },
+  "after": {
+    "counts": [
+      {
+        "accepted": 1051,
+        "retiredInside": 80,
+        "retiredOutside": 0
+      },
+      {
+        "accepted": 150,
+        "retiredInside": 9,
+        "retiredOutside": 0
+      }
+    ],
+    "snapshots": [
+      {
+        "sequence": 1,
+        "producer": "A",
+        "verifier": "B"
+      },
+      {
+        "sequence": 2,
+        "producer": "B",
+        "verifier": "A"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "role": "B",
+      "action": "publish",
+      "status": 200,
+      "elapsedSeconds": 209,
+      "sequence": 1
+    },
+    {
+      "role": "A",
+      "action": "admit",
+      "status": 200,
+      "elapsedSeconds": 280
+    },
+    {
+      "role": "A",
+      "action": "prune-step",
+      "status": 200,
+      "elapsedSeconds": 341,
+      "sequence": 2,
+      "remaining": 0
+    }
+  ],
+  "missed": {
+    "request": 0,
+    "reply": {
+      "admit": 1
+    }
+  }
+}

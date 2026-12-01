@@ -19,8 +19,16 @@ function ledger(id) {
       "SELECT count(*) AS accepted, count(*) FILTER(WHERE substr(submission,1,1)=X'7B' AND position<=?) AS retiredInside," +
       " count(*) FILTER(WHERE substr(submission,1,1)=X'7B' AND position>?) AS retiredOutside FROM "+table+" WHERE kind='accepted'"
     ).get(cut,cut));
+    const original = JSON.parse(Buffer.from(db.prepare('SELECT response FROM delivery_decisions WHERE position=1').get().response).toString())[4];
+    const joined = db.prepare('SELECT DISTINCT credential_id FROM publisher_decisions').all();
+    if (joined.length !== 1 || joined[0].credential_id === original) throw Error('Expected two distinct fixture publishers');
+    const role = id => id === original ? 'A' : id === joined[0].credential_id ? 'B' : null;
     const snapshots = db.prepare('SELECT sequence,checkpoint,admission FROM history_checkpoint_records ORDER BY sequence').all()
-      .map(row => ({sequence:row.sequence,independent:!!row.admission && JSON.parse(row.admission).admittingCredential !== JSON.parse(row.checkpoint).manifest.producer}));
+      .map(row => ({
+        sequence:row.sequence,
+        producer:role(JSON.parse(row.checkpoint).manifest.producer),
+        verifier:row.admission ? role(JSON.parse(row.admission).admittingCredential) : null,
+      }));
     console.log(JSON.stringify({counts,snapshots}));db.close();
   `;
   return JSON.parse(
@@ -37,6 +45,7 @@ test('the packaged automatic owner creates, independently verifies and prunes fr
   const contexts = [],
     editors = [],
     actions = [];
+  const missed = { request: 0, reply: {} };
   const started = Date.now();
   const elapsed = () => Math.round((Date.now() - started) / 1000);
   let container;
@@ -70,7 +79,10 @@ test('the packaged automatic owner creates, independently verifies and prunes fr
       })
       .toBe(200);
     const before = ledger(container);
-    assert.deepEqual(before.snapshots, [{ sequence: 1, independent: true }]);
+    assert.equal(before.snapshots.length, 1);
+    const first = before.snapshots[0];
+    assert.equal(first.sequence, 1);
+    assert.deepEqual([first.producer, first.verifier].sort(), ['A', 'B']);
     assert.deepEqual(
       before.counts.map((r) => [r.accepted, r.retiredInside, r.retiredOutside]),
       [
@@ -88,22 +100,29 @@ test('the packaged automatic owner creates, independently verifies and prunes fr
       contexts.push(ctx);
       ctx.on('response', async (response) => {
         if (new URL(response.url()).pathname !== '/account/history/v1/checkpoint') return;
+        let action;
         try {
-          const { action } = response.request().postDataJSON();
-          if (!['publish', 'admit', 'prune-step', 'prune'].includes(action)) return;
-          const { page } = await response.json();
-          const record = {
-            role,
-            action,
-            status: response.status(),
-            sequence: page?.catalog.sequence,
-            ...(action === 'prune-step' ? { remaining: page?.remaining } : {}),
-          };
-          actions.push({ ...record, elapsedSeconds: elapsed() });
-          console.log('History', record);
+          action = response.request().postDataJSON()?.action;
         } catch {
-          /* A cancelled connection has no complete reply. */
+          // A protocol observer may not have a usable request body. Retain the count only.
         }
+        if (!action) {
+          missed.request++;
+          return;
+        }
+        if (!['publish', 'admit', 'prune-step', 'prune'].includes(action)) return;
+        const record = { role, action, status: response.status(), elapsedSeconds: elapsed() };
+        actions.push(record);
+        try {
+          const { page } = await response.json();
+          record.sequence = page?.catalog.sequence;
+          if (action === 'prune-step') record.remaining = page?.remaining;
+        } catch {
+          // Publication and admission also have independent durable witnesses. Confirmation
+          // always requires an observed zero in a complete response for the matching sequence.
+          missed.reply[action] = (missed.reply[action] ?? 0) + 1;
+        }
+        console.log('History', record);
       });
       const page = await openFixture(ctx, seed, role);
       const entry = await page.locator('script[type="module"][src]').first().getAttribute('src');
@@ -142,7 +161,7 @@ test('the packaged automatic owner creates, independently verifies and prunes fr
     const after = ledger(container);
     writeFileSync(
       result,
-      JSON.stringify({ image, cards, elapsedSeconds: elapsed(), before, after, actions }, null, 2) +
+      JSON.stringify({ image, cards, elapsedSeconds: elapsed(), before, after, actions, missed }, null, 2) +
         '\n',
     );
     expect(confirmed()).toBe(true);
@@ -152,7 +171,10 @@ test('the packaged automatic owner creates, independently verifies and prunes fr
     expect(admit).toBeDefined();
     expect(publish.role).not.toBe(admit.role);
     expect(actions.some((a) => a.action === 'prune')).toBe(false);
-    expect(after.snapshots.at(-1)).toEqual({ sequence: 2, independent: true });
+    expect(after.snapshots).toEqual([
+      first,
+      { sequence: 2, producer: publish.role, verifier: admit.role },
+    ]);
     expect(after.counts.map((r) => [r.retiredInside, r.retiredOutside])).toEqual([
       [80, 0],
       [9, 0],
