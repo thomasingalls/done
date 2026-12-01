@@ -59,6 +59,11 @@ export const trace = {
       jobIds.set(job, id);
     }
     this.mark(event, id, job.kind);
+    if (event === 'grant' && job.kind === 'remote') {
+      (globalThis as unknown as { __remoteBoundary?: (s: string) => void }).__remoteBoundary?.(
+        String(id),
+      );
+    }
   },
   sync<T>(name: string, run: () => T): T {
     if (!enabled) return run();

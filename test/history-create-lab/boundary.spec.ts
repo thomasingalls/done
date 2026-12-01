@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { chromium, expect, test } from '@playwright/test';
+import { chromium, expect, test, type BrowserContext } from '@playwright/test';
 import { startLabService } from '../automatic-history-lab/service.mjs';
 import { startAccountGateway } from '../../scripts/lib/account-gateway.mjs';
 import { openFixture } from './open';
@@ -92,10 +92,11 @@ for (const mode of ['idle', 'create'] as const)
       output = process.env.LAB_RESULT_PREFIX!;
     const root = mkdtempSync(join(dirname(output), 'boundary-'));
     const marker = 'boundary691sent';
+    const withPeer = process.env.LAB_PEER === '1';
     const client: { name: string; time: number }[] = [];
     const mark = (name: string) => client.push({ name, time: Date.now() });
     try {
-      for (const name of ['service', 'A', 'seed.json'])
+      for (const name of ['service', 'A', 'seed.json', ...(withPeer ? ['B'] : [])])
         cpSync(join(seed, name), join(root, name), { recursive: true });
       const service = await startLabService(join(root, 'service'), origin, 54624);
       try {
@@ -110,8 +111,33 @@ for (const mode of ['idle', 'create'] as const)
             baseURL: origin,
             headless: true,
           });
+          let peerCtx: BrowserContext | undefined;
           try {
             const page = await openFixture(ctx, root);
+            let peer: typeof page | undefined;
+            const peerText = 'ownerboundaryremote';
+            if (withPeer) {
+              peerCtx = await chromium.launchPersistentContext(join(root, 'B'), {
+                baseURL: origin,
+                headless: true,
+              });
+              peer = await openFixture(peerCtx, root, 'B');
+              const expected = JSON.parse(readFileSync(join(seed, 'seed-size.json'), 'utf8')).count;
+              await expect
+                .poll(
+                  () =>
+                    peer!.evaluate(
+                      () =>
+                        (
+                          globalThis as unknown as { __generatedCensus(): { count: number } }
+                        ).__generatedCensus().count,
+                    ),
+                  { timeout: 120000 },
+                )
+                .toBe(expected);
+              await peer.locator(field).fill(peerText);
+              await peer.locator(field).focus();
+            }
             await openMenuSection(page, 'Data');
             await page.getByRole('button', { name: 'History maintenance', exact: true }).click();
             const history = page.getByRole('region', { name: 'History maintenance', exact: true });
@@ -144,6 +170,29 @@ for (const mode of ['idle', 'create'] as const)
             }
             // No editable, empty or saved precondition between the two dispatched inputs.
             const cdp = await ctx.newCDPSession(page);
+            let grant: { id: number; at: number } | undefined;
+            if (peer) {
+              await cdp.send('Runtime.enable');
+              await cdp.send('Runtime.addBinding', { name: '__remoteBoundary' });
+              const signal = new Promise<{ id: number; at: number }>((resolve) =>
+                cdp.on('Runtime.bindingCalled', (e) => {
+                  if (e.name === '__remoteBoundary')
+                    resolve({ id: Number(e.payload), at: Date.now() });
+                }),
+              );
+              mark('dispatch-peer');
+              await peer.keyboard.press('Enter');
+              const timeout = AbortSignal.timeout(60000);
+              grant = await Promise.race([
+                signal,
+                new Promise<never>((_, reject) =>
+                  timeout.addEventListener('abort', () => reject(Error('Peer grant timed out')), {
+                    once: true,
+                  }),
+                ),
+              ]);
+              client.push({ name: 'remote-grant-signal', time: grant.at });
+            }
             const start = Date.now();
             const at = (offset: number) => delay(Math.max(0, start + offset - Date.now()));
             const follow = async (letter: string, offset: number) => {
@@ -190,6 +239,10 @@ for (const mode of ['idle', 'create'] as const)
             }
             await Promise.all(actions);
             await cdp.detach();
+            if (withPeer)
+              await expect(
+                page.locator('.card').filter({ hasText: peerText }).first(),
+              ).toBeAttached({ timeout: 60000 });
             await expect(page.locator('.card').filter({ hasText: marker }).first()).toBeAttached();
             if (mode === 'create')
               await expect
@@ -204,9 +257,14 @@ for (const mode of ['idle', 'create'] as const)
                 )
                 .toBe(true);
             await delay(500);
+            const boundaryCensus = () =>
+              (globalThis as unknown as { __boundaryCensus(): string[] }).__boundaryCensus();
+            const submittedTexts = withPeer ? await page.evaluate(boundaryCensus) : undefined;
             const data = {
+              submittedTexts,
               mode,
               workerAsset,
+              peerGrant: grant,
               client,
               owner: await owner.evaluate(() => globalThis.__createLab.dump()),
               page: await page.evaluate(() => globalThis.__createLab.dump()),
@@ -223,12 +281,32 @@ for (const mode of ['idle', 'create'] as const)
               ]);
             }
             writeFileSync(output + '-' + mode + '.json', JSON.stringify(data));
+            if (withPeer) {
+              await ctx.close();
+              const cold = await chromium.launchPersistentContext(join(root, 'A'), {
+                baseURL: origin,
+                headless: true,
+              });
+              try {
+                const restored = await openFixture(cold, root, 'A', true);
+                const reopenedTexts = await restored.evaluate(boundaryCensus);
+                writeFileSync(
+                  output + '-' + mode + '.json',
+                  JSON.stringify({ ...data, reopenedTexts }),
+                );
+                expect(reopenedTexts).toEqual(submittedTexts);
+                expect(reopenedTexts).toEqual([marker, 'zsecondboundaryprobe'].sort());
+              } finally {
+                await cold.close();
+              }
+            }
             expect(data.secondKeyValue).toBe(second ? 'q' : 'z');
             if (second)
               expect((data.input as unknown[][]).some((r) => r[1] === 'second-card-dom')).toBe(
                 true,
               );
           } finally {
+            await peerCtx?.close();
             await ctx.close();
           }
         } finally {
