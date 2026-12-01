@@ -999,7 +999,7 @@ async function readLedger(
   let batchStart = 0;
   for (let i = 0; i < s.rows.length; i++) {
     const row = s.rows[i]!;
-    if (parallelHistoryRows && i === batchStart + batch.length) {
+    if (parallelHistoryRows && !start && i === batchStart + batch.length) {
       batchStart = i;
       const inputs: { row: DecisionRow; before: string; response: Bytes }[] = [];
       let before = previous,
@@ -1111,6 +1111,15 @@ export async function verifiedCensus(
   from?: CompleteLedgerCensus,
 ): Promise<LedgerCensus> {
   return verifyCapturedLedger(s, auth, reuse, from);
+}
+// A checkpoint read immediately after prune verifies the rewritten rows from zero. Keep the
+// existing read-tip capture and publication semantics; only schedule a large cold pass in groups.
+export function verifiedHistoryReadCensus(
+  s: Snapshot,
+  auth: Authority,
+  reuse?: DeliveryVerification,
+) {
+  return verifyCapturedLedger(s, auth, reuse, undefined, s.rows.length >= 32);
 }
 async function verifyCapturedLedger(
   s: Snapshot,

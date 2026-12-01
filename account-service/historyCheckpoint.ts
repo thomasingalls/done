@@ -44,6 +44,7 @@ import {
   read,
   unchanged,
   verifiedCensus,
+  verifiedHistoryReadCensus,
   createHistoryMutationCensus,
   verifyServed,
   snapshot,
@@ -562,7 +563,9 @@ export async function exchangeHistoryCheckpoint(
         const ledger =
           r.action === 'publish' || r.action === 'admit' || r.action === 'prune'
             ? await historyMutationCensus(s, publisherAuthority, reuse)
-            : await verifiedCensus(s, publisherAuthority, reuse);
+            : r.action === 'read'
+              ? await verifiedHistoryReadCensus(s, publisherAuthority, reuse)
+              : await verifiedCensus(s, publisherAuthority, reuse);
         ledgers.set(head.credentialId, ledger);
         ledgerAuthorities.set(head.credentialId, publisherAuthority);
         currentHeads.push({

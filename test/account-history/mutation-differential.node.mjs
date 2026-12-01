@@ -285,3 +285,70 @@ for (const action of ['publish', 'admit', 'prune']) {
       });
   });
 }
+
+test('cold checkpoint read replies match the pinned reader before and immediately after prune', async (t) => {
+  const f = await setup(t);
+  const issuer = f.authority.owner.exchangeHistoryCheckpoint({
+    exchangeHistoryCheckpoint: (_input, value) => value,
+  });
+  let head;
+  for (let i = 1; i <= 40; i++) head = await f.upload(i, 'old');
+  const first = await f.create(null, [head]);
+  const mutate = async (action, payload) =>
+    assert.ok((await f.exchange(await f.makeRequest(action, payload))).ok);
+  await mutate('publish', first);
+  await mutate('admit', await f.admit(first));
+  const next = await f.create(first, [await f.upload(41, 'new')]);
+  await mutate('publish', next);
+  await mutate('admit', await f.admit(next));
+  const reads = await Promise.all(
+    ['latest', 'pending', 'previous', 'catalog'].map((selection) =>
+      f.makeRequest('read', selection),
+    ),
+  );
+  const source = new DatabaseSync(f.f.path);
+  t.after(() => source.close());
+  for (const pruned of [false, true]) {
+    if (pruned)
+      await mutate('prune', {
+        latest: await historyCheckpointHash(next),
+        previous: await historyCheckpointHash(first),
+      });
+    for (const [label, damage] of Object.entries({
+      intact: undefined,
+      witness: 'UPDATE promotions SET delivery_witness=NULL',
+      gap: 'DELETE FROM delivery_decisions WHERE ordinal=19',
+      response: "UPDATE delivery_decisions SET response=X'00' WHERE ordinal=23",
+      submission: "UPDATE delivery_decisions SET submission=X'7b7d' WHERE ordinal=17",
+      terminal: "UPDATE delivery_decisions SET digest='changed' WHERE ordinal=41",
+    }))
+      await t.test(`${pruned ? 'retired' : 'live'} rows, ${label}`, async () => {
+        const results = [];
+        for (const [i, run] of [reference, exchangeHistoryCheckpoint].entries()) {
+          const path = f.authority.dir + '/catalog-' + pruned + '-' + label + i + '.sqlite';
+          const db = fork(source, path);
+
+          try {
+            if (damage) db.exec(damage);
+            const before = fingerprint(db);
+            const replies = [];
+            for (const read of reads) {
+              const owner = createDeliveryVerification({ db, path, signal() {} });
+              try {
+                const result = await run(db, read, issuer, () => 1000, () => {}, owner);
+                assert.equal(result.ok, !damage);
+                assert.equal(fingerprint(db), before);
+                replies.push(result);
+              } finally {
+                owner.close();
+              }
+            }
+            results.push(replies);
+          } finally {
+            db.close();
+          }
+        }
+        assert.deepEqual(results[0], results[1]);
+      });
+  }
+});

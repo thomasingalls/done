@@ -171,6 +171,8 @@ updated: 2026-11-30
 
 **Interrupted local reduction, phases 662–665 (2026-11-30).** On a generated 44,900-row Account, the planner returned a complete removal plan in 148.61 s with cuts every ten seconds. The shortest completing schedule on the one-second grid was 9 s. Each retry authenticated the store and saved progress on the existing owner. The final physical exchange remains the current writer. [Phase 613 table, threshold sweep and method](development-evidence/2026-11-27-post-release-repair/665-planner-interruptions/README.md).
 
+**Post-prune confirmation, phase 679.** The first full check of the rewritten ledger now fits the client wait during checkpoint inspection at 35,000 positions. After losing a prune reply, the real automatic scheduler confirmed the same pair on a later hint, with zero overlapping mutations. [Trace and differential](development-evidence/2026-11-27-post-release-repair/679-post-prune-catalog/README.md).
+
 **History status and service capacity, phases 677–678.** Applied the approved notices. A warm prune converted 56,000 rows in 26.701 s, and 60,000 missed the signed deadline. A lost deep-prune reply also exposed a slow catalog read during confirmation. [Capacity and scheduler trace](development-evidence/2026-11-27-post-release-repair/678-prune-capacity-and-reconciliation/README.md).
 
 **Inconclusive reduced history, phase 676.** The owner keeps access under the existing checks and parks reduction on unchanged evidence through sync wakes and manual retry. [Record and controls](development-evidence/2026-11-27-post-release-repair/676-reduced-source-retry/README.md).

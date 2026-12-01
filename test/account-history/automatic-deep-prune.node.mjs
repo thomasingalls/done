@@ -101,7 +101,11 @@ test('automatic prune with an uncertain HTTP outcome', { skip: !size }, async (t
         return await remote(r);
       } catch (e) {
         if (e.code === 'history-timeout' && timeout === undefined) timeout = performance.now();
-        mark('transport refusal', { action: r.action, code: e.code });
+        mark('transport refusal', {
+          action: r.action,
+          ...(r.action === 'read' ? { selection: r.payload } : {}),
+          code: e.code,
+        });
         throw e;
       }
     },
@@ -163,6 +167,11 @@ test('automatic prune with an uncertain HTTP outcome', { skip: !size }, async (t
       }),
     );
     assert.equal(converted, size - 1);
+    assert.equal(overlap, 0, 'a second automatic prune must not overlap the original request');
+    if (process.env.HISTORY_EXPECT_CONFIRMED === '1') {
+      assert.ok(recognized !== undefined, 'the scheduler must establish the outcome');
+      assert.equal(saved.attempt, null, 'the exact retained admission must be reconciled');
+    }
   } finally {
     db.close();
   }
