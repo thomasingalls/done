@@ -533,7 +533,7 @@
     },
     {
       "path": "src/account/automaticHistoryMaintenance.ts",
-      "sha256": "e0f6ea05e3b16e80268fd39c188cd9875b717f4071c2961797c051f144019b19"
+      "sha256": "019fd97bd344eb2580bd932df2a8a127f2c45f53bb34484ac5ad7894cfbc47d1"
     },
     {
       "path": "src/account/bootstrapHttp.ts",
@@ -629,7 +629,7 @@
     },
     {
       "path": "src/account/historyMaintenance.ts",
-      "sha256": "bcf69f080a6874f8f6f94d80b94af0e31f497adea30b81dde16f18654f9eed4b"
+      "sha256": "ec89f6309bf9de251f61674682ba34d5013a2604efbe000eab5703631674d4d6"
     },
     {
       "path": "src/account/historyPacing.ts",
@@ -1981,7 +1981,7 @@
     },
     {
       "path": "src/ui/AccountHistory.tsx",
-      "sha256": "8b0bc1b348e0a9cb6611d42b14e5a96d0d07d8dbe73b5787bfa6d18e884b365f"
+      "sha256": "804b7528862c43a320be2cb7374246aa4f849d5c055155412629b25eb0b7f71f"
     },
     {
       "path": "src/ui/AccountIdentity.tsx",
