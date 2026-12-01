@@ -29,7 +29,7 @@ export function receiveHaltMessage(lane: SyncLaneStatus): string | undefined {
   if (lane.reason === 'history-waiting')
     return 'Changes from your other devices may stop arriving here until this device can finish history maintenance. A history snapshot saved on the service is checked and installs then. Your writing on this device is kept.';
   if (lane.reason === 'history-unverified')
-    return 'This device could not verify the current snapshot against the history it kept. If older uploads are unavailable, it cannot catch up using that snapshot. It can try again with a newer verified snapshot. Your writing on this device is kept.';
+    return 'This device could not check the current snapshot against the history it kept, so it cannot catch up with that snapshot. It can try again with a newer one. Your writing on this device is kept.';
   const d = lane.reason === 'inbound-size' ? lane.detail : undefined;
   if (d?.cause !== 'history-snapshot') return undefined;
   const needed = mib(d.needed) === mib(d.allowed) ? `just over ${mib(d.allowed)}` : mib(d.needed);

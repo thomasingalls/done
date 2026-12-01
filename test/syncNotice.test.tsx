@@ -248,7 +248,7 @@ it('names an unverified history snapshot, says what resolves it, and offers no i
   const root = createRoot(host);
   const lane = { failures: 0, nextAttemptAt: 35000, issueSince: 0, lastSuccessAt: 29000 };
   const named =
-    'This device could not verify the current snapshot against the history it kept. If older uploads are unavailable, it cannot catch up using that snapshot. It can try again with a newer verified snapshot. Your writing on this device is kept.';
+    'This device could not check the current snapshot against the history it kept, so it cannot catch up with that snapshot. It can try again with a newer one. Your writing on this device is kept.';
   const status: SyncStatus = {
     send: { ...lane, phase: 'idle', reason: null, issueSince: null, acceptedThrough: 1 },
     // Receiving otherwise continues: the lane is idle, not blocked.

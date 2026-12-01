@@ -559,7 +559,16 @@ it('shows automatic history from the selected owner only, without starting a com
     expect(listeners.size).toBe(0);
     await act(async () => host.querySelector('button')!.click());
     expect(listeners.size).toBe(1);
-    expect(host.textContent).toContain('Waiting for another device');
+    expect(host.textContent).toContain(
+      'Waiting for another of your devices to verify the snapshot. Open the app on it.',
+    );
+    for (const reason of ['connection', 'raced'] as const) {
+      await act(async () => {
+        status = { phase: 'waiting', reason };
+        listeners.forEach((fn) => fn());
+      });
+      expect(host.textContent).toContain('Automatic history is waiting to check again.');
+    }
     await act(async () => {
       status = {
         phase: 'idle',

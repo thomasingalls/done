@@ -260,9 +260,9 @@ function AutomaticStatus({
       : state.phase === 'running'
         ? 'Automatic history is running.'
         : state.reason === 'peer'
-          ? 'Waiting for another device to verify the snapshot.'
+          ? 'Waiting for another of your devices to verify the snapshot. Open the app on it.'
           : state.reason === 'connection' || state.reason === 'raced'
-            ? 'Automatic history will check again.'
+            ? 'Automatic history is waiting to check again.'
             : state.phase === 'waiting'
               ? 'Automatic history is waiting.'
               : 'Automatic history is idle.';
