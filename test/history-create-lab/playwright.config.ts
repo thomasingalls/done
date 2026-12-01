@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: '.',
-  testMatch: 'boundary.spec.ts',
+  testMatch: process.env.LAB_SEED_OUTPUT ? 'seed.spec.ts' : 'boundary.spec.ts',
   workers: 1,
   retries: 0,
   timeout: 420000,

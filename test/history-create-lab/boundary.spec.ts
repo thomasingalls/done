@@ -1,9 +1,9 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { chromium, expect, test } from '@playwright/test';
 import { startLabService } from '../automatic-history-lab/service.mjs';
 import { startAccountGateway } from '../../scripts/lib/account-gateway.mjs';
-import { restoreAuthenticator } from '../packaged-account/devices';
+import { openFixture } from './open';
 import { openMenuSection } from '../geometry/openApp';
 import type { trace } from './trace';
 
@@ -100,25 +100,7 @@ for (const mode of ['idle', 'create'] as const)
             headless: true,
           });
           try {
-            const actor = JSON.parse(readFileSync(join(root, 'seed.json'), 'utf8')).actors.find(
-              (a: { role: string }) => a.role === 'A',
-            );
-            const page = ctx.pages()[0] ?? (await ctx.newPage());
-            await restoreAuthenticator(page, actor.credentials);
-            await page.goto('/');
-            await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-            await page.reload();
-            const code = page.getByLabel('Unlock code', { exact: true });
-            const saved = page.getByRole('button', { name: /^Unlock Device owner/ }).first();
-            await expect
-              .poll(async () => (await code.isVisible()) || (await saved.isVisible()))
-              .toBe(true);
-            if (!(await code.isVisible())) await saved.click();
-            await code.fill(actor.code);
-            await page
-              .getByRole('button', { name: 'Confirm code and unlock with passkey', exact: true })
-              .click();
-            await expect(page.locator('.shell')).toBeVisible();
+            const page = await openFixture(ctx, root);
             await openMenuSection(page, 'Data');
             await page.getByRole('button', { name: 'History maintenance', exact: true }).click();
             const history = page.getByRole('region', { name: 'History maintenance', exact: true });
@@ -144,12 +126,31 @@ for (const mode of ['idle', 'create'] as const)
               await replay;
             }
             // No editable, empty or saved precondition between the two dispatched inputs.
+            const cdp = await ctx.newCDPSession(page);
+            const zAt = Date.now() + 25;
+            client.push({ name: 'scheduled-z', time: zAt });
             mark('dispatch-enter');
-            await page.keyboard.press('Enter');
-            mark('enter-return');
-            mark('dispatch-z');
-            await page.keyboard.press('z');
-            mark('z-return');
+            await Promise.all([
+              page.keyboard.press('Enter').then(() => mark('enter-return')),
+              delay(Math.max(0, zAt - Date.now())).then(async () => {
+                mark('dispatch-z');
+                await cdp.send('Input.dispatchKeyEvent', {
+                  type: 'keyDown',
+                  key: 'z',
+                  code: 'KeyZ',
+                  text: 'z',
+                  windowsVirtualKeyCode: 90,
+                });
+                await cdp.send('Input.dispatchKeyEvent', {
+                  type: 'keyUp',
+                  key: 'z',
+                  code: 'KeyZ',
+                  windowsVirtualKeyCode: 90,
+                });
+                mark('z-return');
+              }),
+            ]);
+            await cdp.detach();
             await expect(page.locator('.card').filter({ hasText: marker }).first()).toBeAttached();
             if (mode === 'create')
               await expect
@@ -174,6 +175,13 @@ for (const mode of ['idle', 'create'] as const)
               ),
               secondKeyValue: await page.locator(field).inputValue(),
             };
+            if (mode === 'create' && existsSync(join(seed, 'seed-size.json'))) {
+              const generated = JSON.parse(readFileSync(join(seed, 'seed-size.json'), 'utf8'));
+              expect(data.owner.rows.find((r) => r[1] === 'generated-cards')?.slice(2)).toEqual([
+                generated.count,
+                generated.count * generated.size,
+              ]);
+            }
             writeFileSync(output + '-' + mode + '.json', JSON.stringify(data));
           } finally {
             await ctx.close();

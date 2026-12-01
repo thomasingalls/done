@@ -1,0 +1,372 @@
+[
+  {
+    "mode": "idle",
+    "stagesMsFromEnterDispatch": [],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 1.6,
+    "journalMs": [
+      24.5
+    ],
+    "domMs": 28.7,
+    "frameMs": 31.4,
+    "composeStates": [
+      [
+        -31.5,
+        false,
+        true,
+        false
+      ],
+      [
+        -20.6,
+        false,
+        false,
+        false
+      ],
+      [
+        28.7,
+        true,
+        false,
+        false
+      ],
+      [
+        28.8,
+        true,
+        true,
+        false
+      ],
+      [
+        28.8,
+        false,
+        true,
+        false
+      ],
+      [
+        30.7,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        30.3,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ]
+  },
+  {
+    "mode": "create",
+    "stagesMsFromEnterDispatch": [
+      [
+        -52.4,
+        "prepare"
+      ],
+      [
+        -1.9,
+        "replay-start"
+      ],
+      [
+        8274.1,
+        "replay-end"
+      ],
+      [
+        8274.4,
+        "canonical-copy"
+      ],
+      [
+        8277.8,
+        "encode"
+      ],
+      [
+        8280,
+        "coverage",
+        1368812
+      ],
+      [
+        8280.3,
+        "encrypt"
+      ],
+      [
+        8281.6,
+        "encrypted"
+      ],
+      [
+        8326.3,
+        "verify-sealed"
+      ],
+      [
+        8479.9,
+        "checkpoint-ready"
+      ],
+      [
+        8480.1,
+        "generated-cards",
+        110,
+        1320000
+      ],
+      [
+        8480.1,
+        "prepared"
+      ],
+      [
+        8645,
+        "size-verdict",
+        "new",
+        4108972,
+        false
+      ]
+    ],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 1.3,
+    "journalMs": [
+      21.2
+    ],
+    "domMs": 24.8,
+    "frameMs": 27,
+    "composeStates": [
+      [
+        -766.3,
+        false,
+        true,
+        false
+      ],
+      [
+        -751.5,
+        false,
+        false,
+        false
+      ],
+      [
+        24.7,
+        true,
+        false,
+        false
+      ],
+      [
+        24.8,
+        true,
+        true,
+        false
+      ],
+      [
+        24.9,
+        false,
+        true,
+        false
+      ],
+      [
+        28.6,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        27.9,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ]
+  },
+  {
+    "mode": "idle",
+    "stagesMsFromEnterDispatch": [],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 1,
+    "journalMs": [
+      21.3
+    ],
+    "domMs": 26.1,
+    "frameMs": 29.2,
+    "composeStates": [
+      [
+        -30.9,
+        false,
+        true,
+        false
+      ],
+      [
+        -23.2,
+        false,
+        false,
+        false
+      ],
+      [
+        26,
+        true,
+        false,
+        false
+      ],
+      [
+        26.2,
+        true,
+        true,
+        false
+      ],
+      [
+        26.2,
+        false,
+        true,
+        false
+      ],
+      [
+        28.5,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        28,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ]
+  },
+  {
+    "mode": "create",
+    "stagesMsFromEnterDispatch": [
+      [
+        -52.1,
+        "prepare"
+      ],
+      [
+        -2.4,
+        "replay-start"
+      ],
+      [
+        8292.1,
+        "replay-end"
+      ],
+      [
+        8292.3,
+        "canonical-copy"
+      ],
+      [
+        8296,
+        "encode"
+      ],
+      [
+        8298.1,
+        "coverage",
+        1492512
+      ],
+      [
+        8298.6,
+        "encrypt"
+      ],
+      [
+        8301.8,
+        "encrypted"
+      ],
+      [
+        8350.5,
+        "verify-sealed"
+      ],
+      [
+        8527,
+        "checkpoint-ready"
+      ],
+      [
+        8527.2,
+        "generated-cards",
+        120,
+        1440000
+      ],
+      [
+        8527.3,
+        "prepared"
+      ],
+      [
+        8703.1,
+        "size-verdict",
+        "new",
+        4480072,
+        true
+      ]
+    ],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 0.7,
+    "journalMs": [
+      26.1
+    ],
+    "domMs": 30.8,
+    "frameMs": 33.8,
+    "composeStates": [
+      [
+        -762.1,
+        false,
+        true,
+        false
+      ],
+      [
+        -751.7,
+        false,
+        false,
+        false
+      ],
+      [
+        30.8,
+        true,
+        false,
+        false
+      ],
+      [
+        31,
+        true,
+        true,
+        false
+      ],
+      [
+        31.1,
+        false,
+        true,
+        false
+      ],
+      [
+        33.2,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        32.7,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ]
+  }
+]

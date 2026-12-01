@@ -41,6 +41,20 @@ function probe(worker: boolean): Plugin {
     transform(source, id) {
       const file = id.split('/').at(-1);
       if (!id.includes('/src/') || !file) return;
+      if (!worker && file === 'workspaceUi.tsx') {
+        return edit(
+          source,
+          'const [snapshot, setSnapshot] = useState(() => workspace.read());',
+          `const [snapshot, setSnapshot] = useState(() => workspace.read());
+          useLayoutEffect(() => {
+            (globalThis as any).__seedHistoryCard = async (label:string, size:number) => {
+              if (!/^seed691[a-z0-9]+$/.test(label) || size < label.length || size > 12288) throw Error('Invalid seed part');
+              return (await workspace.command({kind:'copy', to:{date:'2040-01-03',section:'done'},lines:[label.padEnd(size,'x')]}).accepted).value;
+            };
+            return () => { delete (globalThis as any).__seedHistoryCard };
+          },[workspace]);`,
+        );
+      }
       if (!worker && file !== 'admissionQueue.ts') return;
       let c = source;
       const mark = (at: string, tag: string, extra = '') => {
@@ -82,6 +96,14 @@ function probe(worker: boolean): Plugin {
         mark('c.ct = hex(sealed);', 'encrypted');
         mark('const reopened = await openHistoryCheckpoint(c, held, authority);', 'verify-sealed');
         mark('return c;', 'checkpoint-ready');
+        c = edit(
+          c,
+          "createLab.mark('checkpoint-ready');",
+          `createLab.mark('checkpoint-ready');
+          { let count=0,total=0; for(const card of doc.getMap<any>('cards').values()){
+              const body=card.get('text')?.toString(); if (body?.startsWith('seed691')) {count++;total+=body.length;}
+            } createLab.mark('generated-cards',count,total); }`,
+        );
       } else if (file === 'historyMaintenance.ts' && id.includes('/src/account/')) {
         mark(
           'return needed > HISTORY_INSTALL_LIMIT\n    ? { snapshot, needed, allowed: HISTORY_INSTALL_LIMIT }',
