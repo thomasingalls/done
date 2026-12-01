@@ -1,4 +1,4 @@
-import { pendingCards, type PendingCards } from './pendingCards';
+import { workspacePendingCards, type PendingCards } from './pendingCards';
 import { coverageIdentityNotice } from '../account/coverageIdentityNotice';
 import { ApprovedWriting } from './ApprovedWriting';
 import { WorkspaceExport } from './WorkspaceExport';
@@ -112,16 +112,7 @@ export const WorkspaceUiProvider = ({
   slotId?: string;
 }) => {
   const [snapshot, setSnapshot] = useState(() => workspace.read());
-  const submissions = useMemo(() => pendingCards(workspace), [workspace]);
-  useLayoutEffect(() => {
-    const detach = workspace.onStatus(({ state }) => {
-      if (state === 'closing' || state === 'closed' || state === 'failed') submissions.clear();
-    });
-    return () => {
-      detach();
-      submissions.clear();
-    };
-  }, [workspace, submissions]);
+  const submissions = workspacePendingCards(workspace);
   const [error, setError] = useState('');
   const [storage, setStorage] = useState('Unknown');
   useLayoutEffect(() => {

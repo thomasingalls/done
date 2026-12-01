@@ -1,3 +1,4 @@
+import { workspacePendingCards } from '../src/ui/pendingCards';
 import { PendingCardList } from '../src/ui/PendingCardList';
 // Phase 548: when an action is refused for too much text, the page says so, the compose field
 // keeps its text and nothing claims storage is at fault.
@@ -280,4 +281,32 @@ it('an editor action refused for too much text says so and stays editable', asyn
   expect(message).toBe(TOO_LARGE_FOR_ONE_ACTION_MESSAGE);
   for (const button of parent.querySelectorAll('[role=status] button'))
     expect((button as HTMLButtonElement).hidden).toBe(true);
+});
+
+it('keeps refused and queued cards across provider replacement until the owner closes', async () => {
+  const workspace = workspaceWith(() => {
+    throw new ActionTooLarge();
+  });
+  const listeners = new Set<(status: AdmissionStatus) => void>();
+  workspace.onStatus = (listen) => {
+    listeners.add(listen);
+    return () => {
+      listeners.delete(listen);
+    };
+  };
+  const page = await render(workspace);
+  await page.submit('refused head');
+  await page.submit('later card');
+  const ownerQueue = workspacePendingCards(workspace);
+  await cleanups.pop()!();
+  const returned = await render(workspace);
+  expect(
+    [...returned.host.querySelectorAll('.pending-card .card-surface')].map((el) => el.textContent),
+  ).toEqual(['later card', 'refused head']);
+  expect(workspace.command).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    for (const listener of [...listeners]) listener({ ...active, state: 'closing' });
+  });
+  expect(ownerQueue.read()).toEqual([]);
+  expect(returned.host.querySelector('.pending-card')).toBeNull();
 });

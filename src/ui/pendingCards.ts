@@ -80,3 +80,20 @@ export function pendingCards(workspace: Pick<AdmittedWorkspace, 'command'>) {
 }
 
 export type PendingCards = ReturnType<typeof pendingCards>;
+
+const queues = new WeakMap<AdmittedWorkspace, PendingCards>();
+
+export function workspacePendingCards(workspace: AdmittedWorkspace): PendingCards {
+  const existing = queues.get(workspace);
+  if (existing) return existing;
+  const cards = pendingCards(workspace);
+  queues.set(workspace, cards);
+  const detach = workspace.onStatus(({ state }) => {
+    if (state === 'closing' || state === 'closed' || state === 'failed') {
+      cards.clear();
+      queues.delete(workspace);
+      detach();
+    }
+  });
+  return cards;
+}
