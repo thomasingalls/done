@@ -20,6 +20,7 @@ import type { CardHooks } from '../editor/cardCommands';
 import { renderStatic } from '../editor/staticRender';
 import { addDays, type ISODate } from '../lib/date';
 import { Card, type CardAction, type CardReorder } from './Card';
+import { PendingCardList } from './PendingCardList';
 import { Compose } from './Compose';
 import { useCardReorder } from './useCardReorder';
 
@@ -72,7 +73,7 @@ export const Collection = ({
   onFocusCard,
   onLeaveCard,
 }: CollectionProps): React.ReactElement | null => {
-  const { snapshot, execute } = useWorkspaceUi();
+  const { snapshot, execute, pendingCards } = useWorkspaceUi();
   const day = snapshot.days.find((value) => value.date === date);
   const ids = day?.[section] ?? [];
   const byId = new Map(snapshot.cards.map((card) => [card.id, card]));
@@ -192,12 +193,16 @@ export const Collection = ({
   // Writable days keep both quick-entry fields visible, even before the first
   // card. Frozen days can omit an empty Scheduled collection.
   const count = cards.length + archived.length;
-  if (count === 0 && section === 'scheduled' && frozen) return null;
 
   const full = section === 'next' && count >= NEXT_CAP;
 
   return (
-    <section className="collection" data-section={section} data-full={full}>
+    <section
+      className="collection"
+      data-section={section}
+      data-full={full}
+      data-hide-empty={(count === 0 && frozen && section === 'scheduled') || undefined}
+    >
       <h2 className="collection-heading">
         <span>{TITLES[section]}</span>
         {section === 'next' && (
@@ -207,7 +212,7 @@ export const Collection = ({
         )}
       </h2>
 
-      {count === 0 ? (
+      {count === 0 && (
         <p className="collection-empty">
           {section === 'next'
             ? 'The three most important things to focus on next.'
@@ -215,56 +220,56 @@ export const Collection = ({
               ? 'Anything you finished counts, planned or unplanned.'
               : 'Things planned for this day.'}
         </p>
-      ) : (
-        <div className="card-list" ref={reorder.listRef} data-reordering={reorder.drag !== null}>
-          {cards.map((card) => {
-            const id = card.id;
-            const cardReorder: CardReorder | undefined = reorder.enabled
-              ? {
-                  dragging: reorder.drag?.id === id,
-                  offsetY: reorder.drag?.id === id ? reorder.drag.offsetY : 0,
-                  start: (clientY) => reorder.start(id, clientY),
-                  move: reorder.move,
-                  finish: reorder.finish,
-                  cancel: reorder.cancel,
-                  moveBy: (offset) => reorder.moveBy(id, offset),
-                }
-              : undefined;
-            return (
-              <Card
-                key={id}
-                card={card}
-                section={section}
-                frozen={frozen}
-                guarded={section === 'done'}
-                actions={actionsFor(card)}
-                hooks={hooksFor(id)}
-                editable={active}
-                {...(cardReorder ? { reorder: cardReorder } : {})}
-                {...(focusCard?.id === id ? { autoFocusAt: focusCard.at } : {})}
-              />
-            );
-          })}
-          {archived.map((body, index) => (
-            <ArchivedCard key={`${section}:${index}`} body={body} section={section} />
-          ))}
-          {reorder.drag && (
-            <span
-              className="card-drop-indicator"
-              aria-hidden="true"
-              style={{ '--card-drop-y': `${reorder.drag.indicatorY}px` } as React.CSSProperties}
-            />
-          )}
-        </div>
       )}
+      <div className="card-list" ref={reorder.listRef} data-reordering={reorder.drag !== null}>
+        {section !== 'next' && (
+          <PendingCardList cards={pendingCards} date={date} section={section} />
+        )}
+        {cards.map((card) => {
+          const id = card.id;
+          const cardReorder: CardReorder | undefined = reorder.enabled
+            ? {
+                dragging: reorder.drag?.id === id,
+                offsetY: reorder.drag?.id === id ? reorder.drag.offsetY : 0,
+                start: (clientY) => reorder.start(id, clientY),
+                move: reorder.move,
+                finish: reorder.finish,
+                cancel: reorder.cancel,
+                moveBy: (offset) => reorder.moveBy(id, offset),
+              }
+            : undefined;
+          return (
+            <Card
+              key={id}
+              card={card}
+              section={section}
+              frozen={frozen}
+              guarded={section === 'done'}
+              actions={actionsFor(card)}
+              hooks={hooksFor(id)}
+              editable={active}
+              {...(cardReorder ? { reorder: cardReorder } : {})}
+              {...(focusCard?.id === id ? { autoFocusAt: focusCard.at } : {})}
+            />
+          );
+        })}
+        {archived.map((body, index) => (
+          <ArchivedCard key={`${section}:${index}`} body={body} section={section} />
+        ))}
+        {reorder.drag && (
+          <span
+            className="card-drop-indicator"
+            aria-hidden="true"
+            style={{ '--card-drop-y': `${reorder.drag.indicatorY}px` } as React.CSSProperties}
+          />
+        )}
+      </div>
 
       {/* Quick entry remains available independently of the card editors. */}
       {section !== 'next' && !frozen && (
         <Compose
           placeholder={section === 'done' ? 'What got done?' : 'What’s scheduled?'}
-          onSubmit={async (text) =>
-            Boolean(await execute({ kind: 'compose', to: { date, section }, text }))
-          }
+          onSubmit={(text) => pendingCards.submit({ date, section }, text)}
         />
       )}
     </section>

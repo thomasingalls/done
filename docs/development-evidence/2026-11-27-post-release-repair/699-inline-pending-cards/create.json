@@ -1,0 +1,17 @@
+{
+  "mode": "create",
+  "workerAsset": "firstDeviceOwner.worker-B4Zy0pdx.js",
+  "submittedTexts": [
+    "boundary691sent",
+    "zsecondboundaryprobe"
+  ],
+  "reopenedTexts": [
+    "boundary691sent",
+    "zsecondboundaryprobe"
+  ],
+  "secondKeyValue": "q",
+  "peerGrant": {
+    "id": 2,
+    "at": 1796137512579
+  }
+}

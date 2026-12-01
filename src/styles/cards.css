@@ -140,7 +140,8 @@
 
   /* ---- One card --------------------------------------------------------- */
 
-  .card {
+  .card,
+  .pending-card {
     --card-control-size: 1.75rem;
     --card-inset: var(--space-3);
     --card-grip-gap: var(--space-2);
@@ -149,6 +150,33 @@
     border-radius: var(--radius-2);
     background: var(--color-bg);
     container: card / inline-size;
+  }
+
+  .card-list:empty,
+  .collection:has(.pending-card) > .collection-empty,
+  .collection[data-hide-empty]:not(:has(.pending-card)) {
+    display: none;
+  }
+
+  .pending-card {
+    border-style: dashed;
+    background: var(--color-surface);
+  }
+  .pending-card .card-surface {
+    cursor: auto;
+  }
+  .pending-card-status {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--card-control-size);
+    padding-inline: var(--space-2);
+    font-size: 0.6875rem;
+    color: var(--color-text-dim);
+  }
+  .pending-card > p {
+    margin: 0;
+    padding: 0 var(--card-inset) var(--space-2);
+    font-size: 0.8125rem;
   }
 
   .card[data-section='done'] {
@@ -241,6 +269,8 @@
   }
 
   .card-reorder-slot {
+    display: grid;
+    align-content: start;
     grid-column: 2;
     grid-row: 1;
     inline-size: var(--card-control-size);

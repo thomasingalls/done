@@ -1,3 +1,4 @@
+import { PendingCardList } from '../src/ui/PendingCardList';
 // Phase 548: when an action is refused for too much text, the page says so, the compose field
 // keeps its text and nothing claims storage is at fault.
 import { act } from 'react';
@@ -45,18 +46,16 @@ const render = async (workspace: AdmittedWorkspace) => {
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  // The compose field as Collection wires it: a falsy result keeps the draft.
   function Field() {
-    const { execute } = useWorkspaceUi();
+    const { pendingCards } = useWorkspaceUi();
     return (
-      <Compose
-        placeholder="What got done?"
-        onSubmit={async (text) =>
-          Boolean(
-            await execute({ kind: 'compose', to: { date: '2026-09-08', section: 'done' }, text }),
-          )
-        }
-      />
+      <>
+        <PendingCardList cards={pendingCards} date="2026-09-08" section="done" />
+        <Compose
+          placeholder="What got done?"
+          onSubmit={(text) => pendingCards.submit({ date: '2026-09-08', section: 'done' }, text)}
+        />
+      </>
     );
   }
   await act(async () =>
@@ -135,9 +134,12 @@ for (const [label, command, sentence] of [
   it(`${label} keeps the draft and says the text is too long, not that storage failed`, async () => {
     const page = await render(workspaceWith(command as unknown as AdmittedWorkspace['command']));
     await page.submit('a long draft');
-    expect(page.field.value).toBe('a long draft');
+    expect(page.field.value).toBe('');
+    expect(page.host.querySelector('.pending-card .card-surface')?.textContent).toBe(
+      'a long draft',
+    );
     expect(page.field.readOnly).toBe(false);
-    const status = page.host.querySelector('.workspace-status')?.textContent ?? '';
+    const status = page.host.querySelector('.pending-card p')?.textContent ?? '';
     expect(status).toContain(sentence);
     expect(status).not.toContain(sentence === EARLIER ? OVER_CEILING : EARLIER);
     expect(status).not.toContain('storage');

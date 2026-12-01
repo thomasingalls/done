@@ -53,6 +53,12 @@ function probe(worker: boolean): Plugin {
               const lines = Array.from({length:count},(_,i)=>('seed691'+(start+i).toString(36).padStart(3,'0')).padEnd(size,'x'));
               return (await workspace.command({kind:'copy',to:{date,section:'done'},lines}).accepted).value;
             };
+            (globalThis as any).__composeOrder = () => {
+              const snap = workspace.read();
+              return snap.days.flatMap(d => (['done','scheduled'] as const).flatMap(section => d[section].map(id => ({
+                date:d.date, section, text:snap.cards.find(c=>c.id===id)?.text
+              })).filter(c=>c.text?.startsWith('FIFO'))));
+            };
             (globalThis as any).__boundaryCensus = () => workspace.read().cards.map(c=>c.text).filter(s=>s==='boundary691sent'||/^([a-z]{0,20})boundaryprobe$/.test(s)).sort();
             (globalThis as any).__generatedCensus = () => {
               const cards = workspace.read().cards.filter(c=>c.text.startsWith('seed691'));
@@ -172,6 +178,20 @@ function probe(worker: boolean): Plugin {
           "} else state = createLab.sync('command-fork',fork);",
         );
       } else if (file === 'admissionQueue.ts') {
+        if (!worker)
+          c = edit(
+            c,
+            'const processMeasured = (job: Job) => {',
+            `const processMeasured = (job: Job) => {
+            const fault = (globalThis as any).__composeFault;
+            if (job.kind === 'local' && fault) {
+              const action = fault.shift();
+              if (action === 'hold') return new Promise<void>((ok, fail) => {
+                (globalThis as any).__resumeCompose = () => { try { Promise.resolve(process(job)).then(ok, fail); } catch (e) { fail(e); } };
+              });
+              if (action === 'refuse') throw new Error('Disposable storage refusal');
+            }`,
+          );
         c = edit(
           c,
           'const recordQueue = (job: Job) => {',

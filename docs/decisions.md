@@ -9704,3 +9704,7 @@ Asked “May a returning old device be required to update the app before it catc
 Asked “Large prune: committed slices, or all at once?”, the operator answered “slices putatively. let's measure first. not sure about the trade-offs here.” After the Create/typing and deep-join work, try committed slices with phase 687's physical digest. A negotiated progress reply and a retry timer only while work is pending are in scope for the prototype. The legacy route retains its all-complete meaning. Production adoption and the choice of slice size depend on measurement, including what returning readers actually see at intermediate commits.
 
 The operator wants the alpha warning “Input is waiting to be saved” retained as a diagnostic and the cause of the pause addressed. [Experiment order and retained-trace timings](development-evidence/2026-11-27-post-release-repair/690-automatic-history-next-experiments/README.md).
+
+### 2026-12-01 — Keep composing while earlier cards save
+
+The operator approved clearing the one compose field at Enter and remembering each subsequent Enter. This supersedes keeping the submitted draft read-only in the field until admission. The unlocked workspace holds each submission with its original day and section and submits them in order. A refusal keeps its text. On presentation the operator asked for the cards “inline where they'd normally be in order but with different styling” and for all pending cards to say “waiting to save”. The existing storage warning stays visible during a wait. Durable admission retains its existing meaning.
