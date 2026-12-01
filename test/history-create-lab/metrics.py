@@ -29,6 +29,27 @@ def summarize(path):
             'nextKey':[[round(t-origin,2),*v] for t,k,*v in inp if k=='keydown' and v[0]=='z'],
             'nextKeyRetained':d['secondKeyValue']=='z' or any(e[1]=='second-card-dom' for e in inp),'dropped':[d[k]['dropped'] for k in ('owner','page')]}
 
+    page = d['page']['rows']
+    local = [r for r in page if r[1]=='entry' and r[3]=='local']
+    if local:
+        result['foregroundAdmissions'] = []
+        for entry in local:
+            key = entry[2]
+            grant = next(r[0] for r in page if r[1:3]==['grant',key])
+            release = next(r[0] for r in page if r[1:3]==['release',key] and r[0]>=grant)
+            marks = {r[1]:r[0] for r in page if grant<=r[0]<=release}
+            if 'command-fork-start' not in marks:
+                continue
+            def span(a,b):
+                return round(b-a,2)
+            result['foregroundAdmissions'].append({
+                'queueWaitMs': span(entry[0],grant), 'heldMs':span(grant,release),
+                'beforeForkMs':span(grant,marks['command-fork-start']),
+                'forkMs':span(marks['command-fork-start'],marks['command-fork-end']),
+                'afterForkBeforeJournalMs':span(marks['command-fork-end'],marks['append-journal-start']),
+                'writeJournalMs':span(marks['append-journal-start'],marks['append-journal-end']),
+                'afterJournalMs':span(marks['append-journal-end'],release),
+            })
     if 'workerAsset' in d:
         result['workerAsset'] = d['workerAsset']
     if 'aggregates' in d['owner']:

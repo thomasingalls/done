@@ -5,6 +5,7 @@ let enabled = false;
 let dropped = 0;
 let site = '';
 let next = 0;
+const jobIds = new WeakMap<object, number>();
 const waiters = new Map<string, () => void>();
 
 export const trace = {
@@ -48,6 +49,24 @@ export const trace = {
       return call();
     } finally {
       site = previous;
+    }
+  },
+  pageJob(job: { kind: string }, event: string) {
+    if (!enabled) return;
+    let id = jobIds.get(job);
+    if (id === undefined) {
+      id = ++next;
+      jobIds.set(job, id);
+    }
+    this.mark(event, id, job.kind);
+  },
+  sync<T>(name: string, run: () => T): T {
+    if (!enabled) return run();
+    this.mark(name + '-start');
+    try {
+      return run();
+    } finally {
+      this.mark(name + '-end');
     }
   },
   enqueue(kind: string) {

@@ -1,0 +1,670 @@
+[
+  {
+    "mode": "idle",
+    "stagesMsFromEnterDispatch": [],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 1.3,
+    "journalMs": [
+      25.9,
+      674.2
+    ],
+    "domMs": 30.7,
+    "frameMs": 33.5,
+    "composeStates": [
+      [
+        -32.7,
+        false,
+        true,
+        false
+      ],
+      [
+        -22.9,
+        false,
+        false,
+        false
+      ],
+      [
+        30.7,
+        true,
+        false,
+        false
+      ],
+      [
+        30.8,
+        true,
+        true,
+        false
+      ],
+      [
+        31,
+        false,
+        true,
+        false
+      ],
+      [
+        32.8,
+        false,
+        false,
+        false
+      ],
+      [
+        678.2,
+        true,
+        false,
+        false
+      ],
+      [
+        678.4,
+        true,
+        true,
+        false
+      ],
+      [
+        678.4,
+        false,
+        true,
+        false
+      ],
+      [
+        679.4,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        32.5,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ],
+    "foregroundAdmissions": [
+      {
+        "queueWaitMs": 0.0,
+        "heldMs": 26.1,
+        "beforeForkMs": 6.9,
+        "forkMs": 6.0,
+        "afterForkBeforeJournalMs": 10.2,
+        "writeJournalMs": 1.2,
+        "afterJournalMs": 1.8
+      },
+      {
+        "queueWaitMs": 0,
+        "heldMs": 23.3,
+        "beforeForkMs": 6.8,
+        "forkMs": 6.8,
+        "afterForkBeforeJournalMs": 7.3,
+        "writeJournalMs": 0.3,
+        "afterJournalMs": 2.1
+      }
+    ],
+    "workerAsset": "firstDeviceOwner.worker-D-0UuRV_.js",
+    "replayAggregates": {},
+    "secondCard": {
+      "offsetMs": 651,
+      "trustedKeydownMs": 1.8,
+      "journalMs": [
+        23.2
+      ],
+      "domMs": 27.2,
+      "frameMs": 29,
+      "nextKeyRetained": true,
+      "activeAtDispatch": []
+    }
+  },
+  {
+    "mode": "create",
+    "stagesMsFromEnterDispatch": [
+      [
+        -51.7,
+        "prepare"
+      ],
+      [
+        -2.3,
+        "replay-start"
+      ],
+      [
+        8294.8,
+        "replay-end"
+      ],
+      [
+        8295.2,
+        "canonical-copy"
+      ],
+      [
+        8298.9,
+        "encode"
+      ],
+      [
+        8301.1,
+        "coverage",
+        1368812
+      ],
+      [
+        8301.5,
+        "encrypt",
+        41,
+        10,
+        2,
+        1
+      ],
+      [
+        8302.8,
+        "encrypted",
+        1368828
+      ],
+      [
+        8348.7,
+        "verify-sealed"
+      ],
+      [
+        8509.6,
+        "checkpoint-ready"
+      ],
+      [
+        8509.7,
+        "generated-cards",
+        110,
+        1320000
+      ],
+      [
+        8509.8,
+        "prepared"
+      ],
+      [
+        8691.4,
+        "size-verdict",
+        "new",
+        4108972,
+        false
+      ]
+    ],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 1.7,
+    "journalMs": [
+      27.9,
+      670.8
+    ],
+    "domMs": 32.8,
+    "frameMs": 35.7,
+    "composeStates": [
+      [
+        -776,
+        false,
+        true,
+        false
+      ],
+      [
+        -765.4,
+        false,
+        false,
+        false
+      ],
+      [
+        32.8,
+        true,
+        false,
+        false
+      ],
+      [
+        33,
+        true,
+        true,
+        false
+      ],
+      [
+        33.1,
+        false,
+        true,
+        false
+      ],
+      [
+        35,
+        false,
+        false,
+        false
+      ],
+      [
+        675.2,
+        true,
+        false,
+        false
+      ],
+      [
+        675.4,
+        true,
+        true,
+        false
+      ],
+      [
+        675.5,
+        false,
+        true,
+        false
+      ],
+      [
+        677.9,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        34.5,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ],
+    "foregroundAdmissions": [
+      {
+        "queueWaitMs": 0,
+        "heldMs": 27.7,
+        "beforeForkMs": 5.5,
+        "forkMs": 5.7,
+        "afterForkBeforeJournalMs": 13.6,
+        "writeJournalMs": 1.1,
+        "afterJournalMs": 1.8
+      },
+      {
+        "queueWaitMs": 0.0,
+        "heldMs": 21.5,
+        "beforeForkMs": 4.5,
+        "forkMs": 5.7,
+        "afterForkBeforeJournalMs": 8.4,
+        "writeJournalMs": 0.4,
+        "afterJournalMs": 2.5
+      }
+    ],
+    "workerAsset": "firstDeviceOwner.worker-D-0UuRV_.js",
+    "replayAggregates": {
+      "until-sign": {
+        "count": 131,
+        "ms": 5066.299999237061
+      },
+      "read-transport": {
+        "count": 131,
+        "ms": 2764.8999919891357
+      },
+      "paced-read": {
+        "count": 131,
+        "ms": 7852.499982833862
+      },
+      "verify-page": {
+        "count": 131,
+        "ms": 368.9000015258789
+      },
+      "apply-page": {
+        "count": 131,
+        "ms": 34.80001449584961
+      }
+    },
+    "secondCard": {
+      "offsetMs": 650,
+      "trustedKeydownMs": 1.7,
+      "journalMs": [
+        20.8
+      ],
+      "domMs": 25.2,
+      "frameMs": 26.6,
+      "nextKeyRetained": true,
+      "activeAtDispatch": [
+        {
+          "site": "accountReceive.ts:deliveryStatus:3848",
+          "entryMs": -313.3,
+          "grantMs": -288.4,
+          "releaseMs": 1146.5
+        }
+      ]
+    }
+  },
+  {
+    "mode": "idle",
+    "stagesMsFromEnterDispatch": [],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 1.7,
+    "journalMs": [
+      103.6,
+      745.1
+    ],
+    "domMs": 123.9,
+    "frameMs": 127.2,
+    "composeStates": [
+      [
+        -29.9,
+        false,
+        true,
+        false
+      ],
+      [
+        -21.6,
+        false,
+        false,
+        false
+      ],
+      [
+        123.9,
+        true,
+        false,
+        false
+      ],
+      [
+        124.1,
+        true,
+        true,
+        false
+      ],
+      [
+        124.2,
+        false,
+        true,
+        false
+      ],
+      [
+        126.2,
+        false,
+        false,
+        false
+      ],
+      [
+        767.6,
+        true,
+        false,
+        false
+      ],
+      [
+        767.7,
+        true,
+        true,
+        false
+      ],
+      [
+        767.7,
+        false,
+        true,
+        false
+      ],
+      [
+        768.8,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        125.8,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ],
+    "foregroundAdmissions": [
+      {
+        "queueWaitMs": 0.1,
+        "heldMs": 118.3,
+        "beforeForkMs": 33.0,
+        "forkMs": 19.4,
+        "afterForkBeforeJournalMs": 47.0,
+        "writeJournalMs": 1.9,
+        "afterJournalMs": 17.0
+      },
+      {
+        "queueWaitMs": 0.1,
+        "heldMs": 108.0,
+        "beforeForkMs": 28.4,
+        "forkMs": 19.6,
+        "afterForkBeforeJournalMs": 39.8,
+        "writeJournalMs": 0.4,
+        "afterJournalMs": 19.8
+      }
+    ],
+    "workerAsset": "firstDeviceOwner.worker-D-0UuRV_.js",
+    "replayAggregates": {},
+    "secondCard": {
+      "offsetMs": 651,
+      "trustedKeydownMs": 5.6,
+      "journalMs": [
+        94.1
+      ],
+      "domMs": 116.6,
+      "frameMs": 118.3,
+      "nextKeyRetained": true,
+      "activeAtDispatch": []
+    }
+  },
+  {
+    "mode": "create",
+    "stagesMsFromEnterDispatch": [
+      [
+        -51.9,
+        "prepare"
+      ],
+      [
+        -2.4,
+        "replay-start"
+      ],
+      [
+        8464.2,
+        "replay-end"
+      ],
+      [
+        8464.6,
+        "canonical-copy"
+      ],
+      [
+        8490,
+        "encode"
+      ],
+      [
+        8506,
+        "coverage",
+        2070286
+      ],
+      [
+        8506.6,
+        "encrypt",
+        41,
+        10,
+        2,
+        1
+      ],
+      [
+        8508.1,
+        "encrypted",
+        2070302
+      ],
+      [
+        8580.9,
+        "verify-sealed"
+      ],
+      [
+        8860.8,
+        "checkpoint-ready"
+      ],
+      [
+        8861.6,
+        "generated-cards",
+        2048,
+        1310720
+      ],
+      [
+        8861.8,
+        "prepared"
+      ],
+      [
+        9110.4,
+        "size-verdict",
+        "new",
+        6213394,
+        true
+      ]
+    ],
+    "ownedQueueDuringCard": [],
+    "keydownMs": 0.9,
+    "journalMs": [
+      99.8,
+      750.1
+    ],
+    "domMs": 119.4,
+    "frameMs": 121.9,
+    "composeStates": [
+      [
+        -765.1,
+        false,
+        true,
+        false
+      ],
+      [
+        -756.2,
+        false,
+        false,
+        false
+      ],
+      [
+        119.3,
+        true,
+        false,
+        false
+      ],
+      [
+        119.5,
+        true,
+        true,
+        false
+      ],
+      [
+        119.6,
+        false,
+        true,
+        false
+      ],
+      [
+        121.3,
+        false,
+        false,
+        false
+      ],
+      [
+        772,
+        true,
+        false,
+        false
+      ],
+      [
+        772.1,
+        true,
+        true,
+        false
+      ],
+      [
+        772.2,
+        false,
+        true,
+        false
+      ],
+      [
+        773.4,
+        false,
+        false,
+        false
+      ]
+    ],
+    "nextKey": [
+      [
+        120.9,
+        "z",
+        true,
+        false,
+        0
+      ]
+    ],
+    "nextKeyRetained": true,
+    "dropped": [
+      0,
+      0
+    ],
+    "foregroundAdmissions": [
+      {
+        "queueWaitMs": 0.0,
+        "heldMs": 115.0,
+        "beforeForkMs": 32.2,
+        "forkMs": 21.2,
+        "afterForkBeforeJournalMs": 44.1,
+        "writeJournalMs": 1.1,
+        "afterJournalMs": 16.4
+      },
+      {
+        "queueWaitMs": 0.0,
+        "heldMs": 117.1,
+        "beforeForkMs": 33.3,
+        "forkMs": 21.8,
+        "afterForkBeforeJournalMs": 42.5,
+        "writeJournalMs": 0.2,
+        "afterJournalMs": 19.3
+      }
+    ],
+    "workerAsset": "firstDeviceOwner.worker-D-0UuRV_.js",
+    "replayAggregates": {
+      "until-sign": {
+        "count": 134,
+        "ms": 5047.699991226196
+      },
+      "read-transport": {
+        "count": 134,
+        "ms": 2927.499990463257
+      },
+      "paced-read": {
+        "count": 134,
+        "ms": 7996.199998855591
+      },
+      "verify-page": {
+        "count": 134,
+        "ms": 390.8000030517578
+      },
+      "apply-page": {
+        "count": 134,
+        "ms": 45.60000038146973
+      }
+    },
+    "secondCard": {
+      "offsetMs": 651,
+      "trustedKeydownMs": 1.1,
+      "journalMs": [
+        99.1
+      ],
+      "domMs": 121,
+      "frameMs": 122.9,
+      "nextKeyRetained": true,
+      "activeAtDispatch": [
+        {
+          "site": "accountReceive.ts:deliveryStatus:3848",
+          "entryMs": -220,
+          "grantMs": -212.9,
+          "releaseMs": 1996.8
+        }
+      ]
+    }
+  }
+]

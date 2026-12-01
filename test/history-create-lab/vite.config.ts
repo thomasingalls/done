@@ -57,7 +57,7 @@ function probe(worker: boolean): Plugin {
           },[workspace]);`,
         );
       }
-      if (!worker && file !== 'admissionQueue.ts') return;
+      if (!worker && file !== 'admissionQueue.ts' && file !== 'admittedWorkspace.ts') return;
       let c = source;
       const mark = (at: string, tag: string, extra = '') => {
         c = edit(c, at, `createLab.mark('${tag}'${extra});\n${at}`);
@@ -154,7 +154,53 @@ function probe(worker: boolean): Plugin {
           'size-verdict',
           ', snapshot, needed, needed > HISTORY_INSTALL_LIMIT',
         );
+      } else if (file === 'admittedWorkspace.ts') {
+        c = edit(
+          c,
+          '} else state = fork();',
+          "} else state = createLab.sync('command-fork',fork);",
+        );
       } else if (file === 'admissionQueue.ts') {
+        c = edit(
+          c,
+          'const recordQueue = (job: Job) => {',
+          "const recordQueue = (job: Job) => { createLab.pageJob(job,'entry');",
+        );
+        c = edit(
+          c,
+          'const result = processMeasured(queue[0]!);',
+          `const traceJob=queue[0]!;
+          createLab.pageJob(traceJob,'grant');
+          let result;
+          try {result=processMeasured(traceJob);}catch(cause){createLab.pageJob(traceJob,'release');throw cause;}
+          if(!result)createLab.pageJob(traceJob,'release');`,
+        );
+        c = edit(
+          c,
+          'inFlight = result.then(undefined, block).finally(() => {',
+          "inFlight = result.then(undefined, block).finally(() => { createLab.pageJob(traceJob,'release');",
+        );
+        c = edit(
+          c,
+          'queue.push(job);\n                const began',
+          "queue.push(job); createLab.pageJob(job,'entry'); createLab.pageJob(job,'grant');\n                const began",
+        );
+        c = edit(
+          c,
+          "measureLedgerWork('finalApplySynchronous', began);",
+          "createLab.pageJob(job,'release'); measureLedgerWork('finalApplySynchronous', began);",
+        );
+        c = edit(
+          c,
+          'sameDocState(canonical, prepared.state.history.doc)',
+          "createLab.sync('adopt-compare',()=>sameDocState(canonical, prepared.state.history.doc))",
+        );
+        c = edit(
+          c,
+          ': carrier.appendLocal(job.prepared.carrierBytes ?? job.prepared.update);',
+          ": createLab.sync('append-journal',()=>carrier.appendLocal(job.prepared.carrierBytes ?? job.prepared.update));",
+        );
+
         c = edit(
           c,
           "if (attempt.status === 'journalled') {",
