@@ -1,3 +1,4 @@
+import { createCardPlanner } from './accountCardPreparation';
 import { accountTextPreparation } from './accountTextPreparation';
 /** One admission owner and one human undo history for every workspace mutation surface. */
 import { EditorSelection } from '@codemirror/state';
@@ -8,6 +9,7 @@ import {
   forkWorkspaceHistory,
   createSelectionHistory,
   isTextBufferBasis,
+  wellFormedText,
   preparePlainTextUpdate,
   type YUndoManager,
 } from './yjs';
@@ -47,6 +49,8 @@ import { currentDate, plainDate, type ISODate } from '../lib/date';
 import { exportArchive, exportEntries } from './export';
 import {
   createWorkspaceCommandRunner,
+  COMPOSE_WHOLE_BYTES,
+  utf8Length,
   planWorkspaceText,
   relativeSelection,
   resolveSelection,
@@ -605,6 +609,10 @@ export const createAdmittedWorkspace = async (
   };
   // Full equality establishes the basis. Text promotion extends it with the same update on
   // both private documents. All other transitions continue to establish full equality anew.
+  const cardPlanner =
+    preparation === 'account-text' && options.suppressEmptySources
+      ? createCardPlanner()
+      : undefined;
   let directRevision = -1;
   let projectionTransactions = 0,
     verifiedTransactions = 0;
@@ -622,18 +630,70 @@ export const createAdmittedWorkspace = async (
       return undefined;
     if (projectionTransactions !== verifiedTransactions)
       throw Error('Verified text projection changed outside admission');
+    const intent = JSON.parse(
+      new TextDecoder('utf-8', { fatal: true }).decode(input),
+    ) as WorkspaceIntent;
+    const command = intent.command;
+    if (command.kind !== 'text' && command.kind !== 'compose') return undefined;
     let clean = stable.get(accepted.history);
     if (clean === undefined) {
       clean = isTextBufferBasis(accepted.history.doc, true);
       stable.set(accepted.history, clean);
     }
     if (!clean) return undefined;
-    const intent = JSON.parse(
-      new TextDecoder('utf-8', { fatal: true }).decode(input),
-    ) as WorkspaceIntent;
-    const command = intent.command;
-    if (command.kind !== 'text' || !editableTarget(accepted.history.doc, command.target, today()))
-      return undefined;
+    if (
+      cardPlanner &&
+      command.kind === 'compose' &&
+      utf8Length(command.text) <= COMPOSE_WHOLE_BYTES &&
+      wellFormedText(command.text)
+    ) {
+      const basis = accepted,
+        transactions = projectionTransactions,
+        history = basis.history;
+      return cardPlanner.prepare(
+        history.doc,
+        head.revision,
+        head.writer,
+        head.clock,
+        {
+          author: identity.id,
+          origin: human,
+          systemOrigin: system,
+          today: today(),
+        },
+        command,
+        (frames, value, revision) => {
+          if (
+            accepted !== basis ||
+            projectionTransactions !== transactions ||
+            verifiedRevision !== head.revision
+          )
+            throw Error('Verified compose basis changed before promotion');
+          history.stopCapturing();
+          history.doc.clientID = head.writer;
+          for (const frame of frames) {
+            const origin = frame.kind === 'human' ? human : system;
+            history.doc.transact(() => applyUpdate(history.doc, frame.bytes, origin), origin);
+            if (frame.kind === 'human') {
+              const item = history.undoStack.at(-1);
+              if (!item) throw Error('Compose promotion lost its undo item');
+              item.meta.set('before', selectionHistory!.capture(history, basis.selections));
+              item.meta.set('after', selectionHistory!.capture(history, basis.selections));
+            }
+          }
+          history.stopCapturing();
+          // This transition only adds the validated plain card fields or reconciles existing memberships.
+
+          basis.group = intent.group;
+          basis.value = value;
+          outcomes.set(intent.group, value);
+          directRevision = verifiedRevision = revision;
+          verifiedTransactions = projectionTransactions;
+        },
+      );
+    }
+    if (command.kind !== 'text') return undefined;
+    if (!editableTarget(accepted.history.doc, command.target, today())) return undefined;
     const plan = planWorkspaceText(accepted.history.doc, command, accepted.selections);
     if (!plan.transaction || plan.rest || plan.transaction.changes.empty) return undefined;
     const edits: { from: number; to: number; insert: string }[] = [];
@@ -660,7 +720,7 @@ export const createAdmittedWorkspace = async (
     return {
       update,
       sources: [{ actor: identity.id, kind: 'human', bytes: update }],
-      accept(bytes, revision) {
+      accept(bytes: Bytes, revision: number) {
         if (
           closed ||
           accepted !== basis ||
@@ -782,6 +842,7 @@ export const createAdmittedWorkspace = async (
     repairQueued = false;
   const teardown = () => {
     resetSpare();
+    cardPlanner?.clear();
     archiveProjection.clear();
     dispose(pending);
     dispose(accepted);
@@ -939,6 +1000,7 @@ export const createAdmittedWorkspace = async (
         // The owned page is already durable and its original frames have been authenticated.
         // Apply all of them in order (including pending information), then compare and expose
         // the completed page once. Nothing may expose the intermediate projection here.
+        cardPlanner?.advance(event.update, event.revision);
         if (event.publicationComplete === false) {
           if (event.source !== 'remote') throw Error('Only owned receive may defer publication');
           return;
@@ -1005,6 +1067,11 @@ export const createAdmittedWorkspace = async (
     await session.whenDurable();
     await initialization.accepted;
     live();
+    if (cardPlanner) {
+      const clean = isTextBufferBasis(accepted.history.doc, true);
+      stable.set(accepted.history, clean);
+      if (clean) cardPlanner.seed(accepted.history.doc, verifiedRevision);
+    }
   } catch (error) {
     await close();
     // A projection listener can close the session during admitted initialization. Preserve its

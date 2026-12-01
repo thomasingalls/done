@@ -1,3 +1,8 @@
+import {
+  checkCardSources,
+  observeCardChange,
+  type AccountCardCandidate,
+} from './accountCardPreparation';
 import type { ImmediateReceiveAttempt } from './finalApplyGate';
 import {
   accountTextPreparation,
@@ -13,7 +18,15 @@ import {
   observeAdmissionQueue,
 } from './accountLedgerMetrics';
 import { createBatchWindow, type BatchTiming } from './batchWindow';
-import { applyUpdate, createDoc, encodeState, forkDoc, sameDocState, type YDoc } from './yjs';
+import {
+  applyUpdate,
+  createDoc,
+  encodeState,
+  forkDoc,
+  hasPendingUpdates,
+  sameDocState,
+  type YDoc,
+} from './yjs';
 import {
   createWorkspacePreparation,
   localWorkspacePreparation,
@@ -208,7 +221,10 @@ const deferred = <T>() => {
   void promise.catch(() => {});
   return { promise, resolve, reject };
 };
-type Prepared = PreparationBytes & { carrierBytes?: Bytes; text?: AccountTextCandidate };
+type Prepared = PreparationBytes & {
+  carrierBytes?: Bytes;
+  text?: AccountTextCandidate | AccountCardCandidate;
+};
 type InputJob = {
   kind: 'local' | 'remote';
   id: number;
@@ -229,6 +245,7 @@ const codeOf = (error: unknown): string =>
 const erase = (job: Job) => {
   if (job.kind === 'flush') return;
   job.input.fill(0);
+  if (job.prepared?.text?.kind === 'card') job.prepared.text.release();
   // The preparation owner drains these buffers after any outstanding write lease.
   if (job.preparation) return;
   job.prepared?.update.fill(0);
@@ -482,13 +499,30 @@ export const createAdmissionOwner = async (
     const publication = update.slice();
     try {
       const before = writerClock(canonical, writer);
-      applyUpdate(canonical, update);
+      const candidate = job.prepared?.text;
+      const canonicalChange =
+        candidate?.kind === 'card'
+          ? observeCardChange(canonical, () => applyUpdate(canonical, update))
+          : undefined;
+      if (!canonicalChange) applyUpdate(canonical, update);
       if (job.kind === 'remote' && writerClock(canonical, writer) !== before)
         writer = newWriterId();
       revision++;
-      if (job.prepared?.text) {
+      if (candidate) {
         try {
-          job.prepared.text.accept(publication, revision);
+          if (candidate?.kind === 'card') {
+            try {
+              candidate.accept(
+                publication,
+                revision,
+                canonicalChange!,
+                !hasPendingUpdates(canonical),
+                (doc) => sameDocState(canonical, doc),
+              );
+            } finally {
+              canonicalChange!.fill(0);
+            }
+          } else candidate.accept(publication, revision);
         } catch (cause) {
           // Already durable: close, never re-admit this command or publish a divergent projection.
           void close().catch(() => {});
@@ -712,7 +746,16 @@ export const createAdmissionOwner = async (
           );
           if (candidate) {
             // One exact human frame: source validation is equality, never a second speculative apply.
-            if (
+            if (candidate.kind === 'card') {
+              try {
+                checkCardSources(canonical, candidate);
+              } catch (cause) {
+                candidate.release();
+                candidate.update.fill(0);
+                for (const source of candidate.sources) source.bytes.fill(0);
+                throw cause;
+              }
+            } else if (
               candidate.sources.length !== 1 ||
               candidate.sources[0]!.kind !== 'human' ||
               candidate.sources[0]!.bytes !== candidate.update
@@ -749,6 +792,7 @@ export const createAdmissionOwner = async (
           job.reservation += extra;
         }
       } catch (cause) {
+        if (job.prepared?.text?.kind === 'card') job.prepared.text.release();
         if (job.preparation) {
           preparation!.discard(job.preparation);
           job.preparation = undefined;

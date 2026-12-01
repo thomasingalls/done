@@ -825,15 +825,15 @@ const copyHistoryStacks = (
   target.lastChange = source.lastChange;
 };
 
+export const wellFormedText = (text: string): boolean =>
+  !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(text);
+
 /** Conservative once-per-basis guard for delta catch-up to equal a fresh normalized fork.
  * Buffer catch-up rejects every surrogate. Direct text permits paired surrogates but separately
  * rejects splits that would repair them in place. All other normalization guards are shared. */
 export const isTextBufferBasis = (doc: YDoc, allowPairs = false): boolean => {
   if (hasPendingUpdates(doc) || doc.isDestroyed || doc.gc) return false;
-  const cleanString = (s: string) =>
-    allowPairs
-      ? !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(s)
-      : !/[\uD800-\uDFFF]/.test(s);
+  const cleanString = (s: string) => (allowPairs ? wellFormedText(s) : !/[\uD800-\uDFFF]/.test(s));
   const seen = new Set<object>();
   const value = (v: unknown): boolean => {
     if (typeof v === 'string') return cleanString(v);
@@ -973,7 +973,7 @@ export function preparePlainTextUpdate(
     to < from ||
     to > text.length ||
     !Number.isSafeInteger(clock + insert.length) ||
-    /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(insert)
+    !wellFormedText(insert)
   )
     return undefined;
   for (let parent: Y.AbstractType<any> | null = text; parent; parent = parent.parent)
