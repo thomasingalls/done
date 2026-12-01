@@ -166,10 +166,12 @@ status: in flight # phases 563 to 565 merged as PR 66; their rollout and the aff
 scope: the work the operator scheduled for after the release, and what the affected account's first reading requires
 blocks_on: the rollout of PR 66 and the affected account's reading; the operator decisions under Next
 release_validation: paused; planning inventory 1153 / 576 unresolved
-updated: 2026-11-30
+updated: 2026-12-01
 ```
 
 **Interrupted local reduction, phases 662–665 (2026-11-30).** On a generated 44,900-row Account, the planner returned a complete removal plan in 148.61 s with cuts every ten seconds. The shortest completing schedule on the one-second grid was 9 s. Each retry authenticated the store and saved progress on the existing owner. The final physical exchange remains the current writer. [Phase 613 table, threshold sweep and method](development-evidence/2026-11-27-post-release-repair/665-planner-interruptions/README.md).
+
+**Automatic history lab preflight, phase 680 (2026-12-01).** With the service in its own process and typing spread across four days, two generated browsers each showed all 122 test cards exactly once. D4 still needs the full automatic cycle on the chosen candidate. [Fixture and preflight](development-evidence/2026-11-27-post-release-repair/680-automatic-history-lab-preflight/README.md).
 
 **Post-prune confirmation, phase 679.** The first full check of the rewritten ledger now fits the client wait during checkpoint inspection at 35,000 positions. After losing a prune reply, the real automatic scheduler confirmed the same pair on a later hint, with zero overlapping mutations. [Trace and differential](development-evidence/2026-11-27-post-release-repair/679-post-prune-catalog/README.md).
 

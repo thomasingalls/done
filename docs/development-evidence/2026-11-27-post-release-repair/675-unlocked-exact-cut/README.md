@@ -15,3 +15,5 @@ One generated signed-page client replay from genesis per depth, one publisher, i
 | 35,000 | 4,375 | 20.100 s |
 
 Reproduce with `HISTORY_EXACT_REPLAY_SIZES=8192,16384,35000 node --test --test-name-pattern='measure an unlocked' test/account-history/replay-bound-source.test.mjs`. Real two-device tests created and independently admitted first and subsequent snapshots at 4,096 and 4,097. Additional controls interrupt at a turn boundary, repeat from the original start, supply a later signed head and mutate the caller's cut. A separate recovery test appends another accepted edit after the first page. The existing commit control rejects an upload accepted after replay without disconnecting the former writer. Use `HISTORY_DEEP_RECOVERY=1` for the larger recovery case.
+
+The real recovery-source fixture at 4,097 also passed in the full-depth run. Position 4,098 was accepted after the first publisher page and excluded from the frozen result. The deep case took 540.279 s including account construction with a fixed test clock. This is a correctness run, not a paced recovery time. All six recovery-source tests passed.
