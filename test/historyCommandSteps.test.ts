@@ -1108,7 +1108,7 @@ it('the live owner runs each history command beside sync through the one coordin
   expect(block).toMatch(/return runNativeHistoryMaintenance\(\s+steps,/);
   // The coordination's ports are the owner's own tasks and checks.
   expect(owner).toMatch(
-    /const historyTurns = createHistoryCoordination<SessionTask>\(\{\s+network: runNetworkTask,\s+storage: \(work\) => runCaptureTask\(\(task\) => work\(task\)\),\s+enter: assertCurrent,\s+refresh: refreshHistoryCustody,\s+pendingHandoffs: \(\) => pendingPromotions,\s+custody: \(\) => expectedRecord,\s+\}\);/,
+    /const historyTurns = createHistoryCoordination<SessionTask>\(\{\s+network: runNetworkTask,\s+storage: \(work\) => runCaptureTask\(\(task\) => work\(task\)\),\s+enter: async \(task\) => \{\s+await assertCurrent\(task\);\s+checkHistoryPermission\(\);\s+\},\s+refresh: refreshHistoryCustody,\s+pendingHandoffs: \(\) => pendingPromotions,\s+custody: \(\) => expectedRecord,\s+\}\);/,
   );
   expect(owner.match(/createHistoryCoordination\(|createHistoryCoordination</g)).toHaveLength(1);
   // A staged handoff's application wakes a waiting write.
@@ -1131,10 +1131,11 @@ it('the live owner runs each history command beside sync through the one coordin
     /throw Error\('Choose another saved device'\);\s+historyTurns\.retire\(\);\s+suspendCapture\(\);\s+handoff = true;/,
     /checkJournal\(\);\s+historyTurns\.retire\(\);\s+const release = retentionReads\.begin\(\);/,
     /await assertCurrent\(task\);\s+\}\s+historyTurns\.retire\(\);\s+const release = retentionReads\.begin\(\);/,
+    /retireIdentityMaintenance = \(\) => historyTurns\.retire\(\);/,
     /\} catch \(cause\) \{\s+historyTurns\.retire\(\);\s+handoff = true;\s+void carrier\.close\(\)/,
   ])
     expect(owner).toMatch(site);
-  expect(owner.match(/historyTurns\.retire\(\);/g)).toHaveLength(7);
+  expect(owner.match(/historyTurns\.retire\(\);/g)).toHaveLength(8);
   expect(owner.match(/retentionReads\.begin\(\)/g)).toHaveLength(2);
   expect(owner.match(/handoff = true;/g)).toHaveLength(3);
   // Every local baseline change from the composed owner waits for the turn outside its fence;
@@ -2204,13 +2205,16 @@ it('the live owner sends every history request through background access on its 
   expect(owner).toMatch(
     /const historyAccess = scopedOwner\?\.background\(\{\s+login: options\.networkLogin!,\s+scope: \{\s+kind: 'workspace',/,
   );
-  // The history entry hands it to the command, and nothing else uses it.
+  // Both entry points use the scoped background transport. Only a manual command asks for its manual allowance.
   const start = owner.indexOf(
       "history: (command: import('../account/historyMaintenance').HistoryOwnerCommand) =>",
     ),
     end = owner.indexOf('remove: (target: string) =>', start);
-  expect(owner.slice(start, end)).toMatch(/command,\s+historyAccess,\s+\);/);
-  expect(owner.match(/historyAccess\b/g)).toHaveLength(3);
+  expect(owner.slice(start, end)).toMatch(
+    /command,\s+typeof command === 'string' \? historyAccess\.forManualCommand\(\) : historyAccess,\s+\);/,
+  );
+  expect(owner).toMatch(/historyAvailability: historyAccess\.availability,/);
+  expect(owner.match(/historyAccess\b/g)).toHaveLength(5);
   expect(native).toMatch(/access: BackgroundAccess,\s+\) \{\s+return runHistoryCommand\(/);
 });
 

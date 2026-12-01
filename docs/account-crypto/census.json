@@ -533,7 +533,7 @@
     },
     {
       "path": "src/account/automaticHistoryMaintenance.ts",
-      "sha256": "58d9cd0491a319a1c8c6babb018a63bbede2979f8b12611c36b7549683aaf036"
+      "sha256": "e0f6ea05e3b16e80268fd39c188cd9875b717f4071c2961797c051f144019b19"
     },
     {
       "path": "src/account/bootstrapHttp.ts",
@@ -625,7 +625,7 @@
     },
     {
       "path": "src/account/historyHttp.ts",
-      "sha256": "01be0ecbf3f70cadd795ee8b20ee130e120ce90574a540649402d240fb70fe3e"
+      "sha256": "1e4e7a31915bb68d3dbc15094c3c2af648b0315d663778ef835a9f785514659b"
     },
     {
       "path": "src/account/historyMaintenance.ts",
@@ -881,7 +881,7 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "4cf83d5d0d138fac9bb88402ddc9c053e26656afd48cbe285b5fa3af4d6f5405"
+      "sha256": "8e16dcf3542b39c2f7bc934836d5ff0729b61cd1963ff4009a41226b1ba56efa"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",
@@ -893,7 +893,7 @@
     },
     {
       "path": "src/crdt/accountSessionBridge.ts",
-      "sha256": "7d7a7d5d171240e3f97fccde48c6e71d6668839f213901b78e13f616650f1bc0"
+      "sha256": "3c20cb4733018a3576dfa0775a2b1af09e229ff42252c4366f524de6d4685bbb"
     },
     {
       "path": "src/crdt/accountSpool.ts",
@@ -1137,7 +1137,7 @@
     },
     {
       "path": "src/crdt/historyBesideSync.ts",
-      "sha256": "6039344e1dde49a1f861d7bf95fdd6c62ffd6255a33de5077ae66867b67c714c"
+      "sha256": "1f13651b5b240baa15b099489b166858b5b9ba39daec49874faf895aa84a2049"
     },
     {
       "path": "src/crdt/historyCheckpoint.ts",
@@ -1977,11 +1977,11 @@
     },
     {
       "path": "src/ui/AccountEnrollmentApp.tsx",
-      "sha256": "c81aaee22dde058204bd78f19e7d53eb0cec7eecabeed65cca0eb25572e2ed12"
+      "sha256": "24d8152482cb4de0979bc004572bb3575f18ae97be41fd92b82f2110fb815880"
     },
     {
       "path": "src/ui/AccountHistory.tsx",
-      "sha256": "28ae8b24a44c5e0ca126dd55195889f99c75c668aa6ad256372159cdc87ac1fa"
+      "sha256": "8b0bc1b348e0a9cb6611d42b14e5a96d0d07d8dbe73b5787bfa6d18e884b365f"
     },
     {
       "path": "src/ui/AccountIdentity.tsx",
@@ -2397,7 +2397,7 @@
       "sites": [
         {
           "path": "src/crdt/accountReceive.ts",
-          "line": 1169
+          "line": 1170
         }
       ]
     },
