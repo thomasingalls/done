@@ -1607,7 +1607,7 @@
     {"path":"scripts/upgrade-account-setup.mjs","sha256":"9e110256e460c5abf495f78a37bbfece2e36d8f08c11491d4d2380f97508f1ef"},
     {"path":"scripts/validation-controls/preflight.mjs","sha256":"23133b97b17a9f02510503ca9c74ce28dddf59743238983b8aa072c9cb8895e1"},
     {"path":"scripts/validation-controls/run.mjs","sha256":"ddcf3960963bdacc7bbda7b968d5f50799296c20c727a2240558e855b2eaab42"},
-    {"path":"scripts/workspace-admission/catalog.mjs","sha256":"fa72d4daff9236bb77a5e62484a72ac698984f20f7c5b2c1551ec559ea35c272"},
+    {"path":"scripts/workspace-admission/catalog.mjs","sha256":"3f3eeb43ebd11c0c01b20a68d4ca1c7f32fd1785ac5baa639ea8bca41407c133"},
     {"path":"scripts/workspace-admission/run.mjs","sha256":"e4f851e5f7b25f704de4bb9ec36645280f9f39cb4d1ca69aa07f21d2ce5af1d3"},
     {"path":"scripts/workspace-admission/scenarios.mjs","sha256":"cf1c6d1d5b8511f4befb7db7743a4d5bfe4a8f3aaafe8f429e738206ee3bb5a9"},
     {"path":"scripts/workspace-admission/worker.mjs","sha256":"9169de964ad214e3de6059431004b8d1431f63fc19c550730685b144b84fc98e"},

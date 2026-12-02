@@ -16,8 +16,9 @@ export const mutants = [
     file: 'src/crdt/admittedWorkspace.ts',
     case: 'W02.pressure',
     assertion: 'pending-history-private',
-    from: 'state.value = result.value;',
-    to: 'state.value = result.value; accepted!.history.undoStack = history.undoStack;',
+    // Expose the prepared undo stack while the command is still waiting for storage.
+    from: 'scope?.ownState(state);',
+    to: 'scope?.ownState(state); basis.history.undoStack = state.history.undoStack;',
   },
   {
     id: 'system-bulk-in-human-history',
