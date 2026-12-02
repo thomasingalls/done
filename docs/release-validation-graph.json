@@ -2900,7 +2900,7 @@
     {"path":"vite/localStartupFixture.config.ts","sha256":"a8e4fb908ea4d45539f0c4d3528b4b8d81ae428e3d841787cb076a783b1c68b6"},
     {"path":"vite/precacheBuild.test.ts","sha256":"c494e695feee044163a21afeb58d5aa33767b2c7f1b19d475970f340304cba7e"},
     {"path":"vite/precacheServiceWorker.ts","sha256":"a3e0e68082d447ac4e238bd1d2e4a9982ca553411c642d285aa61906b3730bb7"},
-    {"path":"vite/preparationBuildFlags.test.ts","sha256":"5bfcbc3e873df18b9719d066d525028f4d9942f50874f491bd4d1ffdccc8d15f"},
+    {"path":"vite/preparationBuildFlags.test.ts","sha256":"3b8e84b309bf88932c24ef101c913aef2a0f4db14d60862efdd0ecd590d44fba"},
     {"path":"vite/privateMigration.config.ts","sha256":"0ee17d6c995464201b48a26b9169a5c5f2f49dfda050f2d1b6a7efb848c79858"},
     {"path":"vite/rangeBuildFlags.test.ts","sha256":"c3bf3255946c9848a967a8de2cd7860bdaf277dda5683e399e16f1503a1a51b8"},
     {"path":"vite/retentionPreparationIdentity.test.ts","sha256":"4a563726d779eee0cdc2d1b5ff104fe3fccf13da7093878305b04d31c3c3c1c7"},

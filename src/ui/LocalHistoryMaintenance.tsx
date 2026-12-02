@@ -210,10 +210,8 @@ export function LocalHistoryMaintenance({
   sync?: import('../crdt/accountSyncDriver').SyncRuntime | undefined;
   names?: DeviceNoticeNames;
 }) {
-  const dispute = useSyncExternalStore(
-    sync?.onStatus ?? noSubscription,
-    () => sync?.status.identityConflict,
-  );
+  const readDispute = () => sync?.status.identityConflict;
+  const dispute = useSyncExternalStore(sync?.onStatus ?? noSubscription, readDispute, readDispute);
   // While running, only the active pass's facts: an attempt that has not reported yet still
   // carries the last pass's, which ended.
   const facts =

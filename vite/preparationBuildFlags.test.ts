@@ -98,13 +98,16 @@ it('the compiled production probe actually enables resume and keeps service auto
   const result = Array.isArray(output) ? output[0]! : output;
   if (!('output' in result)) throw Error('Unexpected watch build');
   const chunk = result.output.find((v) => v.type === 'chunk')!;
+  // A fresh VM context does not inherit the host's Web text codecs.
   const sandbox: {
+    TextDecoder: typeof TextDecoder;
+    TextEncoder: typeof TextEncoder;
     Probe?: {
       preparationVerifierIdentity(): unknown;
       hasAutomaticLocalRetention(): unknown;
       hasAutomaticServiceHistory(): unknown;
     };
-  } = {};
+  } = { TextDecoder, TextEncoder };
   runInNewContext(chunk.code, sandbox);
   expect(sandbox.Probe!.preparationVerifierIdentity()).toBe(id);
   expect(sandbox.Probe!.hasAutomaticLocalRetention()).toBe(true);
