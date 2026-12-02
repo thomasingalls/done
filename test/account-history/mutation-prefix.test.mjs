@@ -389,3 +389,100 @@ test(
     }
   },
 );
+
+test('a completed latest read supplies the next prune only with byte-matched ledger evidence', async (t) => {
+  const f = await setup(t);
+  let oldest, newest;
+  for (let position = 1; position <= 40; position++) {
+    newest = await f.upload(position, 'seed');
+    if (position === 7) oldest = await f.create(null, [newest]);
+  }
+  const latest = await f.create(oldest, [newest]);
+  const { historyCheckpointHash } = await import('../../account-protocol/historyCheckpoint.ts');
+  const records = [];
+  for (const cp of [oldest, latest]) {
+    records.push({
+      cp,
+      hash: await historyCheckpointHash(cp),
+      admission: await f.admit(cp),
+      admitted: true,
+    });
+  }
+  const pair = { previous: records[0].hash, latest: records[1].hash };
+  await f.legacy(records, { sequence: 2, ...pair });
+  const read = await f.makeRequest('read', 'latest'),
+    prune = await f.makeRequest('prune-step', pair);
+  const seed = new DatabaseSync(f.f.path);
+  t.after(() => seed.close());
+  // This row is neither snapshot cut and will not be retired. Only the ledger census checks it.
+  const signature = Buffer.from(
+    decodeSubmission(
+      seed.prepare('SELECT submission FROM delivery_decisions WHERE ordinal=20').get().submission,
+    ).signature,
+  );
+  const real = crypto.subtle.verify.bind(crypto.subtle);
+  let checks = 0;
+  t.mock.method(crypto.subtle, 'verify', (...args) => {
+    if (Buffer.from(args[2]).equals(signature)) checks++;
+    return real(...args);
+  });
+  const issuer = f.authority.owner.exchangeHistoryCheckpoint({
+    exchangeHistoryCheckpoint: (_r, i) => i,
+  });
+  for (const fault of ['intact', 'changed-row', 'missing-witness']) {
+    let reference;
+    for (const fresh of [true, false]) {
+      const path = f.authority.dir + '/serial-' + fault + '-' + fresh + '.sqlite';
+      seed.prepare('VACUUM INTO ?').run(path);
+      const db = new DatabaseSync(path);
+      enableMembershipStore(db);
+      const owner = createDeliveryVerification({ db, path, signal() {} });
+      try {
+        const run = (r) =>
+          exchangeHistoryCheckpoint(
+            db,
+            r,
+            issuer,
+            () => 1000,
+            () => {},
+            owner,
+          );
+        checks = 0;
+        await f.check(read, await run(read));
+        assert.equal(checks, 1, 'cold latest authenticated the unserved row');
+        if (fresh) owner.clear();
+        // Keep the connection, row count, keys and byte lengths unchanged.
+        if (fault === 'changed-row')
+          db.exec(
+            'UPDATE delivery_decisions SET submission=zeroblob(length(submission)) WHERE ordinal=20',
+          );
+        if (fault === 'missing-witness') db.exec('UPDATE promotions SET delivery_witness=NULL');
+        checks = 0;
+        const reply = await run(prune);
+        const rowChecks = checks;
+        const retired = db
+          .prepare(
+            "SELECT ordinal, submission FROM delivery_decisions WHERE substr(submission,1,1)=X'7B' ORDER BY ordinal",
+          )
+          .all();
+        if (fault === 'intact') {
+          assert.equal((await f.check(prune, reply)).remaining, 0);
+          assert.equal(retired.length, 7);
+          assert.equal(
+            rowChecks,
+            fresh ? 1 : 0,
+            'only a current matched proof can skip authenticating the unserved row',
+          );
+        } else {
+          assert.deepEqual(reply, { ok: false, refusal: 'ledger-integrity' });
+          assert.equal(retired.length, 0);
+        }
+        if (fresh) reference = { reply, retired };
+        else assert.deepEqual({ reply, retired }, reference, fault);
+      } finally {
+        owner.close();
+        db.close();
+      }
+    }
+  }
+});

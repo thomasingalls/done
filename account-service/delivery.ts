@@ -1226,7 +1226,8 @@ export function createHistoryMutationCensus() {
         bytes && JSON.stringify([bytes.contextKey, s.rows.length, bytes.physicalDigest, witness])
       );
     };
-    return reuse.historySharing.verify(
+    const current = () => lifetime === reuse.historyLifetime && stamp === tips.verificationStamp(s);
+    const ledger = await reuse.historySharing.verify(
       stamp,
       sharing.role,
       identity,
@@ -1234,8 +1235,6 @@ export function createHistoryMutationCensus() {
       sharing.remaining,
       full,
       async (prefix) => {
-        const current = () =>
-          lifetime === reuse.historyLifetime && stamp === tips.verificationStamp(s);
         if (!current()) return ordinary();
         // Recreate private receipt indexes from this request's exact matched capture. The
         // continuation verifies this authority's end boundary and its signed witness again.
@@ -1247,6 +1246,10 @@ export function createHistoryMutationCensus() {
         return result;
       },
     );
+    // A cold latest read can finish before the first prune starts. Save the same bounded
+    // mutation proof for its exact captured bytes. Partial read tips never seed a mutation.
+    if (latest && ledger.complete && current()) physical()?.remember(ledger);
+    return ledger;
   };
   return Object.assign(verify, {
     prepareOwnedReplacement(

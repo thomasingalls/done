@@ -1,0 +1,173 @@
+{
+  "image": "sha256:33ff9242359c7718770924aaf314cdf9e59b52684de7e52b899aa388581008a2",
+  "positions": 35000,
+  "ledgerBlobsBytes": 35607788,
+  "limitMiB": 1024,
+  "swap": false,
+  "trace": [
+    {
+      "index": 1,
+      "turn": "inspect",
+      "action": "read latest",
+      "rows": 35000,
+      "ms": 13379.3,
+      "peakKiB": 788136,
+      "sequence": 2
+    },
+    {
+      "index": 2,
+      "turn": "inspect",
+      "action": "read pending",
+      "rows": 0,
+      "ms": 42.7,
+      "peakKiB": 788136,
+      "sequence": 2
+    },
+    {
+      "index": 3,
+      "turn": "slice 1",
+      "action": "read latest",
+      "rows": 0,
+      "ms": 20.3,
+      "peakKiB": 788136,
+      "sequence": 2
+    },
+    {
+      "index": 4,
+      "turn": "slice 1",
+      "action": "read pending",
+      "rows": 0,
+      "ms": 19,
+      "peakKiB": 788136,
+      "sequence": 2
+    },
+    {
+      "index": 5,
+      "turn": "slice 1",
+      "action": "read latest",
+      "rows": 0,
+      "ms": 22.8,
+      "peakKiB": 788136,
+      "sequence": 2
+    },
+    {
+      "index": 6,
+      "turn": "slice 1",
+      "action": "read previous",
+      "rows": 0,
+      "ms": 24.4,
+      "peakKiB": 788136,
+      "sequence": 2
+    },
+    {
+      "index": 7,
+      "turn": "slice 1",
+      "action": "prune-step",
+      "rows": 0,
+      "ms": 3216.1,
+      "peakKiB": 812240,
+      "sequence": 2,
+      "remaining": 32951
+    },
+    {
+      "index": 8,
+      "turn": "slice 2",
+      "action": "read latest",
+      "rows": 0,
+      "ms": 47.6,
+      "peakKiB": 812240,
+      "sequence": 2
+    },
+    {
+      "index": 9,
+      "turn": "slice 2",
+      "action": "read pending",
+      "rows": 0,
+      "ms": 29.7,
+      "peakKiB": 812240,
+      "sequence": 2
+    },
+    {
+      "index": 10,
+      "turn": "slice 2",
+      "action": "read latest",
+      "rows": 0,
+      "ms": 25.4,
+      "peakKiB": 812240,
+      "sequence": 2
+    },
+    {
+      "index": 11,
+      "turn": "slice 2",
+      "action": "read previous",
+      "rows": 0,
+      "ms": 67.6,
+      "peakKiB": 812240,
+      "sequence": 2
+    },
+    {
+      "index": 12,
+      "turn": "slice 2",
+      "action": "prune-step",
+      "rows": 0,
+      "ms": 3124.3,
+      "peakKiB": 832112,
+      "sequence": 2,
+      "remaining": 30903
+    },
+    {
+      "index": 13,
+      "turn": "slice 3",
+      "action": "read latest",
+      "rows": 0,
+      "ms": 46.9,
+      "peakKiB": 832112,
+      "sequence": 2
+    },
+    {
+      "index": 14,
+      "turn": "slice 3",
+      "action": "read pending",
+      "rows": 0,
+      "ms": 29.8,
+      "peakKiB": 832112,
+      "sequence": 2
+    },
+    {
+      "index": 15,
+      "turn": "slice 3",
+      "action": "read latest",
+      "rows": 0,
+      "ms": 21,
+      "peakKiB": 832112,
+      "sequence": 2
+    },
+    {
+      "index": 16,
+      "turn": "slice 3",
+      "action": "read previous",
+      "rows": 0,
+      "ms": 22.3,
+      "peakKiB": 832112,
+      "sequence": 2
+    },
+    {
+      "index": 17,
+      "turn": "slice 3",
+      "action": "prune-step",
+      "rows": 0,
+      "ms": 3116,
+      "peakKiB": 866716,
+      "sequence": 2,
+      "remaining": 28855
+    }
+  ],
+  "peakKiB": 866716,
+  "turnWallMs": 25364,
+  "census": {
+    "rows": 35000,
+    "retired": 6144,
+    "pastPrefix": 0
+  },
+  "oomKilled": false
+}
