@@ -2474,7 +2474,7 @@
     {"path":"test/legacySelection.test.ts","sha256":"04797d10b8f6f7b63c4ee0be4b99658d646ce1210a161caff065daa73d3e0bcd"},
     {"path":"test/legacySource.test.ts","sha256":"f2116d61559483904d0efcd529d4d027446711b67926fb57808e255e5c2b6830"},
     {"path":"test/livePreview.test.ts","sha256":"8de4e9a5e311a3f5ce83d253abf49974ae3d22f7f95e1b6b3213b708b6b0a250"},
-    {"path":"test/local-app/editor.spec.ts","sha256":"49fb1f10831ea380f254031914fc6cfdac1e73ae011ba3c05f4d7f1c4083bec5"},
+    {"path":"test/local-app/editor.spec.ts","sha256":"37f3dd2a8bcf31a82e1774f76152115c5c6b2b14b20cfc59b0683c042b48ce32"},
     {"path":"test/local-app/native-storage-faults.ts","sha256":"df70c18f245e5fc835d64c563658ffdbb4762def142ce20e2d562a0eac59e6e0"},
     {"path":"test/local-app/packaged.spec.ts","sha256":"f4c146e5fbcc617e3dce94c0b5b1f68340747d0c66666ae700d6ea873680a28b"},
     {"path":"test/local-app/startup.spec.ts","sha256":"d72266058a77690fe603ba081f0b7fb18feeb647e0d2df704db6be02f923a82c"},

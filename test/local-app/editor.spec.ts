@@ -45,20 +45,38 @@ test('compose keeps its draft through native refusal; retry admits it once and r
 }) => {
   await openApp(page);
   await faults(page);
-  const compose = day(page).getByRole('textbox', { name: 'What got done?' });
-  await compose.fill('Retain this pending draft');
+  const draft = 'Retain this pending draft';
+  const done = day(page).locator('.collection[data-section="done"]');
+  const compose = done.getByRole('textbox', { name: 'What got done?' });
+  const pending = done.locator('.pending-card');
+  const saved = day(page).locator('.card');
+  const status = page.locator('.workspace-status');
+  await compose.fill(draft);
   await compose.press('Enter');
-  await expect(page.locator('.workspace-status')).toContainText('Input is waiting for storage.');
-  await expect(compose).toHaveValue('Retain this pending draft');
-  await expect(day(page).locator('.card')).toHaveCount(0);
+  await expect(status).toContainText('Input is waiting for storage.');
+  await expect(compose).toHaveValue('');
+  await expect(compose).toBeEditable();
+  await expect(pending).toBeVisible();
+  await expect(pending).toHaveAccessibleName('Waiting to save');
+  await expect(pending.locator('.card-surface')).toHaveText(draft);
+  await expect(saved).toHaveCount(0);
+
   const seen = await allowStorage(page);
   expect(seen.journal).toBeGreaterThan(0);
   expect(seen.database).toBeGreaterThan(0);
-  await page.locator('.workspace-status').getByRole('button', { name: 'Retry storage' }).click();
-  await expect(day(page).locator('.card')).toHaveCount(1);
+  await status.getByRole('button', { name: 'Retry storage', exact: true }).click();
+  await expect(pending).toHaveCount(0);
+  await expect(saved.locator('.card-surface')).toHaveText([draft]);
+  await expect(saved).toHaveAttribute('data-section', 'done');
   await expect(compose).toHaveValue('');
+  const savedId = await saved.getAttribute('data-card');
+  if (!savedId) throw Error('Saved card has no identity.');
+
   await reloadApp(page);
-  await expect(day(page).locator('.card')).toHaveText(/Retain this pending draft/);
+  await expect(saved.locator('.card-surface')).toHaveText([draft]);
+  await expect(saved).toHaveAttribute('data-section', 'done');
+  await expect(saved).toHaveAttribute('data-card', savedId);
+  await expect(pending).toHaveCount(0);
 });
 
 test('discarded editor input never appears, and locking disposes the mounted editor', async ({
