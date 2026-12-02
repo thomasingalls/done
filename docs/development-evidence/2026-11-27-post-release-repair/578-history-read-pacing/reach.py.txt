@@ -1,0 +1,41 @@
+"""Which test files reach the changed modules: import graph walk over relative imports (static and
+dynamic) and source-text reads (readFileSync(new URL('../src/...'))). Usage: python3 -I reach.py root"""
+import os, re, sys, json
+root = sys.argv[1]
+changed = ['src/account/scopedTransport.ts','src/crdt/historySource.ts','src/account/historyMaintenance.ts',
+  'src/crdt/historyCommand.ts','src/crdt/historyOwner.ts','src/crdt/accountReceive.ts',
+  'src/account/requestPacing.ts','src/account/historyPacing.ts']
+exts = ['', '.ts', '.tsx', '.mjs', '.js', '/index.ts']
+imp = re.compile(r"""(?:from\s+|import\s*\(\s*|import\s+)['"](\.[^'"]+)['"]|new URL\(\s*['"](\.[^'"]+)['"]""")
+graph = {}
+def resolve(base, spec):
+    p = os.path.normpath(os.path.join(os.path.dirname(base), spec))
+    for e in exts:
+        q = p + e
+        if os.path.isfile(os.path.join(root, q)): return q
+    return None
+for top in ['src', 'test', 'account-protocol', 'scripts']:
+    for d, _, fs in os.walk(os.path.join(root, top)):
+        if 'node_modules' in d: continue
+        for f in fs:
+            if not f.endswith(('.ts', '.tsx', '.mjs', '.js')): continue
+            rel = os.path.relpath(os.path.join(d, f), root)
+            try: text = open(os.path.join(root, rel), encoding='utf8').read()
+            except Exception: continue
+            deps = set()
+            for m in imp.finditer(text):
+                r = resolve(rel, m.group(1) or m.group(2))
+                if r: deps.add(r)
+            graph[rel] = deps
+memo = {}
+def reaches(f, seen):
+    if f in memo: return memo[f]
+    if f in changed: return True
+    if f in seen: return False
+    seen.add(f)
+    r = any(reaches(g, seen) for g in graph.get(f, ()))
+    if r: memo[f] = True
+    return r
+unit = sorted(f for f in graph if f.startswith('test/') and re.search(r'\.test\.tsx?$', f) and reaches(f, set()))
+node = sorted(f for f in graph if f.startswith('test/') and f.endswith('.test.mjs') and reaches(f, set()))
+json.dump({'unit': unit, 'node': node}, sys.stdout, indent=1)

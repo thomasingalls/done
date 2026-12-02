@@ -1,0 +1,12 @@
+{
+  "buildTreeSha256": "5e7964ff6c026afef9d0f8c8ff61be7002672296e2923dc4b020449300aeb20f",
+  "files": 137,
+  "algorithm": "SHA-256 of compact JSON array of [relative path, file SHA-256], sorted by path.",
+  "releaseThreshold": 1024,
+  "rttMs": 0,
+  "dayMs": 120000,
+  "typingIntervalMs": 400,
+  "typingDeadlineSeconds": 5400,
+  "seed": "phase 594 snap-2000",
+  "phase680BuildReused": false
+}

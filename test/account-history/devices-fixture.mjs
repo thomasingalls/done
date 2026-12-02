@@ -224,7 +224,7 @@ function continuationExchange(x, admission, entry) {
 }
 
 /** A third device joins through the continuation ceremony; all three are certified at epoch 5. */
-async function thirdDevice(x) {
+export async function thirdDevice(x) {
   const binding = await x.authority.owner.promotionBinding(x.f.core, {
     retryKey: x.account.retryKey,
     requestDigest: x.receipt.offer.epoch.requestDigest,
@@ -434,11 +434,13 @@ export async function devices(t, count = 2, { http = false } = {}) {
       prepares = 0,
       admits = 0,
       gate = null,
-      start = null,
       before = null,
       after = null,
       prepareFault = null,
-      admitFault = null;
+      admitFault = null,
+      // Phase 571: this device as the released build (dc6003f2d) behaves, frozen in test code.
+      releaseLocal = null,
+      releaseVerifier = false;
     const sent = [],
       refusals = [],
       signer = async (bytes) => signed(role.key, bytes),
@@ -456,8 +458,19 @@ export async function devices(t, count = 2, { http = false } = {}) {
         prepares++;
         await gate?.();
         if (prepareFault) throw prepareFault;
+        if (releaseLocal)
+          return c.release.createHistoryCheckpoint(
+            doc,
+            releaseLocal,
+            generationKey,
+            membership,
+            role.id,
+            heads,
+            previous,
+            signer,
+            sources,
+          );
         return c.createHistoryCheckpoint(
-          doc,
           doc,
           generationKey,
           membership,
@@ -471,7 +484,14 @@ export async function devices(t, count = 2, { http = false } = {}) {
       async admit(cp) {
         admits++;
         if (admitFault) throw admitFault;
-        return c.admitHistoryCheckpoint(cp, generationKey, membership, role.id, doc, signer);
+        return (releaseVerifier ? c.release : c).admitHistoryCheckpoint(
+          cp,
+          generationKey,
+          membership,
+          role.id,
+          doc,
+          signer,
+        );
       },
     };
     const io = {
@@ -510,8 +530,10 @@ export async function devices(t, count = 2, { http = false } = {}) {
       name: role.name,
       sent,
       refusals,
-      run: (command) =>
-        c.runHistoryMaintenance(start ? { ...owner, replayStart: start } : owner, command, io),
+      run: (command) => c.runHistoryMaintenance(owner, command, io),
+      retainAdmissionForPrune() {
+        io.retainAdmissionForPrune = true;
+      },
       saved: () => structuredClone(saved),
       setSaved: (next) => {
         saved = structuredClone(next);
@@ -536,6 +558,15 @@ export async function devices(t, count = 2, { http = false } = {}) {
       failAdmit(error) {
         admitFault = error;
       },
+      /** Prepare as the released producer did: the account's accepted writing merged with `local`,
+       * this device's own document (phase 571). `null` returns to this build's producer. */
+      prepareAsReleased(local) {
+        releaseLocal = local;
+      },
+      /** Verify as the released verifier did: only that nothing accepted is missing (phase 571). */
+      verifyAsReleased(on = true) {
+        releaseVerifier = on;
+      },
       /** Run before each request reaches the service; throwing loses the request. */
       beforeSend(fn) {
         before = fn;
@@ -544,11 +575,6 @@ export async function devices(t, count = 2, { http = false } = {}) {
       afterSend(fn) {
         after = fn;
       },
-      /** Count this device's replay from these cuts, as a device joined by a handoff would. */
-      replayFrom(heads) {
-        start = heads ? () => structuredClone(heads) : null;
-      },
-      /** A request this device signs now, for a delayed or repeated delivery. */
       async request(action, payload) {
         const r = {
           v: 1,
@@ -574,6 +600,9 @@ export async function devices(t, count = 2, { http = false } = {}) {
     x,
     p,
     membership,
+    /** The writing every device's replay stands for (this fixture's accepted replay), and its key. */
+    doc,
+    generationKey,
     network,
     upload,
     rows,
@@ -582,6 +611,8 @@ export async function devices(t, count = 2, { http = false } = {}) {
       return r ? JSON.parse(r.value) : null;
     },
     devices: roles.map(device),
+    /** Each device's credential and signing key, for `upload(n, role)` (phase 570). */
+    roles,
     positions: () => [...positions].map(([credentialId, position]) => ({ credentialId, position })),
   };
 }

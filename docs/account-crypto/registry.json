@@ -540,7 +540,7 @@
       "authority": "current unlocked metadata/store keys; completed verifier results only, never admission or deletion authority",
       "home": "docs/account-local-retention-preparation-journal.md",
       "next": "Implement owned encrypted native checkpoint lifecycle and qualify exact input/context/implementation invalidation, interruption and independent final checks",
-      "labels": ["done/local-preparation/draft-1"],
+      "labels": ["done/local-preparation/draft-1", "done/local-identity-coverage/v1"],
       "note": "Preparation-only work reuse; service automation remains off and all aggregate obligations remain open."
     }
   ],

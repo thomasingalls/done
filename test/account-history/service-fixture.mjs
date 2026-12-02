@@ -9,13 +9,13 @@ import {
   verifyHistoryCheckpointPage,
 } from '../../account-protocol/historyExchange.ts';
 const zero = '00'.repeat(32);
-export async function setup(t, hook = () => {}) {
+export async function setup(t, hook = () => {}, { writerId, now = () => 1000 } = {}) {
   const authority = authorityFixture(t);
   const options = {
     authority,
     sessions: { pin: authority.pin, operatorKey: authority.key },
     membershipContinuation: true,
-    now: () => 1000,
+    now,
     hook,
   };
   const x = await ready(t, options);
@@ -23,6 +23,7 @@ export async function setup(t, hook = () => {}) {
   let membership = await c.verifyEarlyMembership(base),
     p = c.membershipState(membership);
   const doc = new c.Y.Doc({ gc: false });
+  if (writerId !== undefined) doc.clientID = writerId;
   doc.getMap('meta').set('schemaVersion', 4);
   doc
     .getMap('meta')
@@ -59,8 +60,10 @@ export async function setup(t, hook = () => {}) {
     assert.equal(result.ok, true, JSON.stringify(result));
     return verifyHistoryCheckpointPage(result.page, r, authority.pin);
   };
-  const upload = async (position, tag) => {
-    const w = x.make(position, tag, { updates: [new Uint8Array(c.Y.encodeStateAsUpdate(doc))] });
+  const upload = async (position, tag, update) => {
+    const w = x.make(position, tag, {
+      updates: [update ?? new Uint8Array(c.Y.encodeStateAsUpdate(doc))],
+    });
     const result = await x.call(w);
     assert.equal(result.kind, 'decision');
     const proof = JSON.parse(Buffer.from(result.bytes).toString());
@@ -92,7 +95,7 @@ export async function setup(t, hook = () => {}) {
       return successor;
     },
     create: (previous = null, heads = p.heads) =>
-      c.createHistoryCheckpoint(doc, doc, key, membership, x.credential, heads, previous, signer),
+      c.createHistoryCheckpoint(doc, key, membership, x.credential, heads, previous, signer),
     admit: (cp) => c.admitHistoryCheckpoint(cp, key, membership, x.credential, doc, signer),
     /** A snapshot of this writing plus `chars` more characters; the fixture's document is unchanged. */
     async sized(chars, previous = null, heads = p.heads) {
@@ -103,7 +106,6 @@ export async function setup(t, hook = () => {}) {
         c.Y.applyUpdate(copy, c.Y.encodeStateAsUpdate(doc));
         copy.getText('sized').insert(0, 'x'.repeat(chars));
         const cp = await c.createHistoryCheckpoint(
-          copy,
           copy,
           key,
           membership,

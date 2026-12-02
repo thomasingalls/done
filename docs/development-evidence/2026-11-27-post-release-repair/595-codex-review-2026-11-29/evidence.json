@@ -1,0 +1,58 @@
+{
+ "phase": 595,
+ "date": "2026-11-29",
+ "productFilesChanged": [],
+ "testFilesChanged": [],
+ "reviewedTree": "f195fe767610f7451244e4bebfee85883d7c5028",
+ "reviewedBase": "d2d4d73ee9c42b8e8a353336125322757a278565",
+ "filedUnchanged": {
+  "brief-for-codex.md": "bacba31168a6f1335f40bac62c9c315c664b9f16ffe0d1daee23a0777dffdf0d",
+  "evidence/README.md": "9e4a52c0a114af0bc45d1f024a5efb9712bebb956f8b07b186104ec6cfabf0b8",
+  "evidence/continuation-control.log": "3895e999db314700a5e76d2955823d88fcf06af87e7e31ba80fb51dd77e92719",
+  "evidence/coverage-orders.log": "999dbe307a986ea7c113f531926aa8f615a6c2c02ae0aa22c7972cf1eea51cea",
+  "evidence/coverage-orders.test.ts.txt": "26a08f7b99c8b6cc2784be93db33788dd658aea814b2a75bccbd7031de4acdae",
+  "evidence/coverage-probe.log": "30d0a33d88aebbe34f1d1c874264a1f3a119f0615401ace44a9dc844ca269f01",
+  "evidence/fixed-fallback-control.log": "f411736d5629312e25526209fa5ad61d84051fb6185f9870ced2fe2668e1e622",
+  "evidence/focused-tests.log": "2bea386111d9714a17454716979fefa3df1a21a3188b705f8af6cd7ac9c12487",
+  "evidence/mixed-readback-case.ts.txt": "4148946a34d482efbabb8d1fb9e118f1e86bfbcfd7d759c647769e3bfa6f7336",
+  "evidence/mixed-readback.log": "bc1b3c24436e6b1730920380659e83c5decb23df616e6cc3fe53d21e5ef3c261",
+  "evidence/owner-steps.log": "26179f5ff59498564e2e91effa6f371be01f0a015801d6de976b6f2692aeb71a",
+  "evidence/pacing-clock-case.ts.txt": "23f865897e2fe4a367ad41bd8ee747726acf7f00da1c0bc1d52852f055edfe37",
+  "evidence/pacing-clock.log": "893c5ad1a36c918353f6224e968efcd3c79d70028714f15784d502720b1d7383",
+  "evidence/prepared-undo-case.ts.txt": "892ecf0923bd16f1fed45803be420ea0ce6e65bd34ebc564953739dd67e931c8",
+  "evidence/prepared-undo.log": "ad47a699fea2e3bbb97fe209a832e8807a563b29f988f7f08e15981ea72fdaec",
+  "evidence/scheduler-case.ts.txt": "25c87306e186acdbed427c7da9db57706446ba7457d837124809c75b10fa013c",
+  "evidence/service-control.log": "d6d8550a87080024742c75277b1e1ee57ff200c244185c56ac8de921f750f22e",
+  "evidence/service-scheduler-cases.mjs.txt": "0242d9a6c67d74f263305cc50cc4e5b65289ccc2381472d0c902936a3e4a52f0",
+  "correctness-review-codex.md": "cb87379e146b3668028aa8735dce9f8fe6ab093bb166f34ebb330ae9d3f5d91a"
+ },
+ "source": "/private/tmp/done-correctness-591.EkR9jW/handoff",
+ "operatorWords": [
+  "i'm going to pass some work on to codex - review for now, maybe implementation",
+  "keeping you up to date. no work has started in codex yet, certainly not while the phase 594 lab gate is there"
+ ],
+ "codexRecommends": {
+  "591": "commit patch 0008",
+  "582": "approve the rule as written",
+  "590": "fix before enabling automatic Discard",
+  "593": "revise the design before implementing",
+  "587": "defer the format change"
+ },
+ "coordinatorCheck": {
+  "how": "by reading the code at this tree; no control run again",
+  "confirmed": [
+   "590: the automatic discard loses its target at the owner boundary",
+   "593: no fallback when compaction and an install arrive in one change",
+   "578: a replay request is sent without a look at the time left after signing"
+  ],
+  "ownClaimsCorrected": [
+   "590 review: \"not by any path found\"",
+   "593: agreement in the generated cases does not make the design safe as written",
+   "589/587: \"under 100 ms on a desktop\"",
+   "586: \"nothing written\"",
+   "591 record: \"holds accepted writing only\""
+  ]
+ },
+ "built": false,
+ "operatorRulings": "none here"
+}

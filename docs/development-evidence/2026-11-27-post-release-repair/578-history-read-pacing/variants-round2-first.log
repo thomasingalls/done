@@ -1,0 +1,47 @@
+NONE 0 0
+BASE caught by 3 case(s) 17.4 s
+U1 caught by 15 case(s) 37.9 s
+W1 caught by 5 case(s) 73.4 s
+G1 caught by 4 case(s) 22.6 s
+G2 caught by 2 case(s) 60.1 s
+T1 caught by 2 case(s) 38.5 s
+P1 caught by 3 case(s) 20.8 s
+P2 caught by 4 case(s) 22.5 s
+P3 caught by 2 case(s) 22.7 s
+P4 caught by 3 case(s) 20.5 s
+P5 caught by 4 case(s) 22.1 s
+S1 caught by 3 case(s) 38.6 s
+S2 caught by 1 case(s) 23.2 s
+N1 caught by 1 case(s) 38.5 s
+N2 caught by 6 case(s) 38.3 s
+N3 caught by 4 case(s) 38.3 s
+Y1 caught by 11 case(s) 77.2 s
+K1 caught by 10 case(s) 37.8 s
+K2 caught by 2 case(s) 38.3 s
+R1 caught by 8 case(s) 37.3 s
+R2 caught by 3 case(s) 37.7 s
+R3 caught by 4 case(s) 41.2 s
+F1 caught by 5 case(s) 172.0 s
+F2 caught by 0 case(s) 38.4 s
+F3 caught by 3 case(s) 61.3 s
+C1 caught by 7 case(s) 38.3 s
+C2 caught by 2 case(s) 38.4 s
+M1 caught by 4 case(s) 37.9 s
+M2 caught by 1 case(s) 38.0 s
+L1 caught by 4 case(s) 38.5 s
+L2 caught by 1 case(s) 38.4 s
+O1 caught by 1 case(s) 22.7 s
+RA1 caught by 2 case(s) 147.4 s
+RA2 caught by 2 case(s) 59.8 s
+RA3 caught by 2 case(s) 147.4 s
+RA4 caught by 1 case(s) 131.7 s
+RA5 caught by 3 case(s) 22.6 s
+RA6 caught by 1 case(s) 37.7 s
+RB1 caught by 3 case(s) 147.4 s
+RB2 caught by 3 case(s) 37.7 s
+RB3 caught by 3 case(s) 37.7 s
+RC1 caught by 2 case(s) 22.4 s
+RD1 caught by 1 case(s) 37.7 s
+RE1 caught by 1 case(s) 37.8 s
+wrote /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/578b/variants2/variants.json
+exit 0

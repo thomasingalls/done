@@ -1,0 +1,19 @@
+"""lab594: what device <role>'s Worker ran around a moment of a part A run: storage tasks over 50 ms,
+history storage steps, tagged history fetches, owner's turn records and install marks.
+python3 -I atA.py <run.json[.gz]> <role> <seconds from A's typing> [window s, default 2]"""
+import gzip, json, sys
+
+path, role, at = sys.argv[1], sys.argv[2], float(sys.argv[3])
+win = float(sys.argv[4]) if len(sys.argv) > 4 else 2
+d = json.load(gzip.open(path) if path.endswith('.gz') else open(path))
+t = d['marks']['typingA'] + at * 1000
+w = d['worker'][role]
+inr = lambda x: t - win * 1000 <= x <= t + win * 1000
+print('storage tasks >50 ms [enq, start, end, kind] (ms from the moment):',
+      [[x[0] - t, x[1] - t, x[2] - t, x[3]] for x in w.get('q', []) if inr(x[1]) and x[2] - x[1] > 50])
+print('history storage steps [enq, start, end]:', [[x[0] - t, x[1] - t, x[2] - t] for x in w.get('h', []) if inr(x[1])])
+print('history fetches:', [[x[0] - t, x[1] - t, x[2].split('/account/')[-1], x[4]] for x in w.get('f', []) if inr(x[0]) and x[4] != 'o'])
+print('turn:', [[x[0], x[1] - t, x[2] - t] for x in w.get('t', []) if inr(x[1])])
+m = ((d.get('worker588') or {}).get(role) or {}).get('m', [])
+print('install marks:', [[x[0] - t, x[1]] for x in m if inr(x[0])][:20])
+print('scheduler:', [[x[0] - t] + x[1:4] for x in d['sched'][role] if inr(x[0]) and x[1] in ('start', 'end', 'hint', 'recheck', 'attempt')])

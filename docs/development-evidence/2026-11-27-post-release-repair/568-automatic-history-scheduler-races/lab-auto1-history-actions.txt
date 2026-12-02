@@ -1,0 +1,17 @@
+Investigation 568i, run auto1 (scratch 568i/runs/auto1.json): the lab build with the released
+flags plus VITE_ACCOUNT_HISTORY_AUTO=1, two devices on the lab seed snap-2000, nothing pressed.
+Every history route request other than 'read', in order. Seconds from the first request.
+Extracted for the phase 568 record with:
+  python3: for n in auto1.json['net']: if n['kind'] == 'history-request' and n['action'] != 'read'
+
+seconds  device  action
+   19.2  B       source
+   30.2  A       source
+   32.3  B       publish
+   34.7  B       publish
+   41.5  A       source
+   58.9  A       admit
+   72.8  B       publish
+
+B's second publish, 2.4 s after its first, is the resend on an account notification that
+phase 568 removes; the third, after A's admission, is the resume that finishes it and stays.

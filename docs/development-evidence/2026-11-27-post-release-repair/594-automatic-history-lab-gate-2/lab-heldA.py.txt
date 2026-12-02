@@ -1,0 +1,30 @@
+"""lab594, part A: after each admission (from the Verify's end to 20 s after), per device, the longest
+time the harness found the compose field read-only or not yet empty (phase 583's 'held'), the longest
+card, and the idle cards' median in the two minutes before the Verify started.
+python3 -I heldA.py <run.json[.gz]>"""
+import gzip, json, sys
+
+path = sys.argv[1]
+d = json.load(gzip.open(path) if path.endswith('.gz') else open(path))
+t0 = d['marks']['typingA']
+vs = []
+for r in 'AB':
+    cur = None
+    for x in d['sched'][r]:
+        if x[1] == 'start':
+            cur = (x[2], x[0])
+        elif x[1] == 'end' and cur and x[2] == cur[0]:
+            if cur[0] == 'verify':
+                vs.append((r, cur[1], x[0]))
+            cur = None
+for who, s, e in sorted(vs, key=lambda x: x[2]):
+    row = []
+    for r in 'AB':
+        seen = d['page'][r]['seen']
+        cs = [c for c in d['cards'] if c['role'] == r and not c.get('error') and e <= c['slot'] <= e + 20000 and c['id'] in seen]
+        pre = sorted(seen[c['id']][0] - c['slot'] for c in d['cards']
+                     if c['role'] == r and not c.get('error') and s - 120000 <= c['slot'] < s and c['id'] in seen)
+        row.append('%s: held max %d ms, card max %d ms (n %d), idle-ish median before %d ms' % (
+            r, max((c.get('held', 0) for c in cs), default=0), max((seen[c['id']][0] - c['slot'] for c in cs), default=0),
+            len(cs), pre[len(pre) // 2] if pre else -1))
+    print('%s Verify ended at %.1f s: %s' % (who, (e - t0) / 1000, ' | '.join(row)))

@@ -1,0 +1,776 @@
+{
+  "phase": 572,
+  "date": "2026-11-28",
+  "slug": "572-service-history-review-fixes",
+  "title": "The security review's fixes to the service change: quarantine checked at commit, the last proof compared, a continuation bound to its ledger, and a fallback",
+  "base": {
+    "commit": "8e17c2dbefcadf0dfbfadac36d03c93614afad36",
+    "tree": "7161d7590402abb381485277e5ab64de392b677c",
+    "description": "phase 571; built in the worktree l2-onboarding-863db1 on branch claude/history-size-and-sending; nothing staged, committed or pushed"
+  },
+  "securityReview": {
+    "status": "pending",
+    "note": "the security review of these fixes is pending; nothing here says they have been reviewed, and the operator has not said who will review them"
+  },
+  "reviewFixed": {
+    "by": "Codex",
+    "date": "2026-11-28",
+    "file": "security-review-codex.md in the phase 570 record",
+    "reviewed": "commit 0976dd619 and its logs; Codex edited nothing and ran nothing",
+    "points": [
+      "P1 (required): re-check publisher quarantine synchronously inside the final transaction",
+      "P2: give the last verified append a chance to commit (count the budget in proofs, one final comparison)",
+      "P3: distinguish a complete census from a warm census result; continuation only from a complete verification of that ledger"
+    ],
+    "separateNote": "reads can be starved by steady uploads (AUTO-HIST-PLAN-REVIEW); not part of these fixes"
+  },
+  "coordinatingSession": {
+    "agreedWith": "all three points, after reading the code for each",
+    "added": "point 4: fall back to the exact comparison when the append view cannot be built",
+    "decided": "build all four now, as this phase; scope set in the brief",
+    "decisionEntry": "docs/decisions.md, 2026-11-28, Codex's security review of the service change: one fix before rollout"
+  },
+  "operatorWords": {
+    "priority": {
+      "date": "2026-11-27",
+      "words": "we need automatic history reduction for synced devices to be a priority"
+    },
+    "condition": {
+      "date": "2026-11-27",
+      "words": "it's important to me that we don't create an unskippable pause on user input if we're running maintenance tasks automatically"
+    },
+    "review": {
+      "date": "2026-11-28",
+      "words": "i'll probably have codex take a look at this stage, remind me when we get there"
+    },
+    "reviewPasted": "the operator pasted Codex's answer on 2026-11-28 with no words of their own"
+  },
+  "flag": "VITE_ACCOUNT_HISTORY_AUTO stays 0",
+  "deployed": false,
+  "phase570DeployableAfterThis": "not decided here; phase 570 was not to be deployed until these fixes land, and their own review is pending",
+  "productCodeChanged": true,
+  "accountServiceChanged": true,
+  "storedOrWireFormatChanged": false,
+  "serviceMessageChanged": false,
+  "serviceRouteOrSchemaChanged": false,
+  "productStringsChanged": false,
+  "deviceCodeChanged": false,
+  "loggingAdded": false,
+  "environmentSwitchOrTestHookAdded": false,
+  "sourceSha256": {
+    "account-service/historyCheckpoint.ts": "96ebc18aa0c5b7feb45d059d91ad3c88fb5c436d247896aad1284fa3dcbeac01",
+    "account-service/delivery.ts": "d2f6b259a995c6c210ed62f45acfdffe4d46ee18367f7d60eef5e48d5861679d",
+    "account-service/publisherTips.ts": "757b627a6485e6d78453f5065206569a488b5bbb1d55480cfdeb65e334cbac86"
+  },
+  "testSha256": {
+    "test/account-history/proved-append.test.mjs": "e605d4ff4d31aa650634729eaa7cbc43b5991cb01117822e18c0d4a8c57c5f2f",
+    "test/account-history/proved-append-review.test.mjs": "0828ba86fc80fb5a48c9767c7dac25f8276cecf7cd1e08619b1d7d8fa552d00a"
+  },
+  "variants": {
+    "driver": "variants.py.txt",
+    "results": "variants.json",
+    "log": "variants.log",
+    "files": [
+      "test/account-history/proved-append.test.mjs",
+      "test/account-history/proved-append-review.test.mjs"
+    ],
+    "method": "each variant an exact replacement in one service file (anchors present exactly once), BASE the three service files as at 8e17c2dbe; both test files run; the three files restored and their sha256 checked after each",
+    "byVariant": {
+      "BASE": {
+        "what": "the three service files as at 8e17c2dbe (phase 571, the code before this phase)",
+        "file": "base",
+        "failed": {
+          "proved-append.test.mjs": [
+            "the last proof is compared: uploads landing during each of the first seven proofs, then none, commit in the first attempt (phase 572)",
+            "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs"
+          ],
+          "proved-append-review.test.mjs": [
+            "publish verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and a joined device that never published; that device is quarantined and its stray witness removed, then O uploads: refused ledger-integrity, nothing stored",
+            "a census that started from a verified tip is not complete and cannot be continued; the refusal quarantines nothing",
+            "a complete census of another publisher cannot be continued, under either publisher’s authority; the refusal quarantines nothing",
+            "a complete census cannot be continued under another authority: after a membership change, or a second verification of the same one",
+            "nothing but a complete census continues: not the census result, a copy, an object with its prototype, or one built with its constructor"
+          ]
+        },
+        "passed": {
+          "proved-append.test.mjs": 44,
+          "proved-append-review.test.mjs": 4
+        },
+        "seconds": 20.0,
+        "restored": "sha256 of the three service files checked"
+      },
+      "Q-NONE": {
+        "what": "no quarantine re-check at commit (the rest of phase 572 kept)",
+        "file": "account-service/historyCheckpoint.ts",
+        "failed": {
+          "proved-append.test.mjs": [],
+          "proved-append-review.test.mjs": [
+            "publish verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and a joined device that never published; that device is quarantined and its stray witness removed, then O uploads: refused ledger-integrity, nothing stored"
+          ]
+        },
+        "passed": {
+          "proved-append.test.mjs": 46,
+          "proved-append-review.test.mjs": 8
+        },
+        "seconds": 20.1,
+        "restored": "sha256 of the three service files checked"
+      },
+      "Q-GROWN": {
+        "what": "the re-check only for ledgers that grew since the capture",
+        "file": "account-service/historyCheckpoint.ts",
+        "failed": {
+          "proved-append.test.mjs": [],
+          "proved-append-review.test.mjs": [
+            "publish verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and a joined device that never published; that device is quarantined and its stray witness removed, then O uploads: refused ledger-integrity, nothing stored"
+          ]
+        },
+        "passed": {
+          "proved-append.test.mjs": 46,
+          "proved-append-review.test.mjs": 12
+        },
+        "seconds": 19.7,
+        "restored": "sha256 of the three service files checked"
+      },
+      "Q-ORIGINAL": {
+        "what": "the re-check skips the original device's ledger",
+        "file": "account-service/historyCheckpoint.ts",
+        "failed": {
+          "proved-append.test.mjs": [],
+          "proved-append-review.test.mjs": [
+            "publish verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted"
+          ]
+        },
+        "passed": {
+          "proved-append.test.mjs": 46,
+          "proved-append-review.test.mjs": 15
+        },
+        "seconds": 19.2,
+        "restored": "sha256 of the three service files checked"
+      },
+      "Q-CAPTURED": {
+        "what": "the re-check covers only captured streams, not publishers that never published",
+        "file": "account-service/historyCheckpoint.ts",
+        "failed": {
+          "proved-append.test.mjs": [],
+          "proved-append-review.test.mjs": [
+            "publish verified O and a joined device that never published; that device is quarantined and its stray witness removed, then O uploads: refused ledger-integrity, nothing stored"
+          ]
+        },
+        "passed": {
+          "proved-append.test.mjs": 46,
+          "proved-append-review.test.mjs": 20
+        },
+        "seconds": 19.1,
+        "restored": "sha256 of the three service files checked"
+      },
+      "Q-OUTSIDE": {
+        "what": "the re-check made outside the final transaction: once, after the reply is signed, before the rounds open it",
+        "file": "account-service/historyCheckpoint.ts",
+        "failed": {
+          "proved-append.test.mjs": [],
+          "proved-append-review.test.mjs": [
+            "publish verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+            "publish verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted"
+          ]
+        },
+        "passed": {
+          "proved-append.test.mjs": 46,
+          "proved-append-review.test.mjs": 17
+        },
+        "seconds": 19.0,
+        "restored": "sha256 of the three service files checked"
+      },
+      "LAST": {
+        "what": "the last comparison removed again: after the eighth proof the attempt starts over (8e17c2dbe's loop)",
+        "file": "account-service/historyCheckpoint.ts",
+        "failed": {
+          "proved-append.test.mjs": [
+            "the last proof is compared: uploads landing during each of the first seven proofs, then none, commit in the first attempt (phase 572)",
+            "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs"
+          ],
+          "proved-append-review.test.mjs": []
+        },
+        "passed": {
+          "proved-append.test.mjs": 44,
+          "proved-append-review.test.mjs": 21
+        },
+        "seconds": 19.3,
+        "restored": "sha256 of the three service files checked"
+      },
+      "UNBOUNDED": {
+        "what": "no bound on proofs",
+        "file": "account-service/historyCheckpoint.ts",
+        "failed": {
+          "proved-append.test.mjs": [
+            "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs"
+          ],
+          "proved-append-review.test.mjs": []
+        },
+        "passed": {
+          "proved-append.test.mjs": 45,
+          "proved-append-review.test.mjs": 21
+        },
+        "seconds": 19.1,
+        "restored": "sha256 of the three service files checked"
+      },
+      "WARM-COMPLETE": {
+        "what": "a census that started from a verified tip is marked complete too, so it can be continued",
+        "file": "account-service/delivery.ts",
+        "failed": {
+          "proved-append.test.mjs": [],
+          "proved-append-review.test.mjs": [
+            "a census that started from a verified tip is not complete and cannot be continued; the refusal quarantines nothing"
+          ]
+        },
+        "passed": {
+          "proved-append.test.mjs": 46,
+          "proved-append-review.test.mjs": 20
+        },
+        "seconds": 19.0,
+        "restored": "sha256 of the three service files checked"
+      },
+      "WARM-ACCEPTED": {
+        "what": "the continuation accepts any census-shaped object, as 8e17c2dbe did (no brand check, so a warm result continues)",
+        "file": "account-service/delivery.ts",
+        "failed": {
+          "proved-append.test.mjs": [],
+          "proved-append-review.test.mjs": [
+            "a census that started from a verified tip is not complete and cannot be continued; the refusal quarantines nothing",
+            "nothing but a complete census continues: not the census result, a copy, an object with its prototype, or one built with its constructor"
+          ]
+        },
+        "passed": {
+          "proved-append.test.mjs": 46,
+          "proved-append-review.test.mjs": 19
+        },
+        "seconds": 19.0,
+        "restored": "sha256 of the three service files checked"
+      },
+      "BIND-STREAM": {
+        "what": "the continuation is not bound to its account and stream",
+        "file": "account-service/delivery.ts",
+        "failed": {
+          "proved-append.test.mjs": [],
+          "proved-append-review.test.mjs": [
+            "a complete census of another publisher cannot be continued, under either publisher’s authority; the refusal quarantines nothing"
+          ]
+        },
+        "passed": {
+          "proved-append.test.mjs": 46,
+          "proved-append-review.test.mjs": 20
+        },
+        "seconds": 19.1,
+        "restored": "sha256 of the three service files checked"
+      },
+      "BIND-AUTHORITY": {
+        "what": "the continuation is not bound to its authority",
+        "file": "account-service/delivery.ts",
+        "failed": {
+          "proved-append.test.mjs": [],
+          "proved-append-review.test.mjs": [
+            "a complete census cannot be continued under another authority: after a membership change, or a second verification of the same one"
+          ]
+        },
+        "passed": {
+          "proved-append.test.mjs": 46,
+          "proved-append-review.test.mjs": 20
+        },
+        "seconds": 18.9,
+        "restored": "sha256 of the three service files checked"
+      },
+      "NO-FALLBACK": {
+        "what": "no fallback: with no append view the attempt starts over (8e17c2dbe)",
+        "file": "account-service/historyCheckpoint.ts",
+        "failed": {
+          "proved-append.test.mjs": [],
+          "proved-append-review.test.mjs": []
+        },
+        "passed": {
+          "proved-append.test.mjs": 46,
+          "proved-append-review.test.mjs": 21
+        },
+        "seconds": 19.1,
+        "restored": "sha256 of the three service files checked"
+      },
+      "DRILL-NULL": {
+        "what": "drill: the append view is never built, fallback as built (every mutation takes the exact comparison)",
+        "file": "account-service/historyCheckpoint.ts",
+        "failed": {
+          "proved-append.test.mjs": [
+            "an ordinary upload landing during publish is proved, and publish commits on its first attempt",
+            "an ordinary upload landing during admit is proved, and admit commits on its first attempt",
+            "an ordinary upload landing during discard is proved, and discard commits on its first attempt",
+            "an ordinary upload landing during prune is proved, and prune commits on its first attempt",
+            "uploads landing during every attempt of publish: it commits on its first (before phase 570, state-changed after four)",
+            "uploads landing during every attempt of admit: it commits on its first (before phase 570, state-changed after four)",
+            "uploads landing during every attempt of discard: it commits on its first (before phase 570, state-changed after four)",
+            "uploads landing during every attempt of prune: it commits on its first (before phase 570, state-changed after four)",
+            "a refusal decision appended during publish is proved with the ledger: the ordinal advances, the accepted position does not, and publish commits on its first attempt",
+            "an upload during publish that answers a refusal from before the capture is proved with that refusal’s issue: publish commits on its first attempt",
+            "uploads by both devices during publish, on the original stream and a joined one, are proved together: publish commits on its first attempt",
+            "nothing else runs while the write transaction is held: a microtask queued as it opens finds it closed",
+            "an upload landing while the first append is proved is proved in a second round of the same attempt",
+            "a refusal proved in one round is the parent of a retry proved in the next",
+            "a witness that disappears once its append is proved, before the commit, is refused: the endpoint proved is the one compared",
+            "the last proof is compared: uploads landing during each of the first seven proofs, then none, commit in the first attempt (phase 572)",
+            "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs",
+            "a grant lost while an append is being proved refuses at commit: the grant is checked in the final transaction",
+            "through the real client and HTTP route: while B uploads steadily, A creates, B verifies and A resumes, twice, then A prunes; nothing is refused"
+          ],
+          "proved-append-review.test.mjs": [
+            "publish with every ledger healthy commits on its first attempt across uploads by both devices",
+            "prune with every ledger healthy commits on its first attempt across uploads by both devices"
+          ]
+        },
+        "passed": {
+          "proved-append.test.mjs": 27,
+          "proved-append-review.test.mjs": 19
+        },
+        "seconds": 18.6,
+        "restored": "sha256 of the three service files checked"
+      },
+      "DRILL-NULL-NO-FALLBACK": {
+        "what": "drill: the append view is never built and there is no fallback (8e17c2dbe's handling of that case)",
+        "file": "account-service/historyCheckpoint.ts",
+        "failed": {
+          "proved-append.test.mjs": [
+            "an ordinary upload landing during publish is proved, and publish commits on its first attempt",
+            "an ordinary upload landing during admit is proved, and admit commits on its first attempt",
+            "an ordinary upload landing during discard is proved, and discard commits on its first attempt",
+            "an ordinary upload landing during prune is proved, and prune commits on its first attempt",
+            "uploads landing during every attempt of publish: it commits on its first (before phase 570, state-changed after four)",
+            "uploads landing during every attempt of admit: it commits on its first (before phase 570, state-changed after four)",
+            "uploads landing during every attempt of discard: it commits on its first (before phase 570, state-changed after four)",
+            "uploads landing during every attempt of prune: it commits on its first (before phase 570, state-changed after four)",
+            "a ledger witness that disappears during admit, with no upload, is refused: nothing is stored or converted",
+            "a ledger witness that disappears during discard, with no upload, is refused: nothing is stored or converted",
+            "a ledger witness that disappears during prune, with no upload, is refused: nothing is stored or converted",
+            "a valid upload during admit whose witness then disappears is refused: nothing is stored or converted",
+            "a valid upload during discard whose witness then disappears is refused: nothing is stored or converted",
+            "a valid upload during prune whose witness then disappears is refused: nothing is stored or converted",
+            "a valid upload during prune under a stale witness is refused: nothing is stored or converted",
+            "a valid upload during prune under a foreign witness is refused: nothing is stored or converted",
+            "a valid upload during prune under a wrong count witness is refused: nothing is stored or converted",
+            "a valid upload during prune under a wrong commitment witness is refused: nothing is stored or converted",
+            "a refusal decision appended during publish is proved with the ledger: the ordinal advances, the accepted position does not, and publish commits on its first attempt",
+            "an upload during publish that answers a refusal from before the capture is proved with that refusal’s issue: publish commits on its first attempt",
+            "a competing prune that rewrites an earlier row in place during prune, beside a valid upload: this prune starts over and converts nothing more",
+            "another publish landing during publish, beside a valid upload, is not overwritten: this publish starts over and is refused as busy (phase 570, at review)",
+            "a discard of the pending snapshot landing during its admit, beside a valid upload: the admit starts over and admits nothing (phase 570, at review)",
+            "a joined publisher’s first upload during publish is a new stream, not an append: publish starts over once, then commits",
+            "uploads by both devices during publish, on the original stream and a joined one, are proved together: publish commits on its first attempt",
+            "a grant lost at commit, beside a valid upload, refuses publish as before: nothing is stored",
+            "reads are unchanged: an upload landing during a read of the latest snapshot or the catalog starts the read over",
+            "reads are unchanged on a freshly started service too: an upload landing during a read of the latest snapshot starts it over",
+            "nothing else runs while the write transaction is held: a microtask queued as it opens finds it closed",
+            "an upload landing while the first append is proved is proved in a second round of the same attempt",
+            "a refusal proved in one round is the parent of a retry proved in the next",
+            "a witness that disappears once its append is proved, before the commit, is refused: the endpoint proved is the one compared",
+            "the last proof is compared: uploads landing during each of the first seven proofs, then none, commit in the first attempt (phase 572)",
+            "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs",
+            "a grant lost while an append is being proved refuses at commit: the grant is checked in the final transaction",
+            "a request that expires while an append is being proved is refused at commit: its lifetime is checked in the final transaction",
+            "through the real client and HTTP route: while B uploads steadily, A creates, B verifies and A resumes, twice, then A prunes; nothing is refused"
+          ],
+          "proved-append-review.test.mjs": [
+            "prune verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+            "prune verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+            "publish with every ledger healthy commits on its first attempt across uploads by both devices",
+            "prune with every ledger healthy commits on its first attempt across uploads by both devices",
+            "a joined-publisher row under the original device’s own credential is refused before any comparison: publish and prune answer unavailable and write nothing"
+          ]
+        },
+        "passed": {
+          "proved-append.test.mjs": 9,
+          "proved-append-review.test.mjs": 12
+        },
+        "seconds": 13.3,
+        "restored": "sha256 of the three service files checked"
+      },
+      "NONE": {
+        "what": "as built, no variant",
+        "file": "account-service/historyCheckpoint.ts",
+        "failed": {
+          "proved-append.test.mjs": [],
+          "proved-append-review.test.mjs": []
+        },
+        "passed": {
+          "proved-append.test.mjs": 46,
+          "proved-append-review.test.mjs": 21
+        },
+        "seconds": 19.0,
+        "restored": "sha256 of the three service files checked"
+      }
+    }
+  },
+  "runs": {
+    "history-tip": {
+      "tests": 202,
+      "pass": 202,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 193229.249292,
+      "failed": []
+    },
+    "history-base": {
+      "tests": 202,
+      "pass": 183,
+      "fail": 19,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 193149.649208,
+      "failed": [
+        "publish verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+        "publish verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+        "publish verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+        "publish verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+        "publish verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+        "publish verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+        "prune verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+        "prune verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+        "prune verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+        "prune verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+        "prune verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+        "prune verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+        "publish verified O and a joined device that never published; that device is quarantined and its stray witness removed, then O uploads: refused ledger-integrity, nothing stored",
+        "a census that started from a verified tip is not complete and cannot be continued; the refusal quarantines nothing",
+        "a complete census of another publisher cannot be continued, under either publisher’s authority; the refusal quarantines nothing",
+        "a complete census cannot be continued under another authority: after a membership change, or a second verification of the same one",
+        "nothing but a complete census continues: not the census result, a copy, an object with its prototype, or one built with its constructor",
+        "the last proof is compared: uploads landing during each of the first seven proofs, then none, commit in the first attempt (phase 572)",
+        "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs"
+      ],
+      "restored": true
+    },
+    "other-tip": {
+      "tests": 519,
+      "pass": 513,
+      "fail": 6,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 139847.197042,
+      "failed": [
+        "held reads and submissions allow local flush; late pages retry with fresh requests automatically",
+        "every current source anchor is exact; duplicate or missing anchors refuse",
+        "growing genuine v9 history: counts, ordinary polling, burst and instrumentation control",
+        "service cache retains reuse with 65536-byte checkpoint and 35 larger rows",
+        "warm complete views refuse native carrier tampering and survive compaction, erasure and cold open",
+        "natural scheduling at 10, 40 and 80 positions and a thirty-edit burst preserves cold writing"
+      ]
+    },
+    "other-base": {
+      "tests": 519,
+      "pass": 513,
+      "fail": 6,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 139208.138792,
+      "failed": [
+        "held reads and submissions allow local flush; late pages retry with fresh requests automatically",
+        "every current source anchor is exact; duplicate or missing anchors refuse",
+        "growing genuine v9 history: counts, ordinary polling, burst and instrumentation control",
+        "service cache retains reuse with 65536-byte checkpoint and 35 larger rows",
+        "warm complete views refuse native carrier tampering and survive compaction, erasure and cold open",
+        "natural scheduling at 10, 40 and 80 positions and a thirty-edit burst preserves cold writing"
+      ],
+      "restored": true
+    },
+    "size-tip": {
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 31432.078917,
+      "failed": []
+    },
+    "size-35k": {
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 293952.975042,
+      "failed": [
+        "prune over 34997 covered uploads, with uploads landing all through it, commits on its first attempt inside 10 s"
+      ]
+    }
+  },
+  "changes": {
+    "quarantineAtCommit": {
+      "files": [
+        "account-service/historyCheckpoint.ts",
+        "account-service/publisherTips.ts"
+      ],
+      "lines": "HC 786-793 (the re-check); PT 69-71 (ledgerKey), 444-452 (prefix, checkQuarantine), 550 (failure)",
+      "order": "BEGIN IMMEDIATE (HC 777, or 771 on the fallback) -> comparison (HC 780 / 772) -> if (!held) continue (HC 786) -> quarantine re-check (HC 792-793) -> issuer seal (HC 807) -> grant (HC 808-813) -> writes (HC 814-856) -> before-commit hook, lifetime (HC 858), grant completion (HC 859) -> COMMIT (HC 860); no await from BEGIN IMMEDIATE to COMMIT",
+      "covers": "before.original (the original device's ledger) and every value of publisherSnapshots: each eligible, non-pending publisher the attempt verified, including a certified device that never published; every captured joined stream is among them (HC 516-520, 529)",
+      "refusal": "LedgerIntegrityError -> ROLLBACK -> ledger-integrity (HC 866); nothing written; the prune invalidation in finally still runs",
+      "alsoRefuses": "a full quarantine set (128) -> ledger-integrity, as a census already did; a closed verification owner -> unavailable (before: a mutation in flight at shutdown could commit)",
+      "tightening": "the ordering with no upload (a ledger quarantined and its bytes restored while the mutation runs) committed before phase 570 too; it is refused now",
+      "reads": "unchanged; a read's captures come from the verified-tip cache whose capture checks quarantine, and at its commit tips.guard checks it (before its revision and version checks) and a fresh capture checks it again; a quarantine landing during a read refuses it ledger-integrity, in that attempt or the next (test 16, passes at base and tip)"
+    },
+    "lastProof": {
+      "file": "account-service/historyCheckpoint.ts",
+      "lines": "97-100 (APPEND_PROOFS), 775-785 (the loop)",
+      "budget": "at most 8 proofs and 9 write transactions an attempt (was 8 looks, of which at most 7 proofs could lead to a commit); 4 attempts: at most 32 proofs and 36 write transactions a request, then state-changed; on the fallback 1 write transaction an attempt"
+    },
+    "completeContinuation": {
+      "file": "account-service/delivery.ts",
+      "lines": "811-867 (LedgerCensus with complete?, CensusContinuationError, CompleteLedgerCensus), 868-893 (overloads, start, prefix+from refused), 1036-1043 (complete only when no verified tip stood in), 1048-1077 (verifiedCensus overloads; CensusContinuationError never quarantines); HC 296, 358",
+      "typeSystem": "CompleteLedgerCensus has a private field (#state), so it is nominal; it is exported as a type only and its constructor needs a symbol private to delivery.ts; census and verifiedCensus take from only as CompleteLedgerCensus and then return LedgerCensus & { complete: CompleteLedgerCensus }; LedgerCensus and CompleteLedgerCensus | undefined do not type-check as from (type-probe.log: TS2741, TS2345, TS2741, TS2739)",
+      "runtime": "#state in from (private-field brand check); bound to account id, stream (s.publisher ?? null) and the exact authority object; a capture with a verified-tip prefix cannot be continued",
+      "foundAtBase": "passing another publisher's census continued from the wrong state, failed as damage and quarantined the healthy publisher through verifiedCensus's failure path"
+    },
+    "fallback": {
+      "file": "account-service/historyCheckpoint.ts",
+      "lines": "255-272 (doc), 769-773",
+      "rule": "the exact comparison of the complete capture with before, the rule before phase 570; the quarantine re-check, seal, grant and writes follow",
+      "stateCanExist": false,
+      "why": [
+        "no service write puts the original device's credential into publisher_decisions or publisher_witnesses: delivery writes them only for a snapshot with a publisher (DL 1377), snapshot sets publisher only for another credential (DL 317), and the five other writers of publisher_witnesses skip the original credential",
+        "a capture's joined credentials are distinct (UNION, HC 181) and snapshot returns the original ledger without a publisher for its credential, so keys never collide; the size check at HC 284 cannot be true",
+        "damaged storage with such a row is refused at the eligibility check (HC 516-520) as unavailable before any comparison, at the base and the tip (test 21)"
+      ],
+      "pinnedBy": "drill variants DRILL-NULL (fallback as built: quiet mutations commit, quarantine cases still refuse, only proved-append cases fail) and DRILL-NULL-NO-FALLBACK (46 cases fail, including every quiet publish and admit); NO-FALLBACK alone is caught by nothing, as expected"
+    }
+  },
+  "tests": {
+    "new": {
+      "test/account-history/proved-append-review.test.mjs": {
+        "cases": 21,
+        "seconds": 12,
+        "atBase": "17 failed: the 13 quarantine cases (the base committed) and the 4 continuation cases; 4 passed by design (two healthy controls, the read case, the unreachable-state case)"
+      }
+    },
+    "changed": {
+      "test/account-history/proved-append.test.mjs": {
+        "cases": 46,
+        "was": 45,
+        "added": "the last proof is compared (one attempt; two at the base)",
+        "changed": "the backstop: 36 write transactions rolled back, was 32; name says eight proofs",
+        "atBase": "2 failed: the last proof and the backstop"
+      }
+    },
+    "accountHistory": {
+      "command": "node --test test/account-history/*.test.mjs",
+      "tip": "18 files, 202 cases, all passed, 193 s",
+      "base": "202 cases, 183 passed, 19 failed (exactly the designed controls), 193 s; every case from before this phase passes against the base service except the backstop, whose numbers changed"
+    },
+    "otherNodeFiles": {
+      "list": "other-node-files.txt (phase 570's 49 files and test/release-validation/identity.test.mjs)",
+      "tip": "519 cases, 513 passed, 6 failed, 140 s",
+      "base": "519 cases, 513 passed, 6 failed, 139 s",
+      "failures": "the same six test/account-liveness cases at both (TEST-LIVENESS-ANCHOR)"
+    },
+    "typeProbe": "type-probe.ts.txt and type-probe.log: four @ts-expect-error lines, tsc exit 0; directives removed, four errors",
+    "browser": {
+      "command": "pnpm build, then pnpm exec playwright test --config playwright.packaged-account.config.ts on history.spec.ts, automatic-history.spec.ts, recovery.spec.ts, receiver-compatibility.spec.ts, membership-connection.spec.ts",
+      "base": "12 passed, 5.9 min (the three service files as at 8e17c2dbe; restored and checked)",
+      "tip": "12 passed, 5.9 min",
+      "note": "these drive history at a few uploads with no concurrent typing and no quarantine; they do not exercise a proved append, a quarantine or a continuation"
+    },
+    "checks": {
+      "format": "oxfmt --check on the five code files: pass",
+      "lint": "oxlint --react-plugin on the five code files: exit 0",
+      "typecheck": "pnpm typecheck: exit 0",
+      "adapters": "release execution adapters as in CI: 178 passed, 62 s",
+      "contracts": "CI security-contract checks (vectors:check ... wasm:verify): pass, 16 s"
+    }
+  },
+  "measurements": {
+    "where": "this Mac, in-process; held = BEGIN IMMEDIATE to COMMIT or ROLLBACK on the exchange's own connection; a proving round = a look that found rows, then the proof and the next round's expected bytes",
+    "at2207": {
+      "harness": "test/account-history/append-size.node.mjs, unchanged",
+      "pruneWithUploads": "committed on attempt 1, 2.71 s, 26 cards; looks 0.7 and 0.6 ms; proof and next expected bytes 42.9 and 22.3 ms; commit held 50.7 ms",
+      "pruneAlone": "2.30 s; commit held 49.6 ms",
+      "publishAdmit": "1.06 to 1.13 s; commit held 19.0 to 27.0 ms",
+      "build": "13.0 s and 12.9 s"
+    },
+    "at35000": {
+      "harness": "append-size-scaled.node.mjs.txt, a scratch copy (COVERED=34997, pump 50 ms, pump deadline 900 s, import paths)",
+      "build": "227 s",
+      "publishAdmit": "16.8 to 17.0 s; commit held 315 to 420 ms; first read 68 to 88 ms",
+      "pruneWithUploads": "committed on attempt 1 after 65.4 s, 402 cards; looks 1.9, 0.7, 0.7 ms; proof and next expected bytes 595.3, 385.8, 391.6 ms; commit held 866.6 ms; the harness's 10 s assertion failed (the only failure)",
+      "notMeasured": "prune alone, base, a card every 0.4 s"
+    }
+  },
+  "decidedWithoutAsking": [
+    "a named checkQuarantine in publisherTips.ts rather than calling prefix for its side effect; ledgerKey shared by prefix, failure and the new check",
+    "one re-check in the committing transaction, after the comparison and before the seal, not in every round",
+    "the ledgers covered: before.original and publisherSnapshots",
+    "the re-check is the owner's existing check: a full quarantine set refuses ledger-integrity, a closed owner refuses unavailable",
+    "eight proofs, not seven, so the eighth keeps its comparison: nine write transactions an attempt; the backstop's numbers 32 -> 36",
+    "binding by the authority object's identity, not by value",
+    "a capture with a verified-tip prefix cannot be continued; CensusContinuationError never quarantines",
+    "the complete census shares its maps with the result, typed read-only, rather than copying them",
+    "the null condition of appendView left as it was (dead, documented), the fallback added",
+    "test method: quarantine through the service's own read of a damaged row, then the row restored; a stray witness for a device that never published; in-proof quarantine at the first signature check after an upload; census cases pass result.complete ?? result so they run at the base",
+    "a new test file rather than more cases in proved-append.test.mjs",
+    "a scratch copy of the size harness for 35,000 rows, no switch in the repository"
+  ],
+  "notEstablished": [
+    "that nothing can quarantine between the re-check and COMMIT: argued from the span being synchronous, not tested",
+    "behaviour across processes (quarantine is per process), on a phone, in a browser at size, on the operator's account",
+    "how often the proof bound blocks at 35,000 rows under typing at the operator's rate"
+  ],
+  "forSecurityReviewFirst": [
+    "the re-check's coverage and placement (HC 786-793, PT 69-71 and 448-452): before.original and publisherSnapshots are every ledger decided on or written; ledgerKey matches fail's key for each; nothing awaits between it and COMMIT",
+    "the complete census (DL 811-1077): made only when no verified tip stood in; no way to build or forge one; authority-object binding is enough; CensusContinuationError, which never quarantines, is raised only before any row is read",
+    "the budget at size (HC 775-785): the comparison after the eighth proof is the same look and comparison; the bound can still block at the affected account's size (rounds of 0.39 to 0.60 s at 35,000 rows, mostly synchronous)"
+  ],
+  "docsTouched": [
+    "docs/decisions.md (2026-11-28 phase 572 entry; security review of these fixes pending, stated first)",
+    "docs/account-service-delivery.md (after the quarantine paragraph; the continued-census subsection)",
+    "docs/account-history-management.md (phase 572 follow-up; eight proofs in the phase 570 follow-up)",
+    "docs/product-backlog.md (AUTO-HIST-S1-REVIEW-FIXES, AUTO-HIST-APPEND-ROUNDS, AUTO-HIST-STAGES)"
+  ],
+  "leftToCoordinator": [
+    "docs/progress.md",
+    "the README's At review",
+    "coordinatorReview in evidence.json"
+  ],
+  "refusedToolCall": "a foreground wait loop on the variant log (until grep ...; do sleep 3; done), with no deadline, was refused by the auto-mode classifier; not retried in that form",
+  "ruleSlip": "two wait loops on the variant log had no deadline, against the brief: the refused one above, and one run in the background (until grep ...; do sleep 5; done), which ended when the driver did (19:07); every later wait had a deadline",
+  "bookkeeping": {
+    "runtimeCensus": "node scripts/account-crypto-prep/run.mjs, reviewed, then --record; pnpm account:crypto-prep 6 passed; only the three service files' hashes moved; 528 sources, 201 labels/templates, 36 groups, 15 manual entrypoints",
+    "constructionRegistry": "unchanged; test/account-first-authority/registry.test.mjs 12 passed",
+    "planningInventory": "node scripts/release-validation/check.mjs --record: testFiles 780 -> 781, required 774 -> 775 (proved-append-review.test.mjs, 9 declarations); proved-append.test.mjs declarations 26 -> 27 and its hash; pnpm validation:inventory 10 passed",
+    "manifest": "node scripts/release-validation/plan.mjs --record: rows (obligations) 1144 -> 1145, unresolved 567 -> 568 (the new file, blocked until its review)",
+    "decision": "docs/decisions.md, 2026-11-28 phase 572 entry; Security review of these fixes: pending, stated first",
+    "contractDocuments": [
+      "docs/account-service-delivery.md",
+      "docs/account-history-management.md"
+    ],
+    "backlog": [
+      "AUTO-HIST-S1-REVIEW-FIXES",
+      "AUTO-HIST-APPEND-ROUNDS",
+      "AUTO-HIST-STAGES"
+    ]
+  },
+  "overlap": "ps checked before every run (runs.sh records each start and end; the bookkeeping batches were checked at 19:37 and 19:38, the adapters and contract checks not again): no other agent's Playwright, Chromium, vitest or node --test run at any point. This agent's runs ran one at a time; its own light work overlapped two (the type probe, about 1 s, during other-tip; compressing logs, under 1 s, while the 35,000-row account was being built).",
+  "notRun": [
+    "the full unit suite (the operator's rule since 2026-11-27)",
+    "the other node test files reaching the changed modules only through their imports",
+    "a base run at 35,000 rows; the prune with nothing landing at 35,000 rows; typing at a card every 0.4 s at 35,000 rows",
+    "a browser at size",
+    "anything on the operator's devices, a phone, a real browser profile or production"
+  ],
+  "foundAndLeft": [
+    "the append view's null condition (HC 284) is dead code; left, documented, with the fallback behind it",
+    "quarantine is per process (one verification owner's memory); a second process would not see it; a restart lifts it by design",
+    "a read can meet a quarantine one attempt late (guards stop at the first failure); same outcome",
+    "at 35,000 rows a prune took 65 s and its commit held the write transaction 0.87 s; prune's time at size was already open (phase 569 decision) and the commit cost is SVC-PRUNE-COMMIT",
+    "known failures at the base: TEST-LIVENESS-ANCHOR (six cases, run), TEST-RECOVERY-SCHEMA and TEST-LEDGER-CONTROLS (not run)"
+  ],
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-28",
+    "securityReview": "this is not it; pending. The operator: \"i'll have codex look at this and the recovered device work together\"",
+    "diffRead": "three service files against 8e17c2dbe: the re-check sits after the round holds and before the seal, the grant and every write, with no await to COMMIT, and covers before.original and every publisherSnapshots value; a mutation takes plain captures, so a failed census quarantines under ledgerKey, the key the re-check reads; the loop makes eight proofs and at most nine write transactions; CompleteLedgerCensus is made in one place, only when no verified tip stood in, and start() checks the private field, account, stream and authority identity before any row is read; the fallback is the exact comparison and the re-check follows it",
+    "ownVariants": {
+      "files": [
+        "review-controls.py.txt",
+        "review-controls.json",
+        "review-controls.log"
+      ],
+      "caughtByDeliveredTests": {
+        "R1": "quarantine checked again only in an attempt that proved an append",
+        "R2": "one proof fewer",
+        "R3": "one proof more",
+        "R6": "a refused continuation quarantines the ledger"
+      },
+      "notCaughtByDeliveredTests": {
+        "R4": "after the last proof the round commits on the look alone, without the complete comparison",
+        "R5": "a continuation onto a capture that starts from a verified tip is not refused",
+        "R8": "the commit check looks only for this ledger's own quarantine, not a closed owner or a full quarantine set"
+      },
+      "added": [
+        "proved-append.test.mjs: the comparison after the last proof is the complete one (another publish landing inside the eighth proof is not overwritten)",
+        "proved-append-review.test.mjs: a complete census is not continued onto a capture that starts from a verified tip",
+        "proved-append-review.test.mjs: a publish whose verification owner closes after it verified is refused unavailable at commit",
+        "proved-append-review.test.mjs: a quarantine set that fills after a publish verified refuses it ledger-integrity at commit"
+      ],
+      "afterAdding": "all seven caught; the four added cases fail at the base (23 of 71 fail there: the builder's 19 and these four)"
+    },
+    "caseCountsAtCommit": {
+      "proved-append.test.mjs": 47,
+      "proved-append-review.test.mjs": 24
+    },
+    "deliveredTestsRunAgain": {
+      "node": "206 cases, all passed, 192 s: the 202 delivered and the four added.",
+      "size": "both cases passed. The prune with a card every 50 ms committed on its first attempt in 2.68 s with 26 cards landed, two proofs of 37.5 and 22 ms, and its commit held 49.7 ms; the prune alone took 2.36 s, its commit held 48.4 ms.",
+      "browser": "12 of 12 passed, 5.9 min; the never-paired recovery case took 17.0 s.",
+      "notRunAgain": [
+        "the base runs of the wider files",
+        "the 50 other node files",
+        "the type probe",
+        "the 35,000-row run"
+      ]
+    },
+    "onTheRecord": [
+      "at 35,000 rows each publish and admit took about 17 s with nothing else running and the prune 65 s under a card every 50 ms; the HTTP route ends a reply at 10 s; older than phases 570 to 572 (these four actions verify each ledger from its first row); filed as SVC-MUTATION-TIME",
+      "35,000 is not known to be the affected account's size on the service: it is about that account's desktop's saved records on the device (35,379); naming it the account's size in AUTO-HIST-APPEND-ROUNDS was the coordinating session's mistake; the service's count has not been read and the coordinating session will not read it",
+      "quarantine is per process and lifts at a restart, by design; the re-check inherits both",
+      "the fallback is unreachable and pinned only by the builder's drills",
+      "the builder's two wait loops without a deadline broke the brief; one was refused and not retried; nothing was routed through the coordinating session"
+    ],
+    "limits": [
+      "one process, one Mac",
+      "nothing through the HTTP route at size, on a phone, on the operator's devices or against production",
+      "the base runs of the wider files, the type probe and every timing are the builder's",
+      "nothing is deployed"
+    ],
+    "recordEdits": [
+      "the operator's words on who reviews these fixes, in docs/decisions.md",
+      "SVC-MUTATION-TIME and the correction in AUTO-HIST-APPEND-ROUNDS, in docs/product-backlog.md",
+      "docs/progress.md"
+    ],
+    "checks": "formatting, lint, typecheck, the ten contract checks, pnpm build, the release inventory and plan, the release adapters, the crypto-prep check and the trace check, run on the final tree before the commit",
+    "fullUnitSuite": "not run for this phase; by the operator's decision it runs once before merge"
+  }
+}

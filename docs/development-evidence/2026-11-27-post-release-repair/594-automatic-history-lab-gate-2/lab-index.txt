@@ -1,0 +1,33 @@
+lock taken 17:35:29
+builds start 17:35:29 load { 3.05 4.31 4.69 } others: 
+build auto exit 0 17:35:35; scheduler records in: 5; recheck records in: 5; install marks in: 5; window marks in: 1; prepared install in: 7; auto flag on: 11
+build manual exit 0 17:35:43; scheduler records in: 5; recheck records in: 5; install marks in: 5; window marks in: 1; prepared install in: 7; auto flag on: 0
+builds end 17:35:47
+lock released 17:35:47
+lock taken 17:36:12
+quiet after 91 s 17:37:43: load { 2.82 3.92 4.48 }, no other test process
+start B1 spec=harnessB.ts build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/594b/builds/manual rtt=0 LAB_REDUCE=1 17:37:43 load { 2.82 3.92 4.48 } others: 
+end B1 17:40:19 exit 0 load { 4.99 4.13 4.45 } others:  listening: 0
+lock released 17:40:19
+lock taken 17:42:06
+quiet after 0 s 17:42:06: load { 3.48 3.79 4.27 }, no other test process
+start A0 spec=harnessA.ts build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/594b/builds/auto rtt=0 LAB_TIMEOUT_MS=3000000 17:42:06 load { 3.48 3.79 4.27 } others: 
+end A0 18:22:37 exit 0 load { 18.19 17.82 14.72 } others:  listening: 0
+lock released 18:22:37
+lock taken 18:25:40
+builds start 18:25:40 load { 8.38 12.83 13.18 } others: 
+build auto256 exit 0 18:25:46; scheduler records in: 5; recheck records in: 5; install marks in: 5; window marks in: 1; prepared install in: 7; auto flag on: 11
+builds end 18:25:50
+lock released 18:25:50
+lock taken 18:26:19
+not quiet after 900 s 18:41:23: load { 6.66 7.24 9.13 } others: none; running anyway
+start B2 spec=harnessB.ts build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/594b/builds/manual rtt=0 LAB_REDUCE=1 18:41:23 load { 6.66 7.24 9.13 } others: 
+end B2 18:44:16 exit 0 load { 12.49 9.46 9.69 } others:  listening: 0
+lock released 18:44:16
+lock taken 18:47:33
+quiet after 407 s 18:54:20: load { 3.85 6.27 8.13 }, no other test process
+start A50 spec=harnessA.ts build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/594b/builds/auto256 rtt=50 LAB_TIMEOUT_MS=3000000 18:54:20 load { 3.85 6.27 8.13 } others: 
+end A50 19:14:02 exit 0 load { 21.92 15.93 12.27 } others:  listening: 0
+lock released 19:14:02
+lock taken 19:15:36
+lock released 19:18:22

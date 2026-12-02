@@ -7,7 +7,7 @@ import {
   isPriorityOnlyMaintenanceInterruption,
 } from './contentMaintenance';
 import { PreparationCapacity } from './preparationCapacity';
-import { LocalBaselineError } from './localBaselineError';
+import { CoverageIdentityConflict, LocalBaselineError } from './localBaselineError';
 import { copyRetentionDetail, type LocalRetentionDetail } from './localRetentionDetail';
 import { PREPARATION_SETUP_RATIO } from './retentionPreparation';
 import {
@@ -20,6 +20,9 @@ export type { LocalRetentionCause, LocalRetentionDetail } from './localRetention
 export interface LocalRetentionHint {
   readonly revision: number;
   readonly records: number;
+  /** Private identity of the reduced owner's source comparison inputs. */
+  readonly reducedCoverageKey?: string;
+  readonly sourceCoverage?: LocalRetentionStatus['sourceCoverage'];
   /** The adopted view holds an installation older builds cannot replay (`InboundState.foldDue`).
    * Its reduction is due now: no growth threshold or cooldown, every other check unchanged. */
   readonly fold?: true;
@@ -64,6 +67,8 @@ export interface LocalRetentionStatus {
   readonly progress?: RetentionProgress & { readonly attempt: number; readonly elapsedMs: number };
   /** Present only with reason `capacity`, when the owner knows which cause fired. */
   readonly detail?: LocalRetentionDetail;
+  /** Last inconclusive source check for this parked ordinary history. Presentation only. */
+  readonly sourceCoverage?: 'pending' | 'unresolved';
   /** Phase 565, presentation only: what the reduction in progress (or the one that just
    * finished) has done and measured during this open, from the first pass that reported progress.
    * Kept in memory; cleared when a new reduction begins after one finished. */
@@ -108,7 +113,12 @@ export interface LocalRetentionObservation {
 }
 /** The owner's measurements of an attempt, in milliseconds (phase 564). */
 export type LocalRetentionMeasure = (kind: 'setup' | 'save', ms: number) => void;
-type Outcome = { kind: string; reason?: string; detail?: unknown };
+type Outcome = {
+  kind: string;
+  reason?: string;
+  detail?: unknown;
+  coverage?: { stage: string; verdict: string };
+};
 const interruptedOutcomes = new WeakMap<Outcome, MaintenanceInterrupted>();
 /** Native scheduling metadata only. Serialization loses it and conservatively keeps 60 seconds. */
 export function localRetentionInterrupted(cause: MaintenanceInterrupted) {
@@ -143,6 +153,7 @@ export function watchLocalRetentionHold(
   });
 }
 const ownerErrorCode = (cause: unknown): string => {
+  if (cause instanceof CoverageIdentityConflict) return 'coverage-identity-conflict';
   if (cause instanceof LocalBaselineError) {
     const code: unknown = Object.getOwnPropertyDescriptor(cause, 'reason')?.value;
     return ['scope', 'integrity', 'ineligible', 'history-required'].includes(code as string)
@@ -154,6 +165,7 @@ const ownerErrorCode = (cause: unknown): string => {
 export function createAutomaticLocalRetention(options: {
   signal: AbortSignal;
   observe(): LocalRetentionObservation;
+  saveBudget?: { readonly retryAt: number; reset(): void };
   /** `protectedUntil` (wall clock): when routine sync may resume and interrupt this attempt;
    * omitted when nothing can. `measure` receives the owner's setup and save times (phase 564). */
   remove(
@@ -175,8 +187,11 @@ export function createAutomaticLocalRetention(options: {
     foldNotBefore = 0,
     foldStreak = 0;
   let parked: string | undefined, reason: string | undefined;
+  let inconclusiveEvidence: string | undefined;
   // Shown only beside reason `capacity`; cleared by every other outcome.
   let detail: LocalRetentionDetail | undefined;
+  let sourceCoverage: LocalRetentionStatus['sourceCoverage'];
+  let openCoverage: LocalRetentionStatus['sourceCoverage'];
   let wakes = 0;
   let attempts = 0,
     interruptions = 0,
@@ -264,11 +279,15 @@ export function createAutomaticLocalRetention(options: {
             : 'idle';
     const hold = holdLevel();
     const shown = reason === 'capacity' ? detail : undefined;
+    const source = closed
+      ? undefined
+      : (openCoverage ?? (reason === 'ineligible' && !running ? sourceCoverage : undefined));
     if (
       status.phase === phase &&
       status.reason === reason &&
       status.progress === progress &&
       status.detail === shown &&
+      status.sourceCoverage === source &&
       status.reduction === reduction &&
       publishedHold === hold
     )
@@ -279,6 +298,7 @@ export function createAutomaticLocalRetention(options: {
       reason,
       ...(progress ? { progress } : {}),
       ...(shown ? { detail: shown } : {}),
+      ...(source ? { sourceCoverage: source } : {}),
       ...(reduction ? { reduction } : {}),
     });
     for (const listener of [...listeners]) {
@@ -328,12 +348,14 @@ export function createAutomaticLocalRetention(options: {
   };
   const observation = () => {
     const { ready, hint, synchronized, hold, deferPolls, routineSync } = options.observe();
+    openCoverage = hint?.sourceCoverage;
     const fold = hint?.fold === true;
     // The episode ends when the owner stops reporting a fold; the next one starts a new streak.
     if (hint && !fold) foldStreak = 0;
     const valid =
       ready &&
       hint &&
+      (inconclusiveEvidence === undefined || hint.reducedCoverageKey !== inconclusiveEvidence) &&
       Number.isSafeInteger(hint.revision) &&
       hint.revision >= 0 &&
       Number.isSafeInteger(hint.records) &&
@@ -351,12 +373,14 @@ export function createAutomaticLocalRetention(options: {
       hint: valid
         ? {
             revision: hint.revision,
+            evidence: hint.reducedCoverageKey,
             key: key!,
             // Skip the cooldown only while the streak allows; the retry clocks always apply.
-            notBefore:
-              fold && foldStreak < LOCAL_RETENTION_FOLD_STREAK
-                ? Math.max(notBefore, foldNotBefore)
-                : Math.max(notBefore, cooldownUntil),
+            notBefore: Math.max(
+              notBefore,
+              options.saveBudget?.retryAt ?? 0,
+              fold && foldStreak < LOCAL_RETENTION_FOLD_STREAK ? foldNotBefore : cooldownUntil,
+            ),
             fold,
           }
         : undefined,
@@ -375,6 +399,10 @@ export function createAutomaticLocalRetention(options: {
     if (closed || halted) {
       publish();
       return;
+    }
+    if ((options.saveBudget?.retryAt ?? 0) > Date.now()) {
+      releaseHold();
+      releasePoll();
     }
     // A running attempt keeps its flight, but a hidden page or cleared owner hint still releases
     // the lanes (for example so a hidden page can publish).
@@ -594,6 +622,12 @@ export function createAutomaticLocalRetention(options: {
         if (why === 'activity-or-journal') interruptions++;
         if (why === 'activity-or-journal' && holdSince !== undefined) holdCut = true;
         reason = result.reason;
+        const v = result.coverage;
+        sourceCoverage =
+          v?.stage === 'source' && (v.verdict === 'pending' || v.verdict === 'unresolved')
+            ? v.verdict
+            : undefined;
+        inconclusiveEvidence = sourceCoverage ? hint.evidence : undefined;
         // Presentation only: which limit fired. Parking and retry timing never read it.
         detail = why === 'capacity' ? copyRetentionDetail(result.detail) : undefined;
         const priorityOnly =
@@ -604,7 +638,8 @@ export function createAutomaticLocalRetention(options: {
         // Retrying an unchanged refusal cannot help. A different authenticated ledger hint
         // permits another attempt, still behind the retry clock. A saved account attempt (a
         // history snapshot, approval or rotation still in progress) waits the same way.
-        if (['capacity', 'history-required', 'ineligible', 'durable-attempt'].includes(why))
+        if (inconclusiveEvidence !== undefined) parked = undefined;
+        else if (['capacity', 'history-required', 'ineligible', 'durable-attempt'].includes(why))
           parked = hint.key;
         // Any other outcome lifts that block. Most come from past the saved-attempt check; one
         // that did not (an interruption before it) costs at most one held check, on new history.
@@ -620,7 +655,10 @@ export function createAutomaticLocalRetention(options: {
         if (why !== 'activity-or-journal' && why !== 'pending-promotion') closeWindow(spend);
         // Transient refusal needs a new event, not a periodic scan of the same history. A held
         // device retries behind the same clock, bounded by the hold budget, so it cannot stall.
-        again = wakes !== started || holdSince !== undefined;
+        again =
+          wakes !== started ||
+          holdSince !== undefined ||
+          (options.saveBudget?.retryAt ?? 0) > Date.now();
       } else {
         halted = true;
         reason = 'unexpected-result';
@@ -632,12 +670,12 @@ export function createAutomaticLocalRetention(options: {
       // failure into an automatic retry or reinterpret it as permission to remove anything.
       if (!closed) {
         halted = true;
-        reason = 'owner-error';
         detail = undefined;
         releaseHold();
         // Do not read arbitrary error names, messages, causes, stacks or getters.
         // This closed application class has data-free codes; all other failures stay generic.
         ownerError = ownerErrorCode(cause);
+        reason = ownerError === 'coverage-identity-conflict' ? ownerError : 'owner-error';
       }
     } finally {
       if (passBegun && reduction && !closed)
@@ -714,7 +752,12 @@ export function createAutomaticLocalRetention(options: {
     },
     retry() {
       if (closed || halted || running) return false;
+      if (inconclusiveEvidence !== undefined) {
+        const hint = options.observe().hint;
+        if (!hint || hint.reducedCoverageKey === inconclusiveEvidence) return false;
+      }
       parked = undefined;
+      options.saveBudget?.reset();
       holdSpent = false;
       // A manual check is the person asking for one more try, held if the device holds.
       holdIdleKey = undefined;

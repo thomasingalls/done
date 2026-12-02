@@ -85,6 +85,7 @@ export function entry(
     actorKind?: string;
     final?: boolean;
     nonceByte?: number;
+    nonce?: Uint8Array;
   } = {},
 ): FixtureEntry {
   const a = authority(),
@@ -111,7 +112,9 @@ export function entry(
     32,
   );
   // Deterministic fixture-only nonce. Production allocation/randomness is deliberately not modeled.
-  const nonce = Buffer.alloc(12, options.nonceByte ?? position),
+  const nonce = options.nonce
+      ? Buffer.from(options.nonce)
+      : Buffer.alloc(12, options.nonceByte ?? position),
     c = createCipheriv('aes-256-gcm', Buffer.from(net), nonce);
   c.setAAD(fields('done/env/v2', ...h));
   const ct = Buffer.concat([c.update(body), c.final(), c.getAuthTag()]),

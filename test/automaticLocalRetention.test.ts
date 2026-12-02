@@ -19,13 +19,20 @@ function fixture() {
   vi.useFakeTimers();
   vi.setSystemTime(0);
   const controller = new AbortController();
-  let state: { ready: boolean; hint: { revision: number; records: number; fold?: true } } = {
+  let state: {
+    ready: boolean;
+    hint: { revision: number; records: number; fold?: true; reducedCoverageKey?: string };
+  } = {
     ready: true,
     hint: { revision: 0, records: MIN },
   };
   const calls: {
     revision: number;
-    resolve: (result: { kind: string; reason?: string }) => void;
+    resolve: (result: {
+      kind: string;
+      reason?: string;
+      coverage?: { stage: string; verdict: string };
+    }) => void;
     reject: (error: Error) => void;
   }[] = [];
   const run = createAutomaticLocalRetention({
@@ -433,3 +440,32 @@ it('a fold report that survives its fold cannot loop: spaced by the retry clock,
   expect(f.calls).toHaveLength(FOLD_STREAK + 2);
   f.run.dispose();
 });
+
+it.each(['pending', 'unresolved'])(
+  'keeps an inconclusive reduced source parked on %s until evidence changes',
+  async (verdict) => {
+    const f = fixture();
+    const update = (records: number, evidence: string) => {
+      f.set({ ready: true, hint: { revision: 1, records, reducedCoverageKey: evidence } });
+      f.run.wake();
+    };
+    update(MIN, 'first');
+    await f.tick(QUIET);
+    expect(f.calls).toHaveLength(1);
+    f.calls[0]!.resolve({
+      kind: 'skipped',
+      reason: 'ineligible',
+      coverage: { stage: 'source', verdict },
+    });
+    await f.tick(1);
+    update(MIN + 1, 'first');
+    expect(f.run.retry()).toBe(false);
+    await f.tick(COOLDOWN);
+    expect(f.calls).toHaveLength(1);
+    expect(f.run.status.sourceCoverage).toBe(verdict);
+    update(MIN + 1, 'new');
+    await f.tick(QUIET);
+    expect(f.calls).toHaveLength(2);
+    f.run.dispose();
+  },
+);

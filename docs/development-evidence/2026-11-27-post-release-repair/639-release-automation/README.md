@@ -1,0 +1,1 @@
+The target release explicitly enables service-history automation. The ordinary build default remains off. The omitted phase 619 case passed in the ordinary Vitest configuration: 1 passed, 67 unselected. It checked empty, 0, true and 1 and accepted only 1. This exercises the runtime opt-in predicate. The packaged two-device path and candidate identity require their own evidence.

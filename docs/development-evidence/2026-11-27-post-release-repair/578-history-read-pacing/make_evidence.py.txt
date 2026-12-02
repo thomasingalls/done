@@ -1,0 +1,117 @@
+"""Builds evidence.json for phase 578 after its second round (python3 -I make_evidence2.py). Reads
+the second round's outputs (variants, unit numbers, lab, the facts filled in r2/facts.json) and
+keeps the first round's where they still stand."""
+import hashlib, json, subprocess
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+S = '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/578b'
+R = W + '/docs/development-evidence/2026-11-27-post-release-repair/578-history-read-pacing'
+sha = lambda p: hashlib.sha256(open(W + '/' + p, 'rb').read()).hexdigest()
+base = lambda p: hashlib.sha256(subprocess.run(['git', 'show', '30c2b4ad7:' + p], cwd=W, capture_output=True, check=True).stdout).hexdigest()
+new = ('src/account/requestPacing.ts', 'src/account/historyPacing.ts')
+product = ['src/account/requestPacing.ts', 'src/account/historyPacing.ts', 'src/account/scopedTransport.ts', 'src/account/privateDeliveryHttp.ts',
+           'src/crdt/historySource.ts', 'src/account/historyMaintenance.ts', 'src/crdt/historyCommand.ts', 'src/crdt/historyOwner.ts', 'src/crdt/accountReceive.ts']
+tests = ['test/historyReadPacing.test.ts', 'test/historyCommandSteps.test.ts', 'test/account-sessions/scoped-client.test.mjs']
+old = json.load(open(R + '/evidence.json'))
+assert 'coordinatorReview' not in old, 'the coordinating session has written coordinatorReview: merge by hand'
+variants = json.load(open(S + '/variants4/variants.json'))
+cases = json.load(open(S + '/r2/case-variants.json'))
+lab = json.load(open(S + '/lab/runs2/summary.json'))
+lab1 = json.load(open(S + '/lab/runs/summary.json'))
+lines = json.load(open(S + '/r2/lines2.json'))
+facts = json.load(open(S + '/r2/facts.json'))
+numbers = {}
+for l in open(S + '/r2/unit-numbers.txt'):
+    k, v = l.split(': ', 1)[0], l[l.index('{'):]
+    numbers[k.replace('phase 578, ', '')] = json.loads(v)
+caught = lambda v: bool(v.get('unit', {}).get('failed') or v.get('node', {}).get('failed'))
+e = dict(old)
+e.update({
+ 'rounds': 2,
+ 'coordinatingSession': {'decided': ['scope and the seven requirements (its first brief, from the investigation sketch of S4)',
+                                     'the six changes of the second round (its second brief, from Codex review and its own)'],
+                         'recommended': 'the last-place floor, after ten seconds, at most once in ten seconds; ten seconds is its judgement, not a measurement'},
+ 'operatorDecisions': [{'date': '2026-11-29', 'question': 'May a history command take the last free request place after sync has held three for ten seconds: yes, after 10 s, or no, keep waiting?',
+                        'answer': 'Yes, after 10 s', 'onRecommendationOf': 'the coordinating session', 'numberIsJudgement': True}],
+ 'reviews': {'codex': {'files': ['correctness-review-codex.md', 'codex-review-pacing-cases.ts.txt', 'codex-review-expiry-case.ts.txt', 'codex-review-candidate.log', 'codex-review-dispatch.log'],
+                       'askedForBy': 'the operator ("i also consulted codex")', 'findings': {'1': 'B', '2': 'A and F', '3': 'C', '4': 'D'}},
+             'coordinatingSession': {'casesAdded': {'test/historyReadPacing.test.ts': 6, 'test/historyCommandSteps.test.ts': 2}, 'networkFix': 'stoppable', 'finding': 'E'}},
+ 'secondRound': {
+   'A': {'what': 'the places rule that admitted a background request is checked again at dispatch; a hold-back sends and charges nothing, gives the admission back and waits again with the same start', 'source': 'Codex finding 2', 'cases': ['A20', 'A21', 'A22', 'A24']},
+   'B': {'what': 'the last-place floor (lastPlaceMs 10000, at most three in flight, once in ten seconds, whatever the units)', 'source': 'Codex finding 1; the operator decided it', 'cases': ['A21', 'A23', 'A24', 'A8 rewritten']},
+   'C': {'what': 'runHistoryMaintenance runs its liveness check and durable() before it creates the expiry; the liveness check before sending stays; the other three signing sites have nothing that waits there', 'source': 'Codex finding 3', 'cases': ['B7', 'S569 expectation changed']},
+   'D': {'what': 'each stop prunes the stops whose time is over', 'source': 'Codex finding 4', 'cases': ['A25']},
+   'E': {'what': 'units floored at minus the cost of requests still out or kept (zero when none is)', 'source': 'the coordinating session', 'cases': ['A26', 'A28'],
+         'argument': 'the service never holds less than nothing, so raising the estimate to -P keeps it at or below S - U; a zero floor could show up to P more once requests on their way arrive'},
+   'F': {'what': 'called a conservative estimate with named exceptions in the record, decisions, backlog and code comments', 'source': 'Codex finding 2'},
+   'G': {'what': 'a grant that already sent once is not given back by a later hold-back (the transport second send after a grant-required or access-required refusal)', 'source': 'this agent, while writing the record', 'cases': ['A27']},
+   'changedCase': {'test/historyCommandSteps.test.ts': 'phase 569 "an exchange is not signed or sent once the command may no longer continue": ops open, custody, load, load (was open, custody, load); still nothing signed or sent'},
+ },
+ 'sourceSha256': {p: sha(p) for p in product},
+ 'baseSha256': {p: base(p) for p in product if p not in new},
+ 'testSha256': {p: sha(p) for p in tests},
+ 'testBaseSha256': {p: base(p) for p in tests if p != 'test/historyReadPacing.test.ts'},
+ 'lines': lines,
+ 'parameters': {'SESSION_ALLOWANCE': {'burst': 120, 'perSecond': 16, 'active': 4},
+                'BACKGROUND_PACING': {'reserve': 60, 'active': 1, 'startActive': 2, 'floorMs': 1000, 'lastPlaceMs': 10000, 'lingerMs': 10000},
+                'costs': {'single': [1, 'refund 1 on 429'], 'batch': [4, 'refund 3 on 429'], 'grant': [1, 'refund 0 on 429'], 'notification': [0, 'not counted']},
+                'estimateStarts': 'empty', 'unitsFloor': 'minus the cost of requests in flight and of stopped requests still kept',
+                'rules': {'normal': 'at most two in flight and at least 60 units after charging', 'floor': 'at most two in flight, a second after max(first wait, last start)',
+                          'last-place': 'at most three in flight, ten seconds after max(first wait, last start)'},
+                'dispatch': 'the admitting rule\'s places checked again: two in flight, or three for last-place'},
+ 'requirements': {
+   '1-no-sync-refusal': {'where': ['RP sent/pump/dispatch', 'ST charged/cost/dispatch'],
+       'guarantee': 'outside the named exceptions, the normal rule leaves >= 60 units and, at the moment of sending, two places for sync; sync can be refused because of history only by a burst past the reserve, the floor (<= 1 unit a second, only once sync alone spent the reserve), the last-place floor (one refusal in ten seconds at most, only while sync keeps three in flight), or sync going from two to four in flight during one history round trip after dispatch',
+       'exceptions': ['other clients of the same login session', 'a stopped request the service still holds after 10 s (scoped-http.ts 245, 368)', 'a connection reset after the service took the request',
+                      'the gap between sending and counting', 'a service deployed with other numbers', 'other accounts (process-wide ceiling)'],
+       'tests': ['A2', 'A7', 'A8', 'A10', 'A11', 'A15', 'A16', 'A20', 'A23', 'scoped']},
+   '2-slow-never-stop': {'where': ['HP loop', 'ST background (429 at once)', 'RP floors'], 'tests': ['A5', 'A6', 'A14', 'A17', 'A19', 'A21', 'A23', 'A24', 'A28', 'B2'],
+       'bound': 'with a place free a request is granted within ten seconds of max(first wait, last background start), and sent unless sync started requests inside its build and signing; each hold-back needs one sync start and one end',
+       'cannotSpin': 'a hold-back needs more in flight at dispatch than at the grant, so a sync start; re-admission needs the same places, so a request ending'},
+   '3-stop-reaches-wait': {'where': ['RP admit', 'ST admit (signals)', 'HP paced (steps.signal)'], 'tests': ['A9', 'A12', 'A18', 'B3']},
+   '4-no-wait-after-expiry': {'where': ['HS read/source', 'HM exchange (durable before expiry, second round)', 'HC previous'], 'tests': ['A2', 'A5', 'B1', 'B2', 'B7'],
+       'betweenExpiryAndSending': 'signing, encoding, the liveness check, the history transport checks, then the transport waits for login access and a grant inside its 10 s deadline; the dispatch check does not wait',
+       'correctedClaim': 'the first record said every wait after signing fitted inside the transport 10 s; durable() did not (Codex finding 3)'},
+   '5-numbers': {'choice': 'copy in requestPacing.ts SESSION_ALLOWANCE, test against REQUEST_LIMITS loaded at run time', 'tests': ['A1']},
+   '6-not-slowed': {'tests': ['A3', 'A4', 'A13', 'A17', 'A26'], 'exception': 'right after an owner opens the estimate is empty; history goes at the floor until it holds 61 units'},
+   '7-honest-text': {'strings': ['Checking and saving history… (AccountHistory.tsx 177): stays true', 'history-capacity sentence: now only from a busy login',
+                                 'a hold-back is never NetworkThrottled, never history-capacity, never unavailable (A22)'], 'newProductStrings': 0}},
+ 'tests': {
+   'new': {'test/historyReadPacing.test.ts': facts['pacingCases']},
+   'changed': {'test/historyCommandSteps.test.ts': '41 -> %d' % facts['stepsCases'], 'test/account-sessions/scoped-client.test.mjs': '17 -> 18'},
+   'byWhom': {'agent first round': 'A1-A13, B1-B4, scoped', 'coordinating session at review': 'A14-A19, B5, B6', 'agent second round': 'A20-A28, B7, A8 rewritten, S569 expectation'},
+   'caseVariants': cases,
+   'unitFiles': {'files': facts['unitFiles'], 'tip': facts['unitTip'], 'log': 'unit-related.log.gz'},
+   'node': facts['node'],
+   'browser': facts['browser'],
+   'releaseValidation': facts['releaseValidation'], 'contractChecks': facts['contractChecks'], 'typecheckFormatLint': facts['typecheckFormatLint']},
+ 'variants': {'driver': 'variants.py.txt', 'results': 'variants.json', 'count': len(variants['results']) - 1,
+              'allCaught': all(caught(v) for k, v in variants['results'].items() if k != 'NONE'),
+              'notCaught': [k for k, v in variants['results'].items() if k != 'NONE' and not caught(v)],
+              'byVariant': {k: {'file': v.get('file'), 'what': v.get('what')} for k, v in variants['results'].items() if k != 'NONE'},
+              'earlier': {'first': 'variants-first.json', 'second': 'variants-second.json', 'F3rerun': 'variants-F3.json', 'round1Final': 'variants-round1.json',
+                          'round2First': 'variants-round2-first.json', 'round2Second': 'variants-round2-second.json', 'checks': ['variants-F2-RA7-RA1.json', 'variants-RC1-RC2-RC3-RC4-P2.json']}},
+ 'measurements': {'fakeClock': numbers, 'fakeClockRound1': old['measurements']['fakeClock'], 'lab': lab, 'labRound1': lab1,
+                  'labNotes': facts['labNotes']},
+ 'decidedWithoutAsking': ['sync never paced', 'reserve 60', 'history takes all refill sync leaves', 'one history request at a time', 'start only with at most two in flight (normal, floor)',
+                          'floor of one a second ignoring units, keeping places', 'last-place floor is the operator decision; built as one constant sharing the last start with the floor',
+                          'dispatch re-checks places, not units', 'held-back request keeps its first wait; its grant is given back only if it sent nothing',
+                          'hold-back is a typed error thrown before charging', 'units floor at minus pending, not zero', 'each stop prunes', 'durable() before the expiry, liveness check before it',
+                          'estimate starts empty', 'stopped requests linger 10 s, failed connections do not', 'batch charged 4, refused batch refunds 3, refused grant 0', '429 empties the estimate',
+                          'optional request hooks', 'background access as a second binding', 'mutations re-sent with a fresh signature after a capacity refusal or hold-back',
+                          'numbers copied and tested', 'lab transform'],
+ 'foundAndLeft': ['floor costs sync about one refusal every ten seconds at the full rate', 'last-place floor can cost one sync refusal in ten seconds while sync holds three places',
+                  'paced command holds the owner turn (HIST-TURN-HELD); so does a service that keeps refusing', 'a stopped request held by the service past 10 s needs a service rule',
+                  'unseen clients of the same session', 'transport waits between signing and sending, pre-existing, inside 10 s', 'commands right after open are slower',
+                  'history-capacity now only from a busy login', 'client and service numbers can differ across deployments', 'two-device fit sizes estimated',
+                  'prune-end card about 2 s, at base too (HIST-PRUNE-END-SEND)'],
+ 'notEstablished': facts['notEstablished'],
+ 'forSecurityReviewFirst': ['the check at dispatch and what it gives back (RP dispatch, ST #post, HP loop)', 'the estimate is conservative only with named exceptions; the floor on units (RP settle, sent; ST charge)',
+                            'mutations re-sent with a fresh signature after a capacity refusal or hold-back (HP loop, HM exchange)', 'replay and exchange helper build and sign inside the hook; durable() order (HS, HM, HC)'],
+ 'docsTouched': ['docs/decisions.md', 'docs/product-backlog.md', 'docs/account-service-history-automatic.md'],
+ 'runs': {'summary': 'runs-summary.txt', 'span': facts['runsSpan'], 'overlap': 'ps checked before every heavy run; no other agent test run seen'},
+ 'refusedToolCall': facts['refused'],
+ 'leftToCoordinator': ['README "At review"', 'coordinatorReview in evidence.json', 'docs/progress.md', 'the five Codex files'],
+})
+e['otherChanged'] = facts['otherChanged']
+json.dump(e, open(R + '/evidence.json', 'w'), indent=1, ensure_ascii=False)
+print('wrote', R + '/evidence.json', 'variants', e['variants']['count'], 'allCaught', e['variants']['allCaught'], e['variants']['notCaught'])

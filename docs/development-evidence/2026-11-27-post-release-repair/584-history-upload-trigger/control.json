@@ -1,0 +1,43 @@
+{
+  "unit": {
+    "status": 1,
+    "failed": [
+      "creates when an inspection shows the threshold, needs no hour between Creates, and waits for a new event (phase 584, amending phase 126; control: before, the hour held the second)",
+      "phase 584: an inspection showing 1,023 uploads since the last verified snapshot starts no Create; 1,024, 3,073 and 4,097 do, with no local growth (control: before, uploads decided nothing)",
+      "phase 584: local record growth of any size with 10 uploads starts no Create and no inspection of its own (control: before, 1,024 records and the hour did)",
+      "phase 584: the delay comes from the injected draw, exact at 0, 15 and 30 s; after it a second look decides, and a zero delay needs none",
+      "phase 584: another device’s snapshot pending or admitted during the delay: the look finds it and no Create runs from the old decision, with or without a notification",
+      "phase 584: a notification during the delay looks at once but neither shortens nor redraws the delay",
+      "phase 584: under steady typing the look starts within the delay plus the one-minute bound of the decision, and the Create within the bound after the look; input never pushes either out"
+    ],
+    "summary": "Tests  7 failed | 37 skipped (44)"
+  },
+  "node": {
+    "status": 1,
+    "lines": [
+      "✖ phase 584: a reduced device with no local growth creates once the service has accepted 1,100 uploads since the last verified snapshot (control: before, it never did) (5323.51575ms)",
+      "✖ phase 584: a device with 2,000 local records but 10 uploads since the last verified snapshot does not create, on any later event or after any time (control: before, it created at once) (954.851584ms)",
+      "ℹ pass 0",
+      "ℹ fail 2",
+      "✖ failing tests:",
+      "✖ phase 584: a reduced device with no local growth creates once the service has accepted 1,100 uploads since the last verified snapshot (control: before, it never did) (5323.51575ms)",
+      "✖ phase 584: a device with 2,000 local records but 10 uploads since the last verified snapshot does not create, on any later event or after any time (control: before, it created at once) (954.851584ms)"
+    ],
+    "reasons": [
+      "  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:",
+      "  + actual - expected",
+      "    [",
+      "      'inspect',",
+      "  -   'create'",
+      "    actual: [ 'inspect' ],",
+      "    expected: [ 'inspect', 'create' ],",
+      "  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:",
+      "  + actual - expected",
+      "    [",
+      "      'inspect',",
+      "  +   'create'",
+      "    actual: [ 'inspect', 'create' ],",
+      "    expected: [ 'inspect' ],"
+    ]
+  }
+}

@@ -1,3 +1,6 @@
+import { UnfinishedCard, type WorkspaceTicket } from './workspaceTicket';
+export type { WorkspaceTicket } from './workspaceTicket';
+import { createCardPlanner } from './accountCardPreparation';
 import { accountTextPreparation } from './accountTextPreparation';
 /** One admission owner and one human undo history for every workspace mutation surface. */
 import { EditorSelection } from '@codemirror/state';
@@ -8,6 +11,7 @@ import {
   forkWorkspaceHistory,
   createSelectionHistory,
   isTextBufferBasis,
+  wellFormedText,
   preparePlainTextUpdate,
   type YUndoManager,
 } from './yjs';
@@ -17,7 +21,6 @@ import {
   MAX_PENDING_BYTES,
   type AdmissionOptions,
   type AdmissionSession,
-  type AdmissionReceipt,
   type AdmissionStatus,
 } from './admission';
 import { type CustodyAuthority, MAX_JOURNAL_UPDATE } from './custody';
@@ -47,6 +50,8 @@ import { currentDate, plainDate, type ISODate } from '../lib/date';
 import { exportArchive, exportEntries } from './export';
 import {
   createWorkspaceCommandRunner,
+  COMPOSE_WHOLE_BYTES,
+  utf8Length,
   planWorkspaceText,
   relativeSelection,
   resolveSelection,
@@ -59,7 +64,12 @@ import {
   type TextTarget,
   type CommandValue,
 } from './workspaceCommands';
-import { ActionTooLarge, MAX_ACTION_TEXT_UNITS, TOO_LARGE_FOR_ONE_ACTION } from './actionSize';
+import {
+  ActionTooLarge,
+  MAX_ACTION_TEXT_UNITS,
+  OVER_TEXT_CEILING_MESSAGE,
+  TOO_LARGE_FOR_ONE_ACTION,
+} from './actionSize';
 import {
   localWorkspacePreparation,
   type PreparationScope,
@@ -69,10 +79,10 @@ import type { AdmittedTextSurface, TextAction, TextSelection } from '../editor/a
 import { countLedgerWork } from './accountLedgerMetrics';
 
 export type { WorkspaceCommand, TextTarget } from './workspaceCommands';
-export interface WorkspaceTicket {
-  readonly id: number;
-  readonly accepted: Promise<AdmissionReceipt & { readonly value: CommandValue }>;
-}
+type ComposeSuffix = Extract<WorkspaceIntent['command'], { kind: 'text' }> & {
+  action: { name: 'insert'; text: string };
+  target: { kind: 'card'; id: string };
+};
 export interface WorkspaceSnapshot {
   readonly master: string;
   readonly cards: readonly {
@@ -98,7 +108,82 @@ export interface WorkspaceSnapshot {
   readonly undo: number;
   readonly redo: number;
 }
+export function checkWorkspaceSchema(doc: Y.Doc) {
+  const version = doc.getMap('meta').get('schemaVersion');
+  if (Number.isSafeInteger(version) && (version as number) > SCHEMA_VERSION)
+    throw new StorageCompatibilityError('Unsupported persisted workspace schema.');
+  if (
+    version !== undefined &&
+    (!Number.isSafeInteger(version) ||
+      (version as number) < 0 ||
+      (version as number) > SCHEMA_VERSION)
+  )
+    throw new ContentError('repair-required', 'Unsupported persisted workspace schema.');
+}
+
+export function workspaceSnapshot(
+  doc: Y.Doc,
+  identity: WorkspaceActorIdentity,
+  deviceLabelId: string,
+  archiveProjection: ReturnType<typeof createArchiveProjection>,
+  undo: number,
+  redo: number,
+): WorkspaceSnapshot {
+  archiveProjection.retain(new Set(listDays(doc).filter((date) => archiveOf(dayAt(doc, date)))));
+  return {
+    master: doc.getText('master').toString(),
+    cards: [...doc.getMap('cards').keys()].sort().map((id) => {
+      const c = cardAt(doc, id)!;
+      const goalsContext = cardGoalsContext(c);
+      return {
+        id,
+        text: cardBody(c),
+        author: cardAuthor(c),
+        origin: cardOrigin(c),
+        ...(goalsContext ? { goalsContext } : {}),
+        location: cardLocation(doc, id),
+      };
+    }),
+    days: listDays(doc).map((date) => ({
+      date,
+      next: cardsIn(doc, date, 'next').map((c) => c.get('id') as string),
+      scheduled: cardsIn(doc, date, 'scheduled').map((c) => c.get('id') as string),
+      done: cardsIn(doc, date, 'done').map((c) => c.get('id') as string),
+      ...(archiveOf(dayAt(doc, date))
+        ? {
+            archived: (() => {
+              const day = dayAt(doc, date);
+              const parsed = archiveProjection.read(date, archiveOf(day)!.toString());
+              for (const section of ['next', 'scheduled', 'done'] as const)
+                if (collectionOf(day, section)) parsed[section] = [];
+              return parsed;
+            })(),
+          }
+        : {}),
+    })),
+    actors: structuredClone(listActors(doc)),
+    settings: readSettings(doc.getMap('meta')),
+    deviceName:
+      typeof doc.getMap('meta').get(`device-label:${deviceLabelId}`) === 'string'
+        ? (doc.getMap('meta').get(`device-label:${deviceLabelId}`) as string)
+        : typeof doc.getMap('meta').get(`device-label:${identity.device.id}`) === 'string'
+          ? (doc.getMap('meta').get(`device-label:${identity.device.id}`) as string)
+          : identity.device.name,
+    deviceId: deviceLabelId,
+    deviceLabels: Object.fromEntries(
+      [...doc.getMap('meta')].flatMap(([key, value]) =>
+        key.startsWith('device-label:') && typeof value === 'string'
+          ? [[key.slice('device-label:'.length), value]]
+          : [],
+      ),
+    ),
+    undo: undo,
+    redo: redo,
+  };
+}
+
 export interface AdmittedWorkspace {
+  readonly identityReadOnly?: true;
   readonly status: AdmissionStatus;
   read(): WorkspaceSnapshot;
   command(command: WorkspaceCommand): WorkspaceTicket;
@@ -237,6 +322,15 @@ export const createAdmittedWorkspace = async (
   const listeners = new Set<() => void>(),
     senders = new Set<(b: Bytes) => void>(),
     outcomes = new Map<number, CommandValue>();
+  // A preparation can be discarded. Only promotion advances the ticket's retry point.
+  const preparedSuffix = new WeakMap<State, ComposeSuffix>();
+  const savedSuffix = new Map<number, ComposeSuffix>();
+  const recordOutcome = (state: State) => {
+    outcomes.set(state.group, state.value);
+    const suffix = preparedSuffix.get(state);
+    if (suffix) savedSuffix.set(state.group, suffix);
+    preparedSuffix.delete(state);
+  };
   let accepted: State | undefined,
     pending: State | undefined,
     nextGroup = 0,
@@ -412,7 +506,13 @@ export const createAdmittedWorkspace = async (
         }
       }
       // A later slice of a split command reports the business result of its first slice.
-      state.value = intent.continuation ? basis.value : result.value;
+      state.value =
+        intent.continuation &&
+        result.value &&
+        intent.command.kind === 'text' &&
+        intent.command.target.kind === 'card'
+          ? { id: intent.command.target.id }
+          : result.value;
       let update = own(new Uint8Array(updates.length ? Y.mergeUpdates(updates) : [0, 0])),
         remaining = result.remaining;
       if (update.length > MAX_JOURNAL_UPDATE) {
@@ -432,6 +532,14 @@ export const createAdmittedWorkspace = async (
         state = unchanged;
         dispose(refused);
         update = own(new Uint8Array([0, 0]));
+      }
+      if (remaining?.continuation && remaining.command.kind === 'text') {
+        const { target, action } = remaining.command;
+        if (target.kind === 'card' && action.name === 'insert') {
+          const selection = selections.get(targetKey(target));
+          if (!selection) throw Error('Missing continuation selection');
+          preparedSuffix.set(state, { kind: 'text', target, action, selection });
+        }
       }
       scope?.ownState(state);
       owned = true;
@@ -485,11 +593,15 @@ export const createAdmittedWorkspace = async (
       retired = previous;
     } else dispose(previous);
     transferred.add(state);
-    outcomes.set(state.group, state.value);
+    recordOutcome(state);
     return retired;
   };
   // Full equality establishes the basis. Text promotion extends it with the same update on
   // both private documents. All other transitions continue to establish full equality anew.
+  const cardPlanner =
+    preparation === 'account-text' && options.suppressEmptySources
+      ? createCardPlanner()
+      : undefined;
   let directRevision = -1;
   let projectionTransactions = 0,
     verifiedTransactions = 0;
@@ -507,18 +619,70 @@ export const createAdmittedWorkspace = async (
       return undefined;
     if (projectionTransactions !== verifiedTransactions)
       throw Error('Verified text projection changed outside admission');
+    const intent = JSON.parse(
+      new TextDecoder('utf-8', { fatal: true }).decode(input),
+    ) as WorkspaceIntent;
+    const command = intent.command;
+    if (command.kind !== 'text' && command.kind !== 'compose') return undefined;
     let clean = stable.get(accepted.history);
     if (clean === undefined) {
       clean = isTextBufferBasis(accepted.history.doc, true);
       stable.set(accepted.history, clean);
     }
     if (!clean) return undefined;
-    const intent = JSON.parse(
-      new TextDecoder('utf-8', { fatal: true }).decode(input),
-    ) as WorkspaceIntent;
-    const command = intent.command;
-    if (command.kind !== 'text' || !editableTarget(accepted.history.doc, command.target, today()))
-      return undefined;
+    if (
+      cardPlanner &&
+      command.kind === 'compose' &&
+      utf8Length(command.text) <= COMPOSE_WHOLE_BYTES &&
+      wellFormedText(command.text)
+    ) {
+      const basis = accepted,
+        transactions = projectionTransactions,
+        history = basis.history;
+      return cardPlanner.prepare(
+        history.doc,
+        head.revision,
+        head.writer,
+        head.clock,
+        {
+          author: identity.id,
+          origin: human,
+          systemOrigin: system,
+          today: today(),
+        },
+        command,
+        (frames, value, revision) => {
+          if (
+            accepted !== basis ||
+            projectionTransactions !== transactions ||
+            verifiedRevision !== head.revision
+          )
+            throw Error('Verified compose basis changed before promotion');
+          history.stopCapturing();
+          history.doc.clientID = head.writer;
+          for (const frame of frames) {
+            const origin = frame.kind === 'human' ? human : system;
+            history.doc.transact(() => applyUpdate(history.doc, frame.bytes, origin), origin);
+            if (frame.kind === 'human') {
+              const item = history.undoStack.at(-1);
+              if (!item) throw Error('Compose promotion lost its undo item');
+              item.meta.set('before', selectionHistory!.capture(history, basis.selections));
+              item.meta.set('after', selectionHistory!.capture(history, basis.selections));
+            }
+          }
+          history.stopCapturing();
+          // This transition only adds the validated plain card fields or reconciles existing memberships.
+
+          basis.group = intent.group;
+          basis.value = value;
+          outcomes.set(intent.group, value);
+          directRevision = verifiedRevision = revision;
+          verifiedTransactions = projectionTransactions;
+        },
+      );
+    }
+    if (command.kind !== 'text') return undefined;
+    if (!editableTarget(accepted.history.doc, command.target, today())) return undefined;
     const plan = planWorkspaceText(accepted.history.doc, command, accepted.selections);
     if (!plan.transaction || plan.rest || plan.transaction.changes.empty) return undefined;
     const edits: { from: number; to: number; insert: string }[] = [];
@@ -545,7 +709,7 @@ export const createAdmittedWorkspace = async (
     return {
       update,
       sources: [{ actor: identity.id, kind: 'human', bytes: update }],
-      accept(bytes, revision) {
+      accept(bytes: Bytes, revision: number) {
         if (
           closed ||
           accepted !== basis ||
@@ -587,7 +751,10 @@ export const createAdmittedWorkspace = async (
           basis.selections = selections;
           basis.group = intent.group;
           // A later slice of a split command reports the business result of its first slice.
-          if (!intent.continuation) basis.value = true;
+          basis.value =
+            intent.continuation && command.target.kind === 'card'
+              ? { id: command.target.id }
+              : true;
           outcomes.set(intent.group, basis.value);
           directRevision = verifiedRevision = revision;
           verifiedTransactions = projectionTransactions;
@@ -664,12 +831,14 @@ export const createAdmittedWorkspace = async (
     repairQueued = false;
   const teardown = () => {
     resetSpare();
+    cardPlanner?.clear();
     archiveProjection.clear();
     dispose(pending);
     dispose(accepted);
     pending = accepted = undefined;
     selectionHistory?.close();
     outcomes.clear();
+    savedSuffix.clear();
     listeners.clear();
     senders.clear();
   };
@@ -711,14 +880,16 @@ export const createAdmittedWorkspace = async (
     command: WorkspaceIntent['command'],
     split?: WorkspaceIntent['split'],
     masterMove?: WorkspaceIntent['masterMove'],
+    retrySuffix?: ComposeSuffix,
   ): WorkspaceTicket => {
     live();
     if (command.kind === 'compose' && command.text.length > MAX_ACTION_TEXT_UNITS)
-      throw new ActionTooLarge();
+      throw new ActionTooLarge(OVER_TEXT_CEILING_MESSAGE);
     const group = ++nextGroup,
       bytes = encode({
         command,
         group,
+        ...(retrySuffix ? { continuation: true } : {}),
         ...(split ? { split } : {}),
         ...(masterMove ? { masterMove } : {}),
       });
@@ -728,15 +899,34 @@ export const createAdmittedWorkspace = async (
       if (bytes.length * 2 + MAX_JOURNAL_UPDATE > MAX_PENDING_BYTES) throw new ActionTooLarge();
       const ticket = session.submit(bytes);
       const completed = ticket.accepted
-        .then((receipt) => ({
-          ...receipt,
-          value: outcomes.has(group) ? outcomes.get(group)! : false,
-        }))
+        .then((receipt) => {
+          const value = outcomes.has(group) ? outcomes.get(group)! : false;
+          if (
+            (!value || value === TOO_LARGE_FOR_ONE_ACTION) &&
+            (savedSuffix.has(group) || retrySuffix)
+          )
+            throw Error('Compose continuation was refused');
+          return { ...receipt, value };
+        })
+        .catch((cause) => {
+          const suffix = savedSuffix.get(group) ?? retrySuffix;
+          if (!suffix || closed || failure) throw cause;
+          throw new UnfinishedCard(suffix.action.text, () =>
+            submit(suffix, undefined, undefined, suffix),
+          );
+        })
         .finally(() => {
+          savedSuffix.delete(group);
           outcomes.delete(group);
         });
       void completed.catch(() => {});
-      return Object.freeze({ id: ticket.id, accepted: completed });
+      return Object.freeze({
+        id: ticket.id,
+        accepted: completed,
+        ...(command.kind === 'compose' && command.text.length * 3 > COMPOSE_WHOLE_BYTES
+          ? { savedCardId: () => savedSuffix.get(group)?.target.id }
+          : {}),
+      });
     } finally {
       bytes.fill(0);
     }
@@ -744,16 +934,7 @@ export const createAdmittedWorkspace = async (
   try {
     const doc = session.fork();
     try {
-      const version = doc.getMap('meta').get('schemaVersion');
-      if (Number.isSafeInteger(version) && (version as number) > SCHEMA_VERSION)
-        throw new StorageCompatibilityError('Unsupported persisted workspace schema.');
-      if (
-        version !== undefined &&
-        (!Number.isSafeInteger(version) ||
-          (version as number) < 0 ||
-          (version as number) > SCHEMA_VERSION)
-      )
-        throw new ContentError('repair-required', 'Unsupported persisted workspace schema.');
+      checkWorkspaceSchema(doc);
       accepted = {
         history: selectionHistory ? selectionHistory.create(doc, human) : workspaceUndo(doc, human),
         selections: new Map(),
@@ -802,7 +983,7 @@ export const createAdmittedWorkspace = async (
           watchProjection(accepted.history);
           pending = undefined;
           dispose(previous);
-          outcomes.set(accepted.group, accepted.value);
+          recordOutcome(accepted);
         } else {
           // Invalidate before apply and publication: a subscriber may submit input before
           // the queued membership repair runs, including when dependencies become visible.
@@ -814,6 +995,7 @@ export const createAdmittedWorkspace = async (
         // The owned page is already durable and its original frames have been authenticated.
         // Apply all of them in order (including pending information), then compare and expose
         // the completed page once. Nothing may expose the intermediate projection here.
+        cardPlanner?.advance(event.update, event.revision);
         if (event.publicationComplete === false) {
           if (event.source !== 'remote') throw Error('Only owned receive may defer publication');
           return;
@@ -880,6 +1062,11 @@ export const createAdmittedWorkspace = async (
     await session.whenDurable();
     await initialization.accepted;
     live();
+    if (cardPlanner) {
+      const clean = isTextBufferBasis(accepted.history.doc, true);
+      stable.set(accepted.history, clean);
+      if (clean) cardPlanner.seed(accepted.history.doc, verifiedRevision);
+    }
   } catch (error) {
     await close();
     // A projection listener can close the session during admitted initialization. Preserve its
@@ -890,57 +1077,14 @@ export const createAdmittedWorkspace = async (
     live();
     const history = accepted!.history,
       doc = history.doc;
-    archiveProjection.retain(new Set(listDays(doc).filter((date) => archiveOf(dayAt(doc, date)))));
-    return {
-      master: doc.getText('master').toString(),
-      cards: [...doc.getMap('cards').keys()].sort().map((id) => {
-        const c = cardAt(doc, id)!;
-        const goalsContext = cardGoalsContext(c);
-        return {
-          id,
-          text: cardBody(c),
-          author: cardAuthor(c),
-          origin: cardOrigin(c),
-          ...(goalsContext ? { goalsContext } : {}),
-          location: cardLocation(doc, id),
-        };
-      }),
-      days: listDays(doc).map((date) => ({
-        date,
-        next: cardsIn(doc, date, 'next').map((c) => c.get('id') as string),
-        scheduled: cardsIn(doc, date, 'scheduled').map((c) => c.get('id') as string),
-        done: cardsIn(doc, date, 'done').map((c) => c.get('id') as string),
-        ...(archiveOf(dayAt(doc, date))
-          ? {
-              archived: (() => {
-                const day = dayAt(doc, date);
-                const parsed = archiveProjection.read(date, archiveOf(day)!.toString());
-                for (const section of ['next', 'scheduled', 'done'] as const)
-                  if (collectionOf(day, section)) parsed[section] = [];
-                return parsed;
-              })(),
-            }
-          : {}),
-      })),
-      actors: structuredClone(listActors(doc)),
-      settings: readSettings(doc.getMap('meta')),
-      deviceName:
-        typeof doc.getMap('meta').get(`device-label:${deviceLabelId}`) === 'string'
-          ? (doc.getMap('meta').get(`device-label:${deviceLabelId}`) as string)
-          : typeof doc.getMap('meta').get(`device-label:${identity.device.id}`) === 'string'
-            ? (doc.getMap('meta').get(`device-label:${identity.device.id}`) as string)
-            : identity.device.name,
-      deviceId: deviceLabelId,
-      deviceLabels: Object.fromEntries(
-        [...doc.getMap('meta')].flatMap(([key, value]) =>
-          key.startsWith('device-label:') && typeof value === 'string'
-            ? [[key.slice('device-label:'.length), value]]
-            : [],
-        ),
-      ),
-      undo: history.undoStack.length,
-      redo: history.redoStack.length,
-    };
+    return workspaceSnapshot(
+      doc,
+      identity,
+      deviceLabelId,
+      archiveProjection,
+      history.undoStack.length,
+      history.redoStack.length,
+    );
   };
   const api: AdmittedWorkspace = {
     get status() {
@@ -1064,7 +1208,7 @@ export const createAdmittedWorkspace = async (
           if (!editableTarget(doc, captured, today()))
             throw Error('This card is frozen or no longer editable.');
           if (action.name === 'insert' && action.text.length > MAX_ACTION_TEXT_UNITS)
-            throw new ActionTooLarge();
+            throw new ActionTooLarge(OVER_TEXT_CEILING_MESSAGE);
           return submit({
             kind: 'text',
             target: captured,

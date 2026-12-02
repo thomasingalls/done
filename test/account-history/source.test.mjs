@@ -126,6 +126,65 @@ async function fixture(t, options = {}) {
     },
   };
 }
+for (const [name, shifts] of [
+  ['rebuilds after slow signing and a backward clock change', [12_000, -90_000, 0]],
+  ['sends the original signature at the ten-second boundary', [10_000]],
+])
+  test(`carried-source exchange ${name}`, async (t) => {
+    const x = await fixture(t);
+    let now = 100_000;
+    x.input.lifetime.now = () => now;
+    const sign = x.input.sign,
+      exchange = x.input.exchange;
+    const messages = [];
+    let dispatched;
+    x.input.sign = async (message) => {
+      const signature = await sign(message);
+      if (!dispatched) {
+        messages.push(Buffer.from(message));
+        assert.ok(messages.length <= shifts.length, 'unexpected extra signature');
+        now += shifts[messages.length - 1];
+      }
+      return signature;
+    };
+    x.input.exchange = async (request) => {
+      assert.equal(request.action, 'source');
+      assert.equal(request.payload, x.ref.head);
+      assert.equal(request.expiresAt - now, 30_000 - shifts.at(-1));
+      dispatched = request;
+      return exchange(request);
+    };
+    const doc = await c.readHistorySource(x.input);
+    try {
+      assert.equal(new Set(messages.map((message) => message.toString('hex'))).size, shifts.length);
+      assert.deepEqual(x.counts(), { requests: 2, sourceReads: 1 });
+      assert.match(doc.getText('master').toString(), /handoff-only writing/);
+    } finally {
+      doc.destroy();
+    }
+  });
+
+test('owner retirement during a stale source signature stops both dispatch and re-signing', async (t) => {
+  const x = await fixture(t);
+  const sign = x.input.sign;
+  const retired = Error('Retired while signing the carried source');
+  let signatures = 0;
+  x.input.lifetime = {
+    now: () => (signatures ? 32_000 : 1000),
+    assertCurrent() {
+      if (signatures) throw retired;
+    },
+  };
+  x.input.sign = async (message) => {
+    const signature = await sign(message);
+    signatures++;
+    return signature;
+  };
+  await assert.rejects(c.readHistorySource(x.input), (cause) => cause === retired);
+  assert.equal(signatures, 1);
+  assert.deepEqual(x.counts(), { requests: 0, sourceReads: 0 });
+});
+
 test('cold source preserves accepted removed-device edits, deletions and writing present only in a handoff', async (t) => {
   const x = await fixture(t),
     doc = await c.readHistorySource(x.input);
@@ -142,7 +201,6 @@ test('cold source preserves accepted removed-device edits, deletions and writing
       expected.destroy();
     }
     const cp = await c.createHistoryCheckpoint(
-      doc,
       doc,
       x.f.key2,
       x.authority,
@@ -210,6 +268,44 @@ test('handoff substitution and owner cancellation refuse before returning plaint
   await assert.rejects(c.readHistorySource(x.input), /Locked/);
 });
 
+test('carried sources that changed on the service during a replay are named as the account moving; a changed source is not (phase 568)', async (t) => {
+  const x = await fixture(t),
+    exchange = x.input.exchange,
+    later = {
+      epoch: x.ref.epoch + 2,
+      head: 'ab'.repeat(32),
+      kind: 'replacement',
+      hash: 'cd'.repeat(32),
+    };
+  // Another device's handoff added a carried source after this replay read the catalog.
+  x.input.exchange = async (request) => {
+    const page = await exchange(request);
+    page.sources = [x.ref, later];
+    page.signature = signed(x.f.x.f.f.keys.authority, await historyCheckpointPageMessage(page));
+    return page;
+  };
+  await assert.rejects(
+    c.readHistorySource(x.input),
+    (e) =>
+      e instanceof c.HistoryAccountMoved &&
+      e.code === 'history-failed' &&
+      e.message === 'History source inventory changed during replay',
+  );
+  // The service's source no longer matches its reference: an integrity failure, never a race.
+  x.input.exchange = async (request) => {
+    const page = await exchange(request);
+    page.source = {
+      ...page.source,
+      checkpoint: { ...page.source.checkpoint, ct: 'ef'.repeat(40) },
+    };
+    page.signature = signed(x.f.x.f.f.keys.authority, await historyCheckpointPageMessage(page));
+    return page;
+  };
+  await assert.rejects(
+    c.readHistorySource(x.input),
+    (e) => e instanceof Error && !(e instanceof c.HistoryAccountMoved),
+  );
+});
 test('a single-device account replays only the suffix after its admitted epoch-one checkpoint', async (t) => {
   const f = await sourceFixture({ client: c });
   t.after(() => f.cleanup());
@@ -237,7 +333,6 @@ test('a single-device account replays only the suffix after its admitted epoch-o
   const first = await c.readHistorySource(input);
   try {
     const cp = await c.createHistoryCheckpoint(
-      first,
       first,
       input.keys.get(1),
       authority,
@@ -300,7 +395,6 @@ test('a certified replacement uses exact history and handoff coverage with only 
     (await c.verifyMembershipChain({ ...f.proofs, continuations: [] }, base)).history,
   );
   const old = await c.createHistoryCheckpoint(
-    x.privateDoc,
     x.privateDoc,
     f.input.keys.get(1),
     early,
@@ -389,7 +483,6 @@ test('a certified replacement uses exact history and handoff coverage with only 
     assert.match(reopened.getText('master').toString(), /removed accepted/);
     // It can prepare the next current-key history proposal; another approved device must admit it.
     const newest = await c.createHistoryCheckpoint(
-      reopened,
       reopened,
       f.key2,
       authority,
@@ -519,5 +612,144 @@ test('retirement during a history read cannot publish progress or return writing
   assert.equal(
     x.input.keys.get(2).every((n) => n === 42),
     true,
+  );
+});
+
+test('a snapshot built on one an earlier build admitted, which holds writing the service never accepted, is admitted and keeps it; one rebuilt from genesis without it is refused (phase 571)', async (t) => {
+  // The single-device account above. Its first snapshot is made and admitted as the released build
+  // did (dc6003f2d, frozen in release-checkpoint.ts): the accepted replay merged with writing only
+  // that device held, which the released verifier accepted.
+  const f = await sourceFixture({ client: c });
+  t.after(() => f.cleanup());
+  const base = f.input.authority.base,
+    authority = await c.verifyEarlyMembership(base),
+    p = c.membershipState(authority);
+  const input = {
+    base,
+    proofs: null,
+    binding: f.input.checkpoint.binding,
+    producer: f.input.producer,
+    keys: new Map([[1, f.input.keys.get(1)]]),
+    heads: p.heads,
+    sources: [],
+    previous: null,
+    lifetime: { assertCurrent() {}, now: () => 1000 },
+    sign: f.sign,
+    read: async () => {
+      throw Error('No accepted suffix yet');
+    },
+    exchange: async () => {
+      throw Error('No handoff sources');
+    },
+  };
+  const first = await c.readHistorySource(input);
+  t.after(() => first.destroy());
+  const local = new c.Y.Doc({ gc: false });
+  t.after(() => local.destroy());
+  c.Y.applyUpdate(local, c.Y.encodeStateAsUpdate(first));
+  local
+    .getText('only-in-old-snapshot')
+    .insert(0, 'written into a snapshot an earlier build admitted');
+  const key = input.keys.get(1);
+  const old = await c.release.createHistoryCheckpoint(
+    first,
+    local,
+    key,
+    authority,
+    input.producer,
+    input.heads,
+    null,
+    f.sign,
+  );
+  // This build would refuse it; the release admitted it.
+  await assert.rejects(
+    c.admitHistoryCheckpoint(old, key, authority, input.producer, first, f.sign),
+    (e) => e?.code === 'history-unaccepted-writing',
+  );
+  input.previous = {
+    checkpoint: old,
+    admission: await c.release.admitHistoryCheckpoint(
+      old,
+      key,
+      authority,
+      input.producer,
+      first,
+      f.sign,
+    ),
+  };
+  // One accepted position after it.
+  const entry = f.entry(
+    input.producer,
+    f.x.f.keys.existing,
+    c.Y.encodeStateAsUpdate(f.survivor, c.Y.encodeStateVector(first)),
+    13,
+    { epoch: 1 },
+  );
+  input.heads = [{ credentialId: input.producer, position: 1, link: entry.link }];
+  input.read = async (request) => {
+    const r = JSON.parse(Buffer.from(request).toString());
+    assert.equal(r[10], 0);
+    const body = [
+      'done/private-read-page/v2',
+      2,
+      hash(request),
+      1,
+      1,
+      [[Buffer.from(entry.envelope).toString('hex'), Buffer.from(entry.proof).toString('hex')]],
+    ];
+    return json([...body, signed(f.x.f.f.keys.acceptance, json(body))]);
+  };
+  // This build's producer replays from the admitted snapshot, so its next snapshot keeps the old
+  // writing, and a verifier's own replay from the same snapshot equals it.
+  const replay = await c.readHistorySource(input);
+  t.after(() => replay.destroy());
+  assert.equal(
+    replay.getText('only-in-old-snapshot').toString(),
+    'written into a snapshot an earlier build admitted',
+  );
+  const next = await c.createHistoryCheckpoint(
+    replay,
+    key,
+    authority,
+    input.producer,
+    input.heads,
+    old,
+    f.sign,
+  );
+  const verifying = await c.readHistorySource(input);
+  t.after(() => verifying.destroy());
+  assert.equal(
+    (await c.admitHistoryCheckpoint(next, key, authority, input.producer, verifying, f.sign))
+      .selfAdmitted,
+    1,
+  );
+  const opened = await c.openHistoryCheckpoint(next, key, authority);
+  try {
+    assert(c.sameDocState(opened, verifying));
+    assert.equal(
+      opened.getText('only-in-old-snapshot').toString(),
+      'written into a snapshot an earlier build admitted',
+    );
+    assert.equal(opened.getText('master').toString(), f.survivor.getText('master').toString());
+  } finally {
+    opened.destroy();
+  }
+  // A producer that rebuilt from genesis, without the snapshot it built on, leaves that writing
+  // out; the verifier's replay from the admitted snapshot holds it, so the proposal is refused.
+  const genesis = await c.readHistorySource({ ...input, previous: null });
+  t.after(() => genesis.destroy());
+  assert.equal(genesis.getText('only-in-old-snapshot').toString(), '');
+  const stripped = await c.createHistoryCheckpoint(
+    genesis,
+    key,
+    authority,
+    input.producer,
+    input.heads,
+    old,
+    f.sign,
+  );
+  await assert.rejects(
+    c.admitHistoryCheckpoint(stripped, key, authority, input.producer, verifying, f.sign),
+    /omits accepted writing/,
   );
 });

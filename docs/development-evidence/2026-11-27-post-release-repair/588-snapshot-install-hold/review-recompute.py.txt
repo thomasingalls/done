@@ -1,0 +1,32 @@
+"""Phase 588, at review: the coordinating session's own recomputation from the builder's raw run
+files. Not the builder's summarizer. For each run and device: the longest card (turn to showing in
+the page) in the idle stretch and in the 5 s after each admission, and for each install that ended
+"installed" the time between the Worker's marks either side of the readback and the whole task."""
+import json, sys
+for path in sys.argv[1:]:
+    d = json.load(open(path)); name = path.split('/')[-1]
+    mk = d['marks']
+    print('==', name, 'marks:', {k: v - d['startedAt'] for k, v in mk.items()})
+    for role in 'AB':
+        seen = d['page'][role]['seen']
+        times = [(c['slot'], seen[c['id']][0] - c['slot']) for c in d['cards'] if c['role'] == role and not c.get('error') and c['id'] in seen]
+        unseen = [c['id'] for c in d['cards'] if c['role'] == role and c['id'] not in seen]
+        idle = [t for s, t in times if mk['typing'] <= s < mk['idleEnd']]
+        row = {'idleN': len(idle), 'idleMax': round(max(idle))}
+        for n in ('1', '2'):
+            a = mk.get('admitted' + n)
+            if a is None: continue
+            after = [t for s, t in times if a <= s < a + 5000]
+            row['after%s' % n] = (len(after), round(max(after)) if after else None)
+        m = d['worker'][role]['m']
+        inst = []; cur = None
+        for r in m:
+            t, tag = r[0], r[1]
+            if tag == 'i:task': cur = {'i:task': t}
+            elif cur is not None and tag.startswith('i:'):
+                cur.setdefault(tag, t)
+                if tag == 'i:promoted':
+                    inst.append(cur); cur = None
+        row['installs'] = [{'readback': x.get('i:readback', 0) - x.get('i:append', 0) if 'i:readback' in x and 'i:append' in x else None, 'taskToPromoted': x['i:promoted'] - x['i:task'], 'tags': [k for k in x]} for x in inst]
+        row['notShown'] = len(unseen)
+        print(role, json.dumps(row))

@@ -1,0 +1,59 @@
+{
+  "snapshot": {
+    "sequence": 1,
+    "cut": 4,
+    "accepted": 4
+  },
+  "growth": {
+    "accepted": 4101,
+    "distance": 4097,
+    "entered": 4097
+  },
+  "atInvitation": {
+    "cut": 4,
+    "accepted": 4102,
+    "distance": 4098,
+    "admitted": 1
+  },
+  "certifiedBeforeOpen": {
+    "first": {
+      "editor": true,
+      "stage": null,
+      "alerts": [],
+      "status": []
+    },
+    "second": {
+      "editor": false,
+      "stage": "certified",
+      "alerts": [],
+      "status": [
+        "Content access is installed and certified."
+      ]
+    }
+  },
+  "openWriting": {
+    "click": 129,
+    "messages": "Reader history limit or conflicting update"
+  },
+  "refused": {
+    "click": 129,
+    "messages": "Reader history limit or conflicting update",
+    "first": {
+      "editor": true,
+      "stage": null,
+      "alerts": [],
+      "status": []
+    },
+    "second": {
+      "editor": false,
+      "stage": "certified",
+      "alerts": [
+        "Reader history limit or conflicting update"
+      ],
+      "status": [
+        "Content access is installed and certified."
+      ]
+    }
+  },
+  "firstCanEdit": true
+}

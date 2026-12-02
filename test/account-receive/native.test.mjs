@@ -151,39 +151,50 @@ for (const side of ['before', 'after'])
     assert.equal((await openReceive(f.page, item)).receivedThrough, 0);
     await closeReceive(f.page);
   });
+async function checkColdContentCoverage(f, item) {
+  // Exercise the same reader and receipt on either side of deleting only its content row.
+  const withoutBoth = await receiveBundle('coverage');
+  await cold(f);
+  await f.page.evaluate(withoutBoth);
+  const intactThrough = (await openReceive(f.page, item)).receivedThrough;
+  assert.equal(intactThrough, 1);
+  await closeReceive(f.page);
+  await census(f.page, item, 'content');
+  await cold(f);
+
+  const missingContent = /Inbound content coverage is missing/;
+  const normalError = await refusal(openReceive(f.page, item), missingContent);
+  const single = [];
+  for (const branch of ['reuse', 'fallback']) {
+    await f.page.evaluate(await receiveBundle('coverage-without-' + branch));
+    single.push({ branch, error: await refusal(openReceive(f.page, item), missingContent) });
+  }
+  // With both receipt checks omitted, ordinary replay still requires admitted writing on disk.
+  await f.page.evaluate(withoutBoth);
+  const damagedError = await refusal(
+    openReceive(f.page, item),
+    /LocalBaselineError: Local baseline refused: integrity(?:\n|$)/,
+  );
+  artifact('control-coverage.json', {
+    omitted: ['startup fallback', 'owner reuse'],
+    normalError,
+    single,
+    joint: { intactThrough, damagedError },
+  });
+}
 for (const fault of ['content', 'event', 'ciphertext'])
   test(`cold replay refuses missing or changed ${fault}`, { timeout: 40000 }, async (t) => {
     const { f, item, wire } = await ready(t, fault),
       a = answer(f, item, await request(f.page), wire);
     await receive(f.page, a.bytes);
     await closeReceive(f.page);
+    if (fault === 'content') return checkColdContentCoverage(f, item);
     await census(f.page, item, fault);
     await cold(f);
     const normalError = await refusal(
       openReceive(f.page, item),
       /coverage|incomplete|authentication|decrypt|operation|Operation/i,
     );
-    if (fault === 'content') {
-      // Startup uses full verification before the receive owner uses reuse. Each guard alone must
-      // still reject; only their joint omission exposes the forbidden cold admission.
-      const single = [];
-      for (const branch of ['reuse', 'fallback']) {
-        await f.page.evaluate(await receiveBundle('coverage-without-' + branch));
-        single.push({ branch, error: await refusal(openReceive(f.page, item), /coverage/i) });
-      }
-      await f.page.evaluate(await receiveBundle('coverage'));
-      const joint = await openReceive(f.page, item);
-      assert.equal(joint.receivedThrough, 1);
-      await closeReceive(f.page);
-      artifact('control-coverage.json', {
-        omitted: ['startup fallback', 'owner reuse'],
-        normalError,
-        single,
-        joint,
-        outcome:
-          'Removing both executed coverage checks admits an event whose unique remote content row was deleted.',
-      });
-    }
     if (fault === 'event') {
       await f.page.evaluate(await receiveBundle('witness'));
       const changed = await openReceive(f.page, item);

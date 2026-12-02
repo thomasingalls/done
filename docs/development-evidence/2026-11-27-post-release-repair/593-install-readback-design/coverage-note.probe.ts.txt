@@ -1,0 +1,27 @@
+// @vitest-environment node
+/** Phase 593 side note, not part of the design: what the coverage proof sees when a saved update
+ * row's bytes change inside its inserted text. Filed as `.txt`. */
+import { it } from 'vitest';
+import { verifyInboundCoverage } from '../../src/crdt/inboundLedger';
+import { Y } from '../../src/crdt/yjs';
+
+it('a changed character inside a saved update row', () => {
+  const d = new Y.Doc({ gc: false });
+  let update!: Uint8Array;
+  d.on('update', (u: Uint8Array) => (update = new Uint8Array(u)));
+  d.getText('peer').insert(0, 'peer text');
+  const at = Buffer.from(update).indexOf(Buffer.from('peer text')) + 6; // the 'e' of 'text'
+  const changed = update.slice();
+  changed[at] = changed[at]! ^ 1;
+  const saved = new Y.Doc({ gc: false });
+  Y.applyUpdate(saved, changed);
+  let verdict = 'covered';
+  try {
+    verifyInboundCoverage([{ seq: 1, gen: 1, kind: 'update', bytes: changed }], [update]);
+  } catch (e) {
+    verdict = String((e as Error).message);
+  }
+  process.stderr.write(
+    `P593N ${JSON.stringify({ original: d.getText('peer').toString(), saved: saved.getText('peer').toString(), verdict })}\n`,
+  );
+});

@@ -1,0 +1,9 @@
+m1100: rows at the commit 1150, after 0, completed True, errors 0; fences (ms): [87.9]
+m2000: rows at the commit 2088, after 0, completed True, errors 0; fences (ms): [103.0]
+m4000: rows at the commit 4071, after 0, completed True, errors 0; fences (ms): [152.6]
+grow (the first reduction, control): rows at the commit 14402; fence 499.4 ms
+   snapshots taken at rows: [14402, 1143, 2081]
+k1100: rows at the commit 1175, after 9, completed True, errors 0, typed 16
+   fence 16.9 ms; keys pressed inside: ['+5.2 ms, the fence ended 11.7 ms later']
+   fence 37.7 ms; keys pressed inside: ['+27.7 ms, the fence ended 10.0 ms later']
+   fence 85.9 ms; keys pressed inside: ['+43.3 ms, the fence ended 42.6 ms later']

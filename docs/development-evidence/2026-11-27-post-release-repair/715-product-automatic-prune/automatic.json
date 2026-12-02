@@ -1,0 +1,345 @@
+{
+  "size": 149,
+  "signed": 9,
+  "overlap": 0,
+  "routeHints": 0,
+  "commit": 17860,
+  "recognized": 78022,
+  "converted": 148,
+  "retainedAttempt": false,
+  "trace": [
+    {
+      "ms": 1,
+      "event": "status",
+      "phase": "waiting",
+      "reason": null
+    },
+    {
+      "ms": 10001,
+      "event": "status",
+      "phase": "running",
+      "reason": null
+    },
+    {
+      "ms": 10001,
+      "event": "command",
+      "command": "inspect"
+    },
+    {
+      "ms": 10039,
+      "event": "command",
+      "command": "prune"
+    },
+    {
+      "ms": 10111,
+      "event": "signed prune",
+      "number": 1,
+      "inflight": 0
+    },
+    {
+      "ms": 10135,
+      "event": "domain result",
+      "verdict": "ok"
+    },
+    {
+      "ms": 10138,
+      "event": "verified progress",
+      "remaining": 128
+    },
+    {
+      "ms": 10139,
+      "event": "status",
+      "phase": "waiting",
+      "reason": null
+    },
+    {
+      "ms": 11140,
+      "event": "status",
+      "phase": "running",
+      "reason": null
+    },
+    {
+      "ms": 11140,
+      "event": "command",
+      "command": "prune"
+    },
+    {
+      "ms": 11206,
+      "event": "signed prune",
+      "number": 2,
+      "inflight": 0
+    },
+    {
+      "ms": 11230,
+      "event": "domain result",
+      "verdict": "ok"
+    },
+    {
+      "ms": 11231,
+      "event": "verified progress",
+      "remaining": 108
+    },
+    {
+      "ms": 11232,
+      "event": "status",
+      "phase": "waiting",
+      "reason": null
+    },
+    {
+      "ms": 12233,
+      "event": "status",
+      "phase": "running",
+      "reason": null
+    },
+    {
+      "ms": 12233,
+      "event": "command",
+      "command": "prune"
+    },
+    {
+      "ms": 12305,
+      "event": "signed prune",
+      "number": 3,
+      "inflight": 0
+    },
+    {
+      "ms": 12334,
+      "event": "domain result",
+      "verdict": "ok"
+    },
+    {
+      "ms": 12335,
+      "event": "verified progress",
+      "remaining": 88
+    },
+    {
+      "ms": 12336,
+      "event": "status",
+      "phase": "waiting",
+      "reason": null
+    },
+    {
+      "ms": 13336,
+      "event": "status",
+      "phase": "running",
+      "reason": null
+    },
+    {
+      "ms": 13336,
+      "event": "command",
+      "command": "prune"
+    },
+    {
+      "ms": 13423,
+      "event": "signed prune",
+      "number": 4,
+      "inflight": 0
+    },
+    {
+      "ms": 13454,
+      "event": "domain result",
+      "verdict": "ok"
+    },
+    {
+      "ms": 13455,
+      "event": "verified progress",
+      "remaining": 68
+    },
+    {
+      "ms": 13456,
+      "event": "status",
+      "phase": "waiting",
+      "reason": null
+    },
+    {
+      "ms": 14457,
+      "event": "status",
+      "phase": "running",
+      "reason": null
+    },
+    {
+      "ms": 14457,
+      "event": "command",
+      "command": "prune"
+    },
+    {
+      "ms": 14527,
+      "event": "signed prune",
+      "number": 5,
+      "inflight": 0
+    },
+    {
+      "ms": 14551,
+      "event": "domain result",
+      "verdict": "ok"
+    },
+    {
+      "ms": 14552,
+      "event": "verified progress",
+      "remaining": 48
+    },
+    {
+      "ms": 14553,
+      "event": "status",
+      "phase": "waiting",
+      "reason": null
+    },
+    {
+      "ms": 15554,
+      "event": "status",
+      "phase": "running",
+      "reason": null
+    },
+    {
+      "ms": 15554,
+      "event": "command",
+      "command": "prune"
+    },
+    {
+      "ms": 15631,
+      "event": "signed prune",
+      "number": 6,
+      "inflight": 0
+    },
+    {
+      "ms": 15668,
+      "event": "domain result",
+      "verdict": "ok"
+    },
+    {
+      "ms": 15669,
+      "event": "verified progress",
+      "remaining": 28
+    },
+    {
+      "ms": 15670,
+      "event": "status",
+      "phase": "waiting",
+      "reason": null
+    },
+    {
+      "ms": 16672,
+      "event": "status",
+      "phase": "running",
+      "reason": null
+    },
+    {
+      "ms": 16672,
+      "event": "command",
+      "command": "prune"
+    },
+    {
+      "ms": 16735,
+      "event": "signed prune",
+      "number": 7,
+      "inflight": 0
+    },
+    {
+      "ms": 16761,
+      "event": "domain result",
+      "verdict": "ok"
+    },
+    {
+      "ms": 16764,
+      "event": "verified progress",
+      "remaining": 8
+    },
+    {
+      "ms": 16765,
+      "event": "status",
+      "phase": "waiting",
+      "reason": null
+    },
+    {
+      "ms": 17766,
+      "event": "status",
+      "phase": "running",
+      "reason": null
+    },
+    {
+      "ms": 17766,
+      "event": "command",
+      "command": "prune"
+    },
+    {
+      "ms": 17837,
+      "event": "signed prune",
+      "number": 8,
+      "inflight": 0
+    },
+    {
+      "ms": 17860,
+      "event": "domain result",
+      "verdict": "ok"
+    },
+    {
+      "ms": 17861,
+      "event": "verified progress",
+      "remaining": 0
+    },
+    {
+      "ms": 17861,
+      "event": "discarded committed final reply"
+    },
+    {
+      "ms": 17861,
+      "event": "transport refusal",
+      "action": "prune-step",
+      "code": "history-timeout"
+    },
+    {
+      "ms": 17862,
+      "event": "status",
+      "phase": "waiting",
+      "reason": "connection"
+    },
+    {
+      "ms": 77864,
+      "event": "status",
+      "phase": "running",
+      "reason": null
+    },
+    {
+      "ms": 77864,
+      "event": "command",
+      "command": "inspect"
+    },
+    {
+      "ms": 77931,
+      "event": "command",
+      "command": "prune"
+    },
+    {
+      "ms": 78005,
+      "event": "signed prune",
+      "number": 9,
+      "inflight": 0
+    },
+    {
+      "ms": 78020,
+      "event": "domain result",
+      "verdict": "ok"
+    },
+    {
+      "ms": 78021,
+      "event": "verified progress",
+      "remaining": 0
+    },
+    {
+      "ms": 78022,
+      "event": "confirmed"
+    },
+    {
+      "ms": 78022,
+      "event": "status",
+      "phase": "idle",
+      "reason": null
+    },
+    {
+      "ms": 80571,
+      "event": "status",
+      "phase": "closed",
+      "reason": null
+    }
+  ]
+}

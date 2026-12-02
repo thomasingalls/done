@@ -1,0 +1,308 @@
+{
+  "observed36864": {
+    "rows": 36864,
+    "windows": [
+      {
+        "id": 1,
+        "phase": "reserve",
+        "ms": 77.2,
+        "outcomes": [
+          "ok"
+        ],
+        "overlappingKeys": {
+          "reserve": 1
+        },
+        "longestOverlappingKeyMs": 85.5
+      },
+      {
+        "id": 2,
+        "phase": "publish",
+        "ms": 7.4,
+        "outcomes": [
+          "MaintenanceInterrupted"
+        ],
+        "overlappingKeys": {
+          "publish": 1
+        },
+        "longestOverlappingKeyMs": 8.8
+      },
+      {
+        "id": 3,
+        "phase": "publish",
+        "ms": 18.8,
+        "outcomes": [
+          "ok"
+        ],
+        "overlappingKeys": {},
+        "longestOverlappingKeyMs": null
+      },
+      {
+        "id": 4,
+        "phase": "reserve",
+        "ms": 83.7,
+        "outcomes": [
+          "ok"
+        ],
+        "overlappingKeys": {},
+        "longestOverlappingKeyMs": null
+      },
+      {
+        "id": 5,
+        "phase": "publish",
+        "ms": 18.3,
+        "outcomes": [
+          "ok"
+        ],
+        "overlappingKeys": {},
+        "longestOverlappingKeyMs": null
+      },
+      {
+        "id": 6,
+        "phase": "commit",
+        "ms": 1397.9,
+        "outcomes": [],
+        "overlappingKeys": {},
+        "longestOverlappingKeyMs": null
+      }
+    ],
+    "keys": {
+      "reserve": {
+        "count": 1,
+        "longestWaitMs": 85.5
+      },
+      "publish": {
+        "count": 1,
+        "longestWaitMs": 8.8
+      },
+      "readback": {
+        "count": 1,
+        "longestWaitMs": 1.7
+      }
+    },
+    "readback": {
+      "MaintenanceInterrupted": 1,
+      "ok": 1
+    },
+    "status": "idle",
+    "result": "complete",
+    "reason": null
+  },
+  "observed44900": {
+    "rows": 44900,
+    "windows": [
+      {
+        "id": 1,
+        "phase": "reserve",
+        "ms": 77.6,
+        "outcomes": [
+          "ok"
+        ],
+        "overlappingKeys": {
+          "reserve": 1
+        },
+        "longestOverlappingKeyMs": 85.1
+      },
+      {
+        "id": 2,
+        "phase": "publish",
+        "ms": 8.9,
+        "outcomes": [
+          "MaintenanceInterrupted"
+        ],
+        "overlappingKeys": {
+          "publish": 1
+        },
+        "longestOverlappingKeyMs": 10.3
+      },
+      {
+        "id": 3,
+        "phase": "publish",
+        "ms": 18.3,
+        "outcomes": [
+          "ok"
+        ],
+        "overlappingKeys": {},
+        "longestOverlappingKeyMs": null
+      },
+      {
+        "id": 4,
+        "phase": "reserve",
+        "ms": 15.3,
+        "outcomes": [
+          "ok"
+        ],
+        "overlappingKeys": {},
+        "longestOverlappingKeyMs": null
+      },
+      {
+        "id": 5,
+        "phase": "publish",
+        "ms": 10.3,
+        "outcomes": [
+          "ok"
+        ],
+        "overlappingKeys": {},
+        "longestOverlappingKeyMs": null
+      },
+      {
+        "id": 6,
+        "phase": "commit",
+        "ms": 1480.2,
+        "outcomes": [],
+        "overlappingKeys": {},
+        "longestOverlappingKeyMs": null
+      }
+    ],
+    "keys": {
+      "reserve": {
+        "count": 1,
+        "longestWaitMs": 85.1
+      },
+      "publish": {
+        "count": 1,
+        "longestWaitMs": 10.3
+      },
+      "readback": {
+        "count": 1,
+        "longestWaitMs": 1.8
+      }
+    },
+    "readback": {
+      "MaintenanceInterrupted": 1,
+      "ok": 1
+    },
+    "status": "idle",
+    "result": "complete",
+    "reason": null
+  },
+  "schedule36864": {
+    "rows": 36864,
+    "windows": [],
+    "keys": {
+      "before": {
+        "count": 600,
+        "longestWaitMs": 11.4
+      },
+      "during": {
+        "count": 600,
+        "longestWaitMs": 9.4
+      }
+    },
+    "readback": {},
+    "status": "idle",
+    "result": "opening",
+    "reason": "activity-or-journal"
+  },
+  "schedule44900": {
+    "rows": 44900,
+    "windows": [
+      {
+        "id": 1,
+        "phase": "reserve",
+        "ms": 82.6,
+        "outcomes": [
+          "ok"
+        ],
+        "overlappingKeys": {},
+        "longestOverlappingKeyMs": null
+      },
+      {
+        "id": 2,
+        "phase": "publish",
+        "ms": 44.2,
+        "outcomes": [
+          "ok"
+        ],
+        "overlappingKeys": {
+          "publish-commit": 1
+        },
+        "longestOverlappingKeyMs": 4.1
+      },
+      {
+        "id": 3,
+        "phase": "reserve",
+        "ms": 85.2,
+        "outcomes": [
+          "ok"
+        ],
+        "overlappingKeys": {},
+        "longestOverlappingKeyMs": null
+      },
+      {
+        "id": 4,
+        "phase": "publish",
+        "ms": 58.4,
+        "outcomes": [
+          "ok"
+        ],
+        "overlappingKeys": {},
+        "longestOverlappingKeyMs": null
+      },
+      {
+        "id": 5,
+        "phase": "commit",
+        "ms": 2031.1,
+        "outcomes": [],
+        "overlappingKeys": {},
+        "longestOverlappingKeyMs": null
+      }
+    ],
+    "keys": {
+      "before": {
+        "count": 600,
+        "longestWaitMs": 8.5
+      },
+      "during": {
+        "count": 600,
+        "longestWaitMs": 6.6
+      },
+      "publish-commit": {
+        "count": 1,
+        "longestWaitMs": 4.1
+      }
+    },
+    "readback": {
+      "ok": 2
+    },
+    "status": "idle",
+    "result": "complete",
+    "reason": null
+  },
+  "commitkey36864": {
+    "rows": 36864,
+    "windows": [
+      {
+        "id": 1,
+        "phase": "reserve",
+        "ms": 75.6,
+        "outcomes": [
+          "ok"
+        ],
+        "overlappingKeys": {},
+        "longestOverlappingKeyMs": null
+      },
+      {
+        "id": 2,
+        "phase": "publish",
+        "ms": 19.3,
+        "outcomes": [
+          "ok"
+        ],
+        "overlappingKeys": {
+          "publish-commit": 1
+        },
+        "longestOverlappingKeyMs": 10.3
+      }
+    ],
+    "keys": {
+      "publish-commit": {
+        "count": 1,
+        "longestWaitMs": 10.3
+      }
+    },
+    "readback": {},
+    "status": "running",
+    "result": "verifying",
+    "reason": null
+  }
+}

@@ -1,4 +1,5 @@
-/** Genuine accepted rows. Only the separately built receiver's test index ceiling is lower. */
+/** Genuine accepted rows. The separately built receiver only reports, from its real Worker, each
+ * complete ledger check and each continuation (phase 567: no history size gates the index). */
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -35,13 +36,13 @@ import { decodeNetworkEnvelope } from '../../account-protocol/envelope';
 const normalized = (entries: { path: string; content: string }[]) =>
   [...entries].sort((a, b) => a.path.localeCompare(b.path));
 const PREPARE_WIRE_BYTES = 1024 * 1024;
-function verifiedIndexBytes(build: string) {
+function verifiedIndexBuild(build: string) {
   const identity = JSON.parse(readFileSync(join(build, 'index-ceiling-identity.json'), 'utf8'));
   if (
     identity.inverseByteExact !== true ||
     identity.observe !== true ||
-    identity.productionBytes !== 32 * 1024 * 1024 ||
-    ![1024 * 1024, 32 * 1024 * 1024].includes(identity.limit)
+    identity.ceiling !== 'none' ||
+    ![null, 1024 * 1024].includes(identity.control)
   )
     throw Error('Expected the independently verified index fixture identity');
   if (identity.servedDirectory !== realpathSync(build))
@@ -63,28 +64,30 @@ function verifiedIndexBytes(build: string) {
   const digest = createHash('sha256').update(JSON.stringify(assets)).digest('hex');
   if (identity.assetDigest !== digest || identity.assetCount !== assets.length)
     throw Error('Index build record does not match the served asset bytes');
-  return identity.limit as number;
+  return identity.control as number | null;
 }
-const INDEX_BYTES = verifiedIndexBytes(paths().build);
+const INDEX_CONTROL = verifiedIndexBuild(paths().build);
+/** Where the phase 440 test-only Worker ceiling refused: past it, the receiver now stays indexed. */
+const OLD_TEST_CEILING = 1024 * 1024;
 test('index build record rejects a different directory and stale or extra assets', () => {
   const directory = mkdtempSync(join(tmpdir(), 'done-index-build-record-')),
     copy = join(directory, 'copy');
   try {
     cpSync(paths().build, copy, { recursive: true });
-    expect(() => verifiedIndexBytes(copy)).toThrow('another served directory');
+    expect(() => verifiedIndexBuild(copy)).toThrow('another served directory');
     const record = join(copy, 'index-ceiling-identity.json'),
       identity = JSON.parse(readFileSync(record, 'utf8'));
     identity.servedDirectory = realpathSync(copy);
     writeFileSync(record, JSON.stringify(identity));
-    expect(verifiedIndexBytes(copy)).toBe(INDEX_BYTES);
+    expect(verifiedIndexBuild(copy)).toBe(INDEX_CONTROL);
     const entry = join(copy, 'test/inbound-continuation/driver.html'),
       original = readFileSync(entry);
     writeFileSync(entry, 'stale build asset');
-    expect(() => verifiedIndexBytes(copy)).toThrow('does not match the served asset bytes');
+    expect(() => verifiedIndexBuild(copy)).toThrow('does not match the served asset bytes');
     writeFileSync(entry, original);
-    expect(verifiedIndexBytes(copy)).toBe(INDEX_BYTES);
+    expect(verifiedIndexBuild(copy)).toBe(INDEX_CONTROL);
     writeFileSync(join(copy, 'unexpected.js'), 'extra build asset');
-    expect(() => verifiedIndexBytes(copy)).toThrow('does not match the served asset bytes');
+    expect(() => verifiedIndexBuild(copy)).toThrow('does not match the served asset bytes');
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -274,9 +277,13 @@ test('prepare independently accepted oversized backlog', async ({
     await backend.close();
   }
 });
-test('actual byte-ceiling fallback continues exact native writing and ordinary cold', async ({
+test('past the old test ceiling the receiver stays on the incremental path and continues exact native writing and ordinary cold', async ({
   browserName: _browserName,
 }, info) => {
+  // Restates "actual byte-ceiling fallback continues exact native writing and ordinary cold"
+  // (phases 440 and 441), which built the receiver with a 1 MiB test index ceiling and required
+  // the index to drop. Since phase 567 nothing drops it for size: catching up the same backlog
+  // past 1 MiB, every ledger change after the opening check must continue incrementally.
   const { root, build } = paths(),
     directory = join(root, 'grown'),
     prepared = JSON.parse(readFileSync(join(directory, 'prepared.json'), 'utf8')) as {
@@ -291,15 +298,8 @@ test('actual byte-ceiling fallback continues exact native writing and ordinary c
   const backend = await service(join(directory, 'service'), build),
     contexts: BrowserContext[] = [],
     events: Record<string, any>[] = [],
-    evidence: Record<string, unknown> = {};
+    evidence: Record<string, unknown> = { control: INDEX_CONTROL };
   let ordinal = 0n;
-  const observed = () =>
-    events.find(
-      (e) =>
-        e['site'] === 'actual-index-drop' ||
-        e['site'] === 'append-usage-refusal' ||
-        (e['site'] === 'append-pre-refusal' && e['physicalBytes'] > INDEX_BYTES),
-    );
   try {
     const context = await launch(join(directory, 'A'));
     contexts.push(context);
@@ -316,32 +316,27 @@ test('actual byte-ceiling fallback continues exact native writing and ordinary c
     await expect
       .poll(() => page.evaluate(() => globalThis.nativeContinuation.read()), { timeout: 120000 })
       .toBe(prepared.master);
+    const caughtUp = events.slice();
+    const opened = caughtUp.find((e) => e['site'] === 'full-verified' && e['audit'] === false);
+    expect(opened, 'the opening complete check').toBeTruthy();
+    expect(opened!['counterV']).toBe(2);
+    expect(opened!['indexed']).toBe(true);
+    const after = caughtUp.filter((e) => BigInt(e['ordinal']) > BigInt(opened!['ordinal']));
+    const extended = after.filter((e) => e['site'] === 'extended');
+    expect(extended.length, 'continuations while catching up').toBeGreaterThan(0);
+    expect(extended.filter((e) => e['indexed'] !== true)).toEqual([]);
+    const past = extended.find((e) => e['physicalBytes'] > OLD_TEST_CEILING);
+    expect(past, 'a continuation past the old 1 MiB test ceiling').toBeTruthy();
     expect(
-      events.some(
-        (e) => e['site'] === 'full-verified' && e['counterV'] === 2 && e['indexed'] === true,
-      ),
-    ).toBe(true);
-    const refused = observed();
-    expect(refused, 'actual unchanged index-cap selection must be exposed').toBeTruthy();
-    expect(refused!['counterV']).toBe(2);
-    const usage = [...events]
-      .reverse()
-      .find(
-        (e) =>
-          e['site'] === 'usage' &&
-          e['nativeSeq'] === refused!['nativeSeq'] &&
-          BigInt(e['ordinal']) < BigInt(refused!['ordinal']),
-      );
-    if (refused!['site'] !== 'append-pre-refusal')
-      expect(usage!['ownedBytes']).toBeGreaterThan(INDEX_BYTES);
+      after.filter((e) => e['site'] === 'full-verified' && e['audit'] === false),
+      'complete checks while catching up after the opening one',
+    ).toEqual([]);
+    // A background audit is a complete check that never builds indexes; any other is indexed.
     expect(
-      events.some(
-        (e) =>
-          e['site'] === 'full-verified' &&
-          e['indexed'] === false &&
-          e['nativeSeq'] > refused!['nativeSeq'],
+      events.filter(
+        (e) => e['site'] === 'full-verified' && e['audit'] === false && e['indexed'] !== true,
       ),
-    ).toBe(true);
+    ).toEqual([]);
     expect(normalized(await page.evaluate(() => globalThis.nativeContinuation.entries()))).toEqual(
       prepared.expected,
     );
@@ -373,9 +368,11 @@ test('actual byte-ceiling fallback continues exact native writing and ordinary c
     );
     const crossing = [...native.receipts]
       .reverse()
-      .find((r: { seq: number }) => r.seq <= refused!['nativeSeq']);
+      .find((r: { seq: number }) => r.seq <= past!['nativeSeq']);
     expect(crossing).toBeTruthy();
-    evidence['firstActualFallback'] = { refusal: refused, usage, receipt: crossing };
+    evidence['firstContinuationPastOldTestCeiling'] = { continuation: past, receipt: crossing };
+    evidence['opening'] = opened;
+    evidence['continuations'] = extended.length;
     evidence['native'] = native;
     evidence['ordinaryUndoExact'] = true;
     await page.evaluate(async () => {

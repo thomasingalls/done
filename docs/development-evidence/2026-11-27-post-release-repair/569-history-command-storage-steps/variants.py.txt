@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Phase 569 variant driver: apply one deliberately wrong variant of the product (exact
+replacements, each anchor present exactly once, or every product file as at 5dcce8a60), run the
+three unit files, record which cases fail, restore every file and check its sha256.
+
+Usage: variants.py OUT.json [NAME ...]   (no names: every variant, then NONE)"""
+import hashlib, json, os, subprocess, sys, time
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+BASE = '5dcce8a60'
+CMD = 'src/crdt/historyCommand.ts'
+OWNER = 'src/crdt/historyOwner.ts'
+SOURCE = 'src/crdt/membershipSource.ts'
+RECEIVE = 'src/crdt/accountReceive.ts'
+PRODUCT = [CMD, OWNER, SOURCE, RECEIVE]
+UNIT = ['test/historyCommandSteps.test.ts', 'test/automaticServiceHistory.test.ts',
+        'test/accountSessionBridge.test.ts']
+
+OPEN = ("    await steps.read(async (task) => {\n      held = await storage.open(task);\n    });\n")
+OPEN_CAPTURED = ("    let opened!: Task;\n    await steps.read(async (task) => {\n      opened = task;\n"
+                 "      held = await storage.open(task);\n    });\n")
+ERASE = "    if (held) eraseHistorySource(held);\n"
+SETTLE = ("    // Before phase 569 this work ran inside the source's and custody's root scopes, each of which\n"
+          "    // checked the task once the work had settled.\n    guard();\n    return status;\n")
+LOAD = "        load: () => steps.read((task) => storage.load(task, agree)),\n"
+REPLACE = ("        replace: (before, next) =>\n"
+           "          steps.write((task) => storage.replace(task, agree, before, next)),\n")
+LOCAL = ("            await steps.read(async (task) => {\n              local = await storage.local(task);\n"
+         "            });\n")
+DELIVERY = ("      const page = await privateDeliveryPost(\n        p.pin,\n        access,\n        'read-v2',\n"
+            "        request,\n        READ_PAGE_LIMIT,\n        steps.signal,\n        (d) => {\n"
+            "          seen = d.code;\n          recordPrivateTransportDiagnostic(d);\n        },\n"
+            "        true,\n      );\n")
+SIGN_EXCHANGE = ("    const signExchange = async (bytes: Bytes) => {\n      guard();\n"
+                 "      return hex(new Uint8Array(await crypto.subtle.sign('Ed25519', source.signing!, bytes)));\n"
+                 "    };\n")
+WIRING = ("                      read: (work) => work(task),\n"
+          "                      write: (work) => work(task),\n")
+V = {
+    'BASE': ('every product file as at 5dcce8a60 (the code before this phase)', 'base', None),
+    'S1': ('a progress load runs outside a step, on the opening step\'s task', CMD, [
+        (OPEN, OPEN_CAPTURED),
+        (LOAD, '        load: () => storage.load(opened, agree),\n')]),
+    'S2': ('a progress save runs outside a step, on the opening step\'s task', CMD, [
+        (OPEN, OPEN_CAPTURED),
+        (REPLACE, '        replace: (before, next) => storage.replace(opened, agree, before, next),\n')]),
+    'S3': ('a progress save runs in a read step', CMD, [
+        (REPLACE, REPLACE.replace('steps.write', 'steps.read'))]),
+    'S4': ('the own-writing read runs outside a step, on the opening step\'s task', CMD, [
+        (OPEN, OPEN_CAPTURED),
+        (LOCAL, '            local = await storage.local(opened);\n')]),
+    'E1': ('nothing is erased when the command ends', CMD, [(ERASE, '')]),
+    'E2': ('keys are erased on success only', CMD, [
+        (ERASE, ''),
+        (SETTLE, SETTLE.replace('    return status;\n', '    eraseHistorySource(source);\n    return status;\n'))]),
+    'E3': ('the signing key is kept after the command', CMD, [
+        ('  held.keys.clear();\n  held.signing = null;\n', '  held.keys.clear();\n')]),
+    'X1': ('a storage scope that fails after making its value leaves it unerased and undestroyed', CMD, [
+        ('    if (kept) discard(kept.value);\n', '')]),
+    'X2': ('the own-writing document is taken only once its step has returned', CMD, [
+        (LOCAL, '            local = await steps.read((task) => storage.local(task));\n')]),
+    'C1': ('the opening step\'s keys are not copied: the command holds the source\'s own arrays', CMD, [
+        ('  for (const [generation, key] of source.keys) held.keys.set(generation, key.slice());\n',
+         '  for (const [generation, key] of source.keys) held.keys.set(generation, key);\n')]),
+    'E4': ('the opened source is taken only once its step has returned', CMD, [
+        (OPEN, '    held = await steps.read((task) => storage.open(task));\n')]),
+    'L1': ('the command never checks liveness between steps', CMD, [
+        ('  const guard = () => steps.guard();\n', '  const guard = () => {};\n')]),
+    'L2': ('no liveness check once the maintenance work has settled', CMD, [
+        (SETTLE, '    return status;\n')]),
+    'A1': ('the custody step does not check whose custody it opened', CMD, [
+        ('    await steps.read((task) => storage.custody(task, agree));\n',
+         '    await steps.read((task) => storage.custody(task, () => {}));\n')]),
+    'A2': ('later custody steps do not check whose custody they opened', CMD, [
+        (LOAD, LOAD.replace('storage.load(task, agree)', 'storage.load(task, () => {})')),
+        (REPLACE, REPLACE.replace('storage.replace(task, agree,', 'storage.replace(task, () => {},'))]),
+    'Q1': ('each replay read is made inside a storage step', CMD, [
+        (DELIVERY, DELIVERY.replace('      const page = await privateDeliveryPost(\n',
+                                    '      const page = await steps.read(() => privateDeliveryPost(\n')
+                           .replace('        true,\n      );\n', '        true,\n      ));\n'))]),
+    'K1': ('the exchanges\' signer also checks liveness after signing (one signer shape)', CMD, [
+        (SIGN_EXCHANGE, '    const signExchange = sign;\n')]),
+    'R1': ('the moved-latest race is a plain refusal again', CMD, [
+        ("      if (page.catalog.latest !== hash)\n        throw new HistoryAccountMoved(\n",
+         "      if (page.catalog.latest !== hash)\n        throw new HistoryRefusal(\n")]),
+    'W1': ('live wiring: each step its own queued storage task (arm A)', RECEIVE, [
+        (WIRING, "                      read: (work) => runCaptureTask((t) => work(t)),\n"
+                 "                      write: (work) => runCaptureTask((t) => work(t)),\n")]),
+    'W2': ('live wiring: the command runs as a network task', RECEIVE, [
+        ("            history: (command: import('../account/historyMaintenance').HistoryMaintenanceCommand) =>\n"
+         "              runCaptureTask(async (task) => {\n",
+         "            history: (command: import('../account/historyMaintenance').HistoryMaintenanceCommand) =>\n"
+         "              runNetworkTask(async (task) => {\n")]),
+    'N1': ('native binding: the own-writing step ignores the opening step\'s authority', SOURCE, [
+        ("      keep(await source.local());\n    },\n    pin,\n  );\n",
+         "      keep(await source.local());\n    },\n    pin && undefined,\n  );\n")]),
+    'N2': ('native binding: custody steps do not check whose custody they opened', OWNER, [
+        ("    withHistoryCustody(task, kind, slotId, code, async (owner) => {\n      agree(owner);\n",
+         "    withHistoryCustody(task, kind, slotId, code, async (owner) => {\n")]),
+    'N3': ('native binding: the opening step returns its copies through the source\'s result, not keptFrom', OWNER, [
+        ("      keptFrom<HeldHistorySource>(\n        (keep) =>\n"
+         "          openNativeHistorySource({ task, kind, slotId, code }, async (source, hold) => {\n"
+         "            pin = hold.pin();\n            keep(copyHistorySource(source, hold.signing));\n"
+         "          }),\n        eraseHistorySource,\n      ),\n",
+         "      openNativeHistorySource({ task, kind, slotId, code }, async (source, hold) => {\n"
+         "        pin = hold.pin();\n        return copyHistorySource(source, hold.signing);\n      }),\n")]),
+    'N4': ('native binding: the own-writing document is returned through the source\'s result, not keptFrom', SOURCE, [
+        ("    async (source) => {\n      keep(await source.local());\n    },\n",
+         "    async (source) => {\n      const doc = await source.local();\n      keep(doc);\n      return doc;\n    },\n")]),
+    'NONE': ('as built, no variant', CMD, []),
+}
+
+
+def sha(path):
+    return hashlib.sha256(open(os.path.join(W, path), 'rb').read()).hexdigest()
+
+
+def unit(out):
+    p = subprocess.run(['pnpm', 'exec', 'vitest', 'run', *UNIT, '--reporter=json', '--outputFile=' + out],
+                       cwd=W, capture_output=True, text=True, timeout=600)
+    try:
+        report = json.load(open(out))
+    except Exception:
+        return {'error': (p.stdout + p.stderr)[-2000:]}
+    failed = [f"{os.path.basename(r['name'])} › {a['title']}" for r in report['testResults']
+              for a in r['assertionResults'] if a['status'] != 'passed']
+    loadErrors = [os.path.basename(r['name']) + ': ' + r.get('message', '')[:300]
+                  for r in report['testResults'] if r.get('status') == 'failed' and not r['assertionResults']]
+    return {'passed': report['numPassedTests'], 'failed': failed, 'loadErrors': loadErrors}
+
+
+def apply(name):
+    what, target, edits = V[name]
+    if target == 'base':
+        for f in PRODUCT:
+            r = subprocess.run(['git', 'cat-file', '-e', f'{BASE}:{f}'], cwd=W)
+            if r.returncode:
+                os.remove(os.path.join(W, f))
+                continue
+            src = subprocess.run(['git', 'show', f'{BASE}:{f}'], cwd=W, capture_output=True, check=True).stdout
+            open(os.path.join(W, f), 'wb').write(src)
+        return
+    path = os.path.join(W, target)
+    s = open(path).read()
+    for old, new in edits:
+        assert s.count(old) == 1, (name, old[:80], s.count(old))
+        s = s.replace(old, new)
+    open(path, 'w').write(s)
+
+
+def main():
+    out = sys.argv[1]
+    names = sys.argv[2:] or [n for n in V if n != 'NONE'] + ['NONE']
+    before = {f: sha(f) for f in PRODUCT}
+    saved = {f: open(os.path.join(W, f), 'rb').read() for f in PRODUCT}
+    results = json.load(open(out)) if os.path.exists(out) else {}
+    scratch = os.path.join(os.path.dirname(os.path.abspath(out)), 'unit-run.json')
+    for name in names:
+        t = time.time()
+        try:
+            apply(name)
+            results[name] = {'what': V[name][0], 'file': V[name][1], 'unit': unit(scratch)}
+        finally:
+            for f, b in saved.items():
+                open(os.path.join(W, f), 'wb').write(b)
+            after = {f: sha(f) for f in PRODUCT}
+            assert after == before, ('restore failed', name)
+        results[name]['seconds'] = round(time.time() - t, 1)
+        results[name]['restored'] = 'sha256 of all product files checked'
+        u = results[name]['unit']
+        print(name, 'failed:', len(u.get('failed', [])), 'loadErrors:', len(u.get('loadErrors', [])),
+              'error' if 'error' in u else '', flush=True)
+        json.dump(results, open(out, 'w'), indent=1)
+    print('restored, hashes checked')
+
+
+main()

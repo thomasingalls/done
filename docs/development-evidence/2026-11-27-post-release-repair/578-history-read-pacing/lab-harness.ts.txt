@@ -1,0 +1,645 @@
+/** TEMPORARY lab 578 (copied from lab 575, itself from lab 569i and 568i) (removed after the runs, never committed): time service-history Create, Verify, a
+ * second snapshot and Prune on the two-device lab seed through the packaged application, while
+ * probe cards are typed on the busy device, and record when each probe is shown, accepted by the
+ * compose field, saved (banner) and seen on the other device.
+ *
+ * Env: LAB_SNAPSHOT (dir with service/A/B/seed.json), LAB_BUILD, LAB_OUT (json path),
+ * LAB_RTT (ms, added per proxied request by a delaying TCP relay, default 0),
+ * LAB_PROBE_MS (probe interval, default 1500), LAB_STEPS (comma list, default
+ * create,verify,create2,verify2,prune).
+ */
+import { test, expect, chromium, type Page, type BrowserContext } from '@playwright/test';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createServer, connect, type Socket } from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
+import { startDevelopmentAccountServer } from '../../../account-service/development-server.ts';
+import { startAccountGateway } from '../../lib/account-gateway.mjs';
+import { restoreAuthenticator, type SavedCredential } from '../../../test/packaged-account/devices';
+
+const port = 54611;
+const servicePort = 54624;
+const relayPort = 54625;
+const origin = `http://localhost:${port}`;
+type Actor = { role: 'A' | 'B'; joined: boolean; code: string; credentials: SavedCredential[] };
+
+const foreign = () => {
+  try {
+    return execFileSync('pgrep', ['-fl', 'vitest|playwright test'], {
+      encoding: 'utf8',
+      timeout: 5000,
+    })
+      .split('\n')
+      .filter((l) => l.trim() && !l.includes('lab569') && !l.includes('lab578'))
+      .map((l) => l.slice(0, 160));
+  } catch {
+    return [];
+  }
+};
+
+/** Delays every chunk by half the round trip in each direction, preserving order. */
+function startRelay(listen: number, target: number, rtt: number) {
+  const half = rtt / 2;
+  const pipe = (from: Socket, to: Socket) => {
+    let chain = Promise.resolve();
+    from.on('data', (chunk) => {
+      chain = chain.then(
+        () =>
+          new Promise<void>((r) =>
+            setTimeout(() => {
+              if (!to.destroyed) to.write(chunk);
+              r();
+            }, half),
+          ),
+      );
+    });
+    from.on('end', () => void chain.then(() => to.end()));
+    from.on('error', () => to.destroy());
+    from.on('close', () => void chain.then(() => to.destroy()));
+  };
+  const server = createServer((client) => {
+    const upstream = connect(target, '127.0.0.1');
+    pipe(client, upstream);
+    pipe(upstream, client);
+  });
+  return new Promise<{ close(): Promise<void> }>((accept) =>
+    server.listen(listen, '127.0.0.1', () =>
+      accept({ close: () => new Promise((r) => server.close(() => r())) }),
+    ),
+  );
+}
+
+const observer = () => {
+  const g = globalThis as unknown as {
+    __lab568?: {
+      seen: Record<string, number>;
+      banner: { t: number; on: boolean }[];
+      compose: { t: number; value: string; busy: boolean }[];
+    };
+  };
+  if (g.__lab568) return;
+  const state = { seen: {} as Record<string, number>, banner: [] as { t: number; on: boolean }[], compose: [] as { t: number; value: string; busy: boolean }[] };
+  g.__lab568 = state;
+  let on = false;
+  let lastCompose = '';
+  const check = () => {
+    const now = Date.now();
+    for (const card of document.querySelectorAll('.card')) {
+      const text = card.textContent ?? '';
+      const m = text.match(/probe[AB]\d+z\d+q/g);
+      if (m) for (const id of m) if (state.seen[id] === undefined) state.seen[id] = now;
+    }
+    const banner = (document.body.innerText || '').includes('Input is waiting to be saved.');
+    if (banner !== on) {
+      on = banner;
+      state.banner.push({ t: now, on });
+    }
+    const field = document.querySelector(
+      '.day-panel[data-active="true"] .collection[data-section="done"] .compose-field',
+    ) as HTMLTextAreaElement | null;
+    if (field) {
+      const key = field.value + '|' + field.getAttribute('aria-busy');
+      if (key !== lastCompose) {
+        lastCompose = key;
+        state.compose.push({ t: now, value: field.value, busy: field.getAttribute('aria-busy') === 'true' });
+      }
+    }
+  };
+  new MutationObserver(check).observe(document.body, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ['aria-busy', 'value'],
+  });
+  setInterval(check, 50);
+  check();
+};
+
+/** Optional: put only this run's browser processes (not the in-process service) on the
+ * efficiency cores, as a rough slower-device proxy. Re-applied before each step, since
+ * renderers can be replaced after launch. */
+const slowBrowsers = (work: string) => {
+  if (process.env['LAB_SLOW_BROWSERS'] !== '1') return 0;
+  let n = 0;
+  try {
+    const roots = execFileSync('pgrep', ['-f', 'user-data-dir=' + work], { encoding: 'utf8', timeout: 5000 })
+      .split('\n')
+      .filter(Boolean);
+    const all = new Set<string>(roots);
+    for (let depth = 0; depth < 3; depth++)
+      for (const pid of [...all])
+        try {
+          for (const c of execFileSync('pgrep', ['-P', pid], { encoding: 'utf8', timeout: 5000 }).split('\n'))
+            if (c) all.add(c);
+        } catch {
+          /* no children */
+        }
+    for (const pid of all)
+      try {
+        execFileSync('taskpolicy', ['-b', '-p', pid], { timeout: 5000 });
+        n++;
+      } catch {
+        /* exited */
+      }
+  } catch {
+    /* none yet */
+  }
+  return n;
+};
+
+test.setTimeout(Number(process.env['LAB_TIMEOUT_MS'] ?? 40 * 60 * 1000));
+test('lab578 service history timings', async () => {
+  const snapshot = process.env['LAB_SNAPSHOT']!,
+    build = process.env['LAB_BUILD']!,
+    out = process.env['LAB_OUT']!,
+    rtt = Number(process.env['LAB_RTT'] ?? 0),
+    probeMs = Number(process.env['LAB_PROBE_MS'] ?? 1500),
+    steps = (process.env['LAB_STEPS'] ?? 'create,verify,create2,verify2,prune').split(',');
+  for (const p of [port, servicePort, relayPort])
+    try {
+      execFileSync('lsof', ['-nP', `-iTCP:${p}`, '-sTCP:LISTEN'], { timeout: 5000 });
+      throw Error('lab port busy: ' + p);
+    } catch (e) {
+      if ((e as Error).message.startsWith('lab port busy')) throw e;
+    }
+  const work = join(dirname(out), 'work-' + Date.now());
+  mkdirSync(work, { recursive: true });
+  for (const name of ['service', 'A', 'B', 'seed.json'])
+    cpSync(join(snapshot, name), join(work, name), { recursive: true });
+  const actors = (JSON.parse(readFileSync(join(work, 'seed.json'), 'utf8')) as { actors: Actor[] })
+    .actors;
+  const backend = await startDevelopmentAccountServer({
+    directory: join(work, 'service'),
+    port: servicePort,
+    policy: { origin, rpId: 'localhost' },
+    networkSessions: true,
+    membershipContinuation: true,
+  });
+  const relay = rtt > 0 ? await startRelay(relayPort, servicePort, rtt) : undefined;
+  const app = await startAccountGateway({
+    port,
+    origin,
+    servicePort: relay ? relayPort : servicePort,
+    packaged: build,
+  });
+  const result: Record<string, unknown> = {
+    snapshot,
+    rtt,
+    probeMs,
+    steps,
+    foreignAtStart: foreign(),
+    startedAt: Date.now(),
+  };
+  const errors: string[] = [];
+  const net: { t: number; role: string; kind: string; action?: string; ms?: number; status?: number; bytes?: number; after?: number; limit?: number }[] = [];
+  const contexts: BrowserContext[] = [];
+  const phases: Record<string, unknown>[] = [];
+  const db = new DatabaseSync(join(work, 'service', 'account.sqlite'), { readOnly: true });
+  const counts = () => ({
+    t: Date.now(),
+    a: Number(db.prepare('SELECT count(*) AS n FROM delivery_decisions').get()!['n']),
+    b: Number(db.prepare('SELECT count(*) AS n FROM publisher_decisions').get()!['n']),
+  });
+  const records = () =>
+    db
+      .prepare(
+        'SELECT sequence, admission IS NOT NULL AS admitted, length(checkpoint) AS bytes FROM history_checkpoint_records ORDER BY sequence',
+      )
+      .all();
+  try {
+    const open = async (actor: Actor) => {
+      const context = await chromium.launchPersistentContext(join(work, actor.role), {
+        headless: true,
+        baseURL: origin,
+        timezoneId: 'Europe/Paris',
+        viewport: { width: 1280, height: 900 },
+      });
+      contexts.push(context);
+      context.setDefaultTimeout(60000);
+      const page = context.pages()[0] ?? (await context.newPage());
+      page.on('pageerror', (e) => errors.push(actor.role + ' pageerror ' + e.message));
+      page.on('console', (m) => {
+        if (m.type() === 'error') errors.push(actor.role + ' console ' + m.text().slice(0, 300));
+      });
+      const started = new Map<object, number>();
+      page.on('request', (r) => {
+        if (!r.url().includes('/account/')) return;
+        started.set(r, Date.now());
+        if (r.url().endsWith('/account/history/v1/checkpoint')) {
+          let action: string | undefined;
+          try {
+            action = (r.postDataJSON() as { action?: string }).action;
+          } catch {
+            /* binary */
+          }
+          net.push({ t: Date.now(), role: actor.role, kind: 'history-request', action });
+        }
+      });
+      page.on('requestfinished', async (r) => {
+        const s = started.get(r);
+        if (s === undefined) return;
+        const path = new URL(r.url()).pathname;
+        if (path.endsWith('/history/v1/checkpoint') || path.includes('read')) {
+          let action: string | undefined;
+          try {
+            action = (r.postDataJSON() as { action?: string }).action;
+          } catch {
+            /* binary */
+          }
+          const resp = await r.response().catch(() => null);
+          // lab578: a read's cursor and size, to tell history replay reads (from position 0 up)
+          // from sync reads (near the tip) in the 429 count.
+          let after: number | undefined, limit: number | undefined;
+          try {
+            const body = r.postDataBuffer();
+            const parsed = body ? (JSON.parse(body.toString('utf8')) as unknown) : undefined;
+            if (Array.isArray(parsed) && typeof parsed[10] === 'number') {
+              after = parsed[10] as number;
+              limit = parsed[11] as number;
+            }
+          } catch {
+            /* not a single read */
+          }
+          net.push({
+            t: Date.now(),
+            role: actor.role,
+            kind: path,
+            action,
+            ms: Date.now() - s,
+            status: resp?.status(),
+            ...(after !== undefined ? { after, limit } : {}),
+          });
+        }
+      });
+      await restoreAuthenticator(page, actor.credentials);
+      await page.goto('/');
+      await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+      await page.reload();
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, {
+        timeout: 30000,
+      });
+      const codeEntry = page.getByLabel('Unlock code', { exact: true });
+      const saved = page.getByRole('button', { name: /^Unlock Device owner|Resume device connection/ });
+      await expect
+        .poll(async () => (await codeEntry.isVisible()) || (await saved.first().isVisible()), {
+          timeout: 60000,
+        })
+        .toBe(true);
+      if (!(await codeEntry.isVisible())) await saved.first().click();
+      await codeEntry.fill(actor.code);
+      const clickAt = Date.now();
+      try {
+        await page
+          .getByRole('button', {
+            name: actor.joined ? 'Unlock enrollment' : 'Confirm code and unlock with passkey',
+            exact: true,
+          })
+          .first()
+          .click({ timeout: 15000 });
+      } catch (cause) {
+        result['unlockDump' + actor.role] = await page.evaluate(() => ({
+          text: document.body.innerText.slice(0, 3000),
+          buttons: [...document.querySelectorAll('button')].map(
+            (b) => (b.getAttribute('aria-label') ?? '') + ' | ' + b.textContent,
+          ),
+        }));
+        throw cause;
+      }
+      await page.locator('.shell').waitFor({ state: 'visible', timeout: 300000 });
+      await expect
+        .poll(
+          async () =>
+            (await page.locator('#menu details[data-menu-section="Data"]').count()) > 0 &&
+            !(await page.getByRole('button', { name: 'Unlock enrollment' }).isVisible()),
+          { timeout: 300000, intervals: [100] },
+        )
+        .toBe(true);
+      result['open' + actor.role] = Date.now() - clickAt;
+      await page.evaluate(observer);
+      result['slowed' + actor.role] = slowBrowsers(work);
+      return page;
+    };
+    const workerLab = async (page: Page, from: number, to: number) => {
+      // lab578: read the Account Worker's records directly when Playwright lists it (the Worker
+      // with the most storage tasks recorded is the one that hosts the owner).
+      let best: { q: unknown[] } | null = null;
+      for (const w of page.workers()) {
+        const got = await w
+          .evaluate(
+            ([from, to]) => {
+              const lab = (globalThis as { __lab578?: Record<string, [number, number, number, ...unknown[]][]> }).__lab578;
+              if (!lab) return null;
+              const win = (xs: [number, number, number, ...unknown[]][], end: number) =>
+                xs.filter((x) => (x[end] as number) >= from && x[0] <= to);
+              return {
+                realm: 'worker:' + location.pathname,
+                q: win(lab['q']!, 2),
+                h: win(lab['h']!, 2),
+                f: win(lab['f']!, 1),
+                p: win(lab['p'] ?? [], 1),
+                b: win(lab['b'] ?? [], 1),
+                gaps: lab['gaps']!.filter((x) => x[0] + (x[1] as number) >= from && x[0] <= to),
+              };
+            },
+            [from, to] as const,
+          )
+          .catch(() => null);
+        if (got && (!best || got.q.length > best.q.length)) best = got;
+      }
+      if (best && best.q.length) return best;
+      return page.evaluate(
+        ([from, to]) =>
+          new Promise((resolve) => {
+            const bc = new BroadcastChannel('lab569');
+            const nonce = String(Math.random());
+            const replies: { realm?: string; q?: unknown[]; marks?: unknown[] }[] = [];
+            setTimeout(() => {
+              bc.close();
+              // Keep the realm whose storage queue ran (the Account owner); list the others.
+              replies.sort((x, y) => (y.q?.length ?? 0) - (x.q?.length ?? 0));
+              resolve({ ...(replies[0] ?? { none: true }), realms: replies.map((r) => r.realm + ':' + (r.q?.length ?? 0)) });
+            }, 1500);
+            bc.onmessage = (event: MessageEvent) => {
+              const m = event.data as { realm?: string; nonce?: string };
+              if (m?.nonce === nonce) replies.push(m as never);
+            };
+            bc.postMessage({ dump: true, from, to, nonce });
+          }),
+        [from, to] as const,
+      );
+    };
+    const a = await open(actors.find((x) => x.role === 'A')!);
+    if (process.env['LAB_DEBUG_WORKERS'] === '1') {
+      // lab578 diagnostic: which Workers Playwright sees, and whether each has the instrumentation.
+      const seen = [];
+      for (const w of a.workers())
+        seen.push({
+          url: w.url(),
+          lab: await w
+            .evaluate(() => typeof (globalThis as { __lab578?: unknown }).__lab578)
+            .catch((e: unknown) => 'error ' + String(e)),
+        });
+      result['debugWorkers'] = seen;
+      result['debugDump'] = await workerLab(a, 0, Date.now() + 1000).catch((e) => ({ error: String(e) }));
+    }
+    const b = await open(actors.find((x) => x.role === 'B')!);
+    const pages = { A: a, B: b } as const;
+    const dataMenu = async (page: Page) => {
+      const trigger = page.getByRole('button', { name: 'Open menu', exact: true });
+      if ((await trigger.isVisible()) && (await page.locator('.shell').getAttribute('data-menu')) !== 'open')
+        await trigger.click();
+      const section = page.locator('#menu details[data-menu-section="Data"]');
+      if ((await section.getAttribute('open')) === null) await section.locator('summary').click();
+    };
+    const localText = (page: Page) =>
+      page
+        .locator('section[aria-label="History on this device"]')
+        .first()
+        .textContent({ timeout: 2000 })
+        .catch(() => '(not shown)');
+    // Let each device's own automatic local reduction finish first (bounded).
+    for (const role of ['A', 'B'] as const) await dataMenu(pages[role]);
+    const reduceDeadline = Date.now() + (process.env['LAB_SKIP_REDUCE'] === '1' ? 0 : 240000);
+    const localLog: { t: number; role: string; text: string }[] = [];
+    const last: Record<string, string> = {};
+    for (;;) {
+      let done = 0;
+      for (const role of ['A', 'B'] as const) {
+        const text = (await localText(pages[role])) ?? '';
+        if (text !== last[role]) {
+          last[role] = text;
+          localLog.push({ t: Date.now(), role, text: text.slice(0, 300) });
+        }
+        if (/was reduced at|has been reduced/.test(text)) done++;
+      }
+      if (done === 2 || Date.now() > reduceDeadline) break;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    result['localLog'] = localLog;
+    await new Promise((r) => setTimeout(r, 15000));
+
+    let probeN = 0;
+    const probe = async (role: 'A' | 'B') => {
+      const page = pages[role];
+      const id = `probe${role}${++probeN}z${Date.now() % 100000}q`;
+      const compose = page.locator(
+        '.day-panel[data-active="true"] .collection[data-section="done"] .compose-field',
+      );
+      const at = Date.now();
+      await compose.fill(id, { timeout: 30000 });
+      const filled = Date.now();
+      await compose.press('Enter', { timeout: 30000 });
+      return { id, role, at, filled, entered: Date.now() };
+    };
+    const panel = (page: Page) =>
+      page.getByRole('region', { name: 'History maintenance', exact: true });
+    const openPanel = async (page: Page) => {
+      await dataMenu(page);
+      if (!(await panel(page).isVisible()))
+        await page.getByRole('button', { name: 'History maintenance', exact: true }).click();
+    };
+    const statusText = async (page: Page) => {
+      const p = panel(page);
+      const s = await p.getByRole('status').first().textContent({ timeout: 1000 }).catch(() => null);
+      const e = await p.getByRole('alert').first().textContent({ timeout: 500 }).catch(() => null);
+      return { status: s, alert: e };
+    };
+    const command = async (
+      name: string,
+      role: 'A' | 'B',
+      button: string,
+      probeRole: 'A' | 'B' | null,
+    ) => {
+      const page = pages[role];
+      await openPanel(page);
+      const check = panel(page).getByRole('button', { name: 'Check history', exact: true });
+      const inspectAt = Date.now();
+      await check.click();
+      await expect(check).toBeEnabled({ timeout: 300000 });
+      const inspectMs = Date.now() - inspectAt;
+      const before = await statusText(page);
+      const target = panel(page).getByRole('button', { name: button, exact: true });
+      if (!(await target.isVisible())) {
+        phases.push({ name, role, inspectMs, before, skipped: 'button not shown' });
+        return false;
+      }
+      const probes: (Awaited<ReturnType<typeof probe>> & { accepted?: number })[] = [];
+      const samples: ReturnType<typeof counts>[] = [counts()];
+      const otherRole = probeRole === 'A' ? 'B' : 'A';
+      let flip = 0;
+      const clickAt = Date.now();
+      await target.click();
+      let lastProbe = Date.now();
+      let finishedAt: number | undefined;
+      const deadline = clickAt + 900000;
+      while (Date.now() < deadline) {
+        if (await check.isEnabled().catch(() => false)) {
+          finishedAt = Date.now();
+          break;
+        }
+        if (probeRole && Date.now() - lastProbe >= probeMs) {
+          lastProbe = Date.now();
+          probes.push(await probe(flip++ % 2 === 0 ? probeRole : otherRole));
+        }
+        samples.push(counts());
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      const after = await statusText(page);
+      const labBusy = await workerLab(page, clickAt - 1000, Date.now() + 100).catch((e) => ({ error: String(e) }));
+      const labOther = await workerLab(pages[role === 'A' ? 'B' : 'A'], clickAt - 1000, Date.now() + 100).catch((e) => ({ error: String(e) }));
+      // Probes typed after the command show the tail; bounded wait for them to reach the peer.
+      const settleDeadline = Date.now() + 120000;
+      let seen: Record<'A' | 'B', Record<string, number>> = { A: {}, B: {} };
+      while (Date.now() < settleDeadline) {
+        if (!probeRole) break;
+        seen = {
+          A: await pages.A.evaluate(() => (globalThis as any).__lab568.seen),
+          B: await pages.B.evaluate(() => (globalThis as any).__lab568.seen),
+        };
+        samples.push(counts());
+        if (probes.every((p) => seen.A[p.id] !== undefined && seen.B[p.id] !== undefined)) break;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      const base0 = samples[0]!;
+      let aCount = base0.a, bCount = base0.b;
+      for (const p of probes) {
+        if (p.role === 'A') aCount++;
+        else bCount++;
+        const hit = samples.find((x) => (p.role === 'A' ? x.a >= aCount : x.b >= bCount) && x.t >= p.at - 50);
+        p.accepted = hit?.t;
+      }
+      const banner = probeRole
+        ? await pages[probeRole].evaluate(() => (globalThis as any).__lab568.banner)
+        : [];
+      const compose = probeRole
+        ? await pages[probeRole].evaluate(() => (globalThis as any).__lab568.compose)
+        : [];
+      phases.push({
+        name,
+        role,
+        inspectMs,
+        before,
+        clickAt,
+        finishedAt,
+        durationMs: finishedAt ? finishedAt - clickAt : null,
+        after,
+        labBusy,
+        labOther,
+        svc: ((globalThis as { __lab569svc?: { t: number }[] }).__lab569svc ?? []).filter(
+          (x) => x.t >= clickAt - 1000,
+        ),
+        records: records(),
+        localA: ((await localText(pages.A)) ?? '').slice(0, 400),
+        localB: ((await localText(pages.B)) ?? '').slice(0, 400),
+        probes: probes.map((p) => {
+          const peer = p.role === 'A' ? 'B' : 'A';
+          return {
+            ...p,
+            selfMs: seen[p.role][p.id] !== undefined ? seen[p.role][p.id]! - p.entered : null,
+            acceptedMs: p.accepted !== undefined ? p.accepted - p.entered : null,
+            peerMs: seen[peer][p.id] !== undefined ? seen[peer][p.id]! - p.entered : null,
+            peerAfterFinishMs:
+              seen[peer][p.id] !== undefined && finishedAt ? seen[peer][p.id]! - finishedAt : null,
+          };
+        }),
+        samplesFirstLast: [samples[0], samples.at(-1)],
+        banner: banner.filter((x: { t: number }) => x.t >= clickAt - 1000),
+        bannerOther: probeRole
+          ? (await pages[otherRole].evaluate(() => (globalThis as any).__lab568.banner)).filter(
+              (x: { t: number }) => x.t >= clickAt - 1000,
+            )
+          : [],
+        compose: compose.filter((x: { t: number }) => x.t >= clickAt - 1000),
+      });
+      return true;
+    };
+    // Idle baseline: probes on each device with nothing running.
+    const baseline: Record<string, unknown>[] = [];
+    for (const role of (process.env['LAB_SKIP_REDUCE'] === '1' ? [] : ['A', 'B']) as ('A' | 'B')[]) {
+      for (let i = 0; i < 3; i++) {
+        const p = await probe(role);
+        const other = role === 'A' ? 'B' : 'A';
+        const deadline = Date.now() + 60000;
+        let peer: number | undefined, self: number | undefined;
+        while (Date.now() < deadline) {
+          self = await pages[role].evaluate((id) => (globalThis as any).__lab568.seen[id], p.id);
+          peer = await pages[other].evaluate((id) => (globalThis as any).__lab568.seen[id], p.id);
+          if (peer !== undefined && self !== undefined) break;
+          await new Promise((r) => setTimeout(r, 200));
+        }
+        baseline.push({ ...p, selfMs: self ? self - p.entered : null, peerMs: peer ? peer - p.entered : null });
+        await new Promise((r) => setTimeout(r, 0));
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+    result['baseline'] = baseline;
+    result['idleLabA'] = await workerLab(pages.A, Date.now() - 20000, Date.now()).catch((e) => ({ error: String(e) }));
+    await new Promise((r) => setTimeout(r, 5000));
+    for (const step of steps) {
+      if (process.env['LAB_SLOW_BROWSERS'] === '1') result['slowed-' + step] = slowBrowsers(work);
+      if (step === 'create') await command('create', 'A', 'Create history snapshot', 'A');
+      else if (step === 'verify') await command('verify', 'B', 'Verify history snapshot', 'B');
+      else if (step === 'create2') await command('create2', 'A', 'Create history snapshot', 'A');
+      else if (step === 'verify2') await command('verify2', 'B', 'Verify history snapshot', 'B');
+      else if (step === 'prune') await command('prune', 'A', 'Prune covered history', 'B');
+      else if (step === 'watch') {
+        // Automatic mode: nothing pressed. Record catalog records, local panels and probe delays.
+        const watchMs = Number(process.env['LAB_WATCH_MS'] ?? 180000);
+        const began = Date.now();
+        const timeline: Record<string, unknown>[] = [];
+        const probes: Awaited<ReturnType<typeof probe>>[] = [];
+        let lastRecords = '', lastA = '', lastB = '', lastProbe = 0;
+        while (Date.now() - began < watchMs) {
+          const r = JSON.stringify(records());
+          const la = ((await localText(pages.A)) ?? '').slice(0, 200);
+          const lb = ((await localText(pages.B)) ?? '').slice(0, 200);
+          if (r !== lastRecords || la !== lastA || lb !== lastB) {
+            timeline.push({ t: Date.now() - began, records: JSON.parse(r), localA: la, localB: lb });
+            lastRecords = r; lastA = la; lastB = lb;
+          }
+          if (Date.now() - lastProbe > 4000 && process.env['LAB_WATCH_PROBES'] === '1') {
+            lastProbe = Date.now();
+            probes.push(await probe(probes.length % 2 ? 'B' : 'A'));
+          }
+          await new Promise((r) => setTimeout(r, 500));
+        }
+        const seenA = await pages.A.evaluate(() => (globalThis as any).__lab568.seen);
+        const seenB = await pages.B.evaluate(() => (globalThis as any).__lab568.seen);
+        phases.push({
+          name: 'watch',
+          began,
+          timeline,
+          probes: probes.map((p) => ({
+            ...p,
+            t: p.at - began,
+            peerMs: (p.role === 'A' ? seenB : seenA)[p.id] !== undefined ? (p.role === 'A' ? seenB : seenA)[p.id] - p.entered : null,
+          })),
+          historyActions: net
+            .filter((n) => n.kind.endsWith('checkpoint') && n.t >= began)
+            .map((n) => ({ t: n.t - began, role: n.role, action: n.action, ms: n.ms })),
+        });
+      }
+      else if (step === 'inspectA') await command('inspectA', 'A', 'Check history', null);
+      else if (step === 'inspectB') await command('inspectB', 'B', 'Check history', null);
+      else if (step === 'resume' || step === 'resume2')
+        await command(step, 'A', 'Resume history snapshot', null);
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+    result['foreignAtEnd'] = foreign();
+  } finally {
+    result['phases'] = phases;
+    result['net'] = net;
+    result['errors'] = errors.slice(0, 200);
+    result['endedAt'] = Date.now();
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, JSON.stringify(result, null, 1));
+    db.close();
+    for (const c of contexts) await c.close().catch(() => {});
+    await app.close().catch(() => {});
+    await relay?.close().catch(() => {});
+    await backend.close().catch(() => {});
+    rmSync(work, { recursive: true, force: true });
+  }
+});

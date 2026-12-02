@@ -160,7 +160,9 @@ it('rejects an unknown ownership observation without invoking accessors or chang
   expect(calls).toBe(0);
   expect(r[0]!.bytes).toEqual(before);
 });
-it('the default remains the shared-record calculation and the same logical ceiling applies to either mode', () => {
+it('the default remains the shared-record calculation, and either mode counts logical rows past the old ceiling and keeps the real index (phase 567)', async () => {
+  // Restates "the same logical ceiling applies to either mode": both modes refused at 32,768
+  // logical rows. Both now count the same rows and keep the index; neither mode is a gate.
   const r = rows(),
     v = view(r);
   expect(accountLedgerIndexUsage(v, r)).toEqual(usage(v, r, 0, 'shared'));
@@ -171,6 +173,18 @@ it('the default remains the shared-record calculation and the same logical ceili
     extent: { firstEntry: 0, entryCount: 8 },
   });
   const physical = Array(4097).fill(record) as OpenedRecord[];
-  for (const mode of ['shared', 'cloned'] as const)
-    expect(usage(v, physical, 0, mode).eligible).toBe(false);
+  for (const mode of ['shared', 'cloned'] as const) {
+    expect(usage(v, physical, 0, mode).logicalRows).toBe(32776);
+    expect(
+      await Reflect.apply(indexVerifiedLedger, undefined, [
+        v,
+        physical,
+        route,
+        counter,
+        crypto.subtle,
+        0,
+        mode,
+      ]),
+    ).toBeDefined();
+  }
 });

@@ -73,7 +73,6 @@ async function writer() {
       doc.getText('master').insert(0, 'x'.repeat(chars));
       const checkpoint = await createHistoryCheckpoint(
         doc,
-        doc,
         key,
         authority,
         producer,

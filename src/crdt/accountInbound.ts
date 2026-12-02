@@ -3,6 +3,7 @@ import {
   historyAuthority,
   historyGeneration,
   historyReader,
+  historyRecoveryCheckpointDigest,
   historyEnvelopeRoute,
   verifyHistoryDecision,
   type AdmissionHistory,
@@ -136,7 +137,7 @@ const captureBytes = (bytes: Bytes, limit: number): Bytes => {
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > limit) return fail('size');
   return bytes.slice();
 };
-function captureContext(input: InboundContext): InboundContext {
+function captureContext(input: InboundContext, selfReconciliation = false): InboundContext {
   // Validate without copying any key until all other potentially failing fields have been captured.
   const floor = captureInboundReceiptVersion(input),
     a = captureAuthority(input.authority),
@@ -164,7 +165,7 @@ function captureContext(input: InboundContext): InboundContext {
     ].includes(baseline.kind) ||
     (baseline.kind === 'history-checkpoint' && !input.history) ||
     (baseline.kind === 'recovery-checkpoint' && (!input.history || a.tip < 2)) ||
-    (baseline.kind === 'content-checkpoint' && (!input.history || a.tip < 3)) ||
+    (baseline.kind === 'content-checkpoint' && !input.history) ||
     (!input.history && a.tip !== 1) ||
     (!input.history && input.generation !== 1) ||
     publisher.id !== input.creatingCredential ||
@@ -174,6 +175,19 @@ function captureContext(input: InboundContext): InboundContext {
   if (input.history) {
     const h = input.history;
     historyAuthority(h, a);
+    // Direct recovery certifies its sole reader at epoch two. This check is only for the
+    // owner's self reconciliation: older readers cannot replay an inbound receipt at this epoch.
+    if (
+      baseline.kind === 'content-checkpoint' &&
+      a.tip < 3 &&
+      !(
+        selfReconciliation &&
+        a.tip === 2 &&
+        reader.id === publisher.id &&
+        historyRecoveryCheckpointDigest(h, a.tip) === baseline.id
+      )
+    )
+      fail('unsupported');
     if (input.generation !== historyGeneration(h)) fail('authority');
     if (
       input.creatingCredential !== h.credential ||
@@ -382,10 +396,38 @@ async function openInboundEntry(
     throw cause;
   }
 }
+/** Stored replay has authenticated the retained and competing decisions at this position.
+ * The latter's frames are evidence only. Lend them to the identity check and erase them here. */
+export async function observeAuthenticatedFork(
+  context: InboundContext,
+  entry: { envelope: Bytes; proof: Bytes },
+  position: number,
+  lifetime: InboundLifetime,
+  observe: (updates: readonly Bytes[]) => void,
+) {
+  const current = () => lifetime.assertCurrent();
+  current();
+  if (!context.retained || position > context.prefix.position) fail('prefix');
+  const opened = await openInboundEntry(
+    context,
+    entry,
+    position,
+    context.retained.previous,
+    guardedSubtle(current),
+    current,
+  );
+  try {
+    current();
+    observe(opened.body.updates);
+  } finally {
+    for (const update of opened.body.updates) update.fill(0);
+  }
+}
 /** Private call construction only. Saved originals may have no legacy per-position encoding to
  * compare; that never makes their expired request live, or permits an empty/duplicate receipt. */
 type InboundVerificationMode =
   | { readonly kind: 'live' }
+  | { readonly kind: 'selfReconciliation' }
   | { readonly kind: 'livePhysical'; readonly record: Bytes; readonly event: InboundRecord }
   | {
       readonly kind: 'stored';
@@ -427,7 +469,7 @@ async function verify(
       mode.kind === 'stored' && mode.expectedRecord
         ? captureBytes(mode.expectedRecord, INBOUND_RECORD_LIMIT)
         : undefined;
-  const c = captureContext(input),
+  const c = captureContext(input, mode.kind === 'selfReconciliation'),
     subtle = guardedSubtle(guard);
   let body: EnvelopeBody | undefined,
     transfer = false;
@@ -561,6 +603,15 @@ export const verifyInboundPage = (
   page: Bytes,
   lifetime: InboundLifetime,
 ): Promise<InboundResult> => verify(context, request, page, lifetime);
+/** The composed owner consumes only a matching delivery decision and never stores an inbound
+ * receipt for this read. All page and entry verification is shared with ordinary receiving. */
+export const verifySelfReconciliationPage = (
+  context: InboundContext,
+  request: Bytes,
+  page: Bytes,
+  lifetime: InboundLifetime,
+): Promise<InboundResult> =>
+  verify(context, request, page, lifetime, { kind: 'selfReconciliation' });
 /** One bounded forward range. Header crypto is shared only within this call's owned snapshots;
  * each position, link, envelope, actor and lifetime still verifies before any result escapes.
  * No native progress or persisted trust is produced here. */

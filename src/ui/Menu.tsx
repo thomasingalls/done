@@ -4,7 +4,7 @@ import { AccountHistory } from './AccountHistory';
 import { NetworkLoginNotice } from './NetworkLoginNotice';
 /** Local navigation, explicit preferences, recovery export and lock. */
 import { useState } from 'react';
-import { exportFilename } from '../crdt/export';
+import { WorkspaceExport } from './WorkspaceExport';
 import { addDays, formatDayLong, relativeDay, type ISODate } from '../lib/date';
 import { useWorkspaceUi } from './workspaceUi';
 import { AppUpdateNotice } from './AppUpdateNotice';
@@ -84,7 +84,6 @@ export const Menu = ({
   const [rollover, setRollover] = useState(snapshot.settings.rolloverHour);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState('');
-  const [exportError, setExportError] = useState('');
   const save = async () => {
     if (saving) return;
     setSaving(true);
@@ -105,21 +104,6 @@ export const Menu = ({
       setSaved('Preferences saved.');
     } finally {
       setSaving(false);
-    }
-  };
-  const download = () => {
-    try {
-      const bytes = workspace.exportArchive();
-      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/zip' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = exportFilename();
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
-      bytes.fill(0);
-      setExportError('');
-    } catch {
-      setExportError('The export could not be created. Reopen the workspace and try again.');
     }
   };
   return (
@@ -362,7 +346,12 @@ export const Menu = ({
       </MenuSection>
       <MenuSection title="Sync">
         {sync && (
-          <SyncNotice sync={sync} {...(networkLogin ? { login: networkLogin } : {})} details />
+          <SyncNotice
+            names={snapshot}
+            sync={sync}
+            {...(networkLogin ? { login: networkLogin } : {})}
+            details
+          />
         )}
         {devices?.detached ? (
           <p className="menu-note" role="status">
@@ -395,14 +384,7 @@ export const Menu = ({
         <p className="menu-note">
           Writing is encrypted in this browser. Export a readable backup when you need one.
         </p>
-        <button className="menu-button" onClick={download}>
-          Export markdown
-        </button>
-        {exportError && (
-          <p role="alert" className="menu-note">
-            {exportError}
-          </p>
-        )}
+        <WorkspaceExport workspace={workspace} />
         <div className="menu-days">
           <button
             className="menu-day"
@@ -420,9 +402,21 @@ export const Menu = ({
           </button>
         </div>
         {localHistory && localHistoryStatus && (
-          <LocalHistoryMaintenance runtime={localHistory} status={localHistoryStatus} />
+          <LocalHistoryMaintenance
+            names={snapshot}
+            sync={sync}
+            runtime={localHistory}
+            status={localHistoryStatus}
+          />
         )}
-        {devices?.history && <AccountHistory run={devices.history} />}
+        {devices?.history && (
+          <AccountHistory
+            run={devices.history}
+            progress={devices.historyCommand}
+            automatic={devices.automaticHistory}
+            availability={devices.historyAvailability}
+          />
+        )}
       </MenuSection>
       <InstallPanel />
     </aside>

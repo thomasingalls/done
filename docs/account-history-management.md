@@ -13,6 +13,53 @@ device from opening. Witness comparisons, full re-verification, four-attempt lim
 integrity refusals remain. See the [reproduction and repair evidence](./performance-experiments/2026-10-11-enrollment-history-race/README.md).
 That snapshot-race repair is deployed in `203a0655`; the older deployment chronology below remains historical.
 
+2026-11-28 follow-up (phase 570; not deployed; its security review is pending): publish, admit,
+discard and prune no longer start over when an upload lands while they are being verified. An
+upload appends decisions to one publisher's ledger and moves that ledger's witness, and nothing
+else. The service now commits across it only once it has proved it: the rows past the verified
+end are checked by continuing that ledger's census under the same authority, through the exact
+current ordinal, commitment and witness, outside the write transaction; inside it, the complete
+capture must be exactly the verified view plus the proved rows and witnesses (the authority
+header, the publishers by identity, every earlier row in order, every unchanged witness, the
+catalog, retained records, the discard row and the sources). A publisher's first decision (a new
+stream), any other change, or a ledger still moving after eight proofs (counted so since phase 572)
+starts the attempt over as before, at most four times, then `state-changed`. Missing, stale or
+mismatched witnesses refuse. Reads keep the exact comparison above. A committed mutation's signed
+reply names each publisher's tip as verified, which can be older than at commit; the released
+client only checks those heads against the roster. See the [phase 570 record](./development-evidence/2026-11-27-post-release-repair/570-service-history-proved-append/README.md).
+
+2026-11-28 follow-up (phase 572; not deployed; the security review of these fixes is pending):
+four fixes to the phase 570 change, three from Codex's security review of it and one from the
+coordinating session's own review. Until they land, the phase 570 change is not to be deployed.
+(1) A publish, admit, discard or prune checks again, inside its final write transaction and before
+any write, that no ledger it relied on is quarantined: the original device's and every publisher
+it verified, including one that never published. Quarantine is kept in the service's memory until
+it restarts, even after damaged bytes are restored, so the stored bytes the comparison reads cannot
+show it. A quarantined ledger refuses `ledger-integrity` and nothing is written. This also refuses
+the ordering with no upload at all, where the code before phase 570 committed too; that tightening
+is deliberate. (2) An attempt proves at most eight times and, after its last proof, compares once
+more, so that proof can commit: at most eight proofs and nine write transactions an attempt, four
+attempts. (3) The continued census accepts only a complete census of the same ledger, under the
+same authority object. (4) If the append view could not be built, the attempt uses the exact
+comparison, as before phase 570; no capture can produce that case today. Reads already check
+quarantine at their commit and are unchanged. See the [phase 572 record](./development-evidence/2026-11-27-post-release-repair/572-service-history-review-fixes/README.md).
+
+2026-11-28 follow-up (phase 571; not released): a new history snapshot holds exactly what the
+service accepted up to its signed cuts, on top of the previous admitted snapshot and the handoff
+sources it names. Create builds it from the independent accepted replay alone and no longer reads
+this device's own saved writing; that writing stays on the device and uploads as usual. The
+verifying device still refuses a proposal that omits accepted writing, and now also one whose state
+differs from its own replay (`sameDocState`: the same insertions and deletions and the same content
+under them; content deleted on both sides is not compared). That refusal has its own code and
+sentence (`history-unaccepted-writing`). Snapshots admitted before stay valid and a snapshot built
+on one inherits what it holds. The add-a-device handoff still merges the source device's own
+document. Sections below that describe owners adding local originals to a snapshot, or
+snapshot-only writing surviving the loss of every device, describe snapshots made before this
+change. A finding first reported with this phase, that recovering a never-paired account lost
+accepted writing, came from the test's own timing (investigation 571j); what is real is a separate
+receiving refusal on such a recovered device, in the release too (HIST-RECOVERED-EPOCH2-RECEIVE in
+the backlog). See the [phase 571 record](./development-evidence/2026-11-27-post-release-repair/571-exact-history-snapshots/README.md).
+
 2026-10-09. Bounded product implementation, with unsigned intermediate commits authorized.
 Release validation remains paused until after a version is published and the operator resumes it.
 The retained :8443 installation now serves `95433108`, schema 26. The personal history walkthrough is deferred.
@@ -74,7 +121,7 @@ single-device accounts. Finalized publisher cuts cannot advance or disappear.
 
 The content helpers capture their inputs before asynchronous work, refuse pending dependencies,
 reopen their own ciphertext, and require the admitter's independent accepted replay to be contained
-in the snapshot. They do not authenticate how the owner obtained that replay/cut pair; the upcoming
+in the snapshot (since phase 571, to equal it). They do not authenticate how the owner obtained that replay/cut pair; the upcoming
 native owner must derive it from verified durable state and accepted streams. They grant no install
 or trim permission. Six focused tests pass, including genuinely signed false coverage, both
 self-admission flag directions, deletions, missing accepted content and finalized publishers.
@@ -87,7 +134,9 @@ explicit offline upgrade; the retained development service remains schema 24 unt
 The catalog distinguishes latest, previous and one pending proposal. Admission advances it atomically
 against the exact parent. Publication does not block ordinary writes; proposed cuts are verified
 prefixes of complete authenticated ledgers, so later accepted edits remain suffixes. Missing catalog,
-checkpoint or ledger evidence refuses rather than reconstructing a plausible replacement.
+checkpoint or ledger evidence refuses rather than reconstructing a plausible replacement. Since
+phase 570 a publish, admit, discard or prune commits across such later edits only once it has
+proved them, and restarts on any other change (2026-11-28 follow-up above).
 
 `/account/history/v1/checkpoint` requires a remembered session's workspace grant and the current
 certified device signature. Requests are nonce-bound and short-lived; responses and catalog pointers
@@ -176,7 +225,8 @@ every newly covered handoff ciphertext and every accepted stream prefix through 
 It returns plaintext only after complete Yjs integration and actor validation. Removed publishers and
 deletions remain part of the replay. A subsequent admitted history checkpoint permits replaying only
 its suffix and newly covered handoffs; it does not permit ignoring unaccepted local originals.
-Owners will add those originals only after this independent accepted-source pass succeeds.
+Owners will add those originals only after this independent accepted-source pass succeeds (until
+phase 571; since then no owner adds local originals to a history snapshot).
 
 The reader retains explicit event/byte bounds and erases temporary key/plain buffers on failure.
 Four focused source checks pass, including handoff-only writing, finalized publisher updates,
@@ -198,7 +248,8 @@ none of the new checkpoints yet authorizes deleting accepted ciphertext or gener
 The Account menu now exposes explicit history inspection, creation, peer verification, exact resume
 and cancellation in the development build. The owner holds the actual slot permit, obtains installed
 keys and the verified membership timeline, independently retrieves the prior snapshot's admission,
-replays accepted writing and retained handoffs, and adds authenticated journal-inclusive local writing.
+replays accepted writing and retained handoffs, and adds authenticated journal-inclusive local writing
+(until phase 571; since then it adds nothing to the replay).
 The admitting device performs its own accepted-source replay. No editor document or UI-supplied key,
 publisher cut, membership credential or installation claim enters that preparation.
 
@@ -229,7 +280,8 @@ passkey/recovery-code bootstrap. The bounded response contains the exact proposa
 service and client verify historical membership, identity and admission. The client cold-opens that
 snapshot, skips its authenticated accepted prefixes and covered handoffs, then merges the suffix and
 new handoffs. Pending proposals are not recovery baselines. Snapshot-only originals and deletions
-therefore survive loss of all devices without needing separate update uploads.
+therefore survive loss of all devices without needing separate update uploads. (Since phase 571 this
+holds only for snapshots admitted before that change; a new snapshot holds no snapshot-only writing.)
 
 The recovery preparation fence now includes the retained history catalog and admitted records. A
 changed snapshot requires fresh preparation. Recovery intents additionally sign the exact history
@@ -355,6 +407,14 @@ the owner so reopening is the only continuation. No snapshot is captured as a ne
 existing combined 4 MiB admission bound now reports the receive-size halt; it has not been increased.
 Network interruption is retryable, whereas invalid authenticated evidence remains a refusal.
 
+*Amended 2026-11-29 (phase 591), awaiting the operator, who approves it by committing that phase's
+patch.* An installation that does not make a reduction due no longer enters the ordered admission
+FIFO for its whole length. It is validated, committed and cold-checked in one storage task while
+the page keeps taking input, and enters the FIFO only for the final promotion, as a receipt does.
+The order stated above (validate, commit, cold-check, promote) is unchanged. An installation that
+would make a reduction due enters the FIFO first, as before. See the amendment of the same date in
+[the prepared-handoff design](account-prepared-remote-handoff-design.md).
+
 Focused evidence:
 - Six installation cases pass, including input/key capture before awaits and a real encrypted snapshot
   whose proof fits but whose combined plaintext/proof exceeds the native bound.
@@ -387,7 +447,8 @@ New `history-install/v2` events commit snapshot content and its receive starting
 one native witness. Cold replay preserves existing receipts and later suffixes, rejects overlapping
 link conflicts, and verifies this device's skipped prefix against the exact locally retained upload
 attempts that existed at installation. Upload acknowledgements/refusals remain independently verified;
-checkpoint installation never creates an outbound acceptance or removes an unsent original.
+checkpoint installation never creates an outbound acceptance or removes an unsent original. Since
+phase 571 this is what keeps a producer's unsent writing: its own snapshot no longer carries it.
 
 Version-one additive events keep their original semantics. An existing v1 installation can append a
 v2 installation for the same authenticated checkpoint exactly once; it is not silently reinterpreted.
@@ -437,7 +498,9 @@ The signed maintenance request names the exact latest/previous snapshot pair. Th
 both admissions against historical membership, their ancestry, all publisher decision chains and the
 actual accepted cuts before preparing any removal. The commit compares the complete captured state
 and rechecks the live workspace grant; stale authority, a changed snapshot pair or lost authorization
-refuses. Publication, admission and pruning remain explicit Account-menu actions.
+refuses. (Since phase 570 that state may differ only by uploads the prune has proved; they convert
+nothing, because every accepted position they add lies above the verified tips and so above the
+older snapshot's cut.) Publication, admission and pruning remain explicit Account-menu actions.
 
 For accepted positions covered by the older retained snapshot, ciphertext is replaced by a bounded,
 service-signed conversion record. It retains the publisher's envelope/header and submission signatures,

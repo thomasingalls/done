@@ -63,6 +63,7 @@ import {
   positionSources,
   verifySpool,
   verifySpoolWitness,
+  preparationWitnessBlocks,
   networkRoute,
   type SpoolReplayStart,
 } from './spoolRecord';
@@ -194,48 +195,35 @@ function documentState(records: readonly OpenedRecord[], complete: boolean): Byt
   }
 }
 /** Only the first full reference may consume receipts; candidate/readback replay never does. */
+export type ObserveReplayFrames = (updates: readonly Bytes[], sequence: number) => void;
 export interface PreparationVerification {
   memo: VerificationMemo;
   /** Phase 565, presentation only: told about how many results this full check makes. */
   expect?(checks: number): void;
 }
-/** Phase 565, presentation only: about how many results a full check of this census makes, so
- * the History panel can say how far checking has come. One result per spool event (witness),
- * position (spool and link), retained delivery entry, inbound receipt record and installation,
- * two for an installed successor or membership, and with a reusable coverage basis one coverage
- * result per installation, received entry and own update (self-receive and the sources loop
- * check the same updates, which are one result each). A source capsule holding several updates
- * counts once, which can make it low; the panel stays below 100% until a full check completed.
- * On the unit fixture of 96 own and 96 received positions: 1,250 against 1,249. Nothing reads it
- * to decide anything. */
+/** Estimate the journal entries made by customary histories. Byte-identical saved
+ * updates need no coverage receipt. Compacted histories can need additional ones. */
 function plannedResults(
   census: Awaited<ReturnType<typeof inspectInboundCooperatively>>,
   installed: boolean,
-  coverage: boolean,
 ) {
   const spool = census.delivery.spool;
-  const checks =
-    spool.events.length +
+  let blocks = 0;
+  for (const _ of preparationWitnessBlocks(spool.events)) blocks++;
+  return (
+    blocks +
     (installed ? 2 : 0) +
     2 * spool.positions.length +
     census.delivery.entries.length +
     census.entries.length +
-    census.installations.length;
-  if (!coverage) return checks;
-  return (
-    checks +
-    census.installations.length +
-    census.entries.reduce((n, e) => n + (e.extent?.entryCount ?? 1), 0) +
-    Math.max(
-      spool.positions.reduce((n, p) => n + 1 + (p.additional?.length ?? 0), 0),
-      spool.sources.size,
-    )
+    census.installations.length
   );
 }
 async function full(
   input: ReturnType<typeof captureInput>,
   c: LocalBaselineContext,
   preparation?: PreparationVerification,
+  observe?: ObserveReplayFrames,
 ) {
   const syntaxTurn = createInboundReceiptTurn();
   let delivered = false;
@@ -267,11 +255,16 @@ async function full(
     const reuse = preparation && { memo: preparation.memo, current: c.assertCurrent };
     const installed = c.installation.kind === 'original' || !!c.installation.membership;
     try {
-      preparation?.expect?.(plannedResults(census, installed, true));
+      preparation?.expect?.(plannedResults(census, installed));
     } catch {
       /* Presentation cannot change verification. */
     }
-    await verifySpoolWitness(census.delivery.spool, input.counter, subtle, reuse);
+    await verifySpoolWitness(
+      census.delivery.spool,
+      input.counter,
+      subtle,
+      reuse && { ...reuse, groupWitness: true },
+    );
     if (c.installation.kind === 'original')
       await verifyInstalledSuccessor(
         census.delivery.spool,
@@ -332,14 +325,13 @@ async function full(
       } finally {
         if (basisBytes) basisBytes.fill(0);
       }
-      // Without a reusable basis, coverage checks are not results this pass can keep (phase 565).
-      if (preparation && basis === undefined)
-        try {
-          preparation.expect?.(plannedResults(census, installed, false));
-        } catch {
-          /* Presentation cannot change verification. */
-        }
       const check = async (updates: readonly Bytes[]) => {
+        // The coverage reader already accepts exact saved content after decoding and applying it.
+        // Re-establish that cheap proof in this task instead of persisting an input hash for it.
+        if (preparation && checking.containsOriginals(input.records, updates)) {
+          c.assertCurrent();
+          return;
+        }
         if (!preparation || basis === undefined) {
           checking.check(input.records, updates);
           return;
@@ -375,6 +367,7 @@ async function full(
         },
         undefined,
         syntaxTurn,
+        observe,
       );
       await advanceSelfReceiveCooperatively(
         census.delivery,
@@ -419,10 +412,11 @@ export async function replayFullLocalHistory(
   input: LocalReplayInput,
   context: LocalBaselineContext,
   preparation?: PreparationVerification,
+  observe?: ObserveReplayFrames,
 ) {
   const c = captureLocalBaselineContext(context);
   try {
-    return await full(captureInput(input, c), c, preparation);
+    return await full(captureInput(input, c), c, preparation, observe);
   } finally {
     clearLocalBaselineContext(c);
   }
@@ -457,6 +451,7 @@ export async function prepareLocalBaselineWithReference(
   // Reports a completed reference without exposing mutable evidence to candidate construction.
   onReferenceReady?: () => void,
   preparation?: PreparationVerification,
+  observe?: ObserveReplayFrames,
 ) {
   const c = captureLocalBaselineContext(context);
   previous = previous && { ...previous };
@@ -465,7 +460,7 @@ export async function prepareLocalBaselineWithReference(
   let delivered = false;
   try {
     const captured = captureInput(input, c);
-    reference = await full(captured, c, preparation);
+    reference = await full(captured, c, preparation, observe);
     onReferenceReady?.();
     const candidate = await summarizeBaseline(captured, reference, c, auth, previous, journalEra);
     delivered = true;

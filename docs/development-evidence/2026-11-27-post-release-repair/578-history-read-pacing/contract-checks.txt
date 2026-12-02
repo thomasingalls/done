@@ -1,0 +1,40 @@
+== vectors:check
+exit 0
+8 independent retained Local claim vectors current.
+account-successor.json matches the independent encoding/signature oracle.
+== retention:check
+exit 0
+$ node scripts/check-retention.mjs
+retention: 12 months stated consistently across 6 anchors; every §16 unselected cell is bounded and open; §14.7's 6 states and 6 deletion classes match the executable model and stay disjoint from §13.7's 3 kinds and from §13.5's lineage words; the published deletion-authority domain, §14.7's table and the model agree on one six-class order with the boundary tokens stated in both; and 8 destructive-boundary homes carry the ratified sentences with the superseded ones refused (P-4 falsifiers 17 and 19 — byte rules; the boundary's execution semantics are the model tests' to prove).
+== status:check
+exit 0
+selection status: 18 selected and 3 unselected rows, disjoint, and the stated counts match; 5 PRD sentences cite a row and none disagrees with its membership.
+  Membership and counts only: a construction cell describing a selected row as open is outside this scan (S0-9 E3/E4; row 3’s cell landed at the S0-3 return, and pnpm admission:check reads it).
+== limit:check
+exit 0
+$ node scripts/check-update-limit.mjs
+update limit: 0.0476 µs/byte from 3 measurements; the budget is exhausted at 19.6 kB and §12's 4 extrapolated rows agree; the interim 16 kB is under it and under the module's guard.
+== authority:check
+exit 0
+  This proves the rules resolve and their homes are pinned — not that the corpus implements them: each open entry flips only at its return, under that record's falsifiers. Account construction coverage is reported separately below.
+  Account constructions: 78 specified, 16 open, 4 inherited outside Account acceptance, 1 non-crypto exclusions. This is registration evidence, not a finding-closure decision. See docs/review/implementation/account-crypto-closure.md and run account:crypto-audit.
+== recipient:check
+exit 0
+recipient authority: the ratified formulas are stated at the named homes, the retired sentences appear in none of them, and the enrollment transcript, hash, wrap info and SAS reconstruct from published inputs alone.
+  Scope: byte rules over the named homes and one vector reconstruction — never construction soundness (the negatives and vectors:coverage own that) and never implementation (the authority map’s status lines own that).
+== admission:check
+exit 0
+write admission: the ratified scope, carrier and fence are stated at the named homes, the retired sentences appear in none of them, and the record vectors — two stores, two subkeys — reconstruct from published inputs alone.
+  Scope: byte rules over the named homes and two vector reconstructions — never construction soundness and never implementation. Vectors cover declared cases; production obligations remain in storage-conformance.md.
+== remediation:check
+exit 0
+remediation census: 48 documents (25 home · 21 record · 1 projection · 1 superseded), 21 pins current; 5 ratified · 3 decided; HANDOFF's dates, options and owed ranges agree in both directions.
+  Scope: standings, pins, readback existence, header/claim agreement, the S0-9 input rule and two named sentence negatives — byte rules, never an execution receipt (FU-14's receipts live at trace:check since the S0-8 regeneration; this stays byte rules).
+== debts:check
+exit 0
+$ node scripts/check-debts.mjs --check
+debts: 9 registered (8 open · 1 paid · 0 waived), entries valid, pins current, gate-class census total, homes agree. Scope: the manifest and its byte rules, plus §10.11's evidence table held to the X25519 payment record in both directions — a gate arrival is evaluated by --gate, and blocking happens there.
+== wasm:verify
+exit 0
+$ node scripts/check-wasm-seal.mjs
+journal seal: 28 checks pass — the published KAT, 4 composition vectors, authenticated open/tag refusal, disposal, the length guard in both directions, the key/nonce width guard, and the source↔blob binding (lib.rs, Cargo.toml, Cargo.lock hashes match the generated header — drift detection only; provenance attestation is the registered L-4 debt).

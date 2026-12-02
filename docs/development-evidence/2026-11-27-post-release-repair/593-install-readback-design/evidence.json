@@ -1,0 +1,288 @@
+{
+  "phase": 593,
+  "kind": "design and prototype evidence; nothing built",
+  "base": "b67fa9565 plus the six waiting patches 0001-0006",
+  "worktree": "/Users/thomasingalls/Code/done/.claude/worktrees/agent-a47f69c291eb34d56",
+  "productFilesChanged": [],
+  "testFilesChanged": [],
+  "design": "docs/account-install-readback-design.md",
+  "bar": "the readback accepts exactly what the complete check accepts and refuses exactly what it refuses, with the same error, and adopts an equal view",
+  "result": {
+    "unreducedSmall": {
+      "run": "review pass (lock hold 4)",
+      "ledgerShapes": 4,
+      "records": "140-260",
+      "compared": 275,
+      "agree": 275,
+      "continued": 49,
+      "fellBack": 121,
+      "completeCheck": 105,
+      "bothAccept": 89,
+      "bothRefuseSameError": 186,
+      "caseKinds": 55,
+      "existingBehaviourCasesExcluded": 4,
+      "notConstructible": 8
+    },
+    "unreducedReal": {
+      "run": "lock hold 3; not re-run at review (the added cases depend on row order, not size)",
+      "ledgers": 3,
+      "records": [
+        1402,
+        6399,
+        14999
+      ],
+      "compared": 163,
+      "agree": 163,
+      "continued": 26,
+      "fellBack": 62,
+      "completeCheck": 75,
+      "bothAccept": 46,
+      "bothRefuseSameError": 117,
+      "existingBehaviourCasesExcluded": 1,
+      "notConstructible": 6
+    },
+    "reduced": {
+      "run": "review pass (lock hold 4)",
+      "records": "89-91",
+      "compared": 11,
+      "agree": 11,
+      "continued": 6,
+      "fellBack": 5,
+      "bothAccept": 6,
+      "bothRefuseSameError": 5,
+      "foldDueCasesAgreeing": 3
+    },
+    "total": {
+      "unreduced": 438,
+      "reduced": 11,
+      "disagreements": 0
+    },
+    "controlPrototypeOff": {
+      "run": "lock hold 3, before the review cases",
+      "compared": 232,
+      "agree": 232,
+      "continued": 0
+    },
+    "ownPublisherReceipts": {
+      "beforeInstallation": "continue with the installation; agree (4 ledgers)",
+      "appendedWithInstallation": "continuation returns nothing; complete check runs; agree",
+      "appendedAfterInstallation": "both refuse 'Inbound verification refused: prefix'",
+      "appendedAlone": "continuation returns nothing; complete check runs; agree",
+      "written": "legacy single-position receipts, unreduced only"
+    },
+    "streamConflicts": "peer and own receive stream in conflict before v2 and v1 installations: both refuse 'History installation after stream conflict' (4 ledgers each)",
+    "notConstructible": [
+      "forged-epoch-below-tip on ledgers without an adoption (History checkpoint publisher cut changed); built after an adoption as adopted-install-at-old-epoch",
+      "own-cut-zero on ledgers with an earlier installation (History checkpoint coverage moved backward): built on 1 of 7 small, 0 of 3 real",
+      "own-receipts-before-install-own-cut-wrong-link-at-receipt-prefix on 1 of 4 ledgers (coverage moved backward)"
+    ],
+    "comparedFields": "verdict, error class and message, sameAccountLedger (census, delivery, inbound), and deep equality of the continuation indexes"
+  },
+  "variants": {
+    "run": "review pass (lock hold 4); unreduced of 275, reduced of 11",
+    "skip-install-event": {
+      "unreduced": 142,
+      "reduced": null
+    },
+    "no-epoch-check": {
+      "unreduced": 4,
+      "reduced": null,
+      "caughtBy": "adopted-install-at-old-epoch"
+    },
+    "no-fallback": {
+      "unreduced": 20,
+      "reduced": 0,
+      "caughtBy": "after-delivery-conflict cases; witness and epoch messages"
+    },
+    "no-final-self-receive": {
+      "unreduced": 4,
+      "reduced": 0,
+      "caughtBy": "own-cut-at-refused-position"
+    },
+    "skip-cuts": {
+      "unreduced": 76,
+      "reduced": 7
+    },
+    "skip-install-coverage": {
+      "unreduced": 8,
+      "reduced": 1
+    },
+    "no-install-chain": {
+      "unreduced": 14,
+      "reduced": 1
+    },
+    "carry-witness": {
+      "unreduced": 57,
+      "reduced": null
+    },
+    "events-lack-install": {
+      "unreduced": 49,
+      "reduced": null
+    },
+    "stale-index-epoch": {
+      "unreduced": 4,
+      "reduced": null,
+      "caughtBy": "adopted-old-checkpoint-new-epoch (indexes only)"
+    },
+    "skip-own-stream-check": {
+      "unreduced": 8,
+      "reduced": null
+    },
+    "skip-conflict-precondition (coordinator review)": {
+      "unreduced": 8,
+      "reduced": 0,
+      "caughtBy": "peer-conflict-then-v1-install, own-conflict-then-v1-install; v2 installations still fall back at the per-cut conflict check"
+    },
+    "own-publisher-continues (coordinator review)": {
+      "unreduced": 4,
+      "reduced": 0,
+      "caughtBy": "own-receipt-appended-alone"
+    },
+    "allCaught": true
+  },
+  "timingMs": {
+    "note": "node 26, readback only, same owner opened on the same rows; today = complete check with warm memo (lock hold 3; reduced from hold 4)",
+    "1402": {
+      "today": [
+        101,
+        100,
+        95
+      ],
+      "prototype": [
+        19,
+        18,
+        20
+      ]
+    },
+    "6399": {
+      "today": [
+        468,
+        451,
+        460
+      ],
+      "prototype": [
+        87,
+        88,
+        91
+      ]
+    },
+    "14999": {
+      "today": [
+        1104,
+        1079,
+        1100
+      ],
+      "prototype": [
+        215,
+        206,
+        205
+      ]
+    },
+    "reduced1722": {
+      "today": 533,
+      "prototype": 54,
+      "today_is": "forced full read (complete baseline replay)"
+    }
+  },
+  "foundAndLeft": [
+    "coverage proof accepts a saved update whose text differs under the same Yjs identifiers (coverage-note); same for both checks; storage AEAD is the layer that refuses such bytes",
+    "existing continuation refuses a peer receipt after a delivery conflict that the complete check accepts (5 ledgers)",
+    "below-frontier cut with a wrong link accepted by both, per phase 550 (decisions.md:8553)",
+    "joined device without membership: checkFull has no epoch boundary, the baseline replay has (read only)"
+  ],
+  "lock": [
+    {
+      "taken": "2026-11-29T15:06:55Z",
+      "released": "2026-11-29T15:07:11Z"
+    },
+    {
+      "taken": "2026-11-29T15:11:51Z",
+      "released": "2026-11-29T15:15:22Z"
+    },
+    {
+      "taken": "2026-11-29T15:30:23Z",
+      "released": "2026-11-29T15:43:07Z"
+    },
+    {
+      "taken": "2026-11-29T16:11:45Z",
+      "released": "2026-11-29T16:17:48Z"
+    }
+  ],
+  "refusedToolCalls": [
+    "a compound shell command writing runs.txt was refused by the worktree isolation check; the file was written with the Write tool instead, as the check asks",
+    "at review, a compound command (inline edit script plus a test run) was refused by the same check; the script was written to the scratch folder and run as a plain command"
+  ],
+  "rawLogsInScratch": "scratchpad/593b",
+  "rawLogSha256": {
+    "review-compare-small.log": "4a88631d19817e2b2c15e175697ab7ed66ce7293b2b58d016031b012dcd8d899",
+    "review-reduced-prototype.log": "5d2f558ab1237273e297aefb58c955e53ae2f0b5370808ee255149a41d939c6d",
+    "review-variant-carry-witness.log": "e07adacb51bb940427769c1affea991702a3bdda84f9b9bd24aa31f6c322fef1",
+    "review-variant-events-lack-install.log": "483d94b9a98f5ba0a99fd2bf1cef369f878eb1d205c365e8280215d8e6d487d4",
+    "review-variant-no-epoch-check.log": "b6e25ccaa992e026e7884cfca8c4976111872c463cb92c97e05f957d23c70b9e",
+    "review-variant-no-fallback.log": "0e19b4a14ea34d7703214f6c66e196a4a0978d9b4313889ffd10a287ec1153f4",
+    "review-variant-no-final-self-receive.log": "3169ee8dd9343cfb138972f22658b20b595364c784b9f42906590fbc4ab0b4ac",
+    "review-variant-no-install-chain.log": "7cd62cbb720b2abf90654378d962f5b636ee88d7b2e868894370d1c15b2b6afe",
+    "review-variant-own-publisher-continues.log": "745a1610fff7593c774e9fef08d84f5897107c87517dacf23c92833c9b5f5b68",
+    "review-variant-skip-conflict-precondition.log": "a66da204f9a31c1d698e84d5b22421131975a6e3417a884aa2ee99c09548302a",
+    "review-variant-skip-cuts.log": "2b3178d885b0773c412b31657478a3459098a4d9e326050e92dffac991c7b31b",
+    "review-variant-skip-install-coverage.log": "2dcf63c073cd0c91f3833a9d2190bf1e865bbd0558e3160a18b8a3cb719b72a1",
+    "review-variant-skip-install-event.log": "44b97d4c4031aa9d5bd0967f4e264daf8cc49520384cc04f63e0e9b1649e1e62",
+    "review-variant-skip-own-stream-check.log": "4ba314a826a95bd74a6773c2e5b6cd82ec5b968b3c17f382d5b4eb1e0d3323eb",
+    "review-variant-stale-index-epoch.log": "340c21e8e56a41654d97eb90001700d1a8def6b46875e8c496f1c8fd19f50fd1",
+    "review-reduced-variant-no-fallback.log": "a84ede93e463af54706a019db775dd8498d004baf78663fae17fc493061cd610",
+    "review-reduced-variant-no-final-self-receive.log": "3627bc8b980f791baf855b81c11fb36757366ad1819b634e86501854e110f478",
+    "review-reduced-variant-no-install-chain.log": "ad62aaeaaa669f354d6bc1dbfe2ee113e8821cebd6099c9673831ec1dba777a0",
+    "review-reduced-variant-own-publisher-continues.log": "7b32c8ce9eacdbff249ce10357552045b7dd577b61c5ca5472ae5d3477b41363",
+    "review-reduced-variant-skip-conflict-precondition.log": "4a08d35446560c988495fb20442e33f36771127777a1c46979737432cd2f0306",
+    "review-reduced-variant-skip-cuts.log": "1e7329fa39b223396f607d3b58d490d109606361cc07e9db3e056b01347856b6",
+    "review-reduced-variant-skip-install-coverage.log": "667b10dd06338a57c029f6f9637e7dcb00dea9f7a5a8dce71f67a0e9e5ff9c40",
+    "final-compare-real.log": "7dd9ffe9aaec8a279d6b8919df306f71a05a0914c16dfb30b63ff64738f264ba",
+    "final-control-off-small.log": "4301c9641e7aee334a8058da06f92185a23bf0210471b586f649867399a2bb60",
+    "final-timing.log": "495cce2261cb79d3810bd79b68ac8b8faa0edaa86c1e9f0968c5982e9562418a",
+    "coverage-note.log": "edd2f7bbc9cedab23181a07f117fa38bb8f1fc114af6fb90ac6e488eecd1b50f",
+    "supersededFirstSmallRun_try1.log": "d50be524cf7372c2ef68b81f030614b0efa55bcd8b2b5ea298958f3375027c98",
+    "supersededFinalSmall_final-compare-small.log": "ed404739664a632c10ad9427242e36a5060b7975b7b3f9b5c1b51f31c3e79079"
+  },
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-29",
+    "built": false,
+    "securityReview": "this is not one; for the operator's Codex review",
+    "bar": "a cheaper check counts only if it accepts and refuses exactly what the complete check does (from the operator's words of 2026-11-29)",
+    "recounted": {
+      "firstHandBack": {
+        "small": 232,
+        "realSize": 163,
+        "reduced": 11
+      },
+      "secondHandBack": {
+        "small": 275
+      },
+      "acceptedWhereCompleteRefuses": 0,
+      "bothAcceptWithUnequalViewOrIndexes": 0
+    },
+    "ownVariants": {
+      "count": 3,
+      "notCaughtByTheFirstComparison": [
+        "no refusal of an installation after a receive-side stream conflict",
+        "own-publisher receipts continue too"
+      ],
+      "afterTheBuilderAddedCases": "both caught in the coordinating session's own run (8 and 4 of 275)"
+    },
+    "findingsThatExistToday": [
+      "the complete check compares identifiers, not text (COVERAGE-SAME-IDENTITY)",
+      "after a delivery conflict the continuation refuses a peer receipt the complete check accepts (LEDGER-CONTINUATION-DELIVERY-CONFLICT)"
+    ],
+    "notCheckedByTheCoordinatingSession": [
+      "section 4.2 line by line",
+      "the real-size comparison and the timings were not run again"
+    ],
+    "forTheOperator": [
+      "nothing approved or built",
+      "about a fifth of the re-check in node; sync waits that much less behind an install",
+      "amends four recorded lines",
+      "not a tool-checked proof; no browser or phone; reduced devices at small size",
+      "if built: after phase 591 is settled, with the complete check due soon after, and the comparison as a permanent test first"
+    ]
+  }
+}

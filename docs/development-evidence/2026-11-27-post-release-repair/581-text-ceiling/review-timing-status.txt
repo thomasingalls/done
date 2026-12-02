@@ -1,0 +1,5 @@
+lock taken 11:46:54; load 3.15 3.76 5.11
+pnpm build exit 0
+playwright exit 0
+load after 2.79 3.56 4.86
+spec removed, lock released 11:48:54

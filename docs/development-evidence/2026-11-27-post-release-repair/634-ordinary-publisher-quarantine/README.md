@@ -1,0 +1,29 @@
+# Phase 634 — An attributable contradiction leaves ordinary editing available
+
+| Evidence the device has | Editor and sync | After offline reopen |
+|---|---|---|
+| A newly received, authenticated position contradicts a verified claim | Refuse the complete incoming envelope before storage or display. Keep the last accepted position and skip that publisher. Local editing, uploading and other publishers continue. If a grouped read contains the dispute, re-read singly to preserve every eligible earlier position. | Previously admitted writing opens. The refused envelope left no durable evidence, so the notice and maintenance block return only if the device encounters the contradiction again. |
+| Previously admitted positions contradict | Preserve normal replay, including later local writing that depends on the disputed envelope. Stop the publisher of the later authenticated local observation. | Both original receipts remain. The notice and maintenance block are reconstructed. In the signed fixture, the text includes AX! and the opened Yjs document has neither pending structs nor pending deletions. |
+| Two authenticated envelopes at one publisher position also contradict at the same clocks | Retain the first writing and both receipts, halt account sync and keep local editing. The editor shows “Two saved records disagree about the same edit. Keep this copy and open another device to check your writing.” The send and receive lanes report conflict. | The device reopens with the edit, both receipts, the notice and the networking halt. The signed-fork rule takes precedence. |
+
+During an observed dispute ordinary Account compaction already retains every content row. The owning session also refuses local reduction, creation, verification, pruning and installation of checkpoints. New disputed input supplies no signed local acknowledgement. Closure releases the session's in-memory stop. Another device can complete a valid checkpoint prune while the refusing device is offline, or the operator can restore an older service copy. Either can remove the sole remaining service copy of a refused envelope. If that happens, this device cannot recover those original bytes from the service's cut receipt. A future durable evidence record belongs to the [repair and prevention backlog](../../../product-backlog.md).
+
+When two different publishers supplied the claims, the receiver stops the publisher of the later local arrival. Reversing that order on generated devices admitted A and B respectively and stopped opposite publishers. The order identifies who supplied the later envelope locally. It cannot assign fault or reconcile the two documents. A source capsule or checkpoint can establish an earlier observation without identifying a responsible remote stream.
+
+## Open rulings
+
+- **WAITING on unattributable evidence.** If a saved or merged original lacks enough provenance to order and attribute a proved contradiction, ordinary opening can still show the approved notice and withhold the workspace. Should such a device offer a read-only export of its prior projection? Keeping it stopped preserves the evidence. Making editing available would need a rule for incoming streams and the projection that subsequent writing could depend on.
+- **WAITING on the live-only notice.** The approved sentence fits the signed fork and the legacy case with both records saved. For a newly refused position it describes two saved records even though this device kept only the first. Should the notice distinguish a received edit that disagrees with saved writing and identify that one device's updates have stopped? The current sentence is used unchanged.
+
+## Focused checks
+
+The generated three-device fixture uses real owner operations, service signatures and fake IndexedDB in Chromium. It checks an edited legacy reopen, a live refusal and rediscovery at the same position, third-device delivery, acceptance of the receiver's own upload, refusal of Create/Verify/Prune and local reduction, the signed same-position fork, both cross-publisher receive orders, and a grouped read with an eligible predecessor. The physical-reduction checkpoint-install regression runs beside these six cases. All seven native cases and 127 focused tests across eight Vitest files passed. Worker status and the offline notice have directed controls. During development the shared fixture enabled an optional batch-transport fallback even during ordinary reduction setup. One run returned the allowed activity-or-journal deferral before physical reduction. The fallback is now confined to the batched-receive case. The unchanged reduction requirement passed on rerun. That refusal code does not identify the specific activity that won the race. The unaffected comparison still rejects missing admitted writing, and an unlabelled dispute cannot name a publisher.
+
+| Omitted from the test build | Assertion that failed |
+|---|---|
+| Incoming identity preflight | The contradictory position was recorded. |
+| Recording the stopped publisher | The owner failed to report the dispute. |
+| Refusing maintenance in the disputed state | The history command unexpectedly succeeded. |
+| Narrowing a disputed batch to one position | The owner stopped the publisher before its honest predecessor could be admitted. |
+
+Run the native cases with `node --test --test-name-pattern='ordinary Account quarantines|retired checkpoint cut on a physically reduced device' test/account-ceremony/content-transfer.test.mjs`. Set `IDENTITY_QUARANTINE_CONTROL` to `admission`, `stop`, or `maintenance` for the live case, or `prefix` for the batched case, to repeat the corresponding omission. The scope of the identity comparator is the ordinary pre-reduction reader from phases 626–627. An unresolved previously reduced baseline and a durable refusal record remain separate work. The released app and a physical phone were outside this check.

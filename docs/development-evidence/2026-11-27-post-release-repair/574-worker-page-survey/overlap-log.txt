@@ -1,0 +1,68 @@
+2026-11-28 21:26:31 [before-build] load 4.23 5.17 4.61
+  none
+2026-11-28 21:31:23 [before-build2] load 3.78 4.34 4.39
+  none
+2026-11-28 21:31:34 [trial-seed] load 3.42 4.24 4.35
+  none
+2026-11-28 21:31:54 [trial-seed-2] load 2.78 4.05 4.28
+  none
+2026-11-28 21:33:04 [trial-seed-3] load 3.04 3.90 4.21
+  none
+2026-11-28 21:35:14 [seed-noauto:before] load 5.53 4.64 4.46
+  none
+2026-11-28 21:36:51 [seed-noauto:after] load 8.22 5.49 4.78
+  none
+2026-11-28 21:36:51 [s2000-noauto:before] load 8.22 5.49 4.78
+  none
+2026-11-28 21:38:49 [s2000-noauto:after] load 5.11 5.27 4.79
+  none
+2026-11-28 21:39:09 [s2000-release-reduce:before] load 4.81 5.19 4.77
+  none
+2026-11-28 21:42:24 [s2000-release-reduce:after] load 4.06 4.94 4.77
+  other:  3488        01:20 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disab
+  other:  3489        01:20 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=gpu-process --no-sandbox --disable-breakpad --headless --use-
+  other:  3490        01:20 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=utility --utility-sub-type=network.mojom.NetworkService --lan
+  other:  3491        01:20 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=renderer --headless=old --no-sandbox --disable-back-forward-c
+  other:  3505        01:20 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=renderer --headless=old --no-sandbox --disable-back-forward-c
+2026-11-28 21:43:40 [open-2000-r1:before] load 5.08 4.95 4.78
+  none
+2026-11-28 21:43:54 [open-2000-r1:after] load 5.57 5.08 4.83
+  none
+2026-11-28 21:43:54 [open-2000-r2:before] load 5.57 5.08 4.83
+  none
+2026-11-28 21:44:08 [open-2000-r2:after] load 6.79 5.36 4.93
+  none
+2026-11-28 21:44:08 [open-1000-r1:before] load 6.79 5.36 4.93
+  none
+2026-11-28 21:44:18 [open-1000-r1:after] load 6.28 5.30 4.91
+  none
+2026-11-28 21:44:19 [open-seed-r1:before] load 6.28 5.30 4.91
+  none
+2026-11-28 21:44:25 [open-seed-r1:after] load 6.18 5.29 4.91
+  none
+2026-11-28 21:44:26 [openB-2000-r1:before] load 6.18 5.29 4.91
+  none
+2026-11-28 21:44:38 [openB-2000-r1:after] load 5.43 5.18 4.88
+  none
+2026-11-28 21:44:38 [open-2000-dist:before] load 5.43 5.18 4.88
+  none
+2026-11-28 21:44:52 [open-2000-dist:after] load 6.88 5.50 5.00
+  none
+2026-11-28 21:48:05 [s2000-profile:before] load 4.18 4.94 4.87
+  none
+2026-11-28 21:49:37 [s2000-profile:after] load 5.68 5.12 4.94
+  none
+2026-11-28 22:03:56 [before-build-573] load 4.33 4.66 4.89
+  none
+2026-11-28 22:05:40 [r573-reduced:before] load 4.23 4.54 4.81
+  none
+2026-11-28 22:07:44 [r573-reduced:after] load 5.68 5.40 5.14
+  none
+2026-11-28 22:08:03 [r573-type1:before] load 4.77 5.22 5.08
+  none
+2026-11-28 22:08:50 [r573-type1:after] load 4.12 5.05 5.03
+  none
+2026-11-28 22:09:24 [r573-type2:before] load 3.06 4.68 4.90
+  none
+2026-11-28 22:10:12 [r573-type2:after] load 10.87 6.20 5.43
+  none

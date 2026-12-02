@@ -1,0 +1,39 @@
+"""phase 591 gate: per run and device, the idle maximum, the bound, and every card after the
+admission (from the moment the install starts on that device, r:fetch, to 20 s after the Verify
+ended) over the bound, with the card's turn relative to the install. Also the cards in the 2 s
+before the install starts, reported apart (they belong to the Verify command, not the install).
+python3 -I gate591.py <run.json> [...]"""
+import json, sys
+
+for path in sys.argv[1:]:
+    d = json.load(open(path))
+    m = d['marks']
+    t0, idle_end = m['typing'], m['idleEnd']
+    verifies = [c for c in d['commands'] if c['name'].startswith('verify') and c.get('endAt')]
+    print('== %s rtt=%s reduce=%s' % (path.split('/')[-1], d['rtt'], d['reduce']))
+    for role in 'AB':
+        seen = d['page'][role]['seen']
+        ct = [(c['slot'], seen[c['id']][0] - c['slot']) for c in d['cards']
+              if c['role'] == role and not c.get('error') and c['id'] in seen]
+        idle = [ms for s, ms in ct if t0 + 10000 <= s <= idle_end]
+        mx = max(idle)
+        bound = max(2 * mx, mx + 100)
+        wm = d['worker'][role].get('m', [])
+        fetches = [r[0] for r in wm if r[1] == 'r:fetch']
+        results = [(r[0], r[2]) for r in wm if r[1] == 'r:result']
+        for v in verifies:
+            end = v['endAt']
+            # the install that followed this admission on this device
+            inst = next((r for r in results if r[0] >= end - 2000 and r[1] == 'installed'), None)
+            start = max((f for f in fetches if inst and f <= inst[0]), default=end)
+            # After the admission: from the Verify's end (the admission is recorded then) or the
+            # install's start, whichever is first, to 20 s after the Verify ended.
+            start = min(start, end)
+            after = [(s, ms) for s, ms in ct if start <= s <= end + 20000]
+            before = [(s, ms) for s, ms in ct if end - 2000 <= s < start]
+            over = [(round((s - start) / 1000, 2), ms) for s, ms in after if ms > bound]
+            print('  %s %s: idle max %d, bound %d; install %s (started %+.1f s from the Verify end, result %+.1f s); after: n=%d max=%d over=%s; before it (Verify): max=%d' % (
+                role, v['name'], mx, bound, inst[1] if inst else 'NONE', (start - end) / 1000,
+                ((inst[0] - end) / 1000) if inst else 0, len(after), max((ms for s, ms in after), default=0), over,
+                max((ms for s, ms in before), default=0)))
+    print('  missing', d['missingAfterSettle']['counts'], 'errors', len(d['errors']))

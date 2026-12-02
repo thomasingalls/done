@@ -1,0 +1,56 @@
+#!/bin/zsh
+# lab594: the shared browser lock (phase 583's lock.sh, this phase's paths). Sourced by build.sh and
+# run.sh. take_lock waits up to 30 minutes, trying every 15 s; on timeout it removes the lock only if
+# no test process runs (stale), and says so. quiet_wait (part B) waits, holding the lock, up to
+# QUIET_MAX s for no other test process and a one-minute load under QUIET_LOAD, and records it.
+S=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad
+B=$S/594b
+L=$S/locks/browser
+W=/Users/thomasingalls/Code/done/.claude/worktrees/agent-ae7fc98ca6a663ef3
+IDX=$B/runs/index.txt
+mkdir -p $B/runs
+others() {
+  pgrep -fl 'vitest|playwright test|node --test|chrome-headless-shell|Chromium|Google Chrome for Testing' \
+    | grep -v lab594 | cut -c1-140 | tr '\n' ';'
+}
+take_lock() {
+  local deadline=$(( $(date +%s) + 1800 ))
+  while ! mkdir $L 2>/dev/null; do
+    if (( $(date +%s) >= deadline )); then
+      local o="$(others)"
+      echo "lock wait over 30 min $(date +%T); owner: $(cat $L/owner 2>/dev/null); test processes: ${o:-none}" >> $IDX
+      if [ -z "$o" ]; then
+        rm -rf $L
+        mkdir $L || return 1
+        echo "stale lock removed and taken $(date +%T)" >> $IDX
+        break
+      fi
+      return 1
+    fi
+    sleep 15
+  done
+  echo "594" > $L/owner
+  echo "lock taken $(date +%T)" >> $IDX
+  return 0
+}
+release_lock() {
+  rm -rf $L
+  echo "lock released $(date +%T)" >> $IDX
+}
+quiet_wait() {
+  local max=${QUIET_MAX:-900} limit=${QUIET_LOAD:-4.0}
+  local deadline=$(( $(date +%s) + max )) since=$(date +%s)
+  while true; do
+    local o="$(pgrep -fl 'vitest|playwright test|node --test' | grep -v lab594 | cut -c1-140 | tr '\n' ';')"
+    local one=$(sysctl -n vm.loadavg | awk '{print $2}')
+    if [ -z "$o" ] && (( one < limit )); then
+      echo "quiet after $(( $(date +%s) - since )) s $(date +%T): load $(sysctl -n vm.loadavg), no other test process" >> $IDX
+      return 0
+    fi
+    if (( $(date +%s) >= deadline )); then
+      echo "not quiet after ${max} s $(date +%T): load $(sysctl -n vm.loadavg) others: ${o:-none}; running anyway" >> $IDX
+      return 0
+    fi
+    sleep 15
+  done
+}

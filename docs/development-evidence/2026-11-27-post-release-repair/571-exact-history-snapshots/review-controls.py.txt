@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Reviewer's controls for phase 571. Each variant edits one product file, runs five unit files and
+three account-history node files, restores the file and checks its sha256. Usage: controls.py [names...]"""
+import hashlib, json, re, subprocess, sys, pathlib
+
+ROOT = pathlib.Path('/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1')
+OUT = pathlib.Path(__file__).parent
+UNIT = ['test/historyCommandSteps.test.ts', 'test/automaticServiceHistory.test.ts',
+        'test/accountSessionBridge.test.ts', 'test/accountHistory.test.tsx', 'test/historyInstallBound.test.ts']
+NODE = ['test/account-history/exact-snapshots.test.mjs', 'test/account-history/checkpoint.test.mjs',
+        'test/account-history/automation.test.mjs']
+CP = 'src/crdt/historyCheckpoint.ts'
+VARIANTS = {
+    # The verifier compares the two state vectors only: an extra deletion or rewritten content passes.
+    'X2': (CP, "    if (!sameDocState(doc, baseline))\n",
+               "    if (hex(Y.encodeStateVector(doc)) !== hex(Y.encodeStateVector(baseline)))\n"),
+    # The two checks run in the other order: a snapshot that omits accepted writing is reported as
+    # holding writing that was not accepted, which sends the person to the wrong remedy.
+    'X4': (CP, "    if (!sameDocState(doc, check)) throw Error('History checkpoint omits accepted writing');\n    // Nothing the replay lacks: no insertion, deletion or other content under an accepted identifier.\n    if (!sameDocState(doc, baseline))\n      throw new HistoryRefusal(\n        'history-unaccepted-writing',\n        'History checkpoint holds writing that was not accepted',\n      );\n",
+               "    if (!sameDocState(doc, baseline))\n      throw new HistoryRefusal(\n        'history-unaccepted-writing',\n        'History checkpoint holds writing that was not accepted',\n      );\n    if (!sameDocState(doc, check)) throw Error('History checkpoint omits accepted writing');\n"),
+    # The scheduler parks a refused Verify but halts on a refused Resume (a sole device's own snapshot).
+    'X5': ('src/account/automaticHistoryMaintenance.ts',
+           "        (command === 'verify' || command === 'resume') &&\n",
+           "        command === 'verify' &&\n"),
+    # The live wiring calls every history refusal this one, so any refused Verify is parked, not halted.
+    'X8': ('src/crdt/accountReceive.ts',
+           "          cause instanceof HistoryRefusal && cause.code === 'history-unaccepted-writing',\n",
+           "          cause instanceof HistoryRefusal,\n"),
+}
+
+def sha(p):
+    return hashlib.sha256((ROOT / p).read_bytes()).hexdigest()
+
+def run():
+    failed = []
+    report = OUT / 'vitest.json'
+    report.unlink(missing_ok=True)
+    u = subprocess.run(['pnpm', 'exec', 'vitest', 'run', *UNIT, '--maxWorkers=1', '--reporter=json',
+                        '--outputFile=' + str(report)], cwd=ROOT, capture_output=True, text=True, timeout=900)
+    total = 0
+    if report.exists():
+        data = json.loads(report.read_text())
+        total = data.get('numTotalTests', 0)
+        for f in data.get('testResults', []):
+            for t in f.get('assertionResults', []):
+                if t.get('status') != 'passed':
+                    failed.append('unit :: ' + t['title'][:140])
+            if f.get('status') != 'passed' and not f.get('assertionResults'):
+                failed.append('unit :: FILE FAILED ' + pathlib.Path(f['name']).name)
+    elif u.returncode:
+        failed.append('unit :: no report, exit ' + str(u.returncode))
+    n = subprocess.run(['node', '--test', '--test-concurrency=1', *NODE], cwd=ROOT,
+                       capture_output=True, text=True, timeout=1200)
+    out = n.stdout + n.stderr
+    for line in out.split('\n'):
+        m = re.match(r'^✖ (.*?)( \([0-9.]+ms\))?$', line)
+        if m and 'node :: ' + m.group(1)[:140] not in failed:
+            failed.append('node :: ' + m.group(1)[:140])
+    tests = re.search(r'ℹ tests (\d+)', out)
+    return u.returncode, n.returncode, failed, total, int(tests.group(1)) if tests else None
+
+names = sys.argv[1:] or list(VARIANTS)
+results = {}
+for name in names:
+    if name == 'NONE':
+        ucode, ncode, failed, ut, nt = run()
+        results[name] = {'unitExit': ucode, 'nodeExit': ncode, 'unitTests': ut, 'nodeTests': nt, 'failed': failed}
+        print(name, 'unit', ucode, ut, 'node', ncode, nt, 'failed', len(failed), flush=True)
+        for f in failed: print('   ', f, flush=True)
+        continue
+    path, old, new = VARIANTS[name]
+    original = (ROOT / path).read_text()
+    before = sha(path)
+    assert original.count(old) == 1, (name, 'anchor count', original.count(old))
+    try:
+        (ROOT / path).write_text(original.replace(old, new))
+        ucode, ncode, failed, ut, nt = run()
+    finally:
+        (ROOT / path).write_text(original)
+    assert sha(path) == before, (name, 'not restored')
+    results[name] = {'file': path, 'unitExit': ucode, 'nodeExit': ncode, 'failed': failed, 'restored': before}
+    print(name, 'unit', ucode, 'node', ncode, 'failed', len(failed), flush=True)
+    for f in failed[:6]: print('   ', f, flush=True)
+    if len(failed) > 6: print('    … and', len(failed) - 6, 'more', flush=True)
+(OUT / ('controls-' + '-'.join(names)[:70] + '.json')).write_text(json.dumps(results, indent=2))

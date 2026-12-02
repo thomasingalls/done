@@ -1,0 +1,101 @@
+diff --git a/scripts/performance/send-cost/harness.ts b/scripts/performance/send-cost/harness.ts
+index d29fea844..55a25de34 100644
+--- a/scripts/performance/send-cost/harness.ts
++++ b/scripts/performance/send-cost/harness.ts
+@@ -71,6 +71,16 @@ async function launch(profile: string) {
+   return context;
+ }
+ async function openDriver(page: Page, actor: Actor) {
++  // LAB 567i (never committed): the index-bound knob, set in every Worker as soon as it exists.
++  const knob = process.env['LAB567_INDEX_MAX_ROWS'];
++  if (knob && actor.role === 'A')
++    page.on('worker', (w) => {
++      void w
++        .evaluate((rows) => {
++          (globalThis as { __lab567?: unknown }).__lab567 = { indexMaxRows: rows };
++        }, Number(knob))
++        .catch(() => {});
++    });
+   await restoreAuthenticator(page, actor.credentials);
+   await page.goto(origin + driverPath);
+   await expect.poll(() => page.evaluate(() => !!globalThis.sendCost)).toBe(true);
+diff --git a/src/crdt/incrementalAccountLedger.ts b/src/crdt/incrementalAccountLedger.ts
+index 2e4f29313..7c93112f7 100644
+--- a/src/crdt/incrementalAccountLedger.ts
++++ b/src/crdt/incrementalAccountLedger.ts
+@@ -91,8 +91,11 @@ export interface AccountLedgerView {
+ }
+ // Bound the additional semantic indexes. The existing byte-owning carrier/view remains unchanged.
+ // Large views use the reference, rather than accumulate an additional unbounded cache.
+-const INDEX_MAX_ROWS = 32768,
+-  INDEX_MAX_BYTES = 32 * 1024 * 1024;
++// LAB 567i (never committed): bounds read through a global knob so one process can switch modes.
++const lab567 = () =>
++  (globalThis as { __lab567?: { indexMaxRows?: number; indexMaxBytes?: number } }).__lab567;
++const indexMaxRows = () => lab567()?.indexMaxRows ?? 32768,
++  indexMaxBytes = () => lab567()?.indexMaxBytes ?? 32 * 1024 * 1024;
+ export type AccountRecordOwnership = 'shared' | 'cloned';
+ /** The index gate (phase 554): the logical and physical row bounds only, with no graph walk.
+  * Since phase 538 retained bytes are reported, never a gate; the raw record byte bound stays in
+@@ -108,10 +111,10 @@ export function accountLedgerIndexBounds(
+   if (!Number.isSafeInteger(proofBytes) || proofBytes < 0)
+     captureError('Invalid index byte observation');
+   let logicalRows = records.length;
+-  if (logicalRows > INDEX_MAX_ROWS) return { logicalRows, eligible: false };
++  if (logicalRows > indexMaxRows()) return { logicalRows, eligible: false };
+   for (const entry of view.census.entries) {
+     logicalRows += inboundEntryExtent(entry).count - 1;
+-    if (logicalRows > INDEX_MAX_ROWS) return { logicalRows, eligible: false };
++    if (logicalRows > indexMaxRows()) return { logicalRows, eligible: false };
+   }
+   return { logicalRows, eligible: true };
+ }
+@@ -223,8 +226,8 @@ export async function indexVerifiedLedger(
+   if (view.census.entries.some((entry) => entry.extent) && proofBytes === undefined) return;
+   if (
+     counter.v !== 2 ||
+-    records.length > INDEX_MAX_ROWS ||
+-    records.reduce((n, r) => n + r.bytes.length, 0) > INDEX_MAX_BYTES
++    records.length > indexMaxRows() ||
++    records.reduce((n, r) => n + r.bytes.length, 0) > indexMaxBytes()
+   )
+     return;
+   if (!accountLedgerIndexBounds(view, records, proofBytes, recordOwnership).eligible) return;
+@@ -236,7 +239,7 @@ export async function indexVerifiedLedger(
+       const x = sourceIndex(row.bytes, row.seq, route);
+       if (!sources.has(x.id)) {
+         sourceCount += x.index.sources.length;
+-        if (sourceCount > INDEX_MAX_ROWS) return;
++        if (sourceCount > indexMaxRows()) return;
+         sources.set(x.id, x.index);
+       }
+     }
+@@ -343,8 +346,8 @@ async function extendLedgerContinuation(
+     !old ||
+     !added ||
+     counter.v !== 2 ||
+-    records.length > INDEX_MAX_ROWS ||
+-    records.reduce((n, r) => n + r.bytes.length, 0) > INDEX_MAX_BYTES
++    records.length > indexMaxRows() ||
++    records.reduce((n, r) => n + r.bytes.length, 0) > indexMaxBytes()
+   )
+     return;
+   const usage = accountLedgerIndexBounds(
+@@ -359,7 +362,7 @@ async function extendLedgerContinuation(
+   for (const row of added)
+     if (!content(row)) {
+       logicalWork += inboundReceiptByteWork(row.bytes, base) - 1;
+-      if (logicalWork > INDEX_MAX_ROWS) return;
++      if (logicalWork > indexMaxRows()) return;
+     }
+   const incoming = new Map<
+     OpenedRecord,
+@@ -435,7 +438,7 @@ async function extendLedgerContinuation(
+         spool.sourceRecords.push(row);
+         if (!indexes.sources.has(x.id)) {
+           indexes.sourceCount += x.index.sources.length;
+-          if (indexes.sourceCount > INDEX_MAX_ROWS) return;
++          if (indexes.sourceCount > indexMaxRows()) return;
+           indexes.sources.set(x.id, x.index);
+         }
+         continue;

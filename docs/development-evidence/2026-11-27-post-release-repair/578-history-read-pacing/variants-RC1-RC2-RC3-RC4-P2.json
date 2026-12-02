@@ -1,0 +1,105 @@
+{
+ "base": "30c2b4ad7",
+ "before": {
+  "src/account/historyMaintenance.ts": "0893bb7b19c6868e0736195b98c3aefc9be44c0070bd2ba2c989d08332fc81dc",
+  "src/account/historyPacing.ts": "ab97d1a5aa9c75865aeadd83ce58ac16b5a03ffb527bea3442e4b8173e6400d4",
+  "src/account/privateDeliveryHttp.ts": "fccb2703e36fb2480bc46df6ce82c8b9c5d59dd7c6eddc18fe7a13cf5daa962c",
+  "src/account/requestPacing.ts": "4c397312198831ef6fde61f46aae736983dda5cfff396ae886d5ebedd7a3241b",
+  "src/account/scopedTransport.ts": "8058d576444bbcf56310830a362fe96522c790cee970d15f27fbbd5f5a639ace",
+  "src/crdt/accountReceive.ts": "d1c271f2df5acfae9dec8bb8c1f92f34615e3ca8176a3e573d2e913043e8add0",
+  "src/crdt/historyCommand.ts": "c8ce7b6b67f15523c299428e7672a68395b9743aa0e899dda7bc1a4808db0cf5",
+  "src/crdt/historyOwner.ts": "a72830fc8f7048e0f7af3d44b5502fbde8791f3d3315b8a159b8950048c080ed",
+  "src/crdt/historySource.ts": "b16efca1db30e19d835ce50a11f50e08f6c3b3a4ec955ed6bb990252a23937af"
+ },
+ "results": {
+  "P2": {
+   "file": "src/account/historyMaintenance.ts",
+   "what": "an exchange is signed before its admission: the wait comes between signing and sending",
+   "unit": {
+    "passed": 72,
+    "failed": [
+     "historyCommandSteps.test.ts: an exchange is not signed or sent once the command may no longer continue (phase 569, at review)",
+     "historyCommandSteps.test.ts: a paced command builds and signs every request after its own admission, one at a time, and sends it at once: every exchange and every replay read (2,207 positions; phase 578)",
+     "historyCommandSteps.test.ts: a refusal for capacity is waited out and signed afresh however many come in a row, for a replay read and for an exchange; any other failure still ends the command at once (phase 578)",
+     "historyCommandSteps.test.ts: round 2, C: an exchange checks progress before it creates its expiry, so a progress read that goes through the storage queue and takes 31 s cannot leave a signed request to expire unsent (Codex finding 3)",
+     "historyCommandSteps.test.ts: round 2, C: custody that changes while an exchange is signed makes the check after signing a storage read; when that read takes 31 s the request is not sent but built and signed afresh, and goes out with its whole 30 s ahead",
+     "historyCommandSteps.test.ts: round 2, C: progress saved behind the command while an exchange is signed is still refused before the request is sent: the check after signing stays (phase 578)"
+    ]
+   },
+   "node": {
+    "passed": 17,
+    "failed": []
+   },
+   "seconds": 48.6
+  },
+  "RC1": {
+   "file": "src/account/historyMaintenance.ts",
+   "what": "no progress check before the expiry is created, only after signing (the order before round 2, here with the rebuild)",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyCommandSteps.test.ts: Create reads none of this device's own writing: one storage step fewer, and the snapshot it publishes is exactly the accepted replay (phase 571)",
+     "historyCommandSteps.test.ts: an exchange is not signed or sent once the command may no longer continue (phase 569, at review)",
+     "historyCommandSteps.test.ts: round 2, C: an exchange checks progress before it creates its expiry, so a progress read that goes through the storage queue and takes 31 s cannot leave a signed request to expire unsent (Codex finding 3)"
+    ]
+   },
+   "node": {
+    "passed": 17,
+    "failed": []
+   },
+   "seconds": 46.5
+  },
+  "RC2": {
+   "file": "src/account/historyMaintenance.ts",
+   "what": "no rebuild: a request whose check after signing took 31 s is sent anyway",
+   "unit": {
+    "passed": 77,
+    "failed": [
+     "historyCommandSteps.test.ts: round 2, C: custody that changes while an exchange is signed makes the check after signing a storage read; when that read takes 31 s the request is not sent but built and signed afresh, and goes out with its whole 30 s ahead"
+    ]
+   },
+   "node": {
+    "passed": 17,
+    "failed": []
+   },
+   "seconds": 49.0
+  },
+  "RC3": {
+   "file": "src/account/historyMaintenance.ts",
+   "what": "no progress check after signing (the second round's first version)",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyCommandSteps.test.ts: Create reads none of this device's own writing: one storage step fewer, and the snapshot it publishes is exactly the accepted replay (phase 571)",
+     "historyCommandSteps.test.ts: round 2, C: custody that changes while an exchange is signed makes the check after signing a storage read; when that read takes 31 s the request is not sent but built and signed afresh, and goes out with its whole 30 s ahead",
+     "historyCommandSteps.test.ts: round 2, C: progress saved behind the command while an exchange is signed is still refused before the request is sent: the check after signing stays (phase 578)"
+    ]
+   },
+   "node": {
+    "passed": 16,
+    "failed": [
+     "catalog rollback and progress changes during async signing refuse"
+    ]
+   },
+   "seconds": 46.3
+  },
+  "RC4": {
+   "file": "src/account/historyMaintenance.ts",
+   "what": "the order before round 2 exactly: no check before the expiry and no rebuild",
+   "unit": {
+    "passed": 74,
+    "failed": [
+     "historyCommandSteps.test.ts: Create reads none of this device's own writing: one storage step fewer, and the snapshot it publishes is exactly the accepted replay (phase 571)",
+     "historyCommandSteps.test.ts: an exchange is not signed or sent once the command may no longer continue (phase 569, at review)",
+     "historyCommandSteps.test.ts: round 2, C: an exchange checks progress before it creates its expiry, so a progress read that goes through the storage queue and takes 31 s cannot leave a signed request to expire unsent (Codex finding 3)",
+     "historyCommandSteps.test.ts: round 2, C: custody that changes while an exchange is signed makes the check after signing a storage read; when that read takes 31 s the request is not sent but built and signed afresh, and goes out with its whole 30 s ahead"
+    ]
+   },
+   "node": {
+    "passed": 17,
+    "failed": []
+   },
+   "seconds": 46.5
+  }
+ }
+}

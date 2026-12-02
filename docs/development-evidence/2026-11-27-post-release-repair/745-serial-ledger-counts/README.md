@@ -1,0 +1,7 @@
+# Phase 745 · Count the repeated cold ledger verification
+
+The phase 743 service authenticated 35,000 ledger rows in the first latest read and the same 35,000 again in the first prune. Its next two prunes authenticated zero historical rows in the census. The per-request counter runs inside the existing ledger row authenticator, including both accepted and refused decisions. It excludes served-cut checks and the separate operations that issue and check retirement receipts. Zero is specific to the census.
+
+The release arm ran the phase 744 serial owner with disposable signed data and a single cold service process at 1 GiB. The first latest read took 13.59 s. The three prunes took 15.94 s, 3.19 s and 3.39 s. The 17 requests and two one-second inter-slice waits took 38.68 s. The owner verified the exact target and the three progress replies. SQLite showed 6,144 retired rows inside the expected prefix, zero beyond it. [Release observations](release.json)
+
+Run `python3 prepare.py release` from this directory. From the repository root run `gtimeout --kill-after=5s 12m node <printed-path> 35000 sha256:33ff9242359c7718770924aaf314cdf9e59b52684de7e52b899aa388581008a2`. The driver mounts a read-only, counted copy of delivery.ts from signed commit 3983e9baf. Its candidate mode takes that file from the working source. All other product modules come from the image. Each run generates its own equivalent ledger. The counter stays in the test overlay.

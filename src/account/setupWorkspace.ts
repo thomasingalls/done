@@ -7,7 +7,7 @@ import type { SyncRuntime } from '../crdt/accountSyncDriver';
 import { openOwnedSyncingAccountWorkspace } from '../crdt/accountReceive';
 export type SetupWorkspacePort = Pick<
   AdmittedWorkspace,
-  'status' | 'onStatus' | 'close' | 'whenDurable'
+  'identityReadOnly' | 'status' | 'onStatus' | 'close' | 'whenDurable'
 >;
 export interface SetupWorkspaceExecution<W extends SetupWorkspacePort> {
   open(

@@ -1,3 +1,4 @@
+import { openingCoverageNotice } from '../account/coverageIdentityNotice';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { SetupConfig } from '../account/setupProgress';
 import { createWorkerAccountRecovery } from './accountRecoveryWorker';
@@ -84,9 +85,10 @@ export function AccountRecoveryApp({
       } catch (cause) {
         if (!life.current.signal.aborted)
           setError(
-            cause instanceof Error
-              ? cause.message
-              : 'Recovery could not finish. Retry the saved step.',
+            openingCoverageNotice(cause) ??
+              (cause instanceof Error
+                ? cause.message
+                : 'Recovery could not finish. Retry the saved step.'),
           );
       } finally {
         operating.current = undefined;

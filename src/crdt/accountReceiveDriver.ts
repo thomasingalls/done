@@ -3,7 +3,12 @@ import { type AccountAccess } from '../account/accountHttp';
 import type { DriverClock, DriverGate } from './accountDriver';
 export const RECEIVE_POLL_MS = 5000;
 export const RECEIVE_YIELD_MS = 50;
-export type ReceiveHalt = 'conflict' | 'operation-failed' | 'inbound-size' | 'response-too-large';
+export type ReceiveHalt =
+  | 'conflict'
+  | 'operation-failed'
+  | 'inbound-size'
+  | 'response-too-large'
+  | 'history-key-unavailable';
 /** Which size refusal halted receive, beside the unchanged `inbound-size` reason (phase 544).
  * Presentation only: the halt and its retry read the reason, never this. */
 export interface ReceiveHaltDetail {
@@ -229,7 +234,9 @@ export async function driveReceiveStep(
     kind:
       after.receivedThrough > before.receivedThrough
         ? 'progress'
-        : result.kind === 'empty'
+        : result.kind === 'empty' ||
+            result.kind === 'publisher-stopped' ||
+            result.kind === 'retry-single'
           ? 'idle'
           : gate() !== 'ready'
             ? 'paused'

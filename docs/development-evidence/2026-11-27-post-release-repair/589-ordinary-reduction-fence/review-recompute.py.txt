@@ -1,0 +1,22 @@
+"""Phase 589, at review: the fence of each measured commit recomputed by the coordinating session
+from the raw run files (runs.tar.gz unpacked), without the builder's summary script. A fence is
+the harness's record of the page's fence call and its reply. For the keys run, each fence and each
+key pressed inside it: when in the fence it was pressed, and how long the fence then still had to
+run, which is how long that key waited (the record's own in-field figures are within about 1 ms
+of it).
+Run from the unpacked folder: python3 -I review-recompute.py.txt"""
+import json
+for label in ['m1100', 'm2000', 'm4000']:
+    d = json.load(open('runs/%s/result.json' % label))
+    f = [x['fence'] for x in d['fences'] if x.get('found')]
+    print('%s: rows at the commit %d, after %d, completed %s, errors %d; fences (ms): %s' % (
+        label, d['rows0']['total'], d['rowsAfter']['total'], d['completed'], len(d['errors']), [round(x['endAt'] - x['at'], 1) for x in f]))
+g = json.load(open('runs/grow/result.json'))
+s = g['sessions'][0]
+print('grow (the first reduction, control): rows at the commit %d; fence %.1f ms' % (s['rows0']['total'], s['first']['fence']['endAt'] - s['first']['fence']['at']))
+print('   snapshots taken at rows:', [x.get('rowsAtOpen', {}).get('total') for x in g['sessions']])
+k = json.load(open('runs/k1100/result.json'))
+print('k1100: rows at the commit %d, after %d, completed %s, errors %d, typed %d' % (k['rows0']['total'], k['rowsAfter']['total'], k['completed'], len(k['errors']), k['typedCount']))
+for x in k['fences']:
+    f = x['fence']; inside = [t for t in x['typedAt'] if f['at'] <= t <= f['endAt']]
+    print('   fence %.1f ms; keys pressed inside: %s' % (f['endAt'] - f['at'], ['+%.1f ms, the fence ended %.1f ms later' % (t - f['at'], f['endAt'] - t) for t in inside] or 'none'))

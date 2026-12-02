@@ -1,0 +1,22 @@
+#!/bin/sh
+# Phase 586: everything that needs the shared lock, once, at the final code: the browser gate, the
+# packaged local-reduction spec, and the variant pass. Run under locked.sh.
+set -u
+S=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/586b
+WT=/Users/thomasingalls/Code/done/.claude/worktrees/agent-a322bca7a41e99212
+echo "== gate $(date +%H:%M:%S)"
+"$S/lab-run.sh" gate1
+echo "== packaged spec $(date +%H:%M:%S)"
+cd "$WT" || exit 1
+VITE_ACCOUNT_LEDGER=incremental VITE_ACCOUNT_BATCH=coordinated-2000 \
+VITE_ACCOUNT_RETENTION_AUTO=1 VITE_ACCOUNT_RETENTION_RESUME=1 VITE_ACCOUNT_RANGE_RECEIVE=1 \
+  timeout 300 pnpm exec vite build --config scripts/performance/send-cost/vite.config.ts \
+  --outDir "$S/build-recovered" --emptyOutDir >"$S/build-recovered.log" 2>&1
+echo "recovered build exit=$?"
+RECOVERY_REDUCTION_BUILD="$S/build-recovered" timeout 900 pnpm exec playwright test \
+  --config playwright.packaged-account.config.ts recovered-reduction >"$S/packaged.log" 2>&1
+echo "packaged exit=$?"
+tail -8 "$S/packaged.log"
+echo "== variants $(date +%H:%M:%S)"
+python3 -I "$S/variants.py" "$S/variants.json"
+echo "== done $(date +%H:%M:%S)"

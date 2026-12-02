@@ -118,7 +118,10 @@ why, so the question is not re-derived from scratch later.
 
 1. A checkpoint omitting an accepted insertion or deletion fails admission.
 2. A head vector reaching beyond the snapshot fails.
-3. An extra operation present in the snapshot but not accepted fails.
+3. An extra operation present in the snapshot but not accepted fails. (Enforced for new history snapshots
+   since phase 571, 2026-11-28: the admitting device requires the proposal to equal its own replay of
+   accepted writing, where accepted includes the admitted baseline and the listed handoff sources;
+   content deleted on both sides is not compared, and a snapshot admitted before keeps what it holds.)
 4. A fresh restorer re-derives `{sv,ds}` from the snapshot and rejects a mismatch **without consulting any
    signature** — the local half must be independently sufficient for what it covers.
 5. Producer-only admission fails wherever a second eligible client exists.

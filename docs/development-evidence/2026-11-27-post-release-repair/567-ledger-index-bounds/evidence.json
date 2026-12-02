@@ -1,0 +1,446 @@
+{
+  "phase": 567,
+  "date": "2026-11-27",
+  "slug": "567-ledger-index-bounds",
+  "title": "No history size takes the ledger index away",
+  "base": {
+    "commit": "49b41e631824e6be9474fb153f71a6e8ec4630fd",
+    "tree": "5fa41f93a1d89cb7ea94eda7279a4d7f73cbb485",
+    "description": "phase 566 on main after PR 66; built in the worktree l2-onboarding-863db1 on branch claude/history-size-and-sending; nothing staged, committed or pushed"
+  },
+  "operatorWords": {
+    "recommendationAsked": "I recommend A.  (the coordinating session)",
+    "approval": "i agree with this",
+    "standingRule": "i also don't want to get into a position again where critical work is impossible because we chose a relatively arbitrary cutoff point where there may not need to be one",
+    "tests": "seems like a good idea. especially if there's a way to do it without it taking a really, really long time to run the tests"
+  },
+  "investigation": {
+    "recommendation": "option A: remove the cumulative bounds on the indexes (rows, raw bytes, logical rows, sources) and replace them with nothing",
+    "report": "investigation.md, filed by the coordinating session at review from the investigating agent's hand-back (the agent's own write of a report file was refused)",
+    "labSourcesFiled": [
+      "lab-ledger.probe.ts.txt",
+      "lab-fixture.mjs.txt",
+      "lab-vitest.config.ts.txt",
+      "lab-tracked-changes.diff.txt"
+    ]
+  },
+  "productCodeChanged": true,
+  "storedOrWireFormatChanged": false,
+  "serviceMessageChanged": false,
+  "schedulingChanged": false,
+  "productStringsChanged": false,
+  "limitsRemoved": [
+    "INDEX_MAX_ROWS = 32768 (physical rows, logical rows, indexed sources)",
+    "INDEX_MAX_BYTES = 32 MiB (raw record bytes)"
+  ],
+  "limitsKept": [
+    "counter version 2",
+    "proof-byte observation for extents (build) and memo ownedBytes method (binary append)",
+    "LEDGER=reference",
+    "READ_COUNT_LIMIT = 8 per receipt",
+    "INBOUND_RECORD_LIMIT = 4 MiB per receipt",
+    "MAX_POSITION_SOURCES = 32",
+    "MAX_CAPTURE_SOURCES = 64"
+  ],
+  "noLongerRuns": [
+    {
+      "file": "src/crdt/incrementalAccountLedger.ts",
+      "where": "module",
+      "removed": "INDEX_MAX_ROWS and INDEX_MAX_BYTES"
+    },
+    {
+      "file": "src/crdt/incrementalAccountLedger.ts",
+      "where": "accountLedgerIndexBounds, renamed accountLedgerLogicalRows",
+      "removed": "two logicalRows > INDEX_MAX_ROWS early returns; the eligible result"
+    },
+    {
+      "file": "src/crdt/incrementalAccountLedger.ts",
+      "where": "indexVerifiedLedger",
+      "removed": "records.length > INDEX_MAX_ROWS; records.reduce(bytes) > INDEX_MAX_BYTES (the sum had no other use); if (!...eligible) return; if (sourceCount > INDEX_MAX_ROWS) return"
+    },
+    {
+      "file": "src/crdt/incrementalAccountLedger.ts",
+      "where": "extendLedgerContinuation",
+      "removed": "records.length > INDEX_MAX_ROWS; records.reduce(bytes) > INDEX_MAX_BYTES; if (!usage.eligible) return; the logicalWork accumulation and its comparison (phase 405); if (indexes.sourceCount > INDEX_MAX_ROWS) return"
+    },
+    {
+      "file": "src/crdt/accountReceive.ts",
+      "where": "validate, extension closure",
+      "removed": "if (!accountLedgerIndexBounds(...).eligible) delete result.indexes (comparison and deletion)"
+    }
+  ],
+  "whyEachIsAGate": "each compared a count or sum with a constant and on excess returned no indexes; the same rows were then verified by the complete reference check; none refused a row, decided validity or changed the verified state",
+  "stillRuns": [
+    "accountLedgerLogicalRows at the build, every append and the owner after replay (observation and extent validation)",
+    "inboundReceiptByteWork on every appended receipt before expansion (fixed-header refusal)",
+    "structural conditions",
+    "appendedRecords and contentReplacement exact comparisons",
+    "own-publisher and history fallbacks",
+    "every signature, chain, witness, epoch, source, delivery, coverage and self-receive check",
+    "complete check at open",
+    "background reference audit and cadence (256 rows, 1,024 positions, 5 minutes)",
+    "send hold for a device on the complete check"
+  ],
+  "hiddenDependenceSearch": {
+    "scope": [
+      "src/crdt/incrementalAccountLedger.ts",
+      "src/crdt/accountReceive.ts (validate, proposal)",
+      "src/crdt/verifiedRecords.ts",
+      "src/crdt/verificationMemo.ts",
+      "src/crdt/verificationOwnership.ts",
+      "src/crdt/deliveryRecord.ts",
+      "src/crdt/spoolRecord.ts",
+      "src/crdt/inboundLedger.ts",
+      "src/crdt/accountSyncState.ts",
+      "src/crdt/localBaselineReuse.ts",
+      "src/crdt/ledgerHints.ts",
+      "src/crdt/accountDelivery.ts",
+      "src/crdt/accountLedgerMetrics.ts"
+    ],
+    "searchedFor": [
+      "16-bit typed arrays and DataView 16-bit accessors",
+      "bit packing, shifts, | 0",
+      "literals 32767/32768/65535/65536/0x7fff/0x8000/0xffff/1<<15/2**15",
+      "preallocated buffers sized by counts",
+      "argument spreads",
+      "Map/Set size limits",
+      "loop caps and cache sizes",
+      "Number ranges",
+      "source anchors on the removed code in tests and fixtures"
+    ],
+    "found": "nothing that depended on the bound; the consumed-source set has the same members as inspectSpool's set in every complete check; the inbound coverage cache's 4 MiB / 4,096 budget clears and refills, exact comparison decides, outside the index; two fixtures anchored on removed code were restated (vite/inboundIndexFixture.config.ts, test/sendPathFixture.ts)"
+  },
+  "boundedWork": {
+    "indexEntries": "at most 2 x own sources + own capsules + 2 x own positions; five per own position with one source each; zero per received position; zero owned bytes",
+    "indexMemoryMeasured": {
+      "36000": "2.37-2.58 MiB",
+      "72000": "4.92-5.18 MiB",
+      "144000": "9.99-10.27 MiB",
+      "source": "investigation, Node heap"
+    },
+    "perAppend": "one pass over the retained prefix (R rows, B bytes) + validation walk (R) + index and spool copies (R) + per added receipt at most 8 positions, 4 MiB, 2 + 2 x 8 signature checks, one witness extension per physical row",
+    "phase405Protected": "the per-receipt header count before expansion (kept) and the incremental path's stay inside the cumulative bound (withdrawn)"
+  },
+  "decisionsAmended": [
+    "2026-10-10 incremental Account ledger index limits (performance-experiments record)",
+    "2026-11-04 phase 401",
+    "2026-11-04 phase 405",
+    "2026-11-05 phases 440 and 441",
+    "2026-11-07 phase 515",
+    "2026-11-11 phase 538",
+    "2026-11-12 phase 554"
+  ],
+  "tests": {
+    "everyday": {
+      "test/accountLedgerIndexBudget.test.ts": {
+        "cases": "9 -> 13",
+        "new": 5,
+        "restated": 4,
+        "time": "0.03 -> 0.19-0.20 s"
+      },
+      "test/accountLedgerCloneBudget.test.ts": {
+        "cases": "7 -> 7",
+        "restated": 1,
+        "time": "0.02 -> 0.02 s"
+      },
+      "test/inboundAppendIndex.test.ts": {
+        "cases": "7 -> 11",
+        "new": 4,
+        "restated": 2,
+        "time": "2.44-2.64 -> 6.26-6.82 s",
+        "afterReview": "12 cases, 6.5 s (one case added at review, 25 ms)"
+      },
+      "test/inboundAppendTurn.test.ts": {
+        "cases": "4 -> 4",
+        "restated": 1,
+        "time": "1.36-1.39 -> 1.28 s"
+      },
+      "test/sendPathWalks.test.ts": {
+        "cases": "5 -> 5",
+        "restated": 1,
+        "time": "3.62-3.78 -> 3.51-3.52 s",
+        "afterReview": "5 cases; the owner's source check extended at review"
+      },
+      "test/sendPathFixture.ts": "helper: mirrors the owner's step after replay (accountLedgerLogicalRows first, never a drop); still resolves the phase 553 and 554-566 sources",
+      "suiteTimeAdded": "about 4 s"
+    },
+    "hostileNumbers": {
+      "indexEntriesForEightOwnPositions": 40,
+      "storedRows": 48,
+      "ownedBytes": 0,
+      "receiptsAdded": "6,000 of 8 positions: every index size identical",
+      "signatureChecksPerSevenPositionPage": {
+        "at1Row": 16,
+        "at40000Rows": 16,
+        "bound": "2 + 2 x 7"
+      }
+    },
+    "realSize": {
+      "file": "test/ledger-real-size/ledger.real-size.ts",
+      "runner": "test/ledger-real-size/real-size.test.mjs",
+      "config": "vite/ledgerRealSize.config.ts",
+      "command": "node --test test/ledger-real-size/real-size.test.mjs",
+      "seconds": 47.5,
+      "peakRss": "about 2 GB",
+      "history": {
+        "rows": 44900,
+        "rawBytes": 34158746,
+        "logicalRows": 52600,
+        "ownPositions": 5000,
+        "rangeReceipts": 1100
+      },
+      "asBuilt": {
+        "openMs": 16407,
+        "perSentPosition": {
+          "completeChecks": 0,
+          "continuations": 6,
+          "proposals": 2,
+          "fallbacks": 0,
+          "validationMs": [
+            [
+              121,
+              106,
+              104,
+              96,
+              97,
+              103
+            ],
+            [
+              101,
+              97,
+              113,
+              99,
+              116,
+              98
+            ]
+          ]
+        },
+        "perReceivedReceipt": {
+          "completeChecks": 0,
+          "ms": [
+            173,
+            174
+          ]
+        },
+        "freshReplayMs": 16548,
+        "sameAccountLedger": true,
+        "refused": {
+          "changed row 32,773": "Unreadable spool entry: Error: Malformed network envelope",
+          "removed row 32,772": "Envelope lacks latest invocation grant",
+          "reordered rows 32,771-32,772": "Spool transition without open position"
+        }
+      },
+      "oldBoundsPutBack": {
+        "variant": "OLD (L1-L9)",
+        "exit": 1,
+        "openAdopted": false,
+        "perSentPosition": {
+          "completeChecks": 6,
+          "fallbacks": 2,
+          "validationMs": [
+            [
+              2520,
+              2476,
+              2499,
+              2516,
+              2498,
+              2540
+            ],
+            [
+              2491,
+              2541,
+              2475,
+              2470,
+              2533,
+              2514
+            ]
+          ]
+        },
+        "perReceivedReceipt": {
+          "completeChecks": 1
+        }
+      },
+      "registration": "release-validation planning inventory, required test obligation (invocation node --test --test-concurrency=1 test/ledger-real-size/real-size.test.mjs); not in pnpm test; not in CI's build job"
+    },
+    "browser": {
+      "spec": "test/inbound-index/past-index.spec.ts",
+      "config": "vite/inboundIndexFixture.config.ts",
+      "atBase": "not buildable: two of six source anchors stale since phases 539 and 554",
+      "run": {
+        "flags": "VITE_ACCOUNT_RETENTION_AUTO=1 VITE_ACCOUNT_RETENTION_RESUME=1 VITE_ACCOUNT_RANGE_RECEIVE=1",
+        "result": "3 passed",
+        "seconds": 20.1,
+        "runnerSeconds": 20.8,
+        "seedSeconds": 25.2,
+        "events": "open indexed at 39 rows; 4 continuations, all indexed, 3 past 1 MiB (largest 429 rows, 3,358,368 bytes); no other non-audit complete check",
+        "receiptFloor": 1,
+        "undoExact": true,
+        "offlineColdExact": true
+      },
+      "control": {
+        "build": "INBOUND_INDEX_CONTROL_BYTES=1048576 (re-inserted raw-byte gate at the continuation)",
+        "result": "1 failed (a continuation past the old 1 MiB test ceiling: none)",
+        "seconds": 34.1,
+        "events": "continuation at 63 rows, then complete checks at 216, 387, 429"
+      },
+      "firstAttempt": "default flags: index assertions passed (6 indexed continuations, 5 past 1 MiB); native receipt inspection threw 'Expected authenticated current receipt floor' (range receive off)"
+    },
+    "mutations": {
+      "recorded": 18,
+      "file": "mutations.json",
+      "allRestoredWithHashCheck": true,
+      "everyVariantFailedANewOrRestatedCase": true,
+      "everyNewOrRestatedCaseFailedBySome": true
+    }
+  },
+  "beforeAfterPerSentPosition": [
+    {
+      "records": 14402,
+      "before": "7.3-8.9 s (medians 8.3, 8.5), 6 complete checks",
+      "after": "0.88-1.07 s (medians 0.90, 0.97)",
+      "how": "measured (browser, 14,402 records, bound forced)"
+    },
+    {
+      "records": 36000,
+      "before": "15.8-16.1 s, 6 complete checks",
+      "after": "0.85-0.87 s",
+      "how": "measured (Node)"
+    },
+    {
+      "records": 72000,
+      "before": "33.2-34.5 s, 6 complete checks",
+      "after": "1.9-2.0 s",
+      "how": "measured (Node)"
+    },
+    {
+      "records": 36000,
+      "before": "about 30 s",
+      "after": "about 3 s",
+      "how": "estimated (browser): Node x browser/Node median ratio at 14,402"
+    },
+    {
+      "records": 72000,
+      "before": "about 1 minute",
+      "after": "about 7 s",
+      "how": "estimated (browser)"
+    },
+    {
+      "records": 44900,
+      "before": "about 15 s validation + 2 proposal fallbacks",
+      "after": "about 0.6 s validation, no fallback",
+      "how": "measured (Node), this phase"
+    }
+  ],
+  "checks": {
+    "unitNeighbours": "27 files, 255 passed (unit-neighbours.json.gz)",
+    "nodeBundlingLedger": "test/account-membership/generations.test.mjs 4 passed; test/incremental-ledger/controls.test.mjs 1 failed at the base (its 'late' fault anchor occurs twice in the untouched verifiedRecords.ts)",
+    "typecheck": "tsc -b --noEmit --force exit 0",
+    "formatLint": "oxfmt --check and oxlint --react-plugin pass on the changed and added files",
+    "bookkeeping": "see bookkeeping; validation:inventory, adapters, contract checks, build and trace:check run last (hand-back)"
+  },
+  "overlap": "another agent's browser measurements in worktree agent-a9af4b1aa812e5a6a ran during every run (11 to 24 Vitest or Playwright processes); results are pass or fail, timings may be high",
+  "notRun": [
+    "the full unit suite",
+    "other browser suites",
+    "the packaged application or a device",
+    "the affected account"
+  ],
+  "docsTouched": [
+    "docs/decisions.md (2026-11-27 phase 567 entry)",
+    "docs/product-backlog.md (SEND-ROW-BOUND resolved)",
+    "docs/account-local-retention-reuse.md (one sentence on current index limits)",
+    "docs/progress.md (at review)"
+  ],
+  "untouched": [
+    "docs/completed.md"
+  ],
+  "sourceSha256": {
+    "src/crdt/incrementalAccountLedger.ts": "3e19ca51fcf2f82422ca8f89a90cdc74d3b45de1e02e11625b5b9c0c8cd72c31",
+    "src/crdt/accountReceive.ts": "e9783ca383d76fd42b50bf7b570213f2e0a6587842e258eaf40da8df7f1c31b0"
+  },
+  "testSha256": {
+    "test/accountLedgerIndexBudget.test.ts": "e346485684dc44163c1495d34bd44ca5181b3322c4315a2bcdeb3db75b8bd90d",
+    "test/accountLedgerCloneBudget.test.ts": "0b88428305d7ce5f5e7d28ef9c059ce48e8a76e49bd3cc25c121bba414199859",
+    "test/inboundAppendIndex.test.ts": "4b2832331b79a9e26c2e4149737fa17eb79dea0810b3aa8d6b77a42343b08955",
+    "test/inboundAppendTurn.test.ts": "ad0df4b8bd84767822e6ae55f464bdc2739101a6997fdf5dd1b1efaaa2036fbf",
+    "test/sendPathWalks.test.ts": "e0ec6d312c8d121c942b21c94b26828a5d4f9d6c8f4c57cf979c14888680dcb6",
+    "test/sendPathFixture.ts": "f20ebaf6f8f9caa271fc189a60747262114698cb69c9fbbc0b382b485c2fa805",
+    "test/ledger-real-size/ledger.real-size.ts": "8476fe48d7743c7b67e3b178159e12fc754f2237035a959ca7c859c163fcf9de",
+    "test/ledger-real-size/real-size.test.mjs": "0f824f9e001e15bcff0db2373c0ac1cabda8e299c63fa07085c07b397d227e10",
+    "vite/ledgerRealSize.config.ts": "91350f6e6ff27eabca57980c8ec3c1873d0ece797a868a276ba84e3f6f959b07",
+    "vite/inboundIndexFixture.config.ts": "a258be23a2e592fcbe9f4a65fd838bf3d4ac0f9a6e4a66c7970ad13d4335fe66",
+    "test/inbound-index/past-index.spec.ts": "eec9433fd6d45600e72bf02ddad203b6a08260666a069bfbb1b9c95fb250ae72"
+  },
+  "deployed": false,
+  "bookkeeping": {
+    "runtimeCensus": "recorded after review: the two changed sources' hashes and nine domain-site line numbers in them moved (8 incrementalAccountLedger.ts, 1 accountReceive.ts); 527 sources, 201 labels or templates, 36 groups, 15 manual entrypoints; pnpm account:crypto-prep 6 passed",
+    "constructionRegistry": "nine sourceSites line numbers moved to the census in account-source-capsule, account-spool-capsule, account-delivery-capsule, remaining-coordination-names; registry.test.mjs 12 passed after (2 failed before on the stale lines)",
+    "planningInventory": "recorded twice (after the test edits and after the registry edit): testFiles 774->775, required 768->769; declarations accountLedgerIndexBudget 9->13, inboundAppendIndex 7->11; real-size.test.mjs added (1); recorded again at review for the two test files changed there (inboundAppendIndex 11->12 declarations)",
+    "manifest": "recorded twice; obligations 1138->1139, unresolved 561->562 (the new real-size obligation, blocked pending review)",
+    "denominator": "unchanged at 3137; no reviewed selection file changed",
+    "decision": "docs/decisions.md, 2026-11-27 phase 567 entry",
+    "backlog": [
+      "SEND-ROW-BOUND resolved in phase 567, with what remains",
+      "TEST-LEDGER-CONTROLS filed at review"
+    ],
+    "otherDocs": [
+      "docs/account-local-retention-reuse.md: the sentence on current index limits"
+    ]
+  },
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-27",
+    "diffRead": "both product files line by line against 49b41e631: only comparisons with the four bounds, the two sums that fed them and the one index drop are removed; every validation call runs where it ran",
+    "deliveredTestsRunAgain": {
+      "unit": "the five changed unit files and two neighbours (inboundColdIndex, sendPathMetrics): 47 passed, 17.5 s",
+      "realSize": "node --test test/ledger-real-size/real-size.test.mjs: passed, 50 s; 44,900 rows, open 17.2 s, each sent position 6 continuations, 0 complete checks, 0 of 2 proposal fallbacks; each received receipt 0 complete checks; equal to a fresh replay; three refusals (review-real-size.log.gz)"
+    },
+    "ownVariants": {
+      "files": [
+        "review-controls.py.txt",
+        "review-controls.json"
+      ],
+      "caughtByDeliveredTests": {
+        "M5": "the logical count stops validating extents (7 cases fail)",
+        "M8": "no index past 36,000 rows at the append (2 cases fail)"
+      },
+      "notCaughtByDeliveredTests": {
+        "M1": "owner: indexes set to nothing past 32,768 logical rows, spelled without delete or eligible",
+        "M2": "owner: a built index is not attached past 32,768 rows",
+        "M6": "retained-prefix comparison looks only at the newest 32,768 rows",
+        "M7": "retained-prefix comparison compares bytes only for the newest 32,768 rows"
+      },
+      "added": [
+        "test/inboundAppendIndex.test.ts: 'past the old bounds, a changed and a reordered row near the start of the history are not borrowed by the continuation (phase 567, at review)'; M6 and M7 fail it",
+        "test/sendPathWalks.test.ts: the owner's source check also requires the validation's count unused, one unconditional assignment of a view's indexes, and no old bound named in either product file; M1 and M2 fail it"
+      ],
+      "afterAdditions": "M1, M2, M6 and M7 each fail at least one case; both product files restored with sha256 checked each time"
+    },
+    "realSizeOneGate": "the physical-row comparison put back at the append only: the open still builds the indexes; each sent position 6 complete checks (2.8 to 3.0 s each) and 2 proposal fallbacks, each received receipt 1; the case fails (review-real-size-append-gate.log.gz)",
+    "auditCostMeasured": "a complete check with the open's verification memo and a fresh coverage on the 44,900-row ledger: 9.5 and 9.1 s in Node (review-audit-probe.log.gz; a temporary copy of the real-size case, removed afterwards). The delivered record's 16 s is the opening check. Browser figures for the audit are estimates only (about 1.8 times Node)",
+    "limits": [
+      "nothing runs the owner itself past 32,768 rows: the real-size case runs a copy of its steps, the browser case runs the real Worker at 429 rows, and the owner checks are checks of source text",
+      "a new bound at a number above the tested sizes (70,000 rows at the build, 40,008 and 44,900 at the append) would not be caught",
+      "the browser case was not run again at review; its logs were read",
+      "another agent's browser measurements ran in a different worktree during the first review runs"
+    ],
+    "preExistingFailuresConfirmed": [
+      "test/inbound-index/past-index.spec.ts could not build at the base; restated and repaired by this phase",
+      "test/incremental-ledger/controls.test.mjs fails at the base (its late anchor occurs twice in src/crdt/verifiedRecords.ts, lines 215 and 228); not repaired; TEST-LEDGER-CONTROLS"
+    ],
+    "recordEdits": [
+      "investigation.md filed",
+      "the audit figure corrected in README and backlog",
+      "the decisions entry's test paragraph",
+      "docs/progress.md",
+      "TEST-LEDGER-CONTROLS filed"
+    ],
+    "finalCounts": {
+      "unitCasesInChangedFiles": 41,
+      "inboundAppendIndex": 12,
+      "sendPathWalks": 5
+    },
+    "checks": "formatting, lint, typecheck, build, the ten contract checks, the release inventory and plan, the release adapters, the crypto-prep check and the trace check are run by the land script after this file was last written; it commits only if every one passes",
+    "fullUnitSuite": "not run for this phase; by the operator's decision it runs once before merge"
+  }
+}

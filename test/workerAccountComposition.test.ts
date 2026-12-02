@@ -20,7 +20,7 @@ const gate = () => {
   const promise = new Promise<void>((r) => (resolve = r));
   return { promise, resolve };
 };
-function fixture(hold = false, refuse = false) {
+function fixture(hold = false, refuse = false, readOnly = false) {
   const stop = new AbortController(),
     events: string[] = [],
     openingGate = gate(),
@@ -35,6 +35,7 @@ function fixture(hold = false, refuse = false) {
   } as unknown as AdmissionCarrier;
   const owner = {
     carrier,
+    isIdentityReadOnly: () => readOnly,
     copyMirrorOpening: async () => {
       copies++;
       events.push('copy-native-context');
@@ -49,6 +50,10 @@ function fixture(hold = false, refuse = false) {
   const channel = {
     request: async (method: string, input: any) => {
       events.push(method);
+      if (method === 'workspaceReadOnly') {
+        expect(input).toEqual({ deviceId: 'actual-native-device' });
+        return status();
+      }
       if (method === 'workspaceOpen') {
         expect(input.opening.key).toBe(key);
         expect(input.deviceId).toBe('actual-native-device');
@@ -76,7 +81,8 @@ function fixture(hold = false, refuse = false) {
     failed: () => stop.abort(),
     owned: (actual, prefix) => {
       expect(actual).toBe(owner);
-      expect(prefix).toContain('done.');
+      if (readOnly) expect(prefix).toBeUndefined();
+      else expect(prefix).toContain('done.');
       events.push('actual-native-owner');
     },
   });
@@ -167,5 +173,18 @@ it('cancellation during Window bootstrap cannot finish opening or retain journal
   await expect(work).rejects.toThrow();
   expect(f.bridge.ready).toBe(false);
   expect(f.key.every((v) => v === 0)).toBe(true);
+  await f.bridge.close();
+});
+
+it('binds only recovery on an unattributed opening and never copies the journal key', async () => {
+  const f = fixture(false, false, true);
+  const r = await f.bridge.factory(f.carrier, 'actual-native-device', f.options, f.owner);
+  expect(f.events).toEqual(['actual-native-owner', 'workspaceReadOnly', 'finish-opening']);
+  expect(f.copies()).toBe(0);
+  expect(r.workspace.identityReadOnly).toBe(true);
+  expect(() => r.enqueue(new Uint8Array([0]), async () => {})).toThrow(
+    'coverage-identity-conflict',
+  );
+  await r.workspace.close();
   await f.bridge.close();
 });

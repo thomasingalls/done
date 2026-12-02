@@ -1,0 +1,37 @@
+[
+  {
+    "removed": "reservation source",
+    "test": "stale live preflight",
+    "outcome": "assertion failed"
+  },
+  {
+    "removed": "replacement source",
+    "test": "reserved-counter overlay still compares",
+    "outcome": "assertion failed"
+  },
+  {
+    "removed": "deletion completeness",
+    "test": "refuses an omitted deletion set",
+    "outcome": "assertion failed"
+  },
+  {
+    "removed": "input before first write",
+    "test": "input reported at retentionReplaceCensus ends",
+    "outcome": "assertion failed"
+  },
+  {
+    "removed": "reservation uncertainty",
+    "test": "input reported at retentionReserveWrites ends",
+    "outcome": "assertion failed"
+  },
+  {
+    "removed": "journal at exchange",
+    "test": "refuses journal after reservation",
+    "outcome": "assertion failed"
+  },
+  {
+    "removed": "replacement authority",
+    "test": "refuses authority after reservation",
+    "outcome": "assertion failed"
+  }
+]

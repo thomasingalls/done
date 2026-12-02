@@ -1,0 +1,5 @@
+lock taken 17:23:56
+second-prototype-small status=0 seconds=25 P593 summary {"variant":"prototype","off":false,"total":275,"disagreements":0}
+second-skip-conflict-precondition status=0 seconds=25 P593 summary {"variant":"skip-conflict-precondition","off":false,"total":275,"disagreements":8}
+second-own-publisher-continues status=0 seconds=25 P593 summary {"variant":"own-publisher-continues","off":false,"total":275,"disagreements":4}
+done 17:25:12

@@ -1,9 +1,30 @@
 /** The history replay bound, kept apart from the replay so page-side code can name it (phase 547). */
 import type { HistoryCheckpoint } from '../../account-protocol/historyCheckpoint';
 
-/** Accepted positions one history replay may read, across every publisher. The value is
- * unchanged; `historySource.ts` re-exports it. Past it no snapshot can be prepared or verified. */
+/** Separate bound on trying to substantiate an old, retired installation cut. */
 export const HISTORY_REPLAY_EVENTS = 4096;
+
+/** One unlocked replay retains its verified document and link across these turns. The
+ * caller owns the frozen target and releases the operation's keys and document on closure. */
+export function historyReplayTurns(current: () => void) {
+  const size = 128;
+  let left = size;
+  return {
+    get remaining() {
+      return left;
+    },
+    async accepted(count: number) {
+      if (!Number.isSafeInteger(count) || count < 0 || count > left)
+        throw Error('Invalid replay turn');
+      left -= count;
+      if (left > 0) return;
+      current();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      current();
+      left = size;
+    },
+  };
+}
 
 /** Preparing or verifying a snapshot would read more positions than one replay may. Raised
  * before any position is read; the message is the one the replay always used. */

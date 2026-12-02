@@ -1,0 +1,74 @@
+"""lab579: what the History maintenance section said, about once a second, during each command, with
+the true time left beside each figure (the command's end, as the harness saw Check history enabled
+again, less the sample's time). python3 -I progress.py run.json ... > progress.txt
+
+For each sample: seconds since the click, true seconds left, the status line, the lines after it,
+and the bar. The figure 'in all' (or the single figure) is read back as the least it can stand for:
+"about N seconds" covers (N-10, N] s, "about N minutes" (N-1, N] min, "more than an hour" >= 3600 s.
+Per command: how many samples were estimating; the lowest ratio of shown to true; whether any
+figure stood for less than the true time left, and by how much."""
+import json, re, sys
+
+FIG = r'(about (\d+) (second|seconds|minute|minutes)|more than an hour)'
+
+
+def least(m):
+    if m.group(1) == 'more than an hour':
+        return 3600.0, None
+    n = int(m.group(2))
+    if m.group(3).startswith('second'):
+        return max(0, n - 10), n
+    return (n - 1) * 60.0, n * 60.0
+
+
+def figures(line):
+    # FIG has three groups; the whole command's figure is group 5. "...; estimating the rest…" has
+    # no whole figure: the step's is read for both.
+    m = re.search(r'At the current pace, ' + FIG + r' left( in this step and ' + FIG + r' in all)?', line)
+    if not m:
+        return None
+    step = re.match(FIG, m.group(1))
+    allm = re.match(FIG, m.group(5)) if m.group(5) else step
+    return {'step': least(step), 'all': least(allm), 'text': m.group(0)}
+
+
+out = {}
+for path in sys.argv[1:]:
+    d = json.load(open(path))
+    name = path.split('/')[-1][:-5]
+    print('=' * 100)
+    print(name, 'rtt', d['rtt'])
+    runs = []
+    for p in d['phases']:
+        if p.get('skipped') or 'progress' not in p:
+            continue
+        dur = p.get('durationMs')
+        rows, est, under, ratios = [], 0, [], []
+        for s in p['progress']:
+            true = None if dur is None else max(0.0, (dur - s['t']) / 1000)
+            detail = ' / '.join(s['lines'])
+            f = None
+            for line in s['lines']:
+                f = f or figures(line)
+            if any('Estimating' in l for l in s['lines']):
+                est += 1
+            if f and true is not None:
+                lo, hi = f['all']
+                if lo is not None and true > 0:
+                    ratios.append((hi if hi is not None else lo) / true)
+                if hi is not None and hi < true:
+                    under.append({'t': s['t'] / 1000, 'shownUpTo': hi, 'true': round(true, 1)})
+            rows.append({'t': round(s['t'] / 1000, 1), 'true': None if true is None else round(true, 1),
+                         'status': s['status'], 'lines': s['lines'], 'bar': s['bar']})
+            print('  %-8s %s t=%5.1f s true left %6s s | %s | %s | bar %s' % (
+                p['name'], p['role'], s['t'] / 1000, 'n/a' if true is None else '%.1f' % true,
+                s['status'], detail, s['bar']))
+        summary = {'cmd': p['name'], 'role': p['role'], 'durationMs': dur, 'samples': len(rows),
+                   'estimating': est, 'under': under,
+                   'ratioMin': round(min(ratios), 2) if ratios else None,
+                   'ratioMax': round(max(ratios), 2) if ratios else None,
+                   'shot': p.get('shot'), 'after': (p.get('after') or {}).get('status')}
+        print('  -> %s' % json.dumps(summary))
+        runs.append({**summary, 'rows': rows})
+    out[name] = runs
+json.dump(out, open(sys.argv[1].rsplit('/', 1)[0] + '/progress.json', 'w'), indent=1)

@@ -100,7 +100,7 @@ it('a journal already at capacity completes the same plan in one uncached pass, 
   }
 });
 it('content past one preparation value checks coverage uncached and completes the same plan', async () => {
-  const f = await fixture(),
+  const f = await fixture({ mergeContent: true }),
     normal = await f.plan();
   if (normal.kind === 'skipped') throw Error(normal.reason);
   const expected = inspectRetentionPlan(normal);
@@ -110,7 +110,9 @@ it('content past one preparation value checks coverage uncached and completes th
     basis.refuse = refuse;
     try {
       await samePlan(expected, await f.plan(async () => j));
-      return check.mock.calls.filter(([slot]) => slot.startsWith('coverage:')).length;
+      return check.mock.calls.filter(
+        ([slot, scope]) => slot.startsWith('coverage:') && /^[0-9a-f]{64}$/.test(scope),
+      ).length;
     } finally {
       basis.refuse = false;
       j.dispose();
@@ -218,6 +220,37 @@ it('an integrity failure after reusable progress remains a failure and produces 
     disposeRetentionPlan(p);
     (f.inventory.rows[0]!.value as { ct: Uint8Array }).ct[0]! ^= 1;
     await expect(f.plan(async () => j)).rejects.toThrow();
+  } finally {
+    j.dispose();
+  }
+});
+
+it('proves byte-identical saved writing again without saving a per-frame coverage receipt', async () => {
+  const f = await fixture();
+  const j = createPreparationJournal({ context, current: f.context.assertCurrent, sliceMs: 1e9 });
+  const spy = vi.spyOn(j.memo, 'check');
+  try {
+    expect((await f.plan(async () => j)).kind).toBe('local-retention-dry-run');
+    const perFrame = spy.mock.calls.filter(
+      ([slot, scope]) => slot.startsWith('coverage:') && /^[0-9a-f]{64}$/.test(scope),
+    );
+    // The installation can carry a merged snapshot. Own and admitted peer frames that
+    // are physically present never spend a receipt, even when they occur in multiple roles.
+    for (const [, , inputs] of perFrame)
+      expect(
+        inputs.some(
+          (u) =>
+            !f.records.some(
+              (r) => (r.kind === 'update' || r.kind === 'state') && Buffer.from(r.bytes).equals(u),
+            ),
+        ),
+      ).toBe(true);
+    expect(
+      spy.mock.calls.filter(
+        ([slot, scope]) =>
+          slot.startsWith('coverage:') && scope === 'done/local-identity-coverage/v1',
+      ).length,
+    ).toBeGreaterThan(0);
   } finally {
     j.dispose();
   }

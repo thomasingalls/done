@@ -1,0 +1,31 @@
+ctl0: rtt 0 control True; 0 automatic commands; errors 0; cards 1061
+   no command started; seconds of typing per device: {'A': 244, 'B': 180}
+tip0: rtt 0 control False; 22 automatic commands; errors 0; cards 4021
+   gate 1: longest wait from due 62979 ms (A inspect); 8 of 22 starts past 60,400 ms; all ended ok: True
+   commands: A create 20.4s, B verify 20.6s, A resume 4.7s, B create 13.8s, A verify 18.0s, B resume 5.9s, A prune 11.3s, B prune 7.3s
+   gate 3 A: cards during commands max 997 ms (n 253); in the 15 s after a Verify max 419 ms (n 45); keys during max 278 ms, after a Verify max 127 ms
+   gate 3 B: cards during commands max 997 ms (n 249); in the 15 s after a Verify max 447 ms (n 53); keys during max 243 ms, after a Verify max 177 ms
+   gate 5: 429 responses recorded by the Workers: 0 (of 3023 requests)
+tip50: rtt 50 control False; 22 automatic commands; errors 0; cards 4003
+   gate 1: longest wait from due 62966 ms (B inspect); 9 of 22 starts past 60,400 ms; all ended ok: True
+   commands: A create 31.0s, B verify 30.8s, A resume 5.5s, B create 19.1s, A verify 19.4s, B resume 8.0s, A prune 12.6s, B prune 9.5s
+   gate 3 A: cards during commands max 808 ms (n 333); in the 15 s after a Verify max 368 ms (n 45); keys during max 162 ms, after a Verify max 132 ms
+   gate 3 B: cards during commands max 1437 ms (n 327); in the 15 s after a Verify max 434 ms (n 55); keys during max 156 ms, after a Verify max 137 ms
+   gate 5: 429 responses recorded by the Workers: 0 (of 2888 requests)
+
+The hold after each Verify. A card record has the time its turn came (slot), when the compose
+field would take it (ready), how long the harness found the field read-only (held), Enter and
+the insertion in the page (acked). Above, a card is timed from Enter, so a field that is
+read-only delays Enter and does not show. Here: from the card's slot.
+   tip0: after B's Verify, device A: longest slot-to-shown 3256 ms (field read-only 3032 ms; that card's slot 2.4 s after the Verify ended); cards in the window 31
+   tip0: after B's Verify, device B: longest slot-to-shown 1353 ms (field read-only 1183 ms; that card's slot 2.1 s after the Verify ended); cards in the window 35
+   tip0: after A's Verify, device A: longest slot-to-shown 6756 ms (field read-only 5775 ms; that card's slot 2.7 s after the Verify ended); cards in the window 15
+   tip0: after A's Verify, device B: longest slot-to-shown 4065 ms (field read-only 3547 ms; that card's slot 0.1 s after the Verify ended); cards in the window 18
+   tip0 device A, all cards: median slot-to-shown 330 ms, 99th 1409 ms, max 6756 ms
+   tip0 device B, all cards: median slot-to-shown 377 ms, 99th 1429 ms, max 4065 ms
+   tip50: after B's Verify, device A: longest slot-to-shown 3345 ms (field read-only 3159 ms; that card's slot 2.0 s after the Verify ended); cards in the window 31
+   tip50: after B's Verify, device B: longest slot-to-shown 1521 ms (field read-only 1341 ms; that card's slot 1.6 s after the Verify ended); cards in the window 34
+   tip50: after A's Verify, device A: longest slot-to-shown 6341 ms (field read-only 5709 ms; that card's slot 0.2 s after the Verify ended); cards in the window 15
+   tip50: after A's Verify, device B: longest slot-to-shown 4016 ms (field read-only 3450 ms; that card's slot 1.9 s after the Verify ended); cards in the window 20
+   tip50 device A, all cards: median slot-to-shown 325 ms, 99th 1460 ms, max 6341 ms
+   tip50 device B, all cards: median slot-to-shown 382 ms, 99th 1501 ms, max 4016 ms

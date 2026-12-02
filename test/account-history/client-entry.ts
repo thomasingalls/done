@@ -1,4 +1,6 @@
 export * from '../../src/crdt/historyCheckpoint';
+// Phase 571: the released build's producer and verifier, frozen in test code (mixed versions).
+export * as release from './release-checkpoint';
 export * from '../../account-protocol/historyCheckpoint';
 export {
   verifyEarlyMembership,
@@ -10,6 +12,8 @@ export { historyMembership } from '../../account-protocol/admissionHistory';
 export { Y, sameDocState, hasPendingUpdates, genesisCoverageParts } from '../../src/crdt/yjs';
 
 export * from '../../src/account/historyMaintenance';
+// Phase 568: the automatic scheduler, driving the real owner in automation.test.mjs.
+export * from '../../src/account/automaticHistoryMaintenance';
 export { historySourcesDigest } from '../../account-protocol/historySources';
 export {
   createHistoryTransport,
@@ -31,7 +35,7 @@ export {
 } from '../../src/account/privateDeliveryHttp';
 export * from '../../src/account/syncRefusal';
 export { SYNC_REFUSAL_MESSAGES, syncRefusalMessage } from '../../src/ui/syncRefusalMessages';
-export { readHistorySource, historyReplayStart } from '../../src/crdt/historySource';
+export { readHistorySource } from '../../src/crdt/historySource';
 export * from '../../src/account/historyReplayBound';
 export { createContentCheckpoint } from '../../src/crdt/contentCheckpoint';
 
@@ -51,3 +55,6 @@ export {
 } from '../../src/crdt/inboundLedger';
 
 export { applyHistoryReceiveCuts } from '../../src/crdt/inboundLedger';
+export { createPreparedHistoryFold } from '../../src/crdt/preparedHistoryFold';
+
+export { newCard, ensureDay, registerCard, collectionOf } from '../../src/crdt/days';

@@ -1,3 +1,6 @@
+import { receiveHaltMessage } from '../account/receiveHaltMessage';
+export { receiveHaltMessage } from '../account/receiveHaltMessage';
+import { identityConflictNotice, type DeviceNoticeNames } from '../account/coverageIdentityNotice';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { SyncLane, SyncLaneStatus, SyncRuntime } from '../crdt/accountSyncDriver';
 import type { NetworkLoginView } from '../crdt/accountSessionBridge';
@@ -20,27 +23,16 @@ export function syncNeedsAttention(lane: SyncLaneStatus, online: boolean, now: n
 }
 const time = (at: number | null) =>
   at === null ? 'None since opening' : new Date(at).toLocaleTimeString();
-const mib = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
-/** Named receive halt (phase 544) or standing condition; undefined keeps the general sentence. */
-export function receiveHaltMessage(lane: SyncLaneStatus): string | undefined {
-  if (lane.reason === 'history-waiting')
-    return 'Changes from your other devices may stop arriving here until this device can finish history maintenance. A history snapshot saved on the service is checked and installs then. Your writing on this device is kept.';
-  if (lane.reason === 'history-unverified')
-    return 'Changes from your other devices may stop arriving here, because a history snapshot saved on the service could not be checked against the history this device kept. This clears when your other devices save and check a newer snapshot. Your writing on this device is kept.';
-  const d = lane.reason === 'inbound-size' ? lane.detail : undefined;
-  if (d?.cause !== 'history-snapshot') return undefined;
-  const needed = mib(d.needed) === mib(d.allowed) ? `just over ${mib(d.allowed)}` : mib(d.needed);
-  return `Changes from your other devices are not arriving here, because a history snapshot saved on the service needs ${needed} to install and this version installs snapshots of up to ${mib(d.allowed)}. Your writing on this device is kept.`;
-}
-
 /** This port can schedule retries, never change accepted positions or clear evidence. */
 export function SyncNotice({
   sync,
   login,
+  names,
   details = false,
 }: {
   sync: SyncRuntime;
   login?: NetworkLoginView;
+  names?: DeviceNoticeNames;
   details?: boolean;
 }) {
   const status = useSyncExternalStore(sync.onStatus, () => sync.status);
@@ -81,13 +73,14 @@ export function SyncNotice({
   }, [status]);
   const affected = lanes.filter((name) => syncNeedsAttention(status[name], online, now));
   const signInRequired = lanes.some((name) => status[name].reason === 'sign-in-required');
-  if (!details && !affected.length) return null;
+  if (!details && !affected.length && !status.identityConflict) return null;
   return (
     <aside
       className={details ? 'sync-details' : 'sync-notice'}
       aria-label="Sync status"
       role={details ? undefined : 'status'}
     >
+      {status.identityConflict && <p>{identityConflictNotice(status.identityConflict, names)}</p>}
       {(details ? lanes : affected).map((name) => {
         const lane = status[name];
         const failed = lane.issueSince !== null && lane.reason !== 'local-storage';
@@ -130,8 +123,7 @@ export function SyncNotice({
               failed &&
               lane.phase !== 'closed' &&
               lane.reason !== 'sign-in-required' &&
-              // Resolved by a newer snapshot, not by retrying this device's reads.
-              lane.reason !== 'history-unverified' &&
+              // A verified fold is waiting for local readiness; re-reading cannot release it.
               lane.reason !== 'history-waiting' && (
                 <button className="menu-button" onClick={() => sync.retry(name)}>
                   Retry {name === 'send' ? 'sending' : 'receiving'}

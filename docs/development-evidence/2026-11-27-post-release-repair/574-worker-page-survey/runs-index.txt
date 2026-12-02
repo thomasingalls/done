@@ -1,0 +1,41 @@
+21:35:14 start seed-noauto
+21:36:51 end seed-noauto exit 0
+21:36:51 start s2000-noauto
+21:38:49 end s2000-noauto exit 0
+21:39:09 start s2000-release-reduce
+21:42:24 end s2000-release-reduce exit 0
+21:42:24 wait open-2000-r1:  3488 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-ba
+ 3489 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=gpu-process --no-sandbox --disable-breakpad --headless --use-angle=swiftshader-webgl --enable-
+ 3490 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=no
+21:42:39 wait open-2000-r1:  3488 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-ba
+ 3489 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=gpu-process --no-sandbox --disable-breakpad --headless --use-angle=swiftshader-webgl --enable-
+ 3490 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=no
+21:42:55 wait open-2000-r1:  3488 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-ba
+ 3489 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=gpu-process --no-sandbox --disable-breakpad --headless --use-angle=swiftshader-webgl --enable-
+ 3490 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=no
+21:43:10 wait open-2000-r1:  3488 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-ba
+ 3489 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=gpu-process --no-sandbox --disable-breakpad --headless --use-angle=swiftshader-webgl --enable-
+ 3490 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=no
+21:43:25 wait open-2000-r1:  3488 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-ba
+ 3489 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=gpu-process --no-sandbox --disable-breakpad --headless --use-angle=swiftshader-webgl --enable-
+ 3490 /Users/thomasingalls/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=no
+21:43:40 start open-2000-r1
+21:43:54 end open-2000-r1 exit 0
+21:43:54 start open-2000-r2
+21:44:08 end open-2000-r2 exit 0
+21:44:09 start open-1000-r1
+21:44:18 end open-1000-r1 exit 0
+21:44:19 start open-seed-r1
+21:44:25 end open-seed-r1 exit 0
+21:44:26 start openB-2000-r1
+21:44:38 end openB-2000-r1 exit 0
+21:44:38 start open-2000-dist
+21:44:52 end open-2000-dist exit 0
+21:48:05 start s2000-profile
+21:49:37 end s2000-profile exit 0
+22:05:40 start r573-reduced
+22:07:44 end r573-reduced exit 0
+22:08:03 start r573-type1
+22:08:50 end r573-type1 exit 0
+22:09:24 start r573-type2
+22:10:12 end r573-type2 exit 0

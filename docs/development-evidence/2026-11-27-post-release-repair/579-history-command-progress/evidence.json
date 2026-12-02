@@ -1,0 +1,4338 @@
+{
+ "phase": 579,
+ "date": "2026-11-29",
+ "slug": "579-history-command-progress",
+ "title": "A history command says which step it is on and about how long it has left",
+ "base": {
+  "tree": "7447b14793fe0601f485a1e7d2acf732b44cf3c3",
+  "head": "30c2b4ad7",
+  "note": "phase 578 uncommitted in the working tree; HEAD did not move"
+ },
+ "operatorWords": {
+  "2026-11-27": "it would be extremely useful to give the user an indication of the amount of time any one of these particular steps is left. and if it's a multi-step thing, it'd be really nice to be able to give an estimate of the whole thing in addition to an estimate for the active phase, and an indicator of progress through phases",
+  "2026-11-28": "i'm happy to adopt these recommendations",
+  "2026-11-29": "i think we currently don't tell users clearly enough that they need to do this, but yes, keep so long as it's doing meaningful security work",
+  "phase565": "Yes, shorten"
+ },
+ "coordinatingSession": {
+  "rule": "never word progress as a promise the app can break",
+  "brief": "phase 579 brief"
+ },
+ "flag": "VITE_ACCOUNT_HISTORY_AUTO stays 0",
+ "deployed": false,
+ "productCodeChanged": true,
+ "presentationOnly": true,
+ "accountServiceChanged": false,
+ "storedOrWireFormatChanged": false,
+ "workerPageSnapshotFieldAdded": "historyCommand (optional, presentation only, dropped when malformed)",
+ "productStringsChanged": true,
+ "productStringsAwaitOperator": true,
+ "loggingAdded": false,
+ "environmentSwitchOrTestHookAdded": false,
+ "phase575CoordinationChanged": false,
+ "phase578PacingChanged": false,
+ "sourceSha256": {
+  "src/crdt/historyCommandProgress.ts": "c41d16622473072e762d9297e953b1d4eb00596f47f72336c59a3e6eb892c939",
+  "src/crdt/historyCommand.ts": "754977beb7afba577f4a16e4702bb86ecef84623e4c11110c19de8da9e5900c8",
+  "src/crdt/accountReceive.ts": "eca7645604972d643cf23f4ea34d899f77cab9e87c4f75c65a73b897a32a3150",
+  "src/crdt/accountSessionBridge.ts": "d9bdd228eea7f71efde69732e3505e8cb13e0b1e4fd76c4c59fe6c99beb0be79",
+  "src/account/deviceRoster.ts": "860570594660eb7feccf698a3bc8f379eabb0ce9eab0fca316933f1501a10f97",
+  "src/ui/AccountHistory.tsx": "8bb1e0cabb45818ada4dd1a14edc43ad3dfd9143a969d960b72bf1ef786fe6e5",
+  "src/ui/LocalHistoryMaintenance.tsx": "6eb339b1a65f37f950f20d68281eed1a76251e21b173b2ed6f46bd6c61594d38",
+  "src/ui/Menu.tsx": "93a4cb58135db29d7e6f5d4967cc233b813f87fd246f9e4509f78229d292bf94"
+ },
+ "baseSha256": {
+  "src/crdt/historyCommandProgress.ts": null,
+  "src/crdt/historyCommand.ts": "c8ce7b6b67f15523c299428e7672a68395b9743aa0e899dda7bc1a4808db0cf5",
+  "src/crdt/accountReceive.ts": "d1c271f2df5acfae9dec8bb8c1f92f34615e3ca8176a3e573d2e913043e8add0",
+  "src/crdt/accountSessionBridge.ts": "8373e29355a5265faf2ed85580d8db7765b0d513fee444efc381d23a167f3209",
+  "src/account/deviceRoster.ts": "2778752d5dd581e21d8854155f35f427c87ce5ad9bbd2ed3430ef019a69a24d2",
+  "src/ui/AccountHistory.tsx": "589ea48550cc1dee8a3c95479d29bc289b08f7d45480e7c6f5cc5d1a679fcd3c",
+  "src/ui/LocalHistoryMaintenance.tsx": "3be2bbc114d16a6d449a61d6239d487e8eaba42f76ce975b701b93092fb6b3d1",
+  "src/ui/Menu.tsx": "e73804506f4d8513ebfd259f71f37ffda828f4920da124496ca0ca4fed7218ed"
+ },
+ "testSha256": {
+  "test/historyCommandProgress.test.ts": "0d09e480dffaa2bc4a9d155b5bc6853595345890ba907b7b376bc18f67aed764",
+  "test/accountHistoryProgress.test.tsx": "1754e9b15836b5a208699d61a18863ed0f604eb49ce742fdb6e40a4a373cb96e",
+  "test/accountHistory.test.tsx": "023cda45f6f7e45cf60bb6fd29ff46d953cb7474e65e6e0f3c3ed6c4ff5793f9",
+  "test/accountSessionBridge.test.ts": "64c4627ceaa3e884e9a0c354295eae98903473acd2a30f1c8868508270685350",
+  "test/historyCommandSteps.test.ts": "683dfbaaf499434552399ca689b239fdbeb1fc60175e5a36e0376731450dcb63",
+  "test/packaged-account/history.spec.ts": "7fa1ffc27242a8f29a132aa1ea96e3e0725f447199d5feb24b75c68279c622e6"
+ },
+ "testBaseSha256": {
+  "test/historyCommandProgress.test.ts": null,
+  "test/accountHistoryProgress.test.tsx": null,
+  "test/accountHistory.test.tsx": "7a868e401fea386cb89224746cc6f4e88a044249e43778d82f3f9c47430c9e34",
+  "test/accountSessionBridge.test.ts": "ac51144d20557dabea45ee75745a5e5519df44697dfd02b17a975b24c2aaf8c7",
+  "test/historyCommandSteps.test.ts": "84591f402abc054220e79c9b5d27983cb79f66e1ec9b78b7bd76a3ecacd46dc7",
+  "test/packaged-account/history.spec.ts": "1f37a975af26e6ecd3eea9198968bf25af96572069a40e07cbdbdd5105001af0"
+ },
+ "parameters": {
+  "paceWindowMs": 5000,
+  "paceMinRequests": 3,
+  "fastestRequestMs": 62.5,
+  "publishMs": 250,
+  "longMs": 3600000,
+  "slowedWhenWaitingAtLeast": 0.5
+ },
+ "plans": {
+  "create/one": [
+   "check",
+   "prepare",
+   "send",
+   "verify",
+   "record"
+  ],
+  "create/several": [
+   "check",
+   "prepare",
+   "send"
+  ],
+  "verify": [
+   "check",
+   "verify",
+   "record"
+  ],
+  "resume/one": [
+   "send-saved",
+   "verify",
+   "record"
+  ],
+  "resume/several": [
+   "send-saved"
+  ],
+  "prune": [
+   "check",
+   "prune"
+  ],
+  "discard": [
+   "check",
+   "discard"
+  ],
+  "inspect": [
+   "check"
+  ]
+ },
+ "variants": {
+  "final": [
+   {
+    "id": "NONE",
+    "file": null,
+    "what": "as built",
+    "failed": []
+   },
+   {
+    "id": "E1",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "an average since the start: the window is never trimmed",
+    "failed": [
+     "historyCommandProgress.test.ts > under phase 578’s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies"
+    ]
+   },
+   {
+    "id": "E2",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "a countdown from the first estimate: the first whole figure, less the time since",
+    "failed": [
+     "accountHistoryProgress.test.tsx > says how far a replay is and about how long is left, in rounded units, and never a figure before one is measured",
+     "accountHistoryProgress.test.tsx > shows the running command’s step, count, estimate and bar, updates them each second, and after it the status exactly as before",
+     "historyCommandProgress.test.ts > under phase 578’s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies",
+     "historyCommandProgress.test.ts > measures over five seconds, so a steady pace with bursts does not swing the figure with each burst",
+     "historyCommandProgress.test.ts > shows no figure before three replies, or for a replay whose pages it has not measured",
+     "historyCommandProgress.test.ts > never sits at its smallest figure while work goes on without replies, and never at zero"
+    ]
+   },
+   {
+    "id": "E3",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "a plain countdown between replies: no late reply slows the pace, nothing rises",
+    "failed": [
+     "accountHistoryProgress.test.tsx > shows the running command’s step, count, estimate and bar, updates them each second, and after it the status exactly as before",
+     "historyCommandProgress.test.ts > under phase 578’s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies",
+     "historyCommandProgress.test.ts > never sits at its smallest figure while work goes on without replies, and never at zero"
+    ]
+   },
+   {
+    "id": "E4",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "no half-the-elapsed floor for the request in progress",
+    "failed": [
+     "historyCommandProgress.test.ts > under phase 578’s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies",
+     "historyCommandProgress.test.ts > never sits at its smallest figure while work goes on without replies, and never at zero"
+    ]
+   },
+   {
+    "id": "E5",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "one reply is enough to show a figure",
+    "failed": [
+     "historyCommandProgress.test.ts > under phase 578’s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies",
+     "historyCommandProgress.test.ts > shows no figure before three replies, or for a replay whose pages it has not measured"
+    ]
+   },
+   {
+    "id": "E6",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "the window by count only (the last three replies), no five seconds",
+    "failed": [
+     "historyCommandProgress.test.ts > measures over five seconds, so a steady pace with bursts does not swing the figure with each burst"
+    ]
+   },
+   {
+    "id": "F1",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "no floor at the allowance's refill: a burst at the start is promised for the rest",
+    "failed": [
+     "accountHistoryProgress.test.tsx > says how far a replay is and about how long is left, in rounded units, and never a figure before one is measured",
+     "historyCommandProgress.test.ts > under phase 578’s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies"
+    ]
+   },
+   {
+    "id": "E7",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "a later replay is not sized by the first: the whole is never known before it",
+    "failed": [
+     "accountHistoryProgress.test.tsx > says how far a replay is and about how long is left, in rounded units, and never a figure before one is measured",
+     "accountHistoryProgress.test.tsx > every sentence is a step, a count, an estimate or the reason it is slower, never a promise",
+     "accountHistoryProgress.test.tsx > shows the running command’s step, count, estimate and bar, updates them each second, and after it the status exactly as before",
+     "historyCommandProgress.test.ts > under phase 578’s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies",
+     "historyCommandProgress.test.ts > measures over five seconds, so a steady pace with bursts does not swing the figure with each burst"
+    ]
+   },
+   {
+    "id": "E8",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "never says it is going slower",
+    "failed": [
+     "accountHistoryProgress.test.tsx > says it is going slower only while most of the measured time went to waiting for the allowance",
+     "accountHistoryProgress.test.tsx > shows the running command’s step, count, estimate and bar, updates them each second, and after it the status exactly as before",
+     "historyCommandProgress.test.ts > under phase 578’s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies"
+    ]
+   },
+   {
+    "id": "E9",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "a request waiting now does not count toward going slower",
+    "failed": [
+     "accountHistoryProgress.test.tsx > says it is going slower only while most of the measured time went to waiting for the allowance"
+    ]
+   },
+   {
+    "id": "E11",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "\"more than an hour\" only from two hours",
+    "failed": [
+     "accountHistoryProgress.test.tsx > says how far a replay is and about how long is left, in rounded units, and never a figure before one is measured"
+    ]
+   },
+   {
+    "id": "T1",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "leaving the plan is not kept: numbering resumes on a planned step",
+    "failed": [
+     "historyCommandProgress.test.ts > leaves the plan, and stops numbering, when the command takes another path"
+    ]
+   },
+   {
+    "id": "T2",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "the first report of a replay counts as a page",
+    "failed": [
+     "historyCommandProgress.test.ts > follows a sole device’s Create through its five steps, counting each replay’s uploads and pages",
+     "historyCommandProgress.test.ts > under phase 578’s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies",
+     "historyCommandProgress.test.ts > measures over five seconds, so a steady pace with bursts does not swing the figure with each burst",
+     "historyCommandSteps.test.ts > phase 579: a Create at 2,207 positions tells its observer each of its five steps in order, every reply and both replays’ counts up to the total, its last reply after its last request, and sends exactly what it sends without one"
+    ]
+   },
+   {
+    "id": "T3",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "an admit sent before any replay does not start the recording step",
+    "failed": [
+     "historyCommandProgress.test.ts > leaves the plan, and stops numbering, when the command takes another path"
+    ]
+   },
+   {
+    "id": "S1",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "no bound on the rate: every event is published",
+    "failed": [
+     "accountSessionBridge.test.ts > carries a history command’s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends",
+     "historyCommandProgress.test.ts > tells its listeners at most four times a second however fast the replay goes, never inside the command, and clears a command’s facts when it ends"
+    ]
+   },
+   {
+    "id": "S2",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "published inside the command when due",
+    "failed": [
+     "historyCommandProgress.test.ts > tells its listeners at most four times a second however fast the replay goes, never inside the command, and clears a command’s facts when it ends"
+    ]
+   },
+   {
+    "id": "S3",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "a command's facts are not cleared when it ends",
+    "failed": [
+     "accountSessionBridge.test.ts > carries a history command’s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends",
+     "historyCommandProgress.test.ts > tells its listeners at most four times a second however fast the replay goes, never inside the command, and clears a command’s facts when it ends"
+    ]
+   },
+   {
+    "id": "S4",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "a listener's error is not caught",
+    "failed": [
+     "historyCommandProgress.test.ts > tells its listeners at most four times a second however fast the replay goes, never inside the command, and clears a command’s facts when it ends"
+    ]
+   },
+   {
+    "id": "K1",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "a step number is not checked against the plan",
+    "failed": [
+     "historyCommandProgress.test.ts > copies only well-formed facts across the Worker boundary"
+    ]
+   },
+   {
+    "id": "K2",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "unknown keys and accessors are accepted",
+    "failed": [
+     "historyCommandProgress.test.ts > copies only well-formed facts across the Worker boundary"
+    ]
+   },
+   {
+    "id": "C1",
+    "file": "src/crdt/historyCommand.ts",
+    "what": "progress awaited: the exchange waits for the observer",
+    "failed": [
+     "historyCommandSteps.test.ts > phase 579: an observer that throws, one whose promise never settles and one whose promise rejects change nothing the command sends, saves or returns, and hold up nothing"
+    ]
+   },
+   {
+    "id": "C2",
+    "file": "src/crdt/historyCommand.ts",
+    "what": "the observer's throw is not caught",
+    "failed": [
+     "historyCommandSteps.test.ts > phase 579: an observer that throws, one whose promise never settles and one whose promise rejects change nothing the command sends, saves or returns, and hold up nothing"
+    ]
+   },
+   {
+    "id": "C3",
+    "file": "src/crdt/historyCommand.ts",
+    "what": "a rejected promise from the observer is left unhandled",
+    "failed": [
+     "historyCommandSteps.test.ts > phase 579: an observer that throws, one whose promise never settles and one whose promise rejects change nothing the command sends, saves or returns, and hold up nothing"
+    ]
+   },
+   {
+    "id": "C4",
+    "file": "src/crdt/historyCommand.ts",
+    "what": "replay reads are not told as replies",
+    "failed": [
+     "historyCommandSteps.test.ts > phase 579: a Create at 2,207 positions tells its observer each of its five steps in order, every reply and both replays’ counts up to the total, its last reply after its last request, and sends exactly what it sends without one"
+    ]
+   },
+   {
+    "id": "C5",
+    "file": "src/crdt/historyCommand.ts",
+    "what": "the replay's own progress is not passed on",
+    "failed": [
+     "historyCommandSteps.test.ts > phase 579: a Create at 2,207 positions tells its observer each of its five steps in order, every reply and both replays’ counts up to the total, its last reply after its last request, and sends exactly what it sends without one"
+    ]
+   },
+   {
+    "id": "C6",
+    "file": "src/crdt/historyCommand.ts",
+    "what": "the end of making a snapshot is not told",
+    "failed": [
+     "historyCommandSteps.test.ts > phase 579: a Create at 2,207 positions tells its observer each of its five steps in order, every reply and both replays’ counts up to the total, its last reply after its last request, and sends exactly what it sends without one"
+    ]
+   },
+   {
+    "id": "C7",
+    "file": "src/crdt/historyCommand.ts",
+    "what": "the device count is not the membership's",
+    "failed": [
+     "historyCommandSteps.test.ts > phase 579: a Create at 2,207 positions tells its observer each of its five steps in order, every reply and both replays’ counts up to the total, its last reply after its last request, and sends exactly what it sends without one"
+    ]
+   },
+   {
+    "id": "C8",
+    "file": "src/crdt/historyCommand.ts",
+    "what": "with an observer the replay is not paced",
+    "failed": [
+     "historyCommandSteps.test.ts > phase 579: a Create at 2,207 positions tells its observer each of its five steps in order, every reply and both replays’ counts up to the total, its last reply after its last request, and sends exactly what it sends without one"
+    ]
+   },
+   {
+    "id": "C9",
+    "file": "src/crdt/historyCommand.ts",
+    "what": "the end is told only when the command succeeds",
+    "failed": [
+     "historyCommandSteps.test.ts > phase 579: an observer that throws, one whose promise never settles and one whose promise rejects change nothing the command sends, saves or returns, and hold up nothing"
+    ]
+   },
+   {
+    "id": "C10",
+    "file": "src/crdt/historyCommand.ts",
+    "what": "the observer's wrapper sends each exchange twice",
+    "failed": [
+     "historyCommandSteps.test.ts > phase 579: a Create at 2,207 positions tells its observer each of its five steps in order, every reply and both replays’ counts up to the total, its last reply after its last request, and sends exactly what it sends without one",
+     "historyCommandSteps.test.ts > phase 579: an observer that throws, one whose promise never settles and one whose promise rejects change nothing the command sends, saves or returns, and hold up nothing"
+    ]
+   },
+   {
+    "id": "W1",
+    "file": "src/crdt/accountReceive.ts",
+    "what": "the history entry gives the command no observer",
+    "failed": [
+     "historyCommandSteps.test.ts > phase 579: the owner hands every history command, the page’s and the automatic scheduler’s, an observer on its steps, and shows one progress view (source text)"
+    ]
+   },
+   {
+    "id": "W2",
+    "file": "src/crdt/accountReceive.ts",
+    "what": "the progress view is not on the devices",
+    "failed": [
+     "historyCommandSteps.test.ts > phase 579: the owner hands every history command, the page’s and the automatic scheduler’s, an observer on its steps, and shows one progress view (source text)"
+    ]
+   },
+   {
+    "id": "B1",
+    "file": "src/crdt/accountSessionBridge.ts",
+    "what": "the snapshot does not carry the facts",
+    "failed": [
+     "accountSessionBridge.test.ts > carries a history command’s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends"
+    ]
+   },
+   {
+    "id": "B2",
+    "file": "src/crdt/accountSessionBridge.ts",
+    "what": "malformed facts refuse the whole status",
+    "failed": [
+     "accountSessionBridge.test.ts > carries a history command’s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends"
+    ]
+   },
+   {
+    "id": "B3",
+    "file": "src/crdt/accountSessionBridge.ts",
+    "what": "the bridge does not watch the progress view",
+    "failed": [
+     "accountSessionBridge.test.ts > carries a history command’s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends",
+     "historyCommandSteps.test.ts > phase 579: the owner hands every history command, the page’s and the automatic scheduler’s, an observer on its steps, and shows one progress view (source text)"
+    ]
+   },
+   {
+    "id": "B4",
+    "file": "src/crdt/accountSessionBridge.ts",
+    "what": "the page keeps facts after the session closes",
+    "failed": [
+     "accountSessionBridge.test.ts > carries a history command’s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends"
+    ]
+   },
+   {
+    "id": "P1",
+    "file": "src/ui/AccountHistory.tsx",
+    "what": "the progress is ignored: the earlier sentence throughout",
+    "failed": [
+     "accountHistoryProgress.test.tsx > shows the running command’s step, count, estimate and bar, updates them each second, and after it the status exactly as before",
+     "accountHistoryProgress.test.tsx > every refusal and failure reads exactly as before, after a command whose progress was shown"
+    ]
+   },
+   {
+    "id": "P2",
+    "file": "src/ui/AccountHistory.tsx",
+    "what": "any command's facts are shown",
+    "failed": [
+     "accountHistoryProgress.test.tsx > shows the running command’s step, count, estimate and bar, updates them each second, and after it the status exactly as before"
+    ]
+   },
+   {
+    "id": "P4",
+    "file": "src/ui/AccountHistory.tsx",
+    "what": "the earlier waiting notice",
+    "failed": [
+     "accountHistory.test.tsx > says where this device’s saved snapshot stands and what discarding affects",
+     "accountHistoryProgress.test.tsx > says a snapshot waits for another device in words a person can act on, and never beside a bound warning that contradicts it"
+    ]
+   },
+   {
+    "id": "P5",
+    "file": "src/ui/AccountHistory.tsx",
+    "what": "the bound sentence ignores a waiting snapshot",
+    "failed": [
+     "accountHistoryProgress.test.tsx > says a snapshot waits for another device in words a person can act on, and never beside a bound warning that contradicts it"
+    ]
+   },
+   {
+    "id": "P6",
+    "file": "src/ui/AccountHistory.tsx",
+    "what": "the waiting bound sentence for every status",
+    "failed": [
+     "accountHistoryProgress.test.tsx > every refusal and failure reads exactly as before, after a command whose progress was shown"
+    ]
+   },
+   {
+    "id": "P7",
+    "file": "src/ui/AccountHistory.tsx",
+    "what": "no display clock",
+    "failed": [
+     "accountHistoryProgress.test.tsx > shows the running command’s step, count, estimate and bar, updates them each second, and after it the status exactly as before"
+    ]
+   },
+   {
+    "id": "P8",
+    "file": "src/ui/AccountHistory.tsx",
+    "what": "\"Step 1 of 1\" for a one-step plan",
+    "failed": [
+     "accountHistoryProgress.test.tsx > names each step, numbered from its plan, and only the step when a plan has one or the command left it",
+     "accountHistoryProgress.test.tsx > every refusal and failure reads exactly as before, after a command whose progress was shown"
+    ]
+   },
+   {
+    "id": "P9",
+    "file": "src/ui/AccountHistory.tsx",
+    "what": "two figures even when they read alike",
+    "failed": [
+     "accountHistoryProgress.test.tsx > says how far a replay is and about how long is left, in rounded units, and never a figure before one is measured"
+    ]
+   },
+   {
+    "id": "P10",
+    "file": "src/ui/AccountHistory.tsx",
+    "what": "always says it is going slower",
+    "failed": [
+     "accountHistoryProgress.test.tsx > says it is going slower only while most of the measured time went to waiting for the allowance",
+     "accountHistoryProgress.test.tsx > shows the running command’s step, count, estimate and bar, updates them each second, and after it the status exactly as before"
+    ]
+   },
+   {
+    "id": "P11",
+    "file": "src/ui/AccountHistory.tsx",
+    "what": "the saved-waiting sentence for every saved snapshot that can be resumed",
+    "failed": [
+     "accountHistoryProgress.test.tsx > says a snapshot waits for another device in words a person can act on, and never beside a bound warning that contradicts it"
+    ]
+   },
+   {
+    "id": "L1",
+    "file": "src/ui/LocalHistoryMaintenance.tsx",
+    "what": "the shared estimating sentence changed",
+    "failed": [
+     "accountHistoryProgress.test.tsx > says how far a replay is and about how long is left, in rounded units, and never a figure before one is measured",
+     "accountHistoryProgress.test.tsx > shows the running command’s step, count, estimate and bar, updates them each second, and after it the status exactly as before",
+     "localHistoryMaintenance.test.tsx > running before anything is measured: says it is estimating and shows no number"
+    ]
+   },
+   {
+    "id": "T4",
+    "file": "src/crdt/historyCommandProgress.ts",
+    "what": "Create on an account with several devices is given a sole device's five steps",
+    "failed": [
+     "accountHistoryProgress.test.tsx > names each step, numbered from its plan, and only the step when a plan has one or the command left it",
+     "historyCommandProgress.test.ts > names the steps of each command, for an account with one device and with several",
+     "historyCommandProgress.test.ts > leaves the plan, and stops numbering, when the command takes another path",
+     "historyCommandProgress.test.ts > copies only well-formed facts across the Worker boundary"
+    ]
+   },
+   {
+    "id": "P12",
+    "file": "src/ui/AccountHistory.tsx",
+    "what": "with no facts of its own the section says nothing while a command runs",
+    "failed": [
+     "accountHistoryProgress.test.tsx > shows the running command’s step, count, estimate and bar, updates them each second, and after it the status exactly as before",
+     "accountHistoryProgress.test.tsx > without a progress view, or with none of its own, says what it said before"
+    ]
+   }
+  ],
+  "allCaught": true,
+  "firstRun": [
+   {
+    "id": "NONE",
+    "failed": 0
+   },
+   {
+    "id": "E1",
+    "failed": 1
+   },
+   {
+    "id": "E2",
+    "failed": 5
+   },
+   {
+    "id": "E3",
+    "failed": 3
+   },
+   {
+    "id": "E4",
+    "failed": 2
+   },
+   {
+    "id": "E5",
+    "failed": 2
+   },
+   {
+    "id": "E6",
+    "failed": 0
+   },
+   {
+    "id": "E7",
+    "failed": 4
+   },
+   {
+    "id": "E8",
+    "failed": 3
+   },
+   {
+    "id": "E9",
+    "failed": 1
+   },
+   {
+    "id": "E11",
+    "failed": 1
+   },
+   {
+    "id": "T1",
+    "failed": 1
+   },
+   {
+    "id": "T2",
+    "failed": 3
+   },
+   {
+    "id": "T3",
+    "failed": 1
+   },
+   {
+    "id": "S1",
+    "failed": 2
+   },
+   {
+    "id": "S2",
+    "failed": 1
+   },
+   {
+    "id": "S3",
+    "failed": 2
+   },
+   {
+    "id": "S4",
+    "failed": 1
+   },
+   {
+    "id": "K1",
+    "failed": 1
+   },
+   {
+    "id": "K2",
+    "failed": 1
+   },
+   {
+    "id": "C1",
+    "failed": 1
+   },
+   {
+    "id": "C2",
+    "failed": 1
+   },
+   {
+    "id": "C3",
+    "failed": 1
+   },
+   {
+    "id": "C4",
+    "failed": 1
+   },
+   {
+    "id": "C5",
+    "failed": 1
+   },
+   {
+    "id": "C6",
+    "failed": 1
+   },
+   {
+    "id": "C7",
+    "failed": 1
+   },
+   {
+    "id": "C8",
+    "failed": 1
+   },
+   {
+    "id": "C9",
+    "failed": 1
+   },
+   {
+    "id": "C10",
+    "failed": 2
+   },
+   {
+    "id": "W1",
+    "failed": 1
+   },
+   {
+    "id": "W2",
+    "failed": 1
+   },
+   {
+    "id": "B1",
+    "failed": 1
+   },
+   {
+    "id": "B2",
+    "failed": 1
+   },
+   {
+    "id": "B3",
+    "failed": 2
+   },
+   {
+    "id": "B4",
+    "failed": 1
+   },
+   {
+    "id": "P1",
+    "failed": 2
+   },
+   {
+    "id": "P2",
+    "failed": 1
+   },
+   {
+    "id": "P4",
+    "failed": 2
+   },
+   {
+    "id": "P5",
+    "failed": 1
+   },
+   {
+    "id": "P6",
+    "failed": 1
+   },
+   {
+    "id": "P7",
+    "failed": 1
+   },
+   {
+    "id": "P8",
+    "failed": 2
+   },
+   {
+    "id": "P9",
+    "failed": 1
+   },
+   {
+    "id": "P10",
+    "failed": 2
+   },
+   {
+    "id": "P11",
+    "failed": 1
+   },
+   {
+    "id": "L1",
+    "failed": 3
+   }
+  ],
+  "packagedOnly": {
+   "M1": "the menu does not pass the progress view: history.spec.ts:318 failed (m1-packaged.log)"
+  }
+ },
+ "lab": {
+  "f0": {
+   "rtt": 0,
+   "commands": [
+    {
+     "cmd": "inspectB",
+     "role": "B",
+     "durationMs": 343,
+     "samples": 1,
+     "progress": [
+      {
+       "t": 22,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      }
+     ],
+     "after": "No verified history snapshot yet. The service has accepted 2,208 positions (uploads from your devices) since this account began."
+    },
+    {
+     "cmd": "create",
+     "role": "A",
+     "durationMs": 16918,
+     "samples": 16,
+     "progress": [
+      {
+       "t": 26,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1074,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "212 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        212,
+        2208
+       ]
+      },
+      {
+       "t": 2140,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "684 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        684,
+        2208
+       ]
+      },
+      {
+       "t": 3176,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "812 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        812,
+        2208
+       ]
+      },
+      {
+       "t": 4232,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "916 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        916,
+        2208
+       ]
+      },
+      {
+       "t": 5285,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,044 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1044,
+        2208
+       ]
+      },
+      {
+       "t": 6403,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,164 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1164,
+        2208
+       ]
+      },
+      {
+       "t": 7439,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,284 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1284,
+        2208
+       ]
+      },
+      {
+       "t": 8492,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,412 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1412,
+        2208
+       ]
+      },
+      {
+       "t": 9551,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,540 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1540,
+        2208
+       ]
+      },
+      {
+       "t": 10595,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,644 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1644,
+        2208
+       ]
+      },
+      {
+       "t": 11648,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,772 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1772,
+        2208
+       ]
+      },
+      {
+       "t": 12724,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,892 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1892,
+        2208
+       ]
+      },
+      {
+       "t": 13764,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "2,012 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        2012,
+        2208
+       ]
+      },
+      {
+       "t": 14828,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "2,140 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        2140,
+        2208
+       ]
+      },
+      {
+       "t": 15874,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Snapshot saved. Verify it from another approved device. On that device, choose History maintenance under Data in the menu, then Check history, then Verify history snapshot. Until it is verified, no device installs it, and it does not count toward the two verified snapshots that removing older history needs. Discarding removes only this unfinished snapshot. Your writing, verified snapshots and other devices’ snapshots are not affected."
+    },
+    {
+     "cmd": "verify",
+     "role": "B",
+     "durationMs": 16940,
+     "samples": 17,
+     "progress": [
+      {
+       "t": 24,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1069,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "168 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        168,
+        2208
+       ]
+      },
+      {
+       "t": 2127,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "676 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        676,
+        2208
+       ]
+      },
+      {
+       "t": 3164,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "804 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        804,
+        2208
+       ]
+      },
+      {
+       "t": 4219,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "868 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        868,
+        2208
+       ]
+      },
+      {
+       "t": 5276,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,028 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1028,
+        2208
+       ]
+      },
+      {
+       "t": 6376,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,156 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1156,
+        2208
+       ]
+      },
+      {
+       "t": 7418,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,260 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1260,
+        2208
+       ]
+      },
+      {
+       "t": 8473,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,388 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1388,
+        2208
+       ]
+      },
+      {
+       "t": 9532,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,508 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1508,
+        2208
+       ]
+      },
+      {
+       "t": 10567,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,604 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1604,
+        2208
+       ]
+      },
+      {
+       "t": 11622,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,756 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1756,
+        2208
+       ]
+      },
+      {
+       "t": 12678,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,884 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1884,
+        2208
+       ]
+      },
+      {
+       "t": 13712,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,988 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1988,
+        2208
+       ]
+      },
+      {
+       "t": 14761,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "2,116 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        2116,
+        2208
+       ]
+      },
+      {
+       "t": 15806,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": null
+      },
+      {
+       "t": 16831,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 1 is saved."
+    },
+    {
+     "cmd": "resume",
+     "role": "A",
+     "durationMs": 1565,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 22,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1049,
+       "status": "Sending the saved snapshot.",
+       "lines": [
+        "Estimating the time left…"
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 1 is saved."
+    },
+    {
+     "cmd": "create2",
+     "role": "A",
+     "durationMs": 1816,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 29,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1062,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Snapshot saved. Verify it from another approved device. On that device, choose History maintenance under Data in the menu, then Check history, then Verify history snapshot. Until it is verified, no device installs it, and it does not count toward the two verified snapshots that removing older history needs. Discarding removes only this unfinished snapshot. Your writing, verified snapshots and other devices’ snapshots are not affected."
+    },
+    {
+     "cmd": "verify2",
+     "role": "B",
+     "durationMs": 1849,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 32,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1061,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved."
+    },
+    {
+     "cmd": "resume2",
+     "role": "A",
+     "durationMs": 1378,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 17,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1043,
+       "status": "Sending the saved snapshot.",
+       "lines": [
+        "Estimating the time left…"
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved."
+    },
+    {
+     "cmd": "prune",
+     "role": "A",
+     "durationMs": 3470,
+     "samples": 4,
+     "progress": [
+      {
+       "t": 26,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1108,
+       "status": "Step 2 of 2: removing covered history from the service.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      },
+      {
+       "t": 2150,
+       "status": "Step 2 of 2: removing covered history from the service.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      },
+      {
+       "t": 3174,
+       "status": "Step 2 of 2: removing covered history from the service.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Covered service history removed. Two verified snapshots and their remaining updates are kept."
+    },
+    {
+     "cmd": "inspectA",
+     "role": "A",
+     "durationMs": 339,
+     "samples": 1,
+     "progress": [
+      {
+       "t": 24,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved. The service has accepted 4 positions (uploads from your devices) since the last verified snapshot. The latest verified snapshot needs 0.1 MiB to install on a device; this version installs snapshots of up to 4.0 MiB."
+    }
+   ],
+   "errors": []
+  },
+  "f50": {
+   "rtt": 50,
+   "commands": [
+    {
+     "cmd": "inspectB",
+     "role": "B",
+     "durationMs": 451,
+     "samples": 1,
+     "progress": [
+      {
+       "t": 29,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      }
+     ],
+     "after": "No verified history snapshot yet. The service has accepted 2,208 positions (uploads from your devices) since this account began."
+    },
+    {
+     "cmd": "create",
+     "role": "A",
+     "durationMs": 21473,
+     "samples": 21,
+     "progress": [
+      {
+       "t": 25,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1062,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "24 of 2,208 uploads checked. At the current pace, about 30 seconds left."
+       ],
+       "bar": [
+        24,
+        2208
+       ]
+      },
+      {
+       "t": 2116,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "168 of 2,208 uploads checked. At the current pace, about 30 seconds left."
+       ],
+       "bar": [
+        168,
+        2208
+       ]
+      },
+      {
+       "t": 3150,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "276 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        276,
+        2208
+       ]
+      },
+      {
+       "t": 4205,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "396 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        396,
+        2208
+       ]
+      },
+      {
+       "t": 5265,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "508 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        508,
+        2208
+       ]
+      },
+      {
+       "t": 6304,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "628 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        628,
+        2208
+       ]
+      },
+      {
+       "t": 7359,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "740 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        740,
+        2208
+       ]
+      },
+      {
+       "t": 8412,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "860 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        860,
+        2208
+       ]
+      },
+      {
+       "t": 9449,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "972 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        972,
+        2208
+       ]
+      },
+      {
+       "t": 10507,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,116 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1116,
+        2208
+       ]
+      },
+      {
+       "t": 11609,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,236 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1236,
+        2208
+       ]
+      },
+      {
+       "t": 12666,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,348 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1348,
+        2208
+       ]
+      },
+      {
+       "t": 13697,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,468 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1468,
+        2208
+       ]
+      },
+      {
+       "t": 14753,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,580 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1580,
+        2208
+       ]
+      },
+      {
+       "t": 15811,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,732 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1732,
+        2208
+       ]
+      },
+      {
+       "t": 16849,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,844 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1844,
+        2208
+       ]
+      },
+      {
+       "t": 17904,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,964 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1964,
+        2208
+       ]
+      },
+      {
+       "t": 18960,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "2,076 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        2076,
+        2208
+       ]
+      },
+      {
+       "t": 20000,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "2,196 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        2196,
+        2208
+       ]
+      },
+      {
+       "t": 21042,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Snapshot saved. Verify it from another approved device. On that device, choose History maintenance under Data in the menu, then Check history, then Verify history snapshot. Until it is verified, no device installs it, and it does not count toward the two verified snapshots that removing older history needs. Discarding removes only this unfinished snapshot. Your writing, verified snapshots and other devices’ snapshots are not affected."
+    },
+    {
+     "cmd": "verify",
+     "role": "B",
+     "durationMs": 21746,
+     "samples": 21,
+     "progress": [
+      {
+       "t": 25,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1074,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "24 of 2,208 uploads checked. At the current pace, about 30 seconds left."
+       ],
+       "bar": [
+        24,
+        2208
+       ]
+      },
+      {
+       "t": 2148,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "160 of 2,208 uploads checked. At the current pace, about 30 seconds left."
+       ],
+       "bar": [
+        160,
+        2208
+       ]
+      },
+      {
+       "t": 3198,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "276 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        276,
+        2208
+       ]
+      },
+      {
+       "t": 4258,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "396 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        396,
+        2208
+       ]
+      },
+      {
+       "t": 5320,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "508 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        508,
+        2208
+       ]
+      },
+      {
+       "t": 6355,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "628 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        628,
+        2208
+       ]
+      },
+      {
+       "t": 7415,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "740 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        740,
+        2208
+       ]
+      },
+      {
+       "t": 8466,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "884 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        884,
+        2208
+       ]
+      },
+      {
+       "t": 9503,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "996 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        996,
+        2208
+       ]
+      },
+      {
+       "t": 10563,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,116 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1116,
+        2208
+       ]
+      },
+      {
+       "t": 11564,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,228 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1228,
+        2208
+       ]
+      },
+      {
+       "t": 12600,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,348 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1348,
+        2208
+       ]
+      },
+      {
+       "t": 13669,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,452 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1452,
+        2208
+       ]
+      },
+      {
+       "t": 14719,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,572 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1572,
+        2208
+       ]
+      },
+      {
+       "t": 15764,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,684 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1684,
+        2208
+       ]
+      },
+      {
+       "t": 16825,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,836 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1836,
+        2208
+       ]
+      },
+      {
+       "t": 17886,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,948 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1948,
+        2208
+       ]
+      },
+      {
+       "t": 18916,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "2,068 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        2068,
+        2208
+       ]
+      },
+      {
+       "t": 19978,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "2,180 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        2180,
+        2208
+       ]
+      },
+      {
+       "t": 21024,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 1 is saved."
+    },
+    {
+     "cmd": "resume",
+     "role": "A",
+     "durationMs": 1391,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 22,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1050,
+       "status": "Sending the saved snapshot.",
+       "lines": [
+        "Estimating the time left…"
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 1 is saved."
+    },
+    {
+     "cmd": "create2",
+     "role": "A",
+     "durationMs": 2427,
+     "samples": 3,
+     "progress": [
+      {
+       "t": 22,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1059,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      },
+      {
+       "t": 2107,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Snapshot saved. Verify it from another approved device. On that device, choose History maintenance under Data in the menu, then Check history, then Verify history snapshot. Until it is verified, no device installs it, and it does not count toward the two verified snapshots that removing older history needs. Discarding removes only this unfinished snapshot. Your writing, verified snapshots and other devices’ snapshots are not affected."
+    },
+    {
+     "cmd": "verify2",
+     "role": "B",
+     "durationMs": 2314,
+     "samples": 3,
+     "progress": [
+      {
+       "t": 25,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1060,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      },
+      {
+       "t": 2103,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved."
+    },
+    {
+     "cmd": "resume2",
+     "role": "A",
+     "durationMs": 1459,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 19,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1045,
+       "status": "Sending the saved snapshot.",
+       "lines": [
+        "Estimating the time left…"
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved."
+    },
+    {
+     "cmd": "prune",
+     "role": "A",
+     "durationMs": 3424,
+     "samples": 4,
+     "progress": [
+      {
+       "t": 24,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1060,
+       "status": "Step 2 of 2: removing covered history from the service.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      },
+      {
+       "t": 2103,
+       "status": "Step 2 of 2: removing covered history from the service.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      },
+      {
+       "t": 3134,
+       "status": "Step 2 of 2: removing covered history from the service.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Covered service history removed. Two verified snapshots and their remaining updates are kept."
+    },
+    {
+     "cmd": "inspectA",
+     "role": "A",
+     "durationMs": 436,
+     "samples": 1,
+     "progress": [
+      {
+       "t": 19,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved. The service has accepted 4 positions (uploads from your devices) since the last verified snapshot. The latest verified snapshot needs 0.1 MiB to install on a device; this version installs snapshots of up to 4.0 MiB."
+    }
+   ],
+   "errors": []
+  },
+  "f0b": {
+   "rtt": 0,
+   "commands": [
+    {
+     "cmd": "inspectB",
+     "role": "B",
+     "durationMs": 338,
+     "samples": 1,
+     "progress": [
+      {
+       "t": 16,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      }
+     ],
+     "after": "No verified history snapshot yet. The service has accepted 2,208 positions (uploads from your devices) since this account began."
+    },
+    {
+     "cmd": "create",
+     "role": "A",
+     "durationMs": 16862,
+     "samples": 16,
+     "progress": [
+      {
+       "t": 29,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1062,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "252 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        252,
+        2208
+       ]
+      },
+      {
+       "t": 2119,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "676 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        676,
+        2208
+       ]
+      },
+      {
+       "t": 3155,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "812 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        812,
+        2208
+       ]
+      },
+      {
+       "t": 4220,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "884 of 2,208 uploads checked. At the current pace, about 20 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        884,
+        2208
+       ]
+      },
+      {
+       "t": 5273,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,012 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1012,
+        2208
+       ]
+      },
+      {
+       "t": 6377,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,132 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1132,
+        2208
+       ]
+      },
+      {
+       "t": 7412,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,268 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1268,
+        2208
+       ]
+      },
+      {
+       "t": 8482,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,396 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1396,
+        2208
+       ]
+      },
+      {
+       "t": 9536,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,524 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1524,
+        2208
+       ]
+      },
+      {
+       "t": 10570,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,612 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1612,
+        2208
+       ]
+      },
+      {
+       "t": 11617,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,740 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1740,
+        2208
+       ]
+      },
+      {
+       "t": 12672,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,868 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1868,
+        2208
+       ]
+      },
+      {
+       "t": 13714,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,972 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1972,
+        2208
+       ]
+      },
+      {
+       "t": 14767,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "2,100 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        2100,
+        2208
+       ]
+      },
+      {
+       "t": 15814,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Snapshot saved. Verify it from another approved device. On that device, choose History maintenance under Data in the menu, then Check history, then Verify history snapshot. Until it is verified, no device installs it, and it does not count toward the two verified snapshots that removing older history needs. Discarding removes only this unfinished snapshot. Your writing, verified snapshots and other devices’ snapshots are not affected."
+    },
+    {
+     "cmd": "verify",
+     "role": "B",
+     "durationMs": 16817,
+     "samples": 16,
+     "progress": [
+      {
+       "t": 28,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1061,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "236 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        236,
+        2208
+       ]
+      },
+      {
+       "t": 2114,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "652 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        652,
+        2208
+       ]
+      },
+      {
+       "t": 3156,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "812 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        812,
+        2208
+       ]
+      },
+      {
+       "t": 4207,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "876 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        876,
+        2208
+       ]
+      },
+      {
+       "t": 5262,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,028 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1028,
+        2208
+       ]
+      },
+      {
+       "t": 6359,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,164 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1164,
+        2208
+       ]
+      },
+      {
+       "t": 7393,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,268 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1268,
+        2208
+       ]
+      },
+      {
+       "t": 8441,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,396 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1396,
+        2208
+       ]
+      },
+      {
+       "t": 9495,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,516 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1516,
+        2208
+       ]
+      },
+      {
+       "t": 10528,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,604 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1604,
+        2208
+       ]
+      },
+      {
+       "t": 11575,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,756 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1756,
+        2208
+       ]
+      },
+      {
+       "t": 12622,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,884 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1884,
+        2208
+       ]
+      },
+      {
+       "t": 13660,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,996 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1996,
+        2208
+       ]
+      },
+      {
+       "t": 14712,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "2,116 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        2116,
+        2208
+       ]
+      },
+      {
+       "t": 15756,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 1 is saved."
+    },
+    {
+     "cmd": "resume",
+     "role": "A",
+     "durationMs": 1368,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 26,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1056,
+       "status": "Sending the saved snapshot.",
+       "lines": [
+        "Estimating the time left…"
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 1 is saved."
+    },
+    {
+     "cmd": "create2",
+     "role": "A",
+     "durationMs": 1810,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 30,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1060,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Snapshot saved. Verify it from another approved device. On that device, choose History maintenance under Data in the menu, then Check history, then Verify history snapshot. Until it is verified, no device installs it, and it does not count toward the two verified snapshots that removing older history needs. Discarding removes only this unfinished snapshot. Your writing, verified snapshots and other devices’ snapshots are not affected."
+    },
+    {
+     "cmd": "verify2",
+     "role": "B",
+     "durationMs": 1966,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 60,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1127,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved."
+    },
+    {
+     "cmd": "resume2",
+     "role": "A",
+     "durationMs": 1362,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 24,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1051,
+       "status": "Sending the saved snapshot.",
+       "lines": [
+        "Estimating the time left…"
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved."
+    },
+    {
+     "cmd": "prune",
+     "role": "A",
+     "durationMs": 3162,
+     "samples": 3,
+     "progress": [
+      {
+       "t": 23,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1050,
+       "status": "Step 2 of 2: removing covered history from the service.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      },
+      {
+       "t": 2091,
+       "status": "Step 2 of 2: removing covered history from the service.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Covered service history removed. Two verified snapshots and their remaining updates are kept."
+    },
+    {
+     "cmd": "inspectA",
+     "role": "A",
+     "durationMs": 336,
+     "samples": 1,
+     "progress": [
+      {
+       "t": 23,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved. The service has accepted 3 positions (uploads from your devices) since the last verified snapshot. The latest verified snapshot needs 0.1 MiB to install on a device; this version installs snapshots of up to 4.0 MiB."
+    }
+   ],
+   "errors": []
+  },
+  "round1-tip0": {
+   "rtt": 0,
+   "commands": [
+    {
+     "cmd": "inspectB",
+     "role": "B",
+     "durationMs": 347,
+     "samples": 1,
+     "progress": [
+      {
+       "t": 28,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      }
+     ],
+     "after": "No verified history snapshot yet. The service has accepted 2,208 positions (uploads from your devices) since this account began."
+    },
+    {
+     "cmd": "create",
+     "role": "A",
+     "durationMs": 16961,
+     "samples": 17,
+     "progress": [
+      {
+       "t": 22,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1053,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "244 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        244,
+        2208
+       ]
+      },
+      {
+       "t": 2110,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "628 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        628,
+        2208
+       ]
+      },
+      {
+       "t": 3146,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "780 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        780,
+        2208
+       ]
+      },
+      {
+       "t": 4202,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "884 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        884,
+        2208
+       ]
+      },
+      {
+       "t": 5264,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,012 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1012,
+        2208
+       ]
+      },
+      {
+       "t": 6373,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,140 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1140,
+        2208
+       ]
+      },
+      {
+       "t": 7413,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,236 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1236,
+        2208
+       ]
+      },
+      {
+       "t": 8468,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,364 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1364,
+        2208
+       ]
+      },
+      {
+       "t": 9525,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,492 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1492,
+        2208
+       ]
+      },
+      {
+       "t": 10565,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,628 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1628,
+        2208
+       ]
+      },
+      {
+       "t": 11622,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,748 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1748,
+        2208
+       ]
+      },
+      {
+       "t": 12680,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,876 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1876,
+        2208
+       ]
+      },
+      {
+       "t": 13720,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,964 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1964,
+        2208
+       ]
+      },
+      {
+       "t": 14776,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "2,092 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        2092,
+        2208
+       ]
+      },
+      {
+       "t": 15826,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": null
+      },
+      {
+       "t": 16852,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Snapshot saved. Verify it from another approved device. On that device, choose History maintenance under Data in the menu, then Check history, then Verify history snapshot. Until it is verified, no device installs it, and it does not count toward the two verified snapshots that removing older history needs. Discarding removes only this unfinished snapshot. Your writing, verified snapshots and other devices’ snapshots are not affected."
+    },
+    {
+     "cmd": "verify",
+     "role": "B",
+     "durationMs": 16846,
+     "samples": 16,
+     "progress": [
+      {
+       "t": 32,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1062,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "236 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        236,
+        2208
+       ]
+      },
+      {
+       "t": 2113,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "652 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        652,
+        2208
+       ]
+      },
+      {
+       "t": 3158,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "812 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        812,
+        2208
+       ]
+      },
+      {
+       "t": 4215,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "900 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        900,
+        2208
+       ]
+      },
+      {
+       "t": 5280,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,028 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1028,
+        2208
+       ]
+      },
+      {
+       "t": 6283,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,156 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1156,
+        2208
+       ]
+      },
+      {
+       "t": 7344,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,260 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1260,
+        2208
+       ]
+      },
+      {
+       "t": 8405,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,388 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1388,
+        2208
+       ]
+      },
+      {
+       "t": 9442,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,508 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1508,
+        2208
+       ]
+      },
+      {
+       "t": 10504,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,604 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1604,
+        2208
+       ]
+      },
+      {
+       "t": 11559,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,756 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1756,
+        2208
+       ]
+      },
+      {
+       "t": 12595,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,884 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1884,
+        2208
+       ]
+      },
+      {
+       "t": 13656,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,988 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1988,
+        2208
+       ]
+      },
+      {
+       "t": 14721,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "2,116 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        2116,
+        2208
+       ]
+      },
+      {
+       "t": 15752,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 1 is saved."
+    },
+    {
+     "cmd": "resume",
+     "role": "A",
+     "durationMs": 1373,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 34,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1061,
+       "status": "Sending the saved snapshot.",
+       "lines": [
+        "Estimating the time left…"
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 1 is saved."
+    },
+    {
+     "cmd": "create2",
+     "role": "A",
+     "durationMs": 1719,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 30,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1064,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Snapshot saved. Verify it from another approved device. On that device, choose History maintenance under Data in the menu, then Check history, then Verify history snapshot. Until it is verified, no device installs it, and it does not count toward the two verified snapshots that removing older history needs. Discarding removes only this unfinished snapshot. Your writing, verified snapshots and other devices’ snapshots are not affected."
+    },
+    {
+     "cmd": "verify2",
+     "role": "B",
+     "durationMs": 1850,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 31,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1063,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved."
+    },
+    {
+     "cmd": "resume2",
+     "role": "A",
+     "durationMs": 1375,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 31,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1060,
+       "status": "Sending the saved snapshot.",
+       "lines": [
+        "Estimating the time left…"
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved."
+    },
+    {
+     "cmd": "prune",
+     "role": "A",
+     "durationMs": 3027,
+     "samples": 3,
+     "progress": [
+      {
+       "t": 26,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1064,
+       "status": "Step 2 of 2: removing covered history from the service.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      },
+      {
+       "t": 2105,
+       "status": "Step 2 of 2: removing covered history from the service.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Covered service history removed. Two verified snapshots and their remaining updates are kept."
+    },
+    {
+     "cmd": "inspectA",
+     "role": "A",
+     "durationMs": 342,
+     "samples": 1,
+     "progress": [
+      {
+       "t": 26,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved. The service has accepted 3 positions (uploads from your devices) since the last verified snapshot. The latest verified snapshot needs 0.1 MiB to install on a device; this version installs snapshots of up to 4.0 MiB."
+    }
+   ],
+   "errors": []
+  },
+  "round1-tip50": {
+   "rtt": 50,
+   "commands": [
+    {
+     "cmd": "inspectB",
+     "role": "B",
+     "durationMs": 451,
+     "samples": 1,
+     "progress": [
+      {
+       "t": 31,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      }
+     ],
+     "after": "No verified history snapshot yet. The service has accepted 2,208 positions (uploads from your devices) since this account began."
+    },
+    {
+     "cmd": "create",
+     "role": "A",
+     "durationMs": 21878,
+     "samples": 21,
+     "progress": [
+      {
+       "t": 21,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1062,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "24 of 2,208 uploads checked. At the current pace, about 30 seconds left."
+       ],
+       "bar": [
+        24,
+        2208
+       ]
+      },
+      {
+       "t": 2121,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "160 of 2,208 uploads checked. At the current pace, about 30 seconds left."
+       ],
+       "bar": [
+        160,
+        2208
+       ]
+      },
+      {
+       "t": 3166,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "276 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        276,
+        2208
+       ]
+      },
+      {
+       "t": 4228,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "388 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        388,
+        2208
+       ]
+      },
+      {
+       "t": 5289,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "500 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        500,
+        2208
+       ]
+      },
+      {
+       "t": 6332,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "612 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        612,
+        2208
+       ]
+      },
+      {
+       "t": 7398,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "724 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        724,
+        2208
+       ]
+      },
+      {
+       "t": 8450,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "860 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        860,
+        2208
+       ]
+      },
+      {
+       "t": 9495,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "980 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        980,
+        2208
+       ]
+      },
+      {
+       "t": 10546,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,092 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        1092,
+        2208
+       ]
+      },
+      {
+       "t": 11649,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,204 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1204,
+        2208
+       ]
+      },
+      {
+       "t": 12727,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,340 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1340,
+        2208
+       ]
+      },
+      {
+       "t": 13764,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,460 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1460,
+        2208
+       ]
+      },
+      {
+       "t": 14823,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,572 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1572,
+        2208
+       ]
+      },
+      {
+       "t": 15882,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,684 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1684,
+        2208
+       ]
+      },
+      {
+       "t": 16921,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,804 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1804,
+        2208
+       ]
+      },
+      {
+       "t": 17981,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,916 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1916,
+        2208
+       ]
+      },
+      {
+       "t": 19044,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "2,028 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        2028,
+        2208
+       ]
+      },
+      {
+       "t": 20087,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "2,172 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        2172,
+        2208
+       ]
+      },
+      {
+       "t": 21131,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Snapshot saved. Verify it from another approved device. On that device, choose History maintenance under Data in the menu, then Check history, then Verify history snapshot. Until it is verified, no device installs it, and it does not count toward the two verified snapshots that removing older history needs. Discarding removes only this unfinished snapshot. Your writing, verified snapshots and other devices’ snapshots are not affected."
+    },
+    {
+     "cmd": "verify",
+     "role": "B",
+     "durationMs": 21799,
+     "samples": 21,
+     "progress": [
+      {
+       "t": 31,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1068,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "24 of 2,208 uploads checked. At the current pace, about 30 seconds left."
+       ],
+       "bar": [
+        24,
+        2208
+       ]
+      },
+      {
+       "t": 2132,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "160 of 2,208 uploads checked. At the current pace, about 30 seconds left."
+       ],
+       "bar": [
+        160,
+        2208
+       ]
+      },
+      {
+       "t": 3191,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "268 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        268,
+        2208
+       ]
+      },
+      {
+       "t": 4244,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "380 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        380,
+        2208
+       ]
+      },
+      {
+       "t": 5299,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "500 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        500,
+        2208
+       ]
+      },
+      {
+       "t": 6337,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "612 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        612,
+        2208
+       ]
+      },
+      {
+       "t": 7394,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "724 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        724,
+        2208
+       ]
+      },
+      {
+       "t": 8462,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "868 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        868,
+        2208
+       ]
+      },
+      {
+       "t": 9513,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "980 of 2,208 uploads checked. At the current pace, about 20 seconds left."
+       ],
+       "bar": [
+        980,
+        2208
+       ]
+      },
+      {
+       "t": 10574,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,100 of 2,208 uploads checked. At the current pace, about 10 seconds left in this step and about 20 seconds in all."
+       ],
+       "bar": [
+        1100,
+        2208
+       ]
+      },
+      {
+       "t": 11574,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,212 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1212,
+        2208
+       ]
+      },
+      {
+       "t": 12618,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,324 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1324,
+        2208
+       ]
+      },
+      {
+       "t": 13680,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,436 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1436,
+        2208
+       ]
+      },
+      {
+       "t": 14740,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,580 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1580,
+        2208
+       ]
+      },
+      {
+       "t": 15784,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,692 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1692,
+        2208
+       ]
+      },
+      {
+       "t": 16854,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,812 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1812,
+        2208
+       ]
+      },
+      {
+       "t": 17915,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,924 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        1924,
+        2208
+       ]
+      },
+      {
+       "t": 18967,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "2,036 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        2036,
+        2208
+       ]
+      },
+      {
+       "t": 20029,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "2,156 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        2156,
+        2208
+       ]
+      },
+      {
+       "t": 21079,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 1 is saved."
+    },
+    {
+     "cmd": "resume",
+     "role": "A",
+     "durationMs": 1387,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 28,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1056,
+       "status": "Sending the saved snapshot.",
+       "lines": [
+        "Estimating the time left…"
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 1 is saved."
+    },
+    {
+     "cmd": "create2",
+     "role": "A",
+     "durationMs": 2229,
+     "samples": 3,
+     "progress": [
+      {
+       "t": 26,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1065,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      },
+      {
+       "t": 2122,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Snapshot saved. Verify it from another approved device. On that device, choose History maintenance under Data in the menu, then Check history, then Verify history snapshot. Until it is verified, no device installs it, and it does not count toward the two verified snapshots that removing older history needs. Discarding removes only this unfinished snapshot. Your writing, verified snapshots and other devices’ snapshots are not affected."
+    },
+    {
+     "cmd": "verify2",
+     "role": "B",
+     "durationMs": 2328,
+     "samples": 3,
+     "progress": [
+      {
+       "t": 34,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1074,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      },
+      {
+       "t": 2116,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved."
+    },
+    {
+     "cmd": "resume2",
+     "role": "A",
+     "durationMs": 1371,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 32,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1060,
+       "status": "Sending the saved snapshot.",
+       "lines": [
+        "Estimating the time left…"
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved."
+    },
+    {
+     "cmd": "prune",
+     "role": "A",
+     "durationMs": 3189,
+     "samples": 3,
+     "progress": [
+      {
+       "t": 39,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1074,
+       "status": "Step 2 of 2: removing covered history from the service.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      },
+      {
+       "t": 2114,
+       "status": "Step 2 of 2: removing covered history from the service.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Covered service history removed. Two verified snapshots and their remaining updates are kept."
+    },
+    {
+     "cmd": "inspectA",
+     "role": "A",
+     "durationMs": 447,
+     "samples": 1,
+     "progress": [
+      {
+       "t": 26,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved. The service has accepted 3 positions (uploads from your devices) since the last verified snapshot. The latest verified snapshot needs 0.1 MiB to install on a device; this version installs snapshots of up to 4.0 MiB."
+    }
+   ],
+   "errors": []
+  },
+  "round1-tip0b": {
+   "rtt": 0,
+   "commands": [
+    {
+     "cmd": "inspectB",
+     "role": "B",
+     "durationMs": 242,
+     "samples": 1,
+     "progress": [
+      {
+       "t": 28,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      }
+     ],
+     "after": "No verified history snapshot yet. The service has accepted 2,208 positions (uploads from your devices) since this account began."
+    },
+    {
+     "cmd": "create",
+     "role": "A",
+     "durationMs": 16870,
+     "samples": 16,
+     "progress": [
+      {
+       "t": 28,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1067,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "252 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        252,
+        2208
+       ]
+      },
+      {
+       "t": 2126,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "684 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        684,
+        2208
+       ]
+      },
+      {
+       "t": 3169,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "780 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        780,
+        2208
+       ]
+      },
+      {
+       "t": 4222,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "884 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        884,
+        2208
+       ]
+      },
+      {
+       "t": 5279,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,012 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1012,
+        2208
+       ]
+      },
+      {
+       "t": 6382,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,132 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1132,
+        2208
+       ]
+      },
+      {
+       "t": 7421,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,244 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1244,
+        2208
+       ]
+      },
+      {
+       "t": 8483,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,396 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1396,
+        2208
+       ]
+      },
+      {
+       "t": 9538,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,524 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1524,
+        2208
+       ]
+      },
+      {
+       "t": 10584,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,612 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1612,
+        2208
+       ]
+      },
+      {
+       "t": 11641,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,740 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1740,
+        2208
+       ]
+      },
+      {
+       "t": 12702,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,868 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1868,
+        2208
+       ]
+      },
+      {
+       "t": 13740,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "1,972 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1972,
+        2208
+       ]
+      },
+      {
+       "t": 14797,
+       "status": "Step 2 of 3: reading uploads to make a snapshot.",
+       "lines": [
+        "2,124 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        2124,
+        2208
+       ]
+      },
+      {
+       "t": 15845,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Snapshot saved. Verify it from another approved device. On that device, choose History maintenance under Data in the menu, then Check history, then Verify history snapshot. Until it is verified, no device installs it, and it does not count toward the two verified snapshots that removing older history needs. Discarding removes only this unfinished snapshot. Your writing, verified snapshots and other devices’ snapshots are not affected."
+    },
+    {
+     "cmd": "verify",
+     "role": "B",
+     "durationMs": 16813,
+     "samples": 16,
+     "progress": [
+      {
+       "t": 34,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1065,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "244 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        244,
+        2208
+       ]
+      },
+      {
+       "t": 2127,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "676 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        676,
+        2208
+       ]
+      },
+      {
+       "t": 3166,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "812 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        812,
+        2208
+       ]
+      },
+      {
+       "t": 4223,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "876 of 2,208 uploads checked. At the current pace, about 10 seconds left."
+       ],
+       "bar": [
+        876,
+        2208
+       ]
+      },
+      {
+       "t": 5283,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,028 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1028,
+        2208
+       ]
+      },
+      {
+       "t": 6391,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,164 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1164,
+        2208
+       ]
+      },
+      {
+       "t": 7430,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,268 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1268,
+        2208
+       ]
+      },
+      {
+       "t": 8496,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,396 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1396,
+        2208
+       ]
+      },
+      {
+       "t": 9551,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,548 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1548,
+        2208
+       ]
+      },
+      {
+       "t": 10597,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,636 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1636,
+        2208
+       ]
+      },
+      {
+       "t": 11646,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,764 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1764,
+        2208
+       ]
+      },
+      {
+       "t": 12704,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,892 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1892,
+        2208
+       ]
+      },
+      {
+       "t": 13741,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "1,996 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        1996,
+        2208
+       ]
+      },
+      {
+       "t": 14801,
+       "status": "Step 2 of 3: reading uploads to verify the snapshot.",
+       "lines": [
+        "2,124 of 2,208 uploads checked. At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": [
+        2124,
+        2208
+       ]
+      },
+      {
+       "t": 15850,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left.",
+        "Going slower to stay within the service’s limits and leave room for syncing."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 1 is saved."
+    },
+    {
+     "cmd": "resume",
+     "role": "A",
+     "durationMs": 1359,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 19,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1046,
+       "status": "Sending the saved snapshot.",
+       "lines": [
+        "Estimating the time left…"
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 1 is saved."
+    },
+    {
+     "cmd": "create2",
+     "role": "A",
+     "durationMs": 1723,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 29,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1072,
+       "status": "Step 3 of 3: saving and sending the snapshot.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Snapshot saved. Verify it from another approved device. On that device, choose History maintenance under Data in the menu, then Check history, then Verify history snapshot. Until it is verified, no device installs it, and it does not count toward the two verified snapshots that removing older history needs. Discarding removes only this unfinished snapshot. Your writing, verified snapshots and other devices’ snapshots are not affected."
+    },
+    {
+     "cmd": "verify2",
+     "role": "B",
+     "durationMs": 1859,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 31,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1064,
+       "status": "Step 3 of 3: saving and sending the verification.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved."
+    },
+    {
+     "cmd": "resume2",
+     "role": "A",
+     "durationMs": 1369,
+     "samples": 2,
+     "progress": [
+      {
+       "t": 28,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1055,
+       "status": "Sending the saved snapshot.",
+       "lines": [
+        "Estimating the time left…"
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved."
+    },
+    {
+     "cmd": "prune",
+     "role": "A",
+     "durationMs": 2949,
+     "samples": 3,
+     "progress": [
+      {
+       "t": 20,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      },
+      {
+       "t": 1053,
+       "status": "Step 2 of 2: removing covered history from the service.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      },
+      {
+       "t": 2097,
+       "status": "Step 2 of 2: removing covered history from the service.",
+       "lines": [
+        "At the current pace, about 10 seconds left."
+       ],
+       "bar": null
+      }
+     ],
+     "after": "Covered service history removed. Two verified snapshots and their remaining updates are kept."
+    },
+    {
+     "cmd": "inspectA",
+     "role": "A",
+     "durationMs": 346,
+     "samples": 1,
+     "progress": [
+      {
+       "t": 29,
+       "status": "Checking and saving history…",
+       "lines": [],
+       "bar": null
+      }
+     ],
+     "after": "Verified snapshot 2 is saved. The service has accepted 3 positions (uploads from your devices) since the last verified snapshot. The latest verified snapshot needs 0.1 MiB to install on a device; this version installs snapshots of up to 4.0 MiB."
+    }
+   ],
+   "errors": []
+  }
+ },
+ "runs": {
+  "unit": {
+   "files": 54,
+   "passed": 563,
+   "atFinalCode": true
+  },
+  "packaged": {
+   "files": 5,
+   "passed": 13,
+   "atFinalCode": true,
+   "minutes": 6.6
+  },
+  "node": "none counted: the 163 files of phase 578's list were started by mistake at 10:51 and stopped at 10:56 at the coordinating session's instruction",
+  "fullUnitSuite": "not run (operator decision)",
+  "bookkeeping": "not run (left to the coordinating session)",
+  "variants": {
+   "final": 48,
+   "caught": 48,
+   "packagedOnly": "M1 caught by history.spec.ts:318"
+  }
+ },
+ "labSummary": {
+  "zeroMs": {
+   "commandSeconds": "16.8 to 17.0",
+   "probeMaxMs": {
+    "round1": 558,
+    "final": "543 to 673"
+   },
+   "phase578": 560,
+   "lowestShownToTrue": 0.86,
+   "belowTruthAt": "5.3 and 6.4 s, by up to 1.7 s"
+  },
+  "fiftyMs": {
+   "commandSeconds": "21.3 to 21.9",
+   "probeMaxMs": {
+    "round1": 773,
+    "final": "728 to 1016"
+   },
+   "phase578": 770,
+   "lowestShownToTrue": 0.89
+  },
+  "typingCostEstablished": false,
+  "baseAgainstTip": "prepared, not run"
+ },
+ "refusedToolCall": [],
+ "leftToCoordinator": [
+  "At review",
+  "coordinatorReview",
+  "docs/progress.md",
+  "release bookkeeping (census, construction registry line 976 -> 977, inventory, manifest)"
+ ],
+ "coordinatorReview": {
+  "by": "the coordinating session",
+  "date": "2026-11-29",
+  "securityReview": "this is not one; the reviewer of phases 575 and 578 should know the observer on the history command is there",
+  "committedBy": "not the coordinating session; cut as a patch for the operator to sign, at their standing request of 2026-11-29",
+  "productCodeChangedAtReview": false,
+  "testFilesChangedAtReview": [
+   "test/historyCommandSteps.test.ts"
+  ],
+  "read": "the product diff against the base tree; the hashes at the hand-back are the ones read (review-sha.txt)",
+  "ownVariants": {
+   "count": 22,
+   "what": {
+    "P1": "a command with an observer is not paced at all: its requests go without waiting on the allowance",
+    "P2": "a throw from the observer is not dropped: it reaches the command",
+    "P3": "an exchange that fails or is refused is counted as answered, so refusals make the pace look faster",
+    "P4": "a replay read's reply is not counted: the pace is measured from exchanges only",
+    "P5": "a command that fails never says it ended: its facts stay as the running command",
+    "P6": "a command that left its plan is numbered again as soon as it reaches a later step of the plan",
+    "P7": "the pace window is always the last three replies, whatever their age",
+    "P8": "while no reply comes the pace is not slowed: the figure keeps the pace of the last replies",
+    "P9": "the time a request spends on the wire counts as waiting for the allowance, so a slow network shows the going-slower sentence",
+    "P10": "the wait in progress is not counted: during one long wait the going-slower sentence goes away",
+    "P11": "a later replay's pages are left out of the whole command's time (a sole device's Create forgets its second replay)",
+    "P12": "a replay step's work that sends nothing is not counted: the step's figure is one request short",
+    "P13": "facts with a field nobody knows are admitted by the bridge",
+    "P14": "facts whose step number is not the plan's place of their activity are admitted",
+    "P15": "listeners are told inside the command's own event, every time, with no timer and no rate",
+    "P16": "a finished command's facts are not cleared",
+    "P17": "the section shows any running command's facts, not only those of the command it asked for",
+    "P18": "from one hour the text gives a figure, not \"more than an hour\"",
+    "P19": "a command of one step is numbered: \"Step 1 of 1\"",
+    "P20": "beside this device's saved snapshot that is waiting, the positions sentence still says to make one soon",
+    "P21": "the session is not published again when only the command's facts change",
+    "P22": "the command's facts cross the bridge as given, not checked and copied"
+   },
+   "notCaughtByDeliveredTests": [
+    "P1",
+    "P3"
+   ],
+   "afterAdding": {
+    "P1": "caught",
+    "P3": "caught"
+   }
+  },
+  "casesAdded": [
+   "a command with an observer waits on the allowance exactly as one without: one admission for every request (P1)",
+   "a request refused for capacity is not told as a reply: nine refusals, one reply told for each answered request, a wait and a start for every attempt (P3)"
+  ],
+  "runAgain": {
+   "fiveUnitFiles": "101 passed as handed back, 103 with the added cases",
+   "buildAndPackagedHistoryFile": "`pnpm build` and the packaged `history.spec.ts`, the one packaged file this phase changes, under the shared browser lock: 4 passed in 1.5 min, the new case among them (`review-packaged.log.gz`).",
+   "labTable": "recomputed from the five raw final runs: every command time, probe, bound, 429 count, paced wait, rule and hold-back count matches; the section samples match (lowest shown-to-left ratio 0.85 by this script, 0.86 in the record)",
+   "notRunAgain": [
+    "the other four packaged files",
+    "the 54 unit files",
+    "the lab",
+    "the builder's 48 variants",
+    "any node file"
+   ]
+  },
+  "howTheBuildWent": "after its final browser run the builder ran five more lab runs and started the 163 node files, which the brief had not asked for; stopped at the coordinating session's instruction after five minutes; no result from that run is counted. The operator, the same hour: \"are they all running the full regression suite? i thought we said not to\"",
+  "forTheOperator": [
+   "every new or changed sentence awaits approval; the steps of each command are a proposal",
+   "the last ten seconds always read \"about 10 seconds\" (phase 565's rounding)",
+   "with no added delay the going-slower line shows from about five seconds into every Create and Verify at 2,207 uploads with no sync running; true, and may surprise",
+   "around the change from the burst to the refill the figure was below the true time left by up to 1.7 s",
+   "not established that the progress costs typing nothing"
+  ],
+  "files": [
+   "review-sha.txt",
+   "review-controls.py.txt",
+   "review-controls-first.json",
+   "review-controls-first.log",
+   "review-controls-second.json",
+   "review-controls-second.log",
+   "review-lab-recompute.py.txt",
+   "review-lab-recompute.txt",
+   "review-packaged.log.gz"
+  ],
+  "bookkeeping": {
+   "censusSources": 532,
+   "testFiles": 785,
+   "requiredTestFiles": 779,
+   "planObligations": 1149,
+   "planUnresolved": 572
+  }
+ }
+}

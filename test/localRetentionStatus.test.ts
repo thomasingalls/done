@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { CoverageIdentityConflict } from '../src/crdt/localBaselineError';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   createAutomaticLocalRetention,
@@ -7,18 +8,27 @@ import {
   LOCAL_RETENTION_RETRY_MS as RETRY,
 } from '../src/crdt/automaticLocalRetention';
 afterEach(() => vi.useRealTimers());
-function fixture() {
+function fixture(
+  hint: { revision: number; records: number; sourceCoverage?: 'pending' | 'unresolved' } = {
+    revision: 2,
+    records: MIN,
+  },
+) {
   vi.useFakeTimers();
   vi.setSystemTime(0);
   const abort = new AbortController();
   const calls: {
     revision: number;
-    finish: (value: { kind: string; reason?: string }) => void;
+    finish: (value: {
+      kind: string;
+      reason?: string;
+      coverage?: { stage: string; verdict: string };
+    }) => void;
     fail: (error: Error) => void;
   }[] = [];
   const run = createAutomaticLocalRetention({
     signal: abort.signal,
-    observe: () => ({ ready: true, hint: { revision: 2, records: MIN } }),
+    observe: () => ({ ready: true, hint }),
     remove: (revision) =>
       new Promise((finish, fail) => {
         calls.push({ revision, finish, fail });
@@ -99,3 +109,82 @@ it('contains observer exceptions and sends one final close snapshot, then detach
   await f.tick(RETRY);
   expect(seen).toEqual(['waiting', 'running', 'closed']);
 });
+
+it.each([
+  [new CoverageIdentityConflict(), 'coverage-identity-conflict'],
+  [
+    Object.assign(new Error('coverage-identity-conflict'), { code: 'coverage-identity-conflict' }),
+    'owner-error',
+  ],
+] as const)('reports only a proved coverage conflict on halt', async (error, reason) => {
+  const f = fixture();
+  f.run.wake();
+  await f.tick(QUIET);
+  f.calls[0]!.fail(error);
+  await f.tick(0);
+  expect(f.run.status).toEqual({ phase: 'halted', reason });
+  expect(f.run.retry()).toBe(false);
+  f.run.wake();
+  await f.tick(RETRY * 3);
+  expect(f.calls).toHaveLength(1);
+  f.abort.abort();
+});
+
+it.each([
+  ['source', 'unresolved', 'unresolved'],
+  ['source', 'pending', 'pending'],
+  ['candidate', 'unresolved', undefined],
+  ['transfer', 'pending', undefined],
+  ['source', 'private string', undefined],
+] as const)(
+  'exposes only inconclusive source verdicts to History (%s/%s)',
+  async (stage, verdict, expected) => {
+    const f = fixture();
+    f.run.wake();
+    await f.tick(QUIET);
+    f.calls[0]!.finish({ kind: 'skipped', reason: 'ineligible', coverage: { stage, verdict } });
+    await f.tick(0);
+    expect(f.run.status.phase).toBe('idle');
+    expect(f.run.status.sourceCoverage).toBe(expected);
+    const { captureAccountSessionState } = await import('../src/crdt/accountSessionBridge');
+    const state = {
+      login: 'connect',
+      sync: null,
+      automatic: null,
+      local: f.run.status,
+      devices: { remove: false, history: true, detached: false },
+    };
+    expect(captureAccountSessionState(state).local?.sourceCoverage).toBe(expected);
+    expect(
+      captureAccountSessionState({
+        ...state,
+        local: { ...state.local, sourceCoverage: 'private string' },
+      }).local?.sourceCoverage,
+    ).toBeUndefined();
+    f.run.dispose();
+    expect(f.run.status.sourceCoverage).toBeUndefined();
+  },
+);
+
+it.each(['pending', 'unresolved'] as const)(
+  'reports ordinary %s before a reduction has run',
+  async (sourceCoverage) => {
+    const hint = { revision: 1, records: 3, sourceCoverage };
+    const f = fixture(hint);
+    f.run.wake();
+    expect(f.calls).toHaveLength(0);
+    expect(f.run.status.sourceCoverage).toBe(sourceCoverage);
+    const { captureAccountSessionState } = await import('../src/crdt/accountSessionBridge');
+    expect(
+      captureAccountSessionState({
+        login: 'connect',
+        sync: null,
+        automatic: null,
+        local: f.run.status,
+        devices: { remove: false, history: true, detached: false },
+      }).local?.sourceCoverage,
+    ).toBe(sourceCoverage);
+    f.run.dispose();
+    expect(f.run.status.sourceCoverage).toBeUndefined();
+  },
+);

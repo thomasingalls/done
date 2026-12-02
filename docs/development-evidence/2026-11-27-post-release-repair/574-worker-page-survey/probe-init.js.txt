@@ -1,0 +1,332 @@
+// WORKER-PAGE-SURVEY probe (investigation only; never part of the product).
+// Counts and sizes every message that crosses a Worker, MessagePort, BroadcastChannel or
+// ServiceWorker boundary in this realm, plus localStorage, IndexedDB transactions and Web Locks.
+// Injected into the page with addInitScript, and into Worker realms with worker.evaluate.
+(() => {
+  if (globalThis.__wps) return;
+  const realm = typeof window === 'undefined' ? 'worker' : 'page';
+  const now = () => performance.now();
+  const log = []; // [t, chan, dir, kind, method, id, viewBytes, bufBytes, strChars, nodes, syncMs, transfers]
+  const marks = [];
+  const longtasks = [];
+  const workers = [];
+  const fences = [];
+  const lsLog = [];
+  const portLinks = {}; // channel label -> { worker, field }
+  const misc = {
+    lsSet: 0, lsSetChars: 0, lsRemove: 0, lsGet: 0, lsGetChars: 0,
+    idbTx: 0, idbTxRw: 0, idbStores: {}, idbOpen: 0,
+    locks: {}, lockWaitMs: 0, lockHoldMs: 0,
+    fetch: 0,
+  };
+  let last = 0;
+  let seq = 0;
+  const labels = new WeakMap();
+  const label = (obj, prefix) => {
+    let l = labels.get(obj);
+    if (!l) {
+      l = prefix + '#' + ++seq;
+      labels.set(obj, l);
+    }
+    return l;
+  };
+  const size = (v) => {
+    let view = 0, buf = 0, str = 0, nodes = 0;
+    const seen = new Set();
+    const todo = [v];
+    while (todo.length && nodes < 400000) {
+      const x = todo.pop();
+      nodes++;
+      if (x === null || x === undefined) continue;
+      const t = typeof x;
+      if (t === 'string') {
+        str += x.length;
+        continue;
+      }
+      if (t !== 'object') continue;
+      if (seen.has(x)) continue;
+      seen.add(x);
+      if (ArrayBuffer.isView(x)) {
+        view += x.byteLength;
+        if (!seen.has(x.buffer)) {
+          seen.add(x.buffer);
+          buf += x.buffer.byteLength;
+        }
+        continue;
+      }
+      if (x instanceof ArrayBuffer) {
+        view += x.byteLength;
+        buf += x.byteLength;
+        continue;
+      }
+      if (typeof MessagePort !== 'undefined' && x instanceof MessagePort) continue;
+      if (Array.isArray(x)) {
+        for (let i = 0; i < x.length; i++) todo.push(x[i]);
+        continue;
+      }
+      for (const k of Object.keys(x)) {
+        str += k.length;
+        todo.push(x[k]);
+      }
+    }
+    return [view, buf, str, nodes];
+  };
+  const fields = (data) => {
+    if (data instanceof Uint8Array) return ['bytes', '', 0];
+    if (!data || typeof data !== 'object') return [typeof data, '', 0];
+    const kind = typeof data.kind === 'string' ? data.kind : '';
+    const method = typeof data.method === 'string' ? data.method : '';
+    const id = typeof data.id === 'number' ? data.id : 0;
+    return [kind, method, id];
+  };
+  const rec = (chan, dir, data, transfer, syncMs, sized) => {
+    try {
+      const [kind, method, id] = fields(data);
+      const s = sized ?? size(data);
+      const t = now();
+      last = t;
+      if (method === 'workspaceFence') {
+        if (dir === 'in' && kind === 'call') globalThis.__wpsFence = { at: t, open: true, id };
+        else if (dir === 'out' && kind === 'reply' && globalThis.__wpsFence)
+          globalThis.__wpsFence = { ...globalThis.__wpsFence, open: false, endAt: t };
+        fences.push([t, dir, kind, id]);
+      }
+      log.push([
+        Math.round(t * 10) / 10, chan, dir, kind, method, id, s[0], s[1], s[2], s[3],
+        syncMs === undefined ? -1 : Math.round(syncMs * 1000) / 1000,
+        Array.isArray(transfer) ? transfer.length : 0,
+      ]);
+    } catch {
+      /* the probe never interferes */
+    }
+  };
+
+  // Receive side: one listener before the product's own, one after, so that the gap covers the
+  // product's synchronous handler plus the microtasks it settles before the next listener.
+  const armed = new WeakMap();
+  const arm = (target, chanOf, add, remove) => {
+    let a = armed.get(target);
+    if (a) return a;
+    const st = { t0: 0, ev: null, sized: null };
+    const before = (e) => {
+      st.sized = size(e.data);
+      st.f = fields(e.data);
+      st.ev = e;
+      st.t0 = now();
+    };
+    const after = (e) => {
+      if (st.ev !== e) return;
+      const dt = now() - st.t0;
+      rec(chanOf(), 'in', e.data, null, dt, st.sized);
+      st.ev = null;
+    };
+    before.__wps = after.__wps = true;
+    a = { before, after, add, remove };
+    armed.set(target, a);
+    add.call(target, 'message', before);
+    add.call(target, 'message', after);
+    return a;
+  };
+  const wrapAdd = (proto, chanOf) => {
+    const add = proto.addEventListener,
+      remove = proto.removeEventListener;
+    proto.addEventListener = function (type, fn, opts) {
+      if (type !== 'message' || (fn && fn.__wps)) return add.call(this, type, fn, opts);
+      const target = this;
+      const a = arm(target, () => chanOf(target), add, remove);
+      const r = add.call(this, type, fn, opts);
+      remove.call(this, 'message', a.after);
+      add.call(this, 'message', a.after);
+      return r;
+    };
+    // onmessage setters register in order too; arm first.
+    const d = Object.getOwnPropertyDescriptor(proto, 'onmessage');
+    if (d && d.set) {
+      Object.defineProperty(proto, 'onmessage', {
+        ...d,
+        set(fn) {
+          const target = this;
+          const a = arm(target, () => chanOf(target), add, remove);
+          d.set.call(this, fn);
+          remove.call(this, 'message', a.after);
+          add.call(this, 'message', a.after);
+        },
+      });
+    }
+  };
+
+  // MessageChannel: label both ends at creation.
+  if (typeof MessageChannel !== 'undefined') {
+    const Orig = MessageChannel;
+    let n = 0;
+    globalThis.MessageChannel = class extends Orig {
+      constructor() {
+        super();
+        const l = realm + '-mc' + ++n;
+        labels.set(this.port1, l + '.p1');
+        labels.set(this.port2, l + '.p2');
+      }
+    };
+  }
+  if (typeof MessagePort !== 'undefined') {
+    const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (data, transfer) {
+      rec(label(this, realm + '-port'), 'out', data, transfer);
+      return post.apply(this, arguments);
+    };
+    wrapAdd(MessagePort.prototype, (p) => label(p, realm + '-port'));
+  }
+  if (realm === 'page' && typeof Worker !== 'undefined') {
+    const Orig = Worker;
+    const urls = new WeakMap();
+    globalThis.Worker = class extends Orig {
+      constructor(url, opts) {
+        super(url, opts);
+        const u = new URL(String(url), location.href).pathname.replace(/^\/assets\//, '');
+        urls.set(this, u);
+        workers.push([Math.round(now()), u]);
+      }
+    };
+    const chanOf = (w) => 'worker:' + (urls.get(w) ?? '?');
+    const post = Orig.prototype.postMessage;
+    Orig.prototype.postMessage = function (data, transfer) {
+      try {
+        if (Array.isArray(transfer) && data && typeof data === 'object')
+          for (const k of Object.keys(data))
+            if (transfer.includes(data[k]))
+              portLinks[labels.get(data[k]) ?? '?'] = { worker: chanOf(this), field: k, kind: data.kind };
+      } catch {}
+      rec(chanOf(this), 'out', data, transfer);
+      return post.apply(this, arguments);
+    };
+    wrapAdd(Orig.prototype, chanOf);
+  }
+  if (realm === 'worker') {
+    const post = globalThis.postMessage;
+    globalThis.postMessage = function (data, transfer) {
+      rec('self', 'out', data, transfer);
+      return post.apply(this, arguments);
+    };
+  }
+  if (typeof BroadcastChannel !== 'undefined') {
+    const Orig = BroadcastChannel;
+    const names = new WeakMap();
+    globalThis.BroadcastChannel = class extends Orig {
+      constructor(name) {
+        super(name);
+        names.set(this, String(name));
+      }
+    };
+    const post = Orig.prototype.postMessage;
+    Orig.prototype.postMessage = function (data) {
+      rec('bc:' + names.get(this), 'out', data);
+      return post.apply(this, arguments);
+    };
+    wrapAdd(Orig.prototype, (b) => 'bc:' + names.get(b));
+  }
+  if (realm === 'page' && typeof ServiceWorker !== 'undefined') {
+    const post = ServiceWorker.prototype.postMessage;
+    ServiceWorker.prototype.postMessage = function (data, transfer) {
+      rec('sw', 'out', data, transfer);
+      return post.apply(this, arguments);
+    };
+    if (typeof ServiceWorkerContainer !== 'undefined') wrapAdd(ServiceWorkerContainer.prototype, () => 'sw');
+  }
+  if (typeof Storage !== 'undefined') {
+    const set = Storage.prototype.setItem,
+      remove = Storage.prototype.removeItem,
+      get = Storage.prototype.getItem;
+    Storage.prototype.setItem = function (k, v) {
+      misc.lsSet++;
+      lsLog.push([Math.round(now() * 10) / 10, String(k).replace(/[0-9a-f]{16,}/g, '<id>').slice(0, 60), String(v).length]);
+      misc.lsSetChars += String(k).length + String(v).length;
+      return set.apply(this, arguments);
+    };
+    Storage.prototype.removeItem = function () {
+      misc.lsRemove++;
+      return remove.apply(this, arguments);
+    };
+    Storage.prototype.getItem = function () {
+      misc.lsGet++;
+      const v = get.apply(this, arguments);
+      if (typeof v === 'string') misc.lsGetChars += v.length;
+      return v;
+    };
+  }
+  if (typeof IDBDatabase !== 'undefined') {
+    const tx = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (stores, mode) {
+      misc.idbTx++;
+      if (mode === 'readwrite') misc.idbTxRw++;
+      const key = (Array.isArray(stores) ? [...stores].sort().join('+') : String(stores)) + ':' + (mode ?? 'readonly');
+      misc.idbStores[key] = (misc.idbStores[key] ?? 0) + 1;
+      return tx.apply(this, arguments);
+    };
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function () {
+      misc.idbOpen++;
+      return open.apply(this, arguments);
+    };
+  }
+  if (typeof LockManager !== 'undefined') {
+    const request = LockManager.prototype.request;
+    LockManager.prototype.request = function (name, a, b) {
+      const n = String(name).replace(/[0-9a-f]{16,}/g, '<id>');
+      misc.locks[n] = (misc.locks[n] ?? 0) + 1;
+      const asked = now();
+      const wrap = (fn) =>
+        typeof fn === 'function'
+          ? async function (lock) {
+              const got = now();
+              misc.lockWaitMs += got - asked;
+              try {
+                return await fn.apply(this, arguments);
+              } finally {
+                misc.lockHoldMs += now() - got;
+              }
+            }
+          : fn;
+      if (typeof a === 'function') return request.call(this, name, wrap(a));
+      return request.call(this, name, a, wrap(b));
+    };
+  }
+  if (typeof fetch === 'function') {
+    const f = globalThis.fetch;
+    globalThis.fetch = function () {
+      misc.fetch++;
+      return f.apply(this, arguments);
+    };
+  }
+  if (realm === 'page' && typeof PerformanceObserver !== 'undefined') {
+    try {
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries())
+          longtasks.push([Math.round(e.startTime), Math.round(e.duration)]);
+      }).observe({ type: 'longtask', buffered: true });
+    } catch {}
+  }
+  globalThis.__wps = {
+    realm,
+    mark(name) {
+      marks.push([now(), name, log.length, JSON.parse(JSON.stringify(misc)), longtasks.length]);
+    },
+    get lastAt() {
+      return last;
+    },
+    now,
+    count: () => log.length,
+    snapshot: () => ({ misc: JSON.parse(JSON.stringify(misc)), n: log.length, longtasks: longtasks.length }),
+    dump: () => ({
+      realm,
+      timeOrigin: performance.timeOrigin,
+      log,
+      marks,
+      longtasks,
+      workers,
+      portLinks,
+      misc,
+      fences,
+      lsLog,
+    }),
+  };
+})();

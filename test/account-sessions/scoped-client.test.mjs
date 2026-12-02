@@ -486,3 +486,108 @@ test('closing during capacity backoff prevents a delayed request', async (t) => 
   await assert.rejects(result);
   assert.equal(x.calls.filter((c) => c.path === '/account/delivery/read-v2').length, 1);
 });
+
+test('a request stopped while it waits for login access or for a grant another request is acquiring stops at once; the shared work goes on (phase 575)', async (t) => {
+  let releaseBegin;
+  const beginHeld = new Promise((resolve) => {
+    releaseBegin = resolve;
+  });
+  let holdBegin = true;
+  const x = await client(t, async (path) => {
+    if (path === '/account/grant/v1/begin' && holdBegin) {
+      holdBegin = false;
+      await beginHeld;
+    }
+  });
+  const body = () => ({
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: query(x),
+  });
+  const within = (promise, ms, what) =>
+    Promise.race([
+      promise,
+      new Promise((_, reject) =>
+        setTimeout(() => reject(Error(what + ' within ' + ms + ' ms')), ms),
+      ),
+    ]);
+  // The first request starts acquiring the grant; its begin is held at the service.
+  const first = x.read();
+  const deadline = Date.now() + 10000;
+  while (!x.calls.some((c) => c.path === '/account/grant/v1/begin')) {
+    if (Date.now() > deadline) throw Error('the grant was never begun');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  // A second request joins that acquisition, then its own signal stops.
+  const stop = new AbortController();
+  const second = x.scoped.fetch('/account/delivery/read-v2', { ...body(), signal: stop.signal });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  stop.abort(Error('stopped while waiting for the grant'));
+  await assert.rejects(
+    within(second, 500, 'the stopped request was still waiting'),
+    /stopped while waiting for the grant/,
+  );
+  releaseBegin();
+  assert.equal((await within(first, 10000, 'the first request')).status, 200);
+  // Login access that never answers: a request stopped meanwhile stops at once.
+  const authorization = x.login.authorization;
+  let answer;
+  x.login.authorization = () =>
+    new Promise((resolve) => {
+      answer = resolve;
+    });
+  const access = new AbortController();
+  const third = x.scoped.fetch('/account/delivery/read-v2', { ...body(), signal: access.signal });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  access.abort(Error('stopped while waiting for access'));
+  await assert.rejects(
+    within(third, 500, 'the stopped request was still waiting'),
+    /stopped while waiting for access/,
+  );
+  answer(undefined);
+  x.login.authorization = authorization;
+  assert.equal((await within(x.read(), 10000, 'a later request')).status, 200);
+});
+
+test('background access on the real service: a refusal for capacity comes back at once, its bytes not retried, while sync on the same transport and grant is still retried twice; and the allowance starts empty, so the first background admission waits for the floor (phase 578)', async (t) => {
+  let refuse = false;
+  const x = await client(t, (path) => {
+    if (path === '/account/delivery/read-v2' && refuse) return denied('capacity', 429);
+  });
+  const within = (promise, ms, what) => {
+    let timer;
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error(what + ' within ' + ms + ' ms')), ms);
+      }),
+    ]).finally(() => clearTimeout(timer));
+  };
+  const background = x.owner.background(x.binding);
+  // The transport was made just now: its mirror of the allowance is empty, so nothing is admitted
+  // at once, and the floor admits the first background request after a second.
+  const admitted = background.admit(new AbortController().signal);
+  let release;
+  void admitted.then((r) => (release = r));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.equal(release, undefined, 'admitted before the floor');
+  release = await within(admitted, 2000, 'the floor never admitted');
+  const read = () =>
+    background.fetch('/account/delivery/read-v2', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: query(x),
+    });
+  assert.equal((await read()).status, 200);
+  release();
+  assert.equal((await x.read()).status, 200);
+  // One grant serves both: the device proof was signed once.
+  assert.equal(x.signatures, 1);
+  refuse = true;
+  let before = x.calls.length;
+  await assert.rejects(read(), /service is busy/);
+  assert.equal(x.calls.length - before, 1, 'a background refusal was retried with its bytes');
+  before = x.calls.length;
+  await assert.rejects(x.read(), /service is busy/);
+  assert.equal(x.calls.length - before, 3, "sync's retries changed");
+});

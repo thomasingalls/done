@@ -100,6 +100,11 @@ test('newly inventoried cryptographic domains remain open qualification obligati
     readFileSync('docs/account-crypto/constructions.json', 'utf8'),
   ).constructions.find((c) => c.id === 'account-local-preparation');
   assert.equal(preparation.status, 'open');
+  assert.ok(preparation.labels.includes('done/local-identity-coverage/v1'));
+  assert.ok(preparation.entryPoints.some(
+    (entry) => entry.path === 'src/crdt/preparedIdentityCoverage.ts' &&
+      entry.name === 'preparedIdentityCoverage',
+  ));
   // This is the same prerequisite enforced before the aggregate closure campaign.
   assert.throws(() => assert.equal(result.open, 0), /16 !== 0/);
 });

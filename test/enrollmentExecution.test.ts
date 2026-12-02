@@ -181,3 +181,20 @@ it('Page enrollment refuses a late assertion through the original lifetime guard
   });
   await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
 });
+it('keeps an unverifiable initial snapshot on the progress screen with the existing actionable History notice', async () => {
+  const { joinedEditorView } = await import('../src/account/enrollmentExecution');
+  const f = fixture();
+  const sync = {
+    status: { receive: { phase: 'retrying', reason: 'history-unverified' } },
+  } as unknown as import('../src/crdt/accountSyncDriver').SyncRuntime;
+  const result = await joinedEditorView(
+    { ...(await f.open()), sync, initialJoin: async () => ({ completed: 36, total: 68 }) },
+    'principal',
+    undefined,
+    () => {},
+  );
+  expect(result.kind).toBe('catching-up');
+  expect(result.editor).toBeUndefined();
+  expect(result.message).toContain('It can try again with a newer one.');
+  expect(result.message).toContain('36 of 68');
+});

@@ -1,0 +1,38 @@
+create1: EQUAL in 4 base and 6 tip runs; 7 entries
+     read:latest by=A
+     read:pending by=A
+     read:latest by=A
+     source:(head) by=A
+     reads[after=0 limit=1 publisher=B by=A; after=0 limit=5 publisher=A by=A]
+     read:pending by=A
+     publish by=A
+verify1: EQUAL in 4 base and 6 tip runs; 6 entries
+     read:latest by=B
+     read:pending by=B
+     read:latest by=B
+     source:(head) by=B
+     reads[after=0 limit=1 publisher=B by=B; after=0 limit=5 publisher=A by=B]
+     admit by=B
+resume1: EQUAL in 4 base and 6 tip runs; 1 entries
+     publish by=A
+create2: EQUAL in 4 base and 6 tip runs; 6 entries
+     read:latest by=A
+     read:pending by=A
+     read:latest by=A
+     reads[after=5 limit=1 publisher=A by=A]
+     read:pending by=A
+     publish by=A
+verify2: EQUAL in 4 base and 6 tip runs; 5 entries
+     read:latest by=B
+     read:pending by=B
+     read:latest by=B
+     reads[after=5 limit=1 publisher=A by=B]
+     admit by=B
+resume2: EQUAL in 4 base and 6 tip runs; 1 entries
+     publish by=A
+prune: EQUAL in 4 base and 6 tip runs; 5 entries
+     read:latest by=A
+     read:pending by=A
+     read:latest by=A
+     read:previous by=A
+     prune by=A

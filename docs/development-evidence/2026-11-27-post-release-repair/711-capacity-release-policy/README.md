@@ -1,0 +1,5 @@
+# Phase 711. Release treatment of local baseline capacity
+
+Keep the shared installation limit at 4 MiB and the local baseline write limit at 8 MiB. An oversized local replacement keeps the last baseline and the complete unretired suffix. The phase 708 native 112-card store reopened at revision 1 with two suffix rows and all 1,344,000 generated text characters. Eligibility may never return on a given device. Continued growth consumes the browser's storage and can eventually put ordinary saves under storage pressure. No recovery guarantee depends on a later candidate happening to shrink.
+
+The existing History on this device panel already renders the owner's capacity reason and the fact that the existing history is retained. The candidate needed 8,421,620 bytes against 8,388,608 bytes allowed. Both round to 8.0 MiB at the panel's usual precision. Show exact localized byte counts in this case. The focused panel suite passed 26 tests including this fixture. The Local and shared History switches remain separate. The intended release enables automatic service History; accepting the local capacity limit adds no activation requirement.

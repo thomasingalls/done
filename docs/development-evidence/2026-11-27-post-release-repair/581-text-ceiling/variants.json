@@ -1,0 +1,148 @@
+[
+ {
+  "variant": "V1 old constant",
+  "file": "src/crdt/actionSize.ts",
+  "exit": 1,
+  "seconds": 63,
+  "caught": true,
+  "failed": [
+   "the one action ceiling is 262,144 UTF-16 units",
+   "reference one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing",
+   "local-snapshots one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing",
+   "account-text one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing"
+  ]
+ },
+ {
+  "variant": "V2 bound on compose, not on insert",
+  "file": "src/crdt/admittedWorkspace.ts",
+  "exit": 1,
+  "seconds": 59,
+  "caught": true,
+  "failed": [
+   "reference one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing",
+   "local-snapshots one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing",
+   "account-text one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing"
+  ]
+ },
+ {
+  "variant": "V3 refusal saves a prefix",
+  "file": "src/crdt/admittedWorkspace.ts",
+  "exit": 1,
+  "seconds": 93,
+  "caught": true,
+  "failed": [
+   "reference one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing",
+   "local-snapshots one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing",
+   "account-text one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing"
+  ]
+ },
+ {
+  "variant": "V4 ceiling on the receive path",
+  "file": "src/crdt/admittedWorkspace.ts",
+  "exit": 1,
+  "seconds": 60,
+  "caught": true,
+  "failed": [
+   "reference text over the ceiling that is not a new action saved text over the ceiling opens, shows and edits whole, and the edit syncs",
+   "reference text over the ceiling that is not a new action an action over the ceiling received from another device is accepted whole",
+   "local-snapshots text over the ceiling that is not a new action saved text over the ceiling opens, shows and edits whole, and the edit syncs",
+   "local-snapshots text over the ceiling that is not a new action an action over the ceiling received from another device is accepted whole",
+   "account-text text over the ceiling that is not a new action saved text over the ceiling opens, shows and edits whole, and the edit syncs",
+   "account-text text over the ceiling that is not a new action an action over the ceiling received from another device is accepted whole"
+  ]
+ },
+ {
+  "variant": "V5 ceiling on saved text when shown",
+  "file": "src/crdt/admittedWorkspace.ts",
+  "exit": 1,
+  "seconds": 61,
+  "caught": true,
+  "failed": [
+   "reference text over the ceiling that is not a new action saved text over the ceiling opens, shows and edits whole, and the edit syncs",
+   "local-snapshots text over the ceiling that is not a new action saved text over the ceiling opens, shows and edits whole, and the edit syncs",
+   "account-text text over the ceiling that is not a new action saved text over the ceiling opens, shows and edits whole, and the edit syncs"
+  ]
+ },
+ {
+  "variant": "V6 counts code points, not UTF-16 units",
+  "file": "src/crdt/admittedWorkspace.ts",
+  "exit": 1,
+  "seconds": 61,
+  "caught": true,
+  "failed": [
+   "reference one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing",
+   "local-snapshots one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing",
+   "account-text one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing"
+  ]
+ },
+ {
+  "variant": "V7 off by one (>= the ceiling refused)",
+  "file": "src/crdt/admittedWorkspace.ts",
+  "exit": 1,
+  "seconds": 31,
+  "caught": true,
+  "failed": [
+   "reference exactly at the ceiling a compose and a paste of exactly 262,144 units save whole and reopen whole",
+   "local-snapshots exactly at the ceiling a compose and a paste of exactly 262,144 units save whole and reopen whole",
+   "account-text exactly at the ceiling a compose and a paste of exactly 262,144 units save whole and reopen whole"
+  ]
+ },
+ {
+  "variant": "V8 page shows the fixed earlier sentence",
+  "file": "src/ui/workspaceUi.tsx",
+  "exit": 1,
+  "seconds": 2,
+  "caught": true,
+  "failed": [
+   "an input over the one-action text ceiling keeps the draft and says the text is too long, not that storage failed"
+  ]
+ },
+ {
+  "variant": "V9 ceiling sentence unchanged from the earlier one",
+  "file": "src/crdt/actionSize.ts",
+  "exit": 1,
+  "seconds": 63,
+  "caught": true,
+  "failed": [
+   "reference one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing",
+   "local-snapshots one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing",
+   "account-text one action ceiling refuses one unit over it, for compose and for paste, before queueing and saving nothing",
+   "an input over the one-action text ceiling keeps the draft and says the text is too long, not that storage failed",
+   "a paste over the text ceiling says its own sentence beside the editor, which keeps its text"
+  ]
+ },
+ {
+  "variant": "V10 reservation guard says the ceiling sentence",
+  "file": "src/crdt/admittedWorkspace.ts",
+  "exit": 1,
+  "seconds": 63,
+  "caught": true,
+  "failed": [
+   "reference one action ceiling keeps the earlier sentence for an input the queue could never hold",
+   "local-snapshots one action ceiling keeps the earlier sentence for an input the queue could never hold",
+   "account-text one action ceiling keeps the earlier sentence for an input the queue could never hold"
+  ]
+ },
+ {
+  "variant": "V11 reservation guard removed",
+  "file": "src/crdt/admittedWorkspace.ts",
+  "exit": 1,
+  "seconds": 64,
+  "caught": true,
+  "failed": [
+   "reference one action ceiling keeps the earlier sentence for an input the queue could never hold",
+   "local-snapshots one action ceiling keeps the earlier sentence for an input the queue could never hold",
+   "account-text one action ceiling keeps the earlier sentence for an input the queue could never hold"
+  ]
+ },
+ {
+  "variant": "V12 editor shows the earlier sentence for a ceiling refusal",
+  "file": "src/editor/admittedEditor.ts",
+  "exit": 1,
+  "seconds": 3,
+  "caught": true,
+  "failed": [
+   "a paste over the text ceiling says its own sentence beside the editor, which keeps its text"
+  ]
+ }
+]

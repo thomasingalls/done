@@ -15,6 +15,8 @@ import {
 import type { AccountMirrorOpening } from './accountMirrorMaterial';
 import { workspaceQueueFields, workspaceQueueRefused } from './workerWorkspaceQueues';
 
+import { pageFoldEligibility } from './pageFoldEligibility';
+
 type Controller = Awaited<ReturnType<typeof createWindowAccountMirrorController>>;
 type Flight = {
   id: number;
@@ -30,6 +32,7 @@ export function createWindowWorkspaceQueues(
   channel: Pick<WorkerChannel, 'request'>,
 ) {
   requireWindowAccountMirrorController(controller, cohort);
+  const declineFold = pageFoldEligibility(cohort.signal, () => controller.workspace.status);
   let sequence = 0,
     flight: Flight | undefined;
   const live = () => {
@@ -69,6 +72,30 @@ export function createWindowWorkspaceQueues(
       () => channel.request<WorkerFramePart>('workspaceFrames', { id: f.id }),
       live,
     );
+  const fenceRequest = async (input: unknown, conditional: boolean) => {
+    const f = begin(input, ['id'], 'fenced');
+    try {
+      if (conditional) {
+        const reason = declineFold();
+        if (reason) return reason;
+      }
+      await controller.journalFence(async (fence, publish) => {
+        f.fence = fence;
+        f.publish = publish;
+        await channel.request('workspaceCommit', { id: f.id });
+        live();
+        fence.check();
+        if (!f.applied) throw workspaceQueueRefused();
+      });
+      return undefined;
+    } catch (cause) {
+      return fail(cause);
+    } finally {
+      delete f.fence;
+      delete f.publish;
+      if (flight === f) flight = undefined;
+    }
+  };
   return Object.freeze({
     async workspacePrepare(input: unknown) {
       const f = begin(input, ['id', 'counts'], 'prepared');
@@ -100,25 +127,8 @@ export function createWindowWorkspaceQueues(
       f.applied = true;
       f.apply();
     },
-    async workspaceFence(input: unknown) {
-      const f = begin(input, ['id'], 'fenced');
-      try {
-        await controller.journalFence(async (fence, publish) => {
-          f.fence = fence;
-          f.publish = publish;
-          await channel.request('workspaceCommit', { id: f.id });
-          live();
-          fence.check();
-          if (!f.applied) throw workspaceQueueRefused();
-        });
-      } catch (cause) {
-        fail(cause);
-      } finally {
-        delete f.fence;
-        delete f.publish;
-        if (flight === f) flight = undefined;
-      }
-    },
+    workspaceFence: (input: unknown) => fenceRequest(input, false),
+    workspaceTryFold: (input: unknown) => fenceRequest(input, true),
     async workspaceContext(input: unknown) {
       // Erase narrow key material even if the operation id/schema/root is refused.
       const opening =

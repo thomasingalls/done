@@ -1,0 +1,23 @@
+it('review: missing snapshot text, typing during preparation and local undo on the Window/Worker handoff', async () => {
+  const {Y} = await import('../src/crdt/yjs');
+  const f=await connected(), w=f.controller.workspace, field=w.text({kind:'master'});
+  const snapshot=createDoc();
+  applyUpdate(snapshot,w.snapshot());
+  snapshot.getText('master').insert(0,'PEER');
+  const full=Y.encodeStateAsUpdate(snapshot);
+  snapshot.destroy();
+  const entered=gate(), release=gate();
+  const flight=f.queues.prepare(Uint8Array.of(1),async (_bytes, stage)=>{
+    entered.resolve(); await release.promise;
+    stage([new Uint8Array(full)], f.finish());
+  });
+  await entered.promise;
+  await field.input({name:'insert',text:'LOCAL'},sel()).accepted;
+  expect(field.read().text).toBe('LOCAL');
+  const log=f.workerJournal.snapshot();
+  try { expect(log.length).toBeGreaterThan(0); } finally { eraseJournalSnapshot(log); }
+  release.resolve(); await flight;
+  expect(field.read().text.match(/PEER/g)).toHaveLength(1);
+  expect(field.read().text.match(/LOCAL/g)).toHaveLength(1);
+  await w.command({kind:'undo'}).accepted; expect(field.read().text).toBe('PEER');
+});

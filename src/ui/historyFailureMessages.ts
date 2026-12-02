@@ -40,6 +40,7 @@ export const HISTORY_FAILURE_MESSAGES: Readonly<Record<HistoryFailureCode, strin
   'history-not-producer': `Only the device that made this snapshot can discard it. Verify it here, or discard it on that device.`,
   'history-receive-pending': `Sync is finishing on this device. ${KEPT} Try again in a moment.`,
   'history-local-progress': `This device could not save its history progress. Your writing is kept. Lock and reopen this workspace, then check history.`,
+  'history-unaccepted-writing': `This snapshot holds writing the account service never accepted, so this device did not verify it. ${KEPT} On the device that made the snapshot, discard it, then create it again once that device’s writing has been sent.`,
   'history-failed': `History maintenance could not finish. ${KEPT} Check history, then try again.`,
 };
 /** The sentence for a failed history command: its code chooses one, and nothing else. */

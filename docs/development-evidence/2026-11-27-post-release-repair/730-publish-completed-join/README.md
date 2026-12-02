@@ -1,0 +1,9 @@
+# Phase 730 · Open the completed join
+
+The join's fixed authenticated target can be satisfied while a receive handoff still awaits Window publication. At the storage turn that proves the target, capture the existing pending-handoff barrier. Await it after releasing storage so the Window can acknowledge the apply, then await the Window admission barrier. A later receive flight can fail independently of opening the verified editor. An interrupted progress check exposes the existing Check again control on the loading screen and retries on the same unlocked owner.
+
+The coordination test stages a handoff, captures a barrier, settles it, then stages another. Only the first acknowledgement gates the captured result. Closing an owner with a pending handoff rejects its barrier. The Chromium case uses the ordinary joined Worker and a copy of the certified, 64-position deep-enrollment fixture, with a known card after the checkpoint. A lab-only fault interrupts one completed progress check, then fails a real later receive before it stages any writing. The case requires the retry control, a closed editor before that retry, the later failure, then the expected card visible in the editor.
+
+Run the fixture reader with `LAB_JOIN_CHECK=late-read` against a lab build made with `LAB_JOIN_LATE_READ=1 VITE_ACCOUNT_JOIN_HANDOFF=1`. The final browser run passed in 10.9 seconds. Restoring the previous wait on the entire receive flight in a test-only build made the same case fail. The browser stayed on Loading your writing with the later receive error. The fixture demonstrates that ordering on desktop Chromium. It does not measure large joins or phone latency.
+
+The focused owner suites also exposed two older source-structure assertions that fail on the signed starting code. Phase 731 reconciles them against the existing authority and request-pacing checks.

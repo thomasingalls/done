@@ -1,5 +1,6 @@
 /** Auxiliary encrypted preparation only. Never creates, replaces or deletes a logical content row. */
-import { contentTransaction } from './contentDatabase';
+import { contentTransaction, type observeContentWrites } from './contentDatabase';
+import { MaintenanceInterrupted } from './contentMaintenance';
 import { probeDatabase, checkLayout } from './startupStorage';
 import { parseStoredRecord, type StoredRecord, type ContentCounter } from './contentRecord';
 import type { ContentCrypto } from './contentStore';
@@ -64,12 +65,28 @@ interface Held {
 }
 const held = new WeakMap<PreparationCheckpoint, Held>();
 export interface PreparationStorageOwner {
+  /** Private lifetime of an optional, bounded receipt-syntax cache. */
+  syntaxOwner?: object;
   name: string;
   crypt: Pick<ContentCrypto, 'open' | 'seal' | 'sign' | 'verify'>;
   /** Fresh native census, authenticated counter and current custody-derived context. */
   capture(task: SessionTask): Promise<PreparationSource>;
   /** Serialized authenticated content allocator. Never called from discretionary read work. */
-  reserve(task: SessionTask, count: number): Promise<{ first: number; generation: number }>;
+  reserve(
+    task: SessionTask,
+    count: number,
+    expected?: ContentCounter,
+  ): Promise<{
+    first: number;
+    generation: number;
+    counter: ContentCounter;
+  }>;
+  /** Called at both native write turns after the physical source guard. */
+  authorize(task: SessionTask): Promise<void>;
+  checkJournal(): void;
+  /** Authenticated metadata-only check for a split turn under the exclusive Account owner. */
+  observeWrites(): ReturnType<typeof observeContentWrites>;
+  checkCounter(task: SessionTask, expected: ContentCounter): Promise<void>;
 }
 const hash = async (b: Bytes) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', b)));
 const invalid = (): never => {
@@ -329,6 +346,7 @@ export async function loadPreparationCheckpoint(
                   delta.mac,
                   { verify: (b, m) => owner.crypt.verify(task, b, m) },
                   () => task.step(() => {}),
+                  owner.syntaxOwner,
                 ),
               );
             } finally {
@@ -406,157 +424,274 @@ export async function savePreparationDelta(
   checkpoint: PreparationCheckpoint,
   input: { payload: Bytes; mac: Bytes },
 ) {
+  return saveInTurns(checkpoint, input, (_phase, operation) => operation(task, owner));
+}
+
+export type SavePhase = 'inspect' | 'reserve' | 'seal' | 'publish' | 'readback';
+export type SaveTurns = <T>(
+  phase: SavePhase,
+  operation: (task: SessionTask, owner: PreparationStorageOwner) => Promise<T>,
+) => Promise<T>;
+
+export function createSaveBudget() {
+  let delay = 0;
+  let retryAt = 0;
+  return {
+    get retryAt() {
+      return retryAt;
+    },
+    abandon() {
+      delay = Math.min(8 * 60_000, delay ? delay * 2 : 60_000);
+      retryAt = Date.now() + delay;
+    },
+    reset() {
+      delay = 0;
+      retryAt = 0;
+    },
+  };
+}
+export type SaveBudget = ReturnType<typeof createSaveBudget>;
+
+class RecapturePrefix extends MaintenanceInterrupted {}
+
+/** Each callback finishes on its own task. Only copied bytes and facts survive a turn. */
+export async function saveInTurns(
+  checkpoint: PreparationCheckpoint,
+  input: { payload: Bytes; mac: Bytes },
+  turn: SaveTurns,
+  budget?: SaveBudget,
+) {
   const p = held.get(checkpoint);
   if (!p) throw Error('Preparation checkpoint expired');
   const delta = { payload: input.payload.slice(), mac: input.mac.slice() };
-  let fresh: PreparationSource | undefined;
   const chunks: StoredRecord[] = [];
   let header: StoredRecord | undefined, headBytes: Bytes | undefined;
+  let writes: ReturnType<typeof observeContentWrites> | undefined;
+  let reserved = false,
+    published = false;
+  let version = 0;
+  let expected: ContentCounter;
+  const checkWrites = () => {
+    if (!writes || writes.version() !== version) throw new RecapturePrefix();
+  };
   try {
-    fresh = await owner.capture(task);
-    if (
-      fresh.context !== p.source.context ||
-      !(await matchesPreparationPrefix(p.source.prefix, fresh.inventory, fresh.counter))
-    )
-      throw Error('Preparation capture changed');
-    const prefix = await capturePreparationPrefix(fresh.inventory, fresh.counter);
-    const prior = p.head?.deltas ?? [];
-    const proof = await authenticatePreparationReceipts(
-      fresh.context,
-      delta.payload,
-      delta.mac,
-      { verify: (b, m) => owner.crypt.verify(task, b, m) },
-      () => task.step(() => {}),
-    );
-    let newEntries: number;
-    try {
-      newEntries = preparationReceiptCount(proof);
-    } finally {
-      disposePreparationReceipts(proof);
-    }
-    if (!newEntries) throw Error('Preparation checkpoint has no new work');
-    const n = Math.ceil(delta.payload.length / PREPARATION_CHUNK_BYTES),
-      total = prior.reduce((a, d) => a + d.bytes, 0) + delta.payload.length;
-    if (
-      prior.length + 1 > PREPARATION_MAX_CHUNKS ||
-      prior.flatMap((d) => d.chunks).length + n > PREPARATION_MAX_CHUNKS
-    )
-      throw new PreparationCapacity({ cause: 'resume-progress' });
-    if (total > PREPARATION_MAX_BYTES)
-      throw new PreparationCapacity({
-        cause: 'resume-progress',
-        needed: total,
-        allowed: PREPARATION_MAX_BYTES,
-      });
-    const reservation = await owner.reserve(task, n + 1);
-    if (
-      reservation.generation !== fresh.counter.active_gen ||
-      reservation.first < fresh.counter.next_seq
-    )
-      invalid();
-    const digest = await hash(delta.payload);
-    for (let i = 0; i < n; i++) {
-      const body = encodePreparationValue([
-        preparationDomain('chunk'),
-        fresh.context,
-        digest,
-        i,
-        n,
-        delta.payload.subarray(i * PREPARATION_CHUNK_BYTES, (i + 1) * PREPARATION_CHUNK_BYTES),
-      ]);
+    const { context, prefix, n, newEntries } = await turn('inspect', async (task, owner) => {
+      writes = owner.observeWrites();
+      version = writes.version();
+      const fresh = await owner.capture(task);
       try {
-        chunks.push(
-          await owner.crypt.seal(
+        if (
+          fresh.context !== p.source.context ||
+          !(await matchesPreparationPrefix(p.source.prefix, fresh.inventory, fresh.counter))
+        )
+          throw Error('Preparation capture changed');
+        const prefix = await capturePreparationPrefix(fresh.inventory, fresh.counter);
+        const prior = p.head?.deltas ?? [];
+        const proof = await authenticatePreparationReceipts(
+          fresh.context,
+          delta.payload,
+          delta.mac,
+          { verify: (b, m) => owner.crypt.verify(task, b, m) },
+          () => task.step(() => {}),
+        );
+        let newEntries: number;
+        try {
+          newEntries = preparationReceiptCount(proof);
+        } finally {
+          disposePreparationReceipts(proof);
+        }
+        if (!newEntries) throw Error('Preparation checkpoint has no new work');
+        const n = Math.ceil(delta.payload.length / PREPARATION_CHUNK_BYTES),
+          total = prior.reduce((a, d) => a + d.bytes, 0) + delta.payload.length;
+        if (
+          prior.length + 1 > PREPARATION_MAX_CHUNKS ||
+          prior.flatMap((d) => d.chunks).length + n > PREPARATION_MAX_CHUNKS
+        )
+          throw new PreparationCapacity({ cause: 'resume-progress' });
+        if (total > PREPARATION_MAX_BYTES)
+          throw new PreparationCapacity({
+            cause: 'resume-progress',
+            needed: total,
+            allowed: PREPARATION_MAX_BYTES,
+          });
+
+        checkWrites();
+        expected = structuredClone(fresh.counter);
+        return { context: fresh.context, prefix, n, newEntries };
+      } finally {
+        eraseVerified(fresh.inventory);
+      }
+    });
+    // A benign appended suffix can keep the sealed prefix. Recheck the exact original
+    // prefix on the read lane, never in the Window fence. Continuous writes yield.
+    const guarded = async <T>(
+      phase: 'reserve' | 'publish',
+      operation: (task: SessionTask, owner: PreparationStorageOwner) => Promise<T>,
+    ) => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          checkWrites(); // A known change never takes the input fence.
+          return await turn(phase, async (task, owner) => {
+            checkWrites();
+            await owner.checkCounter(task, expected);
+            checkWrites();
+            await owner.authorize(task);
+            owner.checkJournal();
+            return operation(task, owner);
+          });
+        } catch (cause) {
+          if (!(cause instanceof RecapturePrefix) || attempt !== 0) throw cause;
+          await turn('inspect', async (task, owner) => {
+            version = writes!.version();
+            const fresh = await owner.capture(task);
+            try {
+              if (
+                fresh.context !== context ||
+                !(await matchesPreparationPrefix(prefix, fresh.inventory, fresh.counter))
+              )
+                throw new MaintenanceInterrupted();
+              checkWrites();
+              expected = structuredClone(fresh.counter);
+            } finally {
+              eraseVerified(fresh.inventory);
+            }
+          });
+        }
+      }
+    };
+    const reservation = await guarded('reserve', async (task, owner) => {
+      if (budget && budget.retryAt > Date.now()) throw new MaintenanceInterrupted();
+      const r = await owner.reserve(task, n + 1, expected);
+      reserved = true;
+      if (r.generation !== expected.active_gen || r.first < expected.next_seq) invalid();
+      // This owned transaction is the one expected change to the observed history.
+      if (writes!.version() !== version + 1) throw new MaintenanceInterrupted();
+      version = writes!.version();
+      expected = r.counter;
+      return r;
+    });
+    const prior = p.head?.deltas ?? [];
+    await turn('seal', async (task, owner) => {
+      const digest = await hash(delta.payload);
+      for (let i = 0; i < n; i++) {
+        const body = encodePreparationValue([
+          preparationDomain('chunk'),
+          context,
+          digest,
+          i,
+          n,
+          delta.payload.subarray(i * PREPARATION_CHUNK_BYTES, (i + 1) * PREPARATION_CHUNK_BYTES),
+        ]);
+        try {
+          chunks.push(
+            await owner.crypt.seal(
+              task,
+              { v: 1, kind: 'heads', gen: reservation.generation, seq: reservation.first + i },
+              body,
+            ),
+          );
+        } finally {
+          body.fill(0);
+        }
+      }
+      const descriptor: Delta = {
+        bytes: delta.payload.length,
+        hash: digest,
+        mac: delta.mac,
+        chunks: chunks.map((r) => r.seq),
+      };
+      const head: Head = { context, prefix, deltas: [...prior, descriptor] };
+      headBytes = encodePreparationValue([
+        preparationDomain('head'),
+        1,
+        head.context,
+        head.prefix,
+        head.deltas.map((d) => [d.bytes, d.hash, d.mac, d.chunks]),
+      ]);
+      if (headBytes.length > PREPARATION_CHUNK_BYTES - 16)
+        throw new PreparationCapacity({
+          cause: 'resume-index',
+          needed: headBytes.length,
+          allowed: PREPARATION_CHUNK_BYTES - 16,
+        });
+      header = await owner.crypt.seal(
+        task,
+        { v: 1, kind: 'heads', gen: reservation.generation, seq: reservation.first + n },
+        headBytes,
+      );
+    });
+    await guarded('publish', async (task, owner) => {
+      const db = await openForWrite(task, preparationStoreName(owner.name));
+      try {
+        await task.wait(() =>
+          contentTransaction<void>(
+            db,
             task,
-            { v: 1, kind: 'heads', gen: reservation.generation, seq: reservation.first + i },
-            body,
+            ['head', 'chunks'],
+            'readwrite',
+            (tx, _result, guard) => {
+              const current = tx.objectStore('head').get('current');
+              current.onsuccess = () =>
+                guard(() => {
+                  owner.checkJournal();
+                  checkWrites();
+                  if (!same(current.result, p.raw.head))
+                    throw Error('Preparation checkpoint changed');
+                  const store = tx.objectStore('chunks');
+                  if (!p.head) {
+                    store.clear();
+                    tx.objectStore('head').clear();
+                  }
+                  for (const r of chunks) store.add(r, r.seq);
+                  tx.objectStore('head').put(header!, 'current');
+                });
+            },
+            'strict',
           ),
         );
       } finally {
-        body.fill(0);
+        db.close();
       }
-    }
-    const descriptor: Delta = {
-      bytes: delta.payload.length,
-      hash: digest,
-      mac: delta.mac,
-      chunks: chunks.map((r) => r.seq),
-    };
-    const head: Head = { context: fresh.context, prefix, deltas: [...prior, descriptor] };
-    headBytes = encodePreparationValue([
-      preparationDomain('head'),
-      1,
-      head.context,
-      head.prefix,
-      head.deltas.map((d) => [d.bytes, d.hash, d.mac, d.chunks]),
-    ]);
-    if (headBytes.length > PREPARATION_CHUNK_BYTES - 16)
-      throw new PreparationCapacity({
-        cause: 'resume-index',
-        needed: headBytes.length,
-        allowed: PREPARATION_CHUNK_BYTES - 16,
-      });
-    header = await owner.crypt.seal(
-      task,
-      { v: 1, kind: 'heads', gen: reservation.generation, seq: reservation.first + n },
-      headBytes,
-    );
-    const db = await openForWrite(task, preparationStoreName(owner.name));
-    try {
-      await task.wait(() =>
-        contentTransaction<void>(
-          db,
-          task,
-          ['head', 'chunks'],
-          'readwrite',
-          (tx, _result, guard) => {
-            const current = tx.objectStore('head').get('current');
-            current.onsuccess = () =>
-              guard(() => {
-                if (!same(current.result, p.raw.head))
-                  throw Error('Preparation checkpoint changed');
-                const store = tx.objectStore('chunks');
-                if (!p.head) {
-                  store.clear();
-                  tx.objectStore('head').clear();
-                }
-                for (const r of chunks) store.add(r, r.seq);
-                tx.objectStore('head').put(header!, 'current');
-              });
-          },
-          'strict',
-        ),
-      );
-    } finally {
-      db.close();
-    }
-    const observed = await owner.capture(task),
-      readback = await loadPreparationCheckpoint(task, owner, observed);
-    try {
-      const actual = held.get(readback.checkpoint)!;
-      const expected = [
-        ...(p.head ? p.raw.chunks : []),
-        ...chunks.map((r) => ({ key: r.seq, value: r })),
-      ];
-      if (
-        readback.status !== 'ready' ||
-        !same(actual.raw.head, header) ||
-        !same(
-          actual.raw.chunks,
-          expected.sort((a, b) => Number(a.key) - Number(b.key)),
+      published = true;
+    });
+    return await turn('readback', async (task, owner) => {
+      const observed = await owner.capture(task);
+      let readback;
+      try {
+        readback = await loadPreparationCheckpoint(task, owner, observed);
+      } finally {
+        eraseVerified(observed.inventory);
+      }
+      try {
+        const actual = held.get(readback.checkpoint)!;
+        const expected = [
+          ...(p.head ? p.raw.chunks : []),
+          ...chunks.map((r) => ({ key: r.seq, value: r })),
+        ];
+        if (readback.status === 'ready' && !same(actual.raw.head, header))
+          throw new MaintenanceInterrupted();
+        if (
+          readback.status !== 'ready' ||
+          !same(actual.raw.head, header) ||
+          !same(
+            actual.raw.chunks,
+            expected.sort((a, b) => Number(a.key) - Number(b.key)),
+          )
         )
-      )
-        throw Error('Preparation checkpoint readback failed');
-      task.step(() => {});
-      return Object.freeze({
-        kind: 'preparation-saved' as const,
-        newEntries,
-      });
-    } finally {
-      disposePreparationCheckpoint(readback.checkpoint);
-    }
+          throw Error('Preparation checkpoint readback failed');
+        task.step(() => {});
+        budget?.reset();
+        return Object.freeze({
+          kind: 'preparation-saved' as const,
+          newEntries,
+        });
+      } finally {
+        disposePreparationCheckpoint(readback.checkpoint);
+      }
+    });
   } finally {
-    eraseVerified(fresh?.inventory);
+    if (reserved && !published) budget?.abandon();
+    writes?.dispose();
     eraseVerified(delta);
     eraseVerified(chunks);
     eraseVerified(header);

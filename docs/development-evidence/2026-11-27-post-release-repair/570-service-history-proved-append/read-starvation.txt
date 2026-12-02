@@ -1,0 +1,24 @@
+Phase 570: reads still start over on every upload (found and left).
+
+A probe of the real-client case in test/account-history/proved-append.test.mjs ("through the real
+client and HTTP route: ..."), at the tip, run once on 2026-11-28 from scratch, with two changes:
+
+1. B's steady uploads wait 5 ms between uploads instead of 400 ms (one upload takes several ms
+   in-process, so an upload lands about every 20 ms: 26 uploads in about 0.5 s).
+2. On failure it printed A's and B's refusals, every history exchange's attempts, and the count
+   of B's uploads:
+
+    DBGREF ["read:history-state-changed"] [] [["read",4]] 26
+
+A's first request of Create, a read, was signed four times (four attempts) and refused
+state-changed: each of B's uploads moved a witness the read had captured, and reads keep the exact
+comparison (account-service/historyCheckpoint.ts, the read branch after `after-verify`). No
+publish, admit, discard or prune was reached.
+
+With 400 ms between uploads (the lab's constant-typing rate) the committed case passed three
+times in a row (about 1.5 s each), with every publish, admit and prune committing on its first
+attempt.
+
+Not repaired: this phase was told to keep the reads' rule exactly. It is item 4 of Codex's
+"Before enabling automatic starts during typing" (plan-review-codex.md in the phase 569 record).
+The probe itself was a scratch copy of the test file and is not kept.

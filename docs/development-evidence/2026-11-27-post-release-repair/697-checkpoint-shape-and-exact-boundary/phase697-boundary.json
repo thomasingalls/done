@@ -1,0 +1,48 @@
+{
+  "shape": "boundary",
+  "rows": [
+    {
+      "chars": 1397245,
+      "encoded": 1397373,
+      "ciphertext": 1397389,
+      "vectorBytes": 6,
+      "deleteSetBytes": 2,
+      "headBytes": 279,
+      "installRecord": 2796913,
+      "needed": 4194301,
+      "actual": 4194286,
+      "clientGuard": false,
+      "installer": "accepted"
+    },
+    {
+      "chars": 1397246,
+      "encoded": 1397374,
+      "ciphertext": 1397390,
+      "vectorBytes": 6,
+      "deleteSetBytes": 2,
+      "headBytes": 279,
+      "installRecord": 2796915,
+      "needed": 4194304,
+      "actual": 4194289,
+      "clientGuard": false,
+      "installer": "accepted"
+    },
+    {
+      "chars": 1397247,
+      "encoded": 1397375,
+      "ciphertext": 1397391,
+      "vectorBytes": 6,
+      "deleteSetBytes": 2,
+      "headBytes": 279,
+      "installRecord": 2796917,
+      "needed": 4194307,
+      "actual": 4194292,
+      "clientGuard": true,
+      "installer": "accepted"
+    }
+  ],
+  "partial": 30542,
+  "finished": 4117,
+  "beforeKiB": 226272,
+  "peakKiB": 413408
+}

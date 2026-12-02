@@ -1,0 +1,50 @@
+{
+ "before": {
+  "src/crdt/accountSessionBridge.ts": "d9bdd228eea7f71efde69732e3505e8cb13e0b1e4fd76c4c59fe6c99beb0be79",
+  "src/crdt/historyCommand.ts": "754977beb7afba577f4a16e4702bb86ecef84623e4c11110c19de8da9e5900c8",
+  "src/crdt/historyCommandProgress.ts": "c41d16622473072e762d9297e953b1d4eb00596f47f72336c59a3e6eb892c939",
+  "src/ui/AccountHistory.tsx": "8bb1e0cabb45818ada4dd1a14edc43ad3dfd9143a969d960b72bf1ef786fe6e5"
+ },
+ "results": {
+  "NONE": {
+   "unit": {
+    "passed": 103,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "P1": {
+   "file": "src/crdt/historyCommand.ts",
+   "what": "a command with an observer is not paced at all: its requests go without waiting on the allowance",
+   "tests": [
+    "test/historyCommandSteps.test.ts",
+    "test/historyCommandProgress.test.ts"
+   ],
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: phase 579, at review: a command with an observer waits on the allowance exactly as one without: one admission for every request, granted before the request is signed and held until it is answered",
+     "historyCommandSteps.test.ts: phase 579, at review: a request refused for capacity is not told as a reply: the observer hears one reply for each request the service answered, and a wait and a start for every attempt"
+    ],
+    "exit": 1
+   },
+   "seconds": 35.2
+  },
+  "P3": {
+   "file": "src/crdt/historyCommand.ts",
+   "what": "an exchange that fails or is refused is counted as answered, so refusals make the pace look faster",
+   "tests": [
+    "test/historyCommandSteps.test.ts",
+    "test/historyCommandProgress.test.ts"
+   ],
+   "unit": {
+    "passed": 65,
+    "failed": [
+     "historyCommandSteps.test.ts: phase 579, at review: a request refused for capacity is not told as a reply: the observer hears one reply for each request the service answered, and a wait and a start for every attempt"
+    ],
+    "exit": 1
+   },
+   "seconds": 32.6
+  }
+ }
+}

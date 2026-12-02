@@ -1,0 +1,21 @@
+{
+ "name": "M5",
+ "what": "an install found already installed stages nothing on the prepared handoff",
+ "specs": [
+  "test/packaged-account/history-install-prepared.spec.ts"
+ ],
+ "grep": "early return",
+ "exit": 1,
+ "seconds": 84,
+ "caught": true,
+ "summary": [
+  "\u2718  1 test/packaged-account/history-install-prepared.spec.ts:402:1 \u203a every early return and refusal of a prepared install leaves the slot free and no promotion pending; a changed context is never promoted; a failed retention check at each call closes as before and reopening installs (1.3m)",
+  "1) test/packaged-account/history-install-prepared.spec.ts:402:1 \u203a every early return and refusal of a prepared install leaves the slot free and no promotion pending; a changed context is never promoted; a failed retention check at each call closes as before and reopening installs",
+  "1 failed",
+  "test/packaged-account/history-install-prepared.spec.ts:402:1 \u203a every early return and refusal of a prepared install leaves the slot free and no promotion pending; a changed context is never promoted; a failed retention check at each call closes as before and reopening installs"
+ ],
+ "failedTests": [
+  "\u2718  1 test/packaged-account/history-install-prepared.spec.ts:402:1 \u203a every early return and refusal of a prepared install leaves the slot free and no promotion pending; a changed context is never promoted; a failed retention check "
+ ],
+ "firstError": "Error: no already-installed result"
+}

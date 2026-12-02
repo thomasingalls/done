@@ -1,3 +1,4 @@
+import type { HistorySharingRequest } from './historyLedgerSharing.ts';
 import {
   verifyCertificationHistory,
   verifyEarlyHistory,
@@ -39,7 +40,8 @@ import {
   type Diagnostic,
   type DiagnosticSink,
 } from '../account-protocol/diagnostics.ts';
-import { LedgerIntegrityError } from './publisherTips.ts';
+import { LedgerIntegrityError, type VerifiedPrefix } from './publisherTips.ts';
+import { createHistoryMutationPrefixes } from './historyMutationPrefix.ts';
 import type { DeliveryVerification } from './deliveryVerification.ts';
 import type { ContentTransferRow } from './contentTransfer.ts';
 import {
@@ -98,6 +100,7 @@ import {
 } from '../account-protocol/submission.ts';
 import {
   decodePositionResponse,
+  refusalId,
   headMessage,
   acceptanceLink,
   verifyPositionResponse,
@@ -808,16 +811,108 @@ async function verifyLedgerWitness(
   }
   if (commitment !== (witness?.hash ?? ZERO_LEDGER)) throw Error('Delivery ledger commitment');
 }
-export async function census(s: Snapshot, auth: Authority, reuse?: DeliveryVerification) {
+/** What a census returns: a ledger's verified end (event count, chain hash, accepted tip and its
+ * link) and the maps of the rows it read (accepted positions, refusals, issued refusal ids, closed
+ * positions). A census that started from a verified tip read only the rows after that tip, so its
+ * maps cover only those rows and it has no `complete`. */
+export interface LedgerCensus {
+  count: number;
+  commitment: string;
+  through: number;
+  previous: string;
+  accepted: ReadonlyMap<number, Bytes>;
+  refused: ReadonlyMap<string, Bytes>;
+  issued: ReadonlyMap<string, number>;
+  closedPositions: ReadonlySet<number>;
+  /** Present only when this census verified the ledger from its first row, or continued a census
+   * that did (phase 572): the only thing `census(s, auth, reuse, from)` continues. */
+  complete?: CompleteLedgerCensus;
+}
+/** A continuation was given something other than a complete census of the same ledger under the
+ * same authority. A caller's mistake, not damage to the ledger, so it never quarantines. */
+export class CensusContinuationError extends Error {}
+type CensusState = Omit<LedgerCensus, 'complete'> & {
+  account: string;
+  stream: string | null;
+  authority: Authority;
+};
+const COMPLETE_CENSUS = Symbol('complete ledger census');
+/**
+ * Phase 572: one ledger verified from its first row through its witness, under one authority. A full
+ * census or its byte-matched reconstruction for a history mutation makes one. The constructor
+ * needs a module-private key, the class is exported as a type only, and the private field makes
+ * it nominal: a census result, a copy or a look-alike
+ * object is not one, to the type checker or at run time. It is bound to the account, the stream
+ * (the original device's ledger or a joined publisher's) and the exact authority object the census
+ * ran under, and a continuation under anything else is refused.
+ */
+class CompleteLedgerCensus {
+  readonly #state: CensusState;
+  constructor(key: symbol, state: CensusState) {
+    if (key !== COMPLETE_CENSUS) throw new CensusContinuationError('Only a census is complete');
+    this.#state = state;
+  }
+  /** Decisions verified: a continuation's first row is the next ordinal. */
+  get count() {
+    return this.#state.count;
+  }
+  /** The state a continuation of `s` under `auth` starts from, if this is that ledger's census. */
+  static start(from: unknown, s: Snapshot, auth: Authority): CensusState {
+    if (typeof from !== 'object' || from === null || !(#state in from))
+      throw new CensusContinuationError('A census continues only a complete census');
+    const state = from.#state;
+    if (state.account !== s.account.id || state.stream !== (s.publisher ?? null))
+      throw new CensusContinuationError('A census continues only the same ledger');
+    if (state.authority !== auth)
+      throw new CensusContinuationError('A census continues only under the same authority');
+    return state;
+  }
+}
+export type { CompleteLedgerCensus };
+export function census(
+  s: Snapshot,
+  auth: Authority,
+  reuse: DeliveryVerification | undefined,
+  from: CompleteLedgerCensus,
+): Promise<LedgerCensus & { complete: CompleteLedgerCensus }>;
+export function census(
+  s: Snapshot,
+  auth: Authority,
+  reuse?: DeliveryVerification,
+): Promise<LedgerCensus>;
+export async function census(
+  s: Snapshot,
+  auth: Authority,
+  reuse?: DeliveryVerification,
+  from?: CompleteLedgerCensus,
+): Promise<LedgerCensus> {
+  return readLedger(s, auth, reuse, from);
+}
+async function readLedger(
+  s: Snapshot,
+  auth: Authority,
+  reuse?: DeliveryVerification,
+  from?: CompleteLedgerCensus,
+  parallelHistoryRows = false,
+): Promise<LedgerCensus> {
+  // `from` (phase 570; bound to its ledger in phase 572): a complete census of the rows before
+  // `s.rows`, which then holds only the rows after them. Its maps are copied, so each later row is
+  // checked exactly as one census of the whole ledger would check it, and the witness `s` carries
+  // must match the end. The quarantine check in `prefix` still applies; a verified-tip prefix is
+  // never combined with it.
+  const begin = from === undefined ? undefined : CompleteLedgerCensus.start(from, s, auth);
   const prefix = reuse?.tips?.prefix(s);
-  let count = prefix?.count ?? 0,
-    commitment = prefix?.commitment ?? ZERO_LEDGER,
-    through = prefix?.through ?? 0,
-    previous = prefix?.previous ?? ZERO_REFUSAL;
-  const accepted = new Map<number, Bytes>(),
-    refused = new Map<string, Bytes>(),
-    issued = new Map<string, number>(),
-    closedPositions = new Set<number>();
+  if (begin && prefix)
+    throw new CensusContinuationError('A continuation never starts from a verified tip');
+  const start = begin ?? prefix;
+  let count = start?.count ?? 0,
+    commitment = start?.commitment ?? ZERO_LEDGER,
+    through = start?.through ?? 0,
+    previous = start?.previous ?? ZERO_REFUSAL;
+  const accepted = new Map<number, Bytes>(begin?.accepted),
+    refused = new Map<string, Bytes>(begin?.refused),
+    issued = new Map<string, number>(begin?.issued),
+    closedPositions = new Set<number>(begin?.closedPositions);
   const witness =
     (s.publisher ? s.publisherWitness : s.promotion.delivery_witness) == null
       ? null
@@ -867,10 +962,12 @@ export async function census(s: Snapshot, auth: Authority, reuse?: DeliveryVerif
     }
   };
   await checkBoundary();
-  for (const row of s.rows) {
-    const bytes = new Uint8Array(row.submission),
-      response = new Uint8Array(row.response),
-      before = previous;
+  const authenticate = async (
+    row: DecisionRow,
+    before: string,
+    response = new Uint8Array(row.response),
+  ) => {
+    const bytes = new Uint8Array(row.submission);
     const verify = async () => {
       const issuance =
         boundaries.find((b) => row.ordinal <= (b.witness?.events ?? 0))?.authority ?? auth.a;
@@ -886,15 +983,49 @@ export async function census(s: Snapshot, auth: Authority, reuse?: DeliveryVerif
       );
       return { ...opened, proof, issuance };
     };
-    const { e, submission, subject, proof, issuance, originalHash } =
+    const result =
       reuse && !reuse.tips
         ? await reuse.check(
             s.account.id + ':' + auth.credential + ':' + row.ordinal,
-            scope + ':' + boundaryScope + ':' + previous,
+            scope + ':' + boundaryScope + ':' + before,
             [bytes, response],
             verify,
           )
         : await verify();
+    return { ...result, bytes, response, before };
+  };
+  // Only an uncached history mutation batches independent signatures. A decoded link is
+  // a proposed input to verification; the ordered ledger below must establish it first.
+  let batch: PromiseSettledResult<Awaited<ReturnType<typeof authenticate>>>[] = [];
+  let batchStart = 0;
+  for (let i = 0; i < s.rows.length; i++) {
+    const row = s.rows[i]!;
+    if (parallelHistoryRows && !start && i === batchStart + batch.length) {
+      batchStart = i;
+      const inputs: { row: DecisionRow; before: string; response: Bytes }[] = [];
+      let before = previous,
+        byteCount = 0;
+      for (const next of s.rows.slice(i, i + 16)) {
+        const size = next.submission.byteLength + next.response.byteLength;
+        if (inputs.length && byteCount + size > 1024 * 1024) break;
+        const response = new Uint8Array(next.response);
+        inputs.push({ row: next, before, response });
+        byteCount += size;
+        if (next.kind === 'accepted') {
+          const decision = decodePositionResponse(response);
+          if (decision.kind !== 'accepted') throw Error('Invalid accepted decision');
+          before = decision.head.link;
+        }
+      }
+      batch = await Promise.allSettled(
+        inputs.map(({ row, before, response }) => authenticate(row, before, response)),
+      );
+    }
+    const prepared = batch[i - batchStart];
+    if (prepared?.status === 'rejected') throw prepared.reason;
+    const verified = prepared?.value ?? (await authenticate(row, previous));
+    if (verified.before !== previous) throw Error('Delivery ledger predecessor');
+    const { bytes, response, e, submission, subject, proof, issuance, originalHash } = verified;
     if (
       row.account_id !== s.account.id ||
       row.ordinal !== count + 1 ||
@@ -941,7 +1072,7 @@ export async function census(s: Snapshot, auth: Authority, reuse?: DeliveryVerif
   }
   if (checkedBoundaries.size !== boundaries.length) throw Error('Missing successor boundary');
   await verifyLedgerWitness(witness, auth, count, commitment);
-  const result = {
+  const result: LedgerCensus = {
     count,
     commitment,
     through,
@@ -951,16 +1082,193 @@ export async function census(s: Snapshot, auth: Authority, reuse?: DeliveryVerif
     issued,
     closedPositions,
   };
-  reuse?.tips?.remember(s, auth, result);
+  // Phase 572: complete unless a verified tip stood in for the earlier rows.
+  if (!prefix)
+    result.complete = new CompleteLedgerCensus(COMPLETE_CENSUS, {
+      ...result,
+      account: s.account.id,
+      stream: s.publisher ?? null,
+      authority: auth,
+    });
+  // A continued census's rows are not the whole ledger, so it never becomes a verified tip.
+  if (!from) reuse?.tips?.remember(s, auth, result);
   return result;
 }
-export async function verifiedCensus(s: Snapshot, auth: Authority, reuse?: DeliveryVerification) {
+export function verifiedCensus(
+  s: Snapshot,
+  auth: Authority,
+  reuse: DeliveryVerification | undefined,
+  from: CompleteLedgerCensus,
+): Promise<LedgerCensus & { complete: CompleteLedgerCensus }>;
+export function verifiedCensus(
+  s: Snapshot,
+  auth: Authority,
+  reuse?: DeliveryVerification,
+): Promise<LedgerCensus>;
+export async function verifiedCensus(
+  s: Snapshot,
+  auth: Authority,
+  reuse?: DeliveryVerification,
+  from?: CompleteLedgerCensus,
+): Promise<LedgerCensus> {
+  return verifyCapturedLedger(s, auth, reuse, from);
+}
+// A checkpoint read immediately after prune verifies the rewritten rows from zero. Keep the
+// existing read-tip capture and publication semantics; only schedule a large cold pass in groups.
+export function verifiedHistoryReadCensus(
+  s: Snapshot,
+  auth: Authority,
+  reuse?: DeliveryVerification,
+) {
+  return verifyCapturedLedger(s, auth, reuse, undefined, s.rows.length >= 32);
+}
+async function verifyCapturedLedger(
+  s: Snapshot,
+  auth: Authority,
+  reuse?: DeliveryVerification,
+  from?: CompleteLedgerCensus,
+  parallelHistoryRows = false,
+) {
   try {
-    return await census(s, auth, reuse);
+    return await readLedger(s, auth, reuse, from, parallelHistoryRows);
   } catch (cause) {
-    if (reuse?.tips && !(cause instanceof LedgerIntegrityError)) reuse.tips.failure(s);
+    if (
+      reuse?.tips &&
+      !(cause instanceof LedgerIntegrityError) &&
+      !(cause instanceof CensusContinuationError)
+    )
+      reuse.tips.failure(s);
     throw cause;
   }
+}
+async function restoreHistoryCensus(s: Snapshot, auth: Authority, prior: VerifiedPrefix) {
+  const accepted = new Map<number, Bytes>(),
+    refused = new Map<string, Bytes>(),
+    issued = new Map<string, number>(),
+    closedPositions = new Set<number>();
+  // Rebuild private indexes from freshly read, byte-matched rows. No mutable proof or
+  // authority object is carried over from a previous request.
+  for (let i = 0; i < prior.count; i++) {
+    const row = s.rows[i]!,
+      response = new Uint8Array(row.response);
+    if (row.kind === 'accepted') accepted.set(row.position, response);
+    else {
+      const proof = decodePositionResponse(response);
+      if (proof.kind !== 'refused') throw Error('Verified refusal changed');
+      issued.set(await refusalId(proof.refusal), row.position);
+      closedPositions.add(row.position);
+      refused.set(
+        subjectKey({ position: row.position, digest: row.digest, epoch: row.envelope_epoch }),
+        response,
+      );
+    }
+  }
+  return new CompleteLedgerCensus(COMPLETE_CENSUS, {
+    count: prior.count,
+    commitment: prior.commitment,
+    through: prior.through,
+    previous: prior.previous,
+    account: s.account.id,
+    stream: s.publisher ?? null,
+    authority: auth,
+    accepted,
+    refused,
+    issued,
+    closedPositions,
+  });
+}
+
+/** A history mutation just authenticated the authority from its complete capture. Only this
+ * caller and service lifetime can reuse its previous successful verification. */
+export function createHistoryMutationCensus() {
+  const inspect = createHistoryMutationPrefixes();
+  const verify = async (
+    s: Snapshot,
+    auth: Authority,
+    reuse?: DeliveryVerification,
+    sharing?: HistorySharingRequest,
+  ): Promise<LedgerCensus> => {
+    const latest = sharing?.role === 'latest';
+    const ordinary = () =>
+      latest ? verifiedHistoryReadCensus(s, auth, reuse) : verifiedCensus(s, auth, reuse);
+    if (!reuse?.tips || s.rows.length < 32) return ordinary();
+    const tips = reuse.tips;
+    try {
+      if (tips.prefix(s)) return ordinary();
+    } catch {
+      // The reference verifier owns quarantine and refusal classification on a closed owner.
+      return ordinary();
+    }
+    let evidence: ReturnType<typeof inspect>;
+    const physical = () => (evidence ??= inspect(s, auth, reuse));
+    const full = async () => {
+      if (latest) return verifiedHistoryReadCensus(s, auth, reuse);
+      let from: CompleteLedgerCensus | undefined;
+      try {
+        const saved = physical()?.matched;
+        if (saved) from = await restoreHistoryCensus(s, auth, saved);
+      } catch {
+        return verifiedCensus(s, auth, reuse);
+      }
+      const result = from
+        ? await verifiedCensus({ ...s, rows: s.rows.slice(from.count) }, auth, reuse, from)
+        : await verifyCapturedLedger(s, auth, reuse, undefined, !!evidence);
+      if (result.complete) evidence?.remember(result);
+      return result;
+    };
+    if (!sharing) return full();
+    const stamp = tips.verificationStamp(s),
+      lifetime = reuse.historyLifetime;
+    const identity = () => {
+      const bytes = physical();
+      const witness = s.publisher ? s.publisherWitness : s.promotion.delivery_witness;
+      return (
+        bytes && JSON.stringify([bytes.contextKey, s.rows.length, bytes.physicalDigest, witness])
+      );
+    };
+    const current = () => lifetime === reuse.historyLifetime && stamp === tips.verificationStamp(s);
+    const ledger = await reuse.historySharing.verify(
+      stamp,
+      sharing.role,
+      identity,
+      s.rows.length,
+      sharing.remaining,
+      full,
+      async (prefix) => {
+        if (!current()) return ordinary();
+        // Recreate private receipt indexes from this request's exact matched capture. The
+        // continuation verifies this authority's end boundary and its signed witness again.
+        const from = await restoreHistoryCensus(s, auth, prefix);
+        if (!current()) return ordinary();
+        const result = await verifiedCensus({ ...s, rows: [] }, auth, reuse, from);
+        if (latest) tips.remember(s, auth, result);
+        else evidence?.remember(result);
+        return result;
+      },
+    );
+    // A cold latest read can finish before the first prune starts. Save the same bounded
+    // mutation proof for its exact captured bytes. Partial read tips never seed a mutation.
+    if (latest && ledger.complete && current()) physical()?.remember(ledger);
+    return ledger;
+  };
+  return Object.assign(verify, {
+    prepareOwnedReplacement(
+      s: Snapshot,
+      auth: Authority,
+      reuse: DeliveryVerification,
+      result: LedgerCensus,
+    ) {
+      const verified = CompleteLedgerCensus.start(result.complete, s, auth);
+      if (verified.count !== s.rows.length)
+        throw new CensusContinuationError('Incomplete replacement');
+      const evidence = inspect(s, auth, reuse);
+      const publishTip = reuse.tips?.prepareReplacement(s, auth, verified);
+      return () => {
+        evidence?.remember(verified);
+        publishTip?.();
+      };
+    },
+  });
 }
 export function unchanged(
   db: DatabaseSync,

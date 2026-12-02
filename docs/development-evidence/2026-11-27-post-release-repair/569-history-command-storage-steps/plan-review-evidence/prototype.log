@@ -1,0 +1,22 @@
+(node:88838) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"narrow":true,"race":"append","tries":1,"ok":true,"heads":[1],"stored":1}
+✔ append (93.420334ms)
+{"narrow":true,"race":"witness-only","tries":1,"ok":true,"heads":[1],"stored":1}
+✔ witness-only (59.716625ms)
+{"narrow":true,"race":"append-with-lost-witness","tries":1,"ok":true,"heads":[1],"stored":1}
+✔ append-with-lost-witness (57.887042ms)
+{"narrow":true,"race":"epoch","tries":1,"ok":false,"refusal":"unavailable","stored":0}
+✔ epoch (97.144375ms)
+{"narrow":true,"action":"prune","damage":false,"ok":true,"compacted":[1]}
+✔ prune with a real append, witness lost=false (101.472917ms)
+{"narrow":true,"action":"prune","damage":true,"ok":true,"compacted":[1]}
+✔ prune with a real append, witness lost=true (94.368458ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1049.741

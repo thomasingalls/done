@@ -1,0 +1,21 @@
+# Phase 690. Distinguish time spent on History from time a person waits for input
+
+Both saved runs used loopback with **zero added RTT**. The first column below is elapsed time between a command's scheduler start and end. The second is the union of intervals in which the same owner's instrumented fetch was outstanding, clipped to that command. It includes other concurrent requests and ends when fetch returns, before response-body processing. The third is the union of recorded request-allowance waits before grants. The columns may overlap. The remainder is not a measurement of CPU time. [Trace calculation](command-times.py)
+
+| Run and device | Command | Elapsed s | Any owner fetch outstanding s | Recorded allowance waits s |
+|---|---|---:|---:|---:|
+| 684 A | First Create | 21.159 | 8.001 | 1.657 |
+| 684 B | First Verify | 25.659 | 11.750 | 0.001 |
+| 684 B | Create refused on size | 166.836 | 12.975 | 0.001 |
+| 684 A | Create refused on size | 191.407 | 15.543 | 0.019 |
+| 686 A | Create | 13.773 | 6.061 | 0.000 |
+| 686 B | Verify | 13.214 | 5.834 | 0.000 |
+| 686 B | Confirmed Prune | 2.952 | 1.104 | 0.000 |
+
+The source explains why an oversized Create can do so much work: it prepares the exact accepted cut, verifies the returned checkpoint, parent, producer, heads and sources, then calls the installation-size check. The rejected proposal is neither saved nor published. The trace cannot assign the remaining minutes to particular storage calls, replay, crypto, CPU contention or delayed scheduling. Phase 685 independently observed that a *submitted card* waited 18.182 s for display. It did not establish which task held that card. [Create implementation](../../../../src/account/historyMaintenance.ts) · [Card and queue timeline](../685-compose-wait-attribution/README.md).
+
+1. **Size and foreground input together.** Keep the saved phase 686 fixture intact. Generate exact-cut state directly in disposable copies. Vary encoded document size near the 4 MiB installation boundary and vary retained history depth separately. Include long text, edited/deleted cards and multiple writers. At each size use matched idle/active copies, the same short input sequence, and a real input dispatched while Create is in progress without waiting for compose readiness. Record intended dispatch, trusted keydown, writable and empty separately, journal acceptance, storage queue entry/grant/release with operation name, warning interval and first display. Timestamp replay, encoding, crypto, size decision and request/allowance waits. For accepted cases record install, reopen and reduction capacity as in phase 688. For refused cases identify the earliest point where *authenticated* inputs establish an exact size or a conservative lower bound over the limit. Show a near-limit valid case still succeeds. Current editor text, prior snapshot size or number of uploads alone cannot authorize refusal.
+2. **Joining after 4,096.** Provision signed history directly. Test the certified native handoff, durable readback and normal receive owner. Keep the joining screen open with verified count against a signed target, continuous forward progress without repeated presses, and an explanation and exit on failure. Exercise closing/reopening on either side of the transfer, an existing tuple already at 4,096, and a prune advancing the floor. Report exactly what resumes from the existing store. If an initial-open or progress marker would be needed, bring back the indistinguishable restart states before adding a format.
+3. **Bounded prune, prototype only.** Compare committed slices with the existing atomic path on matched ledgers. Reuse verified work by physical equality; retain fresh witnesses, authority, expiry and the final transaction check. Check the returning reader at every committed prefix, including after an expiry, restart or lost reply. Measure time to first useful retirement, longest request, maximum competing-card wait, total completion, repeated work, memory and confirmation without an outside event. No polling in idle. Conditional progress is available only through the negotiated route. Let the measurements and visibility trade-offs decide adoption.
+
+Give an estimate before each new run and call out any run expected to exceed 15 minutes in advance. No timed browser, service or prototype run was made in this planning phase.

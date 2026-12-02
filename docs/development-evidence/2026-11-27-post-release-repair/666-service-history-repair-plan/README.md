@@ -1,0 +1,9 @@
+# Phase 666 — Large service history mutations
+
+The operator chose to repair publish, admit and prune at 35,000 accepted service positions. Service changes are authorized for this repair only. The client replay, discard and existing-baseline rulings are recorded separately for later implementation.
+
+1. Measure the signed service at 35,000 positions before changing its verifier. Exercise each action through the scoped HTTP route, quiet and with a distinct card offered every 50 ms. Use generated accounts and disposable SQLite. Attribute time to the ledger census, prune receipt preparation and verification, the comparison inside the commit path and the remainder. Record the HTTP reply, when the domain action settled, and whether the signed catalog or physical rows confirm the result. Take aggregate timings in the fixture only. Do not log requests.
+2. Select the largest measured work and explain which bytes, authority and transaction state authorize reuse or must be verified afresh. Keep the existing public messages, database format, request lifetime and client timeout. Detection of altered old rows on a mutation must remain as strong as on the original full check. Keep the existing transaction fence, authority, quarantine, expiry, retry and exact cut checks.
+3. Exercise the original verifier and the candidate on the same generated valid and invalid histories. Compare action verdicts and write effects, including damaged ledger rows and witness, concurrent append, a changed prefix, old or altered cuts and lost replies. Retain the existing positive and negative regression controls. Repeat the six timings with the repair and report residual costs. A timeout alone establishes no verdict. List every service file changed for deployment.
+
+One focused repair may leave another independently measured cost. Record that explicitly. The current atomic local writer, automatic-history flag default, and rollout are outside this phase.

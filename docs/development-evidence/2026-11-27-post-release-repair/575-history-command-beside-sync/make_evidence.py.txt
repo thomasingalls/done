@@ -1,0 +1,83 @@
+"""Build the phase 575 evidence.json from the run outputs (python3 -I make_evidence.py)."""
+import hashlib, json, os
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+S = '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/575b'
+R = W + '/docs/development-evidence/2026-11-27-post-release-repair/575-history-command-beside-sync'
+
+def sha(p):
+    return hashlib.sha256(open(os.path.join(W, p), 'rb').read()).hexdigest()
+
+def load(p, default=None):
+    try:
+        return json.load(open(p))
+    except Exception:
+        return default
+
+products = ['src/crdt/historyBesideSync.ts', 'src/crdt/accountReceive.ts', 'src/crdt/historyCommand.ts',
+            'src/crdt/historyOwner.ts', 'src/crdt/historyReceiveFence.ts', 'src/account/scopedTransport.ts']
+tests = ['test/historyCommandSteps.test.ts', 'test/automaticServiceHistory.test.ts',
+         'test/account-sessions/scoped-client.test.mjs', 'test/local-baseline/history-handoff.ts']
+extra = load(S + '/evidence-extra.json', {})
+variants = load(R + '/variants.json', {})
+lab = load(S + '/lab/runs/summary.json', {})
+
+ev = {
+    'phase': 575,
+    'date': '2026-11-28',
+    'slug': '575-history-command-beside-sync',
+    'title': 'A history command runs beside sync',
+    'base': {'commit': '31b385e37c0f13b38e70e5010f19f839f035eab2', 'tree': 'f2974b18e7bbfaeea8d014dc452e4b6748c4f61d',
+             'description': 'phase 574; branch claude/history-size-and-sending; worktree l2-onboarding-863db1; nothing staged, committed or pushed'},
+    'securityReview': {'status': 'pending', 'note': 'This step changes how a device coordinates writes to its own saved history. Codex reviewed the earlier steps at the operator\'s request; this one is not yet reviewed. Nothing is released or deployed.'},
+    'operatorWords': {
+        'priority': 'we need automatic history reduction for synced devices to be a priority',
+        'condition': "it's important to me that we don't create an unskippable pause on user input if we're running maintenance tasks automatically",
+        'order': 'Yes, pause fix next',
+        'recommendations': "i'm happy to adopt these recommendations",
+        'plan': 'looks good to me',
+    },
+    'coordinatingSession': {'decided': 'build S3 to the plan review (plan-review-codex.md, device part), not to the lab prototype; the scope and limits in its brief'},
+    'flag': 'VITE_ACCOUNT_HISTORY_AUTO stays 0',
+    'deployed': False,
+    'productCodeChanged': True,
+    'accountServiceChanged': False,
+    'storedOrWireFormatChanged': False,
+    'serviceMessageChanged': False,
+    'serviceRouteOrSchemaChanged': False,
+    'productStringsChanged': False,
+    'deviceCodeChanged': True,
+    'loggingAdded': False,
+    'environmentSwitchOrTestHookAdded': False,
+    'sourceSha256': {p: sha(p) for p in products},
+    'baseSha256': extra.get('baseSha256', {}),
+    'testSha256': {p: sha(p) for p in tests},
+    'testRemoved': {'test/historyReceiveFence.test.ts': 'removed with afterReceivedHandoffs (5 cases)'},
+    'findings': extra.get('findings', {}),
+    'variants': {
+        'driver': 'variants.py.txt', 'results': 'variants.json', 'log': 'variants.log', 'first': 'variants-first.json',
+        'byVariant': {k: {'file': v.get('file'), 'what': v.get('what'),
+                          'failingCases': len(v['unit'].get('failed', [])) + len(v.get('node', {}).get('failed', []))}
+                      for k, v in variants.get('results', {}).items() if k != 'NONE'},
+        'notCaughtByUnitOrNode': ['F2c (redundant with the abort, by design)', 'N1 (native binding; caught by the packaged control)'],
+        'packagedControl': {'N1': 'history.spec.ts:24 failed at its first Check'},
+    },
+    'tests': extra.get('tests', {}),
+    'measurements': {'unit2207': extra.get('unit2207', {}), 'lab': lab, 'labNotes': extra.get('labNotes', {})},
+    'runs': extra.get('runs', {}),
+    'decidedWithoutAsking': extra.get('decidedWithoutAsking', []),
+    'foundAndLeft': extra.get('foundAndLeft', []),
+    'notEstablished': extra.get('notEstablished', []),
+    'forSecurityReviewFirst': extra.get('forSecurityReviewFirst', []),
+    'docsTouched': extra.get('docsTouched', []),
+    'bookkeeping': extra.get('bookkeeping', {}),
+    'notRun': extra.get('notRun', []),
+    'overlap': extra.get('overlap', ''),
+    'refusedToolCall': extra.get('refusedToolCall', 'none'),
+    'ruleSlip': extra.get('ruleSlip', 'none'),
+    'filesNotMine': extra.get('filesNotMine', []),
+    'leftToCoordinator': ['README "At review"', 'evidence.json coordinatorReview', 'docs/progress.md'],
+}
+json.dump(ev, open(R + '/evidence.json', 'w'), indent=1, ensure_ascii=False)
+open(R + '/evidence.json', 'a').write('\n')
+print('wrote', R + '/evidence.json')

@@ -1,0 +1,21 @@
+# Phase 689. Continue receiving after a bounded enrollment prefix
+
+**Product status.** First-device enrollment still certifies membership and then refuses to open writing when the retained enrollment tuple fills, as [phase 683](../683-deep-first-enrollment/README.md) measured. That run spent 82 min 8 s building a 4,098-upload gap through the UI. The interval from the joining browser being ready to open to the terminal refusal was 33 min 47 s, including 128 unsuccessful-to-finish presses. The verified chain can cross 4,096 positions. The issue is which owner is responsible for retaining it.
+
+## Focused evidence
+
+The [test-only probe](../../../../test/joinedHandoffVerifiedPrefix.test.ts) generates a real Yjs edit plus a signed and encrypted envelope, linked acceptance proof, fresh signed request and signed page for every one of 4,098 contiguous publisher positions. A per-position fixture nonce keeps this history distinct beyond byte 255. Each signed page advertises 4,098. The product handoff replay reopens 32 saved receipts. Its result has position 32, the exact link of receipt 32, observedThrough 4,098, and no pending Yjs updates. From that context the normal live inbound page verifier checks 4,066 more receipts. The first one refuses a substituted predecessor link and succeeds with the original. The final document agrees with the source Yjs state, contains the terminal edit and has no pending updates.
+
+```sh
+HANDOFF_DEEP_HISTORY=1 node_modules/.bin/vitest run test/joinedHandoffVerifiedPrefix.test.ts test/inboundHandoffPage.test.ts
+```
+
+Nine checks passed in 5.89 s. The everyday test uses 34 positions. This is a receipt-chain test using the independent synthetic promotion authority and real cryptography. It does not exercise the certified joining authority, a real vault, native receipt transactions, the service network, opening the editor or intermediate-dependency and membership changes. It measures neither browser enrollment latency nor durable suffix catch-up. Phase 683 is still the evidence for the product journey.
+
+## Next ownership boundary
+
+Keep the existing 4,096-event and logical-position bounds on both the legacy writer and cold reader. Today the first join stores and replays its growing factor-sealed tuple on each Open. After 32 entries it asks for another press while behind. The certified activation and saved-state readback happen before that loop. The [install owner](../../../../src/crdt/joinedAccount.ts) already compares the exact retained prefix and refuses pending Yjs state; the [live verifier](../../../../src/crdt/accountInbound.ts) checks subsequent positions against it. Raising only the writer bound would strand old cold readers.
+
+Exercise a real certified, dependency-complete prefix that is behind a signed head through native installation, close/reopen, then ordinary receive. Preserve the observed head as the catch-up goal; only the last *applied and verified* link supplies a position. Never turn 32 into 4,098 by assigning the advertised head. A gap without an admitted snapshot cut, missing dependencies, a fork, changed authority, or a stale owner must take the existing refusal/recovery paths. Cover a store already parked with 4,096 saved events, a lock just before and just after ownership transfer, and a prune advancing the floor mid-handoff. Separately exercise later joins with several publisher heads and an aggregate receipt bound. Installing a large snapshot is the independent phase 688 concern.
+
+For a first repair, retain the current initial-open promise: let the ordinary receiver finish to the authenticated startup target while the joining screen shows progress, then expose the editor. Subsequent writes may continue normally. Making a partial workspace editable would be a separate product choice. First check whether that receiver can own the slot and make durable progress before the editor mounts, and whether the existing on-disk state is sufficient to preserve that initial-open rule after a restart. If a new marker or a new format is required, bring the exact restart case back before implementing it. The next product run can provision signed service entries directly and exercise just the actual join, crash/readback and last-card delivery. It need not type thousands of setup cards.

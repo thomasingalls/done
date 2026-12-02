@@ -1514,7 +1514,7 @@
         },
         {
           "path": "account-service/prunedDecision.ts",
-          "line": 162,
+          "line": 167,
           "label": "done/envelope-submission/v1",
           "kind": "literal"
         }
@@ -2359,7 +2359,7 @@
       "sourceSites": [
         {
           "path": "account-service/delivery.ts",
-          "line": 781,
+          "line": 784,
           "label": "done/service-delivery-chain/v1",
           "kind": "literal"
         }
@@ -2461,19 +2461,19 @@
       "sourceSites": [
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 384,
+          "line": 365,
           "label": "done/source-capture/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 428,
+          "line": 409,
           "label": "done/source-capture/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",
-          "line": 521,
+          "line": 627,
           "label": "done/source-capture/v1",
           "kind": "literal"
         },
@@ -2562,25 +2562,25 @@
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 247,
+          "line": 238,
           "label": "done/account-spool/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 290,
+          "line": 281,
           "label": "done/account-spool/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 384,
+          "line": 365,
           "label": "done/account-spool/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",
-          "line": 527,
+          "line": 633,
           "label": "done/account-spool/v1",
           "kind": "literal"
         },
@@ -2695,25 +2695,25 @@
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 291,
+          "line": 282,
           "label": "done/account-delivery/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 384,
+          "line": 365,
           "label": "done/account-delivery/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 464,
+          "line": 444,
           "label": "done/account-delivery/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",
-          "line": 528,
+          "line": 634,
           "label": "done/account-delivery/v1",
           "kind": "literal"
         }
@@ -4511,7 +4511,7 @@
         },
         {
           "path": "src/crdt/accountReceive.ts",
-          "line": 974,
+          "line": 1170,
           "label": "done/account-ledger-reference-mismatch",
           "kind": "literal"
         },
@@ -4909,7 +4909,7 @@
         },
         {
           "path": "src/crdt/historySource.ts",
-          "line": 282,
+          "line": 274,
           "label": "done/checkpoint/v1",
           "kind": "literal"
         },
@@ -5562,7 +5562,7 @@
       "sourceSites": [
         {
           "path": "src/crdt/joinedAccount.ts",
-          "line": 165,
+          "line": 166,
           "label": "done/certified-account-device/v1",
           "kind": "literal"
         },
@@ -5598,13 +5598,13 @@
         },
         {
           "path": "src/crdt/joinedAccount.ts",
-          "line": 564,
+          "line": 565,
           "label": "done/installed-content-key/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/joinedAccount.ts",
-          "line": 573,
+          "line": 574,
           "label": "done/installed-content-key/v1",
           "kind": "literal"
         },
@@ -6102,25 +6102,25 @@
         },
         {
           "path": "account-protocol/historyExchange.ts",
-          "line": 177,
+          "line": 186,
           "label": "done/history-checkpoint-catalog/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/historyCheckpoint.ts",
-          "line": 34,
+          "line": 35,
           "label": "done/history-checkpoint-key/v1",
           "kind": "literal"
         },
         {
           "path": "account-protocol/historyExchange.ts",
-          "line": 240,
+          "line": 252,
           "label": "done/history-checkpoint-page/v1",
           "kind": "literal"
         },
         {
           "path": "account-protocol/historyExchange.ts",
-          "line": 98,
+          "line": 107,
           "label": "done/history-checkpoint-request/v1",
           "kind": "literal"
         },
@@ -6132,13 +6132,13 @@
         },
         {
           "path": "src/crdt/historyInstall.ts",
-          "line": 31,
+          "line": 36,
           "label": "done/history-install/v1",
           "kind": "literal"
         },
         {
           "path": "src/crdt/historyInstall.ts",
-          "line": 32,
+          "line": 37,
           "label": "done/history-install/v2",
           "kind": "literal"
         },
@@ -6406,8 +6406,14 @@
       "status": "open",
       "roles": ["mac", "digest", "carrier", "aead"],
       "signer": null,
-      "labels": ["done/local-preparation/draft-1"],
+      "labels": ["done/local-preparation/draft-1", "done/local-identity-coverage/v1"],
       "sourceSites": [
+        {
+          "path": "src/crdt/preparedIdentityCoverage.ts",
+          "line": 52,
+          "label": "done/local-identity-coverage/v1",
+          "kind": "literal"
+        },
         {
           "path": "src/crdt/retentionPreparation.ts",
           "line": 17,
@@ -6416,6 +6422,10 @@
         }
       ],
       "entryPoints": [
+        {
+          "path": "src/crdt/preparedIdentityCoverage.ts",
+          "name": "preparedIdentityCoverage"
+        },
         {
           "path": "src/crdt/retentionPreparation.ts",
           "name": "authenticatePreparationReceipts"

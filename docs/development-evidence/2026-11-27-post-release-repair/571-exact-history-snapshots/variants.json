@@ -1,0 +1,313 @@
+[
+  {
+    "name": "V1-containment-only",
+    "files": [
+      "src/crdt/historyCheckpoint.ts"
+    ],
+    "runs": [
+      {
+        "suite": "node",
+        "exit": 1,
+        "seconds": 3.9
+      },
+      {
+        "suite": "automation",
+        "exit": 1,
+        "seconds": 31.0
+      },
+      {
+        "suite": "vitest",
+        "exit": 1,
+        "seconds": 8.9
+      }
+    ],
+    "failed": [
+      "node: a producer still on the release that holds writing the service never accepted is refused by an updated verifier: nothing is admitted, the person is told what to do, and once that writing has been sent the same producer is admitted",
+      "node: a second device and a sole device refuse a snapshot holding an extra deletion, an extra insertion or text changed beyond its cut, which the released verifier admitted (phase 571)",
+      "node: a snapshot built on one an earlier build admitted, which holds writing the service never accepted, is admitted and keeps it; one rebuilt from genesis without it is refused (phase 571)",
+      "node: a verifier still on the release admits a released producer’s snapshot that holds unsent writing, as before; an updated verifier refuses the same snapshot",
+      "node: rewritten text under identifiers the service accepted is refused: the same insertions and deletions, other content, under and over 32 characters (phase 571)",
+      "node: the outside reviewer’s case: a second credential no longer admits a snapshot whose text changed from \"before\" to \"after\" beyond its cut (phase 571)",
+      "node: B refuses A’s snapshot holding writing the service never accepted, then does not check it again on later events; once A discards it and creates again, B verifies that one (phase 571)",
+      "vitest: test/historyCommandSteps.test.ts > a saved snapshot an earlier build made with writing the service never accepted is refused on Resume by a sole device, nothing is admitted, and Discard then Create is admitted (phase 571)"
+    ],
+    "caught": true,
+    "restored": "sha256 checked"
+  },
+  {
+    "name": "V2-sv-ds-only",
+    "files": [
+      "src/crdt/historyCheckpoint.ts"
+    ],
+    "runs": [
+      {
+        "suite": "node",
+        "exit": 1,
+        "seconds": 4.1
+      },
+      {
+        "suite": "vitest",
+        "exit": 0,
+        "seconds": 8.9
+      }
+    ],
+    "failed": [
+      "node: rewritten text under identifiers the service accepted is refused: the same insertions and deletions, other content, under and over 32 characters (phase 571)"
+    ],
+    "caught": true,
+    "restored": "sha256 checked"
+  },
+  {
+    "name": "V3-bytes",
+    "files": [
+      "src/crdt/historyCheckpoint.ts"
+    ],
+    "runs": [
+      {
+        "suite": "node",
+        "exit": 1,
+        "seconds": 3.9
+      },
+      {
+        "suite": "vitest",
+        "exit": 0,
+        "seconds": 9.1
+      }
+    ],
+    "failed": [
+      "node: an exact snapshot is admitted by a sole device and by a second credential, also when the verifier’s replay splits its items differently and the proposal holds deleted text as placeholders (phase 571)",
+      "node: content deleted on both sides is not compared: a proposal that rewrites only text the replay also holds deleted is admitted, under and over 32 characters (phase 571; a documented limit, filed in the backlog)"
+    ],
+    "caught": true,
+    "restored": "sha256 checked"
+  },
+  {
+    "name": "V4-producer-merges-local",
+    "files": [
+      "src/crdt/historyCommand.ts"
+    ],
+    "runs": [
+      {
+        "suite": "node",
+        "exit": 0,
+        "seconds": 4.1
+      },
+      {
+        "suite": "vitest",
+        "exit": 1,
+        "seconds": 3.8
+      }
+    ],
+    "failed": [
+      "vitest: test/historyCommandSteps.test.ts > Create reads none of this device's own writing: one storage step fewer, and the snapshot it publishes is exactly the accepted replay (phase 571)",
+      "vitest: test/historyCommandSteps.test.ts > a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+      "vitest: test/historyCommandSteps.test.ts > a saved snapshot an earlier build made with writing the service never accepted is refused on Resume by a sole device, nothing is admitted, and Discard then Create is admitted (phase 571)",
+      "vitest: test/historyCommandSteps.test.ts > erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+      "vitest: test/historyCommandSteps.test.ts > keeps the number of storage steps the same however many pages the replay reads (2,207 positions)",
+      "vitest: test/historyCommandSteps.test.ts > queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+      "vitest: test/historyCommandSteps.test.ts > queue arm B (production in phase 569): with the whole command one queued task, a send and a receive wait for it to end",
+      "vitest: test/historyCommandSteps.test.ts > runs Create and Check with every storage operation inside a step of its own, and saves only in write steps"
+    ],
+    "caught": true,
+    "restored": "sha256 checked"
+  },
+  {
+    "name": "V5-refusal-halts",
+    "files": [
+      "src/account/automaticHistoryMaintenance.ts"
+    ],
+    "runs": [
+      {
+        "suite": "node",
+        "exit": 0,
+        "seconds": 4.4
+      },
+      {
+        "suite": "automation",
+        "exit": 1,
+        "seconds": 31.0
+      },
+      {
+        "suite": "vitest",
+        "exit": 1,
+        "seconds": 8.9
+      }
+    ],
+    "failed": [
+      "node: B refuses A’s snapshot holding writing the service never accepted, then does not check it again on later events; once A discards it and creates again, B verifies that one (phase 571)",
+      "vitest: test/accountSessionBridge.test.ts > carries a parked refusal of a snapshot holding writing the service did not accept (phase 571)",
+      "vitest: test/automaticServiceHistory.test.ts > does not verify or resume again a pending snapshot it refused for holding writing the service did not accept, until the catalog changes (phase 571)",
+      "vitest: test/automaticServiceHistory.test.ts > one pending snapshot cannot be told from the next at the same sequence: a snapshot made again after a discard it did not see waits for a changed catalog or a reopened scheduler (phase 571; documented limit)"
+    ],
+    "caught": true,
+    "restored": "sha256 checked"
+  },
+  {
+    "name": "V6-unpark-on-hint",
+    "files": [
+      "src/account/automaticHistoryMaintenance.ts"
+    ],
+    "runs": [
+      {
+        "suite": "node",
+        "exit": 0,
+        "seconds": 4.0
+      },
+      {
+        "suite": "automation",
+        "exit": 1,
+        "seconds": 26.5
+      },
+      {
+        "suite": "vitest",
+        "exit": 1,
+        "seconds": 9.0
+      }
+    ],
+    "failed": [
+      "node: B refuses A’s snapshot holding writing the service never accepted, then does not check it again on later events; once A discards it and creates again, B verifies that one (phase 571)",
+      "node: a Create refused past the replay bound is not started again until the catalog changes",
+      "vitest: test/accountSessionBridge.test.ts > carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)",
+      "vitest: test/automaticServiceHistory.test.ts > does not repeat a verify or resume refused for the same catalog, within a turn or on later events",
+      "vitest: test/automaticServiceHistory.test.ts > does not verify or resume again a pending snapshot it refused for holding writing the service did not accept, until the catalog changes (phase 571)",
+      "vitest: test/automaticServiceHistory.test.ts > keeps a create refused past the replay bound or as too large, and does not repeat it until the catalog changes",
+      "vitest: test/automaticServiceHistory.test.ts > one pending snapshot cannot be told from the next at the same sequence: a snapshot made again after a discard it did not see waits for a changed catalog or a reopened scheduler (phase 571; documented limit)"
+    ],
+    "caught": true,
+    "restored": "sha256 checked"
+  },
+  {
+    "name": "V7-park-any-command",
+    "files": [
+      "src/account/automaticHistoryMaintenance.ts"
+    ],
+    "runs": [
+      {
+        "suite": "node",
+        "exit": 0,
+        "seconds": 4.1
+      },
+      {
+        "suite": "automation",
+        "exit": 0,
+        "seconds": 31.5
+      },
+      {
+        "suite": "vitest",
+        "exit": 1,
+        "seconds": 9.1
+      }
+    ],
+    "failed": [
+      "vitest: test/automaticServiceHistory.test.ts > a refusal of the same kind for another command, or a refusal it does not name, is not parked (phase 571)"
+    ],
+    "caught": true,
+    "restored": "sha256 checked"
+  },
+  {
+    "name": "V8-plain-error",
+    "files": [
+      "src/crdt/historyCheckpoint.ts"
+    ],
+    "runs": [
+      {
+        "suite": "node",
+        "exit": 1,
+        "seconds": 4.2
+      },
+      {
+        "suite": "automation",
+        "exit": 1,
+        "seconds": 32.0
+      },
+      {
+        "suite": "vitest",
+        "exit": 1,
+        "seconds": 8.9
+      }
+    ],
+    "failed": [
+      "node: a producer still on the release that holds writing the service never accepted is refused by an updated verifier: nothing is admitted, the person is told what to do, and once that writing has been sent the same producer is admitted",
+      "node: a second device and a sole device refuse a snapshot holding an extra deletion, an extra insertion or text changed beyond its cut, which the released verifier admitted (phase 571)",
+      "node: a snapshot built on one an earlier build admitted, which holds writing the service never accepted, is admitted and keeps it; one rebuilt from genesis without it is refused (phase 571)",
+      "node: a verifier still on the release admits a released producer’s snapshot that holds unsent writing, as before; an updated verifier refuses the same snapshot",
+      "node: rewritten text under identifiers the service accepted is refused: the same insertions and deletions, other content, under and over 32 characters (phase 571)",
+      "node: the outside reviewer’s case: a second credential no longer admits a snapshot whose text changed from \"before\" to \"after\" beyond its cut (phase 571)",
+      "node: B refuses A’s snapshot holding writing the service never accepted, then does not check it again on later events; once A discards it and creates again, B verifies that one (phase 571)",
+      "vitest: test/historyCommandSteps.test.ts > a saved snapshot an earlier build made with writing the service never accepted is refused on Resume by a sole device, nothing is admitted, and Discard then Create is admitted (phase 571)"
+    ],
+    "caught": true,
+    "restored": "sha256 checked"
+  },
+  {
+    "name": "V9-bridge-refuses-reason",
+    "files": [
+      "src/crdt/accountSessionBridge.ts"
+    ],
+    "runs": [
+      {
+        "suite": "node",
+        "exit": 0,
+        "seconds": 4.1
+      },
+      {
+        "suite": "vitest",
+        "exit": 1,
+        "seconds": 9.1
+      }
+    ],
+    "failed": [
+      "vitest: test/accountSessionBridge.test.ts > carries a parked refusal of a snapshot holding writing the service did not accept (phase 571)"
+    ],
+    "caught": true,
+    "restored": "sha256 checked"
+  },
+  {
+    "name": "V10-gc-false-normalization",
+    "files": [
+      "src/crdt/yjs.ts"
+    ],
+    "runs": [
+      {
+        "suite": "node",
+        "exit": 1,
+        "seconds": 4.1
+      },
+      {
+        "suite": "vitest",
+        "exit": 0,
+        "seconds": 8.8
+      }
+    ],
+    "failed": [
+      "node: an exact snapshot is admitted by a sole device and by a second credential, also when the verifier’s replay splits its items differently and the proposal holds deleted text as placeholders (phase 571)",
+      "node: content deleted on both sides is not compared: a proposal that rewrites only text the replay also holds deleted is admitted, under and over 32 characters (phase 571; a documented limit, filed in the backlog)"
+    ],
+    "caught": true,
+    "restored": "sha256 checked"
+  },
+  {
+    "name": "NONE",
+    "files": [],
+    "runs": [
+      {
+        "suite": "node",
+        "exit": 0,
+        "seconds": 4.1
+      },
+      {
+        "suite": "automation",
+        "exit": 0,
+        "seconds": 32.8
+      },
+      {
+        "suite": "vitest",
+        "exit": 0,
+        "seconds": 9.3
+      }
+    ],
+    "failed": [],
+    "caught": false,
+    "restored": "sha256 checked"
+  }
+]

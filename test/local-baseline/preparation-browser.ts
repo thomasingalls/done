@@ -2,7 +2,7 @@
 import { setup, identity, cryptFor, readCensus, type keys } from './anchor-fixture';
 import { withExclusiveSlot, type SessionTask } from '../../src/crdt/writeSession';
 import { createContentOwner } from '../../src/crdt/contentStore';
-import { openContentDb, contentTransaction } from '../../src/crdt/contentDatabase';
+import { openContentDb, contentTransaction, observeContentWrites } from '../../src/crdt/contentDatabase';
 import {
   counterPayload,
   equalCounter,
@@ -72,6 +72,13 @@ function ownerFor(
         inventory: { rows: c.rows, metadata: [{ key: 'counter', value: counter }] },
       };
     },
+    observeWrites: () => observeContentWrites(name),
+    async checkCounter(t, expected) {
+      const current = (await readCensus(t, native)).counter!;
+      if (!equalCounter(scope, current, expected)) throw Error('Counter changed');
+    },
+    authorize: async (t) => t.step(() => {}),
+    checkJournal: () => {},
     reserve: async (t, n) => {
       const before = (await readCensus(t, native)).counter!,
         next = reserveCounter(before, n, 1);
@@ -91,7 +98,7 @@ function ownerFor(
         },
         'strict',
       );
-      return { first: before.next_seq, generation: 1 };
+      return { first: before.next_seq, generation: 1, counter: next };
     },
   };
 }

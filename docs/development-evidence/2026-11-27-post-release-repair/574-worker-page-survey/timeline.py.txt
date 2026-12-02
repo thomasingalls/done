@@ -1,0 +1,38 @@
+"""Opening timeline: page-side crossings with times from the click, plus Worker milestones on the page clock."""
+import json, sys
+run, role = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else 'A')
+d = json.load(open(f'{run}/{role}-page.json'))
+metrics = json.load(open(f'{run}/{role}-metrics.json'))
+m = {x[1]: x for x in d['marks']}
+c, f = m['click'], m['frame']
+frame_at = [float(x[1].split('@')[1]) for x in d['marks'] if x[1].startswith('frame@')][0]
+notes = json.load(open(f'{run}/notes.json'))
+c2f = [e['clickToFrameMs'] for e in notes['events'] if e['what'] == role + ' opened'][0]
+click_true = frame_at - c2f
+print('click mark to true click: %.1f ms; true click to frame %.1f ms' % (click_true - c[0], c2f))
+c = [click_true] + list(c[1:])
+keep = {'setupCommand', 'setupOpen', 'prepareHandoff', 'open', 'credential', 'passkey', 'workspaceOpen', 'beginRecovery',
+        'recoveryPage', 'finishRecovery', 'workspaceObserve', 'ready', 'journalBegin', 'flushJournal', 'sessionStatus', 'setupState'}
+rows = []
+for e in d['log'][c[2]:f[2]]:
+    if e[1].startswith('page-mc1'):
+        continue
+    if e[4] in keep or e[3] in ('accountBootstrap', 'accountBooted', 'setupPreparationClosed'):
+        rows.append((e[0] - c[0], e[2], e[3], e[4] or e[3], e[7] + e[8], e[10]))
+rec = [r for r in rows if r[3] == 'recoveryPage']
+print('recoveryPage messages:', len(rec), 'bytes to page:', sum(r[4] for r in rec if r[1] == 'in'))
+last = None
+for r in rows:
+    if r[3] == 'recoveryPage':
+        continue
+    print('%8.1f %-4s %-8s %-22s %8d B handler %.2f ms' % r)
+fr = [x for x in metrics if x['name'] == 'frame'][0]
+for w in fr['workers']:
+    if w and w.get('milestones'):
+        pageOrigin = d['timeOrigin']
+        for k, v in sorted(w['milestones'].items(), key=lambda kv: kv[1]['at']):
+            at = w['timeOrigin'] + v['at'] - pageOrigin - c[0]
+            print('milestone %-16s %8.1f ms after click' % (k, at))
+print('frame at %.1f ms after click' % (frame_at - c[0]))
+lt = [x for x in d['longtasks'] if c[0] <= x[0] <= f[0]]
+print('long tasks in open:', lt)

@@ -1,0 +1,202 @@
+--- a/test/coverageIdentityOwner.test.ts
++++ b/test/coverageIdentityOwner.test.ts
+@@ -511,3 +511,171 @@
+     nativeSkip: 'ineligible',
+   });
+ });
++
++it.each([false, true])('old observation surviving compaction, captured=%s', async (captured) => {
++  const f = await storage();
++  function frames(word: string) {
++    const d = new Y.Doc({ gc: false });
++    const updates: Bytes[] = [];
++    try {
++      d.clientID = 611;
++      d.on('update', (u: Bytes) => updates.push(u.slice()));
++      d.getText('draft').insert(0, word);
++      d.getText('draft').delete(0, word.length);
++      return { insert: updates[0]!, del: updates[1]!, snapshot: Y.encodeStateAsUpdate(d) };
++    } finally {
++      d.destroy();
++    }
++  }
++  const a = frames('ABC'),
++    b = frames('XYZ');
++  if (captured) await addOwn(f, a.insert);
++  else await f.owner.append(task, [{ kind: 'update', bytes: a.insert }]);
++  await f.owner.append(task, [{ kind: 'update', bytes: a.del }]);
++  // The body of a signed peer envelope can be a state-shaped source update.
++  const peer = await f.protocol.appendPeer(false, '', b.snapshot);
++  await persistPeer(f, peer.update, peer.record);
++  function read(saved: Bytes[]) {
++    const d = new Y.Doc({ gc: false });
++    try {
++      saved.forEach((u) => Y.applyUpdate(d, u));
++      const text = d.getText('draft').toString();
++      const units = Array.from({ length: 3 }, (_, i) => {
++        const id = Y.createID(611, i),
++          item = Y.getItem(d.store, id);
++        if (!(item instanceof Y.Item && item.content instanceof Y.ContentString && item.deleted))
++          throw Error('Expected deleted text');
++        return item.content.str[i - item.id.clock];
++      }).join('');
++      return { text, units };
++    } finally {
++      d.destroy();
++    }
++  }
++  const before = await capture(f);
++  expect(before.verdict).toBe('coverage-identity-conflict');
++  const inventory = await diskImage(f.db);
++  expect((await dryRun(f)).oracle.source).toBe(before.verdict);
++  const trim = await f.owner.compact(task, noJournal);
++  expect(trim.status).toBe('compacted');
++  const after = await capture(f);
++  expect(after.seq).toEqual([trim.stateSequence]);
++  const wires = (us: Bytes[]) => us.map((u) => Buffer.from(u).toString('hex')).sort();
++  expect(wires(after.originals)).toEqual(wires(before.originals));
++  expect(has(after.originals, b.snapshot)).toBe(true);
++  expect(has(after.originals, a.insert)).toBe(captured);
++  const post = await diskImage(f.db);
++  for (const store of ['heads', 'outbound']) expect(post[store]).toEqual(inventory[store]);
++  expect((await dryRun(f)).oracle.source).toBe(after.verdict);
++  const transfer = compareCoverage(after.saved, [
++    ...before.saved,
++    ...before.originals,
++    ...after.originals,
++  ]);
++  expect(transfer).toBe('coverage-identity-conflict');
++  expect(after.verdict).toBe(captured ? 'coverage-identity-conflict' : 'covered');
++  const former = read(before.saved),
++    now = read(after.saved);
++  expect(former).toEqual({ text: '', units: 'ABC' });
++  expect(now).toEqual(former);
++  // A separately kept genesis snapshot of ABC already deleted is not the live insert.
++  const withGenesis = compareCoverage(after.saved, [...after.originals, a.snapshot]);
++  expect(withGenesis).toBe(after.verdict);
++  const { appendFileSync } = await import('node:fs');
++  appendFileSync(
++    'conflict-observations.jsonl',
++    JSON.stringify({
++      captured,
++      before: before.verdict,
++      transfer,
++      after: after.verdict,
++      withGenesis,
++      oldRows: before.seq.length,
++      newRows: after.seq.length,
++      observations: after.originals.length,
++      visible: now.text,
++      oldUnits: now.units,
++    }) + '\n',
++  );
++});
++
++it.each(['neither', 'first', 'last'] as const)(
++  'split evidence surviving compaction, retained=%s',
++  async (retained) => {
++    const captured = retained !== 'neither';
++    const f = await storage(),
++      d = new Y.Doc({ gc: false }),
++      updates: Bytes[] = [];
++    let snapshot: Bytes;
++    try {
++      d.clientID = 611;
++      d.on('update', (u: Bytes) => updates.push(u.slice()));
++      const t = d.getText('draft');
++      t.insert(0, '📝');
++      t.delete(0, 1);
++      t.delete(0, 1);
++      snapshot = Y.encodeStateAsUpdate(d);
++    } finally {
++      d.destroy();
++    }
++    const [insertion, first, last] = updates;
++    expect(updates).toHaveLength(3);
++    // Old bare updates, followed by independently authenticated observations of the honest states.
++    await f.owner.append(
++      task,
++      updates.map((bytes) => ({ kind: 'update', bytes })),
++    );
++    await addOwn(f, insertion);
++    if (captured) await addOwn(f, retained === 'first' ? first : last);
++    const peer = await f.protocol.appendPeer(false, '', snapshot);
++    await persistPeer(f, peer.update, peer.record);
++    const before = await capture(f);
++    expect(before.verdict).toBe('covered');
++    const inventory = await diskImage(f.db);
++    expect((await dryRun(f)).oracle.source).toBe(before.verdict);
++    const trim = await f.owner.compact(task, noJournal);
++    expect(trim.status).toBe('compacted');
++    const after = await capture(f);
++    expect(after.seq).toEqual([trim.stateSequence]);
++    const wires = (us: Bytes[]) => us.map((u) => Buffer.from(u).toString('hex')).sort();
++    expect(wires(after.originals)).toEqual(wires(before.originals));
++    expect(has(after.originals, insertion)).toBe(true);
++    expect(has(after.originals, snapshot)).toBe(true);
++    expect(has(after.originals, first)).toBe(retained === 'first');
++    expect(has(after.originals, last)).toBe(retained === 'last');
++    const post = await diskImage(f.db);
++    for (const store of ['heads', 'outbound']) expect(post[store]).toEqual(inventory[store]);
++    expect((await dryRun(f)).oracle.source).toBe(after.verdict);
++    const transfer = compareCoverage(after.saved, [
++      ...before.saved,
++      ...before.originals,
++      ...after.originals,
++    ]);
++    expect(transfer).toBe('covered');
++    expect(after.verdict).toBe(captured ? 'covered' : 'unresolved');
++    expect(compareCoverage(after.saved, [...after.originals, first])).toBe('covered');
++    for (const frames of [before.saved, after.saved]) {
++      const doc = new Y.Doc({ gc: false });
++      try {
++        frames.forEach((u) => Y.applyUpdate(doc, u));
++        expect(doc.getText('draft').toString()).toBe('');
++      } finally {
++        doc.destroy();
++      }
++    }
++    const { appendFileSync } = await import('node:fs');
++    appendFileSync(
++      'split-observations.jsonl',
++      JSON.stringify({
++        retained,
++        before: before.verdict,
++        transfer,
++        after: after.verdict,
++        oldRows: before.seq.length,
++        newRows: after.seq.length,
++        observations: after.originals.length,
++        visible: '',
++      }) + '\n',
++    );
++  },
++);
+--- a/test/local-baseline/fixtures.mjs
++++ b/test/local-baseline/fixtures.mjs
+@@ -98,16 +98,19 @@
+     ownPrevious = zero,
+     lastCheckpoint = null;
+   const add = (kind, data) => rows.push({ seq: rows.length + 1, gen: 1, kind, bytes: data });
+-  const appendPeer = async (remove = false, insertion = 'peer text') => {
++  const appendPeer = async (remove = false, insertion = 'peer text', supplied) => {
+     let update;
+     const capture = (u) => {
+       update = new Uint8Array(u);
+     };
+-    peerDoc.on('update', capture);
+-    const text = peerDoc.getText('peer');
+-    if (remove && text.length) text.delete(0, 1);
+-    else text.insert(text.length, insertion);
+-    peerDoc.off('update', capture);
++    if (supplied) update = supplied;
++    else {
++      peerDoc.on('update', capture);
++      const text = peerDoc.getText('peer');
++      if (remove && text.length) text.delete(0, 1);
++      else text.insert(text.length, insertion);
++      peerDoc.off('update', capture);
++    }
+     const pr = { ...route, credential: peer.id, history: historyPublisher(history, peer.id) };
+     const envelope = await sealNetworkEnvelope(
+       { ...networkRoute(pr), seq: ++position },

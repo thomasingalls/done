@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Phase 571 audit of the packaged specs' old acceptance waits: insert soft observations (console
+lines starting AUDIT) into the specs as they stood, run them once at the tip, restore every spec and
+check its sha256. The specs keep their old waits; the observations say whether each claim held."""
+import hashlib, os, subprocess, sys, time
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+H, R, M, C = ('test/packaged-account/' + n for n in ('history.spec.ts', 'recovery.spec.ts', 'membership-connection.spec.ts', 'receiver-compatibility.spec.ts'))
+HELP = """
+import { watchSeals as audW, decisionsCarrying as audD, snapshotCuts as audC } from './devices';
+const audit = (label: string, f: () => unknown) => {
+  try { console.log('AUDIT ' + label + ' ' + JSON.stringify(f())); } catch (e) { console.log('AUDIT ' + label + ' error ' + String(e)); }
+};
+"""
+def ins_after(text, anchor, add, count=1):
+    assert text.count(anchor) == count, (anchor[:60], text.count(anchor))
+    return text.replace(anchor, anchor + add)
+def ins_before(text, anchor, add, count=1):
+    assert text.count(anchor) == count, (anchor[:60], text.count(anchor))
+    return text.replace(anchor, add + anchor)
+def patch():
+    out = {}
+    h = open(os.path.join(W, H)).read()
+    h = h.replace("import { startService, stopService } from './server';\n", "import { startService, stopService } from './server';\n" + HELP, 1)
+    h = ins_before(h, "    await page.route('**/account/delivery/submit', (route) => route.abort());\n    await second.route('**/account/delivery/submit', (route) => route.abort());\n    await add(page, 'First device writing not yet sent');",
+      "    const audDb = info.outputPath('service/account.sqlite');\n    const audA = audW(page, ['First device writing not yet sent']), audB = audW(second, ['Second device retained offline original']);\n")
+    h = ins_after(h, "    await expect.poll(() => producer.seen.aborted, { timeout: 20000 }).toBe(1);\n",
+      "    audit('history2 unsent A rows at admission', () => audD(audDb, [audA], 'First device writing not yet sent'));\n    audit('history2 unsent A seals', () => audA.seals('First device writing not yet sent').length);\n    audit('history2 unsent B rows at admission', () => audD(audDb, [audB], 'Second device retained offline original'));\n    audit('history2 cuts', () => audC(audDb));\n")
+    h = ins_after(h, "    const db = new DatabaseSync(info.outputPath('service/account.sqlite'), { readOnly: true });\n    try {\n      for (let i = 1; i <= 2; i++) {\n",
+      "        const audA3 = audW(page, ['Covered remote writing ' + i]);\n")
+    h = ins_after(h, "        await expect(panel(second)).toContainText(`Verified snapshot ${i} is saved.`, {\n          timeout: 15000,\n        });\n",
+      "        audit('history3 covered ' + i + ' rows after verify', () => audD(info.outputPath('service/account.sqlite'), [audA3], 'Covered remote writing ' + i));\n        audit('history3 cuts after ' + i, () => audC(info.outputPath('service/account.sqlite')));\n")
+    h = ins_before(h, "      await second.route('**/account/delivery/submit', (route) => route.abort());\n      await add(second, 'Unsent local writing survives server pruning');",
+      "      const audB3 = audW(second, ['Unsent local writing survives server pruning']);\n")
+    h = ins_before(h, "      await panel(page).getByRole('button', { name: 'Prune covered history', exact: true }).click();",
+      "      audit('history3 unsent rows before prune', () => audD(info.outputPath('service/account.sqlite'), [audB3], 'Unsent local writing survives server pruning'));\n      audit('history3 unsent seals', () => audB3.seals('Unsent local writing survives server pruning').length);\n")
+    out[H] = h
+    r = open(os.path.join(W, R)).read()
+    r = r.replace("import { startService, stopService } from './server';\n", "import { startService, stopService } from './server';\n" + HELP, 1)
+    r = ins_before(r, "        const accepted = page.waitForResponse(", "        const audInv = audW(page, ['Uploaded before the first invitation']);\n")
+    r = ins_after(r, "        await accepted;\n", "        audit('recovery1 invitation text rows after reply', () => audD(info.outputPath('service/account.sqlite'), [audInv], 'Uploaded before the first invitation'));\n")
+    r = ins_before(r, "      const row = database.prepare('SELECT checkpoint FROM content_checkpoints').get() as {",
+      "      audit('recovery1 invitation text rows at content checkpoint', () => audD(info.outputPath('service/account.sqlite'), [audInvHolder.w!], 'Uploaded before the first invitation'));\n      audit('recovery1 content checkpoint heads', () => JSON.parse((database.prepare('SELECT checkpoint FROM content_checkpoints').get() as { checkpoint: string }).checkpoint).heads);\n")
+    r = r.replace("        const audInv = audW(page, ['Uploaded before the first invitation']);\n", "        const audInv = audW(page, ['Uploaded before the first invitation']);\n        audInvHolder.w = audInv;\n", 1)
+    r = ins_before(r, "    const pair = await pairedEditors(page, browser, true, {", "    const audInvHolder: { w?: ReturnType<typeof audW> } = {};\n", 1)
+    r = ins_before(r, "    await next.goto('/');\n", "    const audNext = audW(next, ['Writing from the recovered device', 'Accepted writing covered by the second snapshot', 'Writing after recovery and rotation']);\n", 1)
+    r = ins_after(r, "    await sent;\n", "    audit('recovery1 recovered-device text rows after reply', () => audD(info.outputPath('service/account.sqlite'), [audNext], 'Writing from the recovered device'));\n", 1)
+    r = ins_before(r, "    await add(third, 'Writing from a device enrolled after recovery');", "    const audThird = audW(third, ['Writing from a device enrolled after recovery', 'Kept only on the third device, never uploaded']);\n")
+    r = ins_after(r, "    await covered;\n", "    audit('recovery1 covered rows after reply', () => audD(info.outputPath('service/account.sqlite'), [audNext], 'Accepted writing covered by the second snapshot'));\n")
+    r = ins_before(r, "    await verification.getByRole('button', { name: 'Prune covered history', exact: true }).click();",
+      "    audit('recovery1 cuts before prune', () => audC(info.outputPath('service/account.sqlite')));\n    audit('recovery1 covered rows before prune', () => audD(info.outputPath('service/account.sqlite'), [audNext], 'Accepted writing covered by the second snapshot'));\n    audit('recovery1 enrolled rows before prune', () => audD(info.outputPath('service/account.sqlite'), [audThird], 'Writing from a device enrolled after recovery'));\n    audit('recovery1 unsent rows before prune', () => audD(info.outputPath('service/account.sqlite'), [audThird], 'Kept only on the third device, never uploaded'));\n    audit('recovery1 unsent seals', () => audThird.seals('Kept only on the third device, never uploaded').length);\n")
+    r = ins_after(r, "    await rotated;\n", "    audit('recovery1 rotation text rows after reply', () => audD(info.outputPath('service/account.sqlite'), [audNext], 'Writing after recovery and rotation'));\n")
+    out[R] = r
+    m = open(os.path.join(W, M)).read()
+    m = m.replace("import { startService, stopService } from './server';\n", "import { startService, stopService } from './server';\n" + HELP, 1)
+    m = ins_before(m, "    await add(page, 'Original writing before the third connection');", "    const audA = audW(page, ['Original writing before the third connection', 'First device writing not yet sent']), audB = audW(pair.second, ['Joined device writing in the second snapshot']);\n")
+    m = ins_after(m, "    await covered;\n", "    audit('membership covered rows after reply', () => audD(info.outputPath('service/account.sqlite'), [audB], 'Joined device writing in the second snapshot'));\n")
+    m = ins_before(m, "    await panel(pair.second).getByRole('button', { name: 'Prune covered history' }).click();",
+      "    audit('membership cuts before prune', () => audC(info.outputPath('service/account.sqlite')));\n    audit('membership covered rows before prune', () => audD(info.outputPath('service/account.sqlite'), [audB], 'Joined device writing in the second snapshot'));\n    audit('membership original rows before prune', () => audD(info.outputPath('service/account.sqlite'), [audA], 'Original writing before the third connection'));\n    audit('membership unsent rows before prune', () => audD(info.outputPath('service/account.sqlite'), [audA], 'First device writing not yet sent'));\n    audit('membership unsent seals', () => audA.seals('First device writing not yet sent').length);\n")
+    out[M] = m
+    c = open(os.path.join(W, C)).read()
+    c = c.replace("import { startService, stopService, startBackend, stopProcess } from './server';\n", "import { startService, stopService, startBackend, stopProcess } from './server';\n" + HELP, 1)
+    c = ins_before(c, "    await add(page, 'First device writing not yet sent');", "    const audA = audW(page, ['First device writing not yet sent']);\n")
+    c = ins_after(c, "    installation.stop();\n", "    audit('receiver unsent rows after verify', () => audD(info.outputPath('service/account.sqlite'), [audA], 'First device writing not yet sent'));\n    audit('receiver unsent seals', () => audA.seals('First device writing not yet sent').length);\n    audit('receiver cuts', () => audC(info.outputPath('service/account.sqlite')));\n")
+    out[C] = c
+    return out
+def sha(p): return hashlib.sha256(open(os.path.join(W, p), 'rb').read()).hexdigest()
+def main():
+    log = sys.argv[1]
+    files = [H, R, M, C]
+    before = {f: sha(f) for f in files}
+    saved = {f: open(os.path.join(W, f), 'rb').read() for f in files}
+    try:
+        patched = patch()
+        for f, t in patched.items(): open(os.path.join(W, f), 'w').write(t)
+        with open(log, 'w') as out:
+            p = subprocess.run(['pnpm', 'exec', 'playwright', 'test', '--config', 'playwright.packaged-account.config.ts', H, R, M, C, '-g', 'two native|returning editor|packaged recovery resumes|invites a third|false capability'], cwd=W, stdout=out, stderr=subprocess.STDOUT, timeout=1500)
+        code = p.returncode
+    finally:
+        for f, b in saved.items(): open(os.path.join(W, f), 'wb').write(b)
+        assert {f: sha(f) for f in files} == before, 'restore failed'
+    with open(log, 'a') as out: out.write(f'\nexit {code}; specs restored, sha256 checked\n')
+    print('exit', code, 'restored')
+main()

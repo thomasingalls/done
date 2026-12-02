@@ -1,0 +1,99 @@
+[
+  {
+    "size": 35000,
+    "signed": 1,
+    "overlap": 0,
+    "commit": 28253,
+    "recognized": null,
+    "converted": 34999,
+    "retainedAttempt": true,
+    "trace": [
+      {
+        "ms": 1,
+        "event": "status",
+        "phase": "waiting",
+        "reason": null
+      },
+      {
+        "ms": 10003,
+        "event": "status",
+        "phase": "running",
+        "reason": null
+      },
+      {
+        "ms": 10003,
+        "event": "command",
+        "command": "inspect"
+      },
+      {
+        "ms": 10055,
+        "event": "command",
+        "command": "prune"
+      },
+      {
+        "ms": 10197,
+        "event": "signed prune",
+        "number": 1,
+        "inflight": 0
+      },
+      {
+        "ms": 20198,
+        "event": "transport refusal",
+        "action": "prune",
+        "code": "history-timeout"
+      },
+      {
+        "ms": 20198,
+        "event": "status",
+        "phase": "idle",
+        "reason": "connection"
+      },
+      {
+        "ms": 28253,
+        "event": "domain result",
+        "verdict": "ok"
+      },
+      {
+        "ms": 85201,
+        "event": "external hint",
+        "signed": 1,
+        "committed": true
+      },
+      {
+        "ms": 85202,
+        "event": "status",
+        "phase": "waiting",
+        "reason": "connection"
+      },
+      {
+        "ms": 85204,
+        "event": "status",
+        "phase": "running",
+        "reason": null
+      },
+      {
+        "ms": 85204,
+        "event": "command",
+        "command": "inspect"
+      },
+      {
+        "ms": 95213,
+        "event": "transport refusal",
+        "action": "read",
+        "code": "history-timeout"
+      },
+      {
+        "ms": 95213,
+        "event": "status",
+        "phase": "idle",
+        "reason": "connection"
+      },
+      {
+        "ms": 210015,
+        "event": "status",
+        "phase": "closed",
+        "reason": "connection"
+      }
+    ]
+  }
+]

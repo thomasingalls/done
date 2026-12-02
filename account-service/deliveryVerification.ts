@@ -1,3 +1,4 @@
+import { createHistoryLedgerSharing } from './historyLedgerSharing.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { createPublisherTips } from './publisherTips.ts';
 import { createInboundAuthorityCache } from './inboundAuthorityReuse.ts';
@@ -21,11 +22,13 @@ export function createDeliveryVerification(options?: {
   signal: () => void;
 }) {
   const tips = options && createPublisherTips(options.db, options.path, options.signal);
+  const historySharing = createHistoryLedgerSharing();
   const authority = createInboundAuthorityCache();
   const entries = new Map<
     string,
     { context: string; inputs: Uint8Array[]; value: unknown; size: number }
   >();
+  let historyLifetime = {};
   let bytes = 0,
     revision = 0;
   const remove = (slot: string) => {
@@ -38,13 +41,20 @@ export function createDeliveryVerification(options?: {
   };
   return {
     tips,
+    historySharing,
     authority,
+    get historyLifetime() {
+      return historyLifetime;
+    },
     close() {
+      historySharing.close();
       authority.close();
       tips?.close();
       this.clear();
     },
     clear() {
+      historySharing.clear();
+      historyLifetime = {};
       authority.clear();
       revision++;
       tips?.invalidate();

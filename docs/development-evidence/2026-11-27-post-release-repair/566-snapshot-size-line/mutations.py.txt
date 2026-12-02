@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Phase 566 mutation driver: apply one deliberately wrong variant to one product file, run the
+named test file, record which cases failed, restore the file and check its sha256.
+
+Run from the worktree root: python3 -I <this file> <out.json>
+"""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = os.getcwd()
+OUT = sys.argv[1]
+
+UI = 'src/ui/AccountHistory.tsx'
+BRIDGE = 'src/crdt/accountSessionBridge.ts'
+OWNER = 'src/account/historyMaintenance.ts'
+
+RUNS = {
+    'ui': ['pnpm', 'exec', 'vitest', 'run', 'test/accountHistory.test.tsx'],
+    'bridge': ['pnpm', 'exec', 'vitest', 'run', 'test/accountSessionBridge.test.ts'],
+    'client': [
+        'node',
+        '--test',
+        '--test-timeout=120000',
+        '--test-reporter=tap',
+        'test/account-history/client.test.mjs',
+    ],
+    # Variants run only this phase's case, to keep runs short beside another agent's timed runs.
+    'client566': [
+        'node',
+        '--test',
+        '--test-timeout=120000',
+        '--test-reporter=tap',
+        '--test-name-pattern=phase 566',
+        'test/account-history/client.test.mjs',
+    ],
+}
+AS_BUILT = ('ui', 'bridge', 'client', 'client566')
+
+# (id, file, run, variant, [(find, replace), ...])
+MUTATIONS = [
+    ('U1', UI, 'ui', 'no "just under": a figure that rounds to the limit\'s reads as the limit',
+     [('? `just under ${mib(s.allowed)}`', '? mib(s.needed)')]),
+    ('U2', UI, 'ui', 'no "exactly": a snapshot exactly at the limit reads as just under it',
+     [('    s.needed === s.allowed\n      ? `exactly', '    false\n      ? `exactly')]),
+    ('U3', UI, 'ui', 'the close-to-the-limit sentence from three quarters inclusive',
+     [('s.needed * 4 > s.allowed * 3', 's.needed * 4 >= s.allowed * 3')]),
+    ('U4', UI, 'ui', 'the close-to-the-limit sentence one byte late',
+     [('s.needed * 4 > s.allowed * 3', 's.needed * 4 > s.allowed * 3 + 4')]),
+    ('U5', UI, 'ui', 'no close-to-the-limit sentence',
+     [('return s.needed * 4 > s.allowed * 3', 'return false')]),
+    ('U6', UI, 'ui', 'a small snapshot reads "0.0 MiB"',
+     [('mib(s.needed) === mib(0)', 'false')]),
+    ('U7', UI, 'ui', 'the sentence names the workspace instead of the latest verified snapshot',
+     [('The latest verified snapshot needs ${needed}', 'This workspace needs ${needed}')]),
+    ('U8', UI, 'ui', 'the size shown beside a too-large refusal',
+     [('if (status.latestSize && !status.tooLarge)', 'if (status.latestSize)')]),
+    ('U9', UI, 'ui', 'the size placed before the positions sentence',
+     [(
+         '  if (status.positions && !status.replay)\n'
+         '    parts.push(historyPositionsMessage(status.positions, status.sequence > 0));\n'
+         '  // Never beside a refusal of a snapshot too large to install (phase 566).\n'
+         '  if (status.latestSize && !status.tooLarge)\n'
+         '    parts.push(historySnapshotSizeMessage(status.latestSize));\n',
+         '  // Never beside a refusal of a snapshot too large to install (phase 566).\n'
+         '  if (status.latestSize && !status.tooLarge)\n'
+         '    parts.push(historySnapshotSizeMessage(status.latestSize));\n'
+         '  if (status.positions && !status.replay)\n'
+         '    parts.push(historyPositionsMessage(status.positions, status.sequence > 0));\n',
+     )]),
+    ('U10', UI, 'ui', 'the size never shown in the status',
+     [('if (status.latestSize && !status.tooLarge)', 'if (false)')]),
+    ('B1', BRIDGE, 'bridge', 'latestSize not admitted: the whole status is refused',
+     [("'raced', 'latestSize'],", "'raced'],")]),
+    ('B2', BRIDGE, 'bridge', 'a malformed size refuses the whole status instead of being dropped',
+     [('else delete out.latestSize;', 'else throw fail();')]),
+    ('B3', BRIDGE, 'bridge', 'the size copied and frozen but not checked',
+     [('const size = snapshotSize(v.latestSize);',
+       'const size = v.latestSize ? Object.freeze({ ...v.latestSize }) : undefined;')]),
+    ('B4', BRIDGE, 'bridge', 'a size past its limit admitted',
+     [(' && s.needed <= s.allowed', '')]),
+    ('B5', BRIDGE, 'bridge', 'the size neither copied nor frozen',
+     [('? Object.freeze({ needed: s.needed, allowed: s.allowed })', '? s')]),
+    ('B6', BRIDGE, 'bridge', 'only the type of each figure checked',
+     [('number(s.needed) && number(s.allowed)',
+       "typeof s.needed === 'number' && typeof s.allowed === 'number'")]),
+    ('B7', BRIDGE, 'bridge', 'any object admitted: extra fields, accessors, other prototypes',
+     [("    fields(input, ['needed', 'allowed']);\n",
+       "    if (!input || typeof input !== 'object') throw fail();\n")]),
+    ('M1', OWNER, 'client566', 'the size never reported',
+     [('      ...(latestSize ? { latestSize } : {}),\n', '')]),
+    ('M2', OWNER, 'client566', 'the plaintext reported instead of the install bytes',
+     [('  const needed = historyInstallBytes(checkpoint);\n  return needed > HISTORY_INSTALL_LIMIT ? null',
+       '  const needed = checkpoint.ct.length / 2 - 16;\n  return needed > HISTORY_INSTALL_LIMIT ? null')]),
+    ('M3', OWNER, 'client566', 'the size also reported past the limit, beside the refusal',
+     [('return needed > HISTORY_INSTALL_LIMIT ? null :', 'return false ? null :'),
+      ("(latest && !latestSize && historySnapshotTooLarge('latest', latest))",
+       "(latest && historySnapshotTooLarge('latest', latest))")]),
+    ('M4', OWNER, 'client566', 'the size reported in place of the refusal',
+     [('return needed > HISTORY_INSTALL_LIMIT ? null :', 'return false ? null :')]),
+    ('M5', OWNER, 'client566', 'a decimal 4 MB reported as the limit',
+     [('null : { needed, allowed: HISTORY_INSTALL_LIMIT }', 'null : { needed, allowed: 4_000_000 }')]),
+    ('M6', OWNER, 'client566', 'a size reported when there is no verified snapshot',
+     [('const latestSize = latest ? historySnapshotSize(latest) : null;',
+       'const latestSize = latest\n      ? historySnapshotSize(latest)\n'
+       '      : latest === null\n        ? { needed: 0, allowed: HISTORY_INSTALL_LIMIT }\n        : null;')]),
+    ('M7', OWNER, 'client566', 'checking history reads the latest snapshot again to report its size',
+     [("if (command === 'inspect') return describe(pending, latest.checkpoint);",
+       "if (command === 'inspect')\n    return describe(pending, (await exchange('read', 'latest')).checkpoint);")]),
+]
+
+
+def sha(path):
+    with open(path, 'rb') as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def others():
+    r = subprocess.run(['pgrep', '-fl', 'vitest|playwright'], capture_output=True, text=True)
+    return [line[:160] for line in r.stdout.splitlines()]
+
+
+def run(kind):
+    cmd = list(RUNS[kind])
+    report = None
+    if kind in ('ui', 'bridge'):
+        fd, report = tempfile.mkstemp(suffix='.json', dir=os.path.dirname(OUT))
+        os.close(fd)
+        cmd += ['--reporter=json', f'--outputFile={report}']
+    before = others()
+    start = time.time()
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=400)
+        code, stdout = r.returncode, r.stdout
+    except subprocess.TimeoutExpired:
+        code, stdout = 'timeout', ''
+    seconds = round(time.time() - start, 1)
+    failed, passed, why = [], 0, {}
+    if report:
+        try:
+            with open(report) as f:
+                data = json.load(f)
+            for file in data.get('testResults', []):
+                for a in file.get('assertionResults', []):
+                    if a['status'] == 'passed':
+                        passed += 1
+                    else:
+                        failed.append(a['title'])
+                        why[a['title']] = (a.get('failureMessages') or [''])[0][:400]
+        except (OSError, ValueError):
+            failed.append('(no report)')
+        finally:
+            os.remove(report)
+    else:
+        lines = stdout.splitlines()
+        for i, line in enumerate(lines):
+            m = re.match(r'^not ok \d+ - (.*)$', line)
+            if m:
+                failed.append(m.group(1))
+                block = []
+                for detail in lines[i + 1 : i + 40]:
+                    if detail.startswith('  ...'):
+                        break
+                    block.append(detail.strip())
+                why[m.group(1)] = '\n'.join(block)[:600]
+            elif re.match(r'^ok \d+ - ', line):
+                passed += 1
+    return {
+        'command': ' '.join(RUNS[kind]),
+        'exit': code,
+        'seconds': seconds,
+        'passed': passed,
+        'failed': failed,
+        'failureMessages': why,
+        'otherTestProcessesAtStart': before,
+    }
+
+
+ONLY = os.environ.get('ONLY')
+if ONLY:
+    MUTATIONS = [m for m in MUTATIONS if m[0] in ONLY.split(',')]
+    AS_BUILT = ()
+results = {'asBuiltBefore': {}, 'mutations': [], 'asBuiltAfter': {}}
+originals = {p: sha(p) for p in (UI, BRIDGE, OWNER)}
+results['sourceSha256'] = originals
+for kind in AS_BUILT:
+    results['asBuiltBefore'][kind] = run(kind)
+for mid, path, kind, variant, edits in MUTATIONS:
+    with open(path, 'rb') as f:
+        original = f.read()
+    assert sha(path) == originals[path], f'{path} changed before {mid}'
+    text = original.decode()
+    for find, replace in edits:
+        assert text.count(find) == 1, f'{mid}: expected one match of {find!r}'
+        text = text.replace(find, replace)
+    try:
+        with open(path, 'wb') as f:
+            f.write(text.encode())
+        outcome = run(kind)
+    finally:
+        with open(path, 'wb') as f:
+            f.write(original)
+    restored = sha(path) == originals[path]
+    assert restored, f'{path} not restored after {mid}'
+    results['mutations'].append(
+        {'id': mid, 'file': path, 'variant': variant, **outcome, 'restoredSha256Matches': restored}
+    )
+    print(mid, outcome['exit'], len(outcome['failed']), 'failed', flush=True)
+    with open(OUT, 'w') as f:
+        json.dump(results, f, indent=1, ensure_ascii=False)
+for kind in AS_BUILT:
+    results['asBuiltAfter'][kind] = run(kind)
+results['sourceSha256After'] = {p: sha(p) for p in (UI, BRIDGE, OWNER)}
+with open(OUT, 'w') as f:
+    json.dump(results, f, indent=1, ensure_ascii=False)
+print('done')

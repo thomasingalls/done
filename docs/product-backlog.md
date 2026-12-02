@@ -26,12 +26,17 @@ The agents' reports behind these items are kept in
   reduction at about the same document size under phase 542's 8 MiB baseline ceiling. Candidate: an
   install event without the ciphertext, re-sealed on replay, which lifts the bound to nearly 4 MiB
   and halves the baseline cost; it changes a stored format and the replay proof. Alternatives: a
-  larger batch for installation only, or a chunked install with a resumable journal.
+  larger batch for installation only, or a chunked install with a resumable journal. Since phase
+  566, Check history shows the latest verified snapshot's install size against the limit. The
+  limit is unchanged, and growth since that snapshot still shows only when a new one is refused.
+  For the automatic History release both limits are retained. The 112-card fixture installed at 4,183,180 bytes but could not replace its local baseline (8,421,620 bytes). A future repair must cover a reduced device with local suffix rows, independent verification, safe replacement and cold offline reopening. A successful shared installation alone cannot establish local reducibility. [Native capacity comparison](development-evidence/2026-11-27-post-release-repair/708-snapshot-install-and-baseline-capacity/README.md).
 - **HIST-SKIP-UNINSTALLABLE — a device that meets an uninstallable latest snapshot halts receive for
   good.** *decision.* The halt has been deliberate since 2026-10-09. Phase 544 stops new ones being
   published, admitted or pruned past; an account that already holds one stays halted. Skipping it,
   as the code already does for a snapshot needing retired history, would restore receive.
-- **HIST-REPLAY-BOUND — no snapshot can be created or verified past 4,096 positions since the last
+- **HIST-REPLAY-REOPEN — investigate durable partial replay after the next release.** The current owner can yield while unlocked. A closed owner has to begin again at an authenticated baseline. Investigate how to bind an encrypted partial document and verified publisher prefixes to the exact cut, source set, authority and generation, how to invalidate it on change, and how an older reader can reopen safely. Measure saved work, extra writes and cleanup cost before proposing a stored format.
+- **HIST-JOIN-RECEIPT-BOUND — keep a first or later joining device usable when its retained enrollment receipts fill.** The factor-sealed joining tuple and its cold reader enforce 4,096 saved events. This is separate from the repaired approving device’s exact-cut replay. Exercise a joining device without an admitted snapshot close enough to the service head. Investigate handing off a verified, dependency-complete prefix to the normal receiver before the reader tuple fills, while preserving old tuple readability and the saved evidence. [Reader inventory](development-evidence/2026-11-27-post-release-repair/681-prune-notification-and-handoff/README.md).
+- **HIST-REPLAY-BOUND — resolved in phase 675 for checkpoint creation, independent admission and the recovery source reader.** The previous finding follows. No snapshot can be created or verified past 4,096 positions since the last
   admitted one** (`HISTORY_REPLAY_EVENTS`, `src/crdt/historySource.ts`; verified at node level,
   4,096 replays and 4,097 is refused). Phase 547 warns before the bound. Removing it needs a larger
   bound with memory and time evidence, or a chunked replay. A code trace on 2026-11-27 (read, not
@@ -44,6 +49,15 @@ The agents' reports behind these items are kept in
   and local reduction do not count positions and keep working. The service and the protocol enforce
   no position bound, and every refusal comes before any effect, so a build with a higher bound
   brings a crossed account back.
+  *2026-11-29, raised with the operator, who asked about a person on their phone alone for two or
+  three weeks:* that is the likely way to cross the bound. In an account with two or more devices
+  a snapshot needs a second device to admit it, so a device used alone adds uploads with no
+  admitted snapshot; past 4,096 it can no longer create one, the other device can no longer verify
+  one, and recovery and adding a device stop as above. Not traced: what happens to a proposal
+  already waiting when the other device returns past the bound. Not measured: how many uploads a
+  day a person makes on a phone (the affected account stood at 242 since its last snapshot on
+  2026-11-27). The person is not told (HIST-SECOND-DEVICE-NOTICE). Look at the bound itself when
+  the trigger on uploads (H2) is built.
 - **HIST-GATE-FLAG — a two-device account fetches history only because the production service
   advertises membership continuation.** *decision.* A three-device run against the production entry
   showed both outcomes: with the flag a returning device catches up; without it a two-device reader
@@ -54,13 +68,16 @@ The agents' reports behind these items are kept in
 - **HIST-PRUNE-READERS — a prune cannot know who is behind.** The service stores no record of how far
   each device has read and the pruning device sees only the roster. A hard refusal would let one
   lost phone block pruning for ever; a warning is the only sensible use of such a record, and a
-  service-kept reader mark would be a new data class.
+  service-kept reader mark would be a new data class. **Decided on 2026-11-27:** automatic pruning
+  is conditioned on the snapshot (two verified, the newest installable), not on what each device
+  has read ("Yes, snapshot-based"; decisions, 2026-11-27). A device that has missed two snapshots
+  gets a notice, not a block. No reader record is to be built.
 - **HIST-CANNOT-CATCH-UP — a named "this device cannot catch up" state with a guided re-sync that
   carries unsent writing.** Proposed in place of any limit on how far behind a device may fall.
   Catching up costs one snapshot install however long the device was away, and unsent writing
   survives in either order (tested with three devices, two prune cycles and conflicting edits). The
   cases that cannot catch up are an uninstallable snapshot, a cut that cannot be verified against
-  reduced history, and possibly a missed key rotation. Not designed.
+  reduced history, and a missing certified opener after rotation. [Phase 619](./development-evidence/2026-11-27-post-release-repair/619-snapshot-based-prune/README.md) designs the local diagnosis, retry and preservation of unsent writing. The guided flow is still unbuilt.
 - **HIST-FOLD-RESIDUAL — an older build still cannot open a store holding an unfolded verified
   installation.** *decision.* Phase 550 commits a snapshot installation verified against reduced
   history only when a reduction can follow at once, and that reduction carries it into the baseline
@@ -71,11 +88,7 @@ The agents' reports behind these items are kept in
   "Worker operation could not finish." on the unlock screen and writes nothing. Candidates: commit
   the installation and the new baseline atomically (not chosen on 2026-11-12), or a named message in
   a future build for a store it cannot replay.
-- **HIST-UNTESTED — two conditions were asked for and not reached.** A prune landing while a device
-  is mid-receive: four attempts all converged, but the device had installed the newer snapshot
-  first, so the condition was never created. A key rotation while a device is offline across a
-  prune: read only; the survivor adopts authority before installing and rotation records survive
-  pruning, so it should work.
+- **HIST-UNTESTED — both interleavings reached in generated fixtures in [phase 619](./development-evidence/2026-11-27-post-release-repair/619-snapshot-based-prune/README.md).** Pruning inside an outstanding page read preserved the cursor and cold recovery succeeded. A third device offline across removal, rotation and prune verified its own successor wrap, installed the covered snapshot and received the new-generation suffix. The packaged-device walkthrough remains unrun.
 - **HIST-TEST-HOOKS — the lost-phone and history-gate browser tests live only in scratch copies.**
   They need designed test hooks before they can be added: holding a device's history fetch and
   receive, allowing reduction with small thresholds, exporting document state, and a service
@@ -83,8 +96,8 @@ The agents' reports behind these items are kept in
 - **HIST-OTHER — smaller observations.** Snapshots with equal heads are allowed, so one covering no
   new positions is possible (unmeasured). A single-device snapshot replays its history twice. A
   custody-refresh failure after any history command closes the whole account session. The
-  `test/account-history` client, service and pruning node tests and
-  `test/packaged-account/automatic-history.spec.ts` are not in CI. A device joined by handoff may
+  `test/account-history` client, service, pruning and automation node tests and
+  `test/packaged-account/automatic-history.spec.ts` (repaired in phase 568) are not in CI. A device joined by handoff may
   be shown an account-wide position count larger than its own replay, so Create can be hidden for
   it when it could still make the snapshot (phase 547). (A discard whose reply is lost, followed by
   another device publishing, no longer leaves the client resending a refused cancellation: phase
@@ -99,19 +112,525 @@ production. Pruning the log does not shrink the document; see compaction below.
 - **AUTO-HIST-STAGES — a staged path.** Stage 0, refusal messages (done: history maintenance and
   sign-in in phase 551, the send and receive lanes in phase 552) and one status line. Stage 1,
   manual-flow correctness (phases 546 and 547; the scoped service cache wipe, done in phase 553). Stage 2, automatic
-  create and verify triggered by positions accepted since the latest snapshot, provisionally 1,024,
+  create and verify triggered by 1,024 positions accepted since the latest snapshot (retained on 2026-11-30),
   not by local records and an hourly clock. Stage 3, automatic prune once per snapshot by the
-  admitting device. Stage 4, on by default.
-- **AUTO-HIST-DECISIONS — what the operator would rule on.** *decision.* Keep second-device
-  admission (recommended; automation removes the clicks, not the wait for another device). Let
-  automation discard its own stale, oversized or definitely refused proposals, which amends the
-  phase 126 rule of no automatic discard. Change the trigger metric. Phones verify but never create
-  when another device can. A service-side switch for automatic clients.
+  admitting device. Stage 4, on by default. Investigation 568i (2026-11-27) re-cut the path as
+  H1 (make the scheduler safe to leave running), H2 (trigger on uploads), H5 (automatic discard),
+  H3 (the producer stops parking its own reduction), H6 (status and progress), H4 (stop pausing
+  sync), H8 (automatic prune; asked on 2026-11-27 whether to condition it on the snapshot instead
+  of on what each device has read, the operator answered "Yes, snapshot-based"), H9 (on by
+  default). Investigation 569i (2026-11-27) planned H4 as S1 (service: new uploads stop restarting
+  publish, admit and prune), S2 (the command as short storage steps, still on one task), S3 (run
+  it beside sync), S4 (pace history reads), S5 (progress text), S6 (the scheduler starts under
+  continuous typing), S7 (a lab gate), S8 (optional fetch-ahead). S2 is done (phase 569). S1 is
+  built (phase 570, to the plan review below): publish, admit, discard and prune commit across an
+  upload they have proved, and restart as before on anything else. Not deployed, and it needs a
+  service rollout. Its security review is pending (the operator: "i'll probably have codex take a
+  look at this stage, remind me when we get there"). Codex reviewed it on 2026-11-28: one fix is
+  required before it is deployed (AUTO-HIST-S1-REVIEW-FIXES). The fixes are built (phase 572).
+  Codex reviewed phases 572 and 573 (filed and acted on in phase 576; it calls itself a
+  correctness review and keeps both repairs). On 2026-11-29 the operator lifted the hold on
+  deploying phases 570 and 572 ("hold can be lifted"); deploying is theirs and has not been
+  reported done. On 2026-11-28 the operator added a
+  step between S1 and S3: new snapshots hold exactly the checked uploads (HIST-SNAPSHOT-CONTRACT).
+  Built in phase 571 (a finding first reported against it was the test's own timing; 571j).
+  S3 is built (phase 575, to the plan review's device findings; security review pending, not
+  released): every history command runs beside sync and enters the storage queue only for its
+  short steps. S4 is built (phase 578; security review pending, not released): history requests
+  are paced so sync keeps its share of the service's request allowance, and a refusal for
+  capacity is waited out. S5 is built (phase 579; its sentences approved by the operator on
+  2026-11-29, "progress-text stentences are fine too"; not released): while a command runs, the History maintenance section says which step
+  of how many it is on, how many uploads of how many a replay has checked, and about how long is
+  left for the step and the whole command at the pace the command itself measured. S6 is built
+  (phase 580, flag off): ten quiet seconds still start automatic work at once; under input that
+  never pauses that long, due work starts at the latest one minute after it became due, and each
+  next command of a sequence one minute after the one before; quiet sync lanes are waived once that
+  minute is over, every other condition is kept; nothing starts in an owner's first ten seconds
+  and nothing cancels a running command. The minute was the builder's proposal; the operator
+  confirmed it on 2026-11-29 ("one minute is fine for the scheduler").
+  S7 ran (phase 583, lab only, flag off in the product). At 2,207 uploads, with both devices
+  typing a card every 0.4 s, Create, Verify and Prune ran on both devices, completed, and admitted
+  two snapshots, at 0 and 50 ms, with no 429. The control (phase 580's rule switched back) never
+  started. Two gates failed. (1) The bounded start came up to 3.0 s after its minute, in 8 and 9
+  of 22 starts, each waiting only for a durable workspace. (2) After each Verify, both devices
+  installed the admitted snapshot in one storage task of 1.6 to 5.2 s. Card saves waited behind
+  it, with the compose field read-only for up to 5.8 s. Also measured: hints that change no
+  catalog (the session renewal about every 4.8 min, the notification re-subscription after it) end
+  a paused sequence, as does a device's own publish, admit or prune. So 22 commands of about 2 to
+  3 minutes in all spread over 13 minutes. Under typing that steady, local reduction never ran.
+  Not yet decided: what gate 1's bound should mean, and the install. S7 is not passed.
+  H2 is built (phase 584, flag off): a Create is due when the last inspection showed at least
+  1,024 uploads since the latest verified snapshot (the operator's provisional number), not from
+  local record growth and an hour per session; once due the scheduler waits a random 0 to 30 s and
+  looks again, and another device's snapshot pending or admitted by then means no Create. The
+  delay comes before phase 580's wait, so under steady typing the look starts within 90 s of the
+  decision.
+  H5 is built (phase 590, flag off): the scheduler discards this device's own saved snapshot when
+  the owner's answer shows it can never be sent or verified as it stands (blocked, superseded,
+  stale; the pending one with the account changed or too large to install; Resume's "too large to
+  send"). A blocked one keeps its cancellation until the other snapshot is verified or discarded
+  (phase 547). Never one that waits or can be resumed, never another device's. With the scheduler
+  driving, the six states of `race.test.mjs` each end with nothing saved and a Create possible;
+  the two-device deadlock ends with no one pressing anything.
+  The lab gate's third finding is built (phase 592, flag off): hints that change no catalog no
+  longer end a paused sequence. Not re-measured in the lab.
+  *Phase 594 (lab, a card every 0.4 s on both devices):* at the operator's 1,024 uploads the second
+  Create was not due 34 minutes after the first snapshot (996 uploads at the last inspection), so the
+  chain stopped at Create, Verify and Resume in a 40-minute run. With the threshold lowered to 256 in a
+  lab build only, Create, Verify, Resume and Prune each ran twice, none failed, parked or halted, and
+  no request was refused with 429. The start bound still fails as in phase 583: 10 of 24 and 8 of 25
+  starts late, each waiting only for `durable` (up to 3.2 s), plus one Prune 5.2 s late because the
+  recheck before it (phase 592) ran at its minute. The two decisions phase 583 asked for still stand.
+- **AUTO-HIST-H1 — the device side is done (phase 568), the service side is not.** Done, flag still
+  off: an ordinary race between devices (another device admitted a snapshot, or the carried sources
+  changed, between two of this device's reads) no longer halts the scheduler for the session; it
+  looks again on a later event under the same backoff as a connection failure. A Create, Verify or
+  Resume refused as too large to install or past the replay bound is kept in the scheduler's status
+  and not run again until the catalog's sequence or pending state changes. The producer's own
+  proposal waiting for another device reads as waiting once the owner has said so, so account
+  notifications no longer resend it; it still resends a proposal the service does not hold and
+  still finishes after verification. `test/packaged-account/automatic-history.spec.ts` runs again
+  (its test-only transform never reached the Worker bundle) and checks the waiting producer sends
+  nothing more. Open from H1: a no-op prune that writes nothing and retires no tips (service, needs
+  a security review); inspect from the catalog alone instead of downloading the latest and pending
+  snapshots on every account notification.
+- **AUTO-HIST-H1-LEFT — what phase 568 found and left.** Each still halts or repeats, at
+  `e74b9ce2f` and after: a delivery read that times out or is refused inside Create's or Verify's
+  replay halts the scheduler for the session (a `HistoryRefusal` with a connection code, not a
+  race); a latest snapshot too large for this build halts it through the unconfirmed-prune check; a
+  checkpoint signed under a membership this device does not know yet halts it (a membership race
+  cannot be told from an unknown authority). *Closed in phase 584:* a Create that threw (for example a lost publish
+  reply) no longer leads to another once its proposal is finished, because the uploads are counted
+  again from the snapshot just admitted (the node case for a lost publish shows it). A reopened scheduler cannot tell a single-device account from a multi-device one, so
+  it resends its own waiting proposal once per opening before it reads it as waiting. *Closed in
+  phase 584:* the scheduler counts the uploads an inspection reports since the latest verified
+  snapshot (H2).
+- **AUTO-HIST-DECISIONS — what the operator would rule on.** *decision.* Decided on 2026-11-27
+  (decisions, same date): the prune condition is on the snapshot, not on devices; the trigger is
+  1,024 uploads since the last verified snapshot, provisionally ("feels arbitrary, but fine");
+  maintenance the app starts by itself must not put an unskippable pause on input; and the pause
+  fix (H4) comes next, before the other steps. Still open: keep second-device admission
+  (recommended; automation removes the clicks, not the wait for another device); let automation
+  discard its own stale, oversized or definitely refused proposals, which amends the phase 126
+  rule of no automatic discard; let the producer clear its saved step once the service shows its
+  snapshot waiting; phones verify but never create when another device can; a service-side switch
+  for automatic clients.
+  *2026-11-29, the operator's answers (decisions, same date):* the hold on deploying phases 570
+  and 572 is lifted ("hold can be lifted"). On by default: "i'd like to see it working after the
+  whole set of planned work is done, but probably yes", so the flag stays off and the work ends
+  with something they can watch working. Second-device admission stays: "i think we currently
+  don't tell users clearly enough that they need to do this, but yes, keep so long as it's doing
+  meaningful security work" (the notice is HIST-SECOND-DEVICE-NOTICE). Automatic discard of a
+  device's own proposals: "good default, go with that". Which device creates: "whichever device
+  sees the threshold is the only sensible way", so no phone or laptop distinction. A service-side
+  switch: "no i don't want to be able to fiddle with the server without a deploy"; closed.
+  **Still open, one item:** the producer clearing its saved step once the service shows its
+  snapshot waiting ("don't fully understand this one yet. can you explain and hold onto the
+  default?"). The coordinating session explained it the same day and builds to that default with
+  the flag off; it amends the phase 126 pin rule and needs a security review before it is on.
+  *Phase 590 builds the automatic discard ruling* ("good default, go with that"), with the flag
+  off. Not built from its wording: "definitely refused" (a single-device account's Resume refused
+  because its own snapshot holds writing the service did not accept, phase 571, stays parked). One
+  thing for the producer's saved step, still open: if the producer clears its saved step once the
+  service holds its snapshot as waiting, the owner's answer no longer says that the pending
+  snapshot is this device's (`saved` is gone), so automation can no longer discard its own pending
+  snapshot once the account changes or it is too large to install. Whoever builds that step keeps
+  a way for the answer to say so, or that case waits for a person again.
+- **AUTO-HIST-DISCARD-TARGET — an automatic Discard can cancel a snapshot it did not choose.**
+  **Repaired in [phase 596](./development-evidence/2026-11-27-post-release-repair/596-conditional-automatic-discard/README.md).**
+  The phase 595 controls reproduced two cancellations after the durability and owner waits.
+  One proposal had become sendable. The other was a healthy replacement. Both lost snapshot
+  work. The automatic command now carries the expected checkpoint hash and rechecks the saved
+  attempt and its eligibility under the owner's turn. A mismatch returns a fresh inspection.
+- **AUTO-HIST-DISCARD-LEFT — what phase 590 found and left.** (1) A blocked snapshot is discarded
+  even when the snapshot blocking it is stale and so may later be discarded instead; this device's
+  would then have been sendable. The cost is one more Create. (2) Between the inspection that
+  decides a discard and the discard itself, the other device can discard its snapshot. A hint ends
+  a paused turn first, so only a notification that has not arrived yet leaves the window; the
+  owner's Discard then cancels a snapshot that had become sendable. The cost is one more Create;
+  nothing a person can use is lost. (3) An automatic discard is silent: the History section shows
+  only the page's own commands. A status line (H6) would show it. Any sentence is the operator's
+  to approve. (4) Another device's stale proposal is never discarded automatically. If its
+  producer is gone (for example removed, which is what made it stale), it stays until a person
+  presses Discard, and no device can create meanwhile.
+  *Phase 596:* the decision now uses the signed catalog read under the owner's turn. If the blocker
+  has already gone away at that read, the original is preserved (item 2). A proposal that is still
+  blocked at that read remains eligible under the phase 590 policy (item 1).
+- **HIST-SECOND-DEVICE-NOTICE — the app does not tell a person clearly that another device has to
+  open before a snapshot counts.** The operator, 2026-11-29: "i think we currently don't tell
+  users clearly enough that they need to do this". In an account with two or more devices a
+  snapshot one device makes is only waiting until another device has replayed the same uploads
+  and admitted it, and nothing in the app says so in words a person would act on. Belongs with
+  the progress text (S5) and the status step (H6). Any sentence is the operator's to approve. It
+  matters more than wording: a device used alone for weeks cannot get a snapshot admitted, and
+  past the replay bound that stops more than snapshots (HIST-REPLAY-BOUND).
+  *Phase 579 builds the page's part (sentences approved by the operator on 2026-11-29):* after Create or Resume the section
+  keeps "Snapshot saved. Verify it from another approved device." and adds where to do it and
+  that until then no device installs it and it does not count toward the two verified snapshots
+  pruning needs; after Check history on the device that made it, it says the snapshot is waiting
+  for verification (the page cannot tell a sole device from one of several, so the sentence says
+  to choose Resume if this is the account's only device). Near or past the replay bound the count
+  beside a waiting snapshot no longer says "make one soon" or "no snapshot can be made". Still open:
+  the automatic scheduler's status (H6) says nothing yet; a device that is not opened at all is
+  told nothing, which only a notice outside the History section could change; and "A snapshot is
+  ready for this device to verify." still sits beside "make one soon" near the bound (phase 579,
+  found and left).
 - **AUTO-HIST-GAPS — known gaps beyond the stages.** Create and verify run inside the storage queue
-  for 6 to 14 s per 1,024 positions at 0 to 50 ms round trip (phase 332), probably delaying edits
-  typed meanwhile (unmeasured). Every device prunes once per owner lifetime, re-downloading
-  snapshots each open. The automatic status reaches the page but nothing shows it. No metered,
-  battery or session-length guard on phones.
+  for 6 to 14 s per 1,024 positions at 0 to 50 ms round trip (phase 332); investigation 568i
+  measured that edits typed meanwhile are saved and shown at once but not sent until the command
+  ends (10.3 to 10.7 s at 2,207 uploads with no delay, 20.5 s at 50 ms). Phase 569 split the
+  command into short storage steps but still runs them all on one task, so the pause is unchanged,
+  plus each step's custody reopen: about 20 to 35 ms a step on a desktop, 0.15 to 0.4 s a command
+  (27 steps in a single-device Create, the same at 3 and 2,207 uploads). Running the steps beside
+  sync (S3) is what removes the pause. *Phase 575 does that:* sync now waits for one storage step
+  at most, and a progress load is answered from memory while custody is unchanged, so a
+  single-device Create has 9 storage steps, not 26 (lab numbers in the phase 575 record). Still
+  open: the moment the service publishes, admits or prunes (accepted for now). *Phase 578 paces
+  history's requests (S4):* no 429 of any kind on the busy device in the lab at 0 ms, Create and
+  Verify 16.9 to 17.2 s where they took 13.3 to 13.5 s. Every device prunes once per owner lifetime, re-downloading
+  snapshots each open. The automatic status reaches the page but nothing shows it. *Phase 579:*
+  the running command's progress reaches the page too, by the same session snapshot, for the
+  page's commands and the scheduler's alike; the History section shows it for its own commands
+  only, so the scheduler's still reach no view (H6 can show them with the same facts, estimate and
+  sentences). No metered, battery or session-length guard on phones. *Phase 580:* the scheduler
+  now starts under steady typing (S6). Not yet seen in a browser: whether a durable workspace,
+  which holds only between writes, leaves gaps for the bounded start under a card every 0.4 s; and
+  whether cards typed during an automatic command started that way arrive in time (S7). A full
+  Inspect, Create, Prune under steady typing takes about three minutes plus the commands, since
+  each next command waits the minute too. The scheduler's status still cannot say which kept
+  condition holds a due start (see AUTO-HIST-STATUS-WAKES-REDUCTION).
+  *Phase 584:* the scheduler learns the upload count only when something else makes it inspect:
+  opening, a notification handshake (at least each time the stream's grant expires, at most five
+  minutes), a control hint, the page becoming visible, coming online, a sign-in change, or the end
+  of a command from the page. Content notifications do not. So a device writing alone sees the
+  threshold up to about five minutes late while connected; before, its own growth did, after an
+  hour. Each inspection is two signed history requests carrying the latest and the pending
+  snapshot bodies; this step adds one per Create with a non-zero delay (the look). The 0 to 30 s
+  delay is narrow next to preparation: two devices that decide together both prepare when their
+  delays differ by less than one preparation, an estimated 39% of the time at 6.5 s (0 ms, 1,024
+  uploads), 60% at 11 s, 98% at 26 s (568i's estimates; a uniform-delay calculation, not
+  measured). The second sends nothing (phase 547's re-read) but its preparation is wasted. Under
+  steady typing up to a minute passes between the look and the Create (phase 580's wait between
+  commands); a snapshot a third device admits in that minute is not seen by the look.
+- **AUTO-HIST-LOCAL-PIN — a reduced device's Create can be refused after saving progress**
+  *Closed in phase 571:* Create no longer reads this device's own writing, so the read and its pin
+  are gone (`readNativeHistoryLocal`, `NativeHistoryPin` and the `pinned` comparison removed; the
+  baseline check is against the opened slot again). Kept for the record:
+  (found in phase 569, by reading; not run). The read of this device's own writing checks a local
+  baseline against the slot's marker and record as they were when the command opened its source.
+  Create saves progress first whenever its first reads bring a catalog that differs from the saved
+  one, and that save changes the record and the marker's copy of its MAC, so the read throws
+  "Baseline history authority changed". A Check just before Create avoids it, and so does a retry
+  while the catalog stays the same, since the failed attempt saved it.
+  Phase 569 keeps the behaviour exactly (the opening step's "pin"). Repair, probably: compare with
+  the record as history last wrote it, which S3's custody fence will carry anyway.
+  The exact-snapshot step (HIST-SNAPSHOT-CONTRACT) removes this read from Create, which closes
+  this item when it lands. Phase 575 (S3) has nothing left to do here: no history step reads own
+  writing.
+- **HIST-BESIDE-SYNC-STAGING — a history save's turn rests on where receive stages its handoffs**
+  (found in phase 575, by design; nothing seen failing). A history save waits until no received
+  update is staged for the editor, then checks again inside its own storage task after one
+  macrotask, because its custody refresh would invalidate a handoff staged before it and that
+  handoff's final check would close the workspace. Inside a receive commit the queue excludes it;
+  two Worker routes and the baseline route stage right after a storage task, in the same
+  microtask chain, which the macrotask covers. A future route that awaited a timer, a message or
+  the network between its storage task and its staging would not be covered, and nothing detects
+  that at run time; the outcome would be today's for any stale handoff (the workspace closes,
+  writing stays durable, cold replay resumes on reopening). Options: assert in `preparedPromotion`
+  that no history save is in flight, or have such a handoff carry over a refresh that changed
+  only history's own fields. Not decided.
+- **HIST-TURN-HELD — a history save that waits for a staged handoff holds the owner's turn, and
+  the wait has no limit of its own** (phase 575, at review; read, nothing seen failing). The wait
+  ends when the handoff is applied, the owner closes or the command is retired. Every route read
+  that stages a handoff either applies it or closes the workspace or the carrier when its finish
+  fails (`admissionQueue.ts` 1127 to 1156; the acknowledged finish's failure callback in
+  `accountReceive.ts`), so no path was found that leaves one pending with the owner open. If one
+  did, the command would now wait without end and local reduction, which waits for the same turn,
+  would wait behind it; before phase 575 the command failed after three tries and reduction
+  skipped and tried again. Two things are not measured: how long a handoff stays pending while
+  the page is busy (a hidden tab, or the 0.4 to 0.6 s local-reduction commit of
+  REDUCE-COMMIT-FENCE), and whether handoffs from two lanes at once (typing and receiving, both
+  continuous) can keep the count above zero for long; the unit case covers one lane. The second
+  is S6's question (the scheduler starting under continuous typing). A limit, if one is wanted,
+  has to come from measurement and may only delay the command, by the operator's rule.
+  *Phase 578:* a command also holds the turn while its requests wait for the request allowance.
+  At 0 ms a 2,207-upload Create or Verify now takes about 17 s where it took 13 s; under sync that
+  alone uses the whole allowance it goes at about one request a second (a 2,207-upload
+  single-device Create in about ten minutes), and local reduction waits behind it.
+  *At phase 578's review:* a refusal for capacity no longer ends a command, so a service that
+  keeps refusing history requests (an overloaded service, its process-wide ceiling, a deployed
+  service with lower numbers) holds the turn for as long as it refuses, one freshly signed
+  request a second, and local reduction waits that long. Before, the command failed on the third
+  refusal and gave the turn up. Nothing was seen doing this; it follows from the code. S6 has to
+  settle it together with the above: either a command gives the turn up while it waits for the
+  allowance, or local reduction may retire a command that is only waiting (its progress is saved
+  and it resumes).
+  *Phase 578, second round:* sync that keeps three places busy without a gap can no longer hold a
+  command for good: after ten seconds of waiting a history request takes the last free place, once
+  in ten seconds (the operator's "Yes, after 10 s", 2026-11-29). A command under such sync goes at
+  one request every ten seconds, so a long one still holds the turn for a long time (21 requests
+  took 3.5 minutes in the test). What the paragraph above says about a service that keeps refusing
+  is unchanged.
+  *Phase 580:* S6 was built without settling this, on its brief (which moved it to S7 and forbade
+  changing how a command runs). The new rule makes it newly reachable: automatic commands now start
+  under steady typing, where staged handoffs from two lanes and sync's use of the allowance are
+  highest, so a command is likelier to hold the turn longer, and local reduction, which starts in
+  the next quiet, waits behind it. S7 has to measure it; the choice above is still open.
+  *Phase 583 (S7, lab):* under two devices typing a card every 0.4 s, each command held the turn
+  for its whole length (0.5 to 31 s) and waited at most 1 ms for it. Of 39 saves over two runs,
+  four waited for a staged handoff (1, 182, and up to 26 ms) and three went again. No floor or
+  last-place grant fired, so the long holds under heavy sync were not reached. Local reduction
+  never ran, so nothing waited behind a command. The open choice above stays open; this lab gives
+  it no reason to bound the wait.
+  *Codex's review, 2026-11-29 (phase 595):* if a bound is ever added, it must cancel the command's
+  lifetime and settle the one pending operation before it releases the turn; restarting a partly
+  finished Create would bring back the earlier defect.
+- **HIST-SAVE-INTERRUPTS-REDUCTION — each history save interrupts a local-reduction preparation
+  running beside it** (phase 575, at review; read, not measured). A save's custody refresh
+  replaces the stamp a reduction preparation checks (`retentionAuthority`), so the preparation
+  ends as interrupted and is tried again. Before phase 575 a command held the storage queue, so a
+  preparation waited for all of it and was interrupted once at the end; now a Create interrupts
+  it at each of its six saves, spread over the command. A preparation already yields to any
+  foreground storage task, so this may cost nothing in practice. It matters only once automatic
+  service history runs on a device that is also reducing; measure it at S6 or S7. *Phase 578*
+  changes nothing here: the same saves, spread over a longer command at 0 ms.
+  *Phase 580:* a sequence paused between two commands shows `waiting`, not `running`, so automatic
+  local reduction may now run between two commands of one sequence (before, they ran back to
+  back). Neither starts while the other runs. Measure at S7.
+  *Phase 583 (S7, lab):* not reached. Local reduction made no attempt on either device in 18
+  minutes of steady typing, because it waits for ten quiet seconds. So no preparation was
+  interrupted, none waited for the turn, and none ran between two commands. To measure this, a run
+  needs pauses in typing, or local reduction needs a bounded start of its own (see the new entry
+  below).
+- **AUTO-HIST-STATUS-WAKES-REDUCTION — every status change of the automatic history scheduler
+  wakes local reduction** (phase 580, read, not measured). `accountReceive.ts` calls local
+  reduction's `refresh` on each such change, though reduction reads only whether a history command
+  is running; and reduction counts a wake during its own attempt as a new event, so it tries a
+  transient refusal again (`automaticLocalRetention.ts`). This is why phase 580 added no status
+  field naming what holds a start. A fix would refresh reduction only when the history scheduler
+  enters or leaves `running`; it changes when reduction retries, so it needs its own step and test.
+  *Phase 583, measured:* under steady typing the history scheduler switches between idle and
+  waiting at nearly every write, as the durable condition flips. That is 61 to 89 status changes a
+  minute per device, each a refresh of local reduction.
+  *Phase 584:* the look after a delay adds one running-to-idle change of the scheduler's status
+  per Create, so one more wake of local reduction.
+- **HIST-INSTALL-HOLDS-WRITING — installing an admitted snapshot holds writing for seconds on
+  every device** (phase 583, measured in the lab). About 2 s after the service announces an
+  admission, each device's receive lane installs the snapshot in one foreground storage task. That
+  took 1.6 s and 3.3 s for snapshot 1 (0.38 MB) and 3.1 s and 5.2 s for snapshot 2 (1.6 MB), on
+  unreduced ledgers of 5,400 and 14,400 records or more. Card saves wait behind it, and the
+  compose field stays read-only, so keys typed then do not show. This is the operator's
+  "unskippable pause on user input" from automatic maintenance: typing does not cause it, the
+  admission does. It goes past the 1.5 to 2.2 s the operator accepted for now. Measure it on a
+  reduced device; then consider installing in slices or beside writes.
+  *Measured in [phase 588](development-evidence/2026-11-27-post-release-repair/588-snapshot-install-hold/README.md),
+  not built.* A short lab scenario reproduces it (manual Create on A, Verify on B, both typing a
+  card every 0.4 s, about 1.5 minutes per admission): after a 148 KB admission, cards took up to
+  2,535 ms (A, 15,230 saved records) and 1,218 ms (B, 6,423) from their turn to the page; on
+  reduced devices (about 1,400 records) up to 379 and 568 ms; with a 1.36 MB snapshot on reduced
+  devices up to 2,114 and 2,184 ms. The page is idle meanwhile: it waits for its input queue,
+  which the install holds because it uses the fenced handoff. Almost all of the install is the
+  readback after the commit: the incremental ledger does not extend over an installation record,
+  so the device re-checks every saved record (0.44 s at 1,400 records, 0.9 s at 6,400, 2.1 s at
+  15,200, 3.2 s at 17,000). What must have no write in between is the witness-to-commit span,
+  which the storage queue keeps exclusive, not the page fence; and, on the fold path only, the
+  unsent-writing check through the commit (phase 550), which does need the page fence. Options:
+  **P** install through the prepared handoff that receipts use, the fold path still fenced; same
+  checks and storage task; amends the scope line of the 2026-10-12 prepared-handoff design
+  ("History installation retains the original fenced path"); a lab-only prototype took the
+  small-snapshot hold under 110 ms; sync both ways still waits 0.6 to 4.2 s per install. **I** an
+  incremental readback over installations (a verification change; would also shorten the sync
+  hold). **R** local reduction under steady typing (reduced installs still hold 0.6 to 2.1 s).
+  **C** input cuts the install before its commit (never installs under steady typing). The
+  coordinating session chose to have P built next as a patch for the operator to sign or refuse;
+  the operator has not ruled. Not measured: a phone, a network delay, the fold path under P,
+  30,000-record devices.
+  *Built in [phase 591](development-evidence/2026-11-27-post-release-repair/591-snapshot-install-prepared/README.md),
+  awaiting the operator,* who let it be finished ("Let's let it finish") and approves it by
+  committing its patch. An installation that does not make a reduction due goes through the
+  prepared handoff, as a receipt does; one that would (the fold) is redone fenced. In the short lab
+  scenario (small snapshot), cards after the admission took at most 95 / 111 ms unreduced, 108 /
+  102 ms reduced and 115 / 117 ms at 50 ms (bounds 145 to 254 ms), where the base took 2,535 /
+  1,218, 379 / 568 and 2,601 / 938 ms; nothing typed was lost and both devices installed. One
+  card on each device took 189 ms (bound 156) about half a second before the installs of the
+  reduced run; cause not established, the lab gate is to run again. Typing is freed; the rest is
+  not. **What it leaves:** the install's single storage task still holds the storage queue for
+  its whole length (0.6 to 4.2 s in phase 588), so sync waits both ways and the page is durable
+  later; phase 593's design is about that. **The fold path stays fenced,** so a reduced device
+  whose snapshot cut lies in retired history still holds input for that install. **Not
+  established:** a phone; 150 ms; the gate for a larger snapshot; the fold path on a really
+  reduced device; a real authority adoption between the readback and the final apply.
+  *Phase 593, design and prototype, not built:* option **I** has a design that meets the operator's
+  bar in the evidence gathered ([design](account-install-readback-design.md),
+  [record](development-evidence/2026-11-27-post-release-repair/593-install-readback-design/README.md)). The readback after an installation extends the verified view over the two
+  new rows instead of re-checking every saved record; while an installation is among the added
+  rows, any refusal falls back to the complete check, which gives the verdict and the error. A
+  build-time prototype agreed with the complete check in every generated case (275 small and
+  163 real-size unreduced, 11 reduced, including fold-due installs, own-publisher receipts and
+  receive-side stream conflicts), and all 13 wrong variants were caught. Node, readback only, today against the prototype: 100 against 19 ms at 1,400 records, 460 against 88 ms at 6,400, 1,100 against 206 ms at 15,000, and 533 against 54 ms on a reduced device of 1,722 records. It amends four recorded lines (the 2026-10-09
+  "cold-checks the new state", the 2026-10-10 eligibility rule, and the history fallback kept by
+  patch 405 and phase 567). It shortens the storage hold P leaves; the installation's own
+  verification and the cuts' own-stream rebuild stay. The operator has not ruled.
+  *Codex's review, 2026-11-29 (phase 595):* no new route to lost or doubled writing in phase 591;
+  it recommends committing it. The test it would add first: a really reduced device whose cut lies
+  in retired history, lacking a card, typed into during the install, with zero installation commits
+  while the fold is blocked.
+  *Phase 594 (the full lab gate on phase 591's code):* typing is no longer held by an install. After
+  each of three admissions (0.31 to 1.24 MB) the compose field was never read-only (phase 583: up to
+  5.8 s) and cards in the 20 s after stayed inside the gate's bounds: at most 397 / 315 ms and
+  342 / 330 ms after the first snapshot (cards took about 150 to 175 ms at the median just before),
+  1,405 / 1,677 ms after the 1.24 MB one (about 810 ms before, on pages already slowed by a full day).
+  The storage task is as long as before (3.6 to 3.8 s on A with about 18,000 saved records, 1.9 s on
+  B with about 9,000; 6.2 and 4.0 s for the 1.24 MB snapshot), and the page waited 109 to 143 ms for
+  the final step of the small ones, 413 and 722 ms for the 1.24 MB one. Not measured: that final step
+  on a page that is not already slow; a larger snapshot without long cards (phase 594's part C was not
+  run).
+- **AUTO-HIST-HINT-RESTARTS — hints that change nothing restart a paused sequence** (phase 583,
+  measured). The session renewal and the notification re-subscription each call the scheduler's
+  `hint`. A device's own catalog change hints that device too. Each ends a paused sequence, and
+  the next command waits for a fresh inspection and another minute. In the lab that happened twice
+  per run, besides the own-change restarts. A hint should end a sequence only when the catalog
+  changed.
+  *Built in phase 592 (flag off).* A hint still asks for an inspection, but before a paused or
+  continuing sequence's next command that inspection (a recheck) is compared with the answer the
+  command was chosen from (sequence, pending state, this device's own saved snapshot, a pending
+  or saved snapshot too large to install). The same, the command follows at once, in its place
+  and after the wait it had done; different, a new sequence starts from the recheck, as before.
+  A renewal, a re-subscription and this device's own change (which the command's own answer
+  already shows) no longer cost a minute. Left: one pending snapshot still cannot be told from
+  the next at the same sequence (phase 571's limit), so a snapshot discarded and made again
+  between two looks continues a paused Verify, which verifies the new one, as a fresh inspection
+  would; a prune by another device changes nothing the inspection shows. Each recheck is still
+  one inspection (two signed reads); a catalog-only read would make it cheaper (AUTO-HIST-H1's
+  open item). Not re-measured in the lab.
+  *Measured in phase 594's lab gate:* no needless restart in either run (phase 583: two a run). Of the
+  hints that met a paused sequence, the recheck found the catalog changed three times (each time the
+  other device's snapshot pending, so Verify replaced a Create that would have been wasted) and
+  unchanged once (a Prune went on in place, but 5.2 s past its minute: the recheck took the minute).
+- **LOCAL-REDUCTION-NO-BOUNDED-START — local reduction never runs under steady typing** (phase
+  583, measured). It needs ten quiet seconds. A device whose person never pauses that long never
+  reduces: 18 minutes, no attempt. Phase 580 gave history a bounded start for the same reason.
+  Doing the same here waits on AUTO-HIST-STATUS-WAKES-REDUCTION.
+  *Phase 588:* reduction also shortens a snapshot install's readback (0.44 s at about 1,400
+  records against 2.1 s at 15,200), but a reduced install still holds the page 0.6 s (small
+  snapshot) to 2.1 s (1.36 MB) at the base, so it does not settle HIST-INSTALL-HOLDS-WRITING alone.
+- **CARD-RENDER-LARGE-DAY — a day holding very long cards slows every card's showing** (phase 588,
+  lab, not traced). After two cards of 250,000 characters on the active day, each new card took 95
+  to 145 ms at the median from its turn to the page with nothing else running, against 35 to 38 ms
+  before. Probably rendering; the page's main thread showed no gap over 200 ms.
+  *Phase 591:* not only the active day's rendering. With the two 250,000-character cards two days
+  ahead (not rendered), cards still took 90 to 107 ms at the median from their turn to the page,
+  against 34 to 35 ms before the cards were added.
+  *Phase 594:* short cards do it too, on the active day. Typing a card every 0.4 s on both devices,
+  the median card went from 31 ms to 291 ms after 6 minutes, about 1 s after 24 and 1.9 s after 38
+  (about 5,900 cards on the day); the page's main thread showed stalls of 250 to 490 ms. This makes
+  the automatic history gate unreadable past the first minutes of a run.
+- **INSTALL-READBACK-CONTINUATION — build the readback continuation over installations** (phase
+  593's design; not approved).
+  If the operator approves the design: about 45 lines in `incrementalAccountLedger.ts`,
+  `accountReceive.ts` (the continuation closure) and `localBaselineReuse.ts`; the comparison and the
+  wrong variants become tests (real-size case beside `test/ledger-real-size/`); a lab run of the
+  snapshot install (phase 588's harness) after phase 591, to see what the storage hold becomes.
+  Optional with it: mark the reference audit due after an extended installation.
+  *Codex's review, 2026-11-29 (phase 595): the design must be revised first.* With compaction and an
+  install in one change the prototype refuses a store the complete check accepts, and its fallback
+  does not run. Limit the quick path to an unchanged prefix followed by exactly the two expected
+  rows, send anything else to the complete check, and keep the paired comparison as a permanent
+  test against the real owner, reduced and joined owners included.
+- **LEDGER-CONTINUATION-DELIVERY-CONFLICT — the continuation refuses rows the complete check
+  accepts after a delivery conflict.**
+  Found in phase 593, existing behaviour, not caused by the design. After the service refuses an own
+  position it had accepted (a delivery conflict), the next appended peer receipt is refused by the
+  continuation ("Inbound acceptance contradicts outbound decision") while the complete check of the
+  same rows accepts them: the continuation runs the sync-state check on the receive state after the
+  self-receive projection, whose observed cursor already includes the accepted positions, and the
+  complete check runs it before the projection (`accountSyncState.ts:17-31`, `:47`;
+  `accountReceive.ts:930-938`). The owner then closes where a cold open would succeed. Reached only
+  after a service contradiction. Reproduced in all four small ledgers of the phase 593 comparison.
+  For the operator's Codex review.
+  *Codex's review, 2026-11-29 (phase 595):* reproduced. Repair: fall back to the complete check
+  when that delivery conflict already exists; keep the conflict and its accepted prefix; do not
+  relax the peer's check. A disputed device should report the same state warm and cold.
+  *Repaired in [phase 598](development-evidence/2026-11-27-post-release-repair/598-delivery-conflict-replay/README.md).*
+  The verified delivery conflict selects full replay, including when the current append first
+  establishes it. The four original comparisons now agree on the full view and indexes.
+- **COVERAGE-SAME-IDENTITY — the coverage proof accepts a saved update whose text differs under
+  the same Yjs identifiers.** *decision.*
+  Found in phase 593, existing behaviour, the same for both checks. A saved update row whose
+  inserted text was changed ("peer text" saved as "peer tdxt") is accepted as covering the received
+  original, because applying the original to the saved document changes nothing when its item
+  identifiers are already present (`inboundLedger.ts:631-664`). At the storage layer every row is
+  sealed with authenticated encryption, so such a row cannot come from the disk without the key;
+  the ledger check's input is the decrypted rows. Worth a decision on whether the ledger should also
+  compare received originals byte for byte with the saved rows.
+  Publisher binding and recovery now have one design entry below (phase 631).
+  *Codex's review, 2026-11-29 (phase 595):* a stronger case. Two updates with the same identifiers
+  and different text, both kept byte for byte, give different documents by order, and the check
+  accepts both. Comparing whole rows would refuse honest compaction. Its direction: detect
+  incompatible overlaps where independently evidenced edits and retained content first meet, on
+  struct identity, placement and comparable content, and name the conflict. A separate change with
+  replay and compaction controls. No such collision was seen in an account.
+  [Phase 599 design](development-evidence/2026-11-27-post-release-repair/599-coverage-same-identity-design/README.md) proposes checking overlapping
+  item identities before merging away evidence. It records the legitimate UTF-16 split and
+  deletion cases, the fallback and cache boundaries, and the controls required before activation.
+  The operator adopted this evidence boundary. The test-only reference and owner captures are complete.
+  The [phase 602 design](./development-evidence/2026-11-27-post-release-repair/602-retention-pre-deletion-design/README.md) specifies both pre-deletion checks. The [phase 603 dry run](./development-evidence/2026-11-27-post-release-repair/603-retention-candidate-dry-run/README.md) exercised both checks on the actual planner candidate before reservation. The [phase 604 Account compaction design](./development-evidence/2026-11-27-post-release-repair/604-ordinary-account-compaction-guard/README.md) keeps saved-only observations at their original keys unless the projected cold reader has an exact surviving copy. The [phase 605 dry run](./development-evidence/2026-11-27-post-release-repair/605-ordinary-compaction-dry-run/README.md) compares the actual merged frame and exact surviving inputs before reservation, including a conflicting receipt that arrives later. The [phase 606 comparator measurements](./development-evidence/2026-11-27-post-release-repair/606-fast-coverage-comparator/README.md) evaluate a faster test path against the reference. Production enforcement and compatibility for existing inconclusive baselines remain separate open items.
+- **Identity contradictions — prevention and repair (phase 631, review B6/B10).** Two authenticated publishers, or two positions from the same publisher, can supply incompatible writing at the same Yjs clock. A receipt proves which device sent an envelope. The product currently chooses random writer identifiers per session, and `validateBody` verifies the actor, bounds and Yjs framing without binding a writer identifier to its publisher. Receivers with different arrival orders can therefore preserve different writing. The coverage check can prove the disagreement while leaving responsibility and the correct text undetermined. [Reopen example](development-evidence/2026-11-27-post-release-repair/630-conflict-reopen/README.md).
+  - **Prevention.** Decide how to bind newly authored writer identifiers to a device at acceptance. Specify what the receiver can verify, what the service could verify while content remains encrypted, how copied historical structs are distinguished from new claims, how existing undeclared identifiers remain readable, and the CPU, storage and wire cost per update.
+  - **Repair.** Specify how a device can safely resume editing after an unattributable contradiction. Until then its previously shown writing opens read-only and can be exported. Specify the evidence for identifying and removing a device at fault, and the behavior when that evidence is insufficient. Settle the disputed edit consistently across devices, account for later honest writing on the stopped stream, and preserve and export local-only edits before changing their dependencies. Include the case where later writing depends on a disputed edit (the legacy AX! case). Design a durable authenticated, reader-fenced local evidence record for future refusals, including offline reopening and service pruning while the service holds the only remaining copy. Define how a new or recovering device replays disputed history and how snapshot creation, verification and pruning avoid choosing a side silently.
+  - The operator keeps this plan on the backlog independently of enabling automatic history (2026-11-30).
+- **SYNC-STEADY-TYPING-BACKLOG — under steady typing on two devices, cards reach the other device
+  later and later** (phase 583, lab, with or without a command running). With a card every 0.4 s
+  on both devices, the median arrival went from 2.5 to 4.5 s in the first minute to 11.8 to 13.4 s
+  by minute 17. Not history's; its cause is not established.
+  *Phase 594:* the same in both full runs: arrival on the other device had a median of 9.9 s (0 ms,
+  40 minutes) and 7.4 s (50 ms, 19 minutes), at most 44.9 s and 31.6 s, with or without a command.
+  The lab's account service runs in the harness's process, which stalled over 100 ms 417 times in the
+  40-minute run (longest 2.0 s) and also drives both browsers; that may add to it, and to typing.
+- **HIST-REPLAY-REQUEST-EXPIRY — repaired in [phase 597](./development-evidence/2026-11-27-post-release-repair/597-replay-request-expiry/README.md).**
+  The phase 595 clock-jump control reproduced an expired replay request. Accepted-position reads,
+  carried-source fetches and previous-checkpoint fetches now rebuild and sign the unsent request
+  inside its pacing admission if signing exceeded ten seconds or the clock moved backward.
+- **HIST-PACING-LIMITS — what history's pacing cannot promise sync** (phase 578, by design and
+  measured on a fake clock against the service's own budget; amended in its second round). The
+  device keeps a conservative estimate of the session's allowance, not an exact copy. History
+  takes only what the estimate shows sync does not need (it leaves 60 units, and starts only while
+  at most two of the four places are taken), with two exceptions, both floors: once a history
+  request has waited a second it may take a unit sync wanted, at most once a second; and once it has waited ten seconds it may take the last free
+  place (at most three in flight), at most once in ten seconds (the operator, 2026-11-29: "Yes,
+  after 10 s"; ten seconds is the coordinating session's judgement). Under sync that alone uses
+  the whole allowance (16 a second), sync is refused about once every ten seconds (56 to 57
+  refusals in a ten-minute command, none failing; sync keeps 15.5 of its 16 a second); at 15 a
+  second, never. Under sync that keeps three or four places busy without a gap (a request a second,
+  each 3.25 s), history goes at one request every ten seconds and sync was not refused in the test;
+  sync that wants a fourth place at the moment history's one is out would be. A sync burst of more
+  than 60 units while a command runs can also be refused. Every background request is checked again
+  when it is about to be sent and held back if sync took the places meanwhile. What the estimate
+  cannot see, each of which can cost a sync refusal: other clients of the same login session
+  (rotation resume, enrollment); a request the device stopped that the service is still working on
+  after ten seconds (the service frees its place only when that work settles,
+  `account-service/scoped-http.ts`, which a client rule cannot close); the time between the device
+  sending and the service counting; the service's process-wide ceiling; a deployed service with
+  other numbers. Each shows as 429s, which empty the estimate. The two floors' intervals are the
+  dials if the operator wants history slower and sync safer, or the reverse.
+  At phase 578's review the coordinating session added two more. While batch reads that carry one
+  read each keep coming faster than four a second, the estimate stays at its floor (a batch is
+  charged four whatever it carries) and history gets the floor's one request a second though the
+  service is not short; giving back the reads a batch did not start, when it is answered, would
+  close that. And the estimate starts empty, so a command started in the first seconds after an
+  owner opens goes at the floor's pace: Check history or Create pressed right after opening takes
+  2 to 4 s longer than before, and the packaged `history.spec.ts:24` 15.5 s where it took 6.6 s.
+  Starting the estimate at the reserve would remove most of that and could, after a reload in the
+  middle of a catch-up, cost sync a refusal. Not ruled; the operator's to choose, and S6 has to
+  keep it in mind when it changes when the scheduler starts.
+- **HIST-PRUNE-END-SEND — a card typed on the busy device in the last moment of its prune reaches
+  the other device about 2 s later** (found in phase 578's lab; at the base too). In two tip runs
+  the service accepted it 1.8 and 2.0 s after it was typed, with no paced wait and no 429; at the
+  base, with cards every 1.4 s so that one fell at the end of the prune, 1.8 s and 2.8 s to the
+  other device. Earlier labs never typed on the busy device during a prune. Probably not the
+  service's prune transaction alone: in one tip run the prune's reply had arrived 24 ms before the
+  card was typed (in the other it arrived 8 ms after). Cause not looked into; candidates are the
+  command's last save and custody refresh, and local reduction refreshed as the command ends.
 
 ### Document growth
 
@@ -128,17 +647,29 @@ production. Pruning the log does not shrink the document; see compaction below.
 Phase 548 made a long card save in slices and made every other oversized action a refusal instead of
 a stall. What it left:
 
-- **TEXT-CEILING — lower the one-action text ceiling from 1,048,576 characters to 256 KiB.** The
-  operator decided this on 2026-11-12, for after the next release. One compose or paste may carry
-  1,048,576 UTF-16 units today, and saving near that takes minutes (below). A 256 KiB bound caps the
-  wait near 15 s in a browser. It is a new limit on pastes that work today, only slowly, so it needs
-  its own sentence and a decision entry when built.
+- **TEXT-CEILING — built in phase 581.** The operator decided on 2026-11-12 to lower the
+  one-action text ceiling from 1,048,576 characters to 256 KiB, for after the next release. One new
+  compose or paste now carries at most 262,144 UTF-16 units (256 Ki units), and over it the page
+  says "That text is over 262,144 characters, too long for one action. Split it into smaller cards,
+  or paste it into a card in parts." (sentence awaiting the operator's approval). Saved text and
+  writing from another device are not bounded. Measured in headless Chromium at the ceiling: both
+  single-byte and three-byte text take longer than the 15 s aimed at (figures under TEXT-SAVE-COST
+  and in the [record](development-evidence/2026-11-27-post-release-repair/581-text-ceiling/README.md)).
+  *2026-11-29, the operator,* shown the timings and asked whether to keep 262,144 or lower it to
+  180,000: "Keep 262,144". Told the sentence still awaited approval: "it's fine, i approve". The
+  number, the unit and the sentence are settled.
 - **TEXT-SAVE-COST — saving sliced text costs the square of its length.** Each 1,000-unit slice
   forks the workspace history and re-encodes the whole remaining text (read from the code; the
   split between the two is unmeasured). Measured in phase 548:
   200,000 characters took 14.5 s in headless Chromium; 1,048,576 single-byte characters took 114 s
   in Node; 696,000 three-byte characters had not finished after 23 minutes. Pastes always had this
   cost. Nothing shows progress while it runs.
+  *Phase 581* measured one compose of exactly 262,144 units once each in headless Chromium on the
+  packaged build, one device, a loaded shared Mac: 18.9 s for single-byte text and 30.9 s for
+  three-byte text (786,414 UTF-8 bytes). Both are over the 15 s TEXT-CEILING aimed at; a 256 KiB
+  byte bound would allow 87,381 three-byte characters. A paste into a card at the ceiling, a
+  phone, and the second device's receiving time are not measured.
+  At review, with nothing else running, one compose each: 262,144 characters 18.9 s single-byte and 29.7 s three-byte; 200,000 characters 11.2 s single-byte and 17.4 s three-byte; 160,000 characters 7.5 s single-byte and 11.1 s three-byte.
 - **TEXT-REDO — Redo of a card or paste over 16 KiB is refused.** Undo removes a long card in one
   step and Redo cannot bring it back, because Redo restores stored history as one change. Before
   phase 548 that Redo stalled the device. Fixing it needs a sliced Redo or a larger update limit.
@@ -154,6 +685,10 @@ a stall. What it left:
   slices arrive. A crash between slices keeps the slices saved and loses the rest, as for a paste.
   Filing a long unfiled card to Goals takes the same refusal path and is untested. In reference mode
   a refused action still emits an empty two-byte update.
+  The ceiling's sentence (phase 581) counts UTF-16 units as "characters": an emoji counts as two,
+  so text full of emoji is refused below 262,144 visible characters. `src/editor/admittedText.ts`
+  keeps its own 1,048,576-unit insert bound with a developer message; that surface is used only by
+  tests and browser harnesses, not by the app.
 
 ### Returning to the app and start-up
 
@@ -176,6 +711,19 @@ a stall. What it left:
   that control, or build one owner and keep the fallback coverage check once at open on the live
   verified census (estimated a few hundred ms, unmeasured), or keep the pass
   ([record](development-evidence/2026-11-11-release-repair/555-startup-pass-a/README.md)).
+  *2026-11-28 (phase 574's survey):* this is worth less than it looked. At 2,000 positions an
+  unreduced original device opens in 6.1 s (the two passes 2.9 and 2.8 s), and the same device
+  after local reduction opens in 0.43 s (0.17 and 0.04 s); a joined device 5.1 s and 0.45 s. The
+  released build reduces by itself, so the saving applies only until a device's first reduction
+  completes, or where reduction does not complete: the affected account as last reported, and a
+  freshly recovered device ("Recovered-device local reduction"). Not measured: a reduced device
+  that has written since its reduction.
+  *2026-11-29, the operator's answer:* keep both passes and put the effort into reduction
+  completing ("this seems like the right call"). They asked whether a likely case exists where
+  reduction can never happen, such as a phone used alone for weeks. From reading the code: a
+  device's local reduction waits for no other device, so that case does not keep the phone
+  unreduced today; it would once automatic service history is on if the producer's saved step
+  still parked reduction (AUTO-HIST-DECISIONS, the one item still open).
 - **START-JOINED — the second slice of the start-up fix.** A joined device's pre-verification
   (`src/crdt/joinedAccount.ts`) has the same shape as the original device's and needs its own change.
   Also deferred: streaming one encoded state to the page in place of paged records, and marking the
@@ -207,21 +755,24 @@ a stall. What it left:
   checks are 265 ms, the speculative check 280, the compares 342 (unchanged-load 228, prefix 114),
   the adoption erase 144, selection clones 123, the expected-position chain 73 and source selection
   58. F2 and F3 reach at most about 250 ms of it, so the target needs these steps too.
-- **SEND-ROW-BOUND — the 32,768-row index bound is still a cliff after phase 538.** Estimated at
-  2,000 to 4,000 positions per device (unmeasured). Past it every ledger change runs the full check
-  until the device reduces. Phase 554's fixture writes one source per position, the fewest rows a
-  position can have, and holds 7.2 physical rows per own position (21,602 at 3,000), so on that
-  shape the bound sits near 4,500 own positions; positions with more sources reach it sooner.
-  **On the affected account (2026-11-27):** the desktop holds 35,379 rows, past the bound, and the
-  operator saw minutes per sent position there; the phone holds 32,644, 124 rows (about 17 sent
-  positions) below it. Phase 564's lab measured six ledger checks per sent position: with the bound
-  forced to 8,000 rows at 14,402, one card took 10.0 s (six full checks of 1.2 s) against 1.3 to
-  1.4 s indexed, and on a full-check device phase 539's hold also parks a new card while a
-  reduction attempt runs (23.8 s in the lab, until the reduction finished). The other conditions
-  that drop the indexes (`incrementalAccountLedger.ts`): more than 32 MiB of plaintext, more than
-  32,768 logical rows (each receipt's extent counted) or sources, receipt extents without a
-  proof-byte observation, and `LEDGER=reference`. The fixed bound itself is a candidate for the
-  operator's 2026-11-27 rule (phase 564 record, bounds table).
+- **SEND-ROW-BOUND — resolved in phase 567.** Past 32,768 rows, 32 MiB of record bytes, 32,768
+  logical rows or 32,768 sources, a device lost its ledger indexes and every ledger change ran the
+  complete check: six per sent position and two proposal fallbacks, minutes per card on the
+  affected desktop (35,379 rows), and phase 539's hold parked new cards while a reduction attempt
+  ran. Phase 567
+  ([record](development-evidence/2026-11-27-post-release-repair/567-ledger-index-bounds/README.md)),
+  approved by the operator on 2026-11-27, removes the four bounds and replaces them with nothing:
+  on a signed 44,900-row, 34 MB ledger a sent position runs no complete check and no proposal
+  fallback. What remains: a sent position still costs more as history grows (about 0.6 s of
+  validation at 44,900 rows and 2 s at 72,000 in Node; SEND-FURTHER); the opening check is a
+  complete check (16 to 17 s at 44,900 rows in Node) and so is each background reference audit
+  (about 9 s there, since it reuses remembered signature results; every 256 rows, 1,024 positions
+  or 5 minutes, yielding to input), which such a device did not run before because every change
+  was already a complete check; nothing runs the owner itself past 32,768 rows in a test, so the
+  affected desktop is the first observation of it; a device still stays on the complete check for structural reasons
+  (counter version 1, receipt extents without a proof-byte observation, `LEDGER=reference`), where
+  the hold still applies; and a history installation or an own-publisher receipt still takes one
+  complete check, which rebuilds the indexes. Not yet seen on the affected account.
 - **SEND-REDUCED-300 — a reduced device's 300-position seed costs 266 ms per sent position**, against
   190 ms at 1,000 and 3,000, because its shape check takes 84 ms per send instead of 15 (phase 554,
   both builds). Not investigated; it is the one size where the reduced device misses 250 ms.
@@ -283,13 +834,15 @@ a stall. What it left:
   with the last budget though the owner keeps it to the plain target. A reduction whose counter is
   already v5 verifies without the journal and shows no percentage. Not run online, at phone speed
   or past 32,768 rows.
-- **LONG-OPERATION-PROGRESS — the same kind of progress on other long operations.** *not started.*
+- **LONG-OPERATION-PROGRESS — the same kind of progress on other long operations.** *started: history
+  commands in phase 579.*
   Phase 565's display (which step, saved progress, about how long the step and the whole have left,
   only from what the device measured, never zero, falls shown) covers local history reduction
   only. Candidates, by the coordinating session's reading (the operator asked for this on
   multi-step operations in general and has not named these): creating and verifying a service
-  history snapshot (History snapshots and pruning), catching up after time away (Returning to the
-  app and start-up; catch-up), and opening. Each needs its owner to report counts and a total it
+  history snapshot (History snapshots and pruning; *built in phase 579 as the plan's step S5, for
+  every history command; the operator approved its sentences on 2026-11-29*), catching up after
+  time away (Returning to the app and start-up; catch-up), and opening. Each needs its owner to report counts and a total it
   can stand behind; the additional device replay's progress (decision of the phase recorded at
   transport commits `e31b5eaf` to `465c5e07`) shows stage counts with no time or overall
   percentage, by decision, and would be amended.
@@ -297,7 +850,12 @@ a stall. What it left:
   the page's admission queue holds a non-flush job (`admissionQueue.ts`, `pendingItems`): each
   reduction progress save and commit (through the page's input queue), and for about 0.1 s at every
   routine receive pass (lab, phase 564: every 16 to 18 s on an idle online device). Related to
-  REDUCE-FURTHER's "count only input jobs".
+  REDUCE-FURTHER's "count only input jobs". *Phase 574's survey:* at a routine pass the notice
+  shows for 2.3 to 2.7 ms (an empty handoff, 11 messages each way); during a reduction commit it
+  shows for the whole commit, and there it is true (REDUCE-COMMIT-FENCE). *Phase 585, at the
+  base:* during a reduction commit the notice showed for the whole 598 ms fence (606 ms on screen)
+  while six keys waited, so there it was true. A 2 ms flicker followed about 270 ms after the
+  fence ended, 126 ms after the last key; its cause was not traced.
 - **REDUCE-COMPACTION-STALE — content compaction can discard saved reduction progress.** *code,
   not observed.* The admission queue compacts content after 128 changes and 750 ms of idle; a
   compaction rewrites rows below a saved preparation checkpoint's prefix, so the next attempt reads
@@ -322,6 +880,9 @@ a stall. What it left:
   is cut short (phase 546, by design). Also noted: a device on the full check holds sync while
   offline, and other fenced callers (history install, authority adoption, the "Check history" dry
   run, manual install and replace) still meet the busy-handoff refusal.
+  *Phase 591:* the history install is no longer a fenced caller except on the fold path; it now
+  holds the one handoff slot as a prepared flight, so the other fenced callers still meet the
+  busy-handoff refusal while an install runs, as they do behind any receipt.
 - **HEX-DECODE — `lowerHexBytes` and `unhex` cost about 6.4 ns per byte** (53.7 ms at 8 MiB,
   214 ms at 32 MiB in Node). After phase 559 that is most of what remains of a large baseline
   decode: about 100 of 185 ms at the 32 MiB read bound, about 15 ms per decode at the 8 MiB write
@@ -343,6 +904,7 @@ a stall. What it left:
   separately from the history-route scoping, which phase 553 built. They still clear every account:
   phase 553's quarantine test shows one refused read retiring every tip.
 - **SVC-PRUNE-OWN-TIPS — keep the pruned account's own verified tips across a prune.** *decision.*
+  At 35,000 positions the first post-prune mutation took 8.333 s, of which 6.822 s was the fresh ledger check. [Phase 679](development-evidence/2026-11-27-post-release-repair/679-post-prune-catalog/README.md) measured successful cold inspection with that retirement intact.
   Phase 553 retires them, as the 2026-10-11 policy requires, so that account's devices re-verify
   each stream once after every prune. A prune keeps each stream's count, witness and chain
   commitment (receipts carry the original hash), so the tips would stay valid, and the commit
@@ -350,6 +912,47 @@ a stall. What it left:
 - **SVC-PRUNE-COMMIT — make a prune's commit proportional to changed rows.** Today it captures and
   re-encodes every blob and checkpoint inside one synchronous transaction, so every request waits.
   Medium, and it needs security review because it is the destructive operation.
+- **SVC-MUTATION-TIME — a history publish, admit, discard or prune verifies every ledger from its
+  first row, so its time grows with the service's rows for the account** (phase 572, raised at its
+  review). *Current result (phases 672–679):* first publish/admit after restart took 7.151/6.719 s at 35,000. First prune committed in 22.360 s. A warm prune converted 56,000 rows before expiry, and 60,000 was the first sampled failure. [Capacity and limits](development-evidence/2026-11-27-post-release-repair/678-prune-capacity-and-reconciliation/README.md). The following timings describe earlier revisions. *Phase 670:* [prepared receipt verification and cold-prune timing](development-evidence/2026-11-27-post-release-repair/670-prune-receipt-verification/README.md). *Phases 666–669:* publish, admit and prune now reuse a complete physically matched prefix. Cold verification, the final comparison and first-time receipt conversion still scale with depth. Discard retains the original check. [Repaired timings and remaining cost](development-evidence/2026-11-27-post-release-repair/669-service-mutation-remeasurement/README.md). *The original measurements were in-process; the affected account's service size is not known. The [phase 642 scoped HTTP measurements](development-evidence/2026-11-27-post-release-repair/642-http-history-deadlines/README.md) distinguish client timeouts, later commits, and expiry during prune.* A history
+  read starts from the verified tip; these four never do (they take plain captures, by reading
+  `account-service/historyCheckpoint.ts`), and that is older than phases 570 to 572. Phase 572's
+  builder measured, in-process on a desktop: a publish or admit took 1.1 s at 2,207 uploads and
+  about 17 s at 35,000 with nothing else running; a prune 2.3 s at 2,207 with nothing landing and
+  65 s at 35,000 with a card every 50 ms (alone at that size: not measured). The HTTP route ends a
+  reply at 10 s; the work goes on and can commit only until the request's signed expiry, which the
+  packaged client sets **30 s** ahead (`HISTORY_EXCHANGE_REQUEST_LIFETIME_MS`; 60 s is only how
+  far ahead a verifier accepts an expiry), and the service checks that expiry again just before it
+  commits. So at 35,000 service rows a manual Create or Verify would lose its reply and may still
+  commit, and a prune that takes 65 s cannot commit at all: that run committed only because its
+  harness held the service clock still, so it shows the proofs converged under traffic and not
+  that such a prune finishes. A longer HTTP timer alone does not fix that. *Phase 578:* pacing
+  waits only before a history request is signed, so it never eats into that 30 s, and a mutation
+  refused for capacity is now signed afresh and sent again instead of ending the command. Since
+  its second round an exchange checks progress before its expiry is created as well as after
+  signing, and one whose check after signing takes more than 10 s is built afresh instead of sent
+  (Codex found a 31 s progress read expiring a signed exchange unsent). *Corrected in phase 576
+  from Codex's review of phases 572 and 573; this entry said "60 s lifetime", which was the
+  coordinating session's error.* Codex asks that timely completion through the real route stay
+  open for large histories before automatic maintenance is relied on there. **What is not known:** how many rows the service holds for the affected account.
+  The 35,000 came from that account's desktop, which had 35,379 saved records on the device; the
+  coordinating session used it as the size to measure, and it is not the service's count. The
+  operator pruned that account's service history on 2026-11-27, so its commands did finish then.
+  First: one timed Create or Prune on the affected account by the operator, or the number of
+  uploads the service holds for it, read by the operator. Then, if the time is near 10 s: let a
+  mutation start from a verified tip or a kept complete census (security review), or give this
+  route a longer timer. Bears on prune's 10 s deadline, which was never put to the operator, and on
+  automatic history at size (AUTO-HIST-APPEND-ROUNDS).
+- **SVC-CENSUS-PROOF-BYTES — a census continuation shares its proof byte arrays with its
+  caller** (Codex's review of phases 572 and 573, low; read by the coordinating session in phase
+  576, not run). A completed census returns accepted and refused proofs as `Uint8Array` values
+  and keeps the same maps for a continuation (`account-service/delivery.ts` 899, 1036), copying
+  the maps but not the arrays. In Codex's two-row fixture, zeroing a returned proof and then
+  continuing left the continuation and a fresh full census agreeing on count and final
+  commitment and differing in that proof's bytes; the stored row was intact. No current
+  checkpoint caller writes those bytes. When that interface next changes: keep the
+  continuation's evidence private, or hand the caller a detached copy of the proof it asks for,
+  and add the two-row regression.
 - **SVC-WORKER-TIPS — verification in a worker.** Only if measurement still shows saturation after
   SVC-ERROR-CLEARS and SVC-PRUNE-COMMIT.
 - **SVC-OPS — deployment values in the infrastructure repository.** The API container requests 100m
@@ -373,6 +976,325 @@ a stall. What it left:
 - **TEST-BROWSER-BASELINE — `pnpm test:local-baseline` is required by the release policy, is not in
   CI, and failed on main** since the owner moved into a Worker. A repair exists uncommitted on
   another branch. Until it lands, phase 542's larger carrier has no real-browser coverage.
+  Phase 575 moved the anchors of `test/local-baseline/history-handoff.ts` (its test-bundle probe of
+  the history handoff, which would otherwise fail to build) to the new write's turn and changed its
+  expectations to match; it was not run.
+- **AUTO-HIST-PLAN-REVIEW — S1 and S3 are to be built to the outside review of 2026-11-28, not to
+  the lab prototypes** (`plan-review-codex.md` in the phase 569 record; the operator asked for a
+  review of the plan before coding). The review keeps the order and the approach. **Service (S1):**
+  a real upload arriving during a publish, admit, discard or prune is safe, and the released app
+  is unaffected by the older heads in the reply; but the prototype ignored witnesses, so with a
+  witness missing from the database it published and pruned where today's code refuses
+  (reproduced by the reviewer on the real service fixture; no lost writing shown). Build instead:
+  the exact witness for every unchanged stream; for a stream that grew, proof of a valid extension
+  from the captured rows to the current ordinal, commitment and witness under the same authority
+  (verified outside the write transaction, its endpoint compared inside), otherwise today's retry;
+  the relaxed rule for the four mutations only; streams compared by publisher, not by position.
+  Controls owed: both missing-witness cases, a joined publisher's first upload, an appended
+  refusal, a competing prune, loss of the grant at commit. *Built in phase 570* to these points,
+  with each control (`test/account-history/proved-append.test.mjs`, and
+  `append-size.node.mjs` by hand at 2,207 covered uploads); not deployed, security review
+  pending. Still open from the review's service part: reads (`read`, `source`) keep the exact
+  comparison, so steady uploads can still exhaust a read's four attempts (seen in-process with
+  an upload about every 20 ms; not at the lab's 0.4 s), and the final comparison still reads the
+  whole history in the write transaction (held 20 to 54 ms at 2,207 uploads on a desktop;
+  the 1.5 to 2.2 s moment the lab saw is not this, and its cause is still not established).
+  **Device (S3):** (1) the existing retry
+  (`afterReceivedHandoffs`) runs the whole command again when receiving is busy, which in a split
+  command can start a fresh Create after an admission committed (reproduced; Resume recovered): a
+  busy write must wait for its own reserved turn and never start over, and an uncertain admission
+  must never become a new Create; (2) a fence of `handoff`, `base` and `expectedRecord` does not
+  see local reduction retiring the read era, manual commands are counted (`historyFlights`) but
+  not excluded from each other or from reduction, and membership installation writes its marker
+  before it replaces `base`: use an owner-scoped command lifetime that is retired before an
+  authority handoff can yield, and per-owner arbitration for every manual and automatic entry;
+  (3) an authority change needs the scheduler's recoverable account-moved outcome (phase 568),
+  not a refusal that halts it; (4) stopping the command must reach the waits for pacing, tokens
+  and capacity, and a request already sent must be reconciled, not assumed lost; (5) key copies
+  are bound to the owner and the command and erased on every exit (phase 569 covers the window
+  while the opening step hands them over). No corrupt baseline, stale membership or lost writing
+  was observed for the device findings; they are gaps in the argument.
+  The review's row 2.4 (this device's own saved writing entering Create, so a peer's newly
+  committed writing could enter early) is gone with phase 571: Create no longer reads own writing,
+  and a verifying device requires the snapshot to equal its own replay.
+  *Device findings built in phase 575* (security review pending, not released): (1) a write that
+  meets a staged receive handoff waits, outside both queues, for it to be applied and then takes
+  its place in the storage queue at that moment and runs once; nothing runs a command again as a
+  whole (`afterReceivedHandoffs` is gone), and a lost admission reply is reconciled by Resume;
+  (2) one history command or local baseline change at a time per owner, first come first served,
+  and an owner-scoped lifetime retired synchronously by membership installation, successor
+  adoption, device removal, a rotation's handoff, a failed custody refresh and both local
+  reduction sites before they can yield; (3) a retired command ends as `HistoryAccountMoved`
+  (`raced`); (4) every new wait stops on the owner's close and on retirement, and a stopped
+  request no longer waits out login access or another request's grant; (5) key copies are erased
+  on every exit through the new waits. Each has a unit case and a recorded variant that fails it
+  ([evidence](development-evidence/2026-11-27-post-release-repair/575-history-command-beside-sync/README.md)).
+- **HIST-SNAPSHOT-CONTRACT — new snapshots are to hold exactly the uploads a second device
+  checked; built in phase 571.** (First recorded here as not shippable until HIST-NEVER-PAIRED-RECOVERY
+  was answered; investigation 571j showed that finding was the test's own timing, so it is withdrawn.)
+  *Built:* Create builds from the accepted replay alone; the verifier also requires the proposal
+  to equal its own replay (`sameDocState`), refusing with its own code and sentence
+  (`history-unaccepted-writing`, wording not yet seen by the operator); the scheduler parks a
+  Verify or Resume refused that way; no service or format change
+  ([evidence](development-evidence/2026-11-27-post-release-repair/571-exact-history-snapshots/README.md)).
+  Still open from this entry: one run of the released build against an updated device; the
+  deleted-content limit (HIST-DELETED-CONTENT-GAP). During the update, a released device's snapshot
+  is refused when its local merge holds a change beyond the signed cut, even if that change uploads
+  before the other device verifies; the remedy is a fresh snapshot at a cut that covers it. The text below is as written before the build.
+  (the operator, 2026-11-28: "ok yes, we're adopting the updated direction,
+  reversing the previous two yesses"; `docs/decisions.md`). Today the producer merges its own
+  local document into the snapshot (`createHistoryCheckpoint`) and the verifier checks only that
+  nothing it replayed is missing (`admitHistoryCheckpoint`), so a second device will certify a
+  snapshot holding edits, deletions included, that the service never accepted. To build, as the
+  next phase, before S3 (investigation 571i, filed in the phase 570 record): Create builds from
+  the accepted replay alone, which removes the own-writing storage step, its pin and
+  `readNativeHistoryLocal`; the verifier requires `sameDocState` with its own replay; no service
+  or format change. Tests owed, each failing on today's code: an extra deletion, an extra
+  insertion and rewritten content are refused; an exact snapshot is admitted; the producer's
+  unsent edit is absent from its snapshot, survives the producer's own install and reduction,
+  uploads afterwards and reaches the other device; a snapshot built on an older one inherits what
+  that holds; the mixed-version cases. Four packaged specs prove "came through the snapshot" by
+  blocking the producer's uploads and must be redesigned (`history.spec.ts` case 2, both
+  `recovery.spec.ts` cases, `membership-connection.spec.ts`, `receiver-compatibility.spec.ts`).
+  What it costs, which the operator accepted: an edit that existed only on a device lost, wiped
+  or removed before upload, or on a device whose sending has stopped for good, is no longer
+  rescued by a snapshot that device made. Not yet put to the operator: the sentence for a named
+  refusal ("holds writing that was not accepted": discard on the device that made it, then create
+  again), and one run of the released build against an updated device before release. P-8 item 3
+  becomes true and enforced for new snapshots; `docs/account-history-management.md` (the
+  sentences about owners adding their originals) and `docs/TRD.md` near 1453 need amending then.
+- **HIST-HANDOFF-UNSENT — the add-a-device handoff still carries the source device's unsent
+  writing into shared state** (the operator, 2026-11-28: "Ok to leave the add-a-device handoff
+  for now, but I'll want that on the to-do list we have going"). When a device is added, the
+  existing device builds the handoff snapshot from the accepted replay merged with its own local
+  document (`src/crdt/replacementCheckpoint.ts`, through `prepareNativeReplacement`), and every
+  later history snapshot lists it as a source. So a faulty or compromised source device can still
+  change what other devices restore through that snapshot alone, which is what
+  HIST-SNAPSHOT-CONTRACT closes for history snapshots. It is a manual step the person starts on
+  the device in their hand. Closing it is separate work on the add-a-device flow: build the
+  handoff from accepted writing only and have the joining device, or a second existing one, check
+  it; the same own-writing read also still runs unreduced there (see AUTO-HIST-LOCAL-UNREDUCED).
+- **AUTO-HIST-S1-REVIEW-FIXES — the service change (phase 570) is not to be deployed until its
+  security review's fixes land** (Codex, 2026-11-28, filed in the phase 570 record as
+  `security-review-codex.md`; the coordinating session read the code for each point and agrees).
+  (1) Required: a publisher's ledger quarantine lives in the verification owner's memory and is
+  consulted when a mutation verifies that ledger, not when it commits; since phase 570 another
+  device's upload mid-way no longer starts the mutation over, so it can commit against a ledger
+  quarantined in the meantime. Re-check every publisher the mutation used, synchronously, inside
+  the final transaction, with a test of that in-flight ordering, with and without an upload.
+  (2) The eighth proving round's proof is discarded: count the budget in proofs and allow one last
+  comparison. (3) The continued census accepts a warm census's result, whose maps cover only the
+  suffix: make its input obtainable only from a complete verification of that ledger, bound to its
+  publisher and authority. (4) From the coordinating session's review: when the append view cannot
+  be built, fall back to the exact comparison. The next phase. Reads being starved by steady
+  uploads is separate (AUTO-HIST-PLAN-REVIEW).
+  *Built in phase 572, not deployed; the security review of these fixes is pending.* (1) Every
+  mutation re-checks quarantine inside its final write transaction, after the comparison and
+  before the seal, the grant and any write, for the original device's ledger and every publisher
+  it verified, including those that never published; this also refuses the no-upload ordering the
+  code before phase 570 committed. Reads already re-check at their commit, unchanged. (2) At most
+  eight proofs an attempt, then one more comparison that can commit (nine write transactions at
+  most). (3) A continuation takes only a `CompleteLedgerCensus`, bound to its account, stream and
+  authority object. (4) The exact comparison when there is no append view; no capture can produce
+  that case. Still open before rollout: the security review of these fixes, and the service rollout.
+  *2026-11-29:* Codex's review of phases 572 and 573 is filed in phase 572's record
+  (`correctness-review-572-573.md`; it calls itself a correctness review and keeps both repairs)
+  and acted on in phase 576. Asked whether the hold on deploying phases 570 and 572 stands, the
+  operator answered "hold can be lifted". The service rollout is theirs and has not been reported
+  done.
+- **AUTO-HIST-APPEND-ROUNDS — the service's bound on proving appends is a judgement, unmeasured at
+  the affected account's size** (phase 570; raised at its review). A publish, admit, discard or
+  prune now looks up to 8 times per attempt, 4 attempts, each look proving what landed during the
+  last; it gives up with `state-changed` only if an upload lands in every one of 32 rounds. A
+  round took 24 to 47 ms at 2,207 uploads on a desktop, in-process. Each round still serializes
+  the whole history, so its length grows with the ledger: perhaps 0.4 to 0.75 s at 35,000 rows
+  (an estimate by proportion, not a run), which a card every 0.4 s could keep up with. The
+  operator's rule is that a limit comes from measurement and may slow this work but never block
+  it. Measure a round at 35,000 rows; then either bound the rounds by the request's lifetime in
+  place of a count, or stop re-serializing the whole history each round. Reads have the same
+  exposure and no relief yet (AUTO-HIST-PLAN-REVIEW).
+  *Phase 572 (not deployed; its security review is pending):* the budget is now at most 8 proofs
+  and 9 write transactions an attempt (the last proof is compared), 32 proofs and 36 transactions
+  a request. Measured in-process on a desktop, a card every 50 ms: a round took 23 to 44 ms at
+  2,207 uploads and **0.39 to 0.60 s at 35,000 rows**, most of it synchronous serialization of the
+  whole history, which blocks the service's event loop; there the prune still committed on its
+  first attempt, in four rounds, but took 65 s in all (the verification before the rounds), and its
+  commit held the write transaction 0.87 s (a publish or admit 0.32 to 0.42 s). Building that
+  account took 227 s. Not measured: typing at a card every 0.4 s at 35,000 rows. The remedy above
+  is still open.
+  *At that phase's review:* "the affected account's size" in this item's title is the coordinating
+  session's mistake. 35,000 is about what the affected desktop holds in saved records on the
+  device (35,379); how many rows the service holds for that account has not been read
+  (SVC-MUTATION-TIME). The measurements stand as measurements at 35,000 service rows.
+- **AUTO-HIST-LOCAL-UNREDUCED — the own-writing step is unmeasured on an unreduced device**
+  *Closed for history commands in phase 571* (they no longer read this device's own writing); the
+  measurement is still owed for the add-a-device handoff, which keeps the read (HIST-HANDOFF-UNSENT).
+  (raised by the outside review, 2026-11-28). After S3 one storage step still holds the queue for
+  its whole length: reading this device's own saved writing. The lab timed it at 0.14 to 0.21 s on
+  reduced owners. On an unreduced device it reads the journal and content, authenticates the
+  ledger and replays the document inside the step; the affected devices had 32,644 and 35,379
+  local records. Measure typing to durable, delivery both ways and completion on a representative
+  unreduced history before the lab gate (S7); a remote arrival time alone does not show it.
+  The exact-snapshot step (HIST-SNAPSHOT-CONTRACT) removes this read from history commands, so
+  the measurement is then owed only for the add-a-device handoff, which keeps it.
+- **TEST-HISTORY-SPEC-FAULT — the history spec's second case fails at the base** *Repaired in phase
+  571:* the fault and an observer now run in the page's Workers and report through the Worker's
+  console, and the interrupted installation is the producer's own, so the case runs to its end.
+  Found while repairing it: the joined device's session can end right after it verifies a snapshot
+  (the page returns to the account chooser), which also stopped the old case (TEST-JOINED-SESSION-ENDS).
+  As first found (in phase
+  569). `test/packaged-account/history.spec.ts` "two native device owners independently admit
+  snapshots and keep two-way delivery" times out at line 136 waiting for its page-side IndexedDB
+  fault (`historyFault.aborted`), at `5dcce8a60` and after phase 569. Likely cause, not
+  investigated: the installation it interrupts runs in the Account Worker, which a patch of
+  `IDBObjectStore.prototype.add` in the page does not reach. Not in CI.
+- **HIST-RECOVERED-EPOCH2-RECEIVE — a recovered never-paired account stops receiving with an integrity
+  refusal** (found in phase 571; cause established by investigation 571j). What a person sees on the
+  recovered browser: Sync shows "Receiving: blocked", "Reason: receive:integrity" and a "Retry
+  receiving" button that fails again. Their writing still shows and still uploads; nothing is lost.
+  Cause: a recovered device's receive context always uses baseline kind `content-checkpoint`
+  (`src/crdt/joinedAccount.ts:652`), and inbound verification refuses that kind below epoch 3
+  (`src/crdt/accountInbound.ts:167`, `(baseline.kind === 'content-checkpoint' && (!input.history ||
+  a.tip < 3))`); a never-paired account's recovery is epoch 2 (`account-service/lostDeviceRecovery.ts`
+  creates `p.epoch + 1`). Paired accounts recover at epoch 4 or later and pass. It is in the release
+  (`dc6003f2d` has the same line) and is unchanged by phase 571. It clears once another device is
+  added and the app is reopened (571j, run F). The fix is inbound verification, so it is
+  security-sensitive and gets its own phase and review; 571j's one-line relaxation was a probe, not a
+  proposed fix. History of this entry: it was first filed in phase 571 as HIST-NEVER-PAIRED-RECOVERY,
+  "recovering an account whose only device was never paired restores none of its writing unless a
+  snapshot carried that device's own document". That premise was false: the packaged test's waits
+  caught the app's automatic uploads, so the two edits it called accepted were never accepted; with
+  the test waiting for real acceptance, recovery from exact snapshots restores them (571j).
+  Phase 573 fixes the self-read on this branch. Both the preceding and repaired readers reopened
+  the same reduced stores. The old build still reports its receive refusal after rollback.
+  [Implementation and focused checks](./development-evidence/2026-11-27-post-release-repair/573-recovered-device-receiving/README.md).
+- **Recovered-device local reduction.** In phase 573, immediately after successful direct and
+  paired-account recoveries, the predecessor's local reducer returned `durable-attempt` with
+  confirmed writing. *Phase 582:* the recovery ceremony keeps its progress in the device-approval
+  slot for good, and the reducer's check knew only an additional device's own enrollment, so a
+  recovered device never reduced, across reloads and later device approvals. The check now counts
+  a retained recovery settled when its own verified outcome, key sealed, is exactly the authority
+  the active installation was installed with; the record stays in place. Built, security review
+  owed before release (the operator, 2026-11-29: "i'll do codex reviews in bulk before release");
+  the operator approved the rule as written on 2026-11-29. Still open: enrolling a
+  further device from a reduced recovered device, rotation and a second recovery after reduction
+  were not run; the browser cases called the reducer directly, not through the automatic
+  scheduler; the History panel's sentence for a held reduction still names only a snapshot, an
+  approval or a removal; nothing ran on a phone.
+- **HIST-DELETED-CONTENT-GAP — snapshot equality does not compare content deleted on both sides**
+  (found in phase 571, by test). `sameDocState` falls back to comparing both documents normalised
+  through a collecting Yjs document, which keeps deleted items' identifiers and lengths and drops
+  their content, so a proposal that rewrites only text the verifier's replay also holds deleted is
+  admitted. Nothing in the product shows deleted content today. The same normalisation keeps an
+  honest proposal admissible when its deleted text is held as placeholders, so a plain
+  non-collecting comparison would refuse honest snapshots (variant V10 in the phase 571 record).
+  Closing it needs a comparison of deleted content where both sides still hold it.
+- **AUTO-HIST-REFUSED-PARK-IDENTITY — the scheduler cannot tell one pending snapshot from the next**
+  (phase 571, by design and test). A Verify refused for unaccepted writing is parked until an answer
+  shows another catalog sequence or pending state. A snapshot discarded and made again between two
+  of this device's looks gives the same answers, so it is verified only once the state changes or
+  the scheduler reopens. Fixing it needs an identity of the pending snapshot in the owner's answer.
+  Phase 575 keeps the park exactly as it is: the owner's refusal and the scheduler are unchanged,
+  and `test/automaticServiceHistory.test.ts` passes unchanged apart from its wiring text.
+- **TEST-ACCEPTANCE-WAITS — packaged tests took "a submit reply came back" as "this text was accepted"**
+  (found in phase 571 by investigation 571j; repaired there for the five packaged history files).
+  After an account opens, the app first uploads small automatic changes, so the first reply usually
+  answers one of those. `test/packaged-account/devices.ts` now has `watchSeals`, `acceptedText`,
+  `underCut` and `unsentText`, which tie a text to the service's decision row whose stored envelope
+  carries it. Other browser specs that refer to `/account/delivery/submit`
+  (`test/packaged-account/generation-retry.spec.ts`, `non-overlapping-sessions.spec.ts`,
+  `test/device-enrollment/flow.spec.ts`) were not audited.
+- **TEST-JOINED-SESSION-ENDS — a joined device's session can end right after it verifies a snapshot**
+  (found in phase 571 in the packaged history spec; not investigated). Sometimes within about 0.15 s
+  of "Verified snapshot 1 is saved." the page returns to the account chooser, and once it did so
+  again right after reopening. The page's fallback for an unexpected storage closure does this.
+  Not seen in every run.
+- **TEST-RECOVERY-SCHEMA — two `test/account-recovery` node cases fail on the service's schema
+  number** (found in phase 568, which does not touch the service). `commit.test.mjs` ("schema 22
+  requires an explicit upgrade…") and `login.test.mjs` ("schema 23 upgrade is explicit…") expect
+  the upgraded store at schema 25 and read 26. Nothing in hosted CI runs them. The repair is
+  probably the expected number, after checking that the upgrade to 26 preserves what each case
+  asserts.
+- **TEST-PACKAGED-FLAGS — the packaged browser tests run a build without the released flags**
+  (noticed in phase 574's survey). `pnpm build` leaves local reduction and range receive off; the
+  released build compiles in retention with its automation and resume, the incremental ledger,
+  coordinated batches and range receive (the table of compiled values in
+  `docs/account-release-repair-publication.md`). So the five packaged files most phases run
+  "after `pnpm build`" do not exercise the released configuration unless a phase sets the flags
+  itself, as phase 573's comparison did. Decide whether the packaged config should build with the
+  released flags, or run both. Phase 582's `test/packaged-account/recovered-reduction.spec.ts`
+  needs a send-cost build with the released flags in `RECOVERY_REDUCTION_BUILD` and skips without
+  it, like the upgrade-and-rollback spec; `pnpm build` compiles no reducer. So it runs only when
+  someone sets that up.
+- **TEST-RECOVERY-HEAD-CHECK — no case shows which check refuses an out-of-date recovery read**
+  (phase 576). With the membership-head comparison in the read loop removed
+  (`account-service/lostDeviceRecovery.ts` 578 to 583), a request prepared before an admission is
+  still refused `state-changed`, so "a competing valid membership head invalidates recovery read"
+  passes either way. Another check answers first or as well; which one was not looked into. Either
+  the comparison is a second line that nothing exercises alone, or a case needs a request whose
+  attempt is still eligible while the head has moved.
+- **TEST-RECOVERED-EMPTY-READ — the packaged empty-read check can pass before the owner has
+  accepted that reply** (Codex's review of phases 572 and 573, low; read by the coordinating
+  session in phase 576, not run). `test/packaged-account/recovered-receive.ts` records the empty
+  page in the route handler before forwarding it, then checks for any successful receive time and
+  no integrity notice, both of which can already hold from the read before. The non-empty check
+  is stronger, and `test/recoveredSelfRead.test.ts` verifies an empty reply directly. To
+  strengthen: observe an owner completion that belongs to that final empty read; delaying the
+  reply should keep the assertion pending. No failure to process an empty page was seen.
+- **TEST-RECOVERY-READ — resolved in phase 576. One `test/account-recovery/read.test.mjs` case
+  failed, at the release too** (reported by Codex in phase 573; traced by the coordinating
+  session). *Cause, from Codex's review and confirmed by a probe: the case never checked its
+  admission, which was refused because the publisher stays quarantined in that service process,
+  so the membership head it expected to have moved had not. It is now two cases, each asserting
+  admission's answer; the file passes 9 of 9.* As first filed: "a competing valid
+  membership head invalidates recovery read; corrupt accepted history cannot be hidden" deletes a
+  service row, restores it, admits a device and expects `state-changed`; the service answers
+  `unavailable`. It fails the same way with the service and protocol files as at `8e17c2dbe`
+  (before phase 572), `36b7c39d2` (before phase 570) and `60413e4c8` (the release merge), so the
+  service change did not cause it. Cause not established; possibly the quarantine that outlives
+  restored bytes, which would make the case's expectation stale. Nothing in hosted CI runs it, and
+  phases 570 and 572 did not run this file.
+- **TEST-LEDGER-CONTROLS — `test/incremental-ledger/controls.test.mjs` fails and nothing runs it**
+  (found in phase 567). Its "late" fault anchor occurs twice in `src/crdt/verifiedRecords.ts`
+  (lines 215 and 228 at `49b41e631`), so its fixture build refuses. It is in neither CI nor
+  `package.json`. Its three controls (stale success after abort, late reinstatement, a changed old
+  row classified as an append) have no other home; the repair is to name which of the two sites
+  the fault belongs to.
+- **TEST-LIVENESS-ANCHOR — six `test/account-liveness` cases fail** (found in phase 570, which
+  does not touch what they measure; the same at its base `36b7c39d2`). Five stop at "Unsupported
+  function anchor": `test/account-liveness/instrument.mjs` treats every variable named `state` in
+  `src/crdt/accountReceive.ts` as a function to instrument, and that file has non-function ones
+  (the same declarations are there at phase 568). The sixth, `service-cache.test.mjs` with a
+  64 KiB checkpoint, counts 116 signature checks between a cold and a warm inbound read where it
+  expects 105. Not in CI; the `pnpm account:liveness` campaign runs some of them. Not investigated.
+- **TEST-NODE-OLD-FAILURES — thirteen more node cases fail on this branch before phase 575, and
+  nobody has looked at why** (found by phase 575's builder, who ran the 155 node files that reach
+  the modules it changed; each fails the same way with that phase's product files put back to
+  `31b385e37`). Seven `test/account-residue` cases and one in `test/account-failures/http.test.mjs`:
+  the residue-write-leak plugin finds no anchor in `src/crdt/admissionQueue.ts`. One whole file,
+  `test/account-receive-editor/prepared.test.mjs`: "Select the prepared product path explicitly",
+  which reads like a setting the plain `node --test` run did not give it. Three
+  `test/account-receive/batch-transport.test.mjs` cases: a receipt list `[1, 2, 3, 4]` where
+  `[1, 2, 3]` is expected. One in `test/account-decision-composition/native.test.mjs`: `'conflict'`
+  where `'operation-failed'` is expected. None of those test files, nor `admissionQueue.ts`, has
+  changed since the release merge (`60413e4c8`), so the residue eight cannot have been introduced
+  on this branch. The batch-transport three and the decision-composition one **fail the same way
+  with every product file put back to the release merge** (phase 577, run by the coordinating
+  session), so this branch did not introduce them either. Why any of the thirteen fails has not
+  been looked into; they will show when the full suite is run for a merge. The source-census file
+  is TEST-FROZEN-OVERLAYS, already known.
+- **TEST-EXACT-LIMIT-FLAKE — an older node case fails now and then** (found at phase 578's
+  review). "a latest snapshot that needs exactly the limit is installable"
+  (`test/account-history/client.test.mjs:455`, phase 566) failed in 3 of 22 runs of its file under
+  the coordinating session's variant driver, under three unrelated variants, and once in the
+  phase 578 builder's three runs of the node files, each time because `short % 3` was 1. Alone it
+  passed 30 of 30. The failing line comes before the case runs any history command: it only builds
+  snapshots with the fixture's `sized` and measures them. Likely cause, from reading and not
+  confirmed: the fixture's document is made with a random Yjs client number
+  (`test/account-history/service-fixture.mjs`), which encodes a byte shorter when it is below
+  2^28, about one time in sixteen, and the case needs a size that lands exactly on the limit. A
+  fixed client number for the fixture's document would settle it; the fixture is shared by the
+  account-history node files, so all of them run again with it.
 - **TEST-MOCK-CYCLE — an import cycle through `src/crdt/inboundLedger.ts` can leave a test's mock of
   it silently unapplied** (found in phase 545). Tests that mock it should assert the mock ran.
 - **TEST-NODE-VERSION — local Node is 26; CI pins 24.22.1.**
@@ -483,6 +1405,126 @@ parallel job and are run locally before a release ([decision](decisions.md)).
   stay on the page. First step: profile-only counters of every crossing per user action (key
   press, card move, open, send, receive, one reduction slice) with payload sizes, in the style of
   phase 554's timers, before any structure is proposed.
+  *Surveyed on 2026-11-28, with no code change* ([phase 574](development-evidence/2026-11-27-post-release-repair/574-worker-page-survey/README.md)). The operator asked to
+  start it while Codex reviewed other work. By count, size and page time the boundary is cheap: a
+  key press, card move, send or receive is 28 to 40 small messages each way (3 to 7 KB) and under
+  5 ms of page handler time, the same at 0 and at 2,000 positions; the page works about 115 ms of
+  a 6.0 s open. There are no Worker-to-Worker channels on this path. Of the candidates above: the
+  page's replica costs about 140 ms an open at 2,000 positions and is still needed while the
+  journal lives in `localStorage`; the two start-up verifications are Worker work, not traffic
+  (START-ONE-OWNER); the handoff slot is in use 0.02% of idle time; the send path's copies are
+  inside the Worker (SEND-FURTHER). What it did find is filed as REDUCE-COMMIT-FENCE,
+  SEND-EMPTY-FLUSH and SESSION-UNUSED-METHODS. Not seen from the page, and left for an
+  instrumented phase if one is wanted: time inside the Worker per message, and time the Worker
+  waits for the page (the record lists the places).
+- **REDUCE-COMMIT-FENCE — typing does not appear while a local-reduction commit runs.** *measured
+  at 2,000 positions on a desktop; in the released app* (phase 574's survey). The commit of a
+  reduction runs inside a fence the page enters by taking the head of its own input queue
+  (`src/crdt/workerWorkspaceQueues.ts`, `withFence`; `src/crdt/admissionQueue.ts`, `pump`), so
+  input waits behind the Worker's whole commit. Keys pressed in that window showed nothing for
+  0.4 to 0.6 s, then appeared together; "Input is waiting to be saved." showed throughout;
+  nothing was lost, and the typing did not cut the commit short. Two attempts, fences of 0.50 and
+  0.60 s, and 0.69 s in an earlier untyped run. A phone and a larger history were not measured;
+  by reading, the work inside the fence grows with history. This is automatic work holding up
+  input, which the operator ruled out on 2026-11-27 for maintenance the app starts by itself.
+  The fence is needed to switch the page's journal to new key material with no input in between;
+  whether the heavy part of the commit must also run inside it is the design question. Not
+  measured: progress saves, which use the same queue (none happened at this size).
+  *Investigated in [phase 585](development-evidence/2026-11-27-post-release-repair/585-reduction-commit-fence/README.md),
+  not built.* At 2,000 positions in Chromium the fence was 598 ms, almost all of it the Worker's
+  own commit work (storage waiting 16 ms over the whole run; the page's flush 0.6 ms; the page's
+  key switch 1.2 ms). Split: preflight 88 ms, reserve 115 ms, the era switch 176 ms, readback,
+  reload and replay 166 ms, context copy and key switch about 19 ms. Six keys pressed inside it
+  showed 73 to 600 ms late; idle keys showed in 2 to 5 ms. In the unit harness every history-sized
+  step doubles from 14,400 to 28,800 rows (commit 299 to about 610 ms). What must have no input in
+  between is the flush, the era switch and the page's key switch: an old-era key journaled before
+  the switch is refused afterwards and leaves the device needing repair. The verification after
+  the switch is inside by decision (2026-10-13; removal contract step 5). The era switch alone
+  exceeds 100 ms, so no change inside the recorded decisions makes typing show. Options, with the
+  fence left at 2,000 positions: A, preflight and reserve before the fence (370 to 395 ms); B, A
+  plus replay after the switch (255 to 280 ms); C, a small switch transaction with retired rows
+  deleted later outside the fence (a stored-format change; the only option that does not grow with
+  history; not measured); D, input cuts the commit before the switch (worst case about 370 ms).
+  Not measured: a phone, 8,000 positions, option C.
+  *2026-11-29, the operator:* "small fix now, record your design for the format change and call it
+  out loudly for codex, and remind me about it before i pass work for review to codex". Option D
+  is being built (phase 586). Option C is written as a design, not built:
+  [the switch design](account-local-retention-switch-design.md) (phase 587). **Codex's review is
+  required before any of it is built, and the operator asked to be reminded of it before they pass
+  work to Codex.** Inside the fence the commit would write only the new baseline chunks, pointer
+  and era, plus a signed list of the retired rows (a new `history` value under counter v5 and one
+  new metadata record), in a transaction that reads and deletes no row; preflight, reserve and seal
+  move before the fence and the replay verification after it; a Worker task deletes the retired
+  rows later in checked batches, outside the fence. Estimated fence 35 to 95 ms on a desktop, flat
+  in rows, by reading and assumption, not measured. It amends nine recorded contracts and
+  decisions, is one-way for the 2026-11-27 build, and stops two partial restores being detected
+  while deletion is pending. Before building: measure the fence at the size an ordinary automatic
+  reduction commits (the released build reduces once 1,024 records have accumulated; the 598 ms
+  was a first reduction of 14,435 rows), and the switch transaction in Chromium against the
+  design's kill lines.
+  *Partly repaired in [phase 586](development-evidence/2026-11-27-post-release-repair/586-reduction-commit-input-cut/README.md)*
+  (option D, the operator's choice). Input reported while the commit holds the input queue now
+  ends the attempt at its next point before the era switch; the key shows once the attempt
+  unwinds, and the scheduler retries by its existing clocks (no sooner than 60 s, after 10 s
+  without input). At 2,000 positions in a browser a key pressed before the reserve showed in 14 ms
+  and one during the reserve in 55 ms (fences of 17 and 205 ms, against 73 to 600 ms late at the
+  base). The worst case before the switch is about 100 to 135 ms, a key landing as the reserve
+  exchange starts. Nothing was lost, and the third attempt completed after two automatic retries.
+  From the era switch on nothing changed: a key pressed then still waits for the switch, readback,
+  replay and the page's key switch, and that part grows with history. Only option C removes it.
+  Phase 586 joins the bulk Codex review. Not measured: a phone, a larger history, how often steady
+  typing cuts a commit.
+  *Measured at the ordinary size in [phase 589](development-evidence/2026-11-27-post-release-repair/589-ordinary-reduction-fence/README.md)*
+  (desktop headless Chromium, released flags, one run per size, no phone). The policy counts rows of
+  the three content stores, and a commit leaves none, so rows at a commit are records since the last
+  reduction. The fence of the next commit, nothing typed: 88 ms at 1,150 rows, 103 ms at 2,088, 153 ms
+  at 4,071, against 499 ms for a first reduction of 14,402 rows in the same lab (phase 585: 598 ms).
+  About 60 ms of it does not shrink with rows (entry checks, baseline reload and replay, the page's
+  key switch). With phase 586 only a key from the era switch on waits: about 50 ms at 1,150 rows, 56 at
+  2,088 and 83 at 4,071 by the Worker timers, about 306 ms for a first reduction. At 1,175 rows a key
+  before the reserve showed in 12.5 ms, one after it in 11.0 ms and one after the switch began in 43.7
+  ms; idle keys 2 to 5 ms; nothing lost. No progress save at these sizes. By reading, a card a minute
+  commits at about 1,030 rows; a card every 10 s never has the 10 s quiet while writing, so its commit
+  covers everything since the last one (about 2,950 rows after an hour); editing text adds about 2.2
+  rows a character. **So on a desktop the ordinary automatic commit is inside 100 ms, and the format
+  change (phase 587's design) is needed for a first reduction and for a long gap**: the fence passes
+  100 ms near 2,000 rows and the worst key near 4,000 to 5,500 (extrapolated). Not measured: a phone,
+  keys at 2,000 and 4,000 rows, stores with rows received from another device.
+  *Codex's review, 2026-11-29 (phase 595):* it recommends deferring the format change of phase
+  587's design as written (four gaps, listed in that record) and measuring a first or long-gap
+  reduction on a phone before paying its costs. Of the desktop figures only the smallest cohort's
+  whole fence (88 ms) is under 100 ms.
+  **Disposition for this release, phase 661.** Keep the atomic writer. The [phase 658 design](development-evidence/2026-11-27-post-release-repair/658-retirement-switch-design/README.md) retains authority, exact deletion evidence, durable reopen and journal binding. The [phase 659 disposable switch](development-evidence/2026-11-27-post-release-repair/659-small-switch-reopen/README.md) settled in 0.9/1.0 ms at 36,864/44,900 rows, but full-reader holds were 149.3/314.8 ms and boundary keys waited 147.8/185.5 ms. On the [current writer](development-evidence/2026-11-27-post-release-repair/660-already-reduced-boundary/README.md), 12/12 recurring boundary keys and 8/12 whole holds met 100 ms. At 4,096 rows holds were 129.1–147.3 ms. For replacements above 4,096 rows the operator accepts the observed deep-conversion wait.
+  To resume, measure detaching the old verified view and erasing alias-free buffers outside the fence, and separate pre-switch readiness from semantic reopen. Repeat on a phone, at the carrier chunk boundary and with a key at each irreversible boundary. Obtain a ruling about delayed detection of untracked changes to retired bytes. A new writer would require reader-first format rollout and a compatible rollback image, custody and journal fences, authenticated restartable cleanup, disk space for both representations and tests for quota failure, restore and interrupted upgrades. The switch exists only in disposable test instrumentation.
+- **REDUCE-SAVE-FENCE — a reduction progress save holds input too.** *read, and measured in the
+  unit harness only* (phase 585). A save goes through the same fenced flight as the commit
+  (`accountReceive.ts`, `contextQueue.run`; `workerContextQueue.ts`), then a context copy and a
+  same-key rebind, so local input waits for the whole save. The harness's save work: 516 ms at
+  14,400 rows with a forced 500 ms slice, 1,120 ms at 28,800 rows with the production slice. Saves
+  happen where slices are cut: longer histories and slower devices, so the hold is longest on a
+  phone. A save changes no key material; its fence comes from the 2026-10-29 decision "maintenance
+  final effects require the actual admission head" and its journal-empty check. The resumption
+  design lists "No storage/admission monopolization" for saves. Taking saves out of the page fence
+  would amend that decision; the operator's call, not yet asked. Not measured in a browser.
+  *Phase 589:* no progress save happened at 1,150, 2,088, 4,071 or 14,402 rows in a desktop browser;
+  preparation finished in one slice (342 ms to 9.3 s). By reading, saves come where a slice is cut, on
+  a slower device or a larger store; a save is still not measured in a browser.
+  Phase 647 measured a key waiting 4.65 seconds during a progress save and 1.45 seconds inside a successful final exchange in native Chromium. [All holds, regular typing and boundary controls](development-evidence/2026-11-27-post-release-repair/647-chromium-reduction-typing/README.md).
+  Phases 648–651 moved progress inspection, sealing and full readback outside the page fence. The longest measured progress-save hold was 85.2 ms. The 44,900-row ten-second cut horizon and the separate final replacement hold remain open. [Split-save evidence](development-evidence/2026-11-27-post-release-repair/651-split-save-at-depth/README.md).
+  Phases 652–657 removed the redundant replacement preflight, preserved the exact in-transaction deletion proof and added automatic cooldown retries for abandoned progress-save reservations. The installed hold and the key submitted at the write boundary still exceed 100 ms at both depths. For the separate planner problem, a 500 ms interrupted slice made one durable advance at 44,900 records. Full completion with ten-second cuts still needs evidence. [Final replacement measurements](development-evidence/2026-11-27-post-release-repair/657-final-replacement-at-depth/README.md). [Ten-second planner cuts](development-evidence/2026-11-27-post-release-repair/656-planner-cut-attribution/README.md).
+  Phase 665 closed the separate 44,900-row planning question. The complete plan returned after 148.61 s with ten-second cuts on an unlocked desktop owner. The [comparison and shorter schedules](development-evidence/2026-11-27-post-release-repair/665-planner-interruptions/README.md) record the cost of the extra saves and repeated opens. Phase 661 records the disposition of the physical replacement above.
+- **SEND-EMPTY-FLUSH — two of the three journal flushes on every send are empty** (phase 574's
+  survey; small). Preparing an envelope asks the page to make its journal durable twice
+  (`workspaceDurable`), and each ask runs a flush with its own three-call journal read even when
+  the page has nothing unsaved. That is 10 of a key press's 29 messages each way; under 1 ms of
+  page time each. The page already tracks whether its journal is dirty. Not tried.
+- **SESSION-UNUSED-METHODS — session methods and channel modules with no caller in the product**
+  (phase 574's survey; read, no run-time cost). About 16 non-composed session methods
+  (`receiveFetch` to `receiveApply`, `baselineStart`, `authorityStart`, `baselineFinish`,
+  `status`, `baselineStatus`, the four `composition…` methods) are called only by tests and
+  `scripts/performance/send-cost/driver.ts`, since the product opens the session only in composed
+  mode; the Worker still registers their handlers. `workspaceChannel.ts` and `textChannel.ts` have
+  no importer and are not in the production bundle.
 - **SETUP-CLOSING-STUCK — resolved in phase 563.** A sync setup whose local data was removed in
   another tab stayed on "Locking and finishing storage operations…" with "Your writing stays in this
   workspace." until Back or a reload. Phase 563

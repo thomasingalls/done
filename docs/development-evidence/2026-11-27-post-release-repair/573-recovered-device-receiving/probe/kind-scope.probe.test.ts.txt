@@ -1,0 +1,89 @@
+// Probe 573b, outside test/: does the inbound baseline kind reach the stored local baseline?
+// Real crypto, real local-baseline code, the repository's own member fixture. No browser, no service.
+// It prepares a local baseline under a context labelled `content-checkpoint` (what every joined
+// device, recovered ones included, uses at f6142f6b1), then replays that same stored baseline under
+// the identical context labelled `recovery-checkpoint` (what the proposed relabel would give a
+// recovered device). Both labels are valid for this context (epoch 3, with history).
+import { expect, it } from 'vitest';
+const WT = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1';
+const { memberFixture } = await import(WT + '/test/local-baseline/fixtures.mjs');
+const {
+  prepareLocalBaseline,
+  replayLocalBaseline,
+} = await import(WT + '/src/crdt/localBaselineReplay.ts');
+const { decodeLocalBaseline } = await import(WT + '/src/crdt/localBaselineRecord.ts');
+const { baselineScope } = await import(WT + '/src/crdt/localBaselineAuthority.ts');
+const { inspectInbound } = await import(WT + '/src/crdt/inboundLedger.ts');
+const { extendSpoolWitness } = await import(WT + '/src/crdt/spoolRecord.ts');
+const { emptySpoolWitness } = await import(WT + '/src/crdt/contentRecord.ts');
+
+const key = await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, [
+  'sign',
+  'verify',
+]);
+const auth = {
+  sign: async (p: Uint8Array) => new Uint8Array(await crypto.subtle.sign('HMAC', key, p)),
+  verify: (p: Uint8Array, mac: Uint8Array) => crypto.subtle.verify('HMAC', key, mac, p),
+};
+// Copied from test/localBaseline.test.ts memberInput.
+async function memberInput(records: readonly any[], c: any) {
+  const census = inspectInbound(records, c.route, c.inbound);
+  let spool = emptySpoolWitness();
+  for (const e of census.delivery.spool.events)
+    spool = await extendSpoolWitness(spool, e, crypto.subtle);
+  const next = (records.at(-1)?.seq ?? 0) + 1;
+  return {
+    records,
+    counter: {
+      v: 2,
+      spool,
+      store_id: c.identity.storeId,
+      intent: '04'.repeat(16),
+      active_gen: 1,
+      next_seq: next,
+      reserved: { 1: next - 1 },
+      mac: new Uint8Array(32),
+    },
+  };
+}
+const relabel = (c: any, kind: string) => ({
+  ...c,
+  inbound: { ...c.inbound, baseline: { kind, id: c.inbound.baseline.id } },
+});
+
+it('a stored local baseline made under content-checkpoint is refused under recovery-checkpoint', async () => {
+  const f = await memberFixture();
+  const asContent = relabel(f.ctx, 'content-checkpoint'),
+    asRecovery = relabel(f.ctx, 'recovery-checkpoint');
+  await f.appendPeer();
+  await f.appendPeer(true);
+  const cut = f.rows.length,
+    prefix = await memberInput(f.rows, asContent);
+  const p = await prepareLocalBaseline(prefix, asContent, auth);
+  const stored = decodeLocalBaseline(p.baseline.payload);
+  const scopeContent = await baselineScope(asContent),
+    scopeRecovery = await baselineScope(asRecovery);
+  console.log('PROBE stored.authority', stored.authority);
+  console.log('PROBE baselineScope(content-checkpoint)', scopeContent);
+  console.log('PROBE baselineScope(recovery-checkpoint)', scopeRecovery);
+  expect(stored.authority).toBe(scopeContent);
+  expect(scopeRecovery).not.toBe(scopeContent);
+  await f.appendPeer();
+  const all = await memberInput(f.rows, asContent);
+  const suffix = { ...all, records: f.rows.slice(cut) };
+  // Control: the same label replays.
+  const ok = await replayLocalBaseline(p.baseline, p.anchor, suffix, asContent, auth);
+  console.log('PROBE replay under content-checkpoint: ok, own prefix', JSON.stringify(ok.inbound.prefix));
+  // The relabel: same stored bytes, same id, same everything but the kind.
+  let refused: unknown;
+  try {
+    await replayLocalBaseline(p.baseline, p.anchor, suffix, asRecovery, auth);
+  } catch (cause) {
+    refused = cause;
+  }
+  console.log(
+    'PROBE replay under recovery-checkpoint:',
+    refused ? `${(refused as Error).name}: ${(refused as Error).message}` : 'accepted',
+  );
+  expect(String(refused)).toMatch(/scope/);
+});

@@ -1,0 +1,387 @@
+[
+  {
+    "mode": "single",
+    "windows": [
+      {
+        "start": 229.5,
+        "steps": [
+          {
+            "name": "storage-task-entered",
+            "at": 230
+          },
+          {
+            "name": "readiness-checked",
+            "at": 237.5
+          },
+          {
+            "name": "state-loaded",
+            "at": 241.39999961853027
+          },
+          {
+            "name": "verified-bytes-compared",
+            "at": 241.5999984741211
+          },
+          {
+            "name": "retired-cut-checked",
+            "at": 249.89999961853027
+          },
+          {
+            "name": "rows-loaded",
+            "at": 253.5
+          },
+          {
+            "name": "cuts-and-sync-checked",
+            "at": 254.69999885559082
+          },
+          {
+            "name": "write-readiness-checked",
+            "at": 262.5
+          },
+          {
+            "name": "witness-prepared",
+            "at": 263.5
+          },
+          {
+            "name": "commit-callback-entered",
+            "at": 265.6999988555908
+          },
+          {
+            "name": "commit-authority-and-state-checked",
+            "at": 270.29999923706055
+          },
+          {
+            "name": "append-completed",
+            "at": 272.0999984741211
+          },
+          {
+            "name": "durable-readback-completed",
+            "at": 333.5999984741211
+          }
+        ],
+        "outcome": "installed",
+        "end": 334.0999984741211
+      }
+    ],
+    "decisions": [
+      [
+        "history-required",
+        "fence-required",
+        "installed"
+      ]
+    ],
+    "keys": 1,
+    "maxKeyWait": 116.39999961853027,
+    "firstKeyWait": 116.39999961853027,
+    "afterTyping": null,
+    "installedAt": 334.0999984741211,
+    "depth": 36864,
+    "suffix": 1024
+  },
+  {
+    "mode": "typing",
+    "windows": [
+      {
+        "start": 65124.5,
+        "steps": [
+          {
+            "name": "storage-task-entered",
+            "at": 65124.60000038147
+          },
+          {
+            "name": "readiness-checked",
+            "at": 65143.10000038147
+          },
+          {
+            "name": "state-loaded",
+            "at": 65148.20000076294
+          },
+          {
+            "name": "verified-bytes-compared",
+            "at": 65148.29999923706
+          },
+          {
+            "name": "retired-cut-checked",
+            "at": 65152.10000038147
+          },
+          {
+            "name": "rows-loaded",
+            "at": 65156.5
+          },
+          {
+            "name": "cuts-and-sync-checked",
+            "at": 65161.5
+          },
+          {
+            "name": "write-readiness-checked",
+            "at": 65184.89999961853
+          },
+          {
+            "name": "witness-prepared",
+            "at": 65185.79999923706
+          },
+          {
+            "name": "commit-callback-entered",
+            "at": 65187
+          },
+          {
+            "name": "commit-authority-and-state-checked",
+            "at": 65192.39999961853
+          },
+          {
+            "name": "append-completed",
+            "at": 65193.79999923706
+          },
+          {
+            "name": "durable-readback-completed",
+            "at": 65468
+          }
+        ],
+        "outcome": "installed",
+        "end": 65470.39999961853
+      }
+    ],
+    "decisions": [
+      [
+        "history-required",
+        "typing"
+      ],
+      [
+        "history-required",
+        "fence-required",
+        "installed"
+      ]
+    ],
+    "keys": 600,
+    "maxKeyWait": 34.10000038146973,
+    "firstKeyWait": 10.600000381469727,
+    "afterTyping": 5566,
+    "installedAt": 65470.39999961853,
+    "lastKey": 59904.39999961853,
+    "depth": 36864,
+    "suffix": 1024
+  },
+  {
+    "mode": "single",
+    "windows": [
+      {
+        "start": 236,
+        "steps": [
+          {
+            "name": "storage-task-entered",
+            "at": 236.39999961853027
+          },
+          {
+            "name": "readiness-checked",
+            "at": 244.10000038146973
+          },
+          {
+            "name": "state-loaded",
+            "at": 247.89999961853027
+          },
+          {
+            "name": "verified-bytes-compared",
+            "at": 247.89999961853027
+          },
+          {
+            "name": "retired-cut-checked",
+            "at": 252
+          },
+          {
+            "name": "rows-loaded",
+            "at": 255.29999923706055
+          },
+          {
+            "name": "cuts-and-sync-checked",
+            "at": 256.29999923706055
+          },
+          {
+            "name": "write-readiness-checked",
+            "at": 263.6999988555908
+          },
+          {
+            "name": "witness-prepared",
+            "at": 264.6000003814697
+          },
+          {
+            "name": "commit-callback-entered",
+            "at": 266.5
+          },
+          {
+            "name": "commit-authority-and-state-checked",
+            "at": 271.1000003814697
+          },
+          {
+            "name": "append-completed",
+            "at": 272.8999996185303
+          },
+          {
+            "name": "durable-readback-completed",
+            "at": 339.1000003814697
+          }
+        ],
+        "outcome": "installed",
+        "end": 339.6000003814697
+      }
+    ],
+    "decisions": [
+      [
+        "history-required",
+        "fence-required",
+        "installed"
+      ]
+    ],
+    "keys": 1,
+    "maxKeyWait": 115.60000038146973,
+    "firstKeyWait": 115.60000038146973,
+    "afterTyping": null,
+    "installedAt": 339.5,
+    "depth": 44900,
+    "suffix": 1024
+  },
+  {
+    "mode": "typing",
+    "windows": [
+      {
+        "start": 63031.5,
+        "steps": [
+          {
+            "name": "storage-task-entered",
+            "at": 63031.69999885559
+          },
+          {
+            "name": "readiness-checked",
+            "at": 63051.59999847412
+          },
+          {
+            "name": "state-loaded",
+            "at": 63056.69999885559
+          },
+          {
+            "name": "verified-bytes-compared",
+            "at": 63056.79999923706
+          },
+          {
+            "name": "retired-cut-checked",
+            "at": 63061.29999923706
+          },
+          {
+            "name": "rows-loaded",
+            "at": 63066
+          },
+          {
+            "name": "cuts-and-sync-checked",
+            "at": 63074.39999961853
+          },
+          {
+            "name": "write-readiness-checked",
+            "at": 63094.19999885559
+          },
+          {
+            "name": "witness-prepared",
+            "at": 63095.19999885559
+          },
+          {
+            "name": "commit-callback-entered",
+            "at": 63096.5
+          },
+          {
+            "name": "commit-authority-and-state-checked",
+            "at": 63102.59999847412
+          },
+          {
+            "name": "append-completed",
+            "at": 63103.89999961853
+          },
+          {
+            "name": "durable-readback-completed",
+            "at": 63377.89999961853
+          }
+        ],
+        "outcome": "installed",
+        "end": 63378.5
+      }
+    ],
+    "decisions": [
+      [
+        "history-required",
+        "typing"
+      ],
+      [
+        "history-required",
+        "fence-required",
+        "installed"
+      ]
+    ],
+    "keys": 600,
+    "maxKeyWait": 15.5,
+    "firstKeyWait": 11.600000381469727,
+    "afterTyping": 3458.400001525879,
+    "installedAt": 63378.5,
+    "lastKey": 59920.09999847412,
+    "depth": 44900,
+    "suffix": 1024
+  },
+  {
+    "mode": "known-unsent",
+    "windows": [],
+    "decisions": [
+      [
+        "history-required",
+        "unsent-writing"
+      ]
+    ],
+    "keys": 1,
+    "depth": 14,
+    "suffix": 8
+  },
+  {
+    "mode": "hide-at-fence",
+    "windows": [
+      {
+        "start": 153.30000114440918,
+        "steps": [
+          {
+            "name": "storage-task-entered",
+            "at": 153.39999961853027
+          },
+          {
+            "name": "readiness-checked",
+            "at": 156.89999961853027
+          },
+          {
+            "name": "state-loaded",
+            "at": 158.20000076293945
+          },
+          {
+            "name": "verified-bytes-compared",
+            "at": 158.30000114440918
+          },
+          {
+            "name": "retired-cut-checked",
+            "at": 159.30000114440918
+          },
+          {
+            "name": "rows-loaded",
+            "at": 160.20000076293945
+          },
+          {
+            "name": "cuts-and-sync-checked",
+            "at": 160.20000076293945
+          }
+        ],
+        "outcome": "hidden",
+        "end": 160.5
+      }
+    ],
+    "decisions": [
+      [
+        "history-required",
+        "fence-required",
+        "hidden"
+      ]
+    ],
+    "keys": 0,
+    "depth": 14,
+    "suffix": 8
+  }
+]

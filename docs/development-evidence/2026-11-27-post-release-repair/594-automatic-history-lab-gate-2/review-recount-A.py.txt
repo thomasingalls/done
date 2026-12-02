@@ -1,0 +1,19 @@
+"""Phase 594, at review: the coordinating session's own recount of the two full gate runs. For every snapshot install on each device: how long its storage task was; the longest time the compose field was held for any card whose turn fell from 2 s before the task to 20 s after it; the longest card (turn to showing) in the 20 s after it; the median card in the 20 s before it; cards typed in that stretch that never showed. Not the builder's scripts."""
+import json, sys, statistics
+for path in sys.argv[1:]:
+    d = json.load(open(path)); name = path.split('/')[-1]
+    print('==', name, 'cards', len(d['cards']), 'missing after settle', d.get('missingAfterSettle', {}).get('counts') if isinstance(d.get('missingAfterSettle'), dict) else d.get('missingAfterSettle'), 'shown twice', d.get('shownTwice') if not isinstance(d.get('shownTwice'), dict) else {k: len(v) if hasattr(v, '__len__') else v for k, v in d['shownTwice'].items()}, 'errors', len(d.get('errors', [])))
+    for role in 'AB':
+        seen = d['page'][role]['seen']
+        cards = [c for c in d['cards'] if c['role'] == role and not c.get('error')]
+        m = d['worker588'][role]['m']; cur = None; installs = []
+        for r in m:
+            t, tag = r[0], r[1]
+            if tag == 'i:task': cur = {'task': t}
+            elif cur is not None and tag == 'i:promoted':
+                cur['promoted'] = t; installs.append(cur); cur = None
+        for n, x in enumerate(installs, 1):
+            win = [c for c in cards if x['task'] - 2000 <= c['slot'] < x['promoted'] + 20000]
+            after = [seen[c['id']][0] - c['slot'] for c in cards if x['promoted'] <= c['slot'] < x['promoted'] + 20000 and c['id'] in seen]
+            before = [seen[c['id']][0] - c['slot'] for c in cards if x['task'] - 20000 <= c['slot'] < x['task'] and c['id'] in seen]
+            print(' ', role, 'install', n, 'task ms', x['promoted'] - x['task'], '| field held max ms', max((c.get('held', 0) for c in win), default=0), '| longest card in 20 s after', round(max(after)) if after else None, '| median card in 20 s before', round(statistics.median(before)) if before else None, '| cards in stretch', len(win), 'never shown', sum(c['id'] not in seen for c in win))

@@ -1,0 +1,49 @@
+"""Phase 579: the variant table and, per case, the variants that fail it, from variants.json.
+python3 -I variant-table.py variants.json [extra.json ...]"""
+import json, sys
+short = {
+  'historyCommandProgress.test.ts > names the steps of each command, for an account with one device and with several': 'U1',
+  'historyCommandProgress.test.ts > follows a sole device’s Create through its five steps, counting each replay’s uploads and pages': 'U2',
+  'historyCommandProgress.test.ts > leaves the plan, and stops numbering, when the command takes another path': 'U3',
+  'historyCommandProgress.test.ts > under phase 578’s changing pace, never shows less than is left at a pace it has measured, follows each change, and never counts down without replies': 'U4',
+  'historyCommandProgress.test.ts > measures over five seconds, so a steady pace with bursts does not swing the figure with each burst': 'U5',
+  'historyCommandProgress.test.ts > shows no figure before three replies, or for a replay whose pages it has not measured': 'U6',
+  'historyCommandProgress.test.ts > never sits at its smallest figure while work goes on without replies, and never at zero': 'U7',
+  'historyCommandProgress.test.ts > copies only well-formed facts across the Worker boundary': 'U8',
+  'historyCommandProgress.test.ts > tells its listeners at most four times a second however fast the replay goes, never inside the command, and clears a command’s facts when it ends': 'U9',
+  'accountHistoryProgress.test.tsx > names each step, numbered from its plan, and only the step when a plan has one or the command left it': 'P1',
+  'accountHistoryProgress.test.tsx > says how far a replay is and about how long is left, in rounded units, and never a figure before one is measured': 'P2',
+  'accountHistoryProgress.test.tsx > says it is going slower only while most of the measured time went to waiting for the allowance': 'P3',
+  'accountHistoryProgress.test.tsx > every sentence is a step, a count, an estimate or the reason it is slower, never a promise': 'P4',
+  'accountHistoryProgress.test.tsx > shows the running command’s step, count, estimate and bar, updates them each second, and after it the status exactly as before': 'P5',
+  'accountHistoryProgress.test.tsx > without a progress view, or with none of its own, says what it said before': 'P6',
+  'accountHistoryProgress.test.tsx > every refusal and failure reads exactly as before, after a command whose progress was shown': 'P7',
+  'accountHistoryProgress.test.tsx > says a snapshot waits for another device in words a person can act on, and never beside a bound warning that contradicts it': 'P8',
+  'accountHistory.test.tsx > says where this device’s saved snapshot stands and what discarding affects': 'H544',
+  'accountSessionBridge.test.ts > carries a history command’s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends': 'B1',
+  'historyCommandSteps.test.ts > phase 579: a Create at 2,207 positions tells its observer each of its five steps in order, every reply and both replays’ counts up to the total, its last reply after its last request, and sends exactly what it sends without one': 'R1',
+  'historyCommandSteps.test.ts > phase 579: an observer that throws, one whose promise never settles and one whose promise rejects change nothing the command sends, saves or returns, and hold up nothing': 'R2',
+  'historyCommandSteps.test.ts > phase 579: the owner hands every history command, the page’s and the automatic scheduler’s, an observer on its steps, and shows one progress view (source text)': 'R3',
+}
+results = {}
+for path in sys.argv[1:]:
+    for r in json.load(open(path))['results']:
+        results[r['id']] = r
+by_case = {}
+print('| Variant | File | What | Fails |')
+print('|---|---|---|---|')
+for vid, r in results.items():
+    if vid == 'NONE':
+        continue
+    names = []
+    for f in r['failed']:
+        n = short.get(f, f)
+        names.append(n)
+        by_case.setdefault(n, []).append(vid)
+    print('| %s | `%s` | %s | %s |' % (vid, r['file'], r['what'], ', '.join(sorted(set(names))) or '**none**'))
+print()
+for k in sorted(set(short.values())):
+    print(k, ':', ', '.join(by_case.get(k, [])) or 'none')
+none = results.get('NONE')
+if none:
+    print('\nNONE: quick passed %d, steps passed %d, failed %s' % (none['quick']['passed'], none['steps']['passed'], none['failed']))

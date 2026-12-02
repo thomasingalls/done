@@ -1,0 +1,29 @@
+{
+ "before": {
+  "src/account/automaticHistoryMaintenance.ts": "4c7c917407c05f692e553f23b4533a7f4db1a675497b5ac8d9b8027282b38b3b"
+ },
+ "results": {
+  "NONE": {
+   "unit": {
+    "passed": 45,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "B3": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "a decision stays due while something is pending, so the scheduler keeps inspecting",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 44,
+    "failed": [
+     "automaticServiceHistory.test.ts: phase 584, at review: a decided Create is dropped when the look finds another device\u2019s snapshot pending, also when verifying it is then refused: the scheduler waits for an event and does not keep inspecting"
+    ],
+    "exit": 1
+   },
+   "seconds": 3.1
+  }
+ }
+}

@@ -87,7 +87,12 @@ it('an appended interior page shares one parse across classification, epoch and 
   expect(decodeInboundRequest).toHaveBeenCalledTimes(1);
   t.dispose();
   expect(sameAccountLedger(next!, await f.full(records))).toBe(true);
-  expect(accountLedgerIndexUsage(next!, records, f.memo.ownedBytes()).eligible).toBe(true);
+  // Phase 567: eligibility is no longer a property; the logical count stays exact (the page's
+  // seven admitted positions on one physical row) and is reported, never compared.
+  expect(accountLedgerIndexUsage(next!, records, f.memo.ownedBytes()).logicalRows).toBe(
+    records.length + 6,
+  );
+  expect(next!.indexes).toBeDefined();
   for (const [n, r] of next!.inbound.peers!.get(f.f.f.input.producer)!.retained)
     expect(decodeNetworkEnvelope(r.envelope).seq).toBe(n);
   eraseUnretained(next, records);

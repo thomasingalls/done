@@ -1,0 +1,24 @@
+// Codex's control case for finding 3 of its correctness review of phase 578 (2026-11-29), copied
+// unchanged from its disposable copy of test/historyCommandSteps.test.ts as handed back (lines 2131 to
+// the end). It uses that file's helpers. Filed by the coordinating session.
+
+it('review: a fresh progress check after signing can outlive the signed request', async () => {
+  const a=await account(3), s=besideSync(a);
+  const actualNow=Date.now.bind(Date);
+  let offset=0, loads=0, admissions=0;
+  vi.spyOn(Date,'now').mockImplementation(()=>actualNow()+offset);
+  const storage = {...a.storage, load: async (...args: Parameters<typeof a.storage.load>)=>{
+    const value=await a.storage.load(...args);
+    if(++loads===2) offset+=31_000;
+    return value;
+  }};
+  const background={...a.access,async admit(){
+    admissions++;
+    if(admissions===1)s.replaceCustody();
+    return ()=>{};
+  }};
+  const result=await settled(s.run('inspect',storage,background));
+  console.log('review delayed progress',{error:'error' in result ? String(result.error):'none',loads,admissions,sent:a.requests.length});
+  expect('error' in result && String(result.error)).toMatch(/expired/i);
+  expect(a.requests.length).toBe(0);
+});

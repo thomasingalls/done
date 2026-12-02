@@ -1,0 +1,613 @@
+/** TEMPORARY lab 583 (removed after the runs, never committed; filed as .txt in the phase 583
+ * record). From phase 579's harness (itself phase 578's): the same seed, in-process service, relay,
+ * gateway and unlock. What is new: nothing is pressed. Both devices type a card every 0.4 s from the
+ * moment they open, with no ten-second gap, and the automatic history scheduler is watched through
+ * the lab build's records in the Account Worker. Device A opens first; B opens when A's first
+ * automatic command has ended (or after LAB_B_FALLBACK_MS). Typing stops once a prune has ended and
+ * neither device has had anything due for LAB_QUIET_STOP_MS, or at LAB_MAX_TYPING_MS; the control
+ * stops LAB_CONTROL_TYPING_MS after B starts typing.
+ *
+ * Each key's time to show is measured in the page, from the keydown's own time stamp to the
+ * animation frame after its input event; each card's from Enter's keydown to the card in the page
+ * (and the frame after); each card's arrival on the other device from the same Enter keydown.
+ *
+ * Env: LAB_SNAPSHOT (dir with service/A/B/seed.json), LAB_BUILD, LAB_OUT, LAB_RTT, LAB_NAME,
+ * LAB_CONTROL=1, LAB_TYPE_MS (400), LAB_MAX_TYPING_MS, LAB_QUIET_STOP_MS, LAB_B_FALLBACK_MS,
+ * LAB_CONTROL_TYPING_MS, LAB_TIMEOUT_MS. */
+import { test, expect, chromium, type Page, type BrowserContext, type Worker } from '@playwright/test';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createServer, connect, type Socket } from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
+import { startDevelopmentAccountServer } from '../../../account-service/development-server.ts';
+import { startAccountGateway } from '../../lib/account-gateway.mjs';
+import { restoreAuthenticator, type SavedCredential } from '../../../test/packaged-account/devices';
+
+const port = 54611;
+const servicePort = 54624;
+const relayPort = 54625;
+const origin = `http://localhost:${port}`;
+type Role = 'A' | 'B';
+type Actor = { role: Role; joined: boolean; code: string; credentials: SavedCredential[] };
+const SEL = '.day-panel[data-active="true"] .collection[data-section="done"] .compose-field';
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
+
+const foreign = () => {
+  try {
+    return execFileSync('pgrep', ['-fl', 'vitest|playwright test|node --test'], {
+      encoding: 'utf8',
+      timeout: 5000,
+    })
+      .split('\n')
+      .filter((l) => l.trim() && !l.includes('lab583'))
+      .map((l) => l.slice(0, 160));
+  } catch {
+    return [];
+  }
+};
+
+/** Delays every chunk by half the round trip in each direction, preserving order (lab 578's). */
+function startRelay(listen: number, target: number, rtt: number) {
+  const half = rtt / 2;
+  const pipe = (from: Socket, to: Socket) => {
+    let chain = Promise.resolve();
+    from.on('data', (chunk) => {
+      chain = chain.then(
+        () =>
+          new Promise<void>((r) =>
+            setTimeout(() => {
+              if (!to.destroyed) to.write(chunk);
+              r();
+            }, half),
+          ),
+      );
+    });
+    from.on('end', () => void chain.then(() => to.end()));
+    from.on('error', () => to.destroy());
+    from.on('close', () => void chain.then(() => to.destroy()));
+  };
+  const server = createServer((client) => {
+    const upstream = connect(target, '127.0.0.1');
+    pipe(client, upstream);
+    pipe(upstream, client);
+  });
+  return new Promise<{ close(): Promise<void> }>((accept) =>
+    server.listen(listen, '127.0.0.1', () =>
+      accept({ close: () => new Promise((r) => server.close(() => r())) }),
+    ),
+  );
+}
+
+/** Installed in each page: cards seen (MutationObserver records only, no whole-page scans), each
+ * compose key's keydown stamp, input time and next frame, and the input-waiting banner. */
+const install = () => {
+  const g = globalThis as unknown as { __lab583?: unknown };
+  if (g.__lab583) return;
+  const RX = /zq[AB]\d+w/g;
+  const state = {
+    seen: {} as Record<string, [number, number]>,
+    keys: [] as [number, number, number, string, string][],
+    banner: [] as [number, string][],
+  };
+  g.__lab583 = state;
+  const origin = performance.timeOrigin;
+  const mark = (el: Element) => {
+    const m = (el.textContent ?? '').match(RX);
+    if (!m) return;
+    const now = Date.now();
+    for (const id of m)
+      if (!state.seen[id]) {
+        const rec: [number, number] = [now, 0];
+        state.seen[id] = rec;
+        requestAnimationFrame(() => {
+          rec[1] = Date.now();
+        });
+      }
+  };
+  new MutationObserver((list) => {
+    for (const m of list) {
+      if (m.type === 'characterData') {
+        const c = m.target.parentElement?.closest('.card');
+        if (c) mark(c);
+        continue;
+      }
+      for (const n of m.addedNodes) {
+        if (n.nodeType === Node.TEXT_NODE) {
+          const c = n.parentElement?.closest('.card');
+          if (c) mark(c);
+          continue;
+        }
+        if (n.nodeType !== Node.ELEMENT_NODE) continue;
+        const el = n as Element;
+        const c = el.closest('.card');
+        if (c) mark(c);
+        else for (const cc of el.querySelectorAll('.card')) mark(cc);
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  let lastKd = 0,
+    lastKey = '';
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      const el = e.target as HTMLTextAreaElement | null;
+      if (!el?.classList?.contains('compose-field')) return;
+      lastKd = origin + e.timeStamp;
+      lastKey = e.key;
+      if (e.key === 'Enter') state.keys.push([lastKd, 0, 0, 'Enter', el.value]);
+    },
+    true,
+  );
+  document.addEventListener(
+    'input',
+    (e) => {
+      const el = e.target as HTMLTextAreaElement | null;
+      if (!el?.classList?.contains('compose-field')) return;
+      const rec: [number, number, number, string, string] = [lastKd, Date.now(), 0, lastKey, el.value];
+      state.keys.push(rec);
+      requestAnimationFrame(() => {
+        rec[2] = Date.now();
+      });
+    },
+    true,
+  );
+  let banner = '';
+  setInterval(() => {
+    const text = document.querySelector('aside.workspace-status')?.textContent ?? '';
+    if (text !== banner) {
+      banner = text;
+      state.banner.push([Date.now(), text]);
+    }
+  }, 100);
+};
+
+test.setTimeout(Number(process.env['LAB_TIMEOUT_MS'] ?? 40 * 60 * 1000));
+test('lab583 automatic history under typing', async () => {
+  const snapshot = process.env['LAB_SNAPSHOT']!,
+    build = process.env['LAB_BUILD']!,
+    out = process.env['LAB_OUT']!,
+    rtt = Number(process.env['LAB_RTT'] ?? 0),
+    control = process.env['LAB_CONTROL'] === '1',
+    typeMs = Number(process.env['LAB_TYPE_MS'] ?? 400),
+    maxTypingMs = Number(process.env['LAB_MAX_TYPING_MS'] ?? 22 * 60000),
+    quietStopMs = Number(process.env['LAB_QUIET_STOP_MS'] ?? 70000),
+    bFallbackMs = Number(process.env['LAB_B_FALLBACK_MS'] ?? 75000),
+    controlTypingMs = Number(process.env['LAB_CONTROL_TYPING_MS'] ?? 180000);
+  for (const p of [port, servicePort, relayPort])
+    try {
+      execFileSync('lsof', ['-nP', `-iTCP:${p}`, '-sTCP:LISTEN'], { timeout: 5000 });
+      throw Error('lab port busy: ' + p);
+    } catch (e) {
+      if ((e as Error).message.startsWith('lab port busy')) throw e;
+    }
+  const work = join(dirname(out), 'work-' + Date.now());
+  mkdirSync(work, { recursive: true });
+  for (const name of ['service', 'A', 'B', 'seed.json'])
+    cpSync(join(snapshot, name), join(work, name), { recursive: true });
+  const actors = (JSON.parse(readFileSync(join(work, 'seed.json'), 'utf8')) as { actors: Actor[] })
+    .actors;
+  const backend = await startDevelopmentAccountServer({
+    directory: join(work, 'service'),
+    port: servicePort,
+    policy: { origin, rpId: 'localhost' },
+    networkSessions: true,
+    membershipContinuation: true,
+  });
+  const relay = rtt > 0 ? await startRelay(relayPort, servicePort, rtt) : undefined;
+  const app = await startAccountGateway({
+    port,
+    origin,
+    servicePort: relay ? relayPort : servicePort,
+    packaged: build,
+  });
+  const result: Record<string, unknown> = {
+    snapshot,
+    build,
+    rtt,
+    control,
+    typeMs,
+    foreignAtStart: foreign(),
+    startedAt: Date.now(),
+  };
+  const errors: string[] = [];
+  const failures: [number, Role, string, number][] = [];
+  let accountResponses = 0;
+  const contexts: BrowserContext[] = [];
+  const pages: Partial<Record<Role, Page>> = {};
+  const db = new DatabaseSync(join(work, 'service', 'account.sqlite'), { readOnly: true });
+  const records = () =>
+    db
+      .prepare(
+        'SELECT sequence, admission IS NOT NULL AS admitted, length(checkpoint) AS bytes FROM history_checkpoint_records ORDER BY sequence',
+      )
+      .all();
+  const cards: Record<string, unknown>[] = [];
+  const typingErrors: string[] = [];
+  const panelLog: { t: number; role: Role; sample: unknown }[] = [];
+  const sched: Record<Role, unknown[][]> = { A: [], B: [] };
+  const owner: Partial<Record<Role, Worker>> = {};
+  const marks: Record<string, number> = {};
+  let stopTyping = false;
+  try {
+    const open = async (actor: Actor) => {
+      const context = await chromium.launchPersistentContext(join(work, actor.role), {
+        headless: true,
+        baseURL: origin,
+        timezoneId: 'Europe/Paris',
+        viewport: { width: 1280, height: 900 },
+      });
+      contexts.push(context);
+      context.setDefaultTimeout(60000);
+      const page = context.pages()[0] ?? (await context.newPage());
+      page.on('pageerror', (e) => errors.push(`${Date.now()} ${actor.role} pageerror ${e.message}`));
+      page.on('console', (m) => {
+        if (m.type() === 'error')
+          errors.push(`${Date.now()} ${actor.role} console ${m.text().slice(0, 300)}`);
+      });
+      page.on('response', (r) => {
+        if (!r.url().includes('/account/')) return;
+        accountResponses++;
+        if (r.status() >= 400)
+          failures.push([Date.now(), actor.role, new URL(r.url()).pathname, r.status()]);
+      });
+      await restoreAuthenticator(page, actor.credentials);
+      await page.goto('/');
+      await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+      await page.reload();
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, {
+        timeout: 30000,
+      });
+      const codeEntry = page.getByLabel('Unlock code', { exact: true });
+      const saved = page.getByRole('button', { name: /^Unlock Device owner|Resume device connection/ });
+      await expect
+        .poll(async () => (await codeEntry.isVisible()) || (await saved.first().isVisible()), {
+          timeout: 60000,
+        })
+        .toBe(true);
+      if (!(await codeEntry.isVisible())) await saved.first().click();
+      await codeEntry.fill(actor.code);
+      const clickAt = Date.now();
+      marks['unlock' + actor.role] = clickAt;
+      await page
+        .getByRole('button', {
+          name: actor.joined ? 'Unlock enrollment' : 'Confirm code and unlock with passkey',
+          exact: true,
+        })
+        .first()
+        .click({ timeout: 15000 });
+      await page.locator('.shell').waitFor({ state: 'visible', timeout: 300000 });
+      marks['shell' + actor.role] = Date.now();
+      if (actor.joined)
+        await expect
+          .poll(
+            async () =>
+              (await page.locator('#menu details[data-menu-section="Data"]').count()) > 0 &&
+              !(await page.getByRole('button', { name: 'Unlock enrollment' }).isVisible()),
+            { timeout: 300000, intervals: [100] },
+          )
+          .toBe(true);
+      await page.locator(SEL).waitFor({ state: 'attached', timeout: 120000 });
+      await page.evaluate(install);
+      marks['ready' + actor.role] = Date.now();
+      return page;
+    };
+    const dataMenu = async (page: Page) => {
+      await page
+        .locator('#menu details[data-menu-section="Data"]')
+        .waitFor({ state: 'attached', timeout: 120000 });
+      const trigger = page.getByRole('button', { name: 'Open menu', exact: true });
+      if ((await trigger.isVisible()) && (await page.locator('.shell').getAttribute('data-menu')) !== 'open')
+        await trigger.click();
+      const section = page.locator('#menu details[data-menu-section="Data"]');
+      if ((await section.getAttribute('open')) === null) await section.locator('summary').click();
+    };
+    const openPanel = async (page: Page) => {
+      await dataMenu(page);
+      const region = page.getByRole('region', { name: 'History maintenance', exact: true });
+      if (!(await region.isVisible()))
+        await page.getByRole('button', { name: 'History maintenance', exact: true }).click();
+    };
+    const findOwner = async (page: Page) => {
+      let best: Worker | undefined,
+        bestN = 0;
+      for (const w of page.workers()) {
+        const n = await w
+          .evaluate(() => (globalThis as { __lab578?: { s?: unknown[] } }).__lab578?.s?.length ?? -1)
+          .catch(() => -1);
+        if (n > bestN) {
+          best = w;
+          bestN = n;
+        }
+      }
+      return best;
+    };
+    const pullSched = async (role: Role) => {
+      const page = pages[role];
+      if (!page) return;
+      owner[role] ??= await findOwner(page);
+      const w = owner[role];
+      if (!w) return;
+      const from = sched[role].length;
+      const got = await w
+        .evaluate(
+          (from) =>
+            ((globalThis as { __lab578?: { s?: unknown[][] } }).__lab578?.s?.slice(from) ?? null) as
+              | unknown[][]
+              | null,
+          from,
+        )
+        .catch(() => null);
+      if (got) sched[role].push(...got);
+      else owner[role] = undefined;
+    };
+    const panelText = (page: Page) =>
+      page
+        .evaluate(() => {
+          const hist = document.querySelector('section[aria-label="History maintenance"]');
+          const status = hist?.querySelector('[role="status"]');
+          const lines: string[] = [];
+          for (let n = status?.nextElementSibling; n && n.tagName === 'P'; n = n.nextElementSibling)
+            lines.push(n.textContent ?? '');
+          const bar = hist?.querySelector('progress');
+          return {
+            open: !!hist,
+            status: status?.textContent ?? null,
+            lines,
+            bar: bar ? [bar.value, bar.max] : null,
+            alert: hist?.querySelector('[role="alert"]')?.textContent ?? null,
+            buttons: hist
+              ? [...hist.querySelectorAll('button')].map(
+                  (b) => (b.textContent ?? '') + ((b as HTMLButtonElement).disabled ? ' (disabled)' : ''),
+                )
+              : [],
+            local:
+              document
+                .querySelector('section[aria-label="History on this device"]')
+                ?.textContent?.slice(0, 400) ?? null,
+          };
+        })
+        .catch(() => null);
+    const lastPanel: Partial<Record<Role, string>> = {};
+    let sampling = true;
+    const sampler = async (role: Role) => {
+      let lastText = 0;
+      while (sampling) {
+        await pullSched(role).catch(() => {});
+        if (Date.now() - lastText >= 2000 && pages[role]) {
+          lastText = Date.now();
+          const sample = await panelText(pages[role]!);
+          const key = JSON.stringify(sample);
+          if (sample && key !== lastPanel[role]) {
+            lastPanel[role] = key;
+            panelLog.push({ t: Date.now(), role, sample });
+          }
+        }
+        await sleep(1000);
+      }
+    };
+    const typeLoop = async (role: Role) => {
+      const page = pages[role]!;
+      const compose = page.locator(SEL);
+      let k = 0,
+        n = 0,
+        t0 = Date.now(),
+        panelOpened = false;
+      while (!stopTyping) {
+        let slot = t0 + k * typeMs;
+        const wait = slot - Date.now();
+        if (wait > 0) await sleep(wait);
+        else if (wait < -typeMs) {
+          // Behind by more than a slot: start again from now instead of typing a burst.
+          t0 = Date.now() - k * typeMs;
+          slot = Date.now();
+        }
+        if (stopTyping) break;
+        // Between two cards, once the Data menu exists: open History maintenance (no waiting for it).
+        if (
+          !panelOpened &&
+          k >= 1 &&
+          (await page.locator('#menu details[data-menu-section="Data"]').count()) > 0
+        ) {
+          panelOpened = true;
+          const s = Date.now();
+          await openPanel(page).catch((e) => typingErrors.push(`${role} panel ${String(e).slice(0, 200)}`));
+          marks['panel' + role] = Date.now() - s;
+          marks['panelAt' + role] = s;
+        }
+        const id = `zq${role}${++n}w`;
+        const ready = Date.now();
+        try {
+          await compose.focus({ timeout: 30000 });
+          let held = 0;
+          const clear = await compose.evaluate(
+            (el) => !(el as HTMLTextAreaElement).readOnly && (el as HTMLTextAreaElement).value === '',
+          );
+          if (!clear) {
+            const h0 = Date.now();
+            await page.waitForFunction(
+              (sel) => {
+                const el = document.querySelector(sel) as HTMLTextAreaElement | null;
+                return !!el && !el.readOnly && el.value === '';
+              },
+              SEL,
+              { polling: 10, timeout: 30000 },
+            );
+            held = Date.now() - h0;
+          }
+          const sent: number[] = [];
+          for (const ch of id) {
+            sent.push(Date.now());
+            await page.keyboard.type(ch);
+          }
+          const enter = Date.now();
+          await page.keyboard.press('Enter');
+          cards.push({ id, role, k, slot, ready, held, sent, enter, acked: Date.now() });
+        } catch (e) {
+          typingErrors.push(`${role} ${id} ${Date.now()} ${String(e).slice(0, 200)}`);
+          cards.push({ id, role, k, slot, ready, error: true });
+          await sleep(200);
+        }
+        k++;
+      }
+    };
+    const ended = (role: Role) =>
+      sched[role].filter((x) => x[1] === 'end' || x[1] === 'fail').length;
+    const running = (role: Role) => {
+      const xs = sched[role].filter((x) => x[1] === 'start' || x[1] === 'end' || x[1] === 'fail');
+      return xs.at(-1)?.[1] === 'start';
+    };
+    const lastWork = (role: Role) =>
+      Math.max(
+        0,
+        ...sched[role].filter((x) => x[1] === 'start' || x[1] === 'end' || x[1] === 'fail').map((x) => x[0] as number),
+      );
+    const notDue = (role: Role) => {
+      const s = sched[role].filter((x) => x[1] === 'sched').at(-1);
+      return !!s && s[8] === 'not-due';
+    };
+    const halted = (role: Role) =>
+      sched[role].filter((x) => x[1] === 'phase').at(-1)?.[2] === 'halted';
+
+    // Device A opens and types at once; its sampler watches the scheduler.
+    const actorA = actors.find((x) => x.role === 'A')!,
+      actorB = actors.find((x) => x.role === 'B')!;
+    pages.A = await open(actorA);
+    const typing: Promise<void>[] = [typeLoop('A')];
+    marks['typingA'] = Date.now();
+    const samplers: Promise<void>[] = [sampler('A')];
+    // B opens when A's first automatic command has ended, or at the fallback.
+    const bDeadline = marks['typingA'] + bFallbackMs;
+    while (Date.now() < bDeadline && ended('A') === 0) await sleep(500);
+    marks['openB'] = Date.now();
+    pages.B = await open(actorB);
+    typing.push(typeLoop('B'));
+    marks['typingB'] = Date.now();
+    samplers.push(sampler('B'));
+    const typingDeadline = marks['typingA'] + maxTypingMs;
+    if (control) {
+      await sleep(marks['typingB'] + controlTypingMs - Date.now());
+      result['stoppedBy'] = 'control-time';
+    } else {
+      for (;;) {
+        await sleep(1000);
+        const now = Date.now();
+        if (now > typingDeadline) {
+          result['stoppedBy'] = 'deadline';
+          break;
+        }
+        const pruned = (['A', 'B'] as const).some((r) =>
+          sched[r].some((x) => x[1] === 'end' && x[2] === 'prune' && x[5] === true),
+        );
+        const quiet = (['A', 'B'] as const).every(
+          (r) => !running(r) && notDue(r) && now - lastWork(r) >= quietStopMs,
+        );
+        if (pruned && quiet) {
+          result['stoppedBy'] = 'pruned-and-quiet';
+          break;
+        }
+        if ((['A', 'B'] as const).some(halted) && (['A', 'B'] as const).every((r) => !running(r))) {
+          await sleep(30000);
+          result['stoppedBy'] = 'halted';
+          break;
+        }
+      }
+    }
+    marks['stopTyping'] = Date.now();
+    stopTyping = true;
+    await Promise.all(typing);
+    marks['typingEnded'] = Date.now();
+    // Every card typed should reach both pages; bounded wait.
+    const typed = cards.filter((c) => !c.error).map((c) => c.id as string);
+    const settleDeadline = Date.now() + 120000;
+    let missing: Record<Role, string[]> = { A: [], B: [] };
+    while (Date.now() < settleDeadline) {
+      const seenA = (await pages.A!.evaluate(() => Object.keys((globalThis as any).__lab583.seen))) as string[];
+      const seenB = (await pages.B!.evaluate(() => Object.keys((globalThis as any).__lab583.seen))) as string[];
+      const a = new Set(seenA),
+        b = new Set(seenB);
+      missing = { A: typed.filter((id) => !a.has(id)), B: typed.filter((id) => !b.has(id)) };
+      if (!missing.A.length && !missing.B.length) break;
+      await sleep(1000);
+    }
+    marks['settled'] = Date.now();
+    result['missingAfterSettle'] = { A: missing.A.slice(0, 200), B: missing.B.slice(0, 200), counts: [missing.A.length, missing.B.length] };
+    sampling = false;
+    await Promise.all(samplers);
+    for (const role of ['A', 'B'] as const) await pullSched(role).catch(() => {});
+    // Everything the Worker recorded, and each page's records.
+    const workerDump = async (role: Role) => {
+      owner[role] ??= await findOwner(pages[role]!);
+      const w = owner[role];
+      const got = w
+        ? await w
+            .evaluate(() => {
+              const l = (globalThis as any).__lab578;
+              return {
+                realm: 'worker:' + location.pathname,
+                q: l.q,
+                h: l.h,
+                f: l.f,
+                p: l.p,
+                b: l.b,
+                gaps: l.gaps,
+                s: l.s,
+                u: l.u,
+                t: l.t,
+                w: l.w,
+                r: l.r,
+                schedules: l.schedules,
+              };
+            })
+            .catch((e: unknown) => ({ error: String(e) }))
+        : undefined;
+      if (got && !('error' in got)) return got;
+      // Fallback: the channel (any realm that answers with the scheduler's records).
+      return pages[role]!.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const bc = new BroadcastChannel('lab583');
+            const nonce = String(Math.random());
+            const replies: { n?: number }[] = [];
+            setTimeout(() => {
+              bc.close();
+              replies.sort((x, y) => (y.n ?? 0) - (x.n ?? 0));
+              resolve({ ...(replies[0] ?? { none: true }), via: 'channel' });
+            }, 3000);
+            bc.onmessage = (event: MessageEvent) => {
+              const m = event.data as { nonce?: string };
+              if (m?.nonce === nonce) replies.push(m as never);
+            };
+            bc.postMessage({ dump: true, from: 0, all: true, nonce });
+          }),
+      );
+    };
+    result['worker'] = { A: await workerDump('A'), B: await workerDump('B') };
+    result['page'] = {
+      A: await pages.A!.evaluate(() => (globalThis as any).__lab583),
+      B: await pages.B!.evaluate(() => (globalThis as any).__lab583),
+    };
+    result['finalPanels'] = { A: await panelText(pages.A!), B: await panelText(pages.B!) };
+    result['records'] = records();
+    result['foreignAtEnd'] = foreign();
+  } finally {
+    stopTyping = true;
+    result['marks'] = marks;
+    result['sched'] = sched;
+    result['cards'] = cards;
+    result['typingErrors'] = typingErrors.slice(0, 500);
+    result['panelLog'] = panelLog;
+    result['failures'] = failures;
+    result['accountResponses'] = accountResponses;
+    result['errors'] = errors.slice(0, 300);
+    result['endedAt'] = Date.now();
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, JSON.stringify(result));
+    db.close();
+    for (const c of contexts) await c.close().catch(() => {});
+    await app.close().catch(() => {});
+    await relay?.close().catch(() => {});
+    await backend.close().catch(() => {});
+    rmSync(work, { recursive: true, force: true });
+  }
+});

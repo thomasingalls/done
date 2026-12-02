@@ -1,0 +1,95 @@
+"""Phase 579: builds evidence.json from the run files in the record folder and the worktree.
+python3 -I make_evidence.py <worktree> <record folder>"""
+import gzip, hashlib, json, os, subprocess, sys
+
+W, R = sys.argv[1], sys.argv[2]
+BASE = '7447b14793fe0601f485a1e7d2acf732b44cf3c3'
+PRODUCT = ['src/crdt/historyCommandProgress.ts', 'src/crdt/historyCommand.ts', 'src/crdt/accountReceive.ts',
+           'src/crdt/accountSessionBridge.ts', 'src/account/deviceRoster.ts', 'src/ui/AccountHistory.tsx',
+           'src/ui/LocalHistoryMaintenance.tsx', 'src/ui/Menu.tsx']
+TESTS = ['test/historyCommandProgress.test.ts', 'test/accountHistoryProgress.test.tsx', 'test/accountHistory.test.tsx',
+         'test/accountSessionBridge.test.ts', 'test/historyCommandSteps.test.ts', 'test/packaged-account/history.spec.ts']
+
+
+def sha(path):
+    return hashlib.sha256(open(os.path.join(W, path), 'rb').read()).hexdigest()
+
+
+def base_sha(path):
+    p = subprocess.run(['git', 'show', BASE + ':' + path], cwd=W, capture_output=True)
+    return hashlib.sha256(p.stdout).hexdigest() if p.returncode == 0 else None
+
+
+def load(name):
+    p = os.path.join(R, name)
+    if name.endswith('.gz'):
+        return json.load(gzip.open(p))
+    return json.load(open(p))
+
+
+variants = load('variants.json')['results'] + load('variants-T4-P12.json')['results']
+first = load('variants-first.json')['results']
+labs = {}
+for name in ['lab-f0.json.gz', 'lab-f50.json.gz', 'lab-f0b.json.gz', 'lab-round1-tip0.json.gz', 'lab-round1-tip50.json.gz', 'lab-round1-tip0b.json.gz']:
+    d = load(name)
+    rows = []
+    for p in d['phases']:
+        if p.get('skipped'):
+            continue
+        rows.append({'cmd': p['name'], 'role': p['role'], 'durationMs': p.get('durationMs'),
+                     'samples': len(p.get('progress', [])),
+                     'progress': [{'t': s['t'], 'status': s['status'], 'lines': s['lines'], 'bar': s['bar']} for s in p.get('progress', [])],
+                     'after': (p.get('after') or {}).get('status')})
+    labs[name[4:-8]] = {'rtt': d['rtt'], 'commands': rows, 'errors': d.get('errors', [])[:20]}
+out = {
+    'phase': 579,
+    'date': '2026-11-29',
+    'slug': '579-history-command-progress',
+    'title': 'A history command says which step it is on and about how long it has left',
+    'base': {'tree': BASE, 'head': '30c2b4ad7', 'note': 'phase 578 uncommitted in the working tree; HEAD did not move'},
+    'operatorWords': {
+        '2026-11-27': "it would be extremely useful to give the user an indication of the amount of time any one of these particular steps is left. and if it's a multi-step thing, it'd be really nice to be able to give an estimate of the whole thing in addition to an estimate for the active phase, and an indicator of progress through phases",
+        '2026-11-28': "i'm happy to adopt these recommendations",
+        '2026-11-29': "i think we currently don't tell users clearly enough that they need to do this, but yes, keep so long as it's doing meaningful security work",
+        'phase565': 'Yes, shorten',
+    },
+    'coordinatingSession': {'rule': 'never word progress as a promise the app can break', 'brief': 'phase 579 brief'},
+    'flag': 'VITE_ACCOUNT_HISTORY_AUTO stays 0',
+    'deployed': False,
+    'productCodeChanged': True,
+    'presentationOnly': True,
+    'accountServiceChanged': False,
+    'storedOrWireFormatChanged': False,
+    'workerPageSnapshotFieldAdded': 'historyCommand (optional, presentation only, dropped when malformed)',
+    'productStringsChanged': True,
+    'productStringsAwaitOperator': True,
+    'loggingAdded': False,
+    'environmentSwitchOrTestHookAdded': False,
+    'phase575CoordinationChanged': False,
+    'phase578PacingChanged': False,
+    'sourceSha256': {p: sha(p) for p in PRODUCT},
+    'baseSha256': {p: base_sha(p) for p in PRODUCT},
+    'testSha256': {p: sha(p) for p in TESTS},
+    'testBaseSha256': {p: base_sha(p) for p in TESTS},
+    'parameters': {'paceWindowMs': 5000, 'paceMinRequests': 3, 'fastestRequestMs': 62.5, 'publishMs': 250,
+                   'longMs': 3600000, 'slowedWhenWaitingAtLeast': 0.5},
+    'plans': {
+        'create/one': ['check', 'prepare', 'send', 'verify', 'record'],
+        'create/several': ['check', 'prepare', 'send'],
+        'verify': ['check', 'verify', 'record'],
+        'resume/one': ['send-saved', 'verify', 'record'],
+        'resume/several': ['send-saved'],
+        'prune': ['check', 'prune'],
+        'discard': ['check', 'discard'],
+        'inspect': ['check'],
+    },
+    'variants': {
+        'final': [{'id': v['id'], 'file': v['file'], 'what': v['what'], 'failed': v['failed']} for v in variants],
+        'allCaught': all(v['failed'] for v in variants if v['id'] != 'NONE'),
+        'firstRun': [{'id': v['id'], 'failed': len(v['failed'])} for v in first],
+        'packagedOnly': {'M1': 'the menu does not pass the progress view: history.spec.ts:318 failed (m1-packaged.log)'},
+    },
+    'lab': labs,
+}
+json.dump(out, open(os.path.join(R, 'evidence.json'), 'w'), indent=1, ensure_ascii=False)
+print('evidence.json', len(json.dumps(out)))

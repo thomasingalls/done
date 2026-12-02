@@ -7,14 +7,21 @@ import {
   type OwnedPreparedReceiveQueue,
   type OwnedJournalFenceQueue,
 } from './admissionQueue';
+import { readOnlyAccountWorkspace, refuseIdentityWrite } from './readOnlyAccountWorkspace';
 import { accountBatchPolicy } from './accountBatchPolicy';
 import { accountLedgerMode } from './accountLedgerMode';
 import { accountTextMode } from './accountTextMode';
 import type { AccountWorkspaceOptions } from './accountWorkspace';
 
+import {
+  conditionalPageFold,
+  pageFoldEligibility,
+  type ConditionalFoldQueue,
+} from './pageFoldEligibility';
+
 export type AccountWorkspacePort = Pick<
   AdmittedWorkspace,
-  'status' | 'whenDurable' | 'subscribe' | 'onStatus' | 'close'
+  'identityReadOnly' | 'status' | 'whenDurable' | 'subscribe' | 'onStatus' | 'close'
 > & {
   /** Original Page surface, with owned bytes. Worker scheduling uses data-free localChanges. */
   outgoing?: AdmittedWorkspace['outgoing'];
@@ -39,6 +46,7 @@ export function listenToLocalWorkspaceChanges(
 export interface AccountWorkspaceQueues<W extends AccountWorkspacePort> {
   readonly workspace: W;
   readonly enqueue: OwnedReceiveQueue;
+  readonly tryFold: ConditionalFoldQueue;
   readonly prepare: OwnedPreparedReceiveQueue;
   readonly journalFence?: OwnedJournalFenceQueue;
 }
@@ -58,7 +66,17 @@ export const createPageAccountWorkspace: AccountWorkspaceFactory<AdmittedWorkspa
   carrier,
   deviceId,
   options,
+  owner,
 ) => {
+  if (owner?.isIdentityReadOnly()) {
+    const workspace = await readOnlyAccountWorkspace(carrier, options.identity, deviceId);
+    return {
+      workspace,
+      enqueue: refuseIdentityWrite,
+      prepare: refuseIdentityWrite,
+      tryFold: refuseIdentityWrite,
+    };
+  }
   let enqueue!: OwnedReceiveQueue,
     prepare!: OwnedPreparedReceiveQueue,
     journalFence!: OwnedJournalFenceQueue;
@@ -97,5 +115,9 @@ export const createPageAccountWorkspace: AccountWorkspaceFactory<AdmittedWorkspa
       ? accountTextMode(import.meta.env?.['VITE_ACCOUNT_TEXT_ADMISSION'])
       : 'reference',
   );
-  return { workspace, enqueue, prepare, journalFence };
+  const tryFold = conditionalPageFold(
+    pageFoldEligibility(carrier.signal, () => workspace.status),
+    enqueue,
+  );
+  return { workspace, enqueue, prepare, journalFence, tryFold };
 };

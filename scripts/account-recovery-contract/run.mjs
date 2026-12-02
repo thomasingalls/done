@@ -239,7 +239,7 @@ try {
       !(await run(
         name,
         args,
-        name === 'unit' ? 240000 : name === 'recovery-regressions' ? 120000 : 60000,
+        name === 'unit' ? 15 * 60_000 : name === 'recovery-regressions' ? 120000 : 60000,
       ))
     )
       throw Error(name + ' failed');

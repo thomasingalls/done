@@ -1,0 +1,529 @@
+// @vitest-environment node
+/** LAB 567i probe (never committed): the Account owner's ledger validation at real sizes.
+ *
+ * Replicates `validate` in src/crdt/accountReceive.ts (composed worker owner, incremental mode,
+ * shared record ownership): the same verified-records cache, the same verification memo and
+ * inbound coverage owned across calls, `checkFull` (census, witness, successor, spool, delivery,
+ * inbound, self receive, memo retain, index build) and the incremental continuation
+ * (extendAccountLedger, inbound continuation, self receive, index recheck). No source change other
+ * than the index-bound knob. Real WebCrypto, real signed fixture rows (memberFixture variant).
+ *
+ * Environment: OWN (own positions), PEER (received positions), SENDS (sent positions per mode),
+ * MODES (comma list of 'indexed' and 'full'), OWNDOC ('persistent' or 'fresh'), OUT (JSON path). */
+import { it, vi } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
+
+setFlagsFromString('--expose_gc');
+const gc = runInNewContext('gc') as () => void;
+const heap = () => {
+  gc();
+  gc();
+  const m = process.memoryUsage();
+  return m.heapUsed + m.arrayBuffers;
+};
+
+const W = process.cwd();
+const OWN = Number(process.env['OWN'] ?? 200),
+  PEER = Number(process.env['PEER'] ?? 20),
+  SENDS = Number(process.env['SENDS'] ?? 2),
+  MODES = (process.env['MODES'] ?? 'indexed,full').split(','),
+  OWNDOC = process.env['OWNDOC'] ?? 'persistent',
+  OUT = process.env['OUT'];
+const lab = ((globalThis as Record<string, unknown>)['__lab567'] = {} as {
+  indexMaxRows?: number;
+  indexMaxBytes?: number;
+});
+
+it('ledger validation at size', async () => {
+  const log = (s: string) => process.stderr.write(s + '\n');
+  const L = await import(W + '/src/crdt/incrementalAccountLedger');
+  const IL = await import(W + '/src/crdt/inboundLedger');
+  const SR = await import(W + '/src/crdt/spoolRecord');
+  const DR = await import(W + '/src/crdt/deliveryRecord');
+  const SS = await import(W + '/src/crdt/accountSyncState');
+  const AS = await import(W + '/src/crdt/accountSuccessor');
+  const AI = await import(W + '/src/crdt/accountInbound');
+  const VM = await import(W + '/src/crdt/verificationMemo');
+  const VR = await import(W + '/src/crdt/verifiedRecords');
+  const CR = await import(W + '/src/crdt/contentRecord');
+  // @ts-expect-error JavaScript fixture.
+  const { memberFixture } = await import(W + '/scripts/performance/ledger-bound/fixture.mjs');
+
+  // ---- History: OWN own positions and PEER received positions, interleaved evenly.
+  const built = performance.now();
+  const f = await memberFixture({ persistentOwnDoc: OWNDOC === 'persistent' });
+  const ratio = PEER ? OWN / PEER : Infinity;
+  let peers = 0;
+  for (let i = 0; i < OWN; i++) {
+    await f.appendOwn();
+    while (peers < PEER && (peers + 1) * ratio <= i + 1) {
+      await f.appendPeer();
+      peers++;
+    }
+  }
+  while (peers < PEER) {
+    await f.appendPeer();
+    peers++;
+  }
+  const historyMs = performance.now() - built;
+  const ctx = f.ctx;
+  const route = ctx.route,
+    base = ctx.inbound,
+    publicKey = ctx.signer,
+    installed = ctx.installation.successor,
+    membership = ctx.installation.membership;
+  const rows = f.rows as { seq: number; gen: number; kind: string; bytes: Uint8Array }[];
+  const isEvent = (row: { kind: string; bytes: Uint8Array }) =>
+    row.kind === 'heads' ||
+    (row.kind === 'outbound' &&
+      !new TextDecoder().decode(row.bytes.subarray(0, 32)).startsWith('["done/source-capture/v1"'));
+  let witness = CR.emptySpoolWitness();
+  let witnessed = 0;
+  const witnessThrough = async (n: number) => {
+    for (; witnessed < n; witnessed++)
+      if (isEvent(rows[witnessed]!))
+        witness = await SR.extendSpoolWitness(witness, rows[witnessed]!.bytes, crypto.subtle);
+  };
+  await witnessThrough(rows.length);
+  const counterAt = () => ({
+    v: 2 as const,
+    store_id: 'ee'.repeat(32),
+    intent: '04'.repeat(16),
+    active_gen: 1,
+    next_seq: rows.length + 1,
+    reserved: { 1: rows.length },
+    spool: { ...witness },
+    mac: new Uint8Array(32),
+  });
+  const rawBytes = rows.reduce((n, r) => n + r.bytes.length, 0);
+  // Bytes and rows by kind and record tag (JSON tag and entry type where present).
+  const byKind: Record<string, { rows: number; bytes: number }> = {};
+  for (const r of rows) {
+    let tag = r.kind;
+    if (r.kind !== 'update' && r.kind !== 'state') {
+      const head = new TextDecoder().decode(r.bytes.subarray(0, 48));
+      const m = /^\["([^"]+)"/.exec(head);
+      tag += ':' + (m ? m[1] : 'binary');
+      if (m && (m[1] === 'done/account-spool/v1' || m[1] === 'done/account-delivery/v1')) {
+        const text = new TextDecoder().decode(r.bytes);
+        const t = /"(position|attempt|envelope|submission|response|retry|position-batch)"/.exec(text);
+        tag += ':' + (t ? t[1] : '?');
+      }
+    }
+    const e = (byKind[tag] ??= { rows: 0, bytes: 0 });
+    e.rows++;
+    e.bytes += r.bytes.length;
+  }
+  log('KINDS ' + JSON.stringify(byKind));
+  log(
+    `HISTORY own=${OWN} peer=${PEER} rows=${rows.length} rawBytes=${rawBytes} historyMs=${Math.round(historyMs)}`,
+  );
+
+  // ---- The owner replica (accountReceive.ts openAccountReceiveOwner, composed, incremental).
+  const owner = () => {
+    const verified = VR.createVerifiedRecords<import('../../../src/crdt/incrementalAccountLedger').AccountLedgerView>(
+      { ownResults: true },
+    );
+    const memo = VM.createVerificationMemo(),
+      coverage = IL.createInboundCoverage({ incremental: true, direct: true });
+    const subtle = crypto.subtle;
+    const reuse = { memo, current: () => {} };
+    const lifetime = { assertCurrent: () => {} };
+    const stages: Record<string, number> = {};
+    const timed = async <T>(name: string, f: () => Promise<T> | T): Promise<T> => {
+      const t = performance.now();
+      try {
+        return await f();
+      } finally {
+        stages[name] = (stages[name] ?? 0) + performance.now() - t;
+      }
+    };
+    let adopted: boolean | undefined;
+    const counts = { full: 0, incremental: 0, incrementalRefused: 0, fullMs: 0, incMs: 0 };
+    const validate = async (records: typeof rows, counter: ReturnType<typeof counterAt>) => {
+      adopted = undefined;
+      const checkFull = async (records: typeof rows) => {
+        const t0 = performance.now();
+        counts.full++;
+        const syntaxTurn = AI.createInboundReceiptTurn();
+        try {
+          const checking = await timed('coverageBind', () => coverage.bind(records as never));
+          const census = await timed('census', () =>
+            IL.inspectInbound(records as never, route, base, undefined, syntaxTurn),
+          );
+          await timed('witness', () =>
+            SR.verifySpoolWitness(census.delivery.spool, counter as never, subtle, reuse),
+          );
+          await timed('successor', () =>
+            AS.verifyInstalledSuccessor(
+              census.delivery.spool,
+              route,
+              installed,
+              subtle,
+              reuse,
+              membership,
+              syntaxTurn,
+            ),
+          );
+          await timed('spool', () =>
+            SR.verifySpool(
+              census.delivery.spool,
+              route,
+              new Map([...(base.retainedGenerationKeys ?? []), [base.generation, base.generationKey]]),
+              publicKey,
+              subtle,
+              reuse,
+            ),
+          );
+          const delivery = await timed('delivery', () =>
+            DR.verifyDelivery(census.delivery, route, base.authority, publicKey, subtle, reuse),
+          );
+          const inbound = await timed('inbound', () =>
+            IL.verifyInboundLedger(
+              census,
+              records as never,
+              base,
+              lifetime,
+              { memo, coverage: checking },
+              undefined,
+              syntaxTurn,
+            ),
+          );
+          await timed('selfReceive', () =>
+            SS.advanceSelfReceive(census.delivery, delivery, inbound, route, (updates) =>
+              checking.check(records as never, updates),
+            ),
+          );
+          await timed('memoRetain', () =>
+            memo.retain(
+              new Set([
+                'admission-prefix',
+                ...census.delivery.spool.positions.flatMap((p) => [
+                  'spool:' + p.position,
+                  'link:' + p.position,
+                ]),
+                ...census.delivery.spool.events.map((_, i) => 'witness:' + i),
+                ...census.delivery.entries.map((e) => 'delivery:' + e.record.seq),
+                ...census.entries.flatMap(IL.inboundMemoSlots),
+                ...census.installations.map((e) => 'history:' + e.record.seq),
+              ]),
+            ),
+          );
+          const result: import('../../../src/crdt/incrementalAccountLedger').AccountLedgerView = {
+            delivery,
+            inbound,
+            census,
+          };
+          const indexes = await timed('indexBuild', () =>
+            L.indexVerifiedLedger(
+              result,
+              records as never,
+              route,
+              counter as never,
+              subtle,
+              memo.ownedBytes(),
+              'shared',
+              syntaxTurn,
+            ),
+          );
+          if (indexes) result.indexes = indexes;
+          syntaxTurn.complete(result);
+          adopted = !!result.indexes;
+          return result;
+        } finally {
+          syntaxTurn.dispose();
+          counts.fullMs += performance.now() - t0;
+        }
+      };
+      const extend = async (
+        previous: import('../../../src/crdt/incrementalAccountLedger').AccountLedgerView,
+        before: readonly import('../../../src/crdt/contentRecord').OpenedRecord[],
+        candidate: import('../../../src/crdt/contentRecord').OpenedRecord[],
+      ) => {
+        const t0 = performance.now();
+        const syntaxTurn = AI.createInboundReceiptTurn();
+        try {
+          const next = await timed('extend', () =>
+            L.extendAccountLedger(
+              previous,
+              before,
+              candidate,
+              route,
+              counter as never,
+              base,
+              publicKey,
+              subtle,
+              { memo, current: () => {}, recordOwnership: 'shared' },
+              () => coverage.prepare(candidate) === 'equivalent',
+              syntaxTurn,
+            ),
+          );
+          if (!next) {
+            counts.incrementalRefused++;
+            return;
+          }
+          counts.incremental++;
+          const checking = await timed('incCoverageBind', () => coverage.bind(candidate));
+          const inbound = await timed('incInbound', () =>
+            IL.verifyInboundLedger(
+              next.census,
+              candidate,
+              base,
+              lifetime,
+              { memo, coverage: checking },
+              { state: previous.inbound, after: before.at(-1)?.seq ?? 0 },
+              syntaxTurn,
+            ),
+          );
+          await timed('incSelfReceive', () =>
+            SS.advanceSelfReceive(
+              next.census.delivery,
+              next.delivery,
+              inbound,
+              route,
+              (updates) => checking.check(candidate, updates),
+              previous.delivery.acceptedThrough,
+            ),
+          );
+          const result = { ...next, inbound };
+          if (
+            !(await timed('incBounds', () =>
+              L.accountLedgerIndexBounds(result, candidate, memo.ownedBytes(), 'shared'),
+            )).eligible
+          )
+            delete (result as { indexes?: unknown }).indexes;
+          syntaxTurn.complete(result);
+          adopted = !!result.indexes;
+          return result;
+        } finally {
+          syntaxTurn.dispose();
+          counts.incMs += performance.now() - t0;
+        }
+      };
+      const t = performance.now();
+      await verified.verify(records as never, {}, checkFull as never, () => {}, extend as never);
+      return { ms: performance.now() - t, adopted };
+    };
+    // accountDelivery.ts persist(): beforeCommit loads fresh rows, then verifyProposed
+    // (accountReceive.ts) clones the verified view and speculatively extends it; when that is
+    // refused (no indexes) the fallback is a fresh census of every proposed row and a complete
+    // verifyDelivery with the memo. Submission and response rows take this path.
+    const propose = async (
+      loaded: typeof rows,
+      row: (typeof rows)[number],
+      counterAfter: ReturnType<typeof counterAt>,
+    ) => {
+      const t0 = performance.now();
+      let fallback = false;
+      const proposed = [...loaded, { ...row, bytes: row.bytes.slice() }];
+      const prior = await timed('proposalClone', () => verified.read(loaded as never));
+      let candidate: unknown;
+      try {
+        const existing = new Set(loaded);
+        const added = proposed
+          .filter((r) => !existing.has(r))
+          .map((r) => ({ ...r, bytes: r.bytes.slice() }));
+        const owned = proposed.map((r) => (existing.has(r) ? r : added.shift()!));
+        candidate = await timed('proposalExtend', () =>
+          L.extendAccountLedger(
+            prior,
+            loaded as never,
+            owned as never,
+            route,
+            counterAfter as never,
+            base,
+            publicKey,
+            subtle,
+            { memo, current: () => {} },
+          ),
+        );
+      } finally {
+        VR.eraseVerified(prior);
+        VR.eraseVerified(candidate);
+      }
+      if (!candidate) {
+        fallback = true;
+        const census = await timed('proposalCensus', () =>
+          IL.inspectInbound(proposed as never, route, base),
+        );
+        const checked = await timed('proposalDelivery', () =>
+          DR.verifyDelivery(census.delivery, route, base.authority, publicKey, subtle, reuse),
+        );
+        VR.eraseVerified(checked);
+      }
+      return { ms: performance.now() - t0, fallback };
+    };
+    return {
+      validate,
+      propose,
+      stages,
+      counts,
+      verified,
+      memo,
+      coverage,
+      reset() {
+        for (const k of Object.keys(stages)) delete stages[k];
+        for (const k of Object.keys(counts)) (counts as Record<string, number>)[k] = 0;
+      },
+    };
+  };
+
+  const results: Record<string, unknown>[] = [];
+  for (const mode of MODES) {
+    // indexed: the row bound lifted (and the raw byte bound, reported separately); full: forced to 0.
+    lab.indexMaxRows = mode === 'indexed' ? Number.MAX_SAFE_INTEGER : 0;
+    lab.indexMaxBytes = mode === 'indexed' ? Number.MAX_SAFE_INTEGER : undefined;
+    const heapBefore = heap();
+    const o = owner();
+    // Open: a cold full check with an empty memo (and the index build when allowed).
+    const snapshot = rows.map((r) => ({ ...r, bytes: r.bytes.slice() }));
+    const open = await o.validate(snapshot, counterAt());
+    const openStages = { ...o.stages };
+    const heapAfterOpen = heap();
+    // Index memory: build the same indexes again from the adopted view and keep them.
+    let indexBytes: number | undefined, indexBuildMs: number | undefined;
+    if (mode === 'indexed') {
+      const view = o.verified.read(snapshot, (v) => v);
+      const h0 = heap();
+      const t = performance.now();
+      const kept = await L.indexVerifiedLedger(
+        view,
+        snapshot as never,
+        route,
+        counterAt() as never,
+        crypto.subtle,
+        o.memo.ownedBytes(),
+        'shared',
+      );
+      indexBuildMs = performance.now() - t;
+      indexBytes = heap() - h0;
+      (globalThis as Record<string, unknown>)['__keep'] = kept;
+      (globalThis as Record<string, unknown>)['__keep'] = undefined;
+      VR.eraseVerified(view);
+    }
+    log(
+      `OPEN mode=${mode} rows=${rows.length} ms=${Math.round(open.ms)} adopted=${open.adopted} heapMiB=${((heapAfterOpen - heapBefore) / 2 ** 20).toFixed(1)} indexMiB=${indexBytes === undefined ? '-' : (indexBytes / 2 ** 20).toFixed(2)} indexBuildMs=${indexBuildMs === undefined ? '-' : Math.round(indexBuildMs)} stages=${JSON.stringify(Object.fromEntries(Object.entries(openStages).map(([k, v]) => [k, Math.round(v)])))}`,
+    );
+    // Sends: each sent position appends 7 rows in the 6 storage steps the browser trace shows
+    // (update + source capsule, position, attempt, envelope, submission, response).
+    const sends: Record<string, unknown>[] = [];
+    let current = snapshot;
+    for (let s = 0; s < SENDS; s++) {
+      const start = rows.length;
+      await f.appendOwn();
+      const added = rows.slice(start);
+      const groups = [added.slice(0, 2), ...added.slice(2).map((r) => [r])];
+      o.reset();
+      const steps: { ms: number; adopted: boolean | undefined; rows: number }[] = [];
+      let present = start;
+      for (const g of groups) {
+        const next = [...current, ...g];
+        present += g.length;
+        if (next.length !== present) throw Error('Row bookkeeping changed');
+        let proposalMs = 0,
+          fallback = false;
+        if (g.length === 1 && (g[0] === added[5] || g[0] === added[6])) {
+          // Submission or response: the proposal check runs before the row commits.
+          const after = await SR.extendSpoolWitness(witness, g[0]!.bytes, crypto.subtle);
+          const loaded = current.map((r) => ({ ...r, bytes: r.bytes.slice() }));
+          const p = await o.propose(loaded, g[0]!, { ...counterAt(), spool: after });
+          proposalMs = p.ms;
+          fallback = p.fallback;
+        }
+        await witnessThrough(present);
+        // The carrier hands each load fresh buffers (it decrypts every row).
+        const load = next.map((r) => ({ ...r, bytes: r.bytes.slice() }));
+        const v = await o.validate(load, counterAt());
+        steps.push({ ms: v.ms + proposalMs, validateMs: v.ms, proposalMs, fallback, adopted: v.adopted, rows: load.length } as never);
+        current = load;
+      }
+      const total = steps.reduce((n, x) => n + x.ms, 0);
+      sends.push({
+        totalMs: total,
+        steps,
+        counts: { ...o.counts },
+        stages: Object.fromEntries(Object.entries(o.stages).map(([k, v]) => [k, Math.round(v)])),
+      });
+      log(
+        `SEND mode=${mode} rows=${current.length} totalMs=${Math.round(total)} steps=${steps.map((x) => Math.round(x.ms)).join(',')} full=${o.counts.full} inc=${o.counts.incremental} refused=${o.counts.incrementalRefused} stages=${JSON.stringify(sends.at(-1)!['stages'])}`,
+      );
+    }
+    // Correctness at size (indexed mode): the incrementally extended view equals a fresh reference
+    // replay, and a changed old row is refused rather than skipped (negative control).
+    let referenceEqual: boolean | undefined, tamperRefused: string | undefined;
+    if (mode === 'indexed' && process.env['CHECK'] === '1') {
+      // Received pages past the old bound go through the same continuation: append two.
+      const receiveMs: number[] = [];
+      const fullBefore = o.counts.full;
+      for (let p = 0; p < 2; p++) {
+        await f.appendPeer();
+        await witnessThrough(rows.length);
+        const load = rows.map((r) => ({ ...r, bytes: r.bytes.slice() }));
+        const v = await o.validate(load, counterAt());
+        receiveMs.push(v.ms);
+        current = load;
+      }
+      log(
+        `RECEIVE rows=${current.length} ms=${receiveMs.map((x) => Math.round(x)).join(',')} fullChecks=${o.counts.full - fullBefore} adoptedIndexes=${o.verified.read(current as never, (v) => !!v.indexes)}`,
+      );
+      const fresh = owner();
+      const copy = current.map((r) => ({ ...r, bytes: r.bytes.slice() }));
+      await fresh.validate(copy, counterAt());
+      const a = o.verified.read(current as never),
+        b = fresh.verified.read(copy as never);
+      referenceEqual = L.sameAccountLedger(a, b);
+      VR.eraseVerified(a);
+      VR.eraseVerified(b);
+      fresh.verified.clear();
+      fresh.memo.clear();
+      fresh.coverage.clear();
+      // Change one hex digit inside an old envelope row, keeping its JSON readable.
+      const tampered = current.map((r) => ({ ...r, bytes: r.bytes.slice() }));
+      const target = tampered.findIndex(
+        (r, i) =>
+          i > tampered.length / 2 &&
+          r.kind === 'outbound' &&
+          new TextDecoder().decode(r.bytes.subarray(0, 40)).includes('account-spool'),
+      );
+      const text = new TextDecoder().decode(tampered[target]!.bytes);
+      const at = text.search(/[0-9a-f]{200}/) + 100;
+      const swapped = text.slice(0, at) + (text[at] === 'a' ? 'b' : 'a') + text.slice(at + 1);
+      tampered[target] = { ...tampered[target]!, bytes: new TextEncoder().encode(swapped) };
+      const before = { ...o.counts };
+      try {
+        await o.validate(tampered, counterAt());
+        tamperRefused = 'NOT REFUSED';
+      } catch (e) {
+        tamperRefused = String((e as Error).message).slice(0, 80);
+      }
+      log(
+        `CHECK rows=${current.length} referenceEqual=${referenceEqual} tamperRow=${target} tamper=${tamperRefused} fullChecksDuringTamper=${o.counts.full - before.full} extensionsDuringTamper=${o.counts.incremental - before.incremental}`,
+      );
+    }
+    results.push({
+      mode,
+      referenceEqual,
+      tamperRefused,
+      rows: rows.length,
+      own: OWN,
+      peer: PEER,
+      ownDoc: OWNDOC,
+      rawBytes,
+      historyMs,
+      openMs: open.ms,
+      openAdopted: open.adopted,
+      openStages,
+      heapAfterOpenBytes: heapAfterOpen - heapBefore,
+      indexBytes,
+      indexBuildMs,
+      sends,
+    });
+    o.verified.clear();
+    o.memo.clear();
+    o.coverage.clear();
+    // The fixture's position counters advanced, so the next mode starts from this longer history.
+  }
+  if (OUT) writeFileSync(OUT, JSON.stringify({ own: OWN, peer: PEER, results }, null, 1) + '\n');
+});

@@ -1,0 +1,71 @@
+
+ RUN  v4.1.10 /private/tmp/done-correctness-591.EkR9jW
+
+stdout | test/historyCommandSteps.test.ts > review: a pause while a replay read is signed can leave it expired when dispatched
+Time remaining at replay transport entry: -1001
+
+ ↓ test/historyCommandSteps.test.ts > runs Create and Check with every storage operation inside a step of its own, and saves only in write steps
+ ↓ test/historyCommandSteps.test.ts > keeps the number of storage steps the same however many pages the replay reads (2,207 positions)
+ ↓ test/historyCommandSteps.test.ts > erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay
+ ↓ test/historyCommandSteps.test.ts > Create reads none of this device's own writing: one storage step fewer, and the snapshot it publishes is exactly the accepted replay (phase 571)
+ ↓ test/historyCommandSteps.test.ts > a saved snapshot an earlier build made with writing the service never accepted is refused on Resume by a sole device, nothing is admitted, and Discard then Create is admitted (phase 571)
+ ↓ test/historyCommandSteps.test.ts > a refused custody step ends the command with the same refusal, and nothing is saved after it
+ ↓ test/historyCommandSteps.test.ts > every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it
+ ↓ test/historyCommandSteps.test.ts > a save checks whose custody it opened even when every load before it agreed: it refuses and saves nothing (phase 569, at review)
+ ↓ test/historyCommandSteps.test.ts > custody that names this device's credential under another membership of the account is refused (phase 569, at review)
+ ↓ test/historyCommandSteps.test.ts > a source whose own authority differs from the verified timeline is refused before custody is opened (phase 569, at review)
+ ↓ test/historyCommandSteps.test.ts > an exchange is not signed or sent once the command may no longer continue (phase 569, at review)
+ ↓ test/historyCommandSteps.test.ts > a replay read that returns nothing once the command may no longer continue ends with that failure, not with a refusal (phase 569, at review)
+ ↓ test/historyCommandSteps.test.ts > a request signed for the replay is not sent if the command could no longer continue once it was signed (phase 569, at review)
+ ↓ test/historyCommandSteps.test.ts > a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling
+ ↓ test/historyCommandSteps.test.ts > a liveness failure between steps ends the command, and no storage step runs after it
+ ↓ test/historyCommandSteps.test.ts > queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending
+ ↓ test/historyCommandSteps.test.ts > queue arm B (production until phase 575, now the control): with the whole command one queued task, a send and a receive wait for it to end
+ ↓ test/historyCommandSteps.test.ts > the live owner runs each history command beside sync through the one coordination, and every authority transition and baseline change retires it (source text; phase 575)
+ ↓ test/historyCommandSteps.test.ts > the native binding erases what its opening step made if its scope fails, checks every custody owner, and reads no own writing (source text; phase 569, at review; phase 571)
+ ↓ test/historyCommandSteps.test.ts > production (phase 575): each storage step is its own queued task, so a send and a receive run while a replay read is pending
+ ↓ test/historyCommandSteps.test.ts > at 2,207 positions sync waits for one short step at most beside the command, where the command as one queued task held it throughout (both arms, phase 575)
+ ↓ test/historyCommandSteps.test.ts > a write that meets a staged receive handoff after an admission committed waits for its own turn and saves once; the command is never started again (finding 1)
+ ↓ test/historyCommandSteps.test.ts > an admission whose reply was lost is reconciled by Resume and never becomes a new Create (findings 1 and 4)
+ ↓ test/historyCommandSteps.test.ts > a publish whose reply was lost is resumed with its exact saved bytes (finding 4)
+ ↓ test/historyCommandSteps.test.ts > a handoff staged just after the storage task before a write, outside any task, makes that write wait: no save runs while a handoff is pending (finding 1)
+ ↓ test/historyCommandSteps.test.ts > neither a foreground task every tick nor a receive that stages and applies a handoff back to back can starve a waiting write (phase 575)
+ ↓ test/historyCommandSteps.test.ts > the command never holds the queue across a request: every exchange and replay read is sent with no history step queued (phase 575)
+ ↓ test/historyCommandSteps.test.ts > two history commands at once, manual or automatic, run one after the other: no step of the second starts before the first ends (finding 2)
+ ↓ test/historyCommandSteps.test.ts > a local baseline change waits for a running command, and a command waits for a running baseline change (finding 2)
+ ↓ test/historyCommandSteps.test.ts > local reduction retiring the read era mid-command ends the command as an account move: no request, step or save after it, keys erased (finding 2)
+ ↓ test/historyCommandSteps.test.ts > membership installation writing its marker before it replaces the base: the command stops when it begins, before any request or step in that window (finding 2)
+ ↓ test/historyCommandSteps.test.ts > a write queued behind a transition that retires the command does not save (finding 2)
+ ↓ test/historyCommandSteps.test.ts > a command retired by an authority change ends with the outcome that makes automatic maintenance look again later, not halt (finding 3)
+ ↓ test/historyCommandSteps.test.ts > a command retired while a history exchange is in flight ends as an account move, not as a stopped connection (finding 3)
+ ↓ test/historyCommandSteps.test.ts > stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)
+ ↓ test/historyCommandSteps.test.ts > stopping reaches a request in flight that would never answer: the command ends at once (finding 4)
+ ↓ test/historyCommandSteps.test.ts > progress loads are answered from what the command last read or wrote while custody is unchanged; once custody changes the next load is read and a changed progress refuses before any request (phase 575)
+ ↓ test/historyCommandSteps.test.ts > a write step refreshes custody even when its save fails, and no read step refreshes (phase 575)
+ ↓ test/historyCommandSteps.test.ts > the owner's turn is given up by a waiter that stops, by a baseline change that throws, and is held by the install that takes it without waiting (phase 575, at review)
+ ↓ test/historyCommandSteps.test.ts > every storage step starts with the owner's own authority check: once that fails the step does no storage work and the command ends with that failure (phase 575, at review)
+ ↓ test/historyCommandSteps.test.ts > a save that did not persist is refused by what its own step read back, before any further request or step (phase 575, at review)
+ ↓ test/historyCommandSteps.test.ts > a paced command builds and signs every request after its own admission, one at a time, and sends it at once: every exchange and every replay read (2,207 positions; phase 578)
+ ↓ test/historyCommandSteps.test.ts > a refusal for capacity is waited out and signed afresh however many come in a row, for a replay read and for an exchange; any other failure still ends the command at once (phase 578)
+ ↓ test/historyCommandSteps.test.ts > stopping reaches a paced wait: a retirement and the owner closing each end it at once, nothing sent, keys erased (phase 578)
+ ↓ test/historyCommandSteps.test.ts > the live owner sends every history request through background access on its own transport (source text; phase 578)
+ ↓ test/historyCommandSteps.test.ts > a reply that was lost is not a refusal for capacity: a paced command ends on it, the publish is sent once, and every admission is given back (phase 578, at review)
+ ↓ test/historyCommandSteps.test.ts > the request bytes of a replay read refused for capacity are erased before the next is signed (phase 578, at review)
+ ↓ test/historyCommandSteps.test.ts > round 2, C: an exchange checks progress before it creates its expiry, so a progress read that goes through the storage queue and takes 31 s cannot leave a signed request to expire unsent (Codex finding 3)
+ ↓ test/historyCommandSteps.test.ts > round 2, C: custody that changes while an exchange is signed makes the check after signing a storage read; when that read takes 31 s the request is not sent but built and signed afresh, and goes out with its whole 30 s ahead
+ ↓ test/historyCommandSteps.test.ts > round 2, C: progress saved behind the command while an exchange is signed is still refused before the request is sent: the check after signing stays (phase 578)
+ ↓ test/historyCommandSteps.test.ts > a request the transport held back at dispatch is waited out by the real command and built afresh, for a replay read and for an exchange: nothing held back reaches the service, the command finishes, and each new wait keeps the time the request first began waiting (phase 578, at review, second round)
+ ↓ test/historyCommandSteps.test.ts > the bound on the check after signing, from both sides: one that took 12 s, well inside the 30 s lifetime, still means the exchange is built afresh, and one that took 9 s does not (phase 578, at review, second round)
+ ↓ test/historyCommandSteps.test.ts > phase 579: a Create at 2,207 positions tells its observer each of its five steps in order, every reply and both replays’ counts up to the total, its last reply after its last request, and sends exactly what it sends without one
+ ↓ test/historyCommandSteps.test.ts > phase 579: an observer that throws, one whose promise never settles and one whose promise rejects change nothing the command sends, saves or returns, and hold up nothing
+ ↓ test/historyCommandSteps.test.ts > phase 579: the owner hands every history command, the page’s and the automatic scheduler’s, an observer on its steps, and shows one progress view (source text)
+ ↓ test/historyCommandSteps.test.ts > phase 579, at review: a command with an observer waits on the allowance exactly as one without: one admission for every request, granted before the request is signed and held until it is answered
+ ↓ test/historyCommandSteps.test.ts > phase 579, at review: a request refused for capacity is not told as a reply: the observer hears one reply for each request the service answered, and a wait and a start for every attempt
+ ↓ test/historyCommandSteps.test.ts > review: the current automatic discard can cancel the same attempt after it becomes sendable
+ ✓ test/historyCommandSteps.test.ts > review: a pause while a replay read is signed can leave it expired when dispatched 167ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 58 skipped (59)
+   Start at  18:30:27
+   Duration  1.28s (transform 758ms, setup 32ms, import 952ms, tests 168ms, environment 0ms)
+

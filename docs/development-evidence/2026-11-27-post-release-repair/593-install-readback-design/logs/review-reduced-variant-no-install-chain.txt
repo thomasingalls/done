@@ -1,0 +1,3 @@
+P593R case {"case":"installation-twice","records":91,"path":"continued","cont":"accept","full":"Error: History installation regressed or forked","agree":false,"ms":{"cont":4,"full":14}}
+P593R summary {"variant":"no-install-chain","total":11,"disagreements":1}
+      Tests  1 passed (1)

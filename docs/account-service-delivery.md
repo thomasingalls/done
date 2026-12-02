@@ -160,6 +160,41 @@ census and honor the same quarantine. Operator diagnostics always use `ledger-in
 delivery and history-read responses use that unsigned reason. Older closed lifecycle refusal
 envelopes retain their generic unavailable/storage refusal. No refusal grants client remint authority.
 
+Quarantine lives in the owner's memory, not in storage, so a commit-time comparison of stored
+bytes cannot see it. Since phase 572 (2026-11-28; not deployed; the security review of this fix
+is pending) a history publish, admit, discard or prune therefore checks it again inside its final
+write transaction, synchronously and before any write, for the original device's ledger and every
+publisher it verified, including those that never published; a quarantined one refuses
+`ledger-integrity` and nothing is written. Since phase 570 such a mutation can commit across
+another device's upload instead of starting over, so without this check it could commit against a
+ledger quarantined while it ran. The check also refuses the ordering with no upload at all, where
+the code before phase 570 committed too: a deliberate tightening. History reads already check at
+their commit, through the verified-tip guard and a fresh capture, and are unchanged.
+
+### A continued census for history mutations (2026-11-28, phase 570)
+
+Not deployed; its security review is pending. `census(s, auth, reuse, from)` takes `from`, a
+complete census of a ledger's rows before `s.rows`, with its maps (accepted, refused, issued
+refusals, closed positions), and `s.rows` holds only the rows after them. It checks each of those
+rows exactly as one census of the whole ledger would, then the event count and chain hash against
+the witness `s` carries. It is never remembered as a verified tip, and the quarantine check still
+applies. Only the history checkpoint's publish, admit, discard and prune use it, to prove an
+append that landed after their capture (see the 2026-11-28 follow-up in
+[account history management](./account-history-management.md)). Delivery, reads and every other
+caller are unchanged: without `from` the census is the one above.
+
+Since phase 572 (2026-11-28; not deployed; the security review of this change is pending) `from`
+can only be a `CompleteLedgerCensus`: the `complete` of a census that verified the ledger from its
+first row, or that continued one. A census that started from a verified tip has maps for the rows
+after the tip only and gets no `complete`. The class has a private field and is exported as a type
+only, with a constructor that needs a key private to `delivery.ts`, so a census result, a copy or a
+look-alike object is refused by the type checker and, at run time, by a private-field check. It is
+bound to the account, the stream (the original device's ledger or a joined publisher's) and the
+exact authority object its census ran under; a continuation of another stream, or under another
+authority object (even an equal one from a second verification), throws `CensusContinuationError`.
+That error is a caller's mistake, not damage to the ledger, so it never quarantines. A continuation
+of a capture that has a verified-tip prefix is refused the same way.
+
 ## Evidence and following boundary
 
 Independent Node/OpenSSL fixtures construct and verify envelope/wrapper/response bytes; 80 generated

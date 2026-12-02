@@ -1,0 +1,9 @@
+# Phase 703. Finish a deep first join with one Open
+
+On the disposable 4,103-position account, one press installed an authenticated prefix at position 36. Ordinary receive continued automatically. We closed Chromium when the joining screen showed 244. A new process showed 276 already durable, finished receiving and displayed the unique card accepted after the handoff snapshot. The final card appeared 70.051 seconds after the initial Open returned. A second cold unlock, offline, showed that card and accepted a new one. The complete Playwright journey including fixture setup took about 96 seconds. The loopback service had no artificial latency.
+
+The installer is opt-in via VITE_ACCOUNT_JOIN_HANDOFF=1. It first replays the saved reader, verifies the original publisher, the accepted snapshot and link, and retains the signed observed head. A dependency-complete prefix can be installed after 32 reads or on reaching the old 4,096-event cap. The existing native installer authenticates and reopens its rows. The phase 702 reader holds the editor until the signed goal is satisfied. Incomplete updates at the cap stop with the saved connection intact. With the switch absent the installer keeps its earlier behavior. Deploy and retain the compatible reader before enabling this writer. No durable or wire format changes.
+
+Reproduce with the phase 701 certified fixture, the history-create-lab Vite build with handoff enabled, LAB_JOIN_CHECK=live and a new LAB_OUT. LAB_JOIN_CUT retains its original meaning for interruption checks. The park fixture mode directly provisions genuine, individually signed pages to reproduce a slot already at 4,096 events. Results for that older state and for a moving prune floor are separate from this measurement.
+
+Fourteen focused reader and enrollment tests passed in three files. [Deep run](result.json) · [Verified positions observed after re-opening](progress.json).

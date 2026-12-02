@@ -1,0 +1,41 @@
+(node:89006) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ sole device can propose and admit repeated snapshots with exact ancestry and deletion coverage (30.860459ms)
+✔ a second eligible device must admit, with both self-admission flag directions checked (82.116209ms)
+✔ independent accepted replay prevents admitting missing insertions or deletions (12.421958ms)
+✔ a genuinely signed false coverage claim still fails decryption/replay admission (10.903709ms)
+✔ pending dependencies refuse before a checkpoint is signed; inputs freeze before async signing (8.960459ms)
+✔ finalized publishers cannot be omitted or advanced, and ancestry cannot rewind their cuts (68.34075ms)
+✔ history ancestry and AEAD bind the complete handoff inventory (18.839375ms)
+(node:89007) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ pruning removes only ciphertext covered by both retained snapshots and preserves exact acceptance retries (202.217917ms)
+✔ pruning resumes atomically after before-commit and restart (119.799917ms)
+✔ pruning resumes atomically after after-commit and restart (114.65825ms)
+(node:89007) [ledger-integrity] Warning: Publisher ledger verification failed; operator inspection required
+(node:89007) [ledger-integrity] Warning: Publisher ledger verification failed; operator inspection required
+(node:89007) [ledger-integrity] Warning: Publisher ledger verification failed; operator inspection required
+(node:89007) [ledger-integrity] Warning: Publisher ledger verification failed; operator inspection required
+(node:89007) [ledger-integrity] Warning: Publisher ledger verification failed; operator inspection required
+✔ pruning refuses a stale boundary, and modified compact evidence cannot conceal ledger damage (152.452458ms)
+✔ older snapshot ciphertext becomes an authenticated completion receipt without breaking lost-reply retries (188.626333ms)
+(node:89007) [ledger-integrity] Warning: Publisher ledger verification failed; operator inspection required
+✔ pruning keeps refusal and parent evidence while accepted retries remain closed over their original decision (107.859584ms)
+✔ revoked commit authorization refuses pruning before either ciphertext carrier changes (98.735959ms)
+✔ pruning refuses while the latest snapshot is one an earlier build admitted too large to install (2670.204041ms)
+(node:89008) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ two devices creating at once: the one that finishes preparing second saves and sends nothing, then verifies the other (847.10975ms)
+✔ the two-device deadlock resolves: the device holding a snapshot it cannot send sees it, discards it here and verifies the other (1261.222125ms)
+✔ a cancellation kept for later is recorded once the other device discards its snapshot instead (1230.452ms)
+✔ three devices: a snapshot verified by the third leaves the loser superseded; it discards it here and verifies the next (2841.800666ms)
+✔ every saved snapshot of this device that no device admitted can be discarded: not sent, and waiting (899.441084ms)
+✔ an admitted snapshot, or another device’s waiting snapshot, is never discarded from here (1101.690292ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8752.390083

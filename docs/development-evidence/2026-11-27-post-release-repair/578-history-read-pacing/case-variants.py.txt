@@ -1,0 +1,39 @@
+"""For each test case, the variants that fail it, from variants.json (python3 -I case-variants.py variants.json)."""
+import json, sys
+d = json.load(open(sys.argv[1]))['results']
+short = [
+ ('round 2, A: a grant that has already sent once', 'A27'),
+ ('round 2, A: an admission is checked again', 'A20'), ('round 2, A and B: the rule that admitted', 'A21'),
+ ('round 2, A: a held-back request is never a refusal', 'A22'), ('round 2, B: sync that keeps three', 'A23'),
+ ('round 2, A and B: a request held back at dispatch', 'A24'), ('round 2, D:', 'A25'), ('round 2, E: the floor ignores units', 'A28'),
+ ('round 2, E:', 'A26'),
+ ('round 2, C: custody that changes while an exchange is signed', 'B8'), ('round 2, C: progress saved behind the command', 'B9'),
+ ('round 2, C:', 'B7'),
+ ('catalog rollback and progress changes during async signing', 'history-client'), ("Create reads none of this device's own writing", 'S571'),
+ ('every attempt gives its admission back', 'A14'), ('keeps its place, through the real transport', 'A15'),
+ ('the mirror never holds more than the burst', 'A16'), ('past the burst a paced command', 'A17'),
+ ('a wait asked for after its signal stopped', 'A18'), ('only a refusal for capacity is waited out', 'A19'),
+ ('a reply that was lost is not a refusal', 'B5'), ('the request bytes of a replay read refused', 'B6'),
+ ('an exchange is not signed or sent once the command may no longer continue', 'S569'),
+ ('the device mirrors', 'A1'), ('at 2,207 positions with sync throughout', 'A2'), ('sync waits for nothing', 'A3'),
+ ('fits inside', 'A4'), ('a refusal for capacity is waited out and signed afresh however long', 'A5'),
+ ('steady sync at the full rate', 'A6'), ('the mirror starts empty', 'A7'), ('history holds at most one', 'A8'),
+ ('a paced wait ends the moment', 'A9'), ('a batch read is counted', 'A10'), ('a request that ended on the device', 'A11'),
+ ('the allowance itself', 'A12'), ('a request whose connection fails on its own', 'A13'),
+ ('a paced command builds and signs', 'B1'), ('a refusal for capacity is waited out and signed afresh however many', 'B2'),
+ ('stopping reaches a paced wait', 'B3'), ('the live owner sends every history', 'B4'),
+ ('background access on the real service', 'scoped'),
+ ('a request stopped while it waits for login access', 'scoped-575'),
+]
+def name(t):
+    for k, v in short:
+        if t.startswith(k) or k in t: return v
+    return t[:40]
+cases = {}
+for k, v in d.items():
+    if k == 'NONE': continue
+    for x in v.get('unit', {}).get('failed', []):
+        cases.setdefault(name(x.split(': ', 1)[1]) if ': ' in x else 'cannot load', []).append(k)
+    for x in v.get('node', {}).get('failed', []):
+        cases.setdefault(name(x), []).append(k)
+json.dump(cases, sys.stdout, indent=1)

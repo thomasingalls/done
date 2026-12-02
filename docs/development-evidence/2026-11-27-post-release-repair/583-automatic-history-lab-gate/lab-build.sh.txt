@@ -1,0 +1,25 @@
+#!/bin/zsh
+# lab583: under the lock, put the build transform in scripts/performance/lab583, build the tip lab
+# bundle (released flags plus VITE_ACCOUNT_HISTORY_AUTO=1) and the control bundle (the same, with
+# phase 580's start rule switched back by the transform), then remove the transform from the tree.
+set -u
+source /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/583b/lock.sh
+cd $W || exit 2
+take_lock || exit 3
+trap 'rm -rf $W/scripts/performance/lab583; release_lock' EXIT
+trap 'exit 130' INT TERM
+echo "builds start $(date +%T) load $(sysctl -n vm.loadavg) others: $(others)" >> $IDX
+mkdir -p scripts/performance/lab583
+cp $B/src/instrument.ts $B/src/vite.config.ts scripts/performance/lab583/
+FLAGS=(VITE_ACCOUNT_LEDGER=incremental VITE_ACCOUNT_BATCH=coordinated-2000 VITE_ACCOUNT_RETENTION_AUTO=1 VITE_ACCOUNT_RETENTION_RESUME=1 VITE_ACCOUNT_RANGE_RECEIVE=1 VITE_ACCOUNT_HISTORY_AUTO=1)
+for name in tip control; do
+  rm -rf $B/builds/$name
+  CTL=0; [ $name = control ] && CTL=1
+  env $FLAGS LAB583_CONTROL=$CTL timeout 600 pnpm exec vite build --config scripts/performance/lab583/vite.config.ts \
+    --minify false --outDir $B/builds/$name > $B/runs/build-$name.log 2>&1
+  RC=$?
+  echo "build $name exit $RC $(date +%T); start records in: $(grep -rlE "sch\(.start." $B/builds/$name | wc -l | tr -d ' '); old rule in: $(grep -rl 'if (!observation.ready) return undefined' $B/builds/$name | wc -l | tr -d ' '); bounded rule in: $(grep -rl 'if (!observation.kept) return undefined' $B/builds/$name | wc -l | tr -d ' ')" >> $IDX
+  [ $RC -ne 0 ] && exit $RC
+done
+echo "builds end $(date +%T)" >> $IDX
+exit 0

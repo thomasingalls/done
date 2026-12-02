@@ -11,6 +11,14 @@ import {
   type AccountSessionSource,
 } from '../src/crdt/accountSessionBridge';
 import type { SyncStatus } from '../src/crdt/accountSyncDriver';
+import {
+  createHistoryCommandProgress,
+  HISTORY_COMMAND_PUBLISH_MS,
+} from '../src/crdt/historyCommandProgress';
+import {
+  createAutomaticServiceHistory,
+  SERVICE_HISTORY_QUIET_MS,
+} from '../src/account/automaticHistoryMaintenance';
 const gate = () => {
   let resolve!: () => void;
   const promise = new Promise<void>((r) => (resolve = r));
@@ -464,6 +472,10 @@ it('carries where a saved snapshot stands, positions since the last one and a re
     replay,
     raced: true,
   };
+  expect(
+    captureAccountSessionState(state({ ...history, positions: { since: 4097 } })).automatic!
+      .history!.positions,
+  ).toEqual({ since: 4097 });
   const kept = captureAccountSessionState(state(history)).automatic!.history!;
   expect(kept).toEqual(history);
   expect(Object.isFrozen(kept.positions)).toBe(true);
@@ -477,13 +489,85 @@ it('carries where a saved snapshot stands, positions since the last one and a re
     { ...history, raced: false },
     { ...history, positions: { ...positions, since: -1 } },
     { ...history, positions: { ...positions, extra: 1 } },
-    { ...history, positions: { since: 1 } },
+    { ...history, positions: { since: 1, allowed: -1 } },
     { ...history, replay: { ...replay, snapshot: 'latest' } },
     { ...history, replay: { ...replay, needed: 1.5 } },
     { ...history, replay: { ...replay, more: 1 } },
     { ...history, unknown: 1 },
   ])
     expect(() => captureAccountSessionState(state(bad))).toThrow();
+});
+it('carries the latest verified snapshot’s install size to the page, and drops a malformed one so no size is shown (phase 566)', async () => {
+  const state = (history: unknown) => ({
+    login: 'remembered',
+    sync: null,
+    local: null,
+    automatic: { phase: 'idle', reason: 'peer', history },
+    devices: { remove: false, history: true, detached: false },
+  });
+  const latestSize = { needed: 1_258_291, allowed: 4_194_304 };
+  const history = {
+    sequence: 1,
+    pending: 'none',
+    canDiscard: false,
+    positions: { since: 12, allowed: 4096 },
+    latestSize,
+  };
+  const { latestSize: _size, ...without } = history;
+  const capture = (status: unknown) =>
+    captureAccountSessionState(state(status)).automatic!.history!;
+  const kept = capture(history);
+  expect(kept).toEqual(history);
+  expect(kept.latestSize).not.toBe(latestSize);
+  expect(Object.isFrozen(kept.latestSize)).toBe(true);
+  // Exactly at its limit is a size.
+  const full = { needed: 4_194_304, allowed: 4_194_304 };
+  expect(capture({ ...history, latestSize: full }).latestSize).toEqual(full);
+  const accessor = { allowed: 4_194_304 };
+  Object.defineProperty(accessor, 'needed', { get: () => 1, enumerable: true });
+  const malformed: unknown[] = [
+    { ...latestSize, needed: -1 },
+    { ...latestSize, needed: 1.5 },
+    { ...latestSize, needed: Number.NaN },
+    { ...latestSize, needed: '1258291' },
+    { ...latestSize, allowed: -4_194_304 },
+    { ...latestSize, allowed: Number.MAX_SAFE_INTEGER + 1 },
+    // Past its limit it would be a refusal, which never arrives as a size.
+    { ...latestSize, needed: 4_194_305 },
+    { ...latestSize, extra: 1 },
+    { needed: 1 },
+    accessor,
+    Object.assign(Object.create(null), latestSize),
+    [1_258_291, 4_194_304],
+    '1.2 MiB',
+    null,
+    undefined,
+  ];
+  for (const bad of malformed) {
+    const page = capture({ ...history, latestSize: bad });
+    expect(page).toEqual(without);
+    expect(Object.hasOwn(page, 'latestSize')).toBe(false);
+  }
+  // Through the command the page sends: the size arrives, or the status arrives without it.
+  const f = fixture(),
+    failed = vi.fn(),
+    rpc = vi.fn(async (_method: string, input: unknown) =>
+      executeAccountSessionCommand(f.source, input, () => {}),
+    ),
+    window = createWindowAccountSession({ request: rpc as any }, f.stop.signal, failed);
+  const p = publishAccountSession(f.source, f.stop.signal, async (h) => window.update(h), failed);
+  await p.ready;
+  let reply: unknown = history;
+  f.source.devices.history = async () => reply as never;
+  expect(await window.ports.devices.history!('inspect')).toEqual(history);
+  for (const bad of malformed) {
+    reply = { ...history, latestSize: bad };
+    const page = await window.ports.devices.history!('inspect');
+    expect(page).toEqual(without);
+    expect(Object.hasOwn(page, 'latestSize')).toBe(false);
+  }
+  expect(failed).not.toHaveBeenCalled();
+  f.stop.abort();
 });
 it('carries why the last sign-in attempt failed to the page, and refuses an unknown reason (phase 551)', async () => {
   const state = (extra: object) => ({
@@ -551,5 +635,236 @@ it('carries why a lane got no result beside network-unavailable, and drops it an
     const s = captureAccountSessionState(state(send)).sync!;
     expect('refusal' in s.send, why).toBe(false);
     expect(s.send.reason, why).toBe('reason' in send ? send.reason : 'network-unavailable');
+  }
+});
+it('carries the automatic scheduler’s own status: a race reason and a parked refusal cross, an unknown reason refuses (phase 568)', async () => {
+  vi.useFakeTimers();
+  try {
+    const state = (automatic: unknown) => ({
+      login: 'remembered',
+      sync: null,
+      local: null,
+      automatic,
+      devices: { remove: false, history: true, detached: false },
+    });
+    const controller = new AbortController();
+    let moved = true;
+    const scheduler = createAutomaticServiceHistory({
+      signal: controller.signal,
+      observe: () => ({ unmet: [], hint: { revision: 0, records: 4096 } }),
+      run: async ({ command }) => {
+        if (moved) throw 'moved';
+        return command === 'create'
+          ? {
+              sequence: 0,
+              pending: 'none',
+              canDiscard: false,
+              replay: { snapshot: 'new', needed: 4097, allowed: 4096 },
+            }
+          : {
+              sequence: 0,
+              pending: 'none',
+              canDiscard: false,
+              saved: 'waiting',
+              // Phase 584: what makes the Create due, as an inspection reports it.
+              positions: { since: 4096, allowed: 4096 },
+            };
+      },
+      retryable: () => false,
+      raced: (e) => e === 'moved',
+      refused: () => false,
+    });
+    scheduler.refresh();
+    await vi.advanceTimersByTimeAsync(SERVICE_HISTORY_QUIET_MS);
+    expect(captureAccountSessionState(state(scheduler.status)).automatic).toEqual({
+      phase: 'idle',
+      reason: 'raced',
+    });
+    moved = false;
+    scheduler.hint();
+    await vi.advanceTimersByTimeAsync(60 * 60000);
+    scheduler.hint();
+    await vi.advanceTimersByTimeAsync(0);
+    // The parked Create's refusal is kept beside a later check's answer, in the shape the bridge checks.
+    const kept = captureAccountSessionState(state(scheduler.status)).automatic!;
+    expect(kept).toEqual(scheduler.status);
+    expect(kept.history).toEqual({
+      sequence: 0,
+      pending: 'none',
+      canDiscard: false,
+      replay: { snapshot: 'new', needed: 4097, allowed: 4096 },
+    });
+    expect(() => captureAccountSessionState(state({ phase: 'idle', reason: 'moved' }))).toThrow();
+    controller.abort();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it('carries a parked refusal of a snapshot holding writing the service did not accept (phase 571)', async () => {
+  vi.useFakeTimers();
+  try {
+    const state = (automatic: unknown) => ({
+      login: 'remembered',
+      sync: null,
+      local: null,
+      automatic,
+      devices: { remove: false, history: true, detached: false },
+    });
+    const controller = new AbortController();
+    const scheduler = createAutomaticServiceHistory({
+      signal: controller.signal,
+      observe: () => ({ unmet: [], hint: { revision: 0, records: 0 } }),
+      run: async ({ command }) => {
+        if (command === 'verify') throw 'unaccepted';
+        return { sequence: 2, pending: 'verify', canDiscard: false };
+      },
+      retryable: () => false,
+      raced: () => false,
+      refused: (e) => e === 'unaccepted',
+    });
+    scheduler.refresh();
+    await vi.advanceTimersByTimeAsync(SERVICE_HISTORY_QUIET_MS);
+    expect(scheduler.status).toEqual({
+      phase: 'idle',
+      reason: 'refused',
+      history: { sequence: 2, pending: 'verify', canDiscard: false },
+    });
+    // The page receives it in the shape the bridge checks; at 0976dd619 this reason was refused.
+    expect(captureAccountSessionState(state(scheduler.status)).automatic).toEqual(scheduler.status);
+    controller.abort();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+// Phase 579: a running history command's facts reach the page by the session snapshot, at most
+// four times a second however fast the command reports, and malformed facts are dropped.
+it('carries a history command’s progress to the page at a bounded rate, drops malformed facts and clears them when the command ends', async () => {
+  vi.useFakeTimers({ now: 7_000_000 });
+  try {
+    const f = fixture(),
+      progress = createHistoryCommandProgress(f.stop.signal);
+    (f.source.devices as { historyCommand?: unknown }).historyCommand = progress.view;
+    const sent: any[] = [];
+    let window!: ReturnType<typeof createWindowAccountSession>;
+    window = createWindowAccountSession({ request: vi.fn() as any }, f.stop.signal, vi.fn());
+    const p = publishAccountSession(
+      f.source,
+      f.stop.signal,
+      async (h) => {
+        sent.push(h);
+        window.update(h);
+      },
+      vi.fn(),
+    );
+    await p.ready;
+    const ui = window.ports.devices;
+    expect(ui.historyCommand!.status).toBeUndefined();
+    const observe = progress.observer('create');
+    observe({ kind: 'begin', devices: 2 });
+    const before = sent.length;
+    // A replay as fast as it could go: 20,000 replies in two seconds.
+    for (let i = 0; i < 20_000; i++) {
+      observe({ kind: 'answered' });
+      if (i % 10 === 0) await vi.advanceTimersByTimeAsync(1);
+    }
+    await vi.advanceTimersByTimeAsync(HISTORY_COMMAND_PUBLISH_MS);
+    const during = sent.length - before;
+    expect(during).toBeGreaterThanOrEqual(4);
+    expect(during).toBeLessThanOrEqual(
+      (2000 + HISTORY_COMMAND_PUBLISH_MS) / HISTORY_COMMAND_PUBLISH_MS + 1,
+    );
+    // The page has the latest facts, as the Worker published them, frozen.
+    expect(ui.historyCommand!.status).toEqual(progress.view.status);
+    expect(ui.historyCommand!.status!.answered).toBe(20_000);
+    expect(Object.isFrozen(ui.historyCommand!.status)).toBe(true);
+    // Malformed facts are dropped; the rest of the status still arrives.
+    const bad = structuredClone(sent.at(-1));
+    bad.sequence = sent.length + 1;
+    bad.state.historyCommand.activity = 'sleep';
+    bad.state.sync.send.acceptedThrough = 9;
+    window.update(bad);
+    expect(ui.historyCommand!.status).toBeUndefined();
+    expect(window.ports.sync!.status.send.acceptedThrough).toBe(9);
+    expect(
+      captureAccountSessionState({ ...sent[0].state, historyCommand: { answered: 1 } })
+        .historyCommand,
+    ).toBeUndefined();
+    // The command ends: the facts are cleared on the page too.
+    const good = structuredClone(sent.at(-1));
+    good.sequence = sent.length + 2;
+    window.update(good);
+    expect(ui.historyCommand!.status!.answered).toBe(20_000);
+    observe({ kind: 'end' });
+    await vi.advanceTimersByTimeAsync(HISTORY_COMMAND_PUBLISH_MS);
+    expect(sent.at(-1).state.historyCommand).toBeUndefined();
+    f.stop.abort();
+    expect(ui.historyCommand!.status).toBeUndefined();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it('passes only saved, signed-fork, or a fixed publisher identifier for the contradiction notice', () => {
+  const snapshot = (flag: unknown) => ({
+    login: 'remembered',
+    sync: { ...status(), identityConflict: flag },
+    local: null,
+    automatic: null,
+    devices: { remove: false, history: false, detached: false },
+  });
+  expect(captureAccountSessionState(snapshot(true)).sync?.identityConflict).toBe(true);
+  expect(captureAccountSessionState(snapshot('signed-fork')).sync?.identityConflict).toBe(
+    'signed-fork',
+  );
+  const v = { refusedPublisher: 'ab'.repeat(16) };
+  const captured = captureAccountSessionState(snapshot(v)).sync?.identityConflict;
+  expect(captured).toEqual(v);
+  v.refusedPublisher = 'cd'.repeat(16);
+  expect(captured).toEqual({ refusedPublisher: 'ab'.repeat(16) });
+  for (const invalid of [
+    'publisher',
+    { refusedPublisher: 'device name' },
+    { ...v, name: 'device name' },
+  ])
+    expect(() => captureAccountSessionState(snapshot(invalid))).toThrow();
+});
+
+it('changes manual availability without asking the Worker to run a history action', async () => {
+  const f = fixture();
+  let active = false,
+    notify = () => {};
+  Object.assign(f.source.devices, {
+    historyAvailability: {
+      ready: () => active,
+      subscribe: (fn: () => void) => {
+        notify = fn;
+        return () => {
+          notify = () => {};
+        };
+      },
+    },
+  });
+  const request = vi.fn();
+  const window = createWindowAccountSession({ request } as any, f.stop.signal, vi.fn());
+  const owner = publishAccountSession(
+    f.source,
+    f.stop.signal,
+    async (hint) => {
+      window.update(hint);
+    },
+    vi.fn(),
+  );
+  try {
+    await owner.ready;
+    const port = window.ports.devices.historyAvailability!;
+    expect(port.ready()).toBe(false);
+    active = true;
+    notify();
+    await vi.waitFor(() => expect(port.ready()).toBe(true));
+    expect(request).not.toHaveBeenCalled();
+    window.close();
+    expect(port.ready()).toBe(false);
+  } finally {
+    f.stop.abort();
   }
 });

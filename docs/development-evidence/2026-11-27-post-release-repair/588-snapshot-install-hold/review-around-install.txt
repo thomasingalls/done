@@ -1,0 +1,12 @@
+base-u0.json A install 1 task ms 2722 cards in window 18 with a turn during the task 2 not shown 0 longest 2535 held max 2127
+base-u0.json B install 1 task ms 1133 cards in window 17 with a turn during the task 1 not shown 0 longest 1218 held max 794
+base-r0.json A install 1 task ms 580 cards in window 17 with a turn during the task 1 not shown 0 longest 379 held max 0
+base-r0.json B install 1 task ms 601 cards in window 16 with a turn during the task 2 not shown 0 longest 568 held max 158
+proto-u0.json A install 1 task ms 2721 cards in window 22 with a turn during the task 7 not shown 0 longest 77 held max 0
+proto-u0.json A install 2 task ms 4224 cards in window 26 with a turn during the task 10 not shown 0 longest 289 held max 0
+proto-u0.json B install 1 task ms 1158 cards in window 18 with a turn during the task 3 not shown 0 longest 76 held max 0
+proto-u0.json B install 2 task ms 2159 cards in window 21 with a turn during the task 5 not shown 0 longest 300 held max 0
+base-r0b.json A install 1 task ms 570 cards in window 17 with a turn during the task 1 not shown 0 longest 410 held max 0
+base-r0b.json A install 2 task ms 1978 cards in window 16 with a turn during the task 2 not shown 0 longest 2114 held max 1700
+base-r0b.json B install 1 task ms 603 cards in window 16 with a turn during the task 2 not shown 0 longest 540 held max 129
+base-r0b.json B install 2 task ms 2026 cards in window 16 with a turn during the task 2 not shown 0 longest 2184 held max 1760

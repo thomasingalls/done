@@ -1,0 +1,233 @@
+{
+ "before": {
+  "src/account/historyPacing.ts": "8f03bbdbcb2ce1f98dbd6b67e08d84596c74d953194873391e1838fe48c8ecf9",
+  "src/account/requestPacing.ts": "20fe2ef9a76c120f969b88551f6c0e137144491c86612e45758207cc01cfc78b",
+  "src/account/scopedTransport.ts": "9d91a9573d1f8d4ffb3bf55d20775e58e6bec3eed6f26faba3fec48c1c64f001",
+  "src/crdt/historySource.ts": "b16efca1db30e19d835ce50a11f50e08f6c3b3a4ec955ed6bb990252a23937af"
+ },
+ "results": {
+  "NONE": {
+   "unit": {
+    "passed": 58,
+    "failed": [],
+    "exit": 0
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "Z1": {
+   "file": "src/account/requestPacing.ts",
+   "what": "a wait that was stopped stays in the line, so it is granted later and its place is never given back",
+   "unit": {
+    "passed": 57,
+    "failed": [
+     "historyReadPacing.test.ts: a paced wait ends the moment its signal stops, and grants nothing after (requirement 3)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 40.0
+  },
+  "Z2": {
+   "file": "src/account/historyPacing.ts",
+   "what": "an attempt that fails for any reason other than capacity never gives its admission back",
+   "unit": {
+    "passed": 58,
+    "failed": [],
+    "exit": 0
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 38.9
+  },
+  "Z3": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "a request whose fetch threw is never ended in the mirror: its place is held for good",
+   "unit": {
+    "passed": 55,
+    "failed": [
+     "historyReadPacing.test.ts: a request that ended on the device without a response keeps its place in the mirror for as long as the service may still be working on it (requirement 1)",
+     "historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)",
+     "historyReadPacing.test.ts: a request whose connection fails on its own does not hold a place, so failing sync requests do not hold up a command (requirement 6; the packaged case history.spec.ts:203)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 146.7
+  },
+  "Z4": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "a request the device stopped is counted as a failed connection: its place is free at once",
+   "unit": {
+    "passed": 58,
+    "failed": [],
+    "exit": 0
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 37.5
+  },
+  "Z5": {
+   "file": "src/account/requestPacing.ts",
+   "what": "the mirror refills without the cap of the burst: after idle time it shows more than the service holds",
+   "unit": {
+    "passed": 58,
+    "failed": [],
+    "exit": 0
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 37.3
+  },
+  "Z6": {
+   "file": "src/account/historyPacing.ts",
+   "what": "any failure of the history transport is waited out and sent again, not only a refusal for capacity",
+   "unit": {
+    "passed": 58,
+    "failed": [],
+    "exit": 0
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 37.0
+  },
+  "Z7": {
+   "file": "src/account/historyPacing.ts",
+   "what": "after a refusal for capacity the request is sent again at once, without waiting on the allowance again",
+   "unit": {
+    "passed": 56,
+    "failed": [
+     "historyCommandSteps.test.ts: a refusal for capacity is waited out and signed afresh however many come in a row, for a replay read and for an exchange; any other failure still ends the command at once (phase 578)",
+     "historyReadPacing.test.ts: a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 39.0
+  },
+  "Z8": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "a paced wait is stopped only by the command's own signal, not by the transport closing or the login's network signal",
+   "unit": {
+    "passed": 58,
+    "failed": [],
+    "exit": 0
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 40.8
+  },
+  "Z14": {
+   "file": "src/crdt/historySource.ts",
+   "what": "a failed attempt's replay read request is not zeroed",
+   "unit": {
+    "passed": 58,
+    "failed": [],
+    "exit": 0
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 38.0
+  },
+  "Z18": {
+   "file": "src/account/requestPacing.ts",
+   "what": "a wait asked for with a signal that has already stopped is not refused: it queues and is granted",
+   "unit": {
+    "passed": 58,
+    "failed": [],
+    "exit": 0
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 38.0
+  },
+  "Z20": {
+   "file": "src/account/requestPacing.ts",
+   "what": "no timer for the end of a stopped request's 10 s: a wait blocked only by those never wakes by itself",
+   "unit": {
+    "passed": 56,
+    "failed": [
+     "historyReadPacing.test.ts: a request that ended on the device without a response keeps its place in the mirror for as long as the service may still be working on it (requirement 1)",
+     "historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 146.3
+  },
+  "Z22": {
+   "file": "src/account/requestPacing.ts",
+   "what": "a request ending does not look at the line again: a wait blocked by requests in flight is not woken when they end",
+   "unit": {
+    "passed": 55,
+    "failed": [
+     "historyReadPacing.test.ts: a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)",
+     "historyReadPacing.test.ts: a request that ended on the device without a response keeps its place in the mirror for as long as the service may still be working on it (requirement 1)",
+     "historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 147.7
+  },
+  "Z24": {
+   "file": "src/account/requestPacing.ts",
+   "what": "below the reserve a wait wakes only for the floor, not when the units it needs have refilled: history at about one a second",
+   "unit": {
+    "passed": 58,
+    "failed": [],
+    "exit": 0
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 41.2
+  }
+ }
+}

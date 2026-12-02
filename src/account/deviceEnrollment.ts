@@ -1,3 +1,4 @@
+import { joinedEditorView } from './enrollmentExecution';
 import {
   pageEnrollmentWorkspace,
   createPageDeviceEnrollmentBrowser,
@@ -122,6 +123,7 @@ export interface EnrollmentView<W = AdmittedWorkspace> {
   /** A disabled continuation action must not claim to remove pending membership. */
   canCancel?: boolean;
   canOpenWriting?: boolean;
+  canReconnect?: boolean;
   kind:
     | 'reconnect'
     | 'locked'
@@ -131,6 +133,7 @@ export interface EnrollmentView<W = AdmittedWorkspace> {
     | 'compare'
     | 'display'
     | 'approved'
+    | 'catching-up'
     | 'certified'
     | 'editing'
     | 'mismatch'
@@ -166,6 +169,7 @@ export async function preparePendingDevice(workspace: string, signal: AbortSigna
   return { slot, enrollment: beginLocalGenesis(slot, { signal }) };
 }
 export const enrollmentMessages: Record<EnrollmentView['kind'], string> = {
+  'catching-up': 'Receiving your writing…',
   reconnect: 'Reconnect sync with your account passkey to continue. Your progress is saved.',
   locked: 'Unlock this device to continue.',
   invite: 'Open this link on the device you want to connect.',
@@ -924,13 +928,18 @@ export function createDeviceEnrollmentCoordinator<W extends SetupWorkspacePort>(
       }
     }
   };
+  let editorPrincipal: string | undefined;
   const openEditor = async () => {
     if (role !== 'new') return null;
-    if (opened) return last;
+    if (opened)
+      return last.kind === 'editing'
+        ? last
+        : (last = await joinedEditorView(opened, editorPrincipal!, networkLogin, guard));
     const joined = await hasJoinedAccount(slotId, code, lifetime.signal);
     if (!joined) return null;
     if (workspaceInput !== joined.workspaceId)
       throw Error('Saved workspace differs from this connection');
+    editorPrincipal = joined.principalId;
     opened = await execution.open(
       {
         slotId,
@@ -955,16 +964,7 @@ export function createDeviceEnrollmentCoordinator<W extends SetupWorkspacePort>(
     guard();
     notificationBinding = undefined;
     code = '';
-    return view('editing', {
-      editor: {
-        workspace: opened.workspace,
-        sync: opened.sync,
-        devices: opened.devices,
-        actorId: joined.principalId,
-        accountId: opened.accountId,
-        ...(networkLogin ? { networkLogin } : {}),
-      },
-    });
+    return (last = await joinedEditorView(opened, editorPrincipal, networkLogin, guard));
   };
   return {
     openNotifications: async (signal: AbortSignal) => {
@@ -989,7 +989,13 @@ export function createDeviceEnrollmentCoordinator<W extends SetupWorkspacePort>(
     },
     refresh: async () => (await openEditor()) ?? operate(),
     enroll: () => operate({ enroll: true }),
-    reconnect: () => operate({ reconnect: true, enroll: true }),
+    reconnect: async () => {
+      if (opened && last.kind === 'catching-up' && networkLogin) {
+        await networkLogin.connect();
+        return (await openEditor())!;
+      }
+      return operate({ reconnect: true, enroll: true });
+    },
     compare: (typed: string) => operate({ typed }),
     cancel: () => operate({ cancel: true }),
     openWriting: async () => {

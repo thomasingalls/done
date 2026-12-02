@@ -1,0 +1,24 @@
+"""Markdown rows per run and command: duration, probe maxima both ways, bound, 429s on the busy device split by cursor."""
+import json, sys
+for path in sys.argv[1:]:
+    d = json.load(open(path))
+    name = path.split('/')[-1][:-5]
+    idle = [b['peerMs'] for b in d['baseline'] if b.get('peerMs') is not None]
+    bound = max(1000, 2 * max(idle))
+    for p in d['phases']:
+        if p.get('skipped') or p['name'] not in ('create', 'verify', 'resume', 'create2', 'verify2', 'resume2', 'prune'):
+            continue
+        c0, c1 = p['clickAt'], p['finishedAt']
+        role = p['role']
+        busy = [x['peerMs'] for x in p['probes'] if x['role'] == role]
+        other = [x['peerMs'] for x in p['probes'] if x['role'] != role]
+        over = [x for x in p['probes'] if x['peerMs'] is None or x['peerMs'] > bound]
+        r429 = [n for n in d['net'] if c0 <= n['t'] <= c1 and n.get('status') == 429 and n['role'] == role]
+        # A history replay read asks for one page of 8 positions; sync reads ask for 1, or are grouped.
+        hist = sum(1 for n in r429 if n.get('limit') == 8)
+        sync = len(r429) - hist
+        mx = lambda xs: '–' if not xs else ('lost' if None in xs else str(max(xs)))
+        print('| %s | %d | %d | %s %s | %s | %s | %d / %d | %s | %s |' % (
+            name, d['rtt'], bound, p['name'], role, p['durationMs'], mx(busy) + ' / ' + mx(other),
+            len(busy), len(other), 'all' if not over else ', '.join('%s %d ms at +%d' % (x['role'], x['peerMs'] or -1, x['entered'] - c0) for x in over),
+            ('%d (replay %d, sync %d)' % (len(r429), hist, sync) if any('after' in n or 'limit' in n for n in r429) or not r429 else '%d (not split)' % len(r429)) if r429 else '0'))

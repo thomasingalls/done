@@ -1,0 +1,10 @@
+27c27
+<    * to have moved, and make that the receive owner's expected custody (`refreshCustody`). */
+---
+>    * to have moved, and make that the receive owner's expected custody (`refreshHistoryCustody`). */
+31,32c31,32
+<   /** The owner's expected custody record, by identity. Only history's own refresh and an authority
+<    * transition replace it, and a transition retires the command first. */
+---
+>   /** The owner's expected custody record, by identity. Once the owner is open only history's own
+>    * refresh replaces it; every other change to custody in the owner retires the command first. */

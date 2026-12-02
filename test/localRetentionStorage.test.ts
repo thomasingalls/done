@@ -23,6 +23,7 @@ import {
   type LocalRetentionPlan,
 } from '../src/crdt/localRetentionPlan';
 import * as retentionPlans from '../src/crdt/localRetentionPlan';
+import { MaintenanceInterrupted } from '../src/crdt/contentMaintenance';
 import { removePlannedLocalHistory } from '../src/crdt/localRetentionStorage';
 import { readEncryptedBaseline } from '../src/crdt/localBaselineStorage';
 import {
@@ -445,4 +446,24 @@ it('rotation with no remaining physical rows keeps v5, the old encrypted baselin
       },
     }),
   ).rejects.toThrow('old opener absent');
+});
+
+it('a stale live preflight yields inside the reservation transaction before any allocator write', async () => {
+  const f = await fixture();
+  const plan = await f.plan();
+  const original = await f.read();
+  const row = original.rows[0]!;
+  const changed = structuredClone(row.value) as StoredRecord;
+  changed.ct[0]! ^= 1;
+  await write(f.owner.db, row.store, row.key, changed);
+  const beforeReservation = vi.fn();
+  await expect(
+    removePlannedLocalHistory(task, f.owner, plan, f.binding, undefined, beforeReservation),
+  ).rejects.toBeInstanceOf(MaintenanceInterrupted);
+  expect(beforeReservation).not.toHaveBeenCalled();
+  const current = await f.read();
+  expect(raw(current)).toEqual(raw(original));
+  expect(current.rows.find((r) => r.store === row.store && r.key === row.key)?.value).toEqual(
+    changed,
+  );
 });

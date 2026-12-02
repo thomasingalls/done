@@ -1,0 +1,14 @@
+#!/bin/sh
+# lab579, one run: run.sh <name> <rtt_ms> <build> [steps]   (phase 578's run2.sh, paths moved)
+set -u
+L=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/579b/lab
+W=/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+SNAP=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/565i/lab/snap-2000
+NAME=$1; RTT=$2; BUILD=$L/builds/$3; STEPS=${4:-inspectB,create,verify,resume,create2,verify2,resume2,prune,inspectA}
+cd "$W" || exit 2
+echo "start $NAME build=$3 rtt=$RTT $(date +%T) load $(sysctl -n vm.loadavg) foreign: $(pgrep -fl 'vitest|playwright test|node --test|vite build' | grep -v lab579 | cut -c1-100 | tr '\n' ';')" >> $L/runs/index.txt
+LAB_SNAPSHOT=$SNAP LAB_BUILD=$BUILD LAB_OUT=$L/runs/$NAME.json LAB_RTT=$RTT LAB_STEPS=$STEPS LAB_TIMEOUT_MS=1500000 LAB_SHOTS=$L/shots LAB_NAME=$NAME \
+timeout 1600 pnpm exec playwright test --config scripts/performance/lab579/playwright.config.ts > $L/runs/$NAME.log 2>&1
+RC=$?
+echo "end $NAME $(date +%T) exit $RC load $(sysctl -n vm.loadavg) listening: $(lsof -nP -iTCP:54611 -iTCP:54624 -iTCP:54625 -sTCP:LISTEN 2>/dev/null | wc -l | tr -d ' ')" >> $L/runs/index.txt
+exit $RC

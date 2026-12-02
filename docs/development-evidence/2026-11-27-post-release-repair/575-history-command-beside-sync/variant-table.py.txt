@@ -1,0 +1,31 @@
+"""Print the README's variant table from the driver's results, numbering cases as the README does."""
+import json, re, sys
+d = json.load(open(sys.argv[1]))
+# README case numbers for the phase 575 cases, by a distinctive part of the title.
+cases = [
+ (1, 'the live owner runs each history command beside sync'), (2, 'production (phase 575): each storage step'),
+ (3, 'at 2,207 positions sync waits'), (4, 'a write that meets a staged receive handoff after an admission'),
+ (5, 'an admission whose reply was lost'), (6, 'a publish whose reply was lost'),
+ (7, 'a handoff staged just after the storage task'), (8, 'neither a foreground task every tick'),
+ (9, 'the command never holds the queue'), (10, 'two history commands at once'),
+ (11, 'a local baseline change waits'), (12, 'local reduction retiring the read era'),
+ (13, 'membership installation writing its marker'), (14, 'a write queued behind a transition'),
+ (15, 'a command retired by an authority change ends'), (16, 'a command retired while a history exchange'),
+ (17, 'stopping reaches a wait for the turn'), (18, 'stopping reaches a request in flight'),
+ (19, 'progress loads are answered from what'), (20, 'a write step refreshes custody even'),
+]
+def label(title):
+    if title.startswith('automaticServiceHistory'): return '568 text'
+    if 'stops at once; the shared work goes on' in title: return 'scoped'
+    if 'file failed to run' in title: return title
+    for n, key in cases:
+        if key in title: return str(n)
+    return 'old: ' + title.split(': ', 1)[-1][:70]
+order = list(d['results'].keys())
+for k in order:
+    v = d['results'][k]
+    if k == 'NONE':
+        print('NONE', v['unit'], v['node']); continue
+    f = v['unit'].get('failed', []) + v.get('node', {}).get('failed', [])
+    labels = sorted({label(x) for x in f}, key=lambda s: (not s.isdigit(), int(s) if s.isdigit() else 0, s))
+    print('| %s | %s | %s | %s |' % (k, v['file'].split('/')[-1] if '/' in v['file'] else v['file'], v['what'], ', '.join(labels) if labels else '**nothing**'))

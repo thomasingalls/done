@@ -1,0 +1,58 @@
+# Phase 575: each run's start, end and exit (runs.txt, lab/runs/index.txt). ps was checked before every heavy run; no other agent's Playwright, Chromium, vitest or node --test run was seen.
+unit and variant runs: 22:54 to 23:11 (vitest logs carry their start times)
+packaged-tip start 23:13:22 load { 3.14 3.41 3.39 }
+packaged-tip end 23:19:15 exit 0 load { 2.77 3.25 3.34 }
+base swap start 23:19:30 load { 2.77 3.22 3.33 }
+base build exit 1 23:19:32
+base lab build exit 0 23:19:37
+packaged-base start 23:19:37 load { 4.17 3.50 3.42 }
+automatic-history bundle seen 23:19:43
+restored 23:19:43
+base swap start 23:20:22 load { 2.95 3.27 3.34 }
+base vite build exit 0 23:20:26
+packaged-base start 23:20:26 load { 2.80 3.23 3.33 }
+automatic-history bundle seen 23:20:33
+restored 23:20:33
+packaged-base end 23:26:26 exit 0 load { 3.84 3.19 3.28 }
+n1 swap 23:26:44
+n1 build exit 0 23:26:49
+n1 restored 23:26:49
+n1 run exit 1 23:26:58
+tip dist rebuilt exit 0 23:27:02
+start tip0 build=tip rtt=0 23:27:11 load { 3.33 3.13 3.25 } foreign: 
+end tip0 23:30:29 exit 0 load { 2.21 2.97 3.17 } listening: 0
+tip0 rc=0
+start tip50 build=tip rtt=50 23:30:29 load { 2.21 2.97 3.17 } foreign: 
+end tip50 23:34:08 exit 0 load { 2.80 3.17 3.24 } listening: 0
+tip50 rc=0
+start base0 build=base rtt=0 23:34:08 load { 2.80 3.17 3.24 } foreign: 
+end base0 23:37:35 exit 0 load { 4.32 3.93 3.55 } listening: 0
+base0 rc=0
+batch-done 23:37:35
+start tip0b build=tip rtt=0 23:37:58 load { 3.60 3.79 3.51 } foreign: 
+end tip0b 23:41:27 exit 0 load { 1.89 3.18 3.33 } listening: 0
+start tipi0 build=tipi rtt=0 23:42:32 load { 1.75 2.91 3.21 } foreign: 
+end tipi0 23:45:39 exit 0 load { 2.46 2.81 3.11 } listening: 0
+variants, final run (33 and NONE): 23:46 to 23:56 (variants.log)
+unit files, final: vitest start 23:56:18, 268 passed
+bookkeeping, first: census-record exit 0 23:57:05 ... registry exit 0 (all steps exit 0)
+contract checks: 23:59 to 00:00:51, all exit 0 (contract-checks.txt)
+node-tip start 23:56:51 load { 2.51 2.85 2.90 }
+node-tip end 00:13:19 exit 0 load { 3.72 13.54 14.33 }
+isolated tip reruns of batch-transport, receive-editor/prepared and the checkpoint shrinking case: 00:14:40 to about 00:16:30 (checkpoint 1 passed in 68 s)
+node-base start 00:17:31 load { 3.08 7.57 11.43 }
+node-base swap 00:17:32
+node-base files exit 1 00:18:30
+node-base decision exit 1 00:18:52
+node-base restored 00:18:52
+node-base result: 19 tip failures identical at base (files 37: 18 pass 19 fail; decision conflict fails at base); window 00:17:32-00:18:52; iso checkpoint pass 66 s at tip
+unit7 start 00:19:18
+unit7 exit 0 00:19:34
+bookkeeping2 start 00:19:39
+bookkeeping2 end 00:19:56
+rv start 00:20:07
+rv exit 0 00:21:08
+typecheck start 00:21:15
+typecheck exit 0 00:21:17
+oxfmt --check and oxlint --react-plugin on the ten changed source and test files: 00:22, both exit 0
+end: nothing of this agent's left running or listening

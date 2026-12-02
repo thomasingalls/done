@@ -1,0 +1,12 @@
+import { defineConfig } from '@playwright/test';
+/** TEMPORARY lab 594 harness config (in scripts/performance/lab594 only during a run). LAB_SPEC picks
+ * harnessA.ts (part A, phase 583's scenario) or harnessB.ts (parts B and C, phase 591's). */
+export default defineConfig({
+  testDir: '.',
+  testMatch: process.env['LAB_SPEC'] ?? 'harnessB.ts',
+  outputDir:
+    '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/594b/artifacts',
+  workers: 1,
+  retries: 0,
+  reporter: [['list']],
+});

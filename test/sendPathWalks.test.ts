@@ -133,14 +133,41 @@ it(
   },
 );
 
-it('the live owner gates its continuation on row bounds, not on a retained-graph walk (F1)', () => {
-  // accountReceive's validate callback is not runnable outside a native owner; its one gate call
-  // must be the bounds check. The same call shape is exercised by the fixture above.
+it('the live owner validates its continuation with no size gate and no retained-graph walk (F1, phase 567)', () => {
+  // accountReceive's validate callback is not runnable outside a native owner. Phase 554 required
+  // its one call after replay to be the row-bounds gate, not the reporting walk; since phase 567
+  // that call only validates (`accountLedgerLogicalRows`), and nothing on the owner path drops the
+  // indexes or compares a history size. The same call shape is exercised by the fixture above.
   const source = readFileSync(new URL('../src/crdt/accountReceive.ts', import.meta.url), 'utf8');
   expect(/accountLedgerIndexUsage\s*\(/.test(source), 'reporting call on the owner path').toBe(
     false,
   );
-  expect(/accountLedgerIndexBounds\(result, records, memo\.ownedBytes\(\)/.test(source)).toBe(true);
+  expect(/accountLedgerLogicalRows\(result, records, memo\.ownedBytes\(\)/.test(source)).toBe(true);
+  expect(/accountLedgerIndexBounds|\.eligible\b/.test(source), 'size gate on the owner path').toBe(
+    false,
+  );
+  expect(/delete\s+\w+\.indexes\b/.test(source), 'index drop on the owner path').toBe(false);
+  // At review (phase 567). The same drop spelled another way: the validation's count must be
+  // unused, the owner's one assignment of a view's indexes must be the unconditional adoption of
+  // a built index, and neither file may name the old bounds. Text checks only: nothing runs the
+  // owner itself past 32,768 rows.
+  expect(
+    /^\s*accountLedgerLogicalRows\(result, records, memo\.ownedBytes\(\), recordOwnership\);$/m.test(
+      source,
+    ),
+    'the validation count is used on the owner path',
+  ).toBe(true);
+  expect(source.match(/\.indexes\s*=(?!=)/g), 'assignments of a view index').toHaveLength(1);
+  expect(/^\s*if \(indexes\) result\.indexes = indexes;$/m.test(source)).toBe(true);
+  const ledger = readFileSync(
+    new URL('../src/crdt/incrementalAccountLedger.ts', import.meta.url),
+    'utf8',
+  );
+  for (const [name, file] of Object.entries({ owner: source, ledger }))
+    expect(
+      /32768|32_768|1 << 15|2 \*\* 15|0x8000|INDEX_MAX/.test(file),
+      'an old bound named in the ' + name,
+    ).toBe(false);
 });
 
 it(

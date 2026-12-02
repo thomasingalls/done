@@ -1,0 +1,241 @@
+// Phase 585 lab runner (measurement only; nothing here edits the repository). Phase 574's
+// WORKER-PAGE-SURVEY runner, reduced to its typing-during-the-commit scenario, pointed at this
+// worktree, and extended in two ways: keys are pressed every 100 ms for as long as the commit's
+// fence is open (and three after it), and the owner Worker's profile-only step timers
+// (`__doneLedgerMetrics().costs`) are read before and after the fence.
+//
+// node lab585.mjs <label> <snapshot-dir> <build-dir>
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const WT = '/Users/thomasingalls/Code/done/.claude/worktrees/agent-a322bca7a41e99212';
+const S =
+  '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/585b';
+const { chromium } = await import(WT + '/node_modules/@playwright/test/index.mjs');
+const { startDevelopmentAccountServer } = await import(WT + '/account-service/development-server.ts');
+const { startAccountGateway } = await import(WT + '/scripts/lib/account-gateway.mjs');
+
+const [label, snapshot, build] = process.argv.slice(2);
+if (!label || !snapshot || !build) throw Error('usage: lab585.mjs <label> <snapshot> <build>');
+const port = Number(new URL(JSON.parse(readFileSync(join(snapshot, 'service', 'pin.json'), 'utf8')).origin).port);
+const origin = `http://localhost:${port}`;
+const probe = readFileSync(join(S, 'probe-init.js'), 'utf8');
+const out = join(S, 'runs', label);
+const work = join(S, 'work', label);
+const startedAt = Date.now();
+const deadline = startedAt + 10 * 60000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const left = () => {
+  if (Date.now() > deadline) throw Error('run deadline passed');
+};
+mkdirSync(out, { recursive: true });
+rmSync(work, { recursive: true, force: true });
+mkdirSync(work, { recursive: true });
+for (const name of ['service', 'A', 'B', 'seed.json']) cpSync(join(snapshot, name), join(work, name), { recursive: true });
+const seed = JSON.parse(readFileSync(join(work, 'seed.json'), 'utf8'));
+const notes = { label, snapshot, build, startedAt: new Date(startedAt).toISOString(), events: [] };
+const note = (what, extra = {}) => {
+  notes.events.push({ at: Date.now() - startedAt, what, ...extra });
+  console.log(`[${((Date.now() - startedAt) / 1000).toFixed(1)}s] ${what}`, Object.keys(extra).length ? JSON.stringify(extra).slice(0, 400) : '');
+};
+
+const backend = await startDevelopmentAccountServer({
+  directory: join(work, 'service'),
+  port: port + 3,
+  policy: { origin, rpId: 'localhost' },
+  networkSessions: true,
+  membershipContinuation: true,
+});
+const app = await startAccountGateway({ port, origin, servicePort: port + 3, packaged: build });
+let device;
+
+async function open(role) {
+  const actor = seed.actors.find((a) => a.role === role);
+  const context = await chromium.launchPersistentContext(join(work, role), {
+    headless: true,
+    baseURL: origin,
+    timezoneId: 'Europe/Paris',
+    viewport: { width: 1280, height: 900 },
+  });
+  context.setDefaultTimeout(60000);
+  await context.addInitScript({ content: probe });
+  const page = context.pages()[0] ?? (await context.newPage());
+  const d = { role, actor, context, page, errors: [] };
+  device = d;
+  page.on('pageerror', (e) => d.errors.push(String(e.message).slice(0, 300)));
+  page.on('console', (m) => {
+    if (m.type() === 'error') d.errors.push('console: ' + m.text().slice(0, 300));
+  });
+  page.on('worker', (w) => void w.evaluate(probe).catch(() => {}));
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+  for (const credential of actor.credentials) await cdp.send('WebAuthn.addCredential', { authenticatorId, credential });
+  await page.goto('/');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.reload();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, { timeout: 30000 });
+  const codeEntry = page.getByLabel('Unlock code', { exact: true });
+  const saved = page.getByRole('button', { name: actor.joined ? /Resume device connection/ : /^Unlock Device owner/ });
+  for (const began = Date.now(); ; ) {
+    if ((await codeEntry.isVisible()) || (await saved.isVisible())) break;
+    if (Date.now() - began > 60000) throw Error('no unlock form');
+    await sleep(100);
+  }
+  if (!(await codeEntry.isVisible())) await saved.click();
+  await codeEntry.waitFor({ state: 'visible' });
+  await codeEntry.fill(actor.code);
+  const button = actor.joined
+    ? page.getByRole('button', { name: /^(Unlock enrollment|Unlock and get invitation)$/ })
+    : page.getByRole('button', { name: 'Confirm code and unlock with passkey' });
+  await button.click();
+  await page.locator('.shell').waitFor({ state: 'visible', timeout: 180000 });
+  note(`${role} opened`);
+  return d;
+}
+const ownerWorkers = (d) => d.page.workers().filter((w) => /(firstDeviceOwner|enrollmentOwner|accountOwner)\.worker/.test(w.url()));
+const workerCosts = async (d) => {
+  for (const w of ownerWorkers(d)) {
+    const v = await w.evaluate(() => (globalThis.__doneLedgerMetrics ? globalThis.__doneLedgerMetrics() : null)).catch(() => null);
+    if (v) return { costs: v.costs, work: v.work };
+  }
+  return null;
+};
+const pageCosts = (d) => d.page.evaluate(() => (globalThis.__doneLedgerMetrics ? globalThis.__doneLedgerMetrics().costs : null));
+const rows = (page) =>
+  page.evaluate(async () => {
+    let total = 0;
+    for (const info of await indexedDB.databases()) {
+      if (!info.name) continue;
+      const db = await new Promise((resolve, reject) => {
+        const q = indexedDB.open(info.name);
+        q.onsuccess = () => resolve(q.result);
+        q.onerror = () => reject(q.error);
+      });
+      try {
+        const names = [...db.objectStoreNames];
+        if (!['meta', 'content', 'heads', 'outbound'].every((n) => names.includes(n))) continue;
+        const tx = db.transaction(['content', 'heads', 'outbound'], 'readonly');
+        for (const n of ['content', 'heads', 'outbound'])
+          total += await new Promise((resolve, reject) => {
+            const c = tx.objectStore(n).count();
+            c.onsuccess = () => resolve(c.result);
+            c.onerror = () => reject(c.error);
+          });
+      } finally {
+        db.close();
+      }
+    }
+    return total;
+  });
+const compose = (page) => page.locator('.day-panel[data-active="true"] .collection[data-section="done"] .compose-field');
+const doneCards = (page) => page.locator('.day-panel[data-active="true"] .card[data-section="done"]');
+
+let failure;
+const result = { label };
+try {
+  const d = await open('A');
+  const page = d.page;
+  await compose(page).fill('lab585 type target');
+  await sleep(300);
+  await compose(page).press('Enter');
+  await page.waitForFunction(() => document.querySelector('.shell')?.textContent?.includes('lab585 type target'), undefined, { timeout: 30000 });
+  const card = doneCards(page).filter({ hasText: 'lab585 type target' }).locator('.card-surface');
+  await card.focus();
+  await page.keyboard.press('Enter');
+  await page.locator('.card[data-editing="true"] .cm-content').waitFor({ state: 'visible', timeout: 10000 });
+  await page.keyboard.press('End');
+  await page.evaluate(() => {
+    const phrases = ['Input is waiting to be saved.', 'Input is waiting for storage.'];
+    const k = (globalThis.__labKeys = { downs: [], paints: [], notices: [] });
+    document.addEventListener('keydown', (e) => {
+      if (e.key.length === 1) k.downs.push([performance.now(), e.key]);
+    }, true);
+    const target = document.querySelector('.card[data-editing="true"] .cm-content');
+    let last = target.textContent.length;
+    new MutationObserver(() => {
+      const len = target.textContent.length;
+      if (len === last) return;
+      last = len;
+      const t = performance.now();
+      requestAnimationFrame((rafAt) => setTimeout(() => k.paints.push([t, rafAt, performance.now(), len]), 0));
+    }).observe(target, { subtree: true, childList: true, characterData: true });
+    const on = new Map();
+    new MutationObserver((records) => {
+      for (const r of records) {
+        const el = r.target.nodeType === 3 ? r.target.parentElement : r.target;
+        if (!el) continue;
+        const text = el.textContent ?? '';
+        if (text.length > 120) continue;
+        const hit = phrases.find((p) => text.includes(p));
+        if (hit && !on.has(el)) {
+          on.set(el, performance.now());
+          k.notices.push(['on', performance.now(), hit]);
+        } else if (!hit && on.has(el)) {
+          k.notices.push(['off', performance.now(), '', performance.now() - on.get(el)]);
+          on.delete(el);
+        }
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  // Idle figure from the same run: ten keys 100 ms apart, before the commit.
+  await sleep(1000);
+  const idleAt = [];
+  for (const ch of 'abcdefghij') {
+    idleAt.push(await page.evaluate(() => performance.now()));
+    await page.keyboard.press(ch);
+    await sleep(100);
+  }
+  await sleep(1500);
+  const rows0 = await rows(page);
+  note('idle keys typed', { rows: rows0 });
+  await page.evaluate(() => (globalThis.__wpsFence = null));
+  // Read before the fence: a Worker busy inside the commit would answer an evaluate late.
+  const wPre = await workerCosts(d);
+  const pPre = await pageCosts(d);
+  const found = await page
+    .waitForFunction(() => globalThis.__wpsFence?.open === true, undefined, { polling: 5, timeout: 180000 })
+    .then(() => true, () => false);
+  if (!found) throw Error('no fence within 180 s');
+  const wBefore = await workerCosts(d);
+  const pBefore = await pageCosts(d);
+  const typedAt = [];
+  let after = 0;
+  for (let i = 0; i < 200 && after < 3; i++) {
+    typedAt.push(await page.evaluate(() => performance.now()));
+    await page.keyboard.press(String.fromCharCode(107 + (i % 15)));
+    await sleep(100);
+    if (!(await page.evaluate(() => globalThis.__wpsFence?.open === true))) after++;
+  }
+  await sleep(3000);
+  const fence = await page.evaluate(() => globalThis.__wpsFence);
+  const wAfter = await workerCosts(d);
+  const pAfter = await pageCosts(d);
+  note('fence', { fenceMs: fence?.endAt ? Math.round(fence.endAt - fence.at) : null, keys: typedAt.length });
+  let rowsAfter = rows0;
+  for (const t = Date.now(); Date.now() - t < 45000; ) {
+    left();
+    await sleep(3000);
+    rowsAfter = await rows(page);
+    if (rowsAfter < rows0 * 0.5) break;
+  }
+  note('outcome', { rowsBefore: rows0, rowsAfter });
+  const keys = await page.evaluate(() => globalThis.__labKeys);
+  const text = await page.locator('.card[data-editing="true"] .cm-content').textContent();
+  Object.assign(result, { rows0, rowsAfter, fence, idleAt, typedAt, keys, text, wPre, pPre, wBefore, wAfter, pBefore, pAfter });
+  result.pageDump = await page.evaluate(() => globalThis.__wps?.dump()).catch((e) => ({ error: String(e) }));
+  result.errors = d.errors;
+} catch (cause) {
+  failure = cause;
+  note('failure', { message: String(cause?.stack ?? cause).slice(0, 800) });
+} finally {
+  writeFileSync(join(out, 'result.json'), JSON.stringify(result));
+  await device?.context.close().catch(() => {});
+  await app.close().catch(() => {});
+  await backend.close().catch(() => {});
+  rmSync(work, { recursive: true, force: true });
+  writeFileSync(join(out, 'notes.json'), JSON.stringify(notes, null, 1));
+}
+if (failure) process.exitCode = 1;

@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Phase 570 variant driver: apply one deliberately wrong variant of the service (exact
+replacements, each anchor present exactly once, or both product files as at 36b7c39d2), run the
+node test files, record which cases fail, restore both files and check their sha256.
+
+Usage: variants.py OUT.json [NAME ...]   (no names: every variant, then NONE)"""
+import hashlib, json, os, re, subprocess, sys, time
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+BASE = '36b7c39d2'
+HC = 'account-service/historyCheckpoint.ts'
+DL = 'account-service/delivery.ts'
+PRODUCT = [HC, DL]
+TESTS = ['test/account-history/proved-append.test.mjs', 'test/account-history/service.test.mjs',
+         'test/account-history/pruning.test.mjs', 'test/account-history/cache-scope.test.mjs',
+         'test/account-history/checkpoint.test.mjs', 'test/account-history/race.test.mjs']
+
+COMMIT_BLOCK_START = "      if (mutation) {\n        // Phase 570. Each round opens"
+COMMIT_BLOCK_END = """        if (!held) continue;
+      } else {
+        db.exec('BEGIN IMMEDIATE');
+        if (
+          (fast?.tips &&
+            [...publisherSnapshots.values(), ...cutSnapshots].some(
+              (s) => !unchanged(db, s, fast),
+            )) ||
+          captureBytes(capture()) !== captureBytes(before)
+        ) {
+          db.exec('ROLLBACK');
+          continue;
+        }
+      }
+"""
+LOOP = "  for (let retry = 0; retry < 4; retry++) {\n"
+# The lab prototype's comparator (plan-review-evidence/prototype-service-narrowed-check.diff.txt),
+# without its environment toggle and its counter: appended rows and both witnesses are ignored.
+LAB_PREFIX = """  const labPrefix = (now: ReturnType<typeof capture>, was: ReturnType<typeof capture>) => {
+    if (!now || !was || now.streams.length !== was.streams.length) return false;
+    const trim = (x: (typeof now)['original'], n: number) =>
+      snapshotBytes({
+        ...x,
+        promotion: { ...x.promotion, delivery_witness: null } as typeof x.promotion,
+        ...(x.publisher ? { publisherWitness: null } : {}),
+        rows: x.rows.slice(0, n),
+      });
+    const shape = (c: NonNullable<typeof now>, ref: NonNullable<typeof was>) =>
+      JSON.stringify({
+        ...c,
+        original: trim(c.original, ref.original.rows.length),
+        streams: c.streams.map((x, i) => trim(x, ref.streams[i]!.rows.length)),
+      });
+    return shape(now, was) === shape(was, was);
+  };
+"""
+class Block:
+    """Replace the whole commit-time block (mutation branch and read branch) in one edit."""
+def proto(mutations_only):
+    cond = ("(mutation ? !labPrefix(capture(), before) : captureBytes(capture()) !== captureBytes(before))"
+            if mutations_only else "!labPrefix(capture(), before)")
+    return [(LOOP, LAB_PREFIX + LOOP),
+            ('BLOCK', """      db.exec('BEGIN IMMEDIATE');
+      if (
+        (fast?.tips &&
+          [...publisherSnapshots.values(), ...cutSnapshots].some((s) => !unchanged(db, s, fast))) ||
+        """ + cond + """
+      ) {
+        db.exec('ROLLBACK');
+        continue;
+      }
+""")]
+
+LOOK_WITNESS = "          if (now.rows.length ? !p : witnessOf(now) !== (p ? p.witness : witnessOf(s))) return null;\n"
+CURRENT = "        return now ? captureBytes({ ...now, streams: [...now.streams].sort(byPublisher) }) : null;\n"
+PROOF = "          const ledger = await verifiedCensus(s, p.authority, reuse, p.ledger);\n"
+SET = "        if (JSON.stringify(publishers) !== joined) return null;\n"
+HEADER = "          if (!now || headerBytes(now) !== headerBytes(s)) return null;\n"
+GROWN_PROMOTION = "            promotion: { ...s.promotion, delivery_witness: witness },\n"
+GROWN_PUBLISHER = "            ...(s.publisher ? { publisherWitness: p ? p.witness : s.publisherWitness } : {}),\n"
+GROWN_ROWS = "            rows: p ? [...s.rows, ...p.rows] : s.rows,\n"
+EXPECTED_RETURN = """        return captureBytes({
+          ...before,
+          original: grown(before.original, original),
+          streams: before.streams.map((s) => grown(s, s.publisher!)).sort(byPublisher),
+        });
+"""
+SIZE = "    if (streams.size !== before.streams.length + 1) return null;\n"
+AFTER_VERIFY = "      hook('after-verify', 'history-checkpoint');\n      if (mutation) {\n"
+
+V = {
+    'BASE': ('both service files as at 36b7c39d2 (the code before this phase)', 'base', None),
+    'PROTO': ('the lab prototype\'s comparator, for every action as its toggle did: appended rows and both witnesses ignored, streams by position', HC, proto(False)),
+    'PROTO-M': ('the lab prototype\'s comparator for the four mutations only; reads exact', HC, proto(True)),
+    'W1': ('witnesses ignored where a stream did not grow: no witness check in the look, none in the final comparison', HC, [
+        (LOOK_WITNESS, "          if (now.rows.length && !p) return null;\n"),
+        (GROWN_PROMOTION, "            promotion: { ...s.promotion, delivery_witness: null },\n"),
+        (GROWN_PUBLISHER, "            ...(s.publisher ? { publisherWitness: null } : {}),\n"),
+        (CURRENT, "        return now ? captureBytes({ ...now, original: { ...now.original, promotion: { ...now.original.promotion, delivery_witness: null } }, streams: [...now.streams].map((v) => ({ ...v, publisherWitness: null, promotion: { ...v.promotion, delivery_witness: null } })).sort(byPublisher) }) : null;\n")]),
+    'P1': ('a grown stream is trusted without proof (an "extendable" flag): its rows and witness taken as read', HC, [
+        (PROOF, "          const ledger = { ...p.ledger, count: p.ledger.count + s.rows.length };\n")]),
+    'P2': ('the proof checks the appended rows but not the witness they end at', DL, [
+        ("  await verifyLedgerWitness(witness, auth, count, commitment);\n  const result = {\n",
+         "  if (!from) await verifyLedgerWitness(witness, auth, count, commitment);\n  const result = {\n")]),
+    'P3': ('the proof ignores the verified census and starts from nothing', DL, [
+        ("  const prefix = reuse?.tips?.prefix(s),\n    start = from ?? prefix;\n",
+         "  const prefix = reuse?.tips?.prefix(s),\n    start = prefix;\n")]),
+    'M1': ('the proof starts with the verified end but empty maps (no issued refusals or closed positions)', DL, [
+        ("  const accepted = new Map<number, Bytes>(from?.accepted),\n    refused = new Map<string, Bytes>(from?.refused),\n"
+         "    issued = new Map<string, number>(from?.issued),\n    closedPositions = new Set<number>(from?.closedPositions);\n",
+         "  const accepted = new Map<number, Bytes>(),\n    refused = new Map<string, Bytes>(),\n"
+         "    issued = new Map<string, number>(),\n    closedPositions = new Set<number>();\n")]),
+    'R1': ('earlier rows not compared at commit: only what was appended is', HC, [
+        (GROWN_ROWS, "            rows: p ? [...p.rows] : [],\n"),
+        (CURRENT, "        const was = new Map(before.streams.map((v) => [v.publisher!, v.rows.length]));\n"
+                  "        const tail = (x: Snapshot, n: number) => ({ ...x, rows: x.rows.slice(n) });\n"
+                  "        return now ? captureBytes({ ...now, original: tail(now.original, before.original.rows.length), streams: [...now.streams].map((v) => tail(v, was.get(v.publisher!) ?? 0)).sort(byPublisher) }) : null;\n")]),
+    'S1': ('a new publisher stream is tolerated: no set check, and streams the attempt did not capture are left out of the comparison', HC, [
+        (SET, ""),
+        (CURRENT, "        return now ? captureBytes({ ...now, streams: [...now.streams].filter((v) => streams.has(v.publisher!)).sort(byPublisher) }) : null;\n")]),
+    'S2': ('streams compared by query position, not by publisher', HC, [
+        ("          streams: before.streams.map((s) => grown(s, s.publisher!)).sort(byPublisher),\n",
+         "          streams: before.streams.map((s) => grown(s, s.publisher!)),\n"),
+        (CURRENT, "        return now ? captureBytes(now) : null;\n")]),
+    'H1': ('the authority header is not compared: neither in the look nor in the final comparison (only rows, witnesses, catalog, records, discard, sources)', HC, [
+        (SIZE, SIZE + "    const ledgerOnly = (c: Capture) => ({ ...c, original: { rows: c.original.rows, w: witnessOf(c.original) } as unknown as Snapshot, streams: c.streams.map((v) => ({ publisher: v.publisher, rows: v.rows, w: witnessOf(v) }) as unknown as Snapshot) });\n"),
+        (HEADER, "          if (!now) return null;\n"),
+        (EXPECTED_RETURN, EXPECTED_RETURN.replace("        return captureBytes({\n", "        return captureBytes(ledgerOnly({\n").replace("        });\n", "        }));\n")),
+        (CURRENT, "        return now ? captureBytes(ledgerOnly({ ...now, streams: [...now.streams].sort(byPublisher) })) : null;\n")]),
+    'B1': ('one round only: the look that finds an append is the only round, so every append starts the attempt over', HC, [
+        ("const APPEND_ROUNDS = 8;\n", "const APPEND_ROUNDS = 1;\n")]),
+    'B1b': ('two rounds only: an upload landing while the first append is proved starts the attempt over', HC, [
+        ("const APPEND_ROUNDS = 8;\n", "const APPEND_ROUNDS = 2;\n")]),
+    'B2': ('no bound on rounds', HC, [
+        ("const APPEND_ROUNDS = 8;\n", "const APPEND_ROUNDS = Infinity;\n")]),
+    'A1': ('the write transaction is held across an await before the commit (as the first draft of this phase did)', HC, [
+        ("        if (!held) continue;\n      } else {\n", "        if (!held) continue;\n        await Promise.resolve();\n      } else {\n")]),
+    'G1': ('the grant is checked once the reply is signed, before the rounds, not in the final transaction', HC, [
+        (AFTER_VERIFY, "      hook('after-verify', 'history-checkpoint');\n      issuer.authorize?.(db, { kind: 'workspace', workspaceId: r.workspaceId, credentialId: r.credentialId, action: 'checkpoint' })?.();\n      if (mutation) {\n"),
+        ("      const complete = issuer.authorize?.(db, {\n", "      const complete = undefined as undefined | (() => void);\n      void ({\n")]),
+    'L1': ('the request\'s lifetime is checked before the rounds, not in the final transaction', HC, [
+        (AFTER_VERIFY, "      hook('after-verify', 'history-checkpoint');\n      checkHistoryExchangeLifetime(r.expiresAt, now());\n      if (mutation) {\n"),
+        ("      checkHistoryExchangeLifetime(r.expiresAt, now());\n      complete?.();\n", "      complete?.();\n")]),
+    'READ': ('reads and sources take the relaxed rule too', HC, [
+        ("  const mutation =\n    r.action === 'publish' ||\n    r.action === 'admit' ||\n    r.action === 'discard' ||\n    r.action === 'prune';\n",
+         "  const mutation = true as boolean;\n")]),
+    'F1': ('the prune invalidation is not run after every attempt (only after a commit that answered)', HC, [
+        ("      if (pruning) reuse?.tips?.invalidateAccount(pruning);\n", "      void pruning;\n"),
+        ("      hook('after-commit', 'history-checkpoint');\n      return { ok: true as const, page };\n",
+         "      hook('after-commit', 'history-checkpoint');\n      if (pruning) reuse?.tips?.invalidateAccount(pruning);\n      return { ok: true as const, page };\n")]),
+    'T1': ('a continued census is remembered as a verified tip (no guard)', DL, [
+        ("  if (!from) reuse?.tips?.remember(s, auth, result);\n", "  reuse?.tips?.remember(s, auth, result);\n")]),
+    'NONE': ('as built, no variant', HC, []),
+}
+
+
+def sha(path):
+    return hashlib.sha256(open(os.path.join(W, path), 'rb').read()).hexdigest()
+
+
+def run_tests():
+    out = {}
+    for f in TESTS:
+        p = subprocess.run(['node', '--test', '--test-reporter=tap', '--test-timeout=120000', f], cwd=W,
+                           capture_output=True, text=True, timeout=900)
+        failed = re.findall(r'^not ok \d+ - (.*)$', p.stdout, re.M)
+        passed = len(re.findall(r'^ok \d+ - ', p.stdout, re.M))
+        out[os.path.basename(f)] = {'passed': passed, 'failed': failed, 'exit': p.returncode}
+        if p.returncode and not failed:
+            out[os.path.basename(f)]['error'] = (p.stdout + p.stderr)[-1500:]
+    return out
+
+
+def apply(name):
+    what, target, edits = V[name]
+    if target == 'base':
+        for f in PRODUCT:
+            src = subprocess.run(['git', 'show', f'{BASE}:{f}'], cwd=W, capture_output=True, check=True).stdout
+            open(os.path.join(W, f), 'wb').write(src)
+        return
+    path = os.path.join(W, target)
+    s = open(path).read()
+    for old, new in edits:
+        if old == 'BLOCK':
+            i = s.index(COMMIT_BLOCK_START)
+            j = s.index(COMMIT_BLOCK_END, i) + len(COMMIT_BLOCK_END)
+            assert s.count(COMMIT_BLOCK_START) == 1 and s.count(COMMIT_BLOCK_END) == 1, name
+            s = s[:i] + new + s[j:]
+            continue
+        assert s.count(old) == 1, (name, old[:80], s.count(old))
+        s = s.replace(old, new)
+    open(path, 'w').write(s)
+
+
+def main():
+    out = sys.argv[1]
+    names = sys.argv[2:] or [n for n in V if n != 'NONE'] + ['NONE']
+    before = {f: sha(f) for f in PRODUCT}
+    saved = {f: open(os.path.join(W, f), 'rb').read() for f in PRODUCT}
+    results = json.load(open(out)) if os.path.exists(out) else {}
+    for name in names:
+        t = time.time()
+        try:
+            apply(name)
+            results[name] = {'what': V[name][0], 'file': V[name][1], 'tests': run_tests()}
+        finally:
+            for f, b in saved.items():
+                open(os.path.join(W, f), 'wb').write(b)
+            after = {f: sha(f) for f in PRODUCT}
+            assert after == before, ('restore failed', name)
+        results[name]['seconds'] = round(time.time() - t, 1)
+        results[name]['restored'] = 'sha256 of both product files checked'
+        caught = {k: v['failed'] for k, v in results[name]['tests'].items() if v['failed'] or v.get('error')}
+        print(name, 'caught by', {k: len(v) for k, v in caught.items()} or 'nothing', flush=True)
+        json.dump(results, open(out, 'w'), indent=1)
+    print('restored, hashes checked')
+
+
+main()

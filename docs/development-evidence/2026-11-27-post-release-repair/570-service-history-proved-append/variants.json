@@ -1,0 +1,671 @@
+{
+ "BASE": {
+  "what": "both service files as at 36b7c39d2 (the code before this phase)",
+  "file": "base",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 24,
+    "failed": [
+     "an ordinary upload landing during publish is proved, and publish commits on its first attempt",
+     "an ordinary upload landing during admit is proved, and admit commits on its first attempt",
+     "an ordinary upload landing during discard is proved, and discard commits on its first attempt",
+     "an ordinary upload landing during prune is proved, and prune commits on its first attempt",
+     "uploads landing during every attempt of publish: it commits on its first (before phase 570, state-changed after four)",
+     "uploads landing during every attempt of admit: it commits on its first (before phase 570, state-changed after four)",
+     "uploads landing during every attempt of discard: it commits on its first (before phase 570, state-changed after four)",
+     "uploads landing during every attempt of prune: it commits on its first (before phase 570, state-changed after four)",
+     "a refusal decision appended during publish is proved with the ledger: the ordinal advances, the accepted position does not, and publish commits on its first attempt",
+     "an upload during publish that answers a refusal from before the capture is proved with that refusal\u2019s issue: publish commits on its first attempt",
+     "nothing else runs while the write transaction is held: a microtask queued as it opens finds it closed",
+     "an upload landing while the first append is proved is proved in a second round of the same attempt",
+     "a refusal proved in one round is the parent of a retry proved in the next",
+     "a witness that disappears once its append is proved, before the commit, is refused: the endpoint proved is the one compared",
+     "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight rounds",
+     "a grant lost while an append is being proved refuses at commit: the grant is checked in the final transaction",
+     "through the real client and HTTP route: while B uploads steadily, A creates, B verifies and A resumes, twice, then A prunes; nothing is refused"
+    ],
+    "exit": 1
+   },
+   "service.test.mjs": {
+    "passed": 17,
+    "failed": [],
+    "exit": 0
+   },
+   "pruning.test.mjs": {
+    "passed": 8,
+    "failed": [],
+    "exit": 0
+   },
+   "cache-scope.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   },
+   "checkpoint.test.mjs": {
+    "passed": 7,
+    "failed": [],
+    "exit": 0
+   },
+   "race.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 117.6,
+  "restored": "sha256 of both product files checked"
+ },
+ "PROTO": {
+  "what": "the lab prototype's comparator, for every action as its toggle did: appended rows and both witnesses ignored, streams by position",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 16,
+    "failed": [
+     "a ledger witness that disappears during publish, with no upload, is refused: nothing is stored or converted",
+     "a ledger witness that disappears during admit, with no upload, is refused: nothing is stored or converted",
+     "a ledger witness that disappears during discard, with no upload, is refused: nothing is stored or converted",
+     "a ledger witness that disappears during prune, with no upload, is refused: nothing is stored or converted",
+     "a valid upload during publish whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during admit whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during discard whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during prune whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during publish under a stale witness is refused: nothing is stored or converted",
+     "a valid upload during publish under a foreign witness is refused: nothing is stored or converted",
+     "a valid upload during publish under a wrong count witness is refused: nothing is stored or converted",
+     "a valid upload during publish under a wrong commitment witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a stale witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a foreign witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a wrong count witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a wrong commitment witness is refused: nothing is stored or converted",
+     "reads are unchanged: an upload landing during a read of the latest snapshot or the catalog starts the read over",
+     "reads are unchanged: an upload landing during a source read starts it over",
+     "nothing else runs while the write transaction is held: a microtask queued as it opens finds it closed",
+     "an upload landing while the first append is proved is proved in a second round of the same attempt",
+     "a refusal proved in one round is the parent of a retry proved in the next",
+     "a witness that disappears once its append is proved, before the commit, is refused: the endpoint proved is the one compared",
+     "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight rounds",
+     "a grant lost while an append is being proved refuses at commit: the grant is checked in the final transaction",
+     "a request that expires while an append is being proved is refused at commit: its lifetime is checked in the final transaction"
+    ],
+    "exit": 1
+   },
+   "service.test.mjs": {
+    "passed": 17,
+    "failed": [],
+    "exit": 0
+   },
+   "pruning.test.mjs": {
+    "passed": 8,
+    "failed": [],
+    "exit": 0
+   },
+   "cache-scope.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   },
+   "checkpoint.test.mjs": {
+    "passed": 7,
+    "failed": [],
+    "exit": 0
+   },
+   "race.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 119.6,
+  "restored": "sha256 of both product files checked"
+ },
+ "PROTO-M": {
+  "what": "the lab prototype's comparator for the four mutations only; reads exact",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 18,
+    "failed": [
+     "a ledger witness that disappears during publish, with no upload, is refused: nothing is stored or converted",
+     "a ledger witness that disappears during admit, with no upload, is refused: nothing is stored or converted",
+     "a ledger witness that disappears during discard, with no upload, is refused: nothing is stored or converted",
+     "a ledger witness that disappears during prune, with no upload, is refused: nothing is stored or converted",
+     "a valid upload during publish whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during admit whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during discard whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during prune whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during publish under a stale witness is refused: nothing is stored or converted",
+     "a valid upload during publish under a foreign witness is refused: nothing is stored or converted",
+     "a valid upload during publish under a wrong count witness is refused: nothing is stored or converted",
+     "a valid upload during publish under a wrong commitment witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a stale witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a foreign witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a wrong count witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a wrong commitment witness is refused: nothing is stored or converted",
+     "nothing else runs while the write transaction is held: a microtask queued as it opens finds it closed",
+     "an upload landing while the first append is proved is proved in a second round of the same attempt",
+     "a refusal proved in one round is the parent of a retry proved in the next",
+     "a witness that disappears once its append is proved, before the commit, is refused: the endpoint proved is the one compared",
+     "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight rounds",
+     "a grant lost while an append is being proved refuses at commit: the grant is checked in the final transaction",
+     "a request that expires while an append is being proved is refused at commit: its lifetime is checked in the final transaction"
+    ],
+    "exit": 1
+   },
+   "service.test.mjs": {
+    "passed": 17,
+    "failed": [],
+    "exit": 0
+   },
+   "pruning.test.mjs": {
+    "passed": 8,
+    "failed": [],
+    "exit": 0
+   },
+   "cache-scope.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   },
+   "checkpoint.test.mjs": {
+    "passed": 7,
+    "failed": [],
+    "exit": 0
+   },
+   "race.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 117.7,
+  "restored": "sha256 of both product files checked"
+ },
+ "W1": {
+  "what": "witnesses ignored where a stream did not grow: no witness check in the look, none in the final comparison",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 36,
+    "failed": [
+     "a ledger witness that disappears during publish, with no upload, is refused: nothing is stored or converted",
+     "a ledger witness that disappears during admit, with no upload, is refused: nothing is stored or converted",
+     "a ledger witness that disappears during discard, with no upload, is refused: nothing is stored or converted",
+     "a ledger witness that disappears during prune, with no upload, is refused: nothing is stored or converted",
+     "a witness that disappears once its append is proved, before the commit, is refused: the endpoint proved is the one compared"
+    ],
+    "exit": 1
+   },
+   "service.test.mjs": {
+    "passed": 17,
+    "failed": [],
+    "exit": 0
+   },
+   "pruning.test.mjs": {
+    "passed": 8,
+    "failed": [],
+    "exit": 0
+   },
+   "cache-scope.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   },
+   "checkpoint.test.mjs": {
+    "passed": 7,
+    "failed": [],
+    "exit": 0
+   },
+   "race.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 118.9,
+  "restored": "sha256 of both product files checked"
+ },
+ "P1": {
+  "what": "a grown stream is trusted without proof (an \"extendable\" flag): its rows and witness taken as read",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 23,
+    "failed": [
+     "a valid upload during publish whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during admit whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during discard whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during prune whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during publish under a stale witness is refused: nothing is stored or converted",
+     "a valid upload during publish under a foreign witness is refused: nothing is stored or converted",
+     "a valid upload during publish under a wrong count witness is refused: nothing is stored or converted",
+     "a valid upload during publish under a wrong commitment witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a stale witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a foreign witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a wrong count witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a wrong commitment witness is refused: nothing is stored or converted",
+     "an upload landing while the first append is proved is proved in a second round of the same attempt",
+     "a refusal proved in one round is the parent of a retry proved in the next",
+     "a witness that disappears once its append is proved, before the commit, is refused: the endpoint proved is the one compared",
+     "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight rounds",
+     "a grant lost while an append is being proved refuses at commit: the grant is checked in the final transaction",
+     "a request that expires while an append is being proved is refused at commit: its lifetime is checked in the final transaction"
+    ],
+    "exit": 1
+   },
+   "service.test.mjs": {
+    "passed": 17,
+    "failed": [],
+    "exit": 0
+   },
+   "pruning.test.mjs": {
+    "passed": 8,
+    "failed": [],
+    "exit": 0
+   },
+   "cache-scope.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   },
+   "checkpoint.test.mjs": {
+    "passed": 7,
+    "failed": [],
+    "exit": 0
+   },
+   "race.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 117.2,
+  "restored": "sha256 of both product files checked"
+ },
+ "P2": {
+  "what": "the proof checks the appended rows but not the witness they end at",
+  "file": "account-service/delivery.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 29,
+    "failed": [
+     "a valid upload during publish whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during admit whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during discard whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during prune whose witness then disappears is refused: nothing is stored or converted",
+     "a valid upload during publish under a stale witness is refused: nothing is stored or converted",
+     "a valid upload during publish under a foreign witness is refused: nothing is stored or converted",
+     "a valid upload during publish under a wrong count witness is refused: nothing is stored or converted",
+     "a valid upload during publish under a wrong commitment witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a stale witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a foreign witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a wrong count witness is refused: nothing is stored or converted",
+     "a valid upload during prune under a wrong commitment witness is refused: nothing is stored or converted"
+    ],
+    "exit": 1
+   },
+   "service.test.mjs": {
+    "passed": 17,
+    "failed": [],
+    "exit": 0
+   },
+   "pruning.test.mjs": {
+    "passed": 8,
+    "failed": [],
+    "exit": 0
+   },
+   "cache-scope.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   },
+   "checkpoint.test.mjs": {
+    "passed": 7,
+    "failed": [],
+    "exit": 0
+   },
+   "race.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 117.4,
+  "restored": "sha256 of both product files checked"
+ },
+ "P3": {
+  "what": "the proof ignores the verified census and starts from nothing",
+  "file": "account-service/delivery.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 21,
+    "failed": [
+     "an ordinary upload landing during publish is proved, and publish commits on its first attempt",
+     "an ordinary upload landing during admit is proved, and admit commits on its first attempt",
+     "an ordinary upload landing during discard is proved, and discard commits on its first attempt",
+     "an ordinary upload landing during prune is proved, and prune commits on its first attempt",
+     "uploads landing during every attempt of publish: it commits on its first (before phase 570, state-changed after four)",
+     "uploads landing during every attempt of admit: it commits on its first (before phase 570, state-changed after four)",
+     "uploads landing during every attempt of discard: it commits on its first (before phase 570, state-changed after four)",
+     "uploads landing during every attempt of prune: it commits on its first (before phase 570, state-changed after four)",
+     "a refusal decision appended during publish is proved with the ledger: the ordinal advances, the accepted position does not, and publish commits on its first attempt",
+     "an upload during publish that answers a refusal from before the capture is proved with that refusal\u2019s issue: publish commits on its first attempt",
+     "a competing prune that rewrites an earlier row in place during prune, beside a valid upload: this prune starts over and converts nothing more",
+     "a grant lost at commit, beside a valid upload, refuses publish as before: nothing is stored",
+     "nothing else runs while the write transaction is held: a microtask queued as it opens finds it closed",
+     "an upload landing while the first append is proved is proved in a second round of the same attempt",
+     "a refusal proved in one round is the parent of a retry proved in the next",
+     "a witness that disappears once its append is proved, before the commit, is refused: the endpoint proved is the one compared",
+     "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight rounds",
+     "a grant lost while an append is being proved refuses at commit: the grant is checked in the final transaction",
+     "a request that expires while an append is being proved is refused at commit: its lifetime is checked in the final transaction",
+     "through the real client and HTTP route: while B uploads steadily, A creates, B verifies and A resumes, twice, then A prunes; nothing is refused"
+    ],
+    "exit": 1
+   },
+   "service.test.mjs": {
+    "passed": 17,
+    "failed": [],
+    "exit": 0
+   },
+   "pruning.test.mjs": {
+    "passed": 8,
+    "failed": [],
+    "exit": 0
+   },
+   "cache-scope.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   },
+   "checkpoint.test.mjs": {
+    "passed": 7,
+    "failed": [],
+    "exit": 0
+   },
+   "race.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 117.9,
+  "restored": "sha256 of both product files checked"
+ },
+ "M1": {
+  "what": "the proof starts with the verified end but empty maps (no issued refusals or closed positions)",
+  "file": "account-service/delivery.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 39,
+    "failed": [
+     "an upload during publish that answers a refusal from before the capture is proved with that refusal\u2019s issue: publish commits on its first attempt",
+     "a refusal proved in one round is the parent of a retry proved in the next"
+    ],
+    "exit": 1
+   },
+   "service.test.mjs": {
+    "passed": 17,
+    "failed": [],
+    "exit": 0
+   },
+   "pruning.test.mjs": {
+    "passed": 8,
+    "failed": [],
+    "exit": 0
+   },
+   "cache-scope.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   },
+   "checkpoint.test.mjs": {
+    "passed": 7,
+    "failed": [],
+    "exit": 0
+   },
+   "race.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 117.8,
+  "restored": "sha256 of both product files checked"
+ },
+ "R1": {
+  "what": "earlier rows not compared at commit: only what was appended is",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 39,
+    "failed": [
+     "an earlier row changed during publish, beside a valid upload, is never committed against: the attempt starts over and is refused",
+     "a competing prune that rewrites an earlier row in place during prune, beside a valid upload: this prune starts over and converts nothing more"
+    ],
+    "exit": 1
+   },
+   "service.test.mjs": {
+    "passed": 17,
+    "failed": [],
+    "exit": 0
+   },
+   "pruning.test.mjs": {
+    "passed": 8,
+    "failed": [],
+    "exit": 0
+   },
+   "cache-scope.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   },
+   "checkpoint.test.mjs": {
+    "passed": 7,
+    "failed": [],
+    "exit": 0
+   },
+   "race.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 116.6,
+  "restored": "sha256 of both product files checked"
+ },
+ "S1": {
+  "what": "a new publisher stream is tolerated: no set check, and streams the attempt did not capture are left out of the comparison",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 40,
+    "failed": [
+     "a joined publisher\u2019s first upload during publish is a new stream, not an append: publish starts over once, then commits"
+    ],
+    "exit": 1
+   },
+   "service.test.mjs": {
+    "passed": 17,
+    "failed": [],
+    "exit": 0
+   },
+   "pruning.test.mjs": {
+    "passed": 8,
+    "failed": [],
+    "exit": 0
+   },
+   "cache-scope.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   },
+   "checkpoint.test.mjs": {
+    "passed": 7,
+    "failed": [],
+    "exit": 0
+   },
+   "race.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 117.5,
+  "restored": "sha256 of both product files checked"
+ },
+ "F1": {
+  "what": "the prune invalidation is not run after every attempt (only after a commit that answered)",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 43,
+    "failed": [],
+    "exit": 0
+   },
+   "service.test.mjs": {
+    "passed": 17,
+    "failed": [],
+    "exit": 0
+   },
+   "pruning.test.mjs": {
+    "passed": 8,
+    "failed": [],
+    "exit": 0
+   },
+   "cache-scope.test.mjs": {
+    "passed": 5,
+    "failed": [
+     "a prune that commits and then fails to answer still retires its account's tips, and only those"
+    ],
+    "exit": 1
+   },
+   "checkpoint.test.mjs": {
+    "passed": 7,
+    "failed": [],
+    "exit": 0
+   },
+   "race.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 117.4,
+  "restored": "sha256 of both product files checked"
+ },
+ "T1": {
+  "what": "a continued census is remembered as a verified tip (no guard)",
+  "file": "account-service/delivery.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 43,
+    "failed": [],
+    "exit": 0
+   },
+   "service.test.mjs": {
+    "passed": 17,
+    "failed": [],
+    "exit": 0
+   },
+   "pruning.test.mjs": {
+    "passed": 8,
+    "failed": [],
+    "exit": 0
+   },
+   "cache-scope.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   },
+   "checkpoint.test.mjs": {
+    "passed": 7,
+    "failed": [],
+    "exit": 0
+   },
+   "race.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 117.7,
+  "restored": "sha256 of both product files checked"
+ },
+ "S2": {
+  "what": "streams compared by query position, not by publisher",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 43,
+    "failed": [],
+    "exit": 0
+   },
+   "service.test.mjs": {
+    "passed": 17,
+    "failed": [],
+    "exit": 0
+   },
+   "pruning.test.mjs": {
+    "passed": 8,
+    "failed": [],
+    "exit": 0
+   },
+   "cache-scope.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   },
+   "checkpoint.test.mjs": {
+    "passed": 7,
+    "failed": [],
+    "exit": 0
+   },
+   "race.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 118.6,
+  "restored": "sha256 of both product files checked"
+ },
+ "NONE": {
+  "what": "as built, no variant",
+  "file": "account-service/historyCheckpoint.ts",
+  "tests": {
+   "proved-append.test.mjs": {
+    "passed": 43,
+    "failed": [],
+    "exit": 0
+   },
+   "service.test.mjs": {
+    "passed": 17,
+    "failed": [],
+    "exit": 0
+   },
+   "pruning.test.mjs": {
+    "passed": 8,
+    "failed": [],
+    "exit": 0
+   },
+   "cache-scope.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   },
+   "checkpoint.test.mjs": {
+    "passed": 7,
+    "failed": [],
+    "exit": 0
+   },
+   "race.test.mjs": {
+    "passed": 6,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "seconds": 118.7,
+  "restored": "sha256 of both product files checked"
+ }
+}

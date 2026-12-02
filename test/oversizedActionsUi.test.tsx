@@ -1,3 +1,5 @@
+import { workspacePendingCards } from '../src/ui/pendingCards';
+import { PendingCardList } from '../src/ui/PendingCardList';
 // Phase 548: when an action is refused for too much text, the page says so, the compose field
 // keeps its text and nothing claims storage is at fault.
 import { act } from 'react';
@@ -5,6 +7,8 @@ import { createRoot } from 'react-dom/client';
 import { EditorSelection } from '@codemirror/state';
 import { afterEach, expect, it, vi } from 'vitest';
 import { WorkspaceUiProvider, useWorkspaceUi } from '../src/ui/workspaceUi';
+import { Collection } from '../src/ui/Collection';
+import { UnfinishedCard } from '../src/crdt/workspaceTicket';
 import { Compose } from '../src/ui/Compose';
 import { createAdmittedEditor } from '../src/editor/admittedEditor';
 import type { AdmittedWorkspace } from '../src/crdt/admittedWorkspace';
@@ -12,6 +16,7 @@ import type { AdmittedTextSurface } from '../src/editor/admittedText';
 import type { AdmissionStatus } from '../src/crdt/admission';
 import {
   ActionTooLarge,
+  OVER_TEXT_CEILING_MESSAGE,
   TOO_LARGE_FOR_ONE_ACTION,
   TOO_LARGE_FOR_ONE_ACTION_MESSAGE,
 } from '../src/crdt/actionSize';
@@ -39,23 +44,33 @@ const workspaceWith = (command: AdmittedWorkspace['command']) =>
     discardPending: vi.fn(),
     command: vi.fn(command),
   }) as unknown as AdmittedWorkspace;
-const render = async (workspace: AdmittedWorkspace) => {
+const render = async (workspace: AdmittedWorkspace, collection = false) => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  // The compose field as Collection wires it: a falsy result keeps the draft.
   function Field() {
-    const { execute } = useWorkspaceUi();
+    const { pendingCards } = useWorkspaceUi();
+    if (collection)
+      return (
+        <Collection
+          date="2026-09-08"
+          section="done"
+          active
+          frozen={false}
+          focusCard={null}
+          onFocusCard={() => {}}
+          onLeaveCard={() => {}}
+        />
+      );
     return (
-      <Compose
-        placeholder="What got done?"
-        onSubmit={async (text) =>
-          Boolean(
-            await execute({ kind: 'compose', to: { date: '2026-09-08', section: 'done' }, text }),
-          )
-        }
-      />
+      <>
+        <PendingCardList cards={pendingCards} date="2026-09-08" section="done" />
+        <Compose
+          placeholder="What got done?"
+          onSubmit={(text) => pendingCards.submit({ date: '2026-09-08', section: 'done' }, text)}
+        />
+      </>
     );
   }
   await act(async () =>
@@ -96,7 +111,12 @@ const render = async (workspace: AdmittedWorkspace) => {
   };
 };
 
-for (const [label, command] of [
+// Phase 581: the text ceiling has its own sentence; the other refusals keep the earlier one.
+const OVER_CEILING =
+  'That text is over 262,144 characters, too long for one action. Split it into smaller cards, or paste it into a card in parts.';
+const EARLIER =
+  'That text is too long for one action. Split it into smaller cards, or paste it into a card in parts.';
+for (const [label, command, sentence] of [
   [
     'a refused action',
     () => ({
@@ -109,24 +129,75 @@ for (const [label, command] of [
         value: TOO_LARGE_FOR_ONE_ACTION,
       }),
     }),
+    EARLIER,
   ],
   [
-    'an input over the one-action ceiling',
+    'an input the queue could never hold',
     () => {
       throw new ActionTooLarge();
     },
+    EARLIER,
+  ],
+  [
+    'an input over the one-action text ceiling',
+    () => {
+      throw new ActionTooLarge(OVER_TEXT_CEILING_MESSAGE);
+    },
+    OVER_CEILING,
   ],
 ] as const)
   it(`${label} keeps the draft and says the text is too long, not that storage failed`, async () => {
     const page = await render(workspaceWith(command as unknown as AdmittedWorkspace['command']));
     await page.submit('a long draft');
-    expect(page.field.value).toBe('a long draft');
+    expect(page.field.value).toBe('');
+    expect(page.host.querySelector('.pending-card .card-surface')?.textContent).toBe(
+      'a long draft',
+    );
     expect(page.field.readOnly).toBe(false);
-    const status = page.host.querySelector('.workspace-status')?.textContent ?? '';
-    expect(status).toContain(TOO_LARGE_FOR_ONE_ACTION_MESSAGE);
+    const status = page.host.querySelector('.pending-card p')?.textContent ?? '';
+    expect(status).toContain(sentence);
+    expect(status).not.toContain(sentence === EARLIER ? OVER_CEILING : EARLIER);
     expect(status).not.toContain('storage');
     expect(page.host.textContent).not.toContain('Waiting to save');
   });
+
+it('a paste over the text ceiling says its own sentence beside the editor, which keeps its text', async () => {
+  const input = vi.fn<AdmittedTextSurface['input']>(() => {
+    throw new ActionTooLarge(OVER_TEXT_CEILING_MESSAGE);
+  });
+  const surface: AdmittedTextSurface = {
+    status: active,
+    read: () => ({
+      text: 'line',
+      selection: EditorSelection.single(4).toJSON(),
+      undo: 0,
+      redo: 0,
+    }),
+    input,
+    subscribe: () => () => {},
+    onStatus: () => () => {},
+    retry() {},
+    discardPending() {},
+  };
+  const parent = document.createElement('div');
+  document.body.append(parent);
+  const editor = createAdmittedEditor({ parent, document: surface });
+  cleanups.push(() => {
+    editor.destroy();
+    parent.remove();
+  });
+  // jsdom has no DataTransfer: a paste event carrying the clipboard's plain text.
+  const pasted = 'x'.repeat(262145);
+  const paste = new Event('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(paste, 'clipboardData', {
+    value: { getData: (type: string) => (type === 'text/plain' ? pasted : '') },
+  });
+  editor.view.contentDOM.dispatchEvent(paste);
+  expect(input).toHaveBeenCalledOnce();
+  expect(input.mock.calls[0]![0]).toEqual({ name: 'insert', text: pasted });
+  expect(parent.querySelector('[role=status] span')?.textContent).toBe(OVER_CEILING);
+  expect(editor.view.state.doc.toString()).toBe('line');
+});
 
 it('removing Goals lines refused for too much text says so instead of nothing removed', async () => {
   const input = vi.fn(() => ({
@@ -224,4 +295,104 @@ it('an editor action refused for too much text says so and stays editable', asyn
   expect(message).toBe(TOO_LARGE_FOR_ONE_ACTION_MESSAGE);
   for (const button of parent.querySelectorAll('[role=status] button'))
     expect((button as HTMLButtonElement).hidden).toBe(true);
+});
+
+it('keeps refused and queued cards across provider replacement until the owner closes', async () => {
+  const workspace = workspaceWith(() => {
+    throw new ActionTooLarge();
+  });
+  const listeners = new Set<(status: AdmissionStatus) => void>();
+  workspace.onStatus = (listen) => {
+    listeners.add(listen);
+    return () => {
+      listeners.delete(listen);
+    };
+  };
+  const page = await render(workspace);
+  await page.submit('refused head');
+  await page.submit('later card');
+  const ownerQueue = workspacePendingCards(workspace);
+  await cleanups.pop()!();
+  const returned = await render(workspace);
+  expect(
+    [...returned.host.querySelectorAll('.pending-card .card-surface')].map((el) => el.textContent),
+  ).toEqual(['later card', 'refused head']);
+  expect(workspace.command).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    for (const listener of [...listeners]) listener({ ...active, state: 'closing' });
+  });
+  expect(ownerQueue.read()).toEqual([]);
+  expect(workspacePendingCards(workspace)).toBe(ownerQueue);
+  expect(returned.host.querySelector('.pending-card')).toBeNull();
+});
+
+it('renders a durable prefix as one non-editable pending card, then exposes the saved prefix on discard', async () => {
+  let saved: string | undefined, fail!: (cause: Error) => void;
+  const workspace = workspaceWith(() => ({
+    id: 1,
+    savedCardId: () => saved,
+    accepted: new Promise((_, no) => {
+      fail = no;
+    }),
+  }));
+  const listeners = new Set<() => void>();
+  workspace.subscribe = (cb) => {
+    listeners.add(cb);
+    return () => {
+      listeners.delete(cb);
+    };
+  };
+  const date = '2026-09-08',
+    id = 'split';
+  workspace.read = () =>
+    ({
+      master: '',
+      days: [{ date, done: saved ? [id] : [], next: [], scheduled: [] }],
+      cards: saved
+        ? [
+            {
+              id,
+              text: 'prefix',
+              author: 'test',
+              origin: null,
+              location: { date, section: 'done' },
+            },
+          ]
+        : [],
+      actors: [],
+      undo: 0,
+      redo: 0,
+      settings: { rolloverHour: 0 },
+      deviceName: 'test',
+      deviceId: 'dev',
+      deviceLabels: {},
+    }) as ReturnType<AdmittedWorkspace['read']>;
+  const page = await render(workspace, true);
+  await page.submit('prefix and suffix');
+  await act(async () => {
+    saved = id;
+    for (const cb of listeners) cb();
+  });
+  expect(page.host.querySelectorAll('.pending-card')).toHaveLength(1);
+  expect(page.host.querySelector('.card[data-card]')).toBeNull();
+  expect(
+    page.host.querySelector('.pending-card[data-card="split"] .card-surface')?.textContent,
+  ).toBe('prefix and suffix');
+  await act(async () =>
+    fail(
+      new UnfinishedCard(' and suffix', () => {
+        throw Error('unused');
+      }),
+    ),
+  );
+  const partial = page.host.querySelector('.pending-card')!;
+  expect(partial.getAttribute('aria-label')).toBe('Partly saved');
+  const discard = [...partial.querySelectorAll('button')].find(
+    (b) => b.textContent === 'Discard remaining text',
+  )!;
+  await act(async () => discard.click());
+  expect(page.host.querySelector('.pending-card')).toBeNull();
+  expect(page.host.querySelector('.card[data-card="split"] .card-surface')?.textContent).toBe(
+    'prefix',
+  );
 });

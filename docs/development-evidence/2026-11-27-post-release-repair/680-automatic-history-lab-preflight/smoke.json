@@ -1,0 +1,34 @@
+{
+  "serviceProcessIsSeparate": true,
+  "stoppedBy": "control-time",
+  "control": true,
+  "typeMs": 400,
+  "daysUsed": [
+    "2026-12-01",
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04"
+  ],
+  "shownTwice": {
+    "A": {
+      "cards": 122,
+      "twice": []
+    },
+    "B": {
+      "cards": 122,
+      "twice": []
+    }
+  },
+  "missingAfterSettle": {
+    "A": [],
+    "B": [],
+    "counts": [
+      0,
+      0
+    ]
+  },
+  "failures": [],
+  "errors": [],
+  "typingErrors": [],
+  "cardsTyped": 122
+}

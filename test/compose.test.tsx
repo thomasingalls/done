@@ -111,7 +111,7 @@ it('releases a cancelled composition session when the field loses focus', async 
   }
 });
 
-it('keeps multiline entry native and retains the draft until a submission is accepted', async () => {
+it('keeps multiline entry native and accepts another Enter before the previous save finishes', async () => {
   let finish!: (accepted: boolean) => void;
   const f = await mount(
     vi.fn(
@@ -130,18 +130,16 @@ it('keeps multiline entry native and retains the draft until a submission is acc
     await f.type('line one\nline two');
     await f.enter();
     expect(f.onSubmit).toHaveBeenCalledExactlyOnceWith('line one\nline two');
-    expect(f.field.value).toBe('line one\nline two');
-    expect(f.field.readOnly).toBe(true);
-    expect(f.button.disabled).toBe(true);
+    expect(f.field.value).toBe('');
+    expect(f.field.readOnly).toBe(false);
     await f.enter();
     expect(f.onSubmit).toHaveBeenCalledTimes(1);
+    await f.type('second');
+    await f.enter();
+    expect(f.onSubmit.mock.calls.map(([text]) => text)).toEqual(['line one\nline two', 'second']);
+    await f.type('third draft');
     await act(async () => finish(false));
-    expect(f.field.value).toBe('line one\nline two');
-    expect(f.field.readOnly).toBe(false);
-    await act(async () => f.button.click());
-    expect(f.onSubmit).toHaveBeenCalledTimes(2);
-    await act(async () => finish(true));
-    expect(f.field.value).toBe('');
+    expect(f.field.value).toBe('third draft');
   } finally {
     await f.close();
   }

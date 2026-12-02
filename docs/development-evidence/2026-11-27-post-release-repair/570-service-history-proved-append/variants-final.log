@@ -1,0 +1,25 @@
+BASE caught by {'proved-append.test.mjs': 18}
+PROTO caught by {'proved-append.test.mjs': 26}
+PROTO-M caught by {'proved-append.test.mjs': 23}
+W1 caught by {'proved-append.test.mjs': 5}
+P1 caught by {'proved-append.test.mjs': 18}
+P2 caught by {'proved-append.test.mjs': 12}
+P3 caught by {'proved-append.test.mjs': 21}
+M1 caught by {'proved-append.test.mjs': 2}
+R1 caught by {'proved-append.test.mjs': 2}
+S1 caught by {'proved-append.test.mjs': 1}
+S2 caught by nothing
+H1 caught by {'proved-append.test.mjs': 1}
+B1 caught by {'proved-append.test.mjs': 18}
+B2 caught by {'proved-append.test.mjs': 1}
+A1 caught by {'proved-append.test.mjs': 1}
+G1 caught by {'proved-append.test.mjs': 2}
+L1 caught by {'proved-append.test.mjs': 1}
+READ caught by {'proved-append.test.mjs': 6}
+F1 caught by nothing
+T1 caught by nothing
+NONE caught by nothing
+restored, hashes checked
+exit 0
+B1b caught by {'proved-append.test.mjs': 3}
+restored, hashes checked

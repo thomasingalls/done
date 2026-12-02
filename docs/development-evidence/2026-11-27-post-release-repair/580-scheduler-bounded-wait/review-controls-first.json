@@ -1,0 +1,104 @@
+{
+ "before": {
+  "src/account/automaticHistoryMaintenance.ts": "791aea6f04874b52889a41c5282034c4e34fbdfba794de4c2c2dbe979d7855fc"
+ },
+ "results": {
+  "NONE": {
+   "unit": {
+    "passed": 36,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "A1": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "after a retry backoff under busy sync the command starts as the backoff ends, not a bounded wait after it",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 36,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 1.1
+  },
+  "A2": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "a hint during a running command no longer ends the sequence: its next command runs without a fresh inspection",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 34,
+    "failed": [
+     "automaticServiceHistory.test.ts: input and newer control evidence stop the action chain and force a fresh inspect",
+     "automaticServiceHistory.test.ts: a running command is never cancelled: input, a hint and the bound passing leave it running alone, its answer is used, and the hint still asks for a fresh inspection (phase 580)"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.1
+  },
+  "A3": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "what is due after a command counts as due since before that command, so under steady input it starts at once",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 35,
+    "failed": [
+     "automaticServiceHistory.test.ts: a running command is never cancelled: input, a hint and the bound passing leave it running alone, its answer is used, and the hint still asks for a fresh inspection (phase 580)"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.1
+  },
+  "A4": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "a sequence runs five commands, not one inspection and at most three actions",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 36,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 1.1
+  },
+  "A5": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "after a command fails the paused sequence is kept: the next start repeats the failed command without a fresh inspection",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 35,
+    "failed": [
+     "automaticServiceHistory.test.ts: does not verify or resume again a pending snapshot it refused for holding writing the service did not accept, until the catalog changes (phase 571)"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.1
+  },
+  "A6": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "between two commands the wait counts from when the sequence first became due, so under steady input the next command starts at once",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 32,
+    "failed": [
+     "automaticServiceHistory.test.ts: under a card every 0.4 s, or keystrokes alone, due work starts within the bound and the whole sequence runs, none cancelled (phase 580; control: before, it never started)",
+     "automaticServiceHistory.test.ts: sync quiet is waived only once the bounded wait is over, for the first command and for the next (phase 580)",
+     "automaticServiceHistory.test.ts: a running command is never cancelled: input, a hint and the bound passing leave it running alone, its answer is used, and the hint still asks for a fresh inspection (phase 580)",
+     "automaticServiceHistory.test.ts: a hint during a paused sequence ends it as before: a fresh inspection follows within the same bound (phase 580)"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.1
+  }
+ }
+}

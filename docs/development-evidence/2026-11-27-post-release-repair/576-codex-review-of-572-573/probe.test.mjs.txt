@@ -1,0 +1,35 @@
+// Scratch probe for phase 576 (outside test/): what admission answers in each arm of Codex's
+// paired experiment on test/account-recovery/read.test.mjs.
+import test from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
+const W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1/test/';
+const { ready: admitted } = await import(W + 'account-successor/service-fixtures.mjs');
+const { authorityFixture } = await import(W + 'account-authority/fixtures.mjs');
+const { recoveryReader } = await import(W + 'account-recovery/read-fixtures.mjs');
+const mutate = (x, fn) => { const db = new DatabaseSync(x.f.path); try { return fn(db); } finally { db.close(); } };
+async function ready(t) {
+  const authority = authorityFixture(t);
+  return admitted(t, { authority, sessions: { pin: authority.pin, operatorKey: authority.key }, membershipContinuation: true, now: () => 1000 });
+}
+const append = async (x, position, text) => {
+  const wire = x.make(position, text);
+  return x.authority.owner.decideSubmission(x.f.core, { workspaceId: x.workspace, bytes: wire.bytes });
+};
+const brief = (v) => JSON.stringify(v, (k, val) => (typeof val === 'string' && val.length > 40 ? val.slice(0, 16) + '…' : val)).slice(0, 300);
+for (const arm of ['delete-restore', 'intact']) {
+  test(arm, async (t) => {
+    const x = await ready(t), reader = await recoveryReader(x);
+    await append(x, 1, 'kept');
+    if (arm === 'delete-restore') {
+      const rows = x.f.rows('delivery_decisions');
+      mutate(x, (db) => db.prepare('DELETE FROM delivery_decisions').run());
+      console.log(arm, 'read after delete:', brief(await reader.read(reader.request())));
+      mutate(x, (db) => { const row = rows[0]; db.prepare(`INSERT INTO delivery_decisions (${Object.keys(row).join(',')}) VALUES (${Object.keys(row).map(() => '?').join(',')})`).run(...Object.values(row)); });
+    }
+    const admission = await x.prepare();
+    const result = await x.admit(admission.input);
+    console.log(arm, 'admission:', brief(result));
+    console.log(arm, 'successor rows:', x.f.rows('workspace_successors').length);
+    console.log(arm, 'old recovery read:', brief(await reader.read(reader.request())));
+  });
+}

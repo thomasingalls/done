@@ -1,0 +1,89 @@
+fatal: not a git repository (or any of the parent directories): .git
+
+ RUN  v4.1.10 /private/tmp/done-review578.jWLeL9
+
+stdout | test/reviewPacing578.test.ts > review: observe actual overlap in the published long-request case
+review long case { peak: 1, folded: 349 }
+
+ ↓ test/reviewPacing578.test.ts > the device mirrors the service allowance numbers exactly (requirement 5)
+ ↓ test/reviewPacing578.test.ts > at 2,207 positions with sync throughout, a paced history command costs sync no refusal, and the unpaced command of today does (real service budget)
+ ↓ test/reviewPacing578.test.ts > sync waits for nothing on the device, with or without a history command, even in a burst far past the allowance (requirement 6)
+ ↓ test/reviewPacing578.test.ts > a history command whose replay fits inside what sync does not need is not slowed at all (requirement 6)
+ ↓ test/reviewPacing578.test.ts > a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)
+ ↓ test/reviewPacing578.test.ts > steady sync at the full rate of the allowance cannot stop the replay from finishing, and a replay cannot starve sync just below it (starvation both ways)
+ ↓ test/reviewPacing578.test.ts > the mirror starts empty: an owner opened on a session an earlier owner had half used costs sync no refusal (requirement 1)
+ ↓ test/reviewPacing578.test.ts > history holds at most one of the four places at once and starts only while sync has room for two more, so sync with long requests in flight is not refused for want of a place (requirement 1)
+ ↓ test/reviewPacing578.test.ts > a paced wait ends the moment its signal stops, and grants nothing after (requirement 3)
+ ↓ test/reviewPacing578.test.ts > a batch read is counted as the service charges it, one unit for each inner read, so batches beside a paced command cost sync no refusal (requirement 1)
+ ↓ test/reviewPacing578.test.ts > a request that ended on the device without a response keeps its place in the mirror for as long as the service may still be working on it (requirement 1)
+ ↓ test/reviewPacing578.test.ts > the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)
+ ↓ test/reviewPacing578.test.ts > a request whose connection fails on its own does not hold a place, so failing sync requests do not hold up a command (requirement 6; the packaged case history.spec.ts:203)
+stdout | test/reviewPacing578.test.ts > review: staggered finite sync calls can keep the concurrency floor closed
+review busy slots { granted: false, completed: 60, refused: 0, threeMs: 45000 }
+
+stdout | test/reviewPacing578.test.ts > review: a server operation can hold a reservation after both timeouts
+review unanswered work { syncBesideHistory: false, syncWithoutHistory: true }
+
+ ✓ test/reviewPacing578.test.ts > review: observe actual overlap in the published long-request case 294ms
+ ✓ test/reviewPacing578.test.ts > review: staggered finite sync calls can keep the concurrency floor closed 5ms
+ ✓ test/reviewPacing578.test.ts > review: a server operation can hold a reservation after both timeouts 1ms
+stdout | test/reviewExpiry578.test.ts > review: a fresh progress check after signing can outlive the signed request
+review delayed progress {
+  error: 'Error: History exchange expired',
+  loads: 2,
+  admissions: 1,
+  sent: 0
+}
+
+ ↓ test/reviewExpiry578.test.ts > runs Create and Check with every storage operation inside a step of its own, and saves only in write steps
+ ↓ test/reviewExpiry578.test.ts > keeps the number of storage steps the same however many pages the replay reads (2,207 positions)
+ ↓ test/reviewExpiry578.test.ts > erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay
+ ↓ test/reviewExpiry578.test.ts > Create reads none of this device's own writing: one storage step fewer, and the snapshot it publishes is exactly the accepted replay (phase 571)
+ ↓ test/reviewExpiry578.test.ts > a saved snapshot an earlier build made with writing the service never accepted is refused on Resume by a sole device, nothing is admitted, and Discard then Create is admitted (phase 571)
+ ↓ test/reviewExpiry578.test.ts > a refused custody step ends the command with the same refusal, and nothing is saved after it
+ ↓ test/reviewExpiry578.test.ts > every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it
+ ↓ test/reviewExpiry578.test.ts > a save checks whose custody it opened even when every load before it agreed: it refuses and saves nothing (phase 569, at review)
+ ↓ test/reviewExpiry578.test.ts > custody that names this device's credential under another membership of the account is refused (phase 569, at review)
+ ↓ test/reviewExpiry578.test.ts > a source whose own authority differs from the verified timeline is refused before custody is opened (phase 569, at review)
+ ↓ test/reviewExpiry578.test.ts > an exchange is not signed or sent once the command may no longer continue (phase 569, at review)
+ ↓ test/reviewExpiry578.test.ts > a replay read that returns nothing once the command may no longer continue ends with that failure, not with a refusal (phase 569, at review)
+ ↓ test/reviewExpiry578.test.ts > a request signed for the replay is not sent if the command could no longer continue once it was signed (phase 569, at review)
+ ↓ test/reviewExpiry578.test.ts > a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling
+ ↓ test/reviewExpiry578.test.ts > a liveness failure between steps ends the command, and no storage step runs after it
+ ↓ test/reviewExpiry578.test.ts > queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending
+ ↓ test/reviewExpiry578.test.ts > queue arm B (production until phase 575, now the control): with the whole command one queued task, a send and a receive wait for it to end
+ ↓ test/reviewExpiry578.test.ts > the live owner runs each history command beside sync through the one coordination, and every authority transition and baseline change retires it (source text; phase 575)
+ ↓ test/reviewExpiry578.test.ts > the native binding erases what its opening step made if its scope fails, checks every custody owner, and reads no own writing (source text; phase 569, at review; phase 571)
+ ↓ test/reviewExpiry578.test.ts > production (phase 575): each storage step is its own queued task, so a send and a receive run while a replay read is pending
+ ↓ test/reviewExpiry578.test.ts > at 2,207 positions sync waits for one short step at most beside the command, where the command as one queued task held it throughout (both arms, phase 575)
+ ↓ test/reviewExpiry578.test.ts > a write that meets a staged receive handoff after an admission committed waits for its own turn and saves once; the command is never started again (finding 1)
+ ↓ test/reviewExpiry578.test.ts > an admission whose reply was lost is reconciled by Resume and never becomes a new Create (findings 1 and 4)
+ ↓ test/reviewExpiry578.test.ts > a publish whose reply was lost is resumed with its exact saved bytes (finding 4)
+ ↓ test/reviewExpiry578.test.ts > a handoff staged just after the storage task before a write, outside any task, makes that write wait: no save runs while a handoff is pending (finding 1)
+ ↓ test/reviewExpiry578.test.ts > neither a foreground task every tick nor a receive that stages and applies a handoff back to back can starve a waiting write (phase 575)
+ ↓ test/reviewExpiry578.test.ts > the command never holds the queue across a request: every exchange and replay read is sent with no history step queued (phase 575)
+ ↓ test/reviewExpiry578.test.ts > two history commands at once, manual or automatic, run one after the other: no step of the second starts before the first ends (finding 2)
+ ↓ test/reviewExpiry578.test.ts > a local baseline change waits for a running command, and a command waits for a running baseline change (finding 2)
+ ↓ test/reviewExpiry578.test.ts > local reduction retiring the read era mid-command ends the command as an account move: no request, step or save after it, keys erased (finding 2)
+ ↓ test/reviewExpiry578.test.ts > membership installation writing its marker before it replaces the base: the command stops when it begins, before any request or step in that window (finding 2)
+ ↓ test/reviewExpiry578.test.ts > a write queued behind a transition that retires the command does not save (finding 2)
+ ↓ test/reviewExpiry578.test.ts > a command retired by an authority change ends with the outcome that makes automatic maintenance look again later, not halt (finding 3)
+ ↓ test/reviewExpiry578.test.ts > a command retired while a history exchange is in flight ends as an account move, not as a stopped connection (finding 3)
+ ↓ test/reviewExpiry578.test.ts > stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)
+ ↓ test/reviewExpiry578.test.ts > stopping reaches a request in flight that would never answer: the command ends at once (finding 4)
+ ↓ test/reviewExpiry578.test.ts > progress loads are answered from what the command last read or wrote while custody is unchanged; once custody changes the next load is read and a changed progress refuses before any request (phase 575)
+ ↓ test/reviewExpiry578.test.ts > a write step refreshes custody even when its save fails, and no read step refreshes (phase 575)
+ ↓ test/reviewExpiry578.test.ts > the owner's turn is given up by a waiter that stops, by a baseline change that throws, and is held by the install that takes it without waiting (phase 575, at review)
+ ↓ test/reviewExpiry578.test.ts > every storage step starts with the owner's own authority check: once that fails the step does no storage work and the command ends with that failure (phase 575, at review)
+ ↓ test/reviewExpiry578.test.ts > a save that did not persist is refused by what its own step read back, before any further request or step (phase 575, at review)
+ ↓ test/reviewExpiry578.test.ts > a paced command builds and signs every request after its own admission, one at a time, and sends it at once: every exchange and every replay read (2,207 positions; phase 578)
+ ↓ test/reviewExpiry578.test.ts > a refusal for capacity is waited out and signed afresh however many come in a row, for a replay read and for an exchange; any other failure still ends the command at once (phase 578)
+ ↓ test/reviewExpiry578.test.ts > stopping reaches a paced wait: a retirement and the owner closing each end it at once, nothing sent, keys erased (phase 578)
+ ↓ test/reviewExpiry578.test.ts > the live owner sends every history request through background access on its own transport (source text; phase 578)
+ ✓ test/reviewExpiry578.test.ts > review: a fresh progress check after signing can outlive the signed request 165ms
+
+ Test Files  2 passed (2)
+      Tests  4 passed | 58 skipped (62)
+   Start at  04:44:28
+   Duration  1.40s (transform 1.03s, setup 85ms, import 1.32s, tests 467ms, environment 0ms)
+

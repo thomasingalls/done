@@ -1,0 +1,115 @@
+/** TEMPORARY lab 578 instrumentation (test bundle only, removed after the runs; filed as .txt in the
+ * phase 578 record). Copied from lab 575's: the Account Worker records each storage task, each
+ * history step, its fetches and event-loop gaps. Lab 578 tags a fetch 'bg' when the scoped transport
+ * sends it for background (history) access, and records each paced wait (from its start to its
+ * grant), with the rule that admitted it (second round), and each hold-back at dispatch. No product code is changed: lab578's vite config inserts the calls when it builds. */
+type Lab = {
+  q: [number, number, number, string][];
+  h: [number, number, number][];
+  f: [number, number, string, number, string][];
+  p: [number, number, string][];
+  b: [number, number][];
+  gaps: [number, number][];
+  queued(enq: number, start: number, end: number, kind: string): void;
+  step(enq: number, start: number, end: number): void;
+  bg(body: unknown): void;
+  tag(body: Uint8Array): void;
+  paced(since: number, granted: number, rule: string): void;
+  held(): void;
+};
+const g = globalThis as unknown as { __lab578?: Lab };
+const background = new Set<unknown>();
+// A replay read's bytes are copied by the transport before they are sent, so a read is also known by
+// its last 24 bytes (the signature), as lab 575 did; the base build has no background access.
+const tagged = new Set<string>();
+const keyOf = (b: Uint8Array) => Array.from(b.subarray(Math.max(0, b.length - 24))).join(',');
+const lab: Lab = (g.__lab578 ??= {
+  q: [],
+  h: [],
+  f: [],
+  p: [],
+  b: [],
+  gaps: [],
+  queued(enq, start, end, kind) {
+    this.q.push([enq, start, end, kind]);
+    if (this.q.length > 50000) this.q.splice(0, 10000);
+  },
+  step(enq, start, end) {
+    this.h.push([enq, start, end]);
+  },
+  bg(body) {
+    background.add(body);
+    if (background.size > 5000) background.clear();
+  },
+  tag(body) {
+    tagged.add(keyOf(body));
+    if (tagged.size > 5000) tagged.clear();
+  },
+  paced(since, granted, rule) {
+    // performance.now() of the Worker, turned into wall time.
+    const offset = Date.now() - performance.now();
+    this.p.push([Math.round(since + offset), Math.round(granted + offset), rule]);
+    if (this.p.length > 50000) this.p.splice(0, 10000);
+  },
+  held() {
+    const now = Date.now();
+    this.b.push([now, now]);
+    if (this.b.length > 50000) this.b.splice(0, 10000);
+  },
+});
+let last = performance.now();
+setInterval(() => {
+  const now = performance.now(),
+    gap = now - last;
+  if (gap > 25) lab.gaps.push([Date.now() - Math.round(gap), Math.round(gap)]);
+  if (lab.gaps.length > 50000) lab.gaps.splice(0, 10000);
+  last = now;
+}, 5);
+const realFetch = fetch.bind(globalThis);
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const s = Date.now();
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  let path = url;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    /* relative */
+  }
+  const body = init?.body;
+  let tag = 'o';
+  if (background.has(body)) {
+    background.delete(body);
+    tag = 'bg';
+  } else if (body instanceof Uint8Array && tagged.has(keyOf(body))) {
+    tagged.delete(keyOf(body));
+    tag = 'bg';
+  } else if (typeof body === 'string' && body.includes('history-checkpoint-request')) {
+    const action = /"action":"(\w+)"/.exec(body)?.[1] ?? '?';
+    tag = body.includes('"payload":"catalog"') ? 'cat' : 'hx:' + action;
+  }
+  try {
+    const r = await realFetch(input, init);
+    lab.f.push([s, Date.now(), path, r.status, tag]);
+    return r;
+  } catch (e) {
+    lab.f.push([s, Date.now(), path, -1, tag]);
+    throw e;
+  }
+}) as typeof fetch;
+const bc = new BroadcastChannel('lab569');
+bc.onmessage = (event: MessageEvent) => {
+  const m = event.data as { dump?: boolean; from?: number; to?: number; nonce?: string };
+  if (!m?.dump) return;
+  const from = m.from ?? 0,
+    to = m.to ?? Infinity;
+  bc.postMessage({
+    realm: 'account-worker',
+    nonce: m.nonce,
+    q: lab.q.filter((x) => x[2] >= from && x[0] <= to),
+    h: lab.h.filter((x) => x[2] >= from && x[0] <= to),
+    f: lab.f.filter((x) => x[1] >= from && x[0] <= to),
+    p: lab.p.filter((x) => x[1] >= from && x[0] <= to),
+    b: lab.b.filter((x) => x[1] >= from && x[0] <= to),
+    gaps: lab.gaps.filter((x) => x[0] + x[1] >= from && x[0] <= to),
+  });
+};

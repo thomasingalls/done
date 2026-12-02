@@ -1,0 +1,12 @@
+# run (release profile build)
+{"site":"full-verified","audit":false,"counterV":2,"indexed":true,"nativeSeq":39,"physicalRows":39,"physicalBytes":32840,"ordinal":"1"}
+{"site":"extended","counterV":2,"indexed":true,"nativeSeq":63,"physicalRows":63,"physicalBytes":353297,"ordinal":"2"}
+{"site":"extended","counterV":2,"indexed":true,"nativeSeq":216,"physicalRows":216,"physicalBytes":1609869,"ordinal":"3"}
+{"site":"extended","counterV":2,"indexed":true,"nativeSeq":387,"physicalRows":387,"physicalBytes":3016506,"ordinal":"4"}
+{"site":"extended","counterV":2,"indexed":true,"nativeSeq":429,"physicalRows":429,"physicalBytes":3358368,"ordinal":"5"}
+# control (1 MiB gate re-inserted)
+{"site":"full-verified","audit":false,"counterV":2,"indexed":true,"nativeSeq":39,"physicalRows":39,"physicalBytes":32831,"ordinal":"1"}
+{"site":"extended","counterV":2,"indexed":true,"nativeSeq":63,"physicalRows":63,"physicalBytes":353288,"ordinal":"2"}
+{"site":"full-verified","audit":false,"counterV":2,"indexed":true,"nativeSeq":216,"physicalRows":216,"physicalBytes":1609860,"ordinal":"3"}
+{"site":"full-verified","audit":false,"counterV":2,"indexed":true,"nativeSeq":387,"physicalRows":387,"physicalBytes":3016497,"ordinal":"4"}
+{"site":"full-verified","audit":false,"counterV":2,"indexed":true,"nativeSeq":429,"physicalRows":429,"physicalBytes":3358359,"ordinal":"5"}

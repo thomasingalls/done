@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Reviewer's controls for phase 567. Each variant edits one product file, runs the five changed
+unit files, restores the file and checks its sha256. Usage: controls.py [names...]"""
+import hashlib, json, subprocess, sys, pathlib
+
+ROOT = pathlib.Path('/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1')
+OUT = pathlib.Path(__file__).parent
+LEDGER = 'src/crdt/incrementalAccountLedger.ts'
+OWNER = 'src/crdt/accountReceive.ts'
+FILES = [
+    'test/accountLedgerIndexBudget.test.ts',
+    'test/accountLedgerCloneBudget.test.ts',
+    'test/inboundAppendIndex.test.ts',
+    'test/inboundAppendTurn.test.ts',
+    'test/sendPathWalks.test.ts',
+]
+VARIANTS = {
+    # The owner drops the indexes past the old logical bound, spelled so the phase's text check
+    # (no `delete x.indexes`, no `.eligible`) does not see it.
+    'M1': (OWNER,
+           "                  accountLedgerLogicalRows(result, records, memo.ownedBytes(), recordOwnership);\n",
+           "                  if (accountLedgerLogicalRows(result, records, memo.ownedBytes(), recordOwnership) > 32768)\n"
+           "                    (result as { indexes?: unknown }).indexes = undefined;\n"),
+    # The owner does not attach a built index past the old physical bound.
+    'M2': (OWNER,
+           "            if (indexes) result.indexes = indexes;\n",
+           "            if (indexes && records.length <= 32768) result.indexes = indexes;\n"),
+    # The logical count stops validating extents.
+    'M5': (LEDGER,
+           "  for (const entry of view.census.entries) logicalRows += inboundEntryExtent(entry).count - 1;\n",
+           "  logicalRows += view.census.entries.length * 0;\n"),
+    # The retained-prefix comparison looks only at the newest 32,768 rows.
+    'M6': (LEDGER,
+           "  for (let i = 0; i < before.length; i++) {\n    const a = before[i]!,\n      b = after[i]!;\n",
+           "  for (let i = Math.max(0, before.length - 32768); i < before.length; i++) {\n    const a = before[i]!,\n      b = after[i]!;\n"),
+    # The retained-prefix comparison compares bytes only for the newest 32,768 rows.
+    'M7': (LEDGER,
+           "    if (a.seq !== b.seq || a.kind !== b.kind || a.gen !== b.gen || !sameBytes(a.bytes, b.bytes))\n      return undefined;\n",
+           "    if (\n      a.seq !== b.seq ||\n      a.kind !== b.kind ||\n      a.gen !== b.gen ||\n      (i >= before.length - 32768 && !sameBytes(a.bytes, b.bytes))\n    )\n      return undefined;\n"),
+    # A different number at the append: no index past 36,000 rows.
+    'M8': (LEDGER,
+           "  if (!old || !added || counter.v !== 2) return;\n",
+           "  if (!old || !added || counter.v !== 2 || records.length > 36000) return;\n"),
+}
+
+def sha(p):
+    return hashlib.sha256((ROOT / p).read_bytes()).hexdigest()
+
+def run():
+    report = OUT / 'vitest.json'
+    if report.exists():
+        report.unlink()
+    p = subprocess.run(
+        ['pnpm', 'exec', 'vitest', 'run', *FILES, '--maxWorkers=1', '--reporter=json',
+         '--outputFile=' + str(report)],
+        cwd=ROOT, capture_output=True, text=True, timeout=600)
+    failed = []
+    if report.exists():
+        data = json.loads(report.read_text())
+        for f in data.get('testResults', []):
+            for t in f.get('assertionResults', []):
+                if t.get('status') != 'passed':
+                    failed.append(pathlib.Path(f['name']).name + ' :: ' + t['title'][:150])
+            if f.get('status') != 'passed' and not f.get('assertionResults'):
+                failed.append(pathlib.Path(f['name']).name + ' :: FILE FAILED ' + (f.get('message') or '')[:200])
+    return p.returncode, failed
+
+names = sys.argv[1:] or list(VARIANTS)
+results = {}
+for name in names:
+    path, old, new = VARIANTS[name]
+    original = (ROOT / path).read_text()
+    before = sha(path)
+    assert original.count(old) == 1, (name, 'anchor count', original.count(old))
+    try:
+        (ROOT / path).write_text(original.replace(old, new))
+        code, failed = run()
+    finally:
+        (ROOT / path).write_text(original)
+    assert sha(path) == before, (name, 'not restored')
+    results[name] = {'file': path, 'exit': code, 'failed': failed, 'restored': before}
+    print(name, 'exit', code, 'failed', len(failed), flush=True)
+    for f in failed:
+        print('   ', f, flush=True)
+(OUT / ('controls-' + '-'.join(names) + '.json')).write_text(json.dumps(results, indent=2))

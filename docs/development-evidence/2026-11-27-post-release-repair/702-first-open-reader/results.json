@@ -1,0 +1,22 @@
+{
+  "join702-deep": {
+    "mode": "gate",
+    "acceptedAfterCheckpoint": 4103,
+    "offline": "Receiving your writing\u2026 36 of 4103 changes checked."
+  },
+  "join702-short": {
+    "cut": 4,
+    "head": 68,
+    "gap": 64,
+    "provisionMs": 1937,
+    "certified": true,
+    "published": true
+  },
+  "join702-resume": {
+    "mode": "gate",
+    "acceptedAfterCheckpoint": 69,
+    "offline": "Receiving your writing\u2026 36 of 69 changes checked.",
+    "received": true,
+    "offlineEditor": true
+  }
+}

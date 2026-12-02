@@ -1,0 +1,23 @@
+{
+ "NONE": {
+  "exit": 0,
+  "passed": 6,
+  "failed": []
+ },
+ "K1": {
+  "what": "a failed ledger is not quarantined, so restored bytes verify again",
+  "file": "account-service/publisherTips.ts",
+  "exit": 1,
+  "passed": 5,
+  "failed": [
+   "corrupt accepted history cannot be hidden: recovery read is refused, and restoring the row in the same service process brings back neither the read nor an admission"
+  ]
+ },
+ "K2": {
+  "what": "a recovery read does not compare the membership head it was prepared against",
+  "file": "account-service/lostDeviceRecovery.ts",
+  "exit": 0,
+  "passed": 6,
+  "failed": []
+ }
+}

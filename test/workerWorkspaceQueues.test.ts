@@ -24,7 +24,11 @@ const gate = () => {
 };
 const turn = () => new Promise<void>((r) => setTimeout(r, 0));
 const sel = (at = 0) => ({ ranges: [{ anchor: at, head: at }], main: 0 });
-async function connected() {
+async function connected(
+  onFenceRequest?: (input: unknown) => Promise<'enter' | 'defer'>,
+  onFoldRequest?: (input: unknown, enter: () => Promise<unknown>) => Promise<unknown>,
+  queueEntered?: () => void,
+) {
   const f = await fixture(),
     controller = await f.openController();
   await controller.workspace.whenDurable();
@@ -111,7 +115,20 @@ async function connected() {
         if (dropApply) throw Error('lost Window reply');
         return windowQueues.workspaceApply(input);
       },
-      workspaceFence: (input) => windowQueues.workspaceFence(input),
+      workspaceFence: async (input) => {
+        if (onFenceRequest && (await onFenceRequest(input)) === 'defer') return;
+        const work = windowQueues.workspaceFence(input);
+        queueEntered?.();
+        return work;
+      },
+      workspaceTryFold: (input) => {
+        const enter = () => {
+          const work = windowQueues.workspaceTryFold(input);
+          queueEntered?.();
+          return work;
+        };
+        return onFoldRequest ? onFoldRequest(input, enter) : enter();
+      },
       workspaceContext: (input) => {
         events.push('window-context');
         expect(native).toBe(true);
@@ -377,4 +394,135 @@ it('oversized staged frames are refused before dispatch or allocating copied fra
   ).rejects.toThrow();
   expect(f.events).toEqual([]);
   expect(f.cohort.signal.aborted).toBe(true);
+});
+
+it.each(['enter', 'defer'] as const)(
+  'observes page typing after a durability reply and before the generic fence (%s)',
+  async (response) => {
+    const arrived = gate(),
+      resume = gate();
+    const f = await connected(async (input) => {
+      expect(input).toEqual({ id: 1 });
+      arrived.resolve();
+      await resume.promise;
+      return response;
+    });
+    await f.controller.workspace.whenDurable(); // Last real Window barrier that a Worker can request.
+    expect(f.controller.workspace.status.durable).toBe(true);
+    let committed = false;
+    const work = f.queues.enqueue(Uint8Array.of(1), async (_bytes, promote) => {
+      committed = true;
+      promote([]);
+    });
+    await arrived.promise; // The request exists, and the Window has not taken its fence.
+    const field = f.controller.workspace.text({ kind: 'master' });
+    await field.input({ name: 'insert', text: 'arrived after preflight' }, sel()).accepted;
+    expect(field.read().text).toBe('arrived after preflight');
+    expect(f.controller.workspace.status.durable).toBe(false);
+    expect(f.events).not.toContain('worker-fence');
+    resume.resolve();
+    if (response === 'defer') {
+      await expect(work).rejects.toThrow();
+      expect(committed).toBe(false);
+      expect(f.cohort.signal.aborted).toBe(true);
+    } else {
+      await work;
+      expect(f.events).toContain('worker-fence');
+      expect(committed).toBe(true);
+    }
+  },
+);
+
+it('the Window declines a discretionary fold for intervening input without holding the key or closing', async () => {
+  const arrived = gate(),
+    release = gate();
+  const f = await connected(undefined, async (input, enter) => {
+    expect(input).toEqual({ id: 1 });
+    arrived.resolve();
+    await release.promise;
+    return enter();
+  });
+  await f.controller.workspace.whenDurable();
+  let committed = false;
+  const result = f.queues.tryFold(
+    Uint8Array.of(1),
+    async () => {
+      committed = true;
+      return 'installed';
+    },
+    (reason) => reason,
+  );
+  await arrived.promise;
+  const field = f.controller.workspace.text({ kind: 'master' });
+  const started = performance.now();
+  await field.input({ name: 'insert', text: 'k' }, sel()).accepted;
+  const keyMs = performance.now() - started;
+  expect(field.read().text).toBe('k');
+  expect(f.events).toEqual([]);
+  release.resolve();
+  expect(await result).toBe('unsent-writing');
+  expect(committed).toBe(false);
+  expect(f.cohort.state).toBe('active');
+  await f.controller.workspace.command({ kind: 'undo' }).accepted;
+  expect(field.read().text).toBe('');
+  if (process.env['FOLD_BRIDGE_TIMING'])
+    console.log('Key accepted before delivery of fold request (ms)', keyMs);
+});
+it('an empty permission reply without the authenticated commit never settles the fold', async () => {
+  const f = await connected(undefined, async () => undefined);
+  let called = false;
+  await expect(
+    f.queues.tryFold(
+      Uint8Array.of(1),
+      async () => {
+        called = true;
+        return 1;
+      },
+      () => 0,
+    ),
+  ).rejects.toThrow();
+  expect(called).toBe(false);
+  expect(f.cohort.signal.aborted).toBe(true);
+});
+it('a decline after a commit cannot disguise an already-started fold as retryable', async () => {
+  const f = await connected(undefined, async (_input, enter) => {
+    await enter();
+    return 'typing';
+  });
+  await expect(
+    f.queues.tryFold(
+      Uint8Array.of(1),
+      async (_b, promote) => {
+        promote([]);
+        return 1;
+      },
+      () => 0,
+    ),
+  ).rejects.toThrow();
+  expect(f.events).toContain('native-check');
+  expect(f.cohort.signal.aborted).toBe(true);
+});
+it('conditional and mandatory fences take the same channel trip and require native completion', async () => {
+  let entered = 0;
+  const f = await connected(undefined, undefined, () => {
+    entered = performance.now();
+  });
+  const times: Record<string, number[]> = { mandatory: [], conditional: [] };
+  for (let i = 0; i < 40; i++) {
+    const start = performance.now(),
+      kind = i % 2 ? 'conditional' : 'mandatory';
+    const operation = async (_bytes: Uint8Array, promote: (updates: []) => void) => {
+      promote([]);
+      return 5;
+    };
+    expect(
+      await (i % 2
+        ? f.queues.tryFold(Uint8Array.of(1), operation, () => 0)
+        : f.queues.enqueue(Uint8Array.of(1), operation)),
+    ).toBe(5);
+    times[kind]!.push(entered - start);
+  }
+  expect(f.events.filter((e) => e === 'native-check')).toHaveLength(40);
+  if (process.env['FOLD_BRIDGE_TIMING'])
+    console.log('Worker call through synchronous Window queue entry (ms)', JSON.stringify(times));
 });

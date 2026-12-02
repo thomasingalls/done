@@ -1,0 +1,497 @@
+{
+  "small": [
+    {
+      "round": 1,
+      "guard": {
+        "before": {
+          "rows": 576,
+          "bytes": 584770
+        },
+        "after": {
+          "rows": 449,
+          "bytes": 580470
+        },
+        "coldMs": 194.61479099999997,
+        "rule4": false,
+        "protectedStates": {
+          "rows": 0,
+          "bytes": 0
+        },
+        "details": {
+          "protectedRows": 0,
+          "verdicts": {
+            "source": "covered",
+            "transfer": "covered",
+            "cold": "covered",
+            "coexist": "covered"
+          }
+        }
+      },
+      "today": {
+        "before": {
+          "rows": 576,
+          "bytes": 584770
+        },
+        "after": {
+          "rows": 449,
+          "bytes": 580470
+        },
+        "coldMs": 202.91362500000014,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      },
+      "none": {
+        "before": {
+          "rows": 576,
+          "bytes": 584770
+        },
+        "after": {
+          "rows": 576,
+          "bytes": 584770
+        },
+        "coldMs": 185.5632080000005,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      }
+    },
+    {
+      "round": 2,
+      "guard": {
+        "before": {
+          "rows": 1025,
+          "bytes": 1166461
+        },
+        "after": {
+          "rows": 898,
+          "bytes": 1165711
+        },
+        "coldMs": 373.3437920000015,
+        "rule4": false,
+        "protectedStates": {
+          "rows": 1,
+          "bytes": 3600
+        },
+        "details": {
+          "protectedRows": 1,
+          "verdicts": {
+            "source": "covered",
+            "transfer": "covered",
+            "cold": "covered",
+            "coexist": "covered"
+          }
+        }
+      },
+      "today": {
+        "before": {
+          "rows": 1025,
+          "bytes": 1166461
+        },
+        "after": {
+          "rows": 897,
+          "bytes": 1162111
+        },
+        "coldMs": 340.5797500000008,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      },
+      "none": {
+        "before": {
+          "rows": 1152,
+          "bytes": 1170761
+        },
+        "after": {
+          "rows": 1152,
+          "bytes": 1170761
+        },
+        "coldMs": 310.4354999999996,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      }
+    },
+    {
+      "round": 3,
+      "guard": {
+        "before": {
+          "rows": 1474,
+          "bytes": 1752691
+        },
+        "after": {
+          "rows": 1474,
+          "bytes": 1752691
+        },
+        "coldMs": 557.1990839999999,
+        "rule4": true,
+        "protectedStates": {
+          "rows": 2,
+          "bytes": 10781
+        },
+        "details": {
+          "protectedRows": 2,
+          "verdicts": {
+            "source": "covered",
+            "transfer": "covered",
+            "cold": "covered",
+            "coexist": "covered"
+          }
+        }
+      },
+      "today": {
+        "before": {
+          "rows": 1473,
+          "bytes": 1749091
+        },
+        "after": {
+          "rows": 1345,
+          "bytes": 1744739
+        },
+        "coldMs": 714.0359169999992,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      },
+      "none": {
+        "before": {
+          "rows": 1728,
+          "bytes": 1757741
+        },
+        "after": {
+          "rows": 1728,
+          "bytes": 1757741
+        },
+        "coldMs": 493.7346660000003,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      }
+    }
+  ],
+  "deep": [
+    {
+      "round": 1,
+      "guard": {
+        "before": {
+          "rows": 36864,
+          "bytes": 37672894
+        },
+        "after": {
+          "rows": 28673,
+          "bytes": 37392145
+        },
+        "coldMs": 58103.549208,
+        "rule4": false,
+        "protectedStates": {
+          "rows": 0,
+          "bytes": 0
+        },
+        "details": {
+          "protectedRows": 0,
+          "verdicts": null
+        }
+      },
+      "today": {
+        "before": {
+          "rows": 36864,
+          "bytes": 37672894
+        },
+        "after": {
+          "rows": 28673,
+          "bytes": 37392145
+        },
+        "coldMs": 58296.156791999994,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      },
+      "none": {
+        "before": {
+          "rows": 36864,
+          "bytes": 37672894
+        },
+        "after": {
+          "rows": 36864,
+          "bytes": 37672894
+        },
+        "coldMs": 18471.551791999984,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      }
+    },
+    {
+      "round": 2,
+      "guard": {
+        "before": {
+          "rows": 29249,
+          "bytes": 37981571
+        },
+        "after": {
+          "rows": 29249,
+          "bytes": 37981571
+        },
+        "coldMs": 58605.884416999994,
+        "rule4": true,
+        "protectedStates": {
+          "rows": 1,
+          "bytes": 231403
+        },
+        "details": {
+          "protectedRows": 1,
+          "verdicts": null
+        }
+      },
+      "today": {
+        "before": {
+          "rows": 29249,
+          "bytes": 37981571
+        },
+        "after": {
+          "rows": 29121,
+          "bytes": 37977155
+        },
+        "coldMs": 107557.82358299999,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      },
+      "none": {
+        "before": {
+          "rows": 37440,
+          "bytes": 38262320
+        },
+        "after": {
+          "rows": 37440,
+          "bytes": 38262320
+        },
+        "coldMs": 18893.071791000082,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      }
+    },
+    {
+      "round": 3,
+      "guard": {
+        "before": {
+          "rows": 29825,
+          "bytes": 38570976
+        },
+        "after": {
+          "rows": 29825,
+          "bytes": 38570976
+        },
+        "coldMs": 60597.44741699996,
+        "rule4": true,
+        "protectedStates": {
+          "rows": 1,
+          "bytes": 231403
+        },
+        "details": {
+          "protectedRows": 1,
+          "verdicts": null
+        }
+      },
+      "today": {
+        "before": {
+          "rows": 29697,
+          "bytes": 38566560
+        },
+        "after": {
+          "rows": 29569,
+          "bytes": 38562144
+        },
+        "coldMs": 109898.36674999993,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      },
+      "none": {
+        "before": {
+          "rows": 38016,
+          "bytes": 38851725
+        },
+        "after": {
+          "rows": 38016,
+          "bytes": 38851725
+        },
+        "coldMs": 19329.527332999976,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      }
+    }
+  ],
+  "mixed": [
+    {
+      "round": 1,
+      "guard": {
+        "before": {
+          "rows": 273,
+          "bytes": 44373
+        },
+        "after": {
+          "rows": 146,
+          "bytes": 40920
+        },
+        "coldMs": 9.500958000000082,
+        "rule4": false,
+        "protectedStates": {
+          "rows": 0,
+          "bytes": 0
+        },
+        "details": {
+          "protectedRows": 17,
+          "verdicts": {
+            "source": "covered",
+            "transfer": "covered",
+            "cold": "covered",
+            "coexist": "covered"
+          }
+        }
+      },
+      "today": {
+        "before": {
+          "rows": 273,
+          "bytes": 44373
+        },
+        "after": {
+          "rows": 129,
+          "bytes": 39043
+        },
+        "coldMs": 8.043958000000202,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      },
+      "none": {
+        "before": {
+          "rows": 273,
+          "bytes": 44373
+        },
+        "after": {
+          "rows": 273,
+          "bytes": 44373
+        },
+        "coldMs": 12.559458000000177,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      }
+    },
+    {
+      "round": 2,
+      "guard": {
+        "before": {
+          "rows": 402,
+          "bytes": 84181
+        },
+        "after": {
+          "rows": 275,
+          "bytes": 81752
+        },
+        "coldMs": 16.48424999999952,
+        "rule4": false,
+        "protectedStates": {
+          "rows": 1,
+          "bytes": 2435
+        },
+        "details": {
+          "protectedRows": 18,
+          "verdicts": {
+            "source": "covered",
+            "transfer": "covered",
+            "cold": "covered",
+            "coexist": "covered"
+          }
+        }
+      },
+      "today": {
+        "before": {
+          "rows": 385,
+          "bytes": 82304
+        },
+        "after": {
+          "rows": 257,
+          "bytes": 77440
+        },
+        "coldMs": 20.911292000000685,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      },
+      "none": {
+        "before": {
+          "rows": 529,
+          "bytes": 87634
+        },
+        "after": {
+          "rows": 529,
+          "bytes": 87634
+        },
+        "coldMs": 23.795208999999886,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      }
+    },
+    {
+      "round": 3,
+      "guard": {
+        "before": {
+          "rows": 531,
+          "bytes": 125016
+        },
+        "after": {
+          "rows": 404,
+          "bytes": 123866
+        },
+        "coldMs": 21.649584000000687,
+        "rule4": false,
+        "protectedStates": {
+          "rows": 2,
+          "bytes": 6149
+        },
+        "details": {
+          "protectedRows": 19,
+          "verdicts": {
+            "source": "covered",
+            "transfer": "covered",
+            "cold": "covered",
+            "coexist": "covered"
+          }
+        }
+      },
+      "today": {
+        "before": {
+          "rows": 513,
+          "bytes": 120704
+        },
+        "after": {
+          "rows": 385,
+          "bytes": 115840
+        },
+        "coldMs": 23.14550000000054,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      },
+      "none": {
+        "before": {
+          "rows": 785,
+          "bytes": 130898
+        },
+        "after": {
+          "rows": 785,
+          "bytes": 130898
+        },
+        "coldMs": 32.944000000000415,
+        "rule4": null,
+        "protectedStates": null,
+        "details": null
+      }
+    }
+  ]
+}

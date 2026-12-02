@@ -1,0 +1,9 @@
+P593R case {"case":"honest-above-frontier","records":91,"path":"continued","cont":"accept","full":"ContentError: Baseline incremental reference mismatch.","agree":false,"ms":{"cont":3,"full":16}}
+P593R case {"case":"cuts-at-frontier-no-earlier","records":89,"path":"continued","cont":"accept","full":"ContentError: Baseline incremental reference mismatch.","agree":false,"ms":{"cont":3,"full":13}}
+P593R case {"case":"peer-cut-below-frontier-fold-due","records":89,"path":"continued","cont":"accept","full":"ContentError: Baseline incremental reference mismatch.","agree":false,"ms":{"cont":3,"full":13}}
+P593R case {"case":"own-cut-below-frontier-fold-due","records":89,"path":"continued","cont":"accept","full":"ContentError: Baseline incremental reference mismatch.","agree":false,"ms":{"cont":3,"full":13}}
+P593R case {"case":"peer-cut-conflicts-at-frontier","records":89,"path":"continued","cont":"accept","full":"ContentError: History cut conflicts with received history","agree":false,"ms":{"cont":2,"full":13}}
+P593R case {"case":"peer-cut-below-frontier-wrong-link","records":89,"path":"continued","cont":"accept","full":"ContentError: Baseline incremental reference mismatch.","agree":false,"ms":{"cont":3,"full":13}}
+P593R case {"case":"own-cut-wrong-link-above-frontier","records":91,"path":"continued","cont":"accept","full":"ContentError: History cut differs from retained self stream","agree":false,"ms":{"cont":3,"full":14}}
+P593R summary {"variant":"skip-cuts","total":11,"disagreements":7}
+      Tests  1 passed (1)

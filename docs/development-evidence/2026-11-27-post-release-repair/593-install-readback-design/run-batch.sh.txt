@@ -1,0 +1,62 @@
+#!/bin/bash
+# Phase 593: every prototype run in one hold of the shared lock, released by a trap on any exit.
+# Usage: run-batch.sh <stage> where stage is variants | full.
+L=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/locks/browser
+W=/Users/thomasingalls/Code/done/.claude/worktrees/agent-a47f69c291eb34d56
+S=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/593b
+STAGE="$1"
+INDEX="$S/runs-$STAGE.txt"
+deadline=$(( $(date +%s) + 1800 ))
+until mkdir "$L" 2>/dev/null; do
+  if [ "$(date +%s)" -ge "$deadline" ]; then echo "LOCK-TIMEOUT owner=$(cat "$L/owner" 2>/dev/null)" >> "$INDEX"; exit 3; fi
+  sleep 15
+done
+trap 'rm -rf "$L"; echo "LOCK-RELEASED $(date -u +%FT%TZ)" >> "$INDEX"' EXIT
+echo 593 > "$L/owner"
+echo "LOCK-TAKEN $(date -u +%FT%TZ)" >> "$INDEX"
+cd "$W" || exit 4
+run() {
+  local name="$1"; shift
+  local began=$(date +%s)
+  env "$@" node node_modules/vitest/vitest.mjs run --config scripts/proto593/vitest.config.ts > "$S/$name.log" 2>&1
+  echo "$name status=$? seconds=$(( $(date +%s) - began )) env=$*" >> "$INDEX"
+}
+U=PROTO593_FILE=scripts/proto593/readback.probe.ts
+R=PROTO593_FILE=scripts/proto593/reduced.probe.ts
+if [ "$STAGE" = "variants" ]; then
+  run reduced-prototype $R PROTO593_REDUCED_TIMING=140
+  run control-off-small $U PROTO593_OFF=1 PROTO593_SCALE=small
+  for v in skip-install-event no-epoch-check no-fallback no-final-self-receive skip-cuts skip-install-coverage no-install-chain carry-witness events-lack-install stale-index-epoch skip-own-stream-check; do
+    run "variant-$v" $U PROTO593_VARIANT=$v PROTO593_SCALE=small
+  done
+  for v in no-fallback skip-cuts no-final-self-receive; do
+    run "reduced-variant-$v" $R PROTO593_VARIANT=$v
+  done
+fi
+if [ "$STAGE" = "final" ]; then
+  run final-compare-small $U PROTO593_SCALE=small
+  run final-reduced-prototype $R PROTO593_REDUCED_TIMING=140
+  run final-control-off-small $U PROTO593_OFF=1 PROTO593_SCALE=small
+  for v in skip-install-event no-epoch-check no-fallback no-final-self-receive skip-cuts skip-install-coverage no-install-chain carry-witness events-lack-install stale-index-epoch skip-own-stream-check; do
+    run "final-variant-$v" $U PROTO593_VARIANT=$v PROTO593_SCALE=small
+  done
+  for v in no-fallback skip-cuts no-final-self-receive skip-install-coverage no-install-chain; do
+    run "final-reduced-variant-$v" $R PROTO593_VARIANT=$v
+  done
+  run final-compare-real $U PROTO593_SCALE=real
+  run final-timing $U PROTO593_MODE=timing
+fi
+if [ "$STAGE" = "review" ]; then
+  run review-compare-small $U PROTO593_SCALE=small
+  run review-reduced-prototype $R PROTO593_REDUCED_TIMING=140
+  for v in skip-install-event no-epoch-check no-fallback no-final-self-receive skip-cuts skip-install-coverage no-install-chain carry-witness events-lack-install stale-index-epoch skip-own-stream-check skip-conflict-precondition own-publisher-continues; do
+    run "review-variant-$v" $U PROTO593_VARIANT=$v PROTO593_SCALE=small
+  done
+  for v in no-fallback skip-cuts no-final-self-receive skip-install-coverage no-install-chain skip-conflict-precondition own-publisher-continues; do
+    run "review-reduced-variant-$v" $R PROTO593_VARIANT=$v
+  done
+fi
+if [ "$STAGE" = "full" ]; then
+  run compare-real $U PROTO593_SCALE=real
+  run timing $U PROTO593_MODE=timing
+fi

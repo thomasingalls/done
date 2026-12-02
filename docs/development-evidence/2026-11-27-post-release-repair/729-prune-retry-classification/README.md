@@ -1,0 +1,7 @@
+# Phase 729 · Automatic prune retry classification
+
+A parsed ledger-integrity refusal parks automatic History until the next control hint or manual check. It keeps the exact saved admission and the previously committed slices. Ordinary activity, readiness refreshes and elapsed time cannot rearm it. The History section uses the existing service-integrity explanation, including when a previous inspection reported a size limit. An unsigned refusal chooses scheduling and presentation only.
+
+The two new unconditional native cases use a generated account, two admitted snapshots, real SQLite, signed operations, the loopback scoped HTTP route, the product transport, history owner and scheduler. Only the local progress store and clock are controlled. In the first case, damage after inspection causes an actual refusal. Two simulated hours cause no autonomous requests. An explicit control hint inspects again and parks on the same refusal. In the second, withholding the final signed zero after service commit preserves the exact admission. After one retry interval without a hint the owner obtains a fresh signed zero, clears its attempt, and stops requesting.
+
+Before the change the damage case reported connection. The lost-reply control already passed. Both native tests now pass and are in the standard native CI selection. The automatic scheduler and History UI unit files passed all 83 cases.

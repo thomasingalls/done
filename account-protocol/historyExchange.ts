@@ -61,12 +61,21 @@ export function parseHistoryExchange(input: unknown) {
   if (
     r['v'] !== 1 ||
     r['kind'] !== 'history-checkpoint-request' ||
-    !['read', 'publish', 'admit', 'discard', 'source', 'prune'].includes(r['action'] as string)
+    !['read', 'publish', 'admit', 'discard', 'source', 'prune', 'prune-step'].includes(
+      r['action'] as string,
+    )
   )
     throw Error('Invalid history exchange');
-  const action = r['action'] as 'read' | 'publish' | 'admit' | 'discard' | 'source' | 'prune';
+  const action = r['action'] as
+    | 'read'
+    | 'publish'
+    | 'admit'
+    | 'discard'
+    | 'source'
+    | 'prune'
+    | 'prune-step';
   let payload: unknown;
-  if (action === 'prune') {
+  if (action === 'prune' || action === 'prune-step') {
     const cuts = closed(r['payload'], ['latest', 'previous']);
     payload = { latest: h(cuts['latest']), previous: h(cuts['previous']) };
   } else if (action === 'publish') payload = parseHistoryCheckpoint(r['payload']);
@@ -198,6 +207,7 @@ export interface HistoryCheckpointPage {
   heads: ReturnType<typeof parseHistoryHeads>;
   sources: HistorySourceRef[];
   source: { ref: HistorySourceRef; checkpoint: ReturnType<typeof parseHistorySourceValue> } | null;
+  remaining?: number;
   signature: string;
 }
 export function parseHistoryCheckpointPage(input: unknown): HistoryCheckpointPage {
@@ -212,6 +222,7 @@ export function parseHistoryCheckpointPage(input: unknown): HistoryCheckpointPag
     'heads',
     'sources',
     'source',
+    ...(input && typeof input === 'object' && 'remaining' in input ? ['remaining'] : []),
     'signature',
   ]);
   if (r['v'] !== 1 || r['kind'] !== 'history-checkpoint-page') throw Error('Invalid history page');
@@ -232,6 +243,7 @@ export function parseHistoryCheckpointPage(input: unknown): HistoryCheckpointPag
     heads: parseHistoryHeads(r['heads']),
     sources: parseHistorySources(r['sources']),
     source,
+    ...('remaining' in r ? { remaining: integer(r['remaining']) } : {}),
     signature: h(r['signature'], 64),
   };
 }
@@ -247,6 +259,8 @@ export async function verifyHistoryCheckpointPage(
 ) {
   const r = parseHistoryExchange(request),
     p = parseHistoryCheckpointPage(input);
+  if ((r.action === 'prune-step') !== (p.remaining !== undefined))
+    throw Error('Negotiated progress mismatch');
   if (p.requestHash !== (await historyExchangeHash(r))) throw Error('History page request changed');
   await verifyHistoryCatalog(p.catalog, pin, r.workspaceId, r.lineageId);
   await verifySignature(pin.authRoot, p.signature, await historyCheckpointPageMessage(p));
@@ -268,7 +282,7 @@ export async function verifyHistoryCheckpointPage(
     return p;
   }
   if (p.source !== null) throw Error('Unexpected history source');
-  if (r.action === 'prune') {
+  if (r.action === 'prune' || r.action === 'prune-step') {
     const cuts = r.payload as { latest: string; previous: string };
     if (
       p.checkpoint !== null ||

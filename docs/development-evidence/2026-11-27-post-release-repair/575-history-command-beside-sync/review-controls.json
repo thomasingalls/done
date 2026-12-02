@@ -1,0 +1,67 @@
+{
+ "before": {
+  "src/crdt/accountReceive.ts": "1b54c50b55590af99132aa1bb4a2a65bc24cc7a1d7869ea8f37c5415b1877256",
+  "src/crdt/historyBesideSync.ts": "6039344e1dde49a1f861d7bf95fdd6c62ffd6255a33de5077ae66867b67c714c",
+  "src/crdt/historyCommand.ts": "668b1ccbfba44340fc4073819d472335f7b5e9eeae6b330a56ff47ec08b0899f"
+ },
+ "NONE": {
+  "exit": 0,
+  "passed": 68,
+  "failed": [],
+  "seconds": 16.5
+ },
+ "A1": {
+  "exit": 1,
+  "passed": 67,
+  "failed": [
+   "historyCommandSteps.test.ts: the owner's turn is given up by a waiter that stops, by a baseline change that throws, and is held by the install that takes it without waiting (phase 575, at review)"
+  ],
+  "what": "a waiter for the turn whose signal stops stays in the line, so the turn is later granted to nobody and kept",
+  "seconds": 18.3
+ },
+ "A3": {
+  "exit": 1,
+  "passed": 67,
+  "failed": [
+   "historyCommandSteps.test.ts: the owner's turn is given up by a waiter that stops, by a baseline change that throws, and is held by the install that takes it without waiting (phase 575, at review)"
+  ],
+  "what": "a local baseline change that throws keeps the turn",
+  "seconds": 16.1
+ },
+ "A4": {
+  "exit": 1,
+  "passed": 67,
+  "failed": [
+   "historyCommandSteps.test.ts: the owner's turn is given up by a waiter that stops, by a baseline change that throws, and is held by the install that takes it without waiting (phase 575, at review)"
+  ],
+  "what": "the Worker-route install takes the turn without holding it, so a command can start during it",
+  "seconds": 16.2
+ },
+ "A7": {
+  "exit": 1,
+  "passed": 67,
+  "failed": [
+   "historyCommandSteps.test.ts: every storage step starts with the owner's own authority check: once that fails the step does no storage work and the command ends with that failure (phase 575, at review"
+  ],
+  "what": "a storage step skips the owner's fresh authority check",
+  "seconds": 16.3
+ },
+ "B1": {
+  "exit": 1,
+  "passed": 67,
+  "failed": [
+   "historyCommandSteps.test.ts: a save that did not persist is refused by what its own step read back, before any further request or step (phase 575, at review)"
+  ],
+  "what": "a save remembers what it meant to write, not what the step read back",
+  "seconds": 16.3
+ },
+ "C1": {
+  "exit": 1,
+  "passed": 67,
+  "failed": [
+   "historyCommandSteps.test.ts: the live owner runs each history command beside sync through the one coordination, and every authority transition and baseline change retires it (source text; phase 575)"
+  ],
+  "what": "one composed baseline entry (advance) waits for the turn inside its admission fence, not outside",
+  "seconds": 16.2
+ }
+}

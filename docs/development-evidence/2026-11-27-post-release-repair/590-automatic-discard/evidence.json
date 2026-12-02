@@ -1,0 +1,94 @@
+{
+  "phase": 590,
+  "step": "568i H5: automation discards this device's own saved snapshot that can never be sent or verified as it stands",
+  "base": "b67fa9565 (phase 580) plus patches 0001 (records of 583, 585, 587), 0002 (584), 0003 (586), applied in that order",
+  "flag": "VITE_ACCOUNT_HISTORY_AUTO off",
+  "operatorRuling": "good default, go with that",
+  "productSentences": [],
+  "serviceChange": false,
+  "storedOrWireFormatChange": false,
+  "discarded": [
+    "saved: blocked (cancellation kept, phase 547)",
+    "saved: superseded",
+    "saved: stale",
+    "saved: waiting with pending: stale",
+    "saved: waiting with tooLarge.snapshot: pending",
+    "tooLarge.snapshot: saved (Resume's answer)"
+  ],
+  "neverDiscarded": [
+    "saved: sendable",
+    "saved: waiting with pending resume or waiting",
+    "saved: cancelling",
+    "no saved (another device's, an unshown own pending snapshot, or a lost reply)",
+    "replay bound outcomes; tooLarge new or latest; raced; phase 571 refusal"
+  ],
+  "files": {
+    "src/account/automaticHistoryMaintenance.ts": "0525f9f6ee5c4af0c8ef6f473f45333f5c7e789e3a9041464e866c73d3d94cb5"
+  },
+  "runs": {
+    "unit": {
+      "test/automaticServiceHistory.test.ts + test/accountSessionBridge.test.ts": "72 passed (53 + 19; 8 new)",
+      "with test/historyCommandSteps.test.ts, under the lock": "128 passed, 1 failed: historyCommandSteps.test.ts:1148, phase 575 source text broken by base patch 0003 (phase 586), not this phase"
+    },
+    "node": {
+      "files": [
+        "test/account-history/automation.test.mjs",
+        "test/account-history/race.test.mjs"
+      ],
+      "first": "14:11:40 to 14:13:01, 22 passed, 1 failed (race state 4: the test's expectation missed the due Prune)",
+      "rerun": "race state 4 alone, 14:22:12 to 14:22:16, passed",
+      "log": "runs.log.gz"
+    },
+    "control": {
+      "unit": "6 of 8 new cases fail; the two never-discard cases pass, as negative controls",
+      "node": "race states 2, 3, 4 fail; 1, 5, 6 pass (no discard needed there)"
+    },
+    "variants": {
+      "file": "variants.log",
+      "script": "variants.mjs",
+      "against": "test/automaticServiceHistory.test.ts",
+      "caught": 15,
+      "total": 15
+    },
+    "browser": {
+      "lock": "14:27:20 to 14:30:32, with the variant pass and the build",
+      "build": "pnpm build passed",
+      "packaged": "test/packaged-account/automatic-history.spec.ts: 2 passed in 1.7 min (52.0 s, 47.4 s)"
+    },
+    "static": "tsc -b --noEmit, oxfmt --check, oxlint on the changed files: clean"
+  },
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-29",
+    "flag": "VITE_ACCOUNT_HISTORY_AUTO stays off",
+    "committedBy": "not the coordinating session; cut as a patch for the operator to sign, at their standing request of 2026-11-29",
+    "productCodeChangedAtReview": false,
+    "testFilesChangedAtReview": [],
+    "ownVariants": {
+      "count": 3,
+      "what": {
+        "D1": "a pending snapshot that is stale or too large is discarded whoever made it, not only when this device's own saved snapshot is the one waiting",
+        "D2": "any snapshot too large to install counts as this device's own unsendable one, the latest verified snapshot included",
+        "D3": "a discard that left the snapshot in place is tried again in the same sequence, not halted"
+      },
+      "notCaughtByDeliveredTests": []
+    },
+    "checkedBeyondTheRecord": "whether the scheduler's discard can reach the owner's path that cancels another device's stale proposal: not by any path found, by reading",
+    "runAgain": {
+      "schedulerUnitFile": "53 passed",
+      "sixUnitFiles": "175 passed",
+      "nodeFiles": "The two node files that drive the scheduler and the race states against the real service (`test/account-history/automation.test.mjs`, `race.test.mjs`): 23 passed, none failed, the six phase 590 race states among them.",
+      "browser": "After a fresh build, the packaged automatic-history file: 2 passed (1.9 minutes); neither journey reaches a discard.",
+      "notRunAgain": [
+        "the builder's control and 15 variants"
+      ]
+    },
+    "forTheOperator": [
+      "\"definitely refused\" from the ruling's wording is not built",
+      "an automatic discard is silent until Check history",
+      "another device's stale proposal is never discarded automatically",
+      "a blocked snapshot is discarded even if the blocker is later discarded",
+      "stale and too-large states not driven against the real service"
+    ]
+  }
+}

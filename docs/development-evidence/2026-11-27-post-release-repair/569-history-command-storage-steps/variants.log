@@ -1,0 +1,28 @@
+fatal: path 'src/crdt/historyCommand.ts' exists on disk, but not in '5dcce8a60'
+BASE failed: 1 loadErrors: 1 
+S1 failed: 9 loadErrors: 0 
+S2 failed: 9 loadErrors: 0 
+S3 failed: 9 loadErrors: 0 
+S4 failed: 7 loadErrors: 0 
+E1 failed: 9 loadErrors: 0 
+E2 failed: 6 loadErrors: 0 
+E3 failed: 9 loadErrors: 0 
+X1 failed: 2 loadErrors: 0 
+X2 failed: 1 loadErrors: 0 
+C1 failed: 8 loadErrors: 0 
+E4 failed: 1 loadErrors: 0 
+L1 failed: 3 loadErrors: 0 
+L2 failed: 1 loadErrors: 0 
+A1 failed: 1 loadErrors: 0 
+A2 failed: 1 loadErrors: 0 
+Q1 failed: 3 loadErrors: 0 
+K1 failed: 0 loadErrors: 0 
+R1 failed: 1 loadErrors: 0 
+W1 failed: 1 loadErrors: 0 
+W2 failed: 1 loadErrors: 0 
+N1 failed: 0 loadErrors: 0 
+N2 failed: 0 loadErrors: 0 
+N3 failed: 0 loadErrors: 0 
+N4 failed: 0 loadErrors: 0 
+NONE failed: 0 loadErrors: 0 
+restored, hashes checked

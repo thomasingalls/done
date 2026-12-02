@@ -1,0 +1,147 @@
+{
+ "before": {
+  "src/account/historyPacing.ts": "8f03bbdbcb2ce1f98dbd6b67e08d84596c74d953194873391e1838fe48c8ecf9",
+  "src/account/requestPacing.ts": "20fe2ef9a76c120f969b88551f6c0e137144491c86612e45758207cc01cfc78b",
+  "src/account/scopedTransport.ts": "9d91a9573d1f8d4ffb3bf55d20775e58e6bec3eed6f26faba3fec48c1c64f001",
+  "src/crdt/historySource.ts": "b16efca1db30e19d835ce50a11f50e08f6c3b3a4ec955ed6bb990252a23937af"
+ },
+ "results": {
+  "Z2": {
+   "file": "src/account/historyPacing.ts",
+   "what": "an attempt that fails for any reason other than capacity never gives its admission back",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: a reply that was lost is not a refusal for capacity: a paced command ends on it, the publish is sent once, and every admission is given back (phase 578, at review)",
+     "historyReadPacing.test.ts: every attempt gives its admission back, however it ends: after a request that failed for another reason and after one stopped in flight, the allowance admits the next at once (phase 578, at review)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 37.9
+  },
+  "Z4": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "a request the device stopped is counted as a failed connection: its place is free at once",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyReadPacing.test.ts: a request that ended on the device without a response keeps its place in the mirror for as long as the service may still be working on it (requirement 1)",
+     "historyReadPacing.test.ts: a request the device stopped while the service still works on it keeps its place, through the real transport: history takes no fourth place and sync requests meanwhile are admitted (phase 578, at review)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 38.0
+  },
+  "Z5": {
+   "file": "src/account/requestPacing.ts",
+   "what": "the mirror refills without the cap of the burst: after idle time it shows more than the service holds",
+   "unit": {
+    "passed": 65,
+    "failed": [
+     "historyReadPacing.test.ts: the mirror never holds more than the burst: after ten idle minutes a paced command still leaves sync its reserve and is never refused itself (phase 578, at review)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 37.9
+  },
+  "Z6": {
+   "file": "src/account/historyPacing.ts",
+   "what": "any failure of the history transport is waited out and sent again, not only a refusal for capacity",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: a reply that was lost is not a refusal for capacity: a paced command ends on it, the publish is sent once, and every admission is given back (phase 578, at review)",
+     "historyReadPacing.test.ts: only a refusal for capacity is waited out: the transport's own, or the history transport's wrapping of it; no other failure of either, and not a busy login (phase 578, at review)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 38.0
+  },
+  "Z8": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "a paced wait is stopped only by the command's own signal, not by the transport closing or the login's network signal",
+   "unit": {
+    "passed": 65,
+    "failed": [
+     "historyReadPacing.test.ts: a wait asked for after its signal stopped is refused at once and takes no place in the line; the transport closing and the login ending each end a wait at once (phase 578, at review)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 38.2
+  },
+  "Z14": {
+   "file": "src/crdt/historySource.ts",
+   "what": "a failed attempt's replay read request is not zeroed",
+   "unit": {
+    "passed": 65,
+    "failed": [
+     "historyCommandSteps.test.ts: the request bytes of a replay read refused for capacity are erased before the next is signed (phase 578, at review)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 38.7
+  },
+  "Z18": {
+   "file": "src/account/requestPacing.ts",
+   "what": "a wait asked for with a signal that has already stopped is not refused: it queues and is granted",
+   "unit": {
+    "passed": 65,
+    "failed": [
+     "historyReadPacing.test.ts: a wait asked for after its signal stopped is refused at once and takes no place in the line; the transport closing and the login ending each end a wait at once (phase 578, at review)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 38.4
+  },
+  "Z24": {
+   "file": "src/account/requestPacing.ts",
+   "what": "below the reserve a wait wakes only for the floor, not when the units it needs have refilled: history at about one a second",
+   "unit": {
+    "passed": 66,
+    "failed": [],
+    "exit": 0
+   },
+   "node": {
+    "passed": 18,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 39.0
+  }
+ }
+}

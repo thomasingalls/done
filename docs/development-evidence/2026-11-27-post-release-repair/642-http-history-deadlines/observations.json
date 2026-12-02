@@ -1,0 +1,77 @@
+[
+  {
+    "action": "publish",
+    "traffic": false,
+    "startPosition": 35000,
+    "offered": 0,
+    "accepted": 0,
+    "reply": "history-timeout",
+    "responseMs": 10001,
+    "finishedByMs": 21133,
+    "outcome": "committed",
+    "authoritative": true,
+    "reconciliation": "signed HTTP read"
+  },
+  {
+    "action": "admit",
+    "traffic": false,
+    "startPosition": 35000,
+    "offered": 0,
+    "accepted": 0,
+    "reply": "history-timeout",
+    "responseMs": 10002,
+    "finishedByMs": 19814,
+    "outcome": "committed",
+    "authoritative": true,
+    "reconciliation": "signed HTTP read"
+  },
+  {
+    "action": "prune",
+    "traffic": false,
+    "startPosition": 35000,
+    "offered": 0,
+    "accepted": 0,
+    "reply": "history-timeout",
+    "responseMs": 10000,
+    "finishedByMs": 46160,
+    "outcome": "unavailable",
+    "authoritative": false,
+    "reconciliation": "HTTP history-timeout; fresh signed domain read"
+  },
+  {
+    "action": "publish",
+    "traffic": true,
+    "startPosition": 35000,
+    "offered": 455,
+    "accepted": 455,
+    "reply": "history-timeout",
+    "responseMs": 10002,
+    "finishedByMs": 25054,
+    "outcome": "committed",
+    "authoritative": true
+  },
+  {
+    "action": "admit",
+    "traffic": true,
+    "startPosition": 35455,
+    "offered": 487,
+    "accepted": 487,
+    "reply": "history-timeout",
+    "responseMs": 10006,
+    "finishedByMs": 26352,
+    "outcome": "committed",
+    "authoritative": true
+  },
+  {
+    "action": "prune",
+    "traffic": true,
+    "startPosition": 35942,
+    "offered": 1057,
+    "accepted": 1057,
+    "reply": "history-timeout",
+    "responseMs": 10002,
+    "finishedByMs": 56765,
+    "outcome": "unavailable",
+    "authoritative": false
+  }
+]

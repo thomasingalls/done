@@ -1,0 +1,21 @@
+{
+  "provision": {
+    "cut": 4,
+    "head": 4102,
+    "gap": 4098,
+    "provisionMs": 89429,
+    "certified": true,
+    "published": true
+  },
+  "ordinaryOpen": {
+    "mode": "released",
+    "reason": "More writing remains to load. Check again to continue."
+  },
+  "interruptedInstall": {
+    "mode": "cut",
+    "olderReaderOpenedOffline": true,
+    "acceptedAfterCheckpoint": 4103,
+    "postCheckpointCardAbsent": true,
+    "edited": true
+  }
+}

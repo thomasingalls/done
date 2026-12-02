@@ -1,0 +1,2109 @@
+{
+ "phase": 583,
+ "kind": "lab gate, measurement only",
+ "productChange": false,
+ "runs": {
+  "ctl0": {
+   "rttMs": 0,
+   "control": true,
+   "stoppedBy": "control-time",
+   "typingS": 243.9,
+   "openBAtS": 57.1,
+   "commands": [],
+   "gate1": {
+    "maxWaitMs": null,
+    "boundMs": 60400,
+    "over": 0,
+    "starts": 0
+   },
+   "gate3": {
+    "A": {
+     "keys": {
+      "idleN": 3077,
+      "idleMax": 107.89990234375,
+      "bound": 215.7998046875,
+      "busyN": 0,
+      "busyMax": null,
+      "busyP99": null,
+      "over": 0,
+      "afterN": 0,
+      "afterMax": null,
+      "afterOver": 0
+     },
+     "cards": {
+      "idleN": 443,
+      "idleMax": 168.5,
+      "bound": 337.0,
+      "busyN": 0,
+      "busyMax": null,
+      "busyP99": null,
+      "over": 0,
+      "afterN": 0,
+      "afterMax": null,
+      "afterOver": 0
+     },
+     "fieldHeld": [],
+     "droppedKeys": 0,
+     "cardsTyped": 610
+    },
+    "B": {
+     "keys": {
+      "idleN": 2601,
+      "idleMax": 107,
+      "bound": 214,
+      "busyN": 0,
+      "busyMax": null,
+      "busyP99": null,
+      "over": 0,
+      "afterN": 0,
+      "afterMax": null,
+      "afterOver": 0
+     },
+     "cards": {
+      "idleN": 375,
+      "idleMax": 164.5,
+      "bound": 329.0,
+      "busyN": 0,
+      "busyMax": null,
+      "busyP99": null,
+      "over": 0,
+      "afterN": 0,
+      "afterMax": null,
+      "afterOver": 0
+     },
+     "fieldHeld": [],
+     "droppedKeys": 0,
+     "cardsTyped": 451
+    }
+   },
+   "gate4": {
+    "idleN": 750,
+    "idleMax": 7990.699951171875,
+    "idleP50": 3796.39990234375,
+    "bound": 15981.39990234375,
+    "busyN": 0,
+    "busyMax": null,
+    "busyP50": null,
+    "busyP99": null,
+    "over": 0,
+    "afterMax": null,
+    "missing": {
+     "A": 0,
+     "B": 0
+    }
+   },
+   "gate5": {
+    "nonHistory429DuringCommands": 0,
+    "history429": 0,
+    "any429": 0,
+    "rows": []
+   },
+   "pacing": {
+    "A": {
+     "grants": 0,
+     "rules": {},
+     "waitedMax": null,
+     "waitedSum": 0,
+     "inFlightMax": null,
+     "heldBack": 0,
+     "mostSyncOutDuringCommands": 0,
+     "mostSyncOutAll": 1,
+     "syncRequests": 357
+    },
+    "B": {
+     "grants": 0,
+     "rules": {},
+     "waitedMax": null,
+     "waitedSum": 0,
+     "inFlightMax": null,
+     "heldBack": 0,
+     "mostSyncOutDuringCommands": 0,
+     "mostSyncOutAll": 1,
+     "syncRequests": 429
+    }
+   },
+   "turns": {
+    "A": {
+     "commands": [],
+     "exclusive": [],
+     "tryRefused": 0,
+     "tryGranted": 0
+    },
+    "B": {
+     "commands": [],
+     "exclusive": [],
+     "tryRefused": 0,
+     "tryGranted": 0
+    }
+   },
+   "reduction": {
+    "A": {
+     "attempts": 0,
+     "phases": [
+      "waiting:None"
+     ]
+    },
+    "B": {
+     "attempts": 0,
+     "phases": [
+      "waiting:None"
+     ]
+    }
+   },
+   "hintsAtS": {
+    "A": [
+     -0.1
+    ],
+    "B": [
+     63.6
+    ]
+   },
+   "schedulerPhaseChanges": {
+    "A": 1,
+    "B": 1
+   },
+   "records": [],
+   "missingAfterSettle": {
+    "A": [],
+    "B": [],
+    "counts": [
+     0,
+     0
+    ]
+   },
+   "cadence": {
+    "A": {
+     "cards": 610,
+     "intervalP50": 400,
+     "intervalMax": 450,
+     "errors": 0
+    },
+    "B": {
+     "cards": 451,
+     "intervalP50": 400,
+     "intervalMax": 486,
+     "errors": 0
+    }
+   },
+   "errors": [],
+   "failures": []
+  },
+  "tip0": {
+   "rttMs": 0,
+   "control": false,
+   "stoppedBy": "pruned-and-quiet",
+   "typingS": 1078.8,
+   "openBAtS": 62.1,
+   "commands": [
+    {
+     "device": "A",
+     "command": "inspect",
+     "dueAtS": -0.1,
+     "startAtS": 60.3,
+     "waitMs": 60465,
+     "afterBoundMs": 465,
+     "ms": 682,
+     "outcome": {
+      "sequence": 0,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "create",
+     "dueAtS": 61.0,
+     "startAtS": 121.5,
+     "waitMs": 60497,
+     "afterBoundMs": 497,
+     "ms": 20427,
+     "outcome": {
+      "sequence": 0,
+      "pending": "waiting",
+      "pruned": false,
+      "raced": false,
+      "saved": "waiting",
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "inspect",
+     "dueAtS": 68.4,
+     "startAtS": 128.4,
+     "waitMs": 60000,
+     "afterBoundMs": 0,
+     "ms": 809,
+     "outcome": {
+      "sequence": 0,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "inspect",
+     "dueAtS": 129.2,
+     "startAtS": 189.6,
+     "waitMs": 60347,
+     "afterBoundMs": 347,
+     "ms": 1016,
+     "outcome": {
+      "sequence": 0,
+      "pending": "verify",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "inspect",
+     "dueAtS": 141.9,
+     "startAtS": 203.6,
+     "waitMs": 61674,
+     "afterBoundMs": 1674,
+     "ms": 1248,
+     "outcome": {
+      "sequence": 0,
+      "pending": "resume",
+      "pruned": false,
+      "raced": false,
+      "saved": "waiting",
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "verify",
+     "dueAtS": 190.6,
+     "startAtS": 251.3,
+     "waitMs": 60750,
+     "afterBoundMs": 750,
+     "ms": 20648,
+     "outcome": {
+      "sequence": 1,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "inspect",
+     "dueAtS": 272.0,
+     "startAtS": 332.0,
+     "waitMs": 60019,
+     "afterBoundMs": 19,
+     "ms": 915,
+     "outcome": {
+      "sequence": 1,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "inspect",
+     "dueAtS": 271.5,
+     "startAtS": 332.1,
+     "waitMs": 60536,
+     "afterBoundMs": 536,
+     "ms": 1784,
+     "outcome": {
+      "sequence": 1,
+      "pending": "resume",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "inspect",
+     "dueAtS": 332.9,
+     "startAtS": 393.4,
+     "waitMs": 60452,
+     "afterBoundMs": 452,
+     "ms": 1269,
+     "outcome": {
+      "sequence": 1,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "resume",
+     "dueAtS": 333.9,
+     "startAtS": 394.0,
+     "waitMs": 60159,
+     "afterBoundMs": 159,
+     "ms": 4658,
+     "outcome": {
+      "sequence": 1,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "create",
+     "dueAtS": 394.6,
+     "startAtS": 454.7,
+     "waitMs": 60080,
+     "afterBoundMs": 80,
+     "ms": 13759,
+     "outcome": {
+      "sequence": 1,
+      "pending": "waiting",
+      "pruned": false,
+      "raced": false,
+      "saved": "waiting",
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "inspect",
+     "dueAtS": 467.4,
+     "startAtS": 527.8,
+     "waitMs": 60423,
+     "afterBoundMs": 423,
+     "ms": 1722,
+     "outcome": {
+      "sequence": 1,
+      "pending": "verify",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "inspect",
+     "dueAtS": 468.5,
+     "startAtS": 528.5,
+     "waitMs": 60032,
+     "afterBoundMs": 32,
+     "ms": 2013,
+     "outcome": {
+      "sequence": 1,
+      "pending": "resume",
+      "pruned": false,
+      "raced": false,
+      "saved": "waiting",
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "inspect",
+     "dueAtS": 529.5,
+     "startAtS": 592.5,
+     "waitMs": 62979,
+     "afterBoundMs": 2979,
+     "ms": 2964,
+     "outcome": {
+      "sequence": 1,
+      "pending": "verify",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "verify",
+     "dueAtS": 595.5,
+     "startAtS": 655.7,
+     "waitMs": 60239,
+     "afterBoundMs": 239,
+     "ms": 18025,
+     "outcome": {
+      "sequence": 2,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "inspect",
+     "dueAtS": 651.8,
+     "startAtS": 712.0,
+     "waitMs": 60187,
+     "afterBoundMs": 187,
+     "ms": 3357,
+     "outcome": {
+      "sequence": 2,
+      "pending": "resume",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "inspect",
+     "dueAtS": 673.7,
+     "startAtS": 733.8,
+     "waitMs": 60016,
+     "afterBoundMs": 16,
+     "ms": 3322,
+     "outcome": {
+      "sequence": 2,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "resume",
+     "dueAtS": 715.4,
+     "startAtS": 775.5,
+     "waitMs": 60105,
+     "afterBoundMs": 105,
+     "ms": 5870,
+     "outcome": {
+      "sequence": 2,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "prune",
+     "dueAtS": 737.1,
+     "startAtS": 797.2,
+     "waitMs": 60066,
+     "afterBoundMs": 66,
+     "ms": 11311,
+     "outcome": {
+      "sequence": 2,
+      "pending": "none",
+      "pruned": true,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "prune",
+     "dueAtS": 781.4,
+     "startAtS": 841.4,
+     "waitMs": 60018,
+     "afterBoundMs": 18,
+     "ms": 7330,
+     "outcome": {
+      "sequence": 2,
+      "pending": "none",
+      "pruned": true,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "inspect",
+     "dueAtS": 871.3,
+     "startAtS": 931.3,
+     "waitMs": 60005,
+     "afterBoundMs": 5,
+     "ms": 4593,
+     "outcome": {
+      "sequence": 2,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "inspect",
+     "dueAtS": 943.4,
+     "startAtS": 1003.5,
+     "waitMs": 60019,
+     "afterBoundMs": 19,
+     "ms": 4901,
+     "outcome": {
+      "sequence": 2,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    }
+   ],
+   "gate1": {
+    "maxWaitMs": 62979,
+    "boundMs": 60400,
+    "over": 8,
+    "starts": 22
+   },
+   "gate3": {
+    "A": {
+     "keys": {
+      "idleN": 9089,
+      "idleMax": 297.5,
+      "bound": 595.0,
+      "busyN": 1877,
+      "busyMax": 278.699951171875,
+      "busyP99": 62,
+      "over": 0,
+      "afterN": 3823,
+      "afterMax": 374.699951171875,
+      "afterOver": 0
+     },
+     "cards": {
+      "idleN": 1203,
+      "idleMax": 1543.89990234375,
+      "bound": 3087.7998046875,
+      "busyN": 253,
+      "busyMax": 984.89990234375,
+      "busyP99": 850.5,
+      "over": 0,
+      "afterN": 504,
+      "afterMax": 6094.39990234375,
+      "afterOver": 2
+     },
+     "fieldHeld": [
+      [
+       204.0,
+       105,
+       "during"
+      ],
+      [
+       274.4,
+       3032,
+       "after"
+      ],
+      [
+       332.5,
+       250,
+       "during"
+      ],
+      [
+       394.5,
+       319,
+       "during"
+      ],
+      [
+       511.2,
+       288,
+       "idle"
+      ],
+      [
+       566.1,
+       284,
+       "idle"
+      ],
+      [
+       632.1,
+       306,
+       "idle"
+      ],
+      [
+       655.8,
+       371,
+       "during"
+      ],
+      [
+       676.5,
+       5775,
+       "after"
+      ],
+      [
+       713.8,
+       388,
+       "during"
+      ],
+      [
+       714.6,
+       370,
+       "during"
+      ],
+      [
+       734.0,
+       696,
+       "during"
+      ],
+      [
+       797.5,
+       682,
+       "during"
+      ]
+     ],
+     "droppedKeys": 0,
+     "cardsTyped": 2092
+    },
+    "B": {
+     "keys": {
+      "idleN": 8433,
+      "idleMax": 585.800048828125,
+      "bound": 1171.60009765625,
+      "busyN": 1836,
+      "busyMax": 243.5,
+      "busyP99": 102.300048828125,
+      "over": 0,
+      "afterN": 3720,
+      "afterMax": 357.199951171875,
+      "afterOver": 0
+     },
+     "cards": {
+      "idleN": 1126,
+      "idleMax": 1114.10009765625,
+      "bound": 2228.2001953125,
+      "busyN": 249,
+      "busyMax": 700.400146484375,
+      "busyP99": 602.300048828125,
+      "over": 0,
+      "afterN": 498,
+      "afterMax": 3746,
+      "afterOver": 1
+     },
+     "fieldHeld": [
+      [
+       274.1,
+       1183,
+       "after"
+      ],
+      [
+       455.0,
+       270,
+       "during"
+      ],
+      [
+       467.7,
+       475,
+       "during"
+      ],
+      [
+       535.2,
+       286,
+       "after"
+      ],
+      [
+       535.6,
+       274,
+       "after"
+      ],
+      [
+       673.9,
+       3547,
+       "after"
+      ],
+      [
+       712.3,
+       419,
+       "during"
+      ],
+      [
+       714.3,
+       527,
+       "during"
+      ],
+      [
+       781.3,
+       449,
+       "during"
+      ],
+      [
+       842.7,
+       417,
+       "during"
+      ],
+      [
+       1004.2,
+       562,
+       "during"
+      ]
+     ],
+     "droppedKeys": 0,
+     "cardsTyped": 1929
+    }
+   },
+   "gate4": {
+    "idleN": 2253,
+    "idleMax": 38832.699951171875,
+    "idleP50": 7425.800048828125,
+    "bound": 77665.39990234375,
+    "busyN": 500,
+    "busyMax": 36699.900146484375,
+    "busyP50": 7205,
+    "busyP99": 33921.5,
+    "over": 0,
+    "afterMax": 23443,
+    "missing": {
+     "A": 0,
+     "B": 0
+    }
+   },
+   "gate5": {
+    "nonHistory429DuringCommands": 0,
+    "history429": 0,
+    "any429": 0,
+    "rows": []
+   },
+   "pacing": {
+    "A": {
+     "grants": 372,
+     "rules": {
+      "normal": 372
+     },
+     "waitedMax": 288,
+     "waitedSum": 5138,
+     "inFlightMax": 1,
+     "heldBack": 0,
+     "mostSyncOutDuringCommands": 1,
+     "mostSyncOutAll": 1,
+     "syncRequests": 1009
+    },
+    "B": {
+     "grants": 372,
+     "rules": {
+      "normal": 372
+     },
+     "waitedMax": 297,
+     "waitedSum": 5781,
+     "inFlightMax": 1,
+     "heldBack": 0,
+     "mostSyncOutDuringCommands": 1,
+     "mostSyncOutAll": 1,
+     "syncRequests": 1266
+    }
+   },
+   "turns": {
+    "A": {
+     "commands": [
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 651,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "create",
+       "turnWait": 0,
+       "held": 19974,
+       "writes": 2,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 747,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 1150,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "resume",
+       "turnWait": 0,
+       "held": 3901,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 1705,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 2836,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "verify",
+       "turnWait": 0,
+       "held": 17657,
+       "writes": 3,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 2320,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "prune",
+       "turnWait": 0,
+       "held": 10258,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 4333,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      }
+     ],
+     "exclusive": [],
+     "tryRefused": 0,
+     "tryGranted": 0
+    },
+    "B": {
+     "commands": [
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 546,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 676,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "verify",
+       "turnWait": 0,
+       "held": 20519,
+       "writes": 3,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 778,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 695,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "create",
+       "turnWait": 0,
+       "held": 13148,
+       "writes": 2,
+       "handoffWaitMax": 1,
+       "handoffWaitSum": 1,
+       "writesThatWaited": 1,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 1610,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 2720,
+       "writes": 2,
+       "handoffWaitMax": 182,
+       "handoffWaitSum": 182,
+       "writesThatWaited": 1,
+       "again": 1
+      },
+      {
+       "cmd": "resume",
+       "turnWait": 1,
+       "held": 5868,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "prune",
+       "turnWait": 0,
+       "held": 7081,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 3611,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      }
+     ],
+     "exclusive": [],
+     "tryRefused": 0,
+     "tryGranted": 0
+    }
+   },
+   "reduction": {
+    "A": {
+     "attempts": 0,
+     "phases": [
+      "waiting:None"
+     ]
+    },
+    "B": {
+     "attempts": 0,
+     "phases": [
+      "waiting:None"
+     ]
+    }
+   },
+   "hintsAtS": {
+    "A": [
+     -0.1,
+     141.5,
+     271.5,
+     290.4,
+     301.8,
+     467.4,
+     580.9,
+     592.2,
+     672.2,
+     871.3,
+     882.7
+    ],
+    "B": [
+     68.5,
+     141.5,
+     271.5,
+     359.8,
+     370.0,
+     467.4,
+     651.8,
+     661.0,
+     672.2,
+     943.4,
+     953.9
+    ]
+   },
+   "schedulerPhaseChanges": {
+    "A": 1105,
+    "B": 1509
+   },
+   "records": [
+    {
+     "sequence": 1,
+     "admitted": 1,
+     "bytes": 381595
+    },
+    {
+     "sequence": 2,
+     "admitted": 1,
+     "bytes": 1567855
+    }
+   ],
+   "missingAfterSettle": {
+    "A": [],
+    "B": [],
+    "counts": [
+     0,
+     0
+    ]
+   },
+   "cadence": {
+    "A": {
+     "cards": 2092,
+     "intervalP50": 411,
+     "intervalMax": 6565,
+     "errors": 0
+    },
+    "B": {
+     "cards": 1929,
+     "intervalP50": 418,
+     "intervalMax": 3872,
+     "errors": 0
+    }
+   },
+   "errors": [],
+   "failures": [
+    [
+     1795952191300,
+     "B",
+     "/account/grant/v1/begin",
+     403
+    ]
+   ]
+  },
+  "tip50": {
+   "rttMs": 50,
+   "control": false,
+   "stoppedBy": "pruned-and-quiet",
+   "typingS": 1074.3,
+   "openBAtS": 61.2,
+   "commands": [
+    {
+     "device": "A",
+     "command": "inspect",
+     "dueAtS": -0.5,
+     "startAtS": 59.6,
+     "waitMs": 60102,
+     "afterBoundMs": 102,
+     "ms": 496,
+     "outcome": {
+      "sequence": 0,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "create",
+     "dueAtS": 60.1,
+     "startAtS": 120.8,
+     "waitMs": 60706,
+     "afterBoundMs": 706,
+     "ms": 30962,
+     "outcome": {
+      "sequence": 0,
+      "pending": "waiting",
+      "pruned": false,
+      "raced": false,
+      "saved": "waiting",
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "inspect",
+     "dueAtS": 67.5,
+     "startAtS": 127.5,
+     "waitMs": 60018,
+     "afterBoundMs": 18,
+     "ms": 1016,
+     "outcome": {
+      "sequence": 0,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "inspect",
+     "dueAtS": 128.5,
+     "startAtS": 188.6,
+     "waitMs": 60094,
+     "afterBoundMs": 94,
+     "ms": 1217,
+     "outcome": {
+      "sequence": 0,
+      "pending": "verify",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "inspect",
+     "dueAtS": 151.7,
+     "startAtS": 212.4,
+     "waitMs": 60658,
+     "afterBoundMs": 658,
+     "ms": 966,
+     "outcome": {
+      "sequence": 0,
+      "pending": "resume",
+      "pruned": false,
+      "raced": false,
+      "saved": "waiting",
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "verify",
+     "dueAtS": 189.8,
+     "startAtS": 250.8,
+     "waitMs": 60930,
+     "afterBoundMs": 930,
+     "ms": 30826,
+     "outcome": {
+      "sequence": 1,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "inspect",
+     "dueAtS": 281.6,
+     "startAtS": 341.7,
+     "waitMs": 60168,
+     "afterBoundMs": 168,
+     "ms": 1246,
+     "outcome": {
+      "sequence": 1,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "inspect",
+     "dueAtS": 280.8,
+     "startAtS": 342.1,
+     "waitMs": 61230,
+     "afterBoundMs": 1230,
+     "ms": 1820,
+     "outcome": {
+      "sequence": 1,
+      "pending": "resume",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "resume",
+     "dueAtS": 343.9,
+     "startAtS": 405.7,
+     "waitMs": 61811,
+     "afterBoundMs": 1811,
+     "ms": 5464,
+     "outcome": {
+      "sequence": 1,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "inspect",
+     "dueAtS": 343.0,
+     "startAtS": 406.0,
+     "waitMs": 62966,
+     "afterBoundMs": 2966,
+     "ms": 1168,
+     "outcome": {
+      "sequence": 1,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "create",
+     "dueAtS": 407.1,
+     "startAtS": 468.2,
+     "waitMs": 61075,
+     "afterBoundMs": 1075,
+     "ms": 19060,
+     "outcome": {
+      "sequence": 1,
+      "pending": "waiting",
+      "pruned": false,
+      "raced": false,
+      "saved": "waiting",
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "inspect",
+     "dueAtS": 485.0,
+     "startAtS": 545.3,
+     "waitMs": 60283,
+     "afterBoundMs": 283,
+     "ms": 3639,
+     "outcome": {
+      "sequence": 1,
+      "pending": "verify",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "inspect",
+     "dueAtS": 487.3,
+     "startAtS": 547.3,
+     "waitMs": 60006,
+     "afterBoundMs": 6,
+     "ms": 2863,
+     "outcome": {
+      "sequence": 1,
+      "pending": "resume",
+      "pruned": false,
+      "raced": false,
+      "saved": "waiting",
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "inspect",
+     "dueAtS": 548.9,
+     "startAtS": 609.0,
+     "waitMs": 60005,
+     "afterBoundMs": 5,
+     "ms": 4203,
+     "outcome": {
+      "sequence": 1,
+      "pending": "verify",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "verify",
+     "dueAtS": 613.2,
+     "startAtS": 673.3,
+     "waitMs": 60128,
+     "afterBoundMs": 128,
+     "ms": 19418,
+     "outcome": {
+      "sequence": 2,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "inspect",
+     "dueAtS": 648.8,
+     "startAtS": 708.8,
+     "waitMs": 60017,
+     "afterBoundMs": 17,
+     "ms": 4514,
+     "outcome": {
+      "sequence": 2,
+      "pending": "resume",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "inspect",
+     "dueAtS": 692.7,
+     "startAtS": 753.7,
+     "waitMs": 61017,
+     "afterBoundMs": 1017,
+     "ms": 4243,
+     "outcome": {
+      "sequence": 2,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "resume",
+     "dueAtS": 713.3,
+     "startAtS": 773.4,
+     "waitMs": 60082,
+     "afterBoundMs": 82,
+     "ms": 8046,
+     "outcome": {
+      "sequence": 2,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "prune",
+     "dueAtS": 758.0,
+     "startAtS": 818.9,
+     "waitMs": 60924,
+     "afterBoundMs": 924,
+     "ms": 12631,
+     "outcome": {
+      "sequence": 2,
+      "pending": "none",
+      "pruned": true,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "prune",
+     "dueAtS": 781.4,
+     "startAtS": 841.5,
+     "waitMs": 60067,
+     "afterBoundMs": 67,
+     "ms": 9500,
+     "outcome": {
+      "sequence": 2,
+      "pending": "none",
+      "pruned": true,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "A",
+     "command": "inspect",
+     "dueAtS": 872.4,
+     "startAtS": 932.4,
+     "waitMs": 60014,
+     "afterBoundMs": 14,
+     "ms": 4653,
+     "outcome": {
+      "sequence": 2,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    },
+    {
+     "device": "B",
+     "command": "inspect",
+     "dueAtS": 940.3,
+     "startAtS": 1000.3,
+     "waitMs": 60020,
+     "afterBoundMs": 20,
+     "ms": 3190,
+     "outcome": {
+      "sequence": 2,
+      "pending": "none",
+      "pruned": false,
+      "raced": false,
+      "saved": null,
+      "parked": null
+     },
+     "failed": null
+    }
+   ],
+   "gate1": {
+    "maxWaitMs": 62966,
+    "boundMs": 60400,
+    "over": 9,
+    "starts": 22
+   },
+   "gate3": {
+    "A": {
+     "keys": {
+      "idleN": 8499,
+      "idleMax": 216.199951171875,
+      "bound": 432.39990234375,
+      "busyN": 2475,
+      "busyMax": 162.89990234375,
+      "busyP99": 60.300048828125,
+      "over": 0,
+      "afterN": 3751,
+      "afterMax": 178.89990234375,
+      "afterOver": 0
+     },
+     "cards": {
+      "idleN": 1127,
+      "idleMax": 1302.199951171875,
+      "bound": 2604.39990234375,
+      "busyN": 330,
+      "busyMax": 693.39990234375,
+      "busyP99": 358.60009765625,
+      "over": 0,
+      "afterN": 495,
+      "afterMax": 5631.699951171875,
+      "afterOver": 2
+     },
+     "fieldHeld": [
+      [
+       283.6,
+       3159,
+       "after"
+      ],
+      [
+       545.5,
+       755,
+       "during"
+      ],
+      [
+       609.3,
+       395,
+       "during"
+      ],
+      [
+       613.1,
+       338,
+       "during"
+      ],
+      [
+       641.9,
+       313,
+       "idle"
+      ],
+      [
+       692.9,
+       5709,
+       "after"
+      ]
+     ],
+     "droppedKeys": 0,
+     "cardsTyped": 2085
+    },
+    "B": {
+     "keys": {
+      "idleN": 7875,
+      "idleMax": 685.7998046875,
+      "bound": 1371.599609375,
+      "busyN": 2433,
+      "busyMax": 156,
+      "busyP99": 61.699951171875,
+      "over": 0,
+      "afterN": 3587,
+      "afterMax": 152.89990234375,
+      "afterOver": 0
+     },
+     "cards": {
+      "idleN": 1051,
+      "idleMax": 1102,
+      "bound": 2204,
+      "busyN": 330,
+      "busyMax": 1192.2998046875,
+      "busyP99": 636.599853515625,
+      "over": 0,
+      "afterN": 480,
+      "afterMax": 3468.599853515625,
+      "afterOver": 1
+     },
+     "fieldHeld": [
+      [
+       283.2,
+       1341,
+       "after"
+      ],
+      [
+       468.5,
+       312,
+       "during"
+      ],
+      [
+       475.3,
+       313,
+       "during"
+      ],
+      [
+       554.9,
+       299,
+       "after"
+      ],
+      [
+       653.4,
+       519,
+       "idle"
+      ],
+      [
+       694.6,
+       3450,
+       "after"
+      ],
+      [
+       709.0,
+       530,
+       "during"
+      ]
+     ],
+     "droppedKeys": 0,
+     "cardsTyped": 1918
+    }
+   },
+   "gate4": {
+    "idleN": 2104,
+    "idleMax": 34684.699951171875,
+    "idleP50": 7505.699951171875,
+    "bound": 69369.39990234375,
+    "busyN": 658,
+    "busyMax": 33656.89990234375,
+    "busyP50": 7272.199951171875,
+    "busyP99": 29668.2998046875,
+    "over": 0,
+    "afterMax": 22218.2998046875,
+    "missing": {
+     "A": 0,
+     "B": 0
+    }
+   },
+   "gate5": {
+    "nonHistory429DuringCommands": 0,
+    "history429": 0,
+    "any429": 0,
+    "rows": []
+   },
+   "pacing": {
+    "A": {
+     "grants": 368,
+     "rules": {
+      "normal": 368
+     },
+     "waitedMax": 1,
+     "waitedSum": 1,
+     "inFlightMax": 1,
+     "heldBack": 0,
+     "mostSyncOutDuringCommands": 1,
+     "mostSyncOutAll": 2,
+     "syncRequests": 960
+    },
+    "B": {
+     "grants": 368,
+     "rules": {
+      "normal": 368
+     },
+     "waitedMax": 1,
+     "waitedSum": 1,
+     "inFlightMax": 1,
+     "heldBack": 0,
+     "mostSyncOutDuringCommands": 1,
+     "mostSyncOutAll": 2,
+     "syncRequests": 1188
+    }
+   },
+   "turns": {
+    "A": {
+     "commands": [
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 495,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "create",
+       "turnWait": 0,
+       "held": 30951,
+       "writes": 4,
+       "handoffWaitMax": 26,
+       "handoffWaitSum": 48,
+       "writesThatWaited": 2,
+       "again": 2
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 926,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 1203,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "resume",
+       "turnWait": 0,
+       "held": 5041,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 2672,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 3431,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "verify",
+       "turnWait": 0,
+       "held": 19397,
+       "writes": 3,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 1,
+       "held": 4227,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "prune",
+       "turnWait": 0,
+       "held": 12629,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 4306,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      }
+     ],
+     "exclusive": [],
+     "tryRefused": 0,
+     "tryGranted": 0
+    },
+    "B": {
+     "commands": [
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 834,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 893,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "verify",
+       "turnWait": 0,
+       "held": 30392,
+       "writes": 3,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 763,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 1124,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "create",
+       "turnWait": 0,
+       "held": 18379,
+       "writes": 2,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 2652,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 3779,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "resume",
+       "turnWait": 0,
+       "held": 8027,
+       "writes": 1,
+       "handoffWaitMax": 0,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "prune",
+       "turnWait": 0,
+       "held": 9407,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      },
+      {
+       "cmd": "inspect",
+       "turnWait": 0,
+       "held": 2761,
+       "writes": 0,
+       "handoffWaitMax": null,
+       "handoffWaitSum": 0,
+       "writesThatWaited": 0,
+       "again": 0
+      }
+     ],
+     "exclusive": [],
+     "tryRefused": 0,
+     "tryGranted": 0
+    }
+   },
+   "reduction": {
+    "A": {
+     "attempts": 0,
+     "phases": [
+      "idle:None",
+      "waiting:None"
+     ]
+    },
+    "B": {
+     "attempts": 0,
+     "phases": [
+      "waiting:None"
+     ]
+    }
+   },
+   "hintsAtS": {
+    "A": [
+     -0.5,
+     -0.3,
+     151.3,
+     280.8,
+     291.0,
+     300.7,
+     485.0,
+     582.1,
+     592.3,
+     690.3,
+     872.4,
+     884.0
+    ],
+    "B": [
+     67.5,
+     67.7,
+     151.3,
+     280.8,
+     358.6,
+     368.9,
+     485.0,
+     648.8,
+     659.6,
+     690.3,
+     940.3,
+     950.5
+    ]
+   },
+   "schedulerPhaseChanges": {
+    "A": 1179,
+    "B": 1595
+   },
+   "records": [
+    {
+     "sequence": 1,
+     "admitted": 1,
+     "bytes": 380913
+    },
+    {
+     "sequence": 2,
+     "admitted": 1,
+     "bytes": 1628709
+    }
+   ],
+   "missingAfterSettle": {
+    "A": [],
+    "B": [],
+    "counts": [
+     0,
+     0
+    ]
+   },
+   "cadence": {
+    "A": {
+     "cards": 2085,
+     "intervalP50": 410,
+     "intervalMax": 5959,
+     "errors": 0
+    },
+    "B": {
+     "cards": 1918,
+     "intervalP50": 420,
+     "intervalMax": 3793,
+     "errors": 0
+    }
+   },
+   "errors": [],
+   "failures": []
+  }
+ },
+ "base": {
+  "productCode": "b67fa9565",
+  "note": "phases 579 to 582 signed at 12:17, before the lab builds at 12:28; src, test and account-service matched HEAD"
+ },
+ "verdict": {
+  "gate1": "fail (8 and 9 of 22 starts past 60,400 ms, longest 62,979 ms; each waited only for durable)",
+  "gate1Control": "pass (no start)",
+  "gate2": "pass",
+  "gate3During": "pass",
+  "gate3After": "fail (snapshot installs after each Verify: field read-only up to 5,775 ms, cards up to 6,094 ms)",
+  "gate4": "pass by its rule; bound 69 to 78 s from a growing sync backlog",
+  "gate5": "pass (no 429)",
+  "repeat": "allowed for gate 1, not run: both runs fail for the same cause"
+ },
+ "coordinatorReview": {
+  "by": "the coordinating session",
+  "date": "2026-11-29",
+  "productCodeChanged": false,
+  "recomputed": {
+   "gate1": "matches: 62,979 and 62,966 ms; 8 and 9 of 22 starts late",
+   "gate3AfterVerify": "matches: field read-only up to 5,775 / 3,547 ms at 0 ms and 5,709 / 3,450 ms at 50 ms",
+   "gate5": "matches: no 429",
+   "commandTimes": "match"
+  },
+  "notRecomputed": [
+   "gate 4 medians by minute",
+   "the owner's turn and handoff figures",
+   "status-change counts"
+  ],
+  "verdict": "the gate is not passed; the install after an admission holds typing for up to 5.8 s on every device, which is the operator's own condition",
+  "ownReadings": [
+   "probably the 1.5 to 2.2 s moment at admission accepted for now on 2026-11-28, now with a likely cause",
+   "not special to automation: a manual Verify ends in the same install",
+   "not measured on a reduced device"
+  ],
+  "files": [
+   "review-recompute.py.txt",
+   "review-recompute.txt"
+  ]
+ }
+}

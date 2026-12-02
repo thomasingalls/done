@@ -1,0 +1,159 @@
+[
+  {
+    "atMs": 6745,
+    "stage": "A-online",
+    "data": {
+      "asset": "firstDeviceOwner.worker-cvE3Ve-b.js"
+    }
+  },
+  {
+    "atMs": 10463,
+    "stage": "create",
+    "data": null
+  },
+  {
+    "atMs": 22366,
+    "stage": "published",
+    "data": null
+  },
+  {
+    "atMs": 26517,
+    "stage": "B-online",
+    "data": {
+      "asset": "enrollmentOwner.worker-toZZH5tJ.js"
+    }
+  },
+  {
+    "atMs": 30170,
+    "stage": "B-existing-baseline",
+    "data": {
+      "revision": 0,
+      "records": 2827
+    }
+  },
+  {
+    "atMs": 33443,
+    "stage": "B-initial-reduction",
+    "data": {
+      "kind": "preparation-saved",
+      "reason": null,
+      "detail": null,
+      "revision": null
+    }
+  },
+  {
+    "atMs": 36620,
+    "stage": "B-initial-reduction",
+    "data": {
+      "kind": "removed",
+      "reason": null,
+      "detail": null,
+      "revision": 1
+    }
+  },
+  {
+    "atMs": 36623,
+    "stage": "B-before-large-install",
+    "data": {
+      "revision": 1,
+      "records": 0
+    }
+  },
+  {
+    "atMs": 36623,
+    "stage": "verify",
+    "data": null
+  },
+  {
+    "atMs": 46497,
+    "stage": "independently-admitted",
+    "data": {
+      "ciphertextBytes": 1368828
+    }
+  },
+  {
+    "atMs": 48677,
+    "stage": "A-installed",
+    "data": [
+      2,
+      1368812,
+      2740145
+    ]
+  },
+  {
+    "atMs": 50193,
+    "stage": "B-installed",
+    "data": [
+      2,
+      1368812,
+      2740145
+    ]
+  },
+  {
+    "atMs": 54992,
+    "stage": "B-post-install-reduction",
+    "data": {
+      "kind": "preparation-saved",
+      "reason": null,
+      "detail": null,
+      "revision": null
+    }
+  },
+  {
+    "atMs": 61053,
+    "stage": "B-post-install-reduction",
+    "data": {
+      "kind": "removed",
+      "reason": null,
+      "detail": null,
+      "revision": 2
+    }
+  },
+  {
+    "atMs": 61055,
+    "stage": "B-replacement",
+    "data": {
+      "revision": 2,
+      "payloadBytes": 8347482,
+      "retiredRows": 2
+    }
+  },
+  {
+    "atMs": 68715,
+    "stage": "A-cold-offline",
+    "data": {
+      "asset": "firstDeviceOwner.worker-cvE3Ve-b.js"
+    }
+  },
+  {
+    "atMs": 68722,
+    "stage": "A-offline-census",
+    "data": {
+      "count": 110,
+      "total": 1320000
+    }
+  },
+  {
+    "atMs": 71660,
+    "stage": "B-cold-offline",
+    "data": {
+      "asset": "enrollmentOwner.worker-toZZH5tJ.js"
+    }
+  },
+  {
+    "atMs": 71665,
+    "stage": "B-offline-census",
+    "data": {
+      "count": 110,
+      "total": 1320000
+    }
+  },
+  {
+    "atMs": 71667,
+    "stage": "B-offline-baseline",
+    "data": {
+      "revision": 2,
+      "records": 0
+    }
+  }
+]

@@ -133,6 +133,10 @@ it('says which limit or condition parked maintenance, and falls back without a k
     [undefined, general],
     [{ cause: 'a-later-cause', needed: 1, allowed: 2 }, general],
     [
+      { cause: 'snapshot-size', needed: 8421620, allowed: 8388608 },
+      `The smaller history snapshot would need ${(8421620).toLocaleString()} bytes, and this version saves snapshots of up to ${(8388608).toLocaleString()} bytes. ${kept} ${recheck}`,
+    ],
+    [
       { cause: 'snapshot-size', needed: 9856614, allowed: 8388608 },
       `The smaller history snapshot would need 9.4 MiB, and this version saves snapshots of up to 8.0 MiB. ${kept} ${recheck}`,
     ],
@@ -520,4 +524,34 @@ it('words estimates as a person reads them, never as zero', () => {
     [7200001, 'about 3 hours'],
   ];
   expect(rows.map(([ms]) => aboutTime(ms))).toEqual(rows.map(([, words]) => words));
+});
+
+it('names a proved identity conflict while keeping the general notice for other failures', async () => {
+  const f = await fixture();
+  const expected =
+    'Two saved records disagree about the same edit. Keep this copy and open another device to check your writing.';
+  try {
+    await f.update({ phase: 'halted', reason: 'coverage-identity-conflict' });
+    expect(f.host.textContent).toContain(expected);
+    await f.update({ phase: 'halted', reason: 'owner-error' });
+    expect(f.host.textContent).not.toContain(expected);
+  } finally {
+    await f.close();
+  }
+});
+
+it('shows an inconclusive source verdict in History without interrupting the editor', async () => {
+  const f = await fixture();
+  try {
+    for (const sourceCoverage of ['unresolved', 'pending'] as const) {
+      await f.update({ phase: 'idle', reason: undefined, sourceCoverage });
+      expect(f.host.querySelector('code')?.textContent).toBe(sourceCoverage);
+      expect(f.host.querySelector('[role=status]')).toBeNull();
+      expect(f.host.querySelector('details')!.open).toBe(false);
+    }
+    await f.update({ phase: 'idle', reason: undefined });
+    expect(f.host.querySelector('code')).toBeNull();
+  } finally {
+    await f.close();
+  }
 });

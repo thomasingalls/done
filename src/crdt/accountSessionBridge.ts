@@ -4,11 +4,13 @@ import type { DeviceRoster, DeviceRosterSnapshot } from '../account/deviceRoster
 import type {
   HistoryMaintenanceCommand,
   HistoryMaintenanceStatus,
+  HistorySnapshotSize,
 } from '../account/historyMaintenance';
 import type { AutomaticHistoryStatus } from '../account/automaticHistoryMaintenance';
 import type { LocalRetentionStatus } from './automaticLocalRetention';
 import { copyRetentionDetail } from './localRetentionDetail';
 import { copyReductionFacts } from './reductionProgress';
+import { copyHistoryCommandFacts, type HistoryCommandFacts } from './historyCommandProgress';
 import { isSyncRefusal } from '../account/syncRefusal';
 import type { SyncRuntime, SyncStatus, SyncLane } from './accountSyncDriver';
 import type { ReceiveHaltDetail } from './accountReceiveDriver';
@@ -31,6 +33,9 @@ interface SessionState {
   local: LocalRetentionStatus | null;
   automatic: AutomaticHistoryStatus | null;
   devices: { remove: boolean; history: boolean; detached: boolean; transition?: string };
+  /** Phase 579: the running history command's facts, presentation only. */
+  manualReady?: boolean;
+  historyCommand?: HistoryCommandFacts;
 }
 interface SessionHint {
   sequence: number;
@@ -68,11 +73,24 @@ const loginStates = [
 const loginProblems = ['unreachable', 'busy', 'unavailable', 'outdated', 'refused'];
 const commands = ['inspect', 'create', 'resume', 'verify', 'discard', 'prune'];
 const savedSnapshots = ['sendable', 'waiting', 'blocked', 'superseded', 'stale', 'cancelling'];
+/** Phase 566: presentation only. Unlike the rest of a history status, a malformed size is dropped
+ * and the page shows no size sentence. A size past its limit is a refusal, never a size. */
+function snapshotSize(input: unknown): HistorySnapshotSize | undefined {
+  try {
+    fields(input, ['needed', 'allowed']);
+  } catch {
+    return undefined;
+  }
+  const s = input as HistorySnapshotSize;
+  return number(s.needed) && number(s.allowed) && s.needed <= s.allowed
+    ? Object.freeze({ needed: s.needed, allowed: s.allowed })
+    : undefined;
+}
 function history(input: unknown): HistoryMaintenanceStatus {
   fields(
     input,
     ['sequence', 'pending', 'canDiscard'],
-    ['pruned', 'tooLarge', 'saved', 'positions', 'replay', 'raced'],
+    ['pruned', 'tooLarge', 'saved', 'positions', 'replay', 'raced', 'latestSize'],
   );
   const v = input as HistoryMaintenanceStatus;
   if (
@@ -99,8 +117,8 @@ function history(input: unknown): HistoryMaintenanceStatus {
   // Phase 547: positions since the latest admitted snapshot, and a replay-bound refusal.
   if (Object.hasOwn(v, 'positions')) {
     const n = v.positions!;
-    fields(n, ['since', 'allowed']);
-    if (!number(n.since) || !number(n.allowed)) throw fail();
+    fields(n, ['since'], ['allowed']);
+    if (!number(n.since) || (Object.hasOwn(n, 'allowed') && !number(n.allowed))) throw fail();
     out.positions = Object.freeze({ ...n });
   }
   if (Object.hasOwn(v, 'replay')) {
@@ -109,6 +127,11 @@ function history(input: unknown): HistoryMaintenanceStatus {
     if (!['new', 'pending'].includes(r.snapshot) || !number(r.needed) || !number(r.allowed))
       throw fail();
     out.replay = Object.freeze({ ...r });
+  }
+  if (Object.hasOwn(v, 'latestSize')) {
+    const size = snapshotSize(v.latestSize);
+    if (size) out.latestSize = size;
+    else delete out.latestSize;
   }
   return Object.freeze(out);
 }
@@ -124,7 +147,16 @@ function haltDetail(input: unknown): ReceiveHaltDetail | undefined {
     : undefined;
 }
 function sync(input: unknown): SyncStatus {
-  fields(input, ['send', 'receive']);
+  fields(input, ['send', 'receive'], ['identityConflict']);
+  const conflict = (input as SyncStatus).identityConflict;
+  if (conflict !== undefined && conflict !== true && conflict !== 'signed-fork') {
+    fields(conflict, ['refusedPublisher']);
+    if (
+      typeof conflict.refusedPublisher !== 'string' ||
+      !/^[0-9a-f]{32}$/.test(conflict.refusedPublisher)
+    )
+      throw fail();
+  }
   const out = {} as { send: SyncStatus['send']; receive: SyncStatus['receive'] };
   for (const name of ['send', 'receive'] as const) {
     const v = (input as SyncStatus)[name],
@@ -159,6 +191,7 @@ function sync(input: unknown): SyncStatus {
           'network-unavailable',
           'history-unverified',
           'history-waiting',
+          'history-key-unavailable',
         ].includes(v.reason))
     )
       throw fail();
@@ -175,17 +208,30 @@ function sync(input: unknown): SyncStatus {
       }),
     });
   }
-  return Object.freeze(out);
+  return Object.freeze({
+    ...out,
+    ...(conflict
+      ? {
+          identityConflict:
+            typeof conflict === 'object'
+              ? Object.freeze({ refusedPublisher: conflict.refusedPublisher })
+              : conflict,
+        }
+      : {}),
+  });
 }
 function local(input: unknown): LocalRetentionStatus {
-  fields(input, ['phase', 'reason'], ['progress', 'detail', 'reduction']);
-  const { detail: raw, reduction: facts, ...rest } = input as LocalRetentionStatus;
+  fields(input, ['phase', 'reason'], ['progress', 'detail', 'reduction', 'sourceCoverage']);
+  const { detail: raw, reduction: facts, sourceCoverage, ...rest } = input as LocalRetentionStatus;
   // Presentation only: an unknown or malformed detail is dropped and the page falls back.
   const detail = rest.reason === 'capacity' ? copyRetentionDetail(raw) : undefined;
   // Phase 565, the same rule for the reduction's facts: malformed facts are dropped.
   const reduction = facts === undefined ? undefined : copyReductionFacts(facts);
   const v: LocalRetentionStatus = {
     ...rest,
+    ...(rest.phase !== 'closed' && (sourceCoverage === 'pending' || sourceCoverage === 'unresolved')
+      ? { sourceCoverage }
+      : {}),
     ...(detail ? { detail } : {}),
     ...(reduction ? { reduction } : {}),
   };
@@ -221,17 +267,27 @@ function automatic(input: unknown): AutomaticHistoryStatus {
   const v = input as AutomaticHistoryStatus;
   if (
     !phases.includes(v.phase) ||
-    (v.reason !== undefined && !['peer', 'stale', 'connection', 'owner-error'].includes(v.reason))
+    (v.reason !== undefined &&
+      !['peer', 'stale', 'connection', 'ledger-integrity', 'raced', 'refused', 'owner-error'].includes(v.reason))
   )
     throw fail();
   return Object.freeze({ ...v, ...(v.history ? { history: history(v.history) } : {}) });
 }
 export function captureAccountSessionState(input: unknown): Readonly<SessionState> {
-  fields(input, ['login', 'sync', 'local', 'automatic', 'devices'], ['loginProblem']);
+  fields(
+    input,
+    ['login', 'sync', 'local', 'automatic', 'devices'],
+    ['loginProblem', 'historyCommand', 'manualReady'],
+  );
   const v = input as SessionState,
     d = v.devices;
+  // Phase 579: presentation only, like the reduction's facts: malformed facts are dropped.
+  const command = Object.hasOwn(v, 'historyCommand')
+    ? copyHistoryCommandFacts(v.historyCommand)
+    : undefined;
   fields(d, ['remove', 'history', 'detached'], ['transition']);
   if (
+    (v.manualReady !== undefined && typeof v.manualReady !== 'boolean') ||
     !loginStates.includes(v.login) ||
     (Object.hasOwn(v, 'loginProblem') && !loginProblems.includes(v.loginProblem!)) ||
     ['remove', 'history', 'detached'].some((k) => typeof d[k as 'remove'] !== 'boolean') ||
@@ -239,17 +295,23 @@ export function captureAccountSessionState(input: unknown): Readonly<SessionStat
   )
     throw fail();
   return Object.freeze({
+    ...(v.manualReady !== undefined ? { manualReady: v.manualReady } : {}),
     login: v.login,
     ...(v.loginProblem ? { loginProblem: v.loginProblem } : {}),
     sync: v.sync === null ? null : sync(v.sync),
     local: v.local === null ? null : local(v.local),
     automatic: v.automatic === null ? null : automatic(v.automatic),
     devices: Object.freeze({ ...d }),
+    ...(command ? { historyCommand: command } : {}),
   });
 }
 function snapshot(source: AccountSessionSource) {
   const problem = source.login.getProblem?.();
+  const command = source.devices.historyCommand?.status;
   return captureAccountSessionState({
+    ...(source.devices.historyAvailability
+      ? { manualReady: source.devices.historyAvailability.ready() }
+      : {}),
     login: source.login.getSnapshot(),
     ...(problem ? { loginProblem: problem } : {}),
     sync: source.sync?.status ?? null,
@@ -261,6 +323,7 @@ function snapshot(source: AccountSessionSource) {
       detached: source.devices.detached === true,
       ...(source.devices.transition ? { transition: source.devices.transition } : {}),
     },
+    ...(command ? { historyCommand: command } : {}),
   });
 }
 /** At most one request and one latest snapshot. Status delivery never holds a native mutation. */
@@ -341,6 +404,9 @@ export function publishAccountSession(
       if (source.devices.localHistory) attach(source.devices.localHistory.onStatus(observe));
       if (source.devices.automaticHistory)
         attach(source.devices.automaticHistory.onStatus(observe));
+      if (source.devices.historyAvailability)
+        attach(source.devices.historyAvailability.subscribe(observe));
+      if (source.devices.historyCommand) attach(source.devices.historyCommand.onStatus(observe));
       observe();
     } catch (e) {
       close();
@@ -537,6 +603,13 @@ export function createWindowAccountSession(
     },
     onStatus: subscribe,
   });
+  // Phase 579: the running history command's facts; none once closed.
+  const historyCommandView = Object.freeze({
+    get status() {
+      return closed ? undefined : read().historyCommand;
+    },
+    onStatus: subscribe,
+  });
   let devices: DeviceRoster | undefined;
   return Object.freeze({
     close,
@@ -586,6 +659,11 @@ export function createWindowAccountSession(
           ? {
               history: async (command: HistoryMaintenanceCommand) =>
                 history(await request({ kind: 'history', command })),
+              historyAvailability: {
+                ready: () => !closed && read().manualReady !== false,
+                subscribe,
+              },
+              historyCommand: historyCommandView,
             }
           : {}),
       });

@@ -1,0 +1,52 @@
+"""Phase 582 wrong variants: each edits retentionAttempts.ts, runs the focused unit file, restores."""
+import hashlib, json, subprocess, sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+target = root / 'src/crdt/retentionAttempts.ts'
+tests = ['test/recoveredReductionAttempt.test.ts']
+original = target.read_text()
+digest = hashlib.sha256(original.encode()).hexdigest()
+
+CALL = "return kind === 'joined' && completedRecovery(legacy, owner.source);"
+SAME = 'same(authority, source.authority)'
+variants = {
+    'V1 any retained recovery counted settled': [(CALL, 'return true;')],
+    'V2 settled before its key is sealed': [('progress.key !== null && ', '')],
+    'V3 settled for any verified outcome, not the installed one': [(SAME, 'true')],
+    'V4 compared with the latest membership proofs': [(SAME, 'same(authority, source.proofs)')],
+    'V5 cleared from the slot instead of counted': [(
+        CALL,
+        "{ if (kind === 'joined' && (await completedRecovery(legacy, owner.source))) "
+        "{ await owner.vault.save(null); return true; } return false; }",
+    )],
+    'V6 a refused record fails the check instead of holding': [(
+        '  } catch {\n    return false;\n  }\n}', '  } finally {\n  }\n}')],
+    'V7 recovery decided before a later device approval': [(
+        'const current = await approvalProgress(',
+        "if ((raw as { previous?: { kind?: string } }).previous?.kind === 'lost-device-recovery') "
+        "return completedRecovery((raw as { previous: unknown }).previous, owner.source);\n"
+        '        const current = await approvalProgress(',
+    )],
+    'V8 a settled approval ends the check before rotation': [(
+        'if (!settled) return false;', "if (!settled) return false;\n    if (channel === 'approval') break;")],
+}
+results = {}
+try:
+    for name, edits in variants.items():
+        text = original
+        for old, new in edits:
+            assert text.count(old) == 1, (name, old)
+            text = text.replace(old, new)
+        target.write_text(text)
+        run = subprocess.run(
+            ['pnpm', 'exec', 'vitest', 'run', *tests], cwd=root, capture_output=True, text=True,
+            timeout=300)
+        out = run.stdout + run.stderr
+        failed = [l.strip() for l in out.splitlines() if l.strip().startswith('×')]
+        results[name] = {'caught': run.returncode != 0, 'failing': failed}
+        print(name, '->', 'caught' if run.returncode else 'NOT CAUGHT', failed, flush=True)
+finally:
+    target.write_text(original)
+assert hashlib.sha256(target.read_text().encode()).hexdigest() == digest
+print(json.dumps(results, indent=1))

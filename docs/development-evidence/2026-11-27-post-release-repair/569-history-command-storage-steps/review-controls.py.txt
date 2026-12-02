@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Reviewer's controls for phase 569. Each variant edits one product file, runs the three unit
+files, restores the file and checks its sha256. Usage: controls.py [names...]"""
+import hashlib, json, subprocess, sys, pathlib
+
+ROOT = pathlib.Path('/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1')
+OUT = pathlib.Path(__file__).parent
+UNIT = ['test/historyCommandSteps.test.ts', 'test/automaticServiceHistory.test.ts',
+        'test/accountSessionBridge.test.ts']
+CMD = 'src/crdt/historyCommand.ts'
+OWNER = 'src/crdt/historyOwner.ts'
+SOURCE = 'src/crdt/membershipSource.ts'
+VARIANTS = {
+    # A save does not check whose custody it opened (loads still do).
+    'V1': (CMD,
+           "          steps.write((task) => storage.replace(task, agree, before, next)),\n",
+           "          steps.write((task) => storage.replace(task, () => {}, before, next)),\n"),
+    # The exchanges' signer makes no liveness check (new in this phase; not a kept behaviour).
+    'V2': (CMD,
+           "    const signExchange = async (bytes: Bytes) => {\n      guard();\n",
+           "    const signExchange = async (bytes: Bytes) => {\n"),
+    # The replay's signer does not check liveness after signing.
+    'V3': (CMD,
+           "      guard();\n      return signature;\n",
+           "      return signature;\n"),
+    # The source's own authority is not compared with the verified timeline.
+    'V4': (CMD,
+           "    if (!same(timeline.history.current, source.current))\n      throw new HistoryRefusal('history-authority-changed', 'History source authority changed');\n",
+           ""),
+    # A replay read does not check liveness when its page arrives.
+    'V7': (CMD,
+           "      guard();\n      if (!page)\n",
+           "      if (!page)\n"),
+    # Custody agreement compares the credential only, not the membership state.
+    'V11': (CMD,
+            "      if (custody.credentialId !== source.producer || !same(membershipState(custody.authority), p))\n",
+            "      if (custody.credentialId !== source.producer)\n"),
+    # Replay reads are made under a signal the command cannot stop.
+    'V13': (CMD,
+            "        READ_PAGE_LIMIT,\n        steps.signal,\n",
+            "        READ_PAGE_LIMIT,\n        new AbortController().signal,\n"),
+    # Native binding, as the builder's uncaught N2: custody steps do not check their owner.
+    'N2r': (OWNER,
+            "      agree(owner);\n      return work(owner);\n",
+            "      return work(owner);\n"),
+    # Native binding, as N3: the opening step's copies bypass keptFrom's discard.
+    'N3r': (OWNER,
+            "        eraseHistorySource,\n      ),\n",
+            "        () => {},\n      ),\n"),
+    # Native binding: the own-writing document is not destroyed when its scope fails.
+    'N4r': (OWNER,
+            "        (doc) => doc.destroy(),\n",
+            "        () => {},\n"),
+    # Native binding, as N1: the own-writing read ignores the opening step's authority.
+    'N1r': (SOURCE,
+            "      keep(await source.local());\n    },\n    pin,\n  );\n",
+            "      keep(await source.local());\n    },\n  );\n"),
+    # Native binding: the baseline check compares against the reopened state, not the pin.
+    'N5r': (SOURCE,
+            "!same(current.marker, pinned ? pinned.marker : state.marker) ||",
+            "!same(current.marker, state.marker) ||"),
+}
+
+def sha(p):
+    return hashlib.sha256((ROOT / p).read_bytes()).hexdigest()
+
+def run():
+    failed = []
+    report = OUT / 'vitest.json'
+    report.unlink(missing_ok=True)
+    u = subprocess.run(['pnpm', 'exec', 'vitest', 'run', *UNIT, '--maxWorkers=1', '--reporter=json',
+                        '--outputFile=' + str(report)], cwd=ROOT, capture_output=True, text=True, timeout=900)
+    if report.exists():
+        for f in json.loads(report.read_text()).get('testResults', []):
+            for t in f.get('assertionResults', []):
+                if t.get('status') != 'passed':
+                    failed.append(t['title'][:150])
+            if f.get('status') != 'passed' and not f.get('assertionResults'):
+                failed.append('FILE FAILED ' + pathlib.Path(f['name']).name)
+    elif u.returncode:
+        failed.append('no report, exit ' + str(u.returncode))
+    return u.returncode, failed
+
+names = sys.argv[1:] or list(VARIANTS)
+results = {}
+for name in names:
+    if name == 'NONE':
+        code, failed = run()
+        results[name] = {'unitExit': code, 'failed': failed}
+        print(name, 'unit', code, 'failed', len(failed), flush=True)
+        for f in failed:
+            print('   ', f, flush=True)
+        continue
+    path, old, new = VARIANTS[name]
+    original = (ROOT / path).read_text()
+    before = sha(path)
+    assert original.count(old) == 1, (name, 'anchor count', original.count(old))
+    try:
+        (ROOT / path).write_text(original.replace(old, new))
+        code, failed = run()
+    finally:
+        (ROOT / path).write_text(original)
+    assert sha(path) == before, (name, 'not restored')
+    results[name] = {'file': path, 'unitExit': code, 'failed': failed, 'restored': before}
+    print(name, 'unit', code, 'failed', len(failed), flush=True)
+    for f in failed:
+        print('   ', f, flush=True)
+(OUT / ('controls-' + '-'.join(names)[:80] + '.json')).write_text(json.dumps(results, indent=2))

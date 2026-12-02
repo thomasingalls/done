@@ -55,24 +55,44 @@ import { reportEnrollmentProgress, type ReplacementProgress } from '../lib/enrol
 
 type Proofs = ReturnType<typeof parseMembershipChain>;
 type SourceArgs = { task: SessionTask; kind: 'promotion' | 'joined'; slotId: string; code: string };
+type NativeSource = {
+  base: SuccessorBase;
+  proofs: Proofs | null;
+  earlySuccessor: unknown;
+  binding: BindingProof;
+  history: NonNullable<Awaited<ReturnType<typeof heldCaptureRoute>>['history']>;
+  keys: ReadonlyMap<number, Bytes>;
+  generation: number;
+  producer: string;
+  sign(bytes: Bytes): Promise<string>;
+  snapshot: Parameters<typeof openReplacementSource>[0]['checkpoint'] | null;
+  installed?: Parameters<typeof openReplacementSource>[0]['installed'];
+  local(): Promise<InstanceType<typeof Y.Doc>>;
+  subtle: SubtleCrypto;
+};
+type NativeHistoryHold = { signing: CryptoKey };
 
-export async function withNativeHistorySource<T>(
+export function withNativeHistorySource<T>(
   input: SourceArgs,
-  work: (source: {
-    base: SuccessorBase;
-    proofs: Proofs | null;
-    earlySuccessor: unknown;
-    binding: BindingProof;
-    history: NonNullable<Awaited<ReturnType<typeof heldCaptureRoute>>['history']>;
-    keys: ReadonlyMap<number, Bytes>;
-    generation: number;
-    producer: string;
-    sign(bytes: Bytes): Promise<string>;
-    snapshot: Parameters<typeof openReplacementSource>[0]['checkpoint'] | null;
-    installed?: Parameters<typeof openReplacementSource>[0]['installed'];
-    local(): Promise<InstanceType<typeof Y.Doc>>;
-    subtle: SubtleCrypto;
-  }) => Promise<T>,
+  work: (source: NativeSource) => Promise<T>,
+) {
+  return openNativeSource(input, (source) => work(source));
+}
+
+/** The history command's opening step only (phase 569). Besides the source, it is given this
+ * device's non-extractable signing key, which the command holds until it ends. Since phase 571 the
+ * command never reads this device's own writing (the source's `local` read); the add-a-device
+ * handoff does. */
+export function openNativeHistorySource<T>(
+  input: SourceArgs,
+  work: (source: NativeSource, hold: NativeHistoryHold) => Promise<T>,
+) {
+  return openNativeSource(input, work);
+}
+
+async function openNativeSource<T>(
+  input: SourceArgs,
+  work: (source: NativeSource, hold: NativeHistoryHold) => Promise<T>,
 ) {
   const { task, kind, slotId, code } = input,
     original = kind === 'promotion' ? await readPromotion(task, slotId, code) : null,
@@ -157,7 +177,7 @@ export async function withNativeHistorySource<T>(
         ]),
         signing = await openCredential(scope, root, credentials[1], subtle),
         guard = () => task.step(() => {});
-      return await work({
+      const source: NativeSource = {
         base,
         proofs:
           membership?.proofs ??
@@ -310,7 +330,8 @@ export async function withNativeHistorySource<T>(
               },
             },
           ),
-      });
+      };
+      return await work(source, { signing });
     } finally {
       first?.fill(0);
       eraseRotationKeys(active);

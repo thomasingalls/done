@@ -1,0 +1,75 @@
+--- a/test/coverageIdentityOwner.test.ts
++++ b/test/coverageIdentityOwner.test.ts
+@@ -216,10 +216,12 @@
+     expect(has(raw.opened, peer)).toBe(true);
+     expect(has(raw.sources, draft)).toBe(true);
+     for (const del of deletes) expect(has(raw.opened, del)).toBe(true);
++    let source = raw;
+     if (compactFirst) {
+       const trim = await f.owner.compact(task, noJournal);
+       expect(trim).toMatchObject({ status: 'compacted', removed: raw.seq });
+       const merged = await capture(f);
++      source = merged;
+       expect(merged.seq).toEqual([trim.stateSequence]);
+       expect(merged.verdict).toBe('covered');
+       expect(compareCoverage(merged.saved, raw.saved)).toBe('covered');
+@@ -240,6 +242,13 @@
+     expect(base.verdict).toBe(compactFirst || retainDelete ? 'covered' : 'unresolved');
+     const deletionWitness = raw.opened.find((u) => Buffer.from(u).equals(deletes[0]!))!;
+     expect(compareCoverage(base.saved, [...base.originals, deletionWitness])).toBe('covered');
++    const transfer = compareCoverage(base.saved, [
++      ...source.saved,
++      ...source.originals,
++      ...base.originals,
++    ]);
++    console.log('honest', compactFirst, retainDelete, source.verdict, transfer, base.verdict);
++    expect(transfer).toBe('covered');
+     expect(compareCoverage(base.saved, raw.originals)).toBe('covered');
+
+     const suffix = await addPeer(f, 'later');
+@@ -279,6 +288,13 @@
+   const reduced = await capture(f);
+   expect(reduced.seq).toEqual([0]);
+   for (const u of [x, y]) expect(has(reduced.originals, u)).toBe(false);
++  const transfer = compareCoverage(reduced.saved, [
++    ...merged.saved,
++    ...merged.originals,
++    ...reduced.originals,
++  ]);
++  console.log('collision', merged.verdict, transfer, reduced.verdict);
++  expect(transfer).toBe('coverage-identity-conflict');
+   expect(reduced.verdict).toBe('covered');
+   expect(compareCoverage(reduced.saved, merged.originals)).toBe('coverage-identity-conflict');
+ });
+@@ -352,3 +368,31 @@
+   expect(has(base.installed, state.bytes)).toBe(true);
+   expect(base.verdict).toBe('covered');
+ });
++
++it('design control: two internally complete sets still need to match each other', () => {
++  const a = edit('ABC', 605),
++    b = edit('XYZ', 605);
++  expect(compareCoverage([a], [a])).toBe('covered');
++  expect(compareCoverage([b], [b])).toBe('covered');
++  expect(compareCoverage([b], [a, a, b])).toBe('coverage-identity-conflict');
++});
++
++it('design control: coverage alone permits an unrelated extra item in the candidate', () => {
++  const a = edit('before', 605),
++    extra = edit('extra', 606);
++  const wider = Y.mergeUpdates([a, extra]);
++  expect(compareCoverage([a], [a])).toBe('covered');
++  expect(compareCoverage([wider], [a, a, a])).toBe('covered');
++  expect(compareCoverage([wider], [a])).toBe('covered');
++  // Compare the replayed snapshot bytes, as the retention projection does.
++  const snapshot = (row: Uint8Array) => {
++    const d = new Y.Doc({ gc: false });
++    try {
++      Y.applyUpdate(d, row);
++      return Y.encodeStateAsUpdate(d);
++    } finally {
++      d.destroy();
++    }
++  };
++  expect(snapshot(wider)).not.toEqual(snapshot(a));
++});

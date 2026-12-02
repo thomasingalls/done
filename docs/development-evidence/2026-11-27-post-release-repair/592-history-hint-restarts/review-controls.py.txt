@@ -1,0 +1,97 @@
+"""Phase 592, at review: the coordinating session's own wrong variants of the hint recheck, written
+from the code before reading the builder's variant script. Each edits
+src/account/automaticHistoryMaintenance.ts (the edit must match exactly once), runs the scheduler's
+unit file, records the failing cases, restores the file and checks its sha256.
+Run: python3 -I controls.py [--check] [NAMES...]"""
+import hashlib, json, os, subprocess, sys, time
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+S = '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/592r/out'
+os.makedirs(S, exist_ok=True)
+AH = 'src/account/automaticHistoryMaintenance.ts'
+TESTS = {AH: ['test/automaticServiceHistory.test.ts']}
+
+V = [
+ ('R1', AH, "a command that fails always waits for a new event, also when a hint came while it ran", [
+   ("          waitForEvent = !unanswered;", "          waitForEvent = true;")]),
+ ('R2', AH, "a hint during a recheck whose action then has to wait is not looked at before that action", [
+   ("          if (needsInspect) recheckFirst(current);\n          break;", "          break;")]),
+ ('R3', AH, "the comparison leaves out a pending or saved snapshot that became too large to install", [
+   ("        tooLarge && (tooLarge.snapshot === 'pending' || tooLarge.snapshot === 'saved')\n          ? [tooLarge.snapshot, tooLarge.needed, tooLarge.allowed]\n          : null,", "        null,")]),
+ ('R4', AH, "a recheck that shows a changed catalog keeps the old sequence's count of actions", [
+   ("        if (recheck) current.steps = 0;\n", "")]),
+ ('R6', AH, "every command, not only an inspection, clears the hints waiting for a look, so a hint during a recheck is forgotten", [
+   ("        if (command === 'inspect') needsInspect = false;", "        needsInspect = false;")]),
+ ('R7', AH, "a recheck is compared with the catalog as the sequence's first answer showed it, not the last", [
+   ("        current.basis = basis;", "        current.basis ??= basis;")]),
+ ('R8', AH, "a hint while a command runs also puts a recheck on the running sequence", [
+   ("      if (!running && turn) recheckFirst(turn);", "      if (turn) recheckFirst(turn);")]),
+]
+
+def sha(p):
+    return hashlib.sha256(open(os.path.join(W, p), 'rb').read()).hexdigest()
+
+def run_unit(tag, tests):
+    out = os.path.join(S, tag + '-unit.json')
+    if os.path.exists(out): os.remove(out)
+    t0 = time.time()
+    r = subprocess.run(['timeout', '420', 'pnpm', 'exec', 'vitest', 'run', *tests, '--reporter=json', '--outputFile=' + out],
+                       cwd=W, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        d = json.load(open(out))
+    except Exception as e:
+        return {'error': 'no report (exit %s after %.0f s): %s' % (r.returncode, time.time() - t0, e)}
+    failed, passed = [], 0
+    for f in d['testResults']:
+        if f.get('status') == 'failed' and not f.get('assertionResults'):
+            failed.append(os.path.basename(f['name']) + ': file failed to run')
+        for a in f.get('assertionResults', []):
+            if a['status'] == 'passed': passed += 1
+            elif a['status'] == 'failed': failed.append(os.path.basename(f['name']) + ': ' + a['title'])
+    return {'passed': passed, 'failed': failed, 'exit': r.returncode}
+
+args = sys.argv[1:]
+check = '--check' in args
+only = [a for a in args if a != '--check']
+files = sorted({v[1] for v in V})
+before = {p: sha(p) for p in files}
+if check:
+    bad = 0
+    for name, path, what, edits in V:
+        text = open(os.path.join(W, path)).read()
+        for old, new in edits:
+            if text.count(old) != 1:
+                bad += 1
+                print(name, 'DOES NOT MATCH ONCE:', text.count(old), repr(old[:70]))
+    print('checked', len(V), 'variants;', bad, 'do not match')
+    for p in files: print(before[p], p)
+    sys.exit(1 if bad else 0)
+results = {}
+if not only or 'NONE' in only:
+    every = sorted({t for ts in TESTS.values() for t in ts})
+    results['NONE'] = {'unit': run_unit('NONE', every)}
+    print('NONE', results['NONE']['unit'].get('passed'), results['NONE']['unit'].get('failed', results['NONE']['unit'].get('error')), flush=True)
+for name, path, what, edits in V:
+    if only and name not in only: continue
+    full = os.path.join(W, path)
+    original = open(full).read()
+    text = original
+    for old, new in edits:
+        if text.count(old) != 1:
+            print(name, 'EDIT DOES NOT MATCH ONCE:', repr(old[:60]), text.count(old)); sys.exit(2)
+        text = text.replace(old, new)
+    t0 = time.time()
+    try:
+        open(full, 'w').write(text)
+        r = {'file': path, 'what': what, 'tests': TESTS[path], 'unit': run_unit(name, TESTS[path])}
+    finally:
+        open(full, 'w').write(original)
+    assert sha(path) == before[path], 'restore failed for ' + path
+    r['seconds'] = round(time.time() - t0, 1)
+    results[name] = r
+    u = r['unit']
+    print(name, 'CAUGHT' if (u.get('error') or u['failed']) else 'NOT CAUGHT', '|', u.get('error') or u['failed'][:4], r['seconds'], 's', flush=True)
+for p in files: assert sha(p) == before[p]
+out = os.path.join(S, 'controls.json' if not only else 'controls-' + '-'.join(only) + '.json')
+json.dump({'before': before, 'results': results}, open(out, 'w'), indent=1)
+print('wrote', out)

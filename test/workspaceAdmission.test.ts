@@ -14,6 +14,10 @@ import { Y, createDoc, applyUpdate, encodeState, newMap, newText, newArray } fro
 import { targetText } from '../src/crdt/workspaceCommands';
 import { serializeCollections } from '../src/crdt/serialize';
 import * as historySeam from '../src/crdt/yjs';
+import * as ids from '../src/lib/id';
+import * as admissionDocument from '../src/crdt/admissionDocument';
+import * as clock from '../src/lib/temporal';
+import type { SourceUpdate } from '../src/crdt/sourceCapture';
 const identity = {
   id: 'human-one',
   actor: { kind: 'human' as const, name: 'Alice', color: '#3f8fd6' },
@@ -63,6 +67,7 @@ const makeFixture = async (
   const account = preparation.startsWith('account-');
   const sources: import('../src/crdt/sourceCapture').SourceUpdate[][] = [];
   const direct: Uint8Array[] = [];
+  let alterSources: ((frames: readonly SourceUpdate[]) => SourceUpdate[]) | undefined;
   let beforeAppend: (() => void) | undefined;
   const owned: { state: PreparedWorkspaceState; scope: PreparationScope }[] = [],
     retired: PreparedWorkspaceState[] = [];
@@ -131,14 +136,19 @@ const makeFixture = async (
                       preparations.push(head.writer);
                       direct.push(result.update);
                     }
-                    return result;
+                    return result?.kind === 'card' && alterSources
+                      ? { ...result, sources: alterSources(result.sources) }
+                      : result;
                   },
                 },
               }
             : {}),
           prepare: (...args) => {
             preparations.push(args[0].clientID);
-            return options.prepare(...args);
+            const result = options.prepare(...args);
+            return result?.sources && alterSources
+              ? { ...result, sources: alterSources(result.sources) }
+              : result;
           },
           ...(local
             ? {
@@ -188,6 +198,9 @@ const makeFixture = async (
     prepareRemote,
     sources,
     direct,
+    changeSources: (fn: typeof alterSources) => {
+      alterSources = fn;
+    },
     beforeAppend: (fn: () => void) => {
       beforeAppend = fn;
     },
@@ -2085,4 +2098,272 @@ it('prepared remote frames preserve intervening direct text, structural commands
     release?.();
     await f.doc.close();
   }
+});
+
+describe('Account card preparation against full admission', () => {
+  it('matches every command in seeded histories, including FIFO, refusal, undo, redo and cold replay', async () => {
+    const fixedTime = vi.spyOn(clock, 'nowInstant').mockReturnValue(clock.nowInstant());
+    const writer = vi.spyOn(admissionDocument, 'newWriterId').mockReturnValue(47001);
+    let nextId = 0;
+    const idsSpy = vi.spyOn(ids, 'newId').mockImplementation(() => 'paired-card-' + ++nextId);
+    const actions = [
+      'compose',
+      'multiline',
+      'unpaired',
+      'queue',
+      'insert',
+      'undo',
+      'redo',
+      'frozen',
+      'discard',
+      'retry',
+      'tampered-source',
+      'missing-source',
+      'extra-source',
+    ] as const;
+    try {
+      await fc.assert(
+        fc.asyncProperty(
+          fc.array(fc.constantFrom(...actions), { minLength: 6, maxLength: 20 }),
+          async (random) => {
+            const a = await makeFixture(undefined, 'account-snapshots'),
+              b = await makeFixture(undefined, 'account-text');
+            try {
+              let n = 0;
+              for (const kind of [...actions, ...random]) {
+                const observed = [];
+                for (const f of [a, b]) {
+                  nextId = n * 4;
+                  const cmd = (text: string) => f.doc.command({ kind: 'compose', to: done, text });
+                  if (
+                    kind === 'tampered-source' ||
+                    kind === 'missing-source' ||
+                    kind === 'extra-source'
+                  ) {
+                    const unrelated = remote(f.doc, (d) =>
+                      d.getText('master').insert(0, 'unrelated'),
+                    );
+                    f.changeSources((frames) => {
+                      if (kind === 'missing-source') return frames.slice(0, -1);
+                      const altered = { ...frames.at(-1)!, bytes: unrelated };
+                      return kind === 'extra-source'
+                        ? [...frames, altered]
+                        : [...frames.slice(0, -1), altered];
+                    });
+                    const before = f.doc.read(),
+                      count = f.emitted.length;
+                    const ticket = cmd('damaged capture');
+                    await until(() => f.doc.status.state === 'blocked');
+                    expect(f.doc.status.pressure?.code).toBe('prepare-failed');
+                    expect(f.doc.read()).toEqual(before);
+                    expect(f.emitted).toHaveLength(count);
+                    f.doc.discardPending();
+                    observed.push(
+                      await ticket.accepted.then(
+                        (r) => r.value,
+                        (e) => e.code,
+                      ),
+                    );
+                    f.changeSources(undefined);
+                    continue;
+                  }
+                  if (kind === 'insert')
+                    observed.push((await master(f.doc).input(insert('x')).accepted).slices);
+                  else if (kind === 'undo' || kind === 'redo')
+                    observed.push((await f.doc.command({ kind }).accepted).value);
+                  else {
+                    if (kind === 'frozen') f.setDate('2026-10-01');
+                    if (kind === 'retry' || kind === 'discard') {
+                      f.refuse();
+                      f.fail();
+                    }
+                    const t = cmd(
+                      kind === 'multiline'
+                        ? 'first\nsecond 😀'
+                        : kind === 'unpaired'
+                          ? 'raw\ud800'
+                          : kind + n,
+                    );
+                    const second = kind === 'queue' ? cmd('queued ' + n) : undefined;
+                    if (kind === 'retry' || kind === 'discard') {
+                      await until(() => f.doc.status.state === 'blocked');
+                      if (kind === 'discard') f.doc.discardPending();
+                      else f.doc.retry();
+                    }
+                    observed.push(
+                      await t.accepted.then(
+                        (r) => r.value,
+                        (e) => e.code,
+                      ),
+                    );
+                    if (second) observed.push((await second.accepted).value);
+                    f.setDate('2026-09-08');
+                  }
+                }
+                const mid = observed.length / 2;
+                expect(observed.slice(mid)).toEqual(observed.slice(0, mid));
+                expect(b.doc.read()).toEqual(a.doc.read());
+                expect(b.doc.status.revision).toBe(a.doc.status.revision);
+                expect(b.sources.at(-1)).toEqual(a.sources.at(-1));
+                n++;
+              }
+              expect(b.direct.length).toBeGreaterThan(0);
+              const reopened = [];
+              for (const f of [a, b]) {
+                const cold = await makeFixture(
+                  Y.mergeUpdates([...f.disk, ...f.wal]),
+                  'account-snapshots',
+                );
+                try {
+                  reopened.push(cold.doc.read());
+                } finally {
+                  await cold.doc.close();
+                }
+              }
+              expect(reopened[1]).toEqual(reopened[0]);
+            } finally {
+              await a.doc.close();
+              await b.doc.close();
+            }
+          },
+        ),
+        { seed: 710723, numRuns: 28 },
+      );
+    } finally {
+      idsSpy.mockRestore();
+      writer.mockRestore();
+      fixedTime.mockRestore();
+    }
+  }, 30000);
+
+  it('uses the verified base across accepted updates, and never shows a card before journal acknowledgement', async () => {
+    const f = await makeFixture(undefined, 'account-text');
+    const fork = vi.spyOn(historySeam, 'forkDoc'),
+      compare = vi.spyOn(historySeam, 'sameDocState');
+    try {
+      await master(f.doc).input(insert('base')).accepted;
+      const before = f.doc.read(),
+        checks = f.emitted.length;
+      f.beforeAppend(() => {
+        expect(f.doc.read()).toEqual(before);
+        expect(f.emitted).toHaveLength(checks);
+      });
+      const value = await f.doc.command({ kind: 'compose', to: done, text: 'first' }).accepted;
+      expect(value.value).toHaveProperty('id');
+      expect(fork).not.toHaveBeenCalled();
+      expect(compare).not.toHaveBeenCalled();
+      f.beforeAppend(() => {});
+      await f.doc.command({ kind: 'compose', to: done, text: 'next' }).accepted;
+      expect(fork).not.toHaveBeenCalled();
+      expect(compare).not.toHaveBeenCalled();
+    } finally {
+      fork.mockRestore();
+      compare.mockRestore();
+      await f.doc.close();
+    }
+  });
+  it('retires the speculative document on discard and its replacement on close', async () => {
+    const fork = vi.spyOn(historySeam, 'forkDoc');
+    const f = await makeFixture(undefined, 'account-text');
+    const copies = () =>
+      fork.mock.calls.flatMap((args, i) =>
+        args[1] === false ? [fork.mock.results[i]!.value as ReturnType<typeof createDoc>] : [],
+      );
+    try {
+      const first = copies().at(-1)!;
+      expect(first.isDestroyed).toBe(false);
+      f.refuse();
+      f.fail();
+      const t = f.doc.command({ kind: 'compose', to: done, text: 'discard' });
+      await until(() => f.doc.status.state === 'blocked');
+      f.doc.discardPending();
+      await expect(t.accepted).rejects.toHaveProperty('code', 'discarded');
+      expect(first.isDestroyed).toBe(true);
+      await f.doc.command({ kind: 'compose', to: done, text: 'replacement' }).accepted;
+      const second = copies().at(-1)!;
+      expect(second).not.toBe(first);
+      expect(second.isDestroyed).toBe(false);
+      await f.doc.close();
+      expect(second.isDestroyed).toBe(true);
+    } finally {
+      fork.mockRestore();
+      await f.doc.close();
+    }
+  });
+  it('detects an extra projection edit after the journal write before publishing the card', async () => {
+    const f = await makeFixture(undefined, 'account-text');
+    const original = historySeam.applyUpdate;
+    let armed = false;
+    f.beforeAppend(() => {
+      armed = true;
+    });
+    const spy = vi.spyOn(historySeam, 'applyUpdate').mockImplementation((doc, bytes, origin) => {
+      original(doc, bytes, origin);
+      if (armed && (origin as { kind?: string })?.kind === 'human') {
+        armed = false;
+        doc.getText('master').insert(0, 'disputed');
+      }
+    });
+    try {
+      await expect(
+        f.doc.command({ kind: 'compose', to: done, text: 'durable card' }).accepted,
+      ).rejects.toThrow();
+      expect(f.emitted).toHaveLength(0);
+      expect(() => f.doc.read()).toThrow();
+      const cold = createDoc();
+      try {
+        for (const bytes of [...f.disk, ...f.wal]) applyUpdate(cold, bytes);
+        expect(cold.getMap('cards').size).toBe(1);
+        expect(cold.getText('master').toString()).toBe('');
+      } finally {
+        cold.destroy();
+      }
+    } finally {
+      spy.mockRestore();
+      await f.doc.close();
+    }
+  });
+  it.each(['missing', 'tampered', 'malformed', 'extra', 'redundant', 'reordered'] as const)(
+    'matches the full source proof for %s sent frames before journalling',
+    async (variant) => {
+      for (const mode of ['account-snapshots', 'account-text'] as const) {
+        const f = await makeFixture(undefined, mode);
+        try {
+          const extra = remote(f.doc, (d) => d.getText('master').insert(0, 'different'));
+          f.changeSources((frames) => {
+            expect(frames.length).toBeGreaterThanOrEqual(2);
+            const first = frames[0]!,
+              last = frames.at(-1)!;
+            if (variant === 'malformed') return [{ ...first, bytes: new Uint8Array([255]) }];
+            if (variant === 'missing') return frames.slice(0, -1);
+            if (variant === 'extra') return [...frames, { ...last, bytes: extra }];
+            if (variant === 'tampered') return [...frames.slice(0, -1), { ...last, bytes: extra }];
+            if (variant === 'redundant')
+              return [...frames, { ...first, bytes: first.bytes.slice() }];
+            return [...frames].reverse();
+          });
+          const before = f.doc.read(),
+            writes = f.wal.length;
+          const t = f.doc.command({
+            kind: 'compose',
+            to: { ...done, date: '2026-09-09' },
+            text: 'new day',
+          });
+          if (variant === 'redundant' || variant === 'reordered') {
+            expect((await t.accepted).value).toHaveProperty('id');
+            expect(f.doc.read().cards).toHaveLength(1);
+          } else {
+            await until(() => f.doc.status.state === 'blocked');
+            expect(f.doc.status.pressure?.code).toBe('prepare-failed');
+            expect(f.doc.read()).toEqual(before);
+            expect(f.wal).toHaveLength(writes);
+            f.doc.discardPending();
+            await expect(t.accepted).rejects.toHaveProperty('code', 'discarded');
+          }
+        } finally {
+          await f.doc.close();
+        }
+      }
+    },
+  );
 });

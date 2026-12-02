@@ -1148,10 +1148,16 @@ function receiveEvidence() {
     };
     return {
       'control-coverage.json': {
-        normalError: 'Error: coverage',
+        normalError: 'ContentError: Inbound content coverage is missing',
         omitted: ['startup fallback', 'owner reuse'],
-        single: ['reuse', 'fallback'].map((branch) => ({ branch, error: 'Error: coverage' })),
-        joint: { receivedThrough: 1 },
+        single: ['reuse', 'fallback'].map((branch) => ({
+          branch,
+          error: 'ContentError: Inbound content coverage is missing',
+        })),
+        joint: {
+          intactThrough: 1,
+          damagedError: 'LocalBaselineError: Local baseline refused: integrity',
+        },
       },
       'control-witness.json': {
         normalError: 'Error: incomplete witness',
@@ -1371,7 +1377,10 @@ test('160 generated receive control and unit-ledger corruptions reject ineffecti
   reconcileReceiveEvidence(r);
   const changes = [
     (r) => r['control-coverage.json'].single.pop(),
-    (r) => (r['control-coverage.json'].joint.receivedThrough = 0),
+    (r) => (r['control-coverage.json'].joint.intactThrough = 0),
+    (r) =>
+      (r['control-coverage.json'].joint.damagedError =
+        'ContentError: Inbound content coverage is missing'),
     (r) => (r['control-witness.json'].changed.receivedThrough = 1),
     (r) => (r['control-split.json'].coldError = ''),
     (r) => (r['control-stored-page.json'].normalError = ''),
@@ -1474,13 +1483,13 @@ function receiveEditorEvidence() {
   };
   return r;
 }
-test('receive-editor wrapper preserves three original commands, 324 cases and disposable browser without unused history', () => {
+test('receive-editor wrapper preserves three original commands, 334 cases and disposable browser without unused history', () => {
   const graph = JSON.parse(readFileSync('docs/release-validation-graph.json')),
     m = compileManifest(process.cwd(), graph),
     [s, ...rest] = selectStages(m, 'wrapper-account-receive-editor');
   assert.deepEqual(rest, []);
   validateStage(s);
-  assert.equal(s.expect.cases.length, 324);
+  assert.equal(s.expect.cases.length, 334);
   assert.deepEqual(
     s.expect.steps.map((s) => s.deadlineMs),
     [30000, 60000, 480000],
@@ -2257,13 +2266,13 @@ function receiveDriverEvidence() {
     };
   return r;
 }
-test('receive-driver wrapper binds all six commands, 37 cases and inherited browser process ownership', () => {
+test('receive-driver wrapper binds all six commands, 39 cases and inherited browser process ownership', () => {
   const graph = JSON.parse(readFileSync('docs/release-validation-graph.json')),
     m = compileManifest(process.cwd(), graph),
     [s, ...rest] = selectStages(m, 'wrapper-account-receive-driver');
   assert.deepEqual(rest, []);
   validateStage(s);
-  assert.equal(s.expect.cases.length, 37);
+  assert.equal(s.expect.cases.length, 39);
   assert.deepEqual(
     s.expect.steps.map((s) => s.deadlineMs),
     [60000, 60000, 180000, 90000, 90000, 270000],
@@ -2766,13 +2775,13 @@ function syncEvidence() {
   };
   return JSON.parse(JSON.stringify(r));
 }
-test('sync wrapper binds all six commands, 86 cases and inherited browser process ownership', () => {
+test('sync wrapper binds all six commands, 88 cases and inherited browser process ownership', () => {
   const graph = JSON.parse(readFileSync('docs/release-validation-graph.json')),
     m = compileManifest(process.cwd(), graph),
     [s, ...rest] = selectStages(m, 'wrapper-account-sync');
   assert.deepEqual(rest, []);
   validateStage(s);
-  assert.equal(s.expect.cases.length, 86);
+  assert.equal(s.expect.cases.length, 88);
   assert.deepEqual(
     s.expect.steps.map((s) => s.deadlineMs),
     [60000, 60000, 600000, 90000, 150000, 450000],

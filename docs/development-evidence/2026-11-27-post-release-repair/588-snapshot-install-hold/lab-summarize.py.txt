@@ -1,0 +1,117 @@
+"""lab588 summary: python3 -I summarize.py <run.json> [...]
+Per run: commands; idle card times (turn to showing in the page) per device; per admission, the
+longest card time after it per device against the gate bound; each install's steps from the
+Worker's marks and the page's fence marks; storage tasks over 500 ms; page gaps over 200 ms;
+missing cards; errors."""
+import json, sys
+
+STEPS = ['r:fetch', 'r:fetched', 'r:enqueue', 'q:fence-req', 'w:fence-in', 'w:fence-head', 'q:op',
+         'i:task', 'i:state', 'i:verify', 'i:pre-retained', 'i:retained', 'i:load', 'i:cuts', 'i:checked',
+         'i:append', 'i:readback', 'i:fence-required', 'i:promoted', 'q:prep-req', 'w:prep-in', 'w:applied', 'q:prep-done', 'q:op-end', 'w:commit-done', 'w:rebind', 'w:published',
+         'q:ctx-done', 'q:fence-done', 'r:result']
+
+
+def card_times(d, role):
+    seen = d['page'][role]['seen']
+    out = []
+    for c in d['cards']:
+        if c['role'] != role or c.get('error'):
+            continue
+        s = seen.get(c['id'])
+        if s:
+            out.append((c['slot'], s[0] - c['slot'], c.get('held', 0), c['id']))
+    return out
+
+
+def installs(d, role):
+    """Each install attempt: from r:fetch with a following r:fetched to its r:result."""
+    w = d['worker'][role]
+    m = w.get('m', []) if isinstance(w, dict) else []
+    p = (d.get('pageLab') or {}).get(role) or {}
+    pm = p.get('m', [])
+    res = []
+    cur = None
+    for row in m:
+        t, tag = row[0], row[1]
+        if tag == 'r:fetch':
+            cur = {'r:fetch': t, 'extra': {}}
+        elif cur is not None and tag.startswith(('r:', 'i:', 'q:')):
+            cur.setdefault(tag, t)
+            if len(row) > 2:
+                cur['extra'][tag] = row[2:]
+            if tag == 'r:result':
+                if 'r:fetched' in cur:
+                    res.append(cur)
+                cur = None
+    for r in res:
+        a, b = r['r:enqueue'] if 'r:enqueue' in r else r['r:fetch'], r['r:result']
+        for row in pm:
+            if a - 5 <= row[0] <= b + 5 and row[1] not in r:
+                r[row[1]] = row[0]
+    return res
+
+
+def storage(d, role):
+    w = d['worker'][role]
+    return w.get('q', []) if isinstance(w, dict) else []
+
+
+def main(path):
+    d = json.load(open(path))
+    print('== %s rtt=%s reduce=%s bulk=%s' % (path.split('/')[-1], d['rtt'], d['reduce'], d['bulk']))
+    marks = d['marks']
+    t0 = marks.get('typing', d['startedAt'])
+    print('marks (s from typing):', {k: round((v - t0) / 1000, 1) for k, v in marks.items()})
+    for c in d['commands']:
+        print('  command %-8s %s shown=%s ok=%s ms=%s records=%s' % (
+            c['name'], c['role'], c.get('shown'), c.get('ok'),
+            (c['endAt'] - c['clickAt']) if c.get('endAt') and c.get('clickAt') else None, c.get('records')))
+    idle_end = marks.get('idleEnd')
+    admissions = [(c['endAt'], c['name']) for c in d['commands'] if c['name'].startswith('verify') and c.get('endAt')]
+    summary = {'run': path.split('/')[-1], 'rtt': d['rtt'], 'reduce': d['reduce'], 'devices': {}}
+    for role in 'AB':
+        ct = card_times(d, role)
+        idle = [ms for s, ms, h, i in ct if t0 + 10000 <= s <= idle_end]
+        idle_max = max(idle, default=0)
+        bound = max(2 * idle_max, idle_max + 100)
+        line = {'idleN': len(idle), 'idleMax': idle_max, 'idleP50': sorted(idle)[len(idle) // 2] if idle else None, 'bound': bound, 'after': []}
+        for end, name in admissions:
+            win = [(ms, h, i, s) for s, ms, h, i in ct if end - 2000 <= s <= end + 20000]
+            mx = max(win, default=(0, 0, None, 0))
+            line['after'].append({'admission': name, 'n': len(win), 'max': mx[0], 'heldMax': max((w[1] for w in win), default=0),
+                                  'at': round((mx[3] - end) / 1000, 1), 'over': sum(1 for w in win if w[0] > bound)})
+        allms = sorted(ms for s, ms, h, i in ct)
+        line['all'] = {'n': len(allms), 'p50': allms[len(allms) // 2] if allms else None, 'max': allms[-1] if allms else None}
+        summary['devices'][role] = line
+        print('  device %s idle n=%d max=%d p50=%s bound=%d; all n=%d p50=%s max=%s' % (
+            role, len(idle), idle_max, line['idleP50'], bound, len(allms), line['all']['p50'], line['all']['max']))
+        for a in line['after']:
+            print('    after %s: cards %d, longest %d ms (%+.1f s from the Verify end), field read-only up to %d ms, over bound %d -> %s' % (
+                a['admission'], a['n'], a['max'], a['at'], a['heldMax'], a['over'], 'PASS' if a['over'] == 0 else 'FAIL'))
+        for r in installs(d, role):
+            base = r.get('r:enqueue', r['r:fetch'])
+            seq = [(k, r[k]) for k in STEPS if k in r]
+            parts, prev = [], None
+            for k, t in seq:
+                if prev is not None:
+                    parts.append('%s +%d' % (k, t - prev))
+                prev = t
+            held = (r.get('w:published', r['r:result']) - r['w:fence-in']) if 'w:fence-in' in r else (('prepared: page apply at +%d ms' % (r['w:applied'] - r['r:enqueue'])) if 'w:applied' in r and 'r:enqueue' in r else None)
+            print('    install %s: result %s; fetch %d ms; page fence held %s ms; bytes %s' % (
+                role, r['extra'].get('r:result'), r['r:fetched'] - r['r:fetch'], held, r['extra'].get('r:fetched')))
+            print('      ' + ', '.join(parts))
+            print('      verify extra %s; cuts %s; load %s' % (r['extra'].get('i:verify'), r['extra'].get('i:cuts'), r['extra'].get('i:load')))
+            summary['devices'][role].setdefault('installs', []).append({k: (r[k] - base) for k, _ in seq} | {'result': r['extra'].get('r:result'), 'held': held})
+        long = [q for q in storage(d, role) if q[2] - q[1] > 500]
+        print('    storage tasks over 500 ms: %s' % [(round((q[1] - t0) / 1000, 1), q[2] - q[1], q[1] - q[0], q[3]) for q in long][:20])
+        pg = ((d.get('pageLab') or {}).get(role) or {}).get('gaps', [])
+        print('    page gaps over 200 ms: %s' % [(round((g[0] - t0) / 1000, 1), g[1]) for g in pg if g[1] > 200][:20])
+    print('  missing after settle:', d.get('missingAfterSettle', {}).get('counts'), 'errors', len(d['errors']), d['errors'][:3], 'typingErrors', len(d['typingErrors']), d['typingErrors'][:2])
+    print('  local', {k: (v or '')[:160] for k, v in (d.get('local') or {}).items()})
+    print('  records', d.get('records'))
+    return summary
+
+
+if __name__ == '__main__':
+    out = [main(p) for p in sys.argv[1:]]
+    json.dump(out, open(sys.argv[1].rsplit('.', 1)[0] + '.summary.json', 'w'), indent=1)

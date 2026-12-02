@@ -1,0 +1,9 @@
+# Phase 714. Committed prune slices in the account service
+
+An authorized `prune-step` names the two admitted snapshot hashes. Its signed response binds the request, pair and remaining count. A nonzero count means another independently signed request is due. The legacy `prune` request still finishes the whole pair and its reply carries no progress field. No database migration or new stored record is needed. Deploy the service before enabling automatic stepped requests in a client.
+
+Production bounds one slice at 2,048 replacements, 4 MiB of input and 3.5 seconds of preparation after the first eligible item. One legal item can progress even when it exceeds a preparation budget. These bounds cover preparing replacements. The full verification, capture, authorization, expiry and final commit still run. The two snapshot-install and local-reduction capacity limits are unchanged.
+
+The readback and tip handoff from phase 712 run in the product. A slice publishes its warmed delivery prefix only after the transaction commits. Damaged rows, missing witnesses, stale upload captures and expired requests follow the existing checks. No request logging or production environment overrides were added.
+
+33 focused service, protocol and delivery tests passed. At five prefixes the pinned full verifier agreed on all 25 intact/damaged cases. The returning client and service core from `56672b3cd` read the latest snapshot and retained position after every committed prefix. A restart, expired middle request and lost final response all recovered. The small generated fixture uses a Node test preload to exercise multiple turns. The historical overlays now recover their original inputs from hash-checked Git blobs. [Paired verdicts](paired.json) · [Returning reader and interruptions](returning-reader.json).

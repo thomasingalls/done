@@ -1,0 +1,153 @@
+[
+  {
+    "n": 149,
+    "sliced": false,
+    "traffic": false,
+    "firstUsefulMs": 112,
+    "totalMs": 164,
+    "progress": [
+      {
+        "duration": 110,
+        "before": 0,
+        "after": 148,
+        "remaining": 0
+      }
+    ],
+    "prefixes": [
+      148
+    ],
+    "cards": 0,
+    "maxCardWaitMs": 0,
+    "peakProcessRssKiB": 304960,
+    "expired": false,
+    "restarted": false,
+    "lost": false
+  },
+  {
+    "n": 149,
+    "sliced": true,
+    "traffic": false,
+    "firstUsefulMs": 58,
+    "totalMs": 839,
+    "progress": [
+      {
+        "duration": 57,
+        "before": 0,
+        "after": 48,
+        "remaining": 100
+      },
+      {
+        "duration": 62,
+        "before": 48,
+        "after": 48,
+        "expired": true
+      },
+      {
+        "duration": 30,
+        "before": 48,
+        "after": 96,
+        "remaining": 52
+      },
+      {
+        "duration": 42,
+        "before": 96,
+        "after": 144,
+        "remaining": 4
+      },
+      {
+        "duration": 19,
+        "before": 144,
+        "after": 148,
+        "remaining": 0
+      },
+      {
+        "duration": 11,
+        "before": 148,
+        "after": 148,
+        "remaining": 0
+      }
+    ],
+    "prefixes": [
+      48,
+      96,
+      144,
+      148,
+      148
+    ],
+    "cards": 0,
+    "maxCardWaitMs": 0,
+    "peakProcessRssKiB": 347216,
+    "expired": true,
+    "restarted": true,
+    "lost": true
+  },
+  {
+    "n": 149,
+    "sliced": false,
+    "traffic": true,
+    "firstUsefulMs": 111,
+    "totalMs": 279,
+    "progress": [
+      {
+        "duration": 109,
+        "before": 0,
+        "after": 148,
+        "remaining": 0
+      }
+    ],
+    "prefixes": [
+      148
+    ],
+    "cards": 1,
+    "maxCardWaitMs": 229,
+    "peakProcessRssKiB": 349616,
+    "expired": false,
+    "restarted": false,
+    "lost": false
+  },
+  {
+    "n": 149,
+    "sliced": true,
+    "traffic": true,
+    "firstUsefulMs": 57,
+    "totalMs": 726,
+    "progress": [
+      {
+        "duration": 53,
+        "before": 0,
+        "after": 48,
+        "remaining": 100
+      },
+      {
+        "duration": 34,
+        "before": 48,
+        "after": 96,
+        "remaining": 52
+      },
+      {
+        "duration": 35,
+        "before": 96,
+        "after": 144,
+        "remaining": 4
+      },
+      {
+        "duration": 14,
+        "before": 144,
+        "after": 148,
+        "remaining": 0
+      }
+    ],
+    "prefixes": [
+      48,
+      96,
+      144,
+      148
+    ],
+    "cards": 6,
+    "maxCardWaitMs": 116,
+    "peakProcessRssKiB": 361968,
+    "expired": false,
+    "restarted": false,
+    "lost": false
+  }
+]

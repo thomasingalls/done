@@ -1,0 +1,58 @@
+"""Run test files against the release's product code (60413e4c8) with the current tests, then put
+the working tree back and check it. Product code = src, account-service, account-protocol.
+Usage: python3 -I run.py <test files...>"""
+import hashlib, json, pathlib, subprocess, sys, time
+W = pathlib.Path('/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1')
+OUT = pathlib.Path(__file__).parent
+REL = '60413e4c8'
+DIRS = ['src', 'account-service', 'account-protocol']
+def git(*a, text=True): return subprocess.run(['git', *a], cwd=W, capture_output=True, text=text, check=True).stdout
+def state():
+    names = sorted(set((git('ls-files', '-m', '-o', '-d', '--exclude-standard').split())) - {''})
+    h = hashlib.sha256()
+    for n in names:
+        p = W / n
+        h.update(n.encode()); h.update(p.read_bytes() if p.exists() else b'<deleted>')
+    return git('status', '--short'), h.hexdigest()
+def run(tag, files):
+    r = subprocess.run(['timeout', '600', 'node', '--test', '--test-concurrency=1', '--test-timeout=180000', *files], cwd=W, capture_output=True, text=True)
+    (OUT / (tag + '.log')).write_text(r.stdout + r.stderr)
+    lines = r.stdout.splitlines()
+    failed = sorted({l.strip()[2:].rsplit(' (', 1)[0] for l in lines if l.strip().startswith('✖') and 'failing tests' not in l})
+    return {'exit': r.returncode, 'passed': sum(1 for l in lines if l.strip().startswith('✔')), 'failed': failed}
+files = sys.argv[1:]
+before = state()
+changed = [l.split('\t') for l in git('diff', '--name-status', REL, '--', *DIRS).splitlines()]
+untracked = git('ls-files', '-o', '--exclude-standard', '--', *DIRS).split()
+paths = sorted({c[-1] for c in changed} | set(untracked))
+backup = {p: ((W / p).read_bytes() if (W / p).exists() else None) for p in paths}
+results = {'tip': run('tip', files)}
+print('tip', results['tip'], flush=True)
+t0 = time.time()
+try:
+    for p in paths:
+        try:
+            content = git('show', REL + ':' + p, text=False)
+        except subprocess.CalledProcessError:
+            content = None
+        f = W / p
+        if content is None:
+            if f.exists(): f.unlink()
+        else:
+            f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(content)
+    assert git('diff', '--name-only', REL, '--', *DIRS).strip() == '', 'product code is not the release'
+    results['release'] = run('release', files)
+finally:
+    for p, content in backup.items():
+        f = W / p
+        if content is None:
+            if f.exists(): f.unlink()
+        else:
+            f.write_bytes(content)
+results['windowSeconds'] = round(time.time() - t0, 1)
+after = state()
+assert after == before, 'working tree not restored'
+results['restored'] = True
+results['swapped'] = paths
+print('release', results['release'], 'window', results['windowSeconds'], 's', flush=True)
+(OUT / 'results.json').write_text(json.dumps(results, indent=1, ensure_ascii=False) + '\n')

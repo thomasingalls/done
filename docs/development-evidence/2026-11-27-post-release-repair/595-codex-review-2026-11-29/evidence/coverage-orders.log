@@ -1,0 +1,11 @@
+
+ RUN  v4.1.10 /private/tmp/done-correctness-591.EkR9jW
+
+ ✓ test/reviewCoverage.test.ts > equal identifiers can conceal different live text with both originals present 7ms
+ ✓ test/reviewCoverage.test.ts > equivalent compacted content need not have a row with the received wire bytes 2ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  18:29:15
+   Duration  938ms (transform 606ms, setup 32ms, import 766ms, tests 9ms, environment 0ms)
+

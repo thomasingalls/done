@@ -1,0 +1,10 @@
+
+ RUN  v4.1.10 /Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+
+
+ Test Files  23 passed (23)
+      Tests  353 passed (353)
+   Start at  08:41:19
+   Duration  36.98s (transform 1.91s, setup 345ms, import 4.34s, tests 65.59s, environment 859ms)
+
+exit 0

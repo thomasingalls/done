@@ -1,0 +1,32 @@
+lock taken 13:59:58
+build base start 13:59:58 load { 3.20 2.95 3.77 } others: 
+build base exit 1 14:00:04; files with install marks: 0; with window marks: 0
+lock released 14:00:04
+lock taken 14:01:17
+build base start 14:01:17 load { 2.54 2.87 3.67 } others: 
+build base exit 1 14:01:21; files with install marks: 0; with window marks: 0
+lock released 14:01:21
+lock taken 14:02:00
+build base start 14:02:00 load { 2.40 2.80 3.60 } others: 
+build base exit 0 14:02:04; files with install marks: 0; with window marks: 0
+lock released 14:02:05
+lock taken 14:05:01
+start base-u0 build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/builds/base rtt=0 LAB_BULK=3 14:05:01 load { 2.42 2.61 3.36 } others: 
+end base-u0 14:11:28 exit 0 load { 7.80 6.35 4.88 } others: 11835 /bin/zsh -c source /Users/thomasingalls/.claude/shell-snapshots/snapshot-zsh-1795773722387-6nwohk.sh 2>/dev/null || true && uiltin s;11836 bash /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e50; listening: 0
+lock released 14:11:28
+lock taken 14:15:50
+build proto start 14:15:50 load { 5.91 5.71 4.93 } others: 16293 /bin/zsh -c source /Users/thomasingalls/.claude/shell-snapshots/snapshot-zsh-1795773722387-6nwohk.sh 2>/dev/null || true && uiltin s;16294 bash /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e50;
+build proto exit 0 14:15:55; files with install marks: 5; with window marks: 1; prototype: 5
+lock released 14:15:57
+lock taken 14:16:07
+start base-r0 build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/builds/base rtt=0 LAB_REDUCE=1 LAB_BULK=1 LAB_BULK_CHARS=150000 14:16:07 load { 6.61 5.89 5.01 } others: 16293 /bin/zsh -c source /Users/thomasingalls/.claude/shell-snapshots/snapshot-zsh-1795773722387-6nwohk.sh 2>/dev/null || true && uiltin s;16294 bash /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e50;
+end base-r0 14:22:00 exit 0 load { 6.11 5.77 5.21 } others: 16293 /bin/zsh -c source /Users/thomasingalls/.claude/shell-snapshots/snapshot-zsh-1795773722387-6nwohk.sh 2>/dev/null || true && uiltin s;16294 bash /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e50; listening: 0
+lock released 14:22:00
+lock taken 14:22:38
+start proto-u0 build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/builds/proto rtt=0 LAB_BULK=2 LAB_BULK_CHARS=250000 14:22:38 load { 5.48 5.61 5.17 } others: 
+end proto-u0 14:27:13 exit 0 load { 7.53 6.15 5.49 } others:  listening: 0
+lock released 14:27:13
+lock taken 14:30:38
+start base-r0b build=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/588b/builds/base rtt=0 LAB_REDUCE=1 LAB_BULK=2 LAB_BULK_CHARS=250000 14:30:38 load { 2.48 4.32 4.84 } others: 
+end base-r0b 14:36:01 exit 0 load { 8.03 5.98 5.36 } others:  listening: 0
+lock released 14:36:01

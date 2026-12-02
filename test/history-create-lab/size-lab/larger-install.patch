@@ -1,0 +1,139 @@
+--- a/account-protocol/historyCheckpoint.ts
++++ b/account-protocol/historyCheckpoint.ts
+@@ -355 +355 @@
+-export const HISTORY_INSTALL_LIMIT = 4 * 1024 * 1024;
++export const HISTORY_INSTALL_LIMIT = 6 * 1024 * 1024;
+--- a/src/crdt/historyInstall.ts
++++ b/src/crdt/historyInstall.ts
+@@ -4,0 +5 @@
++  HISTORY_INSTALL_LIMIT,
+@@ -19 +19,0 @@
+-import { MAX_BATCH_BYTES } from './contentRecord';
+@@ -30 +30 @@
+-  readonly allowed = MAX_BATCH_BYTES;
++  readonly allowed = HISTORY_INSTALL_LIMIT;
+@@ -76 +76 @@
+-  if (bytes.length > MAX_BATCH_BYTES)
++  if (bytes.length > HISTORY_INSTALL_LIMIT)
+@@ -81 +81 @@
+-  const v = parseInboundArray(bytes, MAX_BATCH_BYTES);
++  const v = parseInboundArray(bytes, HISTORY_INSTALL_LIMIT);
+@@ -168 +168 @@
+-    if (update.length + input.length > MAX_BATCH_BYTES)
++    if (update.length + input.length > HISTORY_INSTALL_LIMIT)
+--- a/src/crdt/contentRecord.ts
++++ b/src/crdt/contentRecord.ts
+@@ -146 +146,4 @@
+-export const copyBatch = (input: readonly ContentInput[]): ContentInput[] => {
++export const copyBatch = (
++  input: readonly ContentInput[],
++  limit = MAX_BATCH_BYTES,
++): ContentInput[] => {
+@@ -161,2 +164 @@
+-  if (size > MAX_BATCH_BYTES)
+-    throw new ContentError('batch-too-large', 'Split this batch before retrying.');
++  if (size > limit) throw new ContentError('batch-too-large', 'Split this batch before retrying.');
+--- a/src/crdt/contentStore.ts
++++ b/src/crdt/contentStore.ts
+@@ -0,0 +1 @@
++import { HISTORY_INSTALL_LIMIT } from '../../account-protocol/historyCheckpoint';
+@@ -1184,0 +1186,5 @@
++          globalThis.__capacityBaseline = {
++            revision: report.revision,
++            payloadBytes: candidate.baseline.payload.length,
++            retiredRows: report.rows,
++          };
+@@ -1935,0 +1942 @@
++        witnessedHistoryInstall?: true;
+@@ -1942 +1949,3 @@
+-      const copied = task.step(() => copyBatch(input));
++      const copied = task.step(() =>
++        copyBatch(input, transition.witnessedHistoryInstall ? HISTORY_INSTALL_LIMIT : undefined),
++      );
+--- a/src/crdt/accountReceive.ts
++++ b/src/crdt/accountReceive.ts
+@@ -2540,0 +2541 @@
++            witnessedHistoryInstall: true,
+@@ -4768,0 +4770,19 @@
++    Object.assign(globalThis, {
++      __capacityOwner: {
++        hint() {
++          const h = localRetentionHint();
++          return h ? { revision: h.revision, records: h.records } : null;
++        },
++        async reduce() {
++          const h = localRetentionHint();
++          if (!h || !result.removeLocalHistory) return { kind: 'not-ready' };
++          const reply = await result.removeLocalHistory(h.revision);
++          return {
++            kind: reply.kind,
++            reason: 'reason' in reply ? reply.reason : null,
++            detail: 'detail' in reply ? reply.detail : null,
++            revision: 'revision' in reply ? reply.revision : null,
++          };
++        },
++      },
++    });
+--- a/test/history-create-lab/lifecycle.spec.ts
++++ b/test/history-create-lab/lifecycle.spec.ts
+@@ -81,0 +82,41 @@
++        const baseline = () => b.worker.evaluate(() => globalThis.__capacityOwner.hint());
++        const reduce = () => b.worker.evaluate(() => globalThis.__capacityOwner.reduce());
++        const untilReplaced = async (label: string, from: number) => {
++          const deadline = Date.now() + 100000;
++          while (Date.now() < deadline) {
++            const hint = await baseline();
++            if (hint && hint.revision > from) return;
++            if (hint) {
++              const reply = await reduce();
++              observed(label, reply);
++              if (reply.kind === 'removed') return;
++              if (
++                label === 'B-post-install-reduction' &&
++                reply.kind === 'skipped' &&
++                reply.reason === 'capacity' &&
++                reply.detail?.cause === 'snapshot-size' &&
++                reply.detail.needed > reply.detail.allowed
++              )
++                return reply.detail;
++              if (
++                !['not-ready', 'preparation-saved'].includes(reply.kind) &&
++                !['already-preparing', 'activity-or-journal'].includes(reply.reason)
++              )
++                throw Error('Reduction ' + JSON.stringify(reply));
++            }
++            await new Promise((resolve) => setTimeout(resolve, 300));
++          }
++          throw Error('No completed replacement before deadline');
++        };
++        let initial;
++        await expect
++          .poll(async () => (initial = await baseline())?.revision)
++          .toBeGreaterThanOrEqual(0);
++        observed('B-existing-baseline', initial);
++        if (initial.revision === 0) {
++          await untilReplaced('B-initial-reduction', 0);
++          await expect.poll(async () => (await baseline())?.revision ?? 0).toBeGreaterThan(0);
++          initial = await baseline();
++        }
++        let beforeRevision = initial.revision;
++        observed('B-before-large-install', initial);
+@@ -111,0 +153,12 @@
++        let capacity;
++        const current = await baseline();
++        if (!current || current.revision <= beforeRevision) {
++          capacity = await untilReplaced('B-post-install-reduction', beforeRevision);
++        }
++        const persisted = await b.worker.evaluate(() => globalThis.__capacityBaseline);
++        observed('B-replacement', persisted ?? null);
++        if (capacity) {
++          expect(capacity.allowed).toBe(8 * 1024 * 1024);
++          expect(await baseline()).toEqual(expect.objectContaining({ revision: beforeRevision }));
++        } else expect(persisted?.revision).toBeGreaterThan(beforeRevision);
++        expect(persisted?.payloadBytes).toBeGreaterThan(0);
+@@ -119,0 +173,5 @@
++          if (role === 'B') {
++            const cold = await d.worker.evaluate(() => globalThis.__capacityOwner.hint());
++            observed('B-offline-baseline', cold);
++            expect(cold?.revision).toBe(capacity ? beforeRevision : persisted.revision);
++          }

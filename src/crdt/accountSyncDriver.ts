@@ -69,7 +69,10 @@ export interface SyncLaneStatus {
   /** Phase 552: only beside `network-unavailable`, why the last attempt got no result. */
   readonly refusal?: SyncRefusal;
 }
+// true is the original saved-records notice on the private Window/Worker channel.
+export type IdentityConflictStatus = true | 'signed-fork' | Readonly<{ refusedPublisher: string }>;
 export interface SyncStatus {
+  readonly identityConflict?: IdentityConflictStatus;
   readonly send: SyncLaneStatus & { readonly acceptedThrough: number };
   readonly receive: SyncLaneStatus & { readonly receivedThrough: number };
 }
@@ -121,6 +124,8 @@ export function createSyncScheduler(options: {
   /** Read after each receive step. Progress from other devices does not clear it; only the
    * owner reporting it gone does. */
   standing?(): SyncStanding | undefined;
+  identityConflict?(): IdentityConflictStatus | undefined;
+  onIdentityStatus?(listener: () => void): () => void;
 }) {
   const clock = options.clock ?? clockDefault;
   const batch = options.publicationBatch
@@ -199,11 +204,14 @@ export function createSyncScheduler(options: {
       ...(reason === 'network-unavailable' && lane.refusal ? { refusal: lane.refusal } : {}),
     };
   };
-  const snapshot = (): SyncStatus =>
-    Object.freeze({
+  const snapshot = (): SyncStatus => {
+    const identityConflict = options.identityConflict?.();
+    return Object.freeze({
+      ...(identityConflict ? { identityConflict } : {}),
       send: Object.freeze({ ...laneStatus('send'), acceptedThrough: lanes.send.position }),
       receive: Object.freeze({ ...laneStatus('receive'), receivedThrough: lanes.receive.position }),
     });
+  };
   let value = snapshot();
   const publish = () => {
     if (options.gate() === 'sign-in-required') signInSince ??= clock.now();
@@ -545,11 +553,17 @@ export function createSyncScheduler(options: {
     }
     arm();
   };
+  const unsubscribeIdentity = options.onIdentityStatus?.(publish);
+  if (unsubscribeIdentity) {
+    if (options.signal.aborted) unsubscribeIdentity();
+    else options.signal.addEventListener('abort', unsubscribeIdentity, { once: true });
+  }
   options.signal.addEventListener('abort', stop, { once: true });
   if (options.signal.aborted) stop();
   return {
     wake,
     dispose: async () => {
+      unsubscribeIdentity?.();
       stop();
       await work;
     },

@@ -1,0 +1,25 @@
+"""Phase 593, at review: the coordinating session's own count of the builder's raw comparison logs. For each log: cases, agreements, the path each took, both-accept and both-refuse, any case where the two verdicts or errors differ, and for accepted cases whether the view and the indexes were equal."""
+import json, sys, collections, re
+for path in sys.argv[1:]:
+    rows = []
+    for line in open(path, errors='replace'):
+        i = line.find('P593 case {')
+        if i < 0: continue
+        try: rows.append(json.loads(line[i + 10:]))
+        except Exception as e: print('unparsed line in', path, e)
+    name = path.split('/')[-1]
+    if not rows:
+        print(name, 'no case lines'); continue
+    agree = sum(1 for r in rows if r.get('agree'))
+    paths = collections.Counter(r.get('path') for r in rows)
+    both_accept = sum(1 for r in rows if r.get('full') == 'accept' and r.get('cont') == 'accept')
+    both_refuse = sum(1 for r in rows if r.get('full') != 'accept' and r.get('cont') != 'accept')
+    same_error = sum(1 for r in rows if r.get('full') != 'accept' and r.get('full') == r.get('cont'))
+    false_accept = [r['case'] for r in rows if r.get('full') != 'accept' and r.get('cont') == 'accept']
+    false_refuse = [r['case'] for r in rows if r.get('full') == 'accept' and r.get('cont') != 'accept']
+    views = collections.Counter((r.get('sameView'), r.get('sameIndexes')) for r in rows if r.get('full') == 'accept' and r.get('cont') == 'accept')
+    sizes = sorted({r.get('rows') for r in rows})
+    kinds = len({r['case'] for r in rows})
+    print(name, json.dumps({'cases': len(rows), 'kinds': kinds, 'agree': agree, 'paths': dict(paths), 'bothAccept': both_accept, 'bothRefuse': both_refuse, 'sameError': same_error, 'acceptedWhereFullRefuses': len(false_accept), 'refusedWhereFullAccepts': len(false_refuse), 'viewsAndIndexesWhenBothAccept': {str(k): v for k, v in views.items()}, 'rowsMin': sizes[0], 'rowsMax': sizes[-1]}))
+    if false_accept: print('   accepted where the full check refuses:', sorted(set(false_accept))[:12])
+    if false_refuse: print('   refused where the full check accepts:', sorted(set(false_refuse))[:12])

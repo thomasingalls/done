@@ -1,0 +1,11 @@
+V1: caught (test failed); Error: expect(locator).toHaveCount(expected) failed at > 132 |   await expect(p.locator('.day-panel[data-active="true"] .card', { hasText: text })).toHaveCount(1, {
+V2: caught (test failed); Error: expect(received).toEqual(expected) // deep equality at > 347 |     expect(after(entries, from, 'attempt').map((e) => e[2])).toEqual(['prepared', 'fenced']);
+V3: caught (test failed); Error: no history-deferred result at > 115 |     .toContain(kind);
+V4: caught (test failed); Error: expect(locator).toHaveCount(expected) failed at > 132 |   await expect(p.locator('.day-panel[data-active="true"] .card', { hasText: text })).toHaveCount(1, {
+V5: caught (test failed); Error: no check-failed at > 120 |     .toBeGreaterThan(0);
+V6: caught (test failed); Error: no history-deferred result at > 115 |     .toContain(kind);
+V7: caught (test failed); Error: no history-deferred result at > 115 |     .toContain(kind);
+V8: caught (test failed); Error: expect(received).toEqual(expected) // deep equality at > 350 |     expect(after(entries, from, 'result').map((e) => [e[2], e[3]])).toEqual([
+V9: caught (test failed); Error: no history-deferred result at > 115 |     .toContain(kind);
+V10: caught (test failed); Error: expect(received).toEqual(expected) // deep equality at > 347 |     expect(after(entries, from, 'attempt').map((e) => e[2])).toEqual(['prepared', 'fenced']);
+V11: NOT caught (test passed);  

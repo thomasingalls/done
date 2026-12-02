@@ -1,0 +1,22 @@
+
+
+ RUN  v4.1.10 /Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+
+stdout | ../../../../../../../private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/573b/probe/kind-scope.probe.test.ts > a stored local baseline made under content-checkpoint is refused under recovery-checkpoint
+PROBE stored.authority efc9df47372a025f81f69298695114750dcf2c0f579a53ac68bd1010f8827b13
+PROBE baselineScope(content-checkpoint) efc9df47372a025f81f69298695114750dcf2c0f579a53ac68bd1010f8827b13
+PROBE baselineScope(recovery-checkpoint) 657bc9aa894701a0473239151fa18ab55ffe52889ed5fb22413f8d1874eaac7f
+
+stdout | ../../../../../../../private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/573b/probe/kind-scope.probe.test.ts > a stored local baseline made under content-checkpoint is refused under recovery-checkpoint
+PROBE replay under content-checkpoint: ok, own prefix {"position":0,"link":"0000000000000000000000000000000000000000000000000000000000000000","observedThrough":0}
+
+stdout | ../../../../../../../private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/573b/probe/kind-scope.probe.test.ts > a stored local baseline made under content-checkpoint is refused under recovery-checkpoint
+PROBE replay under recovery-checkpoint: LocalBaselineError: Local baseline refused: scope
+
+ ✓ ../../../../../../../private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/573b/probe/kind-scope.probe.test.ts > a stored local baseline made under content-checkpoint is refused under recovery-checkpoint 81ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  21:02:00
+   Duration  933ms (transform 559ms, setup 26ms, import 713ms, tests 82ms, environment 0ms)
+

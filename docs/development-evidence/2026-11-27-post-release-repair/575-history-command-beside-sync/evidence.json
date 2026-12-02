@@ -1,0 +1,825 @@
+{
+  "phase": 575,
+  "date": "2026-11-28",
+  "slug": "575-history-command-beside-sync",
+  "title": "A history command runs beside sync",
+  "base": {
+    "commit": "31b385e37c0f13b38e70e5010f19f839f035eab2",
+    "tree": "f2974b18e7bbfaeea8d014dc452e4b6748c4f61d",
+    "description": "phase 574; branch claude/history-size-and-sending; worktree l2-onboarding-863db1; nothing staged, committed or pushed"
+  },
+  "securityReview": {
+    "status": "pending",
+    "note": "This step changes how a device coordinates writes to its own saved history. Codex reviewed the earlier steps at the operator's request; this one is not yet reviewed. Nothing is released or deployed."
+  },
+  "operatorWords": {
+    "priority": "we need automatic history reduction for synced devices to be a priority",
+    "condition": "it's important to me that we don't create an unskippable pause on user input if we're running maintenance tasks automatically",
+    "order": "Yes, pause fix next",
+    "recommendations": "i'm happy to adopt these recommendations",
+    "plan": "looks good to me"
+  },
+  "coordinatingSession": {
+    "decided": "build S3 to the plan review (plan-review-codex.md, device part), not to the lab prototype; the scope and limits in its brief"
+  },
+  "flag": "VITE_ACCOUNT_HISTORY_AUTO stays 0",
+  "deployed": false,
+  "productCodeChanged": true,
+  "accountServiceChanged": false,
+  "storedOrWireFormatChanged": false,
+  "serviceMessageChanged": false,
+  "serviceRouteOrSchemaChanged": false,
+  "productStringsChanged": false,
+  "deviceCodeChanged": true,
+  "loggingAdded": false,
+  "environmentSwitchOrTestHookAdded": false,
+  "sourceSha256": {
+    "src/crdt/historyBesideSync.ts": "6039344e1dde49a1f861d7bf95fdd6c62ffd6255a33de5077ae66867b67c714c",
+    "src/crdt/accountReceive.ts": "1b54c50b55590af99132aa1bb4a2a65bc24cc7a1d7869ea8f37c5415b1877256",
+    "src/crdt/historyCommand.ts": "668b1ccbfba44340fc4073819d472335f7b5e9eeae6b330a56ff47ec08b0899f",
+    "src/crdt/historyOwner.ts": "cec20929269bc8decb1965db8e1c99e9368d6042359052ecf415a059d2cabca5",
+    "src/crdt/historyReceiveFence.ts": "1af5a121f7786d76e27222870aee17a441abb1969002a071c2d74f898b3dfc90",
+    "src/account/scopedTransport.ts": "6a141ce0e717b507e43192f19ea809d1c5ae89c1f01fb2c0367369eadf258ec4"
+  },
+  "baseSha256": {
+    "src/crdt/accountReceive.ts": "48c2fcd3468db3aa9d5638b5756c293c8999e685228f549834a554f5e4742adf",
+    "src/crdt/historyCommand.ts": "0b34f597801e86969c19ec0a81d4fe664be3520fda28c41f79d8b516f2b0ea4d",
+    "src/crdt/historyOwner.ts": "cbe298072233c8cdd73a1cb18668bb18f19c48dd48b28b485d85b11924584231",
+    "src/crdt/historyReceiveFence.ts": "0c0607a4ddec58222484fbce0c60119be36f3362cfb59db76d6728067e560a14",
+    "src/account/scopedTransport.ts": "befcdae6a3b08035462b73b1b79d8bed7f2991d0f50485f75b2c34b822641c16"
+  },
+  "testSha256": {
+    "test/historyCommandSteps.test.ts": "e4d3d6139e787927804817d8a4ed7070dd66d5590cfb01103258861fd3c36d37",
+    "test/automaticServiceHistory.test.ts": "a239a3bc581ed70df0f3d82df362e3168fff8932cd9a6c9a8cf265ff61abc591",
+    "test/account-sessions/scoped-client.test.mjs": "77761d8015721b36fade92967980a8303890d02d7abfce77df3642121b7f2bad",
+    "test/local-baseline/history-handoff.ts": "6a59ebd3868b077f1fd7749ec7cca85c023b8d697af2f2fcc1668c5278b51893"
+  },
+  "testRemoved": {
+    "test/historyReceiveFence.test.ts": "removed with afterReceivedHandoffs (5 cases)"
+  },
+  "findings": {
+    "1-busy-write-waits": {
+      "design": "afterReceivedHandoffs removed; runHistory runs the command once; a write waits outside both queues until no staged handoff is pending, queues its storage task synchronously when the last is applied (handoffSettled from applied), re-checks inside the task after one macrotask, runs its work once, refreshes custody in finally; read steps never wait or refresh; a lost reply leaves the exact saved attempt for Resume",
+      "where": [
+        "src/crdt/historyBesideSync.ts turn and write",
+        "src/crdt/accountReceive.ts applied, runHistory, refreshHistoryCustody"
+      ],
+      "tests": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        17
+      ],
+      "variants": [
+        "F1a",
+        "F1b",
+        "F1c",
+        "F1d",
+        "F1e",
+        "F1f",
+        "F1g"
+      ]
+    },
+    "2-one-command-sees-every-change": {
+      "design": "one turn per owner for every history command and local baseline change (composed entries wait outside their fence; the Worker-route install takes it only if free, else yields activity-or-journal); owner-scoped lifetime retired synchronously at successor adoption, membership installation (both branches), device removal, both retentionReads.begin sites and a failed custody refresh; every step checks it on entry, guard checks it, the command signal includes it",
+      "tests": [
+        1,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "variants": [
+        "F2a",
+        "F2b",
+        "F2d",
+        "F2e",
+        "S2",
+        "S3",
+        "S4",
+        "S6"
+      ]
+    },
+    "3-recoverable-outcome": {
+      "design": "a retired command ends with HistoryAccountMoved('history-authority-changed', 'History source authority changed') whatever stopped it; the scheduler's raced predicate is unchanged",
+      "tests": [
+        15,
+        16
+      ],
+      "variants": [
+        "F3a",
+        "F3b"
+      ]
+    },
+    "4-stop-reaches-every-wait": {
+      "design": "the turn, the write turn and queued steps stop on owner close and retirement; scoped transport waits for login access and shared grants stop on the request signal (until); no pacing exists yet; sent requests reconciled by the exact saved attempt",
+      "tests": [
+        5,
+        6,
+        17,
+        18,
+        "scoped"
+      ],
+      "variants": [
+        "F4a",
+        "F4b",
+        "F2d",
+        "T1"
+      ]
+    },
+    "5-key-copies-erased": {
+      "design": "copies live only in runHistoryCommand and are erased in its finally; the command runs in the owner network task, which close aborts and drains before dispose; tests stopping in each new wait check erasure",
+      "tests": [
+        "2-20 (erased)"
+      ],
+      "variants": [
+        "E1"
+      ]
+    }
+  },
+  "variants": {
+    "driver": "variants.py.txt",
+    "results": "variants.json",
+    "log": "variants.log",
+    "first": "variants-first.json",
+    "byVariant": {
+      "BASE": {
+        "file": "all five product files at 31b385e37; src/crdt/historyBesideSync.ts removed",
+        "what": "the code before this phase",
+        "failingCases": 3
+      },
+      "W1": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "the whole command runs in one storage task, every step on it (the composition before phase 575)",
+        "failingCases": 11
+      },
+      "F1a": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "a write that finds a handoff pending refuses instead of waiting for its turn",
+        "failingCases": 4
+      },
+      "F1b": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "the naive retry: a write refuses, and the command is run again as a whole, three attempts (afterReceivedHandoffs)",
+        "failingCases": 4
+      },
+      "F1c": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "no re-check for a pending handoff inside the write step",
+        "failingCases": 1
+      },
+      "F1d": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "no macrotask before the in-step re-check",
+        "failingCases": 1
+      },
+      "F1e": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "the waiting write queues a moment after the last handoff is applied, not at that moment",
+        "failingCases": 1
+      },
+      "F1f": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "the waiting write polls every 25 ms for no pending handoff, as the lab prototype did, instead of being woken when the last one is applied",
+        "failingCases": 1
+      },
+      "F1g": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "a command that fails is run again as a whole, once (a general retry)",
+        "failingCases": 6
+      },
+      "F2a": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "no per-owner exclusion: every wait for the turn is granted at once",
+        "failingCases": 3
+      },
+      "F2b": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "retiring does nothing",
+        "failingCases": 7
+      },
+      "F2c": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "the liveness check between steps does not look at the lifetime",
+        "failingCases": 0
+      },
+      "F2d": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "retiring marks the lifetime but stops no wait or request (no abort)",
+        "failingCases": 5
+      },
+      "F2e": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "a step does not check the lifetime when it starts",
+        "failingCases": 1
+      },
+      "F3a": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "a retired command ends with whatever stopped it",
+        "failingCases": 1
+      },
+      "F3b": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "a retired command ends with a plain refusal of the same code",
+        "failingCases": 7
+      },
+      "F4a": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "a wait for the turn ignores its signal",
+        "failingCases": 1
+      },
+      "F4b": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "a write waiting for a handoff ignores its signal",
+        "failingCases": 1
+      },
+      "R1": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "custody is refreshed after a successful save only",
+        "failingCases": 1
+      },
+      "R2": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "a read step refreshes custody as well",
+        "failingCases": 7
+      },
+      "M1": {
+        "file": "src/crdt/historyCommand.ts",
+        "what": "a progress load is answered from memory whatever the custody",
+        "failingCases": 1
+      },
+      "M2": {
+        "file": "src/crdt/historyCommand.ts",
+        "what": "no progress load is answered from memory",
+        "failingCases": 4
+      },
+      "M3": {
+        "file": "src/crdt/historyBesideSync.ts",
+        "what": "the custody a load is matched against is the owner's latest, not what the step saw",
+        "failingCases": 1
+      },
+      "E1": {
+        "file": "src/crdt/historyCommand.ts",
+        "what": "nothing is erased when the command ends",
+        "failingCases": 35
+      },
+      "T1": {
+        "file": "src/account/scopedTransport.ts",
+        "what": "a stopped request still waits for login access and for another request's grant",
+        "failingCases": 1
+      },
+      "S1": {
+        "file": "src/crdt/accountReceive.ts",
+        "what": "the history entry runs as one storage task again (source text)",
+        "failingCases": 1
+      },
+      "S2": {
+        "file": "src/crdt/accountReceive.ts",
+        "what": "membership installation writes its marker without retiring the command (source text)",
+        "failingCases": 1
+      },
+      "S3": {
+        "file": "src/crdt/accountReceive.ts",
+        "what": "reduction's commit does not take the turn (source text)",
+        "failingCases": 1
+      },
+      "S4": {
+        "file": "src/crdt/accountReceive.ts",
+        "what": "the install reachable from inside a fence does not take the turn (source text)",
+        "failingCases": 1
+      },
+      "S5": {
+        "file": "src/crdt/accountReceive.ts",
+        "what": "applying a handoff does not wake a waiting write (source text)",
+        "failingCases": 1
+      },
+      "S6": {
+        "file": "src/crdt/accountReceive.ts",
+        "what": "device removal does not retire the command (source text)",
+        "failingCases": 1
+      },
+      "S7": {
+        "file": "src/crdt/accountReceive.ts",
+        "what": "the scheduler still treats a pending receive as a connection failure (source text)",
+        "failingCases": 2
+      },
+      "N1": {
+        "file": "src/crdt/historyOwner.ts",
+        "what": "the native save returns nothing instead of what it read back (native binding; no unit test reaches it)",
+        "failingCases": 0
+      }
+    },
+    "notCaughtByUnitOrNode": [
+      "F2c (redundant with the abort, by design)",
+      "N1 (native binding; caught by the packaged control)"
+    ],
+    "packagedControl": {
+      "N1": "history.spec.ts:24 failed at its first Check"
+    }
+  },
+  "tests": {
+    "new": {},
+    "changed": {
+      "test/historyCommandSteps.test.ts": {
+        "cases": 38,
+        "was": 19,
+        "phase575Cases": 20,
+        "replaced": "the phase 569 source-text check of the one-task wiring (now case 1)",
+        "renamed": "queue arm B is named the control",
+        "seconds": 15,
+        "afterHeaderComment": "38 passed at 00:19:19 (comment added 00:07, after the variant and final unit runs)"
+      },
+      "test/account-sessions/scoped-client.test.mjs": {
+        "cases": 17,
+        "was": 16,
+        "added": "a request stopped while it waits for login access or for a grant another request is acquiring stops at once; the shared work goes on (phase 575)"
+      },
+      "test/automaticServiceHistory.test.ts": {
+        "cases": 27,
+        "change": "the retry rule now names only HistoryTransportUnavailable; accountReceive.ts no longer names HistoryReceivePending"
+      },
+      "test/local-baseline/history-handoff.ts": {
+        "change": "re-anchored to runHistory durability barrier and the write in-task check; expectations changed; not run (TEST-BROWSER-BASELINE)"
+      }
+    },
+    "removed": {
+      "test/historyReceiveFence.test.ts": {
+        "cases": 5,
+        "why": "removed with afterReceivedHandoffs"
+      }
+    },
+    "unitFiles": {
+      "files": [
+        "test/accountHistory.test.tsx",
+        "test/accountReceiveDriver.test.ts",
+        "test/accountWorkerReceive.test.ts",
+        "test/automaticServiceHistory.test.ts",
+        "test/firstDeviceBrowserPort.test.ts",
+        "test/firstDeviceOpeningProgress.test.ts",
+        "test/firstDeviceWorkspacePort.test.ts",
+        "test/historyCommandSteps.test.ts",
+        "test/historyFoldOracle.test.ts",
+        "test/historyReadRetry.test.ts",
+        "test/oracleReplayWindow.test.ts",
+        "test/privateDeliveryHttp.test.ts",
+        "test/receiveSelection.test.ts",
+        "test/sendDueReceiveYield.test.ts",
+        "test/sendPathWalks.test.ts",
+        "test/workerRuntimeBoundary.test.ts",
+        "test/accountSessionBridge.test.ts",
+        "test/automaticLocalRetention.test.ts"
+      ],
+      "tip": "268 passed (18 files)",
+      "log": "unit-related.log.gz"
+    },
+    "browser": {
+      "flags": "pnpm build defaults (local reduction and range receive off; TEST-PACKAGED-FLAGS)",
+      "tip": "12 passed, 5.9 min",
+      "base": "12 passed, 6.0 min (product files at 31b385e37 for an 11 s window; dist by pnpm exec vite build)",
+      "n1Control": "history.spec.ts:24 failed with N1 applied (\"could not save its history progress\")",
+      "notRun": "recovered-baseline-rollback.spec.ts: not touched; needs two extra builds"
+    },
+    "node": {
+      "files": "node-files.txt (155 files)",
+      "tip": {
+        "tests": 1069,
+        "pass": 1041,
+        "fail": 20,
+        "cancelled": 1,
+        "skipped": 7,
+        "time": "23:56:51-00:13:19",
+        "log": "node-tip.log.gz"
+      },
+      "cancelled": "account-checkpoint-contract/native.test.mjs:246 timed out at 120 s under load; alone at the tip it passed in 66 s (node-isolated.log.gz)",
+      "base": {
+        "window": "00:17:32-00:18:52 (80 s); five product files at 31b385e37, new module removed; restored and checked (restore-check-node.txt)",
+        "result": "the same 20 tests failed with the same messages (node-base.log.gz)",
+        "failures": [
+          "account-liveness: 6 (unsupported function anchor in accountReceive.ts; TEST-LIVENESS-ANCHOR)",
+          "account-residue: 7, account-failures/http: 1 (residue-write-leak anchor in admissionQueue.ts missing)",
+          "account-ledger-contract/source-census.test.mjs (nextSpoolPosition not exported by spoolRecord.ts)",
+          "account-receive-editor/prepared.test.mjs (Select the prepared product path explicitly)",
+          "account-receive/batch-transport: 3 (receipts [1,2,3,4] for [1,2,3]; also 3 alone at the tip)",
+          "account-decision-composition/native.test.mjs:135 (conflict for operation-failed)"
+        ]
+      },
+      "notInWalk": "account-recovery read and schema files, incremental-ledger/controls (on the brief known-base list) do not reach the changed modules; account-recovery/native.test.mjs ran and passed"
+    },
+    "releaseValidation": {
+      "result": "178 passed",
+      "time": "00:20:07-00:21:08",
+      "log": "release-validation.log.gz"
+    },
+    "typecheckFormatLint": "pnpm typecheck exit 0; oxfmt --check and oxlint --react-plugin on the ten changed source and test files exit 0; the record JSON is not oxfmt-formatted (as phase 572)"
+  },
+  "measurements": {
+    "unit2207": {
+      "besideSync": {
+        "commandMs": 2054,
+        "longestSendWaitMs": 0.6,
+        "sends": 205,
+        "steps": 9
+      },
+      "oneTask": {
+        "commandMs": 1937,
+        "longestSendWaitMs": 1928,
+        "sends": 2,
+        "steps": 26
+      }
+    },
+    "lab": {
+      "base0": {
+        "rtt": 0,
+        "idle": [
+          712,
+          459,
+          526,
+          489,
+          460,
+          535
+        ],
+        "bound": 1424,
+        "commands": [
+          {
+            "cmd": "inspectB",
+            "role": "B",
+            "durationMs": 341,
+            "busyToPeerMaxMs": null,
+            "otherToBusyMaxMs": null,
+            "probes": [
+              0,
+              0
+            ],
+            "pass": null,
+            "historySteps": 0,
+            "longestStepMs": 0,
+            "stepMsSum": 0,
+            "longestStorageTaskMs": 0,
+            "longestQueueWaitMs": 0,
+            "429": {},
+            "status": "No verified history snapshot yet. The service has accepted 2,208 positions (uploads from y",
+            "alert": ""
+          },
+          {
+            "cmd": "create",
+            "role": "A",
+            "durationMs": 11850,
+            "busyToPeerMaxMs": 10426,
+            "otherToBusyMaxMs": 8917,
+            "probes": [
+              4,
+              3
+            ],
+            "pass": false,
+            "historySteps": 0,
+            "longestStepMs": 0,
+            "stepMsSum": 0,
+            "longestStorageTaskMs": 0,
+            "longestQueueWaitMs": 0,
+            "429": {},
+            "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+            "alert": ""
+          },
+          {
+            "cmd": "verify",
+            "role": "B",
+            "durationMs": 12045,
+            "busyToPeerMaxMs": 10623,
+            "otherToBusyMaxMs": 9312,
+            "probes": [
+              4,
+              3
+            ],
+            "pass": false,
+            "historySteps": 0,
+            "longestStepMs": 0,
+            "stepMsSum": 0,
+            "longestStorageTaskMs": 0,
+            "longestQueueWaitMs": 0,
+            "429": {},
+            "status": "Verified snapshot 1 is saved.",
+            "alert": ""
+          },
+          {
+            "cmd": "resume",
+            "role": "A",
+            "durationMs": 1356,
+            "busyToPeerMaxMs": null,
+            "otherToBusyMaxMs": null,
+            "probes": [
+              0,
+              0
+            ],
+            "pass": null,
+            "historySteps": 0,
+            "longestStepMs": 0,
+            "stepMsSum": 0,
+            "longestStorageTaskMs": 0,
+            "longestQueueWaitMs": 0,
+            "429": {},
+            "status": "Verified snapshot 1 is saved.",
+            "alert": ""
+          },
+          {
+            "cmd": "create2",
+            "role": "A",
+            "durationMs": 1931,
+            "busyToPeerMaxMs": 575,
+            "otherToBusyMaxMs": null,
+            "probes": [
+              1,
+              0
+            ],
+            "pass": false,
+            "historySteps": 0,
+            "longestStepMs": 0,
+            "stepMsSum": 0,
+            "longestStorageTaskMs": 0,
+            "longestQueueWaitMs": 0,
+            "429": {},
+            "status": "Snapshot saved. Verify it from another approved device. Discarding removes only this unfin",
+            "alert": ""
+          },
+          {
+            "cmd": "verify2",
+            "role": "B",
+            "durationMs": 2033,
+            "busyToPeerMaxMs": 930,
+            "otherToBusyMaxMs": null,
+            "probes": [
+              1,
+              0
+            ],
+            "pass": false,
+            "historySteps": 0,
+            "longestStepMs": 0,
+            "stepMsSum": 0,
+            "longestStorageTaskMs": 0,
+            "longestQueueWaitMs": 0,
+            "429": {},
+            "status": "Verified snapshot 2 is saved.",
+            "alert": ""
+          },
+          {
+            "cmd": "resume2",
+            "role": "A",
+            "durationMs": 1462,
+            "busyToPeerMaxMs": null,
+            "otherToBusyMaxMs": null,
+            "probes": [
+              0,
+              0
+            ],
+            "pass": null,
+            "historySteps": 0,
+            "longestStepMs": 0,
+            "stepMsSum": 0,
+            "longestStorageTaskMs": 0,
+            "longestQueueWaitMs": 0,
+            "429": {},
+            "status": "Verified snapshot 2 is saved.",
+            "alert": ""
+          },
+          {
+            "cmd": "prune",
+            "role": "A",
+            "durationMs": 2959,
+            "busyToPeerMaxMs": null,
+            "otherToBusyMaxMs": 2655,
+            "probes": [
+              0,
+              1
+            ],
+            "pass": false,
+            "historySteps": 0,
+            "longestStepMs": 0,
+            "stepMsSum": 0,
+            "longestStorageTaskMs": 0,
+            "longestQueueWaitMs": 0,
+            "429": {},
+            "status": "Covered service history removed. Two verified snapshots and their remaining updates are ke",
+            "alert": ""
+          },
+          {
+            "cmd": "inspectA",
+            "role": "A",
+            "durationMs": 447,
+            "busyToPeerMaxMs": null,
+            "otherToBusyMaxMs": null,
+            "probes": [
+              0,
+              0
+            ],
+            "pass": null,
+            "historySteps": 0,
+            "longestStepMs": 0,
+            "stepMsSum": 0,
+            "longestStorageTaskMs": 0,
+            "longestQueueWaitMs": 0,
+            "429": {},
+            "status": "Verified snapshot 2 is saved. The service has accepted 3 positions (uploads from your devi",
+            "alert": ""
+          }
+        ],
+        "errors": []
+      }
+    },
+    "labNotes": {
+      "seed": "565i/lab/snap-2000, 2,207 uploads, A original and B joined, both reduced; present, not rebuilt",
+      "flags": "VITE_ACCOUNT_LEDGER=incremental VITE_ACCOUNT_BATCH=coordinated-2000 VITE_ACCOUNT_RETENTION_AUTO=1 VITE_ACCOUNT_RETENTION_RESUME=1 VITE_ACCOUNT_RANGE_RECEIVE=1 VITE_ACCOUNT_HISTORY_AUTO=0",
+      "bound": "max(1000, 2 x idle max) per run",
+      "probe": "every 1.5 s alternating busy and other",
+      "runs": {
+        "base0": "base, 0 ms",
+        "tip0": "tip, 0 ms",
+        "tip0b": "tip, 0 ms, cursors logged",
+        "tip50": "tip, 50 ms",
+        "tipi0": "tip, 0 ms, recorder in every Worker"
+      },
+      "admissionMoment": "1.77 to 1.90 s at 0 ms (one probe per Verify during the admission); 1.23 s at 50 ms",
+      "sync429": "one per Create and per Verify at 0 ms (tip0b, tipi0); none at 50 ms",
+      "stepCosts": {
+        "heldMs": [
+          25,
+          93
+        ],
+        "medianMs": [
+          30,
+          50
+        ],
+        "createSteps": 5,
+        "verifySteps": 6,
+        "createHeldTotalMs": 197,
+        "verifyHeldTotalMs": 306,
+        "longestHistoryStepWaitMs": 8,
+        "longestWaitOfAnyTaskQueuedDuringCommandMs": {
+          "create": 26,
+          "verify": 57,
+          "create2": 66,
+          "verify2": 67
+        }
+      }
+    }
+  },
+  "runs": {
+    "summary": "runs-summary.txt",
+    "overlap": "ps checked before every heavy run; no other agent test run seen",
+    "base windows": [
+      "23:19:30-23:19:43 (pnpm build failed at tsc; run stopped, not counted)",
+      "23:20:22-23:20:33 (vite build; automatic-history bundle built)",
+      "N1 23:26:44-23:26:49",
+      "variant BASE about 40 s within 23:46-23:47",
+      "node files 00:17:32-00:18:52"
+    ],
+    "span": "2026-11-28 22:54 to 2026-11-29 00:22"
+  },
+  "decidedWithoutAsking": [
+    "coordination module historyBesideSync.ts with no storage of its own",
+    "the reservation is the write place in the queue at the moment the last handoff is applied, plus an in-task re-check after one macrotask; not a gate on receive",
+    "read steps never wait and never refresh",
+    "refresh after every write step on success or failure (moved unchanged; retire added before it closes the carrier)",
+    "the lifetime refusal reuses history-authority-changed and an existing message",
+    "progress loads from memory guarded by custody identity",
+    "the native save returns its readback with one extra in-memory decrypt",
+    "local baseline changes wait outside their fence; the Worker-route install yields with activity-or-journal",
+    "HistoryReceivePending class kept; the scheduler retry rule no longer names it",
+    "runHistory keeps one durability barrier",
+    "scoped transport until() for login access and shared grants",
+    "historyReceiveFence.test.ts removed; history-handoff.ts re-anchored, not run",
+    "lab via a test-bundle transform, released flags without LEDGER_PROFILE",
+    "lab bound, probe and sequence from 569i; two extra lab runs; no 0.4 s typing run",
+    "base controls by short swaps with sha256 checks"
+  ],
+  "foundAndLeft": [
+    "HIST-BESIDE-SYNC-STAGING: the save turn rests on the known staging routes; no run-time detector",
+    "the Worker-route baseline install yields while a command runs (no caller in src today)",
+    "each save refreshes custody and invalidates the authority cache",
+    "history-handoff.ts re-anchored, not run",
+    "N1 reachable only in a browser; packaged control catches it",
+    "one sync 429 per Create and Verify at 0 ms (S4)",
+    "the admission moment, cause not established",
+    "HistoryReceivePending class and code kept unused",
+    "20 node test failures present at the base too: liveness six (known), residue-write-leak anchor (8), spoolRecord export (source census), prepared-path precondition, three batch-transport receipt-list cases, the decision-composition conflict case; causes not looked into",
+    "the checkpoint contract shrinking case is near its 120 s limit under load (66 s alone)"
+  ],
+  "notEstablished": [
+    "a phone",
+    "an unreduced device at the operator size",
+    "browser cases that retire a command, stop it in the write wait, or stage out of task during a save",
+    "the cause of the admission moment",
+    "150 ms delay",
+    "constant typing at 0.4 s"
+  ],
+  "forSecurityReviewFirst": [
+    "the write turn and the claim that no receive handoff is staged during a save (BS 123-193; AR 2412-2420), including re-entrancy of waking the write inside applied",
+    "progress loads from memory (HC 351-380; BS 157-199): no custody writer in the owner may change stored custody without replacing the expected record or retiring the command",
+    "retirement sites and timing (AR 1097, 1242, 1302, 2737, 2902, 2929, 3586) and that a retired command with a request on the wire leaves its saved attempt for Resume"
+  ],
+  "docsTouched": [
+    "docs/decisions.md (new 2026-11-28 entry, phase 575)",
+    "docs/product-backlog.md (AUTO-HIST-STAGES, AUTO-HIST-GAPS, AUTO-HIST-PLAN-REVIEW, AUTO-HIST-LOCAL-PIN, AUTO-HIST-REFUSED-PARK-IDENTITY; HIST-BESIDE-SYNC-STAGING new)",
+    "docs/account-service-history-automatic.md (activation blocker 1 amended)"
+  ],
+  "bookkeeping": {
+    "runtimeCensus": "528 -> 529 sources (historyBesideSync.ts added; five hashes moved); 201 labels, 36 groups, 15 entrypoints; account:crypto-prep 6 passed",
+    "constructionRegistry": "unchanged; accountReceive.ts 976 did not move; authority:check passes; registry test 12 passed",
+    "planningInventory": "test files 783 -> 782, required 777 -> 776; validation:inventory 10 passed",
+    "manifest": "obligations 1147 -> 1146, unresolved 570 -> 569; plan check matches",
+    "contractChecks": "vectors, retention, status, limit, authority, recipient, admission, remediation, debts, wasm:verify: all exit 0",
+    "rerecorded": "inventory and manifest re-recorded at 00:19 after the test header comment; every check exit 0"
+  },
+  "notRun": [
+    "test/local-baseline/removal-checkpoint.spec.ts (re-anchored probe; TEST-BROWSER-BASELINE)",
+    "recovered-baseline-rollback.spec.ts",
+    "the full unit suite (by the brief)",
+    "node files outside the import walk, including account-recovery read and schema files and incremental-ledger/controls",
+    "lab at 150 ms and constant typing at 0.4 s"
+  ],
+  "overlap": "ps checked before every heavy run; no other agent test run seen; nothing of this agent left running or listening",
+  "refusedToolCall": "none",
+  "ruleSlip": "none",
+  "filesNotMine": [
+    "docs/development-evidence/2026-11-27-post-release-repair/572-service-history-review-fixes/correctness-review-572-573.md appeared during this work (Codex, per the coordinating session); untouched"
+  ],
+  "leftToCoordinator": [
+    "README \"At review\"",
+    "evidence.json coordinatorReview",
+    "docs/progress.md"
+  ],
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-29",
+    "securityReview": "this is not it; pending",
+    "committedBy": "not the coordinating session. The operator, 2026-11-29: \"go ahead and keep going with what you can by creating a series of sequential patch files that I'll sign and commit when I'm back at the keyboard\". This phase is patch 0001 in patches/ in the worktree.",
+    "diffRead": "six product files against 31b385e37: the history entry is historyTurns.command and each step its own runCaptureTask; all seven retire() calls run inside storage tasks, as a save does, so none can land mid-save; every assignment of base (AR 2824, 3034) and of handoff (AR 1098, 2904, 3588) follows its retirement; pendingPromotions goes down only in applied, which wakes a waiting save; every route read that stages a handoff applies it or closes the workspace or carrier when its finish fails; a handoff staged mid-save would fail its own final check and close the workspace; expectedRecord is replaced only at open and by history's own refresh, so a memory load is protected from other custody changes by the retirement and by each save's compare and read-back; a failed custody refresh now ends the command as an account move",
+    "ownVariants": {
+      "files": [
+        "review-controls.py.txt",
+        "review-controls-first.json",
+        "review-controls-first.log",
+        "review-controls.json",
+        "review-controls.log"
+      ],
+      "caughtByDeliveredTests": {
+        "A2": "a command that fails keeps the turn",
+        "A5": "a write step that finds a handoff pending still refreshes custody",
+        "A8": "the command's signal leaves out the owner's close"
+      },
+      "notCaughtAndChangesNothing": {
+        "A6": "a waiting write is woken when any handoff is applied, not only the last (the step checks again)",
+        "B2": "a memory load skips the liveness check (the signal stops the command; signing, sending and saving each check again)",
+        "B3": "a save does not forget remembered progress before writing (a failed save refreshes custody)"
+      },
+      "notCaughtByDeliveredTests": {
+        "A1": "a waiter for the owner's turn whose signal stops stays in the line, so the turn is later granted to nobody and kept",
+        "A3": "a local baseline change that throws keeps the turn",
+        "A4": "the install that takes the turn without waiting does not hold it",
+        "A7": "a storage step skips the owner's authority check",
+        "B1": "a save remembers what it meant to write, not what its step read back",
+        "C1": "one of the five baseline entries waits for the turn inside its admission fence"
+      },
+      "added": [
+        "the owner's turn is given up by a waiter that stops, by a baseline change that throws, and is held by the install that takes it without waiting (A1, A3, A4)",
+        "every storage step starts with the owner's own authority check: once that fails the step does no storage work and the command ends with that failure (A7)",
+        "a save that did not persist is refused by what its own step read back, before any further request or step (B1)",
+        "the source-text check pins that all five baseline entries wrap the fenced queue (C1)"
+      ],
+      "afterAdding": "all six caught"
+    },
+    "caseCountsAsReviewed": {
+      "test/historyCommandSteps.test.ts": 41,
+      "test/automaticServiceHistory.test.ts": 27,
+      "test/account-sessions/scoped-client.test.mjs": 17
+    },
+    "runAgain": {
+      "twoUnitFiles": "68 passed (41 and 27)",
+      "unitFilesTheBuilderLists": "271 passed (the builder's 268 and the three added cases).",
+      "scopedClient": "17 passed",
+      "packaged": "12 passed in 6.0 min.",
+      "labTable": "recomputed from the five raw run files with review-lab-recompute.py.txt: every command time, probe time and bound matches",
+      "notRunAgain": [
+        "the 155 node files",
+        "the lab",
+        "the N1 packaged control",
+        "the builder's variants"
+      ],
+      "files": [
+        "review-rerun.log",
+        "review-packaged.log.gz"
+      ]
+    },
+    "findings": [
+      "six of twelve wrong variants passed every delivered test; four cases added",
+      "the live owner's wiring is pinned by source text, not behaviour; the text check pinned where one of five baseline entries waits (fixed)",
+      "a save waiting for a staged handoff holds the owner's turn with no limit of its own (HIST-TURN-HELD)",
+      "each save interrupts a local-reduction preparation running beside it (HIST-SAVE-INTERRUPTS-REDUCTION); read, not measured",
+      "the brief's lab bound is met at 50 ms and not at 0 ms (1.5 to 1.9 s against 1.3 to 1.4 s for one or two cards per Create or Verify)",
+      "thirteen node cases fail before this phase and are on no list (TEST-NODE-OLD-FAILURES)",
+      "the control named BASE shows only that the unit file cannot load; W1 is the behavioural control"
+    ],
+    "limits": "one Mac, desktop headless Chromium, generated accounts in throwaway profiles; no phone; the lab numbers are the builder's runs; nothing ran against a real account or production"
+  }
+}

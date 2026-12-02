@@ -1,0 +1,3088 @@
+{
+ "phase": 594,
+ "kind": "lab gate, measurement only",
+ "productChange": false,
+ "base": "b67fa9565 plus the eight waiting patches 0001 to 0008 (phases 583 to 592), working tree only",
+ "builds": {
+  "flags": "VITE_ACCOUNT_LEDGER=incremental VITE_ACCOUNT_BATCH=coordinated-2000 VITE_ACCOUNT_RETENTION_AUTO=1 VITE_ACCOUNT_RETENTION_RESUME=1 VITE_ACCOUNT_RANGE_RECEIVE=1",
+  "auto": "flags plus VITE_ACCOUNT_HISTORY_AUTO=1 (part A only)",
+  "manual": "flags only (parts B and C)",
+  "transform": "lab-vite.config.ts.txt: phase 583 Worker records plus phase 588 install marks"
+ },
+ "seed": "565i/lab/snap-2000 (2,000 accepted uploads by A, 201 by B; A 14,402 and B 5,407 saved records)",
+ "partA": {
+  "A0": {
+   "name": "A0.json",
+   "rtt": 0,
+   "stoppedBy": "deadline",
+   "typingSeconds": 2400,
+   "gate1": {
+    "starts": 24,
+    "late": 10,
+    "maxWait": 61926,
+    "bound": 60400,
+    "lateUnmet": [
+     "sync",
+     "sync,durable"
+    ],
+    "lateMaxOver": 1926,
+    "list": [
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 60.4,
+      "wait": 60552,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 127.3,
+      "wait": 60019,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 140.0,
+      "wait": 60831,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 190.7,
+      "wait": 60720,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "A",
+      "cmd": "create",
+      "at": 200.8,
+      "wait": 60336,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 251.4,
+      "wait": 60371,
+      "late": false,
+      "recheck": true,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 281.6,
+      "wait": 60150,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "B",
+      "cmd": "verify",
+      "at": 314.6,
+      "wait": 61926,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 351.3,
+      "wait": 60929,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 397.0,
+      "wait": 60070,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "resume",
+      "at": 412.6,
+      "wait": 60139,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 643.2,
+      "wait": 61374,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync"
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 708.9,
+      "wait": 60119,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 936.5,
+      "wait": 61317,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 999.1,
+      "wait": 60031,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 1227.2,
+      "wait": 60014,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 1291.6,
+      "wait": 60782,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 1519.7,
+      "wait": 61887,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 1585.5,
+      "wait": 60018,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 1807.9,
+      "wait": 60004,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 1876.7,
+      "wait": 60108,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 2102.3,
+      "wait": 60002,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 2167.9,
+      "wait": 60976,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 2393.2,
+      "wait": 60001,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     }
+    ],
+    "pass": false
+   },
+   "gate2": {
+    "create": 1,
+    "verify": 1,
+    "prune": 0,
+    "resume": 1,
+    "discard": 0,
+    "inspect": 21,
+    "failed": [],
+    "parked": [],
+    "halted": {
+     "A": 0,
+     "B": 0
+    },
+    "times": [
+     [
+      "A",
+      "create",
+      200.8,
+      20.7
+     ],
+     [
+      "B",
+      "verify",
+      314.6,
+      22.3
+     ],
+     [
+      "A",
+      "resume",
+      412.6,
+      3.3
+     ]
+    ],
+    "inspectSeconds": [
+     0.3,
+     0.6,
+     0.5,
+     0.4,
+     1.3,
+     1.2,
+     1.2,
+     1.3,
+     1.6,
+     1.2,
+     2.8,
+     1.9,
+     1.3,
+     1.3,
+     1.8,
+     2.6,
+     1.2,
+     4.7,
+     3.4,
+     5.7,
+     3.8
+    ],
+    "pass": false
+   },
+   "installs": {
+    "A": [
+     {
+      "at": 337.0,
+      "result": [
+       "installed",
+       null
+      ],
+      "update": 337228,
+      "rows": 17897,
+      "storageTask": 3632,
+      "pageWait": 121,
+      "handoff": "prepared",
+      "fetchToResult": 4457
+     }
+    ],
+    "B": [
+     {
+      "at": 337.0,
+      "result": [
+       "installed",
+       null
+      ],
+      "update": 337228,
+      "rows": 8924,
+      "storageTask": 1941,
+      "pageWait": 109,
+      "handoff": "prepared",
+      "fetchToResult": 2632
+     }
+    ]
+   },
+   "gate3": {
+    "A": {
+     "idleN": 2066,
+     "idleMax": 9386,
+     "idleP50": 839,
+     "bound": 18772,
+     "gatedN": 214,
+     "gatedMax": 5275,
+     "maxBy": {
+      "command": 5275,
+      "admission": 397,
+      "install": 239
+     },
+     "nBy": {
+      "command": 156,
+      "admission": 47,
+      "install": 11
+     },
+     "over": [],
+     "overN": 0,
+     "heldMax": 123,
+     "errors": 0,
+     "typed": 3047
+    },
+    "B": {
+     "idleN": 1994,
+     "idleMax": 7411,
+     "idleP50": 847,
+     "bound": 14822,
+     "gatedN": 207,
+     "gatedMax": 4821,
+     "maxBy": {
+      "command": 4821,
+      "admission": 311,
+      "install": 227
+     },
+     "nBy": {
+      "command": 153,
+      "admission": 47,
+      "install": 7
+     },
+     "over": [],
+     "overN": 0,
+     "heldMax": 733,
+     "errors": 0,
+     "typed": 2879
+    }
+   },
+   "gate3pass": true,
+   "gate3local": [
+    {
+     "what": "A inspect",
+     "at": 60.4,
+     "seconds": 0.3,
+     "A": {
+      "max": 30,
+      "n": 1,
+      "localIdleN": 199,
+      "localIdleMax": 174,
+      "localBound": 348,
+      "over": 0
+     },
+     "B": {
+      "max": null,
+      "n": 0,
+      "localIdleN": 124,
+      "localIdleMax": 139,
+      "localBound": 278,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 127.3,
+     "seconds": 0.6,
+     "A": {
+      "max": 82,
+      "n": 1,
+      "localIdleN": 240,
+      "localIdleMax": 201,
+      "localBound": 402,
+      "over": 0
+     },
+     "B": {
+      "max": 72,
+      "n": 2,
+      "localIdleN": 165,
+      "localIdleMax": 170,
+      "localBound": 340,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 140.0,
+     "seconds": 0.5,
+     "A": {
+      "max": 171,
+      "n": 2,
+      "localIdleN": 249,
+      "localIdleMax": 201,
+      "localBound": 402,
+      "over": 0
+     },
+     "B": {
+      "max": 85,
+      "n": 1,
+      "localIdleN": 174,
+      "localIdleMax": 394,
+      "localBound": 788,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 190.7,
+     "seconds": 0.4,
+     "A": {
+      "max": 196,
+      "n": 1,
+      "localIdleN": 217,
+      "localIdleMax": 461,
+      "localBound": 922,
+      "over": 0
+     },
+     "B": {
+      "max": 114,
+      "n": 1,
+      "localIdleN": 217,
+      "localIdleMax": 394,
+      "localBound": 788,
+      "over": 0
+     }
+    },
+    {
+     "what": "A create",
+     "at": 200.8,
+     "seconds": 20.7,
+     "A": {
+      "max": 245,
+      "n": 51,
+      "localIdleN": 226,
+      "localIdleMax": 461,
+      "localBound": 922,
+      "over": 0
+     },
+     "B": {
+      "max": 262,
+      "n": 52,
+      "localIdleN": 226,
+      "localIdleMax": 394,
+      "localBound": 788,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 251.4,
+     "seconds": 1.3,
+     "A": {
+      "max": 192,
+      "n": 3,
+      "localIdleN": 152,
+      "localIdleMax": 461,
+      "localBound": 922,
+      "over": 0
+     },
+     "B": {
+      "max": 152,
+      "n": 3,
+      "localIdleN": 154,
+      "localIdleMax": 394,
+      "localBound": 788,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 281.6,
+     "seconds": 1.2,
+     "A": {
+      "max": 297,
+      "n": 3,
+      "localIdleN": 210,
+      "localIdleMax": 461,
+      "localBound": 922,
+      "over": 0
+     },
+     "B": {
+      "max": 190,
+      "n": 3,
+      "localIdleN": 212,
+      "localIdleMax": 577,
+      "localBound": 1154,
+      "over": 0
+     }
+    },
+    {
+     "what": "B verify",
+     "at": 314.6,
+     "seconds": 22.3,
+     "A": {
+      "max": 301,
+      "n": 56,
+      "localIdleN": 180,
+      "localIdleMax": 2056,
+      "localBound": 4112,
+      "over": 0
+     },
+     "B": {
+      "max": 361,
+      "n": 55,
+      "localIdleN": 184,
+      "localIdleMax": 1453,
+      "localBound": 2906,
+      "over": 0
+     }
+    },
+    {
+     "what": "admission B",
+     "at": 337.0,
+     "seconds": 20.0,
+     "A": {
+      "max": 397,
+      "n": 50,
+      "localIdleN": 228,
+      "localIdleMax": 2056,
+      "localBound": 4112,
+      "over": 0
+     },
+     "B": {
+      "max": 315,
+      "n": 50,
+      "localIdleN": 231,
+      "localIdleMax": 1453,
+      "localBound": 2906,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 351.3,
+     "seconds": 1.2,
+     "A": {
+      "max": 336,
+      "n": 3,
+      "localIdleN": 218,
+      "localIdleMax": 2056,
+      "localBound": 4112,
+      "over": 0
+     },
+     "B": {
+      "max": 315,
+      "n": 3,
+      "localIdleN": 220,
+      "localIdleMax": 1453,
+      "localBound": 2906,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 397.0,
+     "seconds": 1.3,
+     "A": {
+      "max": 266,
+      "n": 3,
+      "localIdleN": 277,
+      "localIdleMax": 2056,
+      "localBound": 4112,
+      "over": 0
+     },
+     "B": {
+      "max": 446,
+      "n": 3,
+      "localIdleN": 280,
+      "localIdleMax": 1453,
+      "localBound": 2906,
+      "over": 0
+     }
+    },
+    {
+     "what": "A resume",
+     "at": 412.6,
+     "seconds": 3.3,
+     "A": {
+      "max": 360,
+      "n": 8,
+      "localIdleN": 302,
+      "localIdleMax": 2056,
+      "localBound": 4112,
+      "over": 0
+     },
+     "B": {
+      "max": 384,
+      "n": 9,
+      "localIdleN": 308,
+      "localIdleMax": 1453,
+      "localBound": 2906,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 643.2,
+     "seconds": 1.6,
+     "A": {
+      "max": 923,
+      "n": 3,
+      "localIdleN": 370,
+      "localIdleMax": 1572,
+      "localBound": 3144,
+      "over": 0
+     },
+     "B": {
+      "max": 1007,
+      "n": 2,
+      "localIdleN": 377,
+      "localIdleMax": 1478,
+      "localBound": 2956,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 708.9,
+     "seconds": 1.2,
+     "A": {
+      "max": 752,
+      "n": 2,
+      "localIdleN": 327,
+      "localIdleMax": 1572,
+      "localBound": 3144,
+      "over": 0
+     },
+     "B": {
+      "max": 593,
+      "n": 1,
+      "localIdleN": 332,
+      "localIdleMax": 1520,
+      "localBound": 3040,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 936.5,
+     "seconds": 2.8,
+     "A": {
+      "max": 1916,
+      "n": 2,
+      "localIdleN": 240,
+      "localIdleMax": 2282,
+      "localBound": 4564,
+      "over": 0
+     },
+     "B": {
+      "max": 938,
+      "n": 3,
+      "localIdleN": 239,
+      "localIdleMax": 1847,
+      "localBound": 3694,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 999.1,
+     "seconds": 1.9,
+     "A": {
+      "max": 1218,
+      "n": 2,
+      "localIdleN": 220,
+      "localIdleMax": 2730,
+      "localBound": 5460,
+      "over": 0
+     },
+     "B": {
+      "max": 1120,
+      "n": 3,
+      "localIdleN": 219,
+      "localIdleMax": 3224,
+      "localBound": 6448,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 1227.2,
+     "seconds": 1.3,
+     "A": {
+      "max": 1039,
+      "n": 1,
+      "localIdleN": 193,
+      "localIdleMax": 2880,
+      "localBound": 5760,
+      "over": 0
+     },
+     "B": {
+      "max": null,
+      "n": 0,
+      "localIdleN": 192,
+      "localIdleMax": 2885,
+      "localBound": 5770,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 1291.6,
+     "seconds": 1.3,
+     "A": {
+      "max": 1200,
+      "n": 2,
+      "localIdleN": 187,
+      "localIdleMax": 2880,
+      "localBound": 5760,
+      "over": 0
+     },
+     "B": {
+      "max": 932,
+      "n": 1,
+      "localIdleN": 187,
+      "localIdleMax": 2916,
+      "localBound": 5832,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 1519.7,
+     "seconds": 1.8,
+     "A": {
+      "max": 1389,
+      "n": 1,
+      "localIdleN": 166,
+      "localIdleMax": 3196,
+      "localBound": 6392,
+      "over": 0
+     },
+     "B": {
+      "max": 1638,
+      "n": 1,
+      "localIdleN": 166,
+      "localIdleMax": 3620,
+      "localBound": 7240,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 1585.5,
+     "seconds": 2.6,
+     "A": {
+      "max": 1385,
+      "n": 2,
+      "localIdleN": 159,
+      "localIdleMax": 3314,
+      "localBound": 6628,
+      "over": 0
+     },
+     "B": {
+      "max": 1705,
+      "n": 3,
+      "localIdleN": 160,
+      "localIdleMax": 3635,
+      "localBound": 7270,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 1807.9,
+     "seconds": 1.2,
+     "A": {
+      "max": 1111,
+      "n": 1,
+      "localIdleN": 137,
+      "localIdleMax": 4240,
+      "localBound": 8480,
+      "over": 0
+     },
+     "B": {
+      "max": 1136,
+      "n": 2,
+      "localIdleN": 138,
+      "localIdleMax": 4380,
+      "localBound": 8760,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 1876.7,
+     "seconds": 4.7,
+     "A": {
+      "max": 3760,
+      "n": 2,
+      "localIdleN": 128,
+      "localIdleMax": 7121,
+      "localBound": 14242,
+      "over": 0
+     },
+     "B": {
+      "max": 4821,
+      "n": 1,
+      "localIdleN": 126,
+      "localIdleMax": 6425,
+      "localBound": 12850,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 2102.3,
+     "seconds": 3.4,
+     "A": {
+      "max": 2305,
+      "n": 3,
+      "localIdleN": 98,
+      "localIdleMax": 9386,
+      "localBound": 18772,
+      "over": 0
+     },
+     "B": {
+      "max": 1785,
+      "n": 2,
+      "localIdleN": 96,
+      "localIdleMax": 7411,
+      "localBound": 14822,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 2167.9,
+     "seconds": 5.7,
+     "A": {
+      "max": 5275,
+      "n": 1,
+      "localIdleN": 95,
+      "localIdleMax": 9386,
+      "localBound": 18772,
+      "over": 0
+     },
+     "B": {
+      "max": 4402,
+      "n": 1,
+      "localIdleN": 93,
+      "localIdleMax": 7411,
+      "localBound": 14822,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 2393.2,
+     "seconds": 3.8,
+     "A": {
+      "max": 2488,
+      "n": 2,
+      "localIdleN": 54,
+      "localIdleMax": 5922,
+      "localBound": 11844,
+      "over": 0
+     },
+     "B": {
+      "max": 2604,
+      "n": 1,
+      "localIdleN": 53,
+      "localIdleMax": 6430,
+      "localBound": 12860,
+      "over": 0
+     }
+    }
+   ],
+   "gate3localPass": true,
+   "gate4": {
+    "idleN": 3985,
+    "idleMax": 44947,
+    "bound": 89894,
+    "duringN": 313,
+    "duringMax": 28254.5,
+    "allMax": 44947,
+    "medianAll": 9890.800048828125,
+    "over": 0,
+    "notSeen": 0,
+    "bound583": 77700,
+    "pass": true,
+    "passAgainst583": true
+   },
+   "gate5": {
+    "history": 0,
+    "other": 0,
+    "otherRows": [],
+    "requests": 4573,
+    "page429": 0,
+    "pass": true
+   },
+   "hints": {
+    "A": {
+     "hints": 19,
+     "whilePaused": 0,
+     "whileRunning": 1,
+     "recheckSame": 0,
+     "recheckChanged": 0,
+     "rechecks": []
+    },
+    "B": {
+     "hints": 19,
+     "whilePaused": 1,
+     "whileRunning": 1,
+     "recheckSame": 0,
+     "recheckChanged": 1,
+     "rechecks": [
+      [
+       252.7,
+       "create",
+       false
+      ]
+     ]
+    }
+   },
+   "due": {
+    "A": {
+     "uploads": [
+      [
+       60.7,
+       0,
+       2257
+      ],
+      [
+       140.5,
+       0,
+       2393
+      ],
+      [
+       282.9,
+       0,
+       2581
+      ],
+      [
+       352.4,
+       1,
+       162
+      ],
+      [
+       644.8,
+       1,
+       369
+      ],
+      [
+       939.4,
+       1,
+       524
+      ],
+      [
+       1228.5,
+       1,
+       646
+      ],
+      [
+       1521.5,
+       1,
+       759
+      ],
+      [
+       1809.1,
+       1,
+       855
+      ],
+      [
+       2105.7,
+       1,
+       932
+      ],
+      [
+       2397.0,
+       1,
+       996
+      ]
+     ],
+     "decided": [
+      [
+       60.7,
+       0,
+       18.4
+      ],
+      [
+       140.5,
+       0,
+       -61.4
+      ]
+     ]
+    },
+    "B": {
+     "uploads": [
+      [
+       127.9,
+       0,
+       2373
+      ],
+      [
+       191.0,
+       0,
+       2469
+      ],
+      [
+       252.7,
+       0,
+       2547
+      ],
+      [
+       398.3,
+       1,
+       204
+      ],
+      [
+       710.1,
+       1,
+       404
+      ],
+      [
+       1001.0,
+       1,
+       553
+      ],
+      [
+       1292.9,
+       1,
+       674
+      ],
+      [
+       1588.0,
+       1,
+       782
+      ],
+      [
+       1881.3,
+       1,
+       877
+      ],
+      [
+       2173.6,
+       1,
+       948
+      ]
+     ],
+     "decided": [
+      [
+       127.9,
+       0,
+       2.0
+      ],
+      [
+       191.0,
+       0,
+       -61.1
+      ]
+     ]
+    }
+   },
+   "missingAfterSettle": [
+    0,
+    0
+   ],
+   "shownTwice": {
+    "A": 0,
+    "B": 0
+   },
+   "records": [
+    {
+     "sequence": 1,
+     "admitted": 1,
+     "bytes": 677149
+    }
+   ],
+   "errors": [],
+   "typingErrors": [],
+   "alerts": [],
+   "machine": {
+    "load1": [
+     3.0732421875,
+     22.69384765625
+    ],
+    "samplesWithOtherTests": 0,
+    "samples": 81,
+    "uploads": [
+     [
+      -7.9,
+      2000
+     ],
+     [
+      112.2,
+      2092
+     ],
+     [
+      232.2,
+      2156
+     ],
+     [
+      352.2,
+      2207
+     ],
+     [
+      472.2,
+      2249
+     ],
+     [
+      592.2,
+      2280
+     ],
+     [
+      712.2,
+      2306
+     ],
+     [
+      832.1,
+      2334
+     ],
+     [
+      952.2,
+      2361
+     ],
+     [
+      1072.2,
+      2385
+     ],
+     [
+      1192.2,
+      2409
+     ],
+     [
+      1312.2,
+      2432
+     ],
+     [
+      1432.2,
+      2454
+     ],
+     [
+      1552.2,
+      2475
+     ],
+     [
+      1672.3,
+      2495
+     ],
+     [
+      1792.3,
+      2514
+     ],
+     [
+      1912.3,
+      2532
+     ],
+     [
+      2032.3,
+      2546
+     ],
+     [
+      2152.4,
+      2559
+     ],
+     [
+      2272.4,
+      2573
+     ],
+     [
+      2392.4,
+      2585
+     ]
+    ],
+    "foreignAtStart": [],
+    "foreignAtEnd": []
+   }
+  },
+  "A50": {
+   "name": "A50.json",
+   "rtt": 50,
+   "stoppedBy": "pruned-and-quiet",
+   "typingSeconds": 1158,
+   "gate1": {
+    "starts": 25,
+    "late": 8,
+    "maxWait": 65195,
+    "bound": 60400,
+    "lateUnmet": [
+     "sync",
+     "sync,durable"
+    ],
+    "lateMaxOver": 5195,
+    "list": [
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 59.5,
+      "wait": 60031,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 127.9,
+      "wait": 60001,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 137.2,
+      "wait": 60092,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "create",
+      "at": 198.8,
+      "wait": 60564,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 213.1,
+      "wait": 60070,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 275.1,
+      "wait": 61171,
+      "late": true,
+      "recheck": true,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 295.3,
+      "wait": 60014,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "B",
+      "cmd": "verify",
+      "at": 338.3,
+      "wait": 61727,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync"
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 361.3,
+      "wait": 60167,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 432.9,
+      "wait": 60118,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 434.0,
+      "wait": 60055,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "resume",
+      "at": 496.2,
+      "wait": 61774,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 646.0,
+      "wait": 63242,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 708.4,
+      "wait": 60047,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 714.7,
+      "wait": 60829,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "A",
+      "cmd": "create",
+      "at": 776.4,
+      "wait": 60353,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 782.6,
+      "wait": 60040,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 844.0,
+      "wait": 60247,
+      "late": false,
+      "recheck": true,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 852.7,
+      "wait": 60159,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "B",
+      "cmd": "verify",
+      "at": 907.6,
+      "wait": 60025,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "inspect",
+      "at": 936.1,
+      "wait": 60536,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync,durable"
+     },
+     {
+      "role": "B",
+      "cmd": "inspect",
+      "at": 988.7,
+      "wait": 60004,
+      "late": false,
+      "recheck": true,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "B",
+      "cmd": "prune",
+      "at": 993.9,
+      "wait": 65195,
+      "late": true,
+      "recheck": false,
+      "unmetAtMinute": "sync"
+     },
+     {
+      "role": "A",
+      "cmd": "resume",
+      "at": 1001.8,
+      "wait": 60073,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     },
+     {
+      "role": "A",
+      "cmd": "prune",
+      "at": 1073.3,
+      "wait": 60168,
+      "late": false,
+      "recheck": false,
+      "unmetAtMinute": null
+     }
+    ],
+    "pass": false
+   },
+   "gate2": {
+    "create": 2,
+    "verify": 2,
+    "prune": 2,
+    "resume": 2,
+    "discard": 0,
+    "inspect": 17,
+    "failed": [],
+    "parked": [],
+    "halted": {
+     "A": 0,
+     "B": 0
+    },
+    "times": [
+     [
+      "A",
+      "create",
+      198.8,
+      36.5
+     ],
+     [
+      "B",
+      "verify",
+      338.3,
+      35.7
+     ],
+     [
+      "A",
+      "resume",
+      496.2,
+      4.8
+     ],
+     [
+      "A",
+      "create",
+      776.4,
+      16.1
+     ],
+     [
+      "B",
+      "verify",
+      907.6,
+      21.0
+     ],
+     [
+      "B",
+      "prune",
+      993.9,
+      20.3
+     ],
+     [
+      "A",
+      "resume",
+      1001.8,
+      11.3
+     ],
+     [
+      "A",
+      "prune",
+      1073.3,
+      13.7
+     ]
+    ],
+    "inspectSeconds": [
+     1.0,
+     0.7,
+     1.0,
+     0.9,
+     1.4,
+     1.8,
+     1.0,
+     1.5,
+     1.3,
+     1.0,
+     1.6,
+     1.4,
+     1.2,
+     3.6,
+     5.1,
+     5.6,
+     5.2
+    ],
+    "pass": true
+   },
+   "installs": {
+    "A": [
+     {
+      "at": 373.1,
+      "result": [
+       "installed",
+       null
+      ],
+      "update": 311527,
+      "rows": 18118,
+      "storageTask": 3756,
+      "pageWait": 143,
+      "handoff": "prepared",
+      "fetchToResult": 4609
+     },
+     {
+      "at": 926.1,
+      "result": [
+       "installed",
+       null
+      ],
+      "update": 1244841,
+      "rows": 22125,
+      "storageTask": 6240,
+      "pageWait": 413,
+      "handoff": "prepared",
+      "fetchToResult": 9831
+     }
+    ],
+    "B": [
+     {
+      "at": 374.1,
+      "result": [
+       "installed",
+       null
+      ],
+      "update": 311527,
+      "rows": 9140,
+      "storageTask": 1922,
+      "pageWait": 119,
+      "handoff": "prepared",
+      "fetchToResult": 2806
+     },
+     {
+      "at": 931.2,
+      "result": [
+       "installed",
+       null
+      ],
+      "update": 1244841,
+      "rows": 13455,
+      "storageTask": 4027,
+      "pageWait": 722,
+      "handoff": "prepared",
+      "fetchToResult": 7213
+     }
+    ]
+   },
+   "gate3": {
+    "A": {
+     "idleN": 1158,
+     "idleMax": 2625,
+     "idleP50": 485,
+     "bound": 5250,
+     "gatedN": 413,
+     "gatedMax": 2405,
+     "maxBy": {
+      "command": 2405,
+      "admission": 1405,
+      "install": 1485
+     },
+     "nBy": {
+      "command": 326,
+      "admission": 68,
+      "install": 19
+     },
+     "over": [],
+     "overN": 0,
+     "heldMax": 1000,
+     "errors": 0,
+     "typed": 2248
+    },
+    "B": {
+     "idleN": 1076,
+     "idleMax": 5225,
+     "idleP50": 527,
+     "bound": 10450,
+     "gatedN": 408,
+     "gatedMax": 2008,
+     "maxBy": {
+      "command": 2008,
+      "admission": 1226,
+      "install": 1236
+     },
+     "nBy": {
+      "command": 319,
+      "admission": 69,
+      "install": 20
+     },
+     "over": [],
+     "overN": 0,
+     "heldMax": 1126,
+     "errors": 0,
+     "typed": 2060
+    }
+   },
+   "gate3pass": true,
+   "gate3local": [
+    {
+     "what": "A inspect",
+     "at": 59.5,
+     "seconds": 1.0,
+     "A": {
+      "max": 171,
+      "n": 3,
+      "localIdleN": 203,
+      "localIdleMax": 199,
+      "localBound": 398,
+      "over": 0
+     },
+     "B": {
+      "max": null,
+      "n": 0,
+      "localIdleN": 129,
+      "localIdleMax": 155,
+      "localBound": 310,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 127.9,
+     "seconds": 0.7,
+     "A": {
+      "max": 77,
+      "n": 2,
+      "localIdleN": 248,
+      "localIdleMax": 212,
+      "localBound": 424,
+      "over": 0
+     },
+     "B": {
+      "max": 159,
+      "n": 2,
+      "localIdleN": 175,
+      "localIdleMax": 186,
+      "localBound": 372,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 137.2,
+     "seconds": 1.0,
+     "A": {
+      "max": 82,
+      "n": 2,
+      "localIdleN": 255,
+      "localIdleMax": 212,
+      "localBound": 424,
+      "over": 0
+     },
+     "B": {
+      "max": 74,
+      "n": 2,
+      "localIdleN": 182,
+      "localIdleMax": 186,
+      "localBound": 372,
+      "over": 0
+     }
+    },
+    {
+     "what": "A create",
+     "at": 198.8,
+     "seconds": 36.5,
+     "A": {
+      "max": 513,
+      "n": 92,
+      "localIdleN": 277,
+      "localIdleMax": 239,
+      "localBound": 478,
+      "over": 1
+     },
+     "B": {
+      "max": 310,
+      "n": 91,
+      "localIdleN": 277,
+      "localIdleMax": 308,
+      "localBound": 616,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 213.1,
+     "seconds": 0.9,
+     "A": {
+      "max": 156,
+      "n": 2,
+      "localIdleN": 266,
+      "localIdleMax": 229,
+      "localBound": 458,
+      "over": 0
+     },
+     "B": {
+      "max": 310,
+      "n": 3,
+      "localIdleN": 267,
+      "localIdleMax": 308,
+      "localBound": 616,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 275.1,
+     "seconds": 1.4,
+     "A": {
+      "max": 167,
+      "n": 4,
+      "localIdleN": 210,
+      "localIdleMax": 270,
+      "localBound": 540,
+      "over": 0
+     },
+     "B": {
+      "max": 391,
+      "n": 4,
+      "localIdleN": 210,
+      "localIdleMax": 308,
+      "localBound": 616,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 295.3,
+     "seconds": 1.8,
+     "A": {
+      "max": 227,
+      "n": 4,
+      "localIdleN": 218,
+      "localIdleMax": 432,
+      "localBound": 864,
+      "over": 0
+     },
+     "B": {
+      "max": 320,
+      "n": 4,
+      "localIdleN": 218,
+      "localIdleMax": 444,
+      "localBound": 888,
+      "over": 0
+     }
+    },
+    {
+     "what": "B verify",
+     "at": 338.3,
+     "seconds": 35.7,
+     "A": {
+      "max": 436,
+      "n": 89,
+      "localIdleN": 296,
+      "localIdleMax": 645,
+      "localBound": 1290,
+      "over": 0
+     },
+     "B": {
+      "max": 401,
+      "n": 90,
+      "localIdleN": 296,
+      "localIdleMax": 651,
+      "localBound": 1302,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 361.3,
+     "seconds": 1.0,
+     "A": {
+      "max": 436,
+      "n": 2,
+      "localIdleN": 267,
+      "localIdleMax": 645,
+      "localBound": 1290,
+      "over": 0
+     },
+     "B": {
+      "max": 247,
+      "n": 2,
+      "localIdleN": 266,
+      "localIdleMax": 494,
+      "localBound": 988,
+      "over": 0
+     }
+    },
+    {
+     "what": "admission B",
+     "at": 374.0,
+     "seconds": 20.0,
+     "A": {
+      "max": 342,
+      "n": 52,
+      "localIdleN": 302,
+      "localIdleMax": 1018,
+      "localBound": 2036,
+      "over": 0
+     },
+     "B": {
+      "max": 330,
+      "n": 50,
+      "localIdleN": 301,
+      "localIdleMax": 680,
+      "localBound": 1360,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 432.9,
+     "seconds": 1.5,
+     "A": {
+      "max": 563,
+      "n": 4,
+      "localIdleN": 328,
+      "localIdleMax": 1018,
+      "localBound": 2036,
+      "over": 0
+     },
+     "B": {
+      "max": 414,
+      "n": 4,
+      "localIdleN": 327,
+      "localIdleMax": 904,
+      "localBound": 1808,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 434.0,
+     "seconds": 1.3,
+     "A": {
+      "max": 514,
+      "n": 3,
+      "localIdleN": 330,
+      "localIdleMax": 1018,
+      "localBound": 2036,
+      "over": 0
+     },
+     "B": {
+      "max": 414,
+      "n": 3,
+      "localIdleN": 329,
+      "localIdleMax": 904,
+      "localBound": 1808,
+      "over": 0
+     }
+    },
+    {
+     "what": "A resume",
+     "at": 496.2,
+     "seconds": 4.8,
+     "A": {
+      "max": 984,
+      "n": 11,
+      "localIdleN": 418,
+      "localIdleMax": 1108,
+      "localBound": 2216,
+      "over": 0
+     },
+     "B": {
+      "max": 894,
+      "n": 11,
+      "localIdleN": 415,
+      "localIdleMax": 1034,
+      "localBound": 2068,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 646.0,
+     "seconds": 1.0,
+     "A": {
+      "max": 798,
+      "n": 2,
+      "localIdleN": 380,
+      "localIdleMax": 1217,
+      "localBound": 2434,
+      "over": 0
+     },
+     "B": {
+      "max": 849,
+      "n": 2,
+      "localIdleN": 373,
+      "localIdleMax": 1296,
+      "localBound": 2592,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 708.4,
+     "seconds": 1.6,
+     "A": {
+      "max": 896,
+      "n": 3,
+      "localIdleN": 283,
+      "localIdleMax": 1245,
+      "localBound": 2490,
+      "over": 0
+     },
+     "B": {
+      "max": 942,
+      "n": 2,
+      "localIdleN": 277,
+      "localIdleMax": 1313,
+      "localBound": 2626,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 714.7,
+     "seconds": 1.4,
+     "A": {
+      "max": 817,
+      "n": 2,
+      "localIdleN": 277,
+      "localIdleMax": 1245,
+      "localBound": 2490,
+      "over": 0
+     },
+     "B": {
+      "max": 880,
+      "n": 3,
+      "localIdleN": 274,
+      "localIdleMax": 1313,
+      "localBound": 2626,
+      "over": 0
+     }
+    },
+    {
+     "what": "A create",
+     "at": 776.4,
+     "seconds": 16.1,
+     "A": {
+      "max": 1189,
+      "n": 23,
+      "localIdleN": 225,
+      "localIdleMax": 1725,
+      "localBound": 3450,
+      "over": 0
+     },
+     "B": {
+      "max": 1059,
+      "n": 25,
+      "localIdleN": 224,
+      "localIdleMax": 1336,
+      "localBound": 2672,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 782.6,
+     "seconds": 1.2,
+     "A": {
+      "max": 866,
+      "n": 2,
+      "localIdleN": 220,
+      "localIdleMax": 1725,
+      "localBound": 3450,
+      "over": 0
+     },
+     "B": {
+      "max": 1059,
+      "n": 1,
+      "localIdleN": 218,
+      "localIdleMax": 1336,
+      "localBound": 2672,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 844.0,
+     "seconds": 3.6,
+     "A": {
+      "max": 1141,
+      "n": 5,
+      "localIdleN": 157,
+      "localIdleMax": 1725,
+      "localBound": 3450,
+      "over": 0
+     },
+     "B": {
+      "max": 1029,
+      "n": 5,
+      "localIdleN": 157,
+      "localIdleMax": 1443,
+      "localBound": 2886,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 852.7,
+     "seconds": 5.1,
+     "A": {
+      "max": 1491,
+      "n": 6,
+      "localIdleN": 170,
+      "localIdleMax": 2625,
+      "localBound": 5250,
+      "over": 0
+     },
+     "B": {
+      "max": 1147,
+      "n": 6,
+      "localIdleN": 169,
+      "localIdleMax": 1443,
+      "localBound": 2886,
+      "over": 0
+     }
+    },
+    {
+     "what": "B verify",
+     "at": 907.6,
+     "seconds": 21.0,
+     "A": {
+      "max": 1329,
+      "n": 26,
+      "localIdleN": 126,
+      "localIdleMax": 2625,
+      "localBound": 5250,
+      "over": 0
+     },
+     "B": {
+      "max": 2008,
+      "n": 24,
+      "localIdleN": 126,
+      "localIdleMax": 5225,
+      "localBound": 10450,
+      "over": 0
+     }
+    },
+    {
+     "what": "admission B",
+     "at": 928.7,
+     "seconds": 20.0,
+     "A": {
+      "max": 1405,
+      "n": 28,
+      "localIdleN": 145,
+      "localIdleMax": 2625,
+      "localBound": 5250,
+      "over": 0
+     },
+     "B": {
+      "max": 1677,
+      "n": 24,
+      "localIdleN": 145,
+      "localIdleMax": 5225,
+      "localBound": 10450,
+      "over": 0
+     }
+    },
+    {
+     "what": "A inspect",
+     "at": 936.1,
+     "seconds": 5.6,
+     "A": {
+      "max": 999,
+      "n": 7,
+      "localIdleN": 134,
+      "localIdleMax": 2625,
+      "localBound": 5250,
+      "over": 0
+     },
+     "B": {
+      "max": 1677,
+      "n": 5,
+      "localIdleN": 132,
+      "localIdleMax": 5225,
+      "localBound": 10450,
+      "over": 0
+     }
+    },
+    {
+     "what": "B inspect",
+     "at": 988.7,
+     "seconds": 5.2,
+     "A": {
+      "max": 1462,
+      "n": 6,
+      "localIdleN": 113,
+      "localIdleMax": 2625,
+      "localBound": 5250,
+      "over": 0
+     },
+     "B": {
+      "max": 1167,
+      "n": 6,
+      "localIdleN": 110,
+      "localIdleMax": 5225,
+      "localBound": 10450,
+      "over": 0
+     }
+    },
+    {
+     "what": "B prune",
+     "at": 993.9,
+     "seconds": 20.3,
+     "A": {
+      "max": 2405,
+      "n": 20,
+      "localIdleN": 135,
+      "localIdleMax": 2625,
+      "localBound": 5250,
+      "over": 0
+     },
+     "B": {
+      "max": 1388,
+      "n": 19,
+      "localIdleN": 132,
+      "localIdleMax": 5225,
+      "localBound": 10450,
+      "over": 0
+     }
+    },
+    {
+     "what": "A resume",
+     "at": 1001.8,
+     "seconds": 11.3,
+     "A": {
+      "max": 2405,
+      "n": 10,
+      "localIdleN": 128,
+      "localIdleMax": 2625,
+      "localBound": 5250,
+      "over": 0
+     },
+     "B": {
+      "max": 1383,
+      "n": 10,
+      "localIdleN": 124,
+      "localIdleMax": 5225,
+      "localBound": 10450,
+      "over": 0
+     }
+    },
+    {
+     "what": "A prune",
+     "at": 1073.3,
+     "seconds": 13.7,
+     "A": {
+      "max": 1767,
+      "n": 13,
+      "localIdleN": 117,
+      "localIdleMax": 2625,
+      "localBound": 5250,
+      "over": 0
+     },
+     "B": {
+      "max": 1696,
+      "n": 12,
+      "localIdleN": 114,
+      "localIdleMax": 5225,
+      "localBound": 10450,
+      "over": 0
+     }
+    }
+   ],
+   "gate3localPass": false,
+   "gate4": {
+    "idleN": 2165,
+    "idleMax": 23515,
+    "bound": 47030,
+    "duringN": 642,
+    "duringMax": 31601.5,
+    "allMax": 31601.5,
+    "medianAll": 7363.599853515625,
+    "over": 0,
+    "notSeen": 0,
+    "bound583": 69400,
+    "pass": true,
+    "passAgainst583": true
+   },
+   "gate5": {
+    "history": 0,
+    "other": 0,
+    "otherRows": [],
+    "requests": 3135,
+    "page429": 0,
+    "pass": true
+   },
+   "hints": {
+    "A": {
+     "hints": 12,
+     "whilePaused": 0,
+     "whileRunning": 2,
+     "recheckSame": 0,
+     "recheckChanged": 0,
+     "rechecks": []
+    },
+    "B": {
+     "hints": 12,
+     "whilePaused": 4,
+     "whileRunning": 4,
+     "recheckSame": 1,
+     "recheckChanged": 2,
+     "rechecks": [
+      [
+       276.5,
+       "create",
+       false
+      ],
+      [
+       847.6,
+       "create",
+       false
+      ],
+      [
+       993.9,
+       "prune",
+       true
+      ]
+     ]
+    }
+   },
+   "due": {
+    "A": {
+     "uploads": [
+      [
+       60.5,
+       0,
+       2251
+      ],
+      [
+       138.2,
+       0,
+       2368
+      ],
+      [
+       297.0,
+       0,
+       2556
+      ],
+      [
+       362.3,
+       0,
+       2615
+      ],
+      [
+       434.4,
+       1,
+       220
+      ],
+      [
+       647.0,
+       1,
+       364
+      ],
+      [
+       716.1,
+       1,
+       401
+      ],
+      [
+       857.9,
+       1,
+       475
+      ],
+      [
+       941.8,
+       2,
+       75
+      ]
+     ],
+     "decided": [
+      [
+       60.5,
+       0,
+       16.6
+      ],
+      [
+       138.2,
+       0,
+       -61.1
+      ],
+      [
+       647.0,
+       1,
+       6.8
+      ],
+      [
+       716.1,
+       1,
+       -62.3
+      ]
+     ]
+    },
+    "B": {
+     "uploads": [
+      [
+       128.7,
+       0,
+       2354
+      ],
+      [
+       214.0,
+       0,
+       2467
+      ],
+      [
+       276.5,
+       0,
+       2536
+      ],
+      [
+       435.3,
+       1,
+       220
+      ],
+      [
+       710.0,
+       1,
+       398
+      ],
+      [
+       783.8,
+       1,
+       438
+      ],
+      [
+       847.6,
+       1,
+       469
+      ],
+      [
+       993.9,
+       2,
+       96
+      ]
+     ],
+     "decided": [
+      [
+       128.7,
+       0,
+       24.4
+      ],
+      [
+       214.0,
+       0,
+       -60.9
+      ],
+      [
+       710.0,
+       1,
+       12.5
+      ],
+      [
+       783.8,
+       1,
+       -61.2
+      ]
+     ]
+    }
+   },
+   "missingAfterSettle": [
+    0,
+    0
+   ],
+   "shownTwice": {
+    "A": 0,
+    "B": 0
+   },
+   "records": [
+    {
+     "sequence": 1,
+     "admitted": 1,
+     "bytes": 624659
+    },
+    {
+     "sequence": 2,
+     "admitted": 1,
+     "bytes": 2491291
+    }
+   ],
+   "errors": [],
+   "typingErrors": [],
+   "alerts": [],
+   "machine": {
+    "load1": [
+     3.8583984375,
+     23.04150390625
+    ],
+    "samplesWithOtherTests": 0,
+    "samples": 40,
+    "uploads": [
+     [
+      -8.7,
+      2000
+     ],
+     [
+      111.3,
+      2082
+     ],
+     [
+      231.4,
+      2140
+     ],
+     [
+      351.4,
+      2189
+     ],
+     [
+      471.4,
+      2228
+     ],
+     [
+      591.4,
+      2263
+     ],
+     [
+      711.4,
+      2290
+     ],
+     [
+      831.4,
+      2315
+     ],
+     [
+      951.4,
+      2339
+     ],
+     [
+      1071.6,
+      2361
+     ]
+    ],
+    "foreignAtStart": [],
+    "foreignAtEnd": []
+   }
+  }
+ },
+ "partAbuilds": {
+  "A0": "auto (phase 584 threshold 1,024)",
+  "A50": "auto256 (threshold lowered to 256 by the lab transform, so that a prune came due inside one run)"
+ },
+ "notRun": {
+  "B3": "stopped in its wait for a quiet machine before it started, and C1 (part C) not made: the coordinating session decision of 2026-11-29, so that other work on the machine was not held up"
+ },
+ "machine": {
+  "B1": "quiet: load 2.8 to 4.4, no other test process",
+  "B2": "loaded: the wait for a quiet machine gave up after 900 s; load 6.7 at the start, 7.7 to 11.6 during; fseventsd at 130 to 160 % CPU; no other test process"
+ },
+ "partB": [
+  {
+   "name": "B1.json",
+   "rtt": 0,
+   "reduce": true,
+   "devices": {
+    "A": {
+     "idleN": 50,
+     "idleMax": 53,
+     "idleP50": 37,
+     "bound": 153,
+     "installs": [
+      {
+       "install": "verify1",
+       "startFromVerifyEnd": 0.11,
+       "result": [
+        "installed",
+        null
+       ],
+       "update": 72628,
+       "storageTask": 600,
+       "pageWait": 37,
+       "handoff": "prepared",
+       "before2s": 201,
+       "beforeN": 5,
+       "after20s": 112,
+       "afterN": 50,
+       "window591": 112,
+       "over": [
+        {
+         "card": "zqA193w",
+         "ms": 201,
+         "turnFromInstall": -0.65,
+         "turnFromVerifyEnd": -0.54,
+         "turnFromVerifyClick": 20.38,
+         "workerTasks": [
+          [
+           -24,
+           -11,
+           19,
+           "f"
+          ],
+          [
+           -11,
+           19,
+           19,
+           "w"
+          ],
+          [
+           19,
+           20,
+           41,
+           "f"
+          ],
+          [
+           21,
+           41,
+           43,
+           "w"
+          ],
+          [
+           42,
+           43,
+           43,
+           "f"
+          ],
+          [
+           43,
+           43,
+           44,
+           "w"
+          ],
+          [
+           43,
+           44,
+           203,
+           "f"
+          ]
+         ],
+         "workerGaps": [],
+         "pageGaps": [
+          [
+           165,
+           41
+          ]
+         ],
+         "historySteps": [],
+         "fetches": [
+          [
+           -381,
+           -369,
+           "/account/delivery/submit",
+           200,
+           "o"
+          ],
+          [
+           -128,
+           -119,
+           "/account/delivery/read-v2",
+           200,
+           "o"
+          ],
+          [
+           400,
+           412,
+           "/account/delivery/submit",
+           200,
+           "o"
+          ],
+          [
+           619,
+           627,
+           "/account/membership/v2/discover",
+           200,
+           "o"
+          ],
+          [
+           659,
+           695,
+           "/account/history/v1/checkpoint",
+           200,
+           "cat"
+          ]
+         ],
+         "marks": [
+          [
+           -1645,
+           "r:fetch"
+          ],
+          [
+           -1556,
+           "q:prep-req"
+          ],
+          [
+           -1516,
+           "q:prep-done"
+          ],
+          [
+           -895,
+           "r:fetch"
+          ],
+          [
+           -154,
+           "r:fetch"
+          ],
+          [
+           -59,
+           "q:prep-req"
+          ],
+          [
+           -36,
+           "q:prep-done"
+          ],
+          [
+           649,
+           "r:fetch"
+          ]
+         ],
+         "nodeGaps": null,
+         "pageMarks": [
+          [
+           -1520,
+           "w:prep-in"
+          ],
+          [
+           -1516,
+           "w:applied"
+          ],
+          [
+           -59,
+           "w:prep-in"
+          ],
+          [
+           -42,
+           "w:applied"
+          ]
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "B": {
+     "idleN": 50,
+     "idleMax": 56,
+     "idleP50": 36,
+     "bound": 156,
+     "installs": [
+      {
+       "install": "verify1",
+       "startFromVerifyEnd": 0.2,
+       "result": [
+        "installed",
+        null
+       ],
+       "update": 72628,
+       "storageTask": 602,
+       "pageWait": 34,
+       "handoff": "prepared",
+       "before2s": 206,
+       "beforeN": 5,
+       "after20s": 101,
+       "afterN": 50,
+       "window591": 101,
+       "over": [
+        {
+         "card": "zqB193w",
+         "ms": 206,
+         "turnFromInstall": -0.73,
+         "turnFromVerifyEnd": -0.53,
+         "turnFromVerifyClick": 20.38,
+         "workerTasks": [
+          [
+           -98,
+           -98,
+           87,
+           "f"
+          ],
+          [
+           -98,
+           87,
+           87,
+           "w"
+          ],
+          [
+           87,
+           87,
+           320,
+           "f"
+          ]
+         ],
+         "workerGaps": [
+          [
+           116,
+           126
+          ]
+         ],
+         "pageGaps": [
+          [
+           167,
+           48
+          ]
+         ],
+         "historySteps": [],
+         "fetches": [
+          [
+           -354,
+           -343,
+           "/account/membership/v2/discover",
+           200,
+           "o"
+          ],
+          [
+           -303,
+           -276,
+           "/account/history/v1/checkpoint",
+           200,
+           "cat"
+          ],
+          [
+           -256,
+           -248,
+           "/account/delivery/read-v2",
+           200,
+           "o"
+          ],
+          [
+           -1638,
+           242,
+           "/account/history/v1/checkpoint",
+           200,
+           "bg"
+          ],
+          [
+           421,
+           433,
+           "/account/delivery/submit",
+           200,
+           "o"
+          ],
+          [
+           695,
+           703,
+           "/account/membership/v2/discover",
+           200,
+           "o"
+          ]
+         ],
+         "marks": [
+          [
+           -1167,
+           "r:fetch"
+          ],
+          [
+           -1061,
+           "q:prep-req"
+          ],
+          [
+           -1038,
+           "q:prep-done"
+          ],
+          [
+           -314,
+           "r:fetch"
+          ],
+          [
+           -182,
+           "q:prep-req"
+          ],
+          [
+           -141,
+           "q:prep-done"
+          ]
+         ],
+         "nodeGaps": null,
+         "pageMarks": [
+          [
+           -1061,
+           "w:prep-in"
+          ],
+          [
+           -1044,
+           "w:applied"
+          ],
+          [
+           -182,
+           "w:prep-in"
+          ],
+          [
+           -153,
+           "w:applied"
+          ]
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "missing": [
+    0,
+    0
+   ],
+   "shownTwice": {
+    "A": 0,
+    "B": 0
+   },
+   "bulkAtEnd": null,
+   "bulkOnBBefore": null,
+   "uploadsAfterBulk": null,
+   "errors": 0,
+   "records": [
+    {
+     "sequence": 1,
+     "admitted": 1,
+     "bytes": 146867
+    }
+   ],
+   "foreignAtStart": [],
+   "foreignAtEnd": [],
+   "load1": [
+    2.80126953125,
+    4.37548828125
+   ],
+   "machineOthers": 0,
+   "commands": [
+    [
+     "create1",
+     "A",
+     true,
+     23.6
+    ],
+    [
+     "verify1",
+     "B",
+     true,
+     20.9
+    ]
+   ],
+   "local": {
+    "A": "History on this deviceHistory on this device was reduced at 5:38 PM.",
+    "B": "History on this deviceHistory on this device was reduced at 5:38 PM."
+   }
+  },
+  {
+   "name": "B2.json",
+   "rtt": 0,
+   "reduce": true,
+   "devices": {
+    "A": {
+     "idleN": 50,
+     "idleMax": 69,
+     "idleP50": 41,
+     "bound": 169,
+     "installs": [
+      {
+       "install": "verify1",
+       "startFromVerifyEnd": -0.36,
+       "result": [
+        "installed",
+        null
+       ],
+       "update": 72988,
+       "storageTask": 573,
+       "pageWait": 36,
+       "handoff": "prepared",
+       "before2s": 116,
+       "beforeN": 5,
+       "after20s": 140,
+       "afterN": 50,
+       "window591": 140,
+       "over": []
+      }
+     ]
+    },
+    "B": {
+     "idleN": 50,
+     "idleMax": 86,
+     "idleP50": 42,
+     "bound": 186,
+     "installs": [
+      {
+       "install": "verify1",
+       "startFromVerifyEnd": 0.26,
+       "result": [
+        "installed",
+        null
+       ],
+       "update": 72988,
+       "storageTask": 578,
+       "pageWait": 36,
+       "handoff": "prepared",
+       "before2s": 110,
+       "beforeN": 5,
+       "after20s": 127,
+       "afterN": 50,
+       "window591": 127,
+       "over": []
+      }
+     ]
+    }
+   },
+   "missing": [
+    0,
+    0
+   ],
+   "shownTwice": {
+    "A": 0,
+    "B": 0
+   },
+   "bulkAtEnd": null,
+   "bulkOnBBefore": null,
+   "uploadsAfterBulk": null,
+   "errors": 0,
+   "records": [
+    {
+     "sequence": 1,
+     "admitted": 1,
+     "bytes": 147587
+    }
+   ],
+   "foreignAtStart": [],
+   "foreignAtEnd": [],
+   "load1": [
+    7.7236328125,
+    11.62744140625
+   ],
+   "machineOthers": 0,
+   "commands": [
+    [
+     "create1",
+     "A",
+     true,
+     23.0
+    ],
+    [
+     "verify1",
+     "B",
+     true,
+     21.3
+    ]
+   ],
+   "local": {
+    "A": "History on this deviceHistory on this device was reduced at 6:42 PM.",
+    "B": "History on this deviceHistory on this device was reduced at 6:41 PM."
+   }
+  }
+ ],
+ "partC": [],
+ "lock": {
+  "taken": 7,
+  "released": 7,
+  "staleRemoved": 0,
+  "index": "lab-index.txt"
+ },
+ "rawFiles": {
+  "lab-A0.json.gz": {
+   "sha256": "030973ce58c5c5085207e4b6607307810d91379568b342b3558cc2b3fae4861c",
+   "bytes": 2328564
+  },
+  "lab-A50.json.gz": {
+   "sha256": "2bd872998be6c6f7bd6a219cfdef9d810bb94bb836c6114f7ccc8d740b24d5f8",
+   "bytes": 1437133
+  },
+  "lab-B1.json.gz": {
+   "sha256": "ffda2d1407c48d65a0c426863d1b9c355921543e71deafad135961f09f205607",
+   "bytes": 189369
+  },
+  "lab-B2.json.gz": {
+   "sha256": "08ac618e9c1937ac43645e437284fbed706da08bf9ca8f6f28dbfc1b3910deb3",
+   "bytes": 161487
+  }
+ },
+ "harnessFiles": {
+  "lab-analysis.txt": "6d70378f5095810999473bf7d552837c8164828a777f4d13ea18e89e0a8c1063",
+  "lab-anchors.py.txt": "a8005647a37c507e267a7d3afe85ccf8ada73f0de195a39085f1cb283f119df6",
+  "lab-aroundB.py.txt": "1bd11a5c2b1aa4c577aba15f18fe727b5209a6887f1281fe07fa180fa39eabc0",
+  "lab-atA.py.txt": "a8cc233623761cc6c750e4819ca874ce1740286cd60e73d2cf4748edcc030b61",
+  "lab-build.sh.txt": "b819eb7ed591b4c62f63b9d2f779a1ae570c5332d7b26ec6a1684379e3b4a5db",
+  "lab-gateA.py.txt": "76c94e94bce891b2bd11541b24a4d974de3890e1d06fd90fe98a7e718b90f48f",
+  "lab-gateB.py.txt": "8e59aa6bdaeed3ccbbd762eff2d72e43cab5ea8c03a40fe31e9f70255e0761db",
+  "lab-harnessA.ts.txt": "e4778fd9b6a8abe37b1e26b20d638d961debfafc0cc8262b17b1a9e4b0c4d2d9",
+  "lab-harnessB.ts.txt": "1bf84bb6526e07b185439e74657d8a5a2e483876b0f5a1f6b93c3072146d02d3",
+  "lab-heldA.py.txt": "43cc0dd5345e67ffa801fc8eafcba9060ff3723610d52bb27956cf0b423dde9e",
+  "lab-index.txt": "23796256a8526f36bf26625e9a042e1a0602993742ac02b2d3fdbaeae0ba87e7",
+  "lab-instrument578.ts.txt": "4d71b30fd545301eaab0b51b3e641cb8fc5189fdae31242050c35bc06dba859b",
+  "lab-instrument588.ts.txt": "202344036cb98bf0aae802a8c46cb8150aa846662227f92d14723fd2665116e5",
+  "lab-lock.sh.txt": "bfdf6ec149b8066049d39524649832648d854becde807b245a961d5b9760e744",
+  "lab-playwright.config.ts.txt": "f1751fb0be43257cc7dfebb9e861e24a546cf7966226cb1bbcf8fbad26db648c",
+  "lab-run.sh.txt": "0570658f9a04db600a49c3124ec13f063d6e9c46b0ea8ba7e39b70389b9dc38d",
+  "lab-seriesA.py.txt": "65f4cc716a19eb76c53e29c74cf9408ae6b5b35826f9750d4aedd9237d37d8ad",
+  "lab-stallsA.py.txt": "56ca22fcc6beb0fb927b09045006dfb98a6fd2305aaa22acb92189db24060151",
+  "lab-topidle.py.txt": "cff6ef909917dab7861d9a16602bcea5d9969fc40103eed12b2a0851c65cf917",
+  "lab-vite.config.ts.txt": "861514b05e2f303b3f3768715a9a915eda114222b5fd2262ff7c24436fe66a29"
+ },
+ "coordinatorReview": {
+  "by": "the coordinating session",
+  "date": "2026-11-29",
+  "cutShort": "the third short run and the larger-snapshot run were not made, by the coordinating session, so that other work on the machine was not held up; the operator had committed phase 591 by then",
+  "recounted": {
+   "fieldHeldMsAroundEveryInstall": 0,
+   "longestCardAfterMs": {
+    "0ms": [
+     397,
+     315
+    ],
+    "50ms snapshot 1": [
+     341,
+     330
+    ],
+    "50ms snapshot 2 (1.24 MB)": [
+     1485,
+     1677
+    ]
+   },
+   "cardsTyped": [
+    5926,
+    4308
+   ],
+   "missingOnEitherDevice": 0,
+   "shownTwice": 0,
+   "shortRuns": {
+    "B1 quiet": [
+     201,
+     206
+    ],
+    "B2 loaded": [
+     119,
+     127
+    ]
+   }
+  },
+  "notChecked": [
+   "gates 1, 2, 4 and 5 beyond reading the record",
+   "the stricter local reading of gate 3"
+  ],
+  "forTheOperator": [
+   "typing is no longer held when a snapshot is installed",
+   "the start bound still fails as in phase 583",
+   "at 1,024 uploads the second snapshot never came due in 34 minutes of heavy typing",
+   "a day with thousands of cards slows every card",
+   "run the next gate after the fixes, with the service outside the harness process"
+  ]
+ }
+}

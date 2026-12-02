@@ -1,0 +1,16 @@
+NONE 58 [] 18 []
+Z1 unit: ['historyReadPacing.test.ts: a paced wait ends the moment its signal stops, and grants nothing after (requirement 3)'] | node: [] 40.0 s
+Z2 unit: [] | node: [] 38.9 s
+Z3 unit: ['historyReadPacing.test.ts: a request that ended on the device without a response keeps its place in the mirror for as long as the service may still be working on it (requirement 1)', 'historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)', 'historyReadPacing.test.ts: a request whose connection fails on its own does not hold a place, so failing sync requests do not hold up a command (requirement 6; the packaged case history.spec.ts:203)'] | node: [] 146.7 s
+Z4 unit: [] | node: [] 37.5 s
+Z5 unit: [] | node: [] 37.3 s
+Z6 unit: [] | node: [] 37.0 s
+Z7 unit: ['historyCommandSteps.test.ts: a refusal for capacity is waited out and signed afresh however many come in a row, for a replay read and for an exchange; any other failure still ends the command at once (phase 578)', 'historyReadPacing.test.ts: a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)'] | node: [] 39.0 s
+Z8 unit: [] | node: [] 40.8 s
+Z14 unit: [] | node: [] 38.0 s
+Z18 unit: [] | node: [] 38.0 s
+Z20 unit: ['historyReadPacing.test.ts: a request that ended on the device without a response keeps its place in the mirror for as long as the service may still be working on it (requirement 1)', 'historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)'] | node: [] 146.3 s
+Z22 unit: ['historyReadPacing.test.ts: a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)', 'historyReadPacing.test.ts: a request that ended on the device without a response keeps its place in the mirror for as long as the service may still be working on it (requirement 1)', 'historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)'] | node: [] 147.7 s
+Z24 unit: [] | node: [] 41.2 s
+wrote /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/578r/out/controls.json
+exit 0

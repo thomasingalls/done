@@ -1,0 +1,256 @@
+// @vitest-environment node
+/** Phase 593 prototype probe (reduced device). Not a product test; filed as `.txt`.
+ *
+ * A real content owner on fake IndexedDB, reduced by the product's own removal, with warm loads
+ * and the baseline continuation (`localBaselineReuse.ts`, rewritten at build time by
+ * `vitest.config.ts` to let an appended installation continue and to fall back on any refusal).
+ * The installation is committed with `appendInbound`, as `installHistory` commits it; the next
+ * load is the readback. The reference is a forced full read of the same store: the complete
+ * baseline replay (`verifyCompleteLocalBaseline`), as a cold open runs it. Verdicts, errors and
+ * the observable view (census, delivery, inbound) must match. */
+import { afterEach, expect, it, vi } from 'vitest';
+import { sign } from 'node:crypto';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { createContentOwner, type ContentCrypto } from '../../src/crdt/contentStore';
+import { extendSpoolWitness } from '../../src/crdt/spoolRecord';
+import { createVerifiedRecords, eraseVerified } from '../../src/crdt/verifiedRecords';
+import { sameAccountLedger, type AccountLedgerView } from '../../src/crdt/incrementalAccountLedger';
+import type { OpenedRecord } from '../../src/crdt/contentRecord';
+import type { LocalBaselineContext } from '../../src/crdt/localBaselineReplay';
+import type { SessionTask } from '../../src/crdt/writeSession';
+import { createHistoryCheckpoint, admitHistoryCheckpoint } from '../../src/crdt/historyCheckpoint';
+import { encodeHistoryInstall, verifyHistoryInstall } from '../../src/crdt/historyInstall';
+import { historyMembership } from '../../account-protocol/admissionHistory';
+import { decodePositionResponse } from '../../account-protocol/positionDecision';
+import { Y } from '../../src/crdt/yjs';
+import { cryptFor, keys } from '../../test/local-baseline/anchor-fixture';
+// @ts-expect-error Shared independent real protocol fixture.
+import { memberFixture } from '../../test/local-baseline/fixtures.mjs';
+
+const H = vi.hoisted(() => ({ replays: 0 }));
+vi.mock('../../src/crdt/localBaselineShadow', async (importOriginal) => {
+  const m = await importOriginal<typeof import('../../src/crdt/localBaselineShadow')>();
+  return {
+    ...m,
+    verifyCompleteLocalBaseline: async (...a: Parameters<typeof m.verifyCompleteLocalBaseline>) => {
+      H.replays++; // counted before it runs, so a refused replay counts too
+      return m.verifyCompleteLocalBaseline(...a);
+    },
+  };
+});
+const VARIANT = process.env['PROTO593_VARIANT'] ?? '';
+const out = (label: string, value: unknown) => process.stderr.write(`P593R ${label} ${JSON.stringify(value)}\n`);
+const message = (e: unknown) => `${(e as Error)?.constructor?.name}: ${(e as Error)?.message}`.slice(0, 160);
+const ZERO = '00'.repeat(32);
+const clean: (() => void)[] = [];
+afterEach(() => {
+  clean.splice(0).forEach((f) => f());
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+const plain: SessionTask = { signal: new AbortController().signal, step: (f) => f(), wait: async (f) => f() };
+
+/** A reduced device: own positions and peer receipts, an optional installation before the
+ * reduction, the reduction, then a suffix. */
+async function reducedDevice(spec: { own: number; peers: number; suffixOwn: number; suffixPeers: number; installBefore: boolean }) {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  vi.stubGlobal('IDBKeyRange', IDBKeyRange);
+  vi.stubEnv('VITE_ACCOUNT_RETENTION', '1');
+  vi.stubEnv('VITE_ACCOUNT_BASELINE_READ', '1');
+  vi.stubEnv('VITE_ACCOUNT_BASELINE_INSTALL', '1');
+  const f = await memberFixture();
+  clean.push(f.clear);
+  const context: LocalBaselineContext = f.ctx;
+  const existing = context.inbound.reader.id, peer = f.f.context.candidate.id, kg = context.inbound.generationKey;
+  const authority = vi.fn(async (task: SessionTask) => {
+    task.step(() => {});
+    return { ...context, identity: { ...context.identity }, route: { ...context.route }, assertCurrent: () => task.step(() => {}) };
+  });
+  const verified = createVerifiedRecords<AccountLedgerView>({ ownResults: true });
+  clean.push(() => verified.clear());
+  let last: AccountLedgerView | undefined;
+  const validate: NonNullable<ContentCrypto['validate']> = async (records, task, _counter, view, baseline) => {
+    if (!baseline) return;
+    await verified.verify(records, (view ?? {}) as never,
+      async () => ({ ...structuredClone(baseline.ledger), baseline: structuredClone({ anchor: baseline.anchor, firstSuffix: baseline.firstSuffix, records: baseline.records }) }) as never,
+      () => task.step(() => {}));
+    eraseVerified(last);
+    last = verified.read(records, (v) => ({ census: v.census, delivery: v.delivery, inbound: v.inbound }) as AccountLedgerView);
+  };
+  const crypt = { ...cryptFor(context.identity, await keys()), reuseOpened: true as const, warmLoads: true as const, readBaseline: true as const, baseline: authority, validate };
+  const owner = createContentOwner(context.identity, 1, crypt);
+  clean.push(() => owner.dispose());
+  await owner.initialize(plain, { intent: '04'.repeat(16), checkCreation() {} });
+  await owner.enableSpool(plain);
+  const rows = f.rows as OpenedRecord[];
+  let persisted = 0;
+  const append = async () => {
+    for (const row of rows.slice(persisted)) {
+      const event = row.kind === 'heads' || (row.kind === 'outbound' && !new TextDecoder().decode(row.bytes).startsWith('["done/source-capture/v1"'));
+      if (event) {
+        const before = await owner.spoolWitness(plain), after = await extendSpoolWitness(before, row.bytes, crypto.subtle);
+        await owner.appendSpool(plain, row, { before, after });
+      } else await owner.append(plain, [row]);
+      persisted++;
+    }
+  };
+  const peerDoc = new Y.Doc({ gc: false });
+  clean.push(() => peerDoc.destroy());
+  const ownLinks: { position: number; link: string }[] = [], peerLinks: { position: number; link: string }[] = [];
+  let lastCp: unknown = null, installed: { sequence: number; hash: string; receiveCuts?: true } | undefined;
+  const appendOwn = async () => {
+    const r = await f.appendOwn();
+    const h = decodePositionResponse(r.proof);
+    if (h.kind === 'accepted') ownLinks.push({ position: h.head.position, link: h.head.link });
+  };
+  const appendPeer = async () => {
+    const r = await f.appendPeer();
+    Y.applyUpdate(peerDoc, r.update);
+    const legacy = JSON.parse(new TextDecoder().decode(r.record));
+    peerLinks.push({ position: legacy[8], link: legacy[10] });
+  };
+  const own = () => ownLinks.at(-1) ?? { position: 0, link: ZERO };
+  const peerHead = () => peerLinks.at(-1) ?? { position: 0, link: ZERO };
+  const snapshot = async (o: { heads?: { credentialId: string; position: number; link: string }[]; record?: Record<string, unknown> } = {}) => {
+    const history = context.route.history!, membership = historyMembership(history);
+    const doc = new Y.Doc({ gc: false });
+    try {
+      Y.applyUpdate(doc, Y.encodeStateAsUpdate(peerDoc));
+      doc.getMap('meta').set('schemaVersion', 4);
+      doc.getMap('meta').set('actor:' + context.route.principal, { kind: 'human', name: 'Fixture', color: 'blue' });
+      const heads = (o.heads ?? [
+        { credentialId: existing, ...own() },
+        { credentialId: peer, ...peerHead() },
+      ]).sort((a, b) => a.credentialId.localeCompare(b.credentialId));
+      const cp = await createHistoryCheckpoint(doc, kg, membership, existing, heads, lastCp as never, async (b) => sign(null, b, f.f.keys.existing).toString('hex'));
+      const admission = await admitHistoryCheckpoint(cp, kg, membership, peer, doc, async (b) => sign(null, b, f.f.keys.new).toString('hex'));
+      const record = encodeHistoryInstall({ version: 2, baseline: context.inbound.baseline.id, workspace: context.route.workspace, lineage: context.inbound.authority.lineage, epoch: context.route.epoch, head: context.inbound.authority.head, reader: existing, checkpoint: cp, admission, ...(o.record ?? {}) } as never);
+      return { cp, record, state: new Uint8Array(Y.encodeStateAsUpdate(doc)) };
+    } finally {
+      doc.destroy();
+    }
+  };
+  const derive = async (s: Awaited<ReturnType<typeof snapshot>>, commit: boolean) => {
+    try {
+      const v = await verifyHistoryInstall(context.inbound, s.record, installed, { assertCurrent() {} }, false);
+      if (commit) (installed = v.installed), (lastCp = s.cp);
+      return v.update;
+    } catch {
+      return s.state;
+    }
+  };
+  for (let i = 0; i < Math.max(spec.own, spec.peers); i++) {
+    if (i < spec.own) await appendOwn();
+    if (i < spec.peers) await appendPeer();
+  }
+  if (spec.installBefore) {
+    const s = await snapshot();
+    const u = await derive(s, true);
+    rows.push({ seq: rows.length + 1, gen: 1, kind: 'update', bytes: u }, { seq: rows.length + 2, gen: 1, kind: 'heads', bytes: s.record });
+  }
+  await append();
+  const removed = await owner.removeHistory(plain, async () => {}, () => {}, 0);
+  if (removed.kind !== 'removed') throw Error('Reduction did not complete: ' + removed.kind);
+  const frontier = { own: own(), peer: peerHead() };
+  for (const r of (await owner.loadAccount(plain)).records) r.bytes.fill(0);
+  for (let i = 0; i < Math.max(spec.suffixOwn, spec.suffixPeers); i++) {
+    if (i < spec.suffixOwn) await appendOwn();
+    if (i < spec.suffixPeers) await appendPeer();
+  }
+  await append();
+  const adopted = await owner.loadAccount(plain);
+  if (adopted.kind !== 'baseline-plus-suffix') throw Error('Expected a reduced owner');
+  for (const r of adopted.records) r.bytes.fill(0);
+  // A warm load: the baseline continuation is now seeded.
+  for (const r of (await owner.loadAccount(plain)).records) r.bytes.fill(0);
+  /** Commit an installation as installHistory does: one batch, one witness step. */
+  const commit = async (batch: { kind: 'update' | 'heads'; bytes: Uint8Array }[]) => {
+    const heads = batch.filter((r) => r.kind === 'heads');
+    const before = await owner.spoolWitness(plain);
+    let after = before;
+    for (const h of heads) after = await extendSpoolWitness(after, h.bytes, crypto.subtle);
+    await owner.appendInbound(plain, batch, { before, after, beforeCommit: async () => {} });
+  };
+  return { owner, existing, peer, snapshot, derive, commit, frontier, own, peerHead, ownLinks, peerLinks, last: () => last, records: () => rows.length };
+}
+
+async function readback(d: Awaited<ReturnType<typeof reducedDevice>>) {
+  const counts = ((globalThis as { __P593_COUNTS?: Record<string, number> }).__P593_COUNTS ??= {});
+  const replays = H.replays, fallbacks = counts['reducedFallbacks'] ?? 0;
+  let ok = true, error = '';
+  const at = performance.now();
+  try {
+    for (const r of (await d.owner.loadAccount(plain)).records) r.bytes.fill(0);
+  } catch (e) {
+    ok = false;
+    error = message(e);
+  }
+  const ms = performance.now() - at;
+  const path = (counts['reducedFallbacks'] ?? 0) > fallbacks ? 'fallback' : H.replays > replays ? 'full' : 'continued';
+  const view = ok ? structuredClone(d.last()) : undefined;
+  // Reference: a forced full read of the same store, the complete baseline replay.
+  d.owner.requestReferenceRead();
+  let rOk = true, rError = '';
+  const rAt = performance.now();
+  try {
+    for (const r of (await d.owner.loadAccount(plain)).records) r.bytes.fill(0);
+  } catch (e) {
+    rOk = false;
+    rError = message(e);
+  }
+  const rMs = performance.now() - rAt;
+  const sameView = ok && rOk ? sameAccountLedger(view!, d.last()!) : undefined;
+  const foldDue = rOk ? d.last()!.inbound.foldDue === true : undefined;
+  return { path, cont: ok ? 'accept' : error, full: rOk ? 'accept' : rError, ...(sameView !== undefined ? { sameView } : {}), ...(foldDue !== undefined ? { foldDue } : {}), agree: ok === rOk && (ok ? sameView : error === rError), ms: { cont: Math.round(ms), full: Math.round(rMs) } };
+}
+
+const SPEC = { own: 6, peers: 8, suffixOwn: 3, suffixPeers: 5, installBefore: true };
+// Cuts below the frontier need no earlier checkpoint: a checkpoint's cuts never move backward.
+const NO_EARLIER = new Set(['peer-cut-below-frontier-fold-due', 'own-cut-below-frontier-fold-due', 'peer-cut-conflicts-at-frontier', 'peer-cut-below-frontier-wrong-link', 'cuts-at-frontier-no-earlier']);
+type D = Awaited<ReturnType<typeof reducedDevice>>;
+const CASES: [string, (d: D) => Promise<{ kind: 'update' | 'heads'; bytes: Uint8Array }[]>][] = [
+  ['honest-above-frontier', async (d) => { const s = await d.snapshot(); return [{ kind: 'update', bytes: await d.derive(s, false) }, { kind: 'heads', bytes: s.record }]; }],
+  ['cuts-at-frontier-no-earlier', async (d) => { const s = await d.snapshot({ heads: [{ credentialId: d.existing, ...d.frontier.own }, { credentialId: d.peer, ...d.frontier.peer }] }); return [{ kind: 'update', bytes: await d.derive(s, false) }, { kind: 'heads', bytes: s.record }]; }],
+  ['cuts-at-frontier', async (d) => { const s = await d.snapshot({ heads: [{ credentialId: d.existing, ...d.frontier.own }, { credentialId: d.peer, ...d.frontier.peer }] }); return [{ kind: 'update', bytes: await d.derive(s, false) }, { kind: 'heads', bytes: s.record }]; }],
+  ['peer-cut-below-frontier-fold-due', async (d) => { const k = d.peerLinks[d.frontier.peer.position - 3]!; const s = await d.snapshot({ heads: [{ credentialId: d.existing, ...d.own() }, { credentialId: d.peer, ...k }] }); return [{ kind: 'update', bytes: await d.derive(s, false) }, { kind: 'heads', bytes: s.record }]; }],
+  ['own-cut-below-frontier-fold-due', async (d) => { const k = d.ownLinks[d.frontier.own.position - 3]!; const s = await d.snapshot({ heads: [{ credentialId: d.existing, ...k }, { credentialId: d.peer, ...d.peerHead() }] }); return [{ kind: 'update', bytes: await d.derive(s, false) }, { kind: 'heads', bytes: s.record }]; }],
+  ['peer-cut-conflicts-at-frontier', async (d) => { const s = await d.snapshot({ heads: [{ credentialId: d.existing, ...d.own() }, { credentialId: d.peer, position: d.frontier.peer.position, link: 'ef'.repeat(32) }] }); return [{ kind: 'update', bytes: s.state }, { kind: 'heads', bytes: s.record }]; }],
+  ['peer-cut-below-frontier-wrong-link', async (d) => { const s = await d.snapshot({ heads: [{ credentialId: d.existing, ...d.own() }, { credentialId: d.peer, position: d.frontier.peer.position - 2, link: 'ef'.repeat(32) }] }); return [{ kind: 'update', bytes: s.state }, { kind: 'heads', bytes: s.record }]; }],
+  ['own-cut-wrong-link-above-frontier', async (d) => { const s = await d.snapshot({ heads: [{ credentialId: d.existing, position: d.own().position, link: 'ef'.repeat(32) }, { credentialId: d.peer, ...d.peerHead() }] }); return [{ kind: 'update', bytes: s.state }, { kind: 'heads', bytes: s.record }]; }],
+  ['update-missing', async (d) => { const s = await d.snapshot(); return [{ kind: 'heads', bytes: s.record }]; }],
+  ['forged-reader', async (d) => { const s = await d.snapshot({ record: { reader: d.peer } }); return [{ kind: 'update', bytes: s.state }, { kind: 'heads', bytes: s.record }]; }],
+  ['installation-twice', async (d) => { const s = await d.snapshot(); const u = await d.derive(s, false); return [{ kind: 'update', bytes: u }, { kind: 'heads', bytes: s.record }, { kind: 'update', bytes: u }, { kind: 'heads', bytes: s.record }]; }],
+];
+
+it('phase 593: the reduced readback continuation against the complete baseline replay', async () => {
+  let total = 0, disagreements = 0;
+  const only = process.env['PROTO593_REDUCED_CASES'];
+  for (const [name, build] of CASES) {
+    if (only && !only.split(',').includes(name)) continue;
+    const d = await reducedDevice({ ...SPEC, installBefore: !NO_EARLIER.has(name) });
+    let r;
+    try {
+      await d.commit(await build(d));
+      r = await readback(d);
+    } catch (e) {
+      r = { notConstructible: message(e) };
+    }
+    if ('agree' in r) {
+      total++;
+      if (!r.agree) disagreements++;
+    }
+    out('case', { case: name, records: d.records(), ...r });
+    clean.splice(0).forEach((f) => f());
+  }
+  if (process.env['PROTO593_REDUCED_TIMING']) {
+    const big = Number(process.env['PROTO593_REDUCED_TIMING']);
+    const d = await reducedDevice({ own: 20, peers: 20, suffixOwn: big, suffixPeers: big * 2, installBefore: true });
+    const s = await d.snapshot();
+    await d.commit([{ kind: 'update', bytes: await d.derive(s, false) }, { kind: 'heads', bytes: s.record }]);
+    out('timing', { records: d.records(), ...(await readback(d)) });
+  }
+  out('summary', { variant: VARIANT || 'prototype', total, disagreements });
+  if (!VARIANT) expect(disagreements).toBe(0);
+  else expect(disagreements).toBeGreaterThan(0);
+});

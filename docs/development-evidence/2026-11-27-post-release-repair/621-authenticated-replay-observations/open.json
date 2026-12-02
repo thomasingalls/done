@@ -1,0 +1,84 @@
+[
+  {
+    "rows": 36864,
+    "arms": [
+      {
+        "enabled": false,
+        "ms": 16088.599998474121,
+        "checks": [],
+        "counts": {
+          "content": 8202,
+          "heads": 16376,
+          "outbound": 12286
+        },
+        "heapSamples": 19,
+        "peakHeap": 843684286,
+        "heapOverStart": 771601394
+      },
+      {
+        "enabled": true,
+        "ms": 16250.5,
+        "checks": [
+          {
+            "rows": 36864,
+            "sources": 8192,
+            "verdict": "covered",
+            "extractMs": 84.60000038146973,
+            "compareMs": 150.39999961853027,
+            "ms": 235,
+            "originalBytes": 163328
+          }
+        ],
+        "counts": {
+          "content": 8202,
+          "heads": 16376,
+          "outbound": 12286
+        },
+        "heapSamples": 19,
+        "peakHeap": 934031454,
+        "heapOverStart": 665618828
+      }
+    ]
+  },
+  {
+    "rows": 44900,
+    "arms": [
+      {
+        "enabled": false,
+        "ms": 19797.10000038147,
+        "checks": [],
+        "counts": {
+          "content": 9987,
+          "heads": 19948,
+          "outbound": 14965
+        },
+        "heapSamples": 19,
+        "peakHeap": 1058511543,
+        "heapOverStart": 975015831
+      },
+      {
+        "enabled": true,
+        "ms": 19974.39999961853,
+        "checks": [
+          {
+            "rows": 44900,
+            "sources": 9978,
+            "verdict": "covered",
+            "extractMs": 98.60000038146973,
+            "compareMs": 217.70000076293945,
+            "ms": 316.3000011444092,
+            "originalBytes": 199048
+          }
+        ],
+        "counts": {
+          "content": 9987,
+          "heads": 19948,
+          "outbound": 14965
+        },
+        "heapSamples": 19,
+        "peakHeap": 1185530539,
+        "heapOverStart": 863524457
+      }
+    ]
+  }
+]

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from 'vitest';
+import { CoverageIdentityConflict } from '../src/crdt/localBaselineError';
 import { createNativeEnrollmentController } from '../src/crdt/workerEnrollment';
 import type { NativeCeremonyUiContext } from '../src/crdt/workerCeremonyUi';
 const mocks = vi.hoisted(() => ({ create: vi.fn() }));
@@ -16,7 +17,8 @@ it('reports the original refusal after native work settles without advancing sav
   const refresh = vi
       .fn()
       .mockRejectedValueOnce(Error('Saved participant differs from this device.'))
-      .mockResolvedValueOnce({ kind: 'waiting', message: 'Waiting' }),
+      .mockResolvedValueOnce({ kind: 'waiting', message: 'Waiting' })
+      .mockRejectedValueOnce(new CoverageIdentityConflict()),
     close = vi.fn(async () => {}),
     execution = { open: vi.fn() };
   mocks.create.mockResolvedValue({ refresh, close });
@@ -42,5 +44,9 @@ it('reports the original refusal after native work settles without advancing sav
   await owner.command({ command: 'refresh' }).run();
   expect(owner.snapshot()['error']).toBe('');
   expect(owner.snapshot()['state']).toEqual({ kind: 'waiting', message: 'Waiting' });
+  await owner.command({ command: 'refresh' }).run();
+  expect(owner.snapshot()['error']).toBe(
+    'Two saved records disagree about the same edit. Keep this copy and open another device to check your writing.',
+  );
   await owner.close();
 });

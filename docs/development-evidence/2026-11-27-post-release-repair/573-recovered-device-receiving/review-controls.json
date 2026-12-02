@@ -1,0 +1,54 @@
+{
+  "head": "aa2ff4e5b",
+  "NONE": {
+    "exit": 0,
+    "tests": "50 passed (50)",
+    "failed": []
+  },
+  "V1": {
+    "exit": 1,
+    "tests": "1 failed | 49 passed (50)",
+    "failed": [
+      "keeps ordinary admission, another digest, the wrong reader, publisher and authority head ineligible 21ms",
+      "test/recoveredSelfRead.test.ts > keeps ordinary admission, another digest, the wrong reader, publisher and authority head ineligible"
+    ]
+  },
+  "V2": {
+    "exit": 1,
+    "tests": "1 failed | 49 passed (50)",
+    "failed": [
+      "accepts the exact historical recovery for a signed self-check, including after a later admission 40ms",
+      "test/recoveredSelfRead.test.ts > accepts the exact historical recovery for a signed self-check, including after a later admission"
+    ]
+  },
+  "V3": {
+    "exit": 1,
+    "tests": "2 failed | 48 passed (50)",
+    "failed": [
+      "accepts the exact historical recovery for a signed self-check, including after a later admission 39ms",
+      "keeps ordinary admission, another digest, the wrong reader, publisher and authority head ineligible 22ms",
+      "test/recoveredSelfRead.test.ts > accepts the exact historical recovery for a signed self-check, including after a later admission",
+      "test/recoveredSelfRead.test.ts > keeps ordinary admission, another digest, the wrong reader, publisher and authority head ineligible"
+    ]
+  },
+  "V4": {
+    "exit": 1,
+    "tests": "2 failed | 48 passed (50)",
+    "failed": [
+      "accepts the exact historical recovery for a signed self-check, including after a later admission 39ms",
+      "keeps ordinary admission, another digest, the wrong reader, publisher and authority head ineligible 18ms",
+      "test/recoveredSelfRead.test.ts > accepts the exact historical recovery for a signed self-check, including after a later admission",
+      "test/recoveredSelfRead.test.ts > keeps ordinary admission, another digest, the wrong reader, publisher and authority head ineligible"
+    ]
+  },
+  "V5": {
+    "exit": 0,
+    "tests": "50 passed (50)",
+    "failed": []
+  },
+  "V6": {
+    "exit": 0,
+    "tests": "50 passed (50)",
+    "failed": []
+  }
+}

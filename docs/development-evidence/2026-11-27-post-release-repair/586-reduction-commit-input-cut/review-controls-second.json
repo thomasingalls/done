@@ -1,0 +1,63 @@
+{
+ "before": {
+  "src/crdt/accountReceive.ts": "e070caaef33de47b39c90076c03a690673e474b9cd24e53e1dde694abac5ca55",
+  "src/crdt/reductionInputCut.ts": "ccb3895eae6732dfd9b63593aa9dfa8f8bd0b2a8816fd930b105b78f87b33396"
+ },
+ "results": {
+  "NONE": {
+   "unit": {
+    "passed": 42,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "C2": {
+   "file": "src/crdt/accountReceive.ts",
+   "what": "the owner runs the commit without the watcher: input never ends an attempt",
+   "tests": [
+    "test/reductionInputCut.test.ts",
+    "test/reductionInputCutQueue.test.ts"
+   ],
+   "unit": {
+    "passed": 41,
+    "failed": [
+     "reductionInputCut.test.ts: phase 586, at review: the owner gives the fenced commit the watcher, passes it to the storage steps, and keeps the session open only for the watcher\u2019s own cut (source text)"
+    ],
+    "exit": 1
+   },
+   "seconds": 3.7
+  },
+  "C3": {
+   "file": "src/crdt/accountReceive.ts",
+   "what": "the owner closes the session on any failure after the first write, the watcher's cut included",
+   "tests": [
+    "test/reductionInputCut.test.ts",
+    "test/reductionInputCutQueue.test.ts"
+   ],
+   "unit": {
+    "passed": 41,
+    "failed": [
+     "reductionInputCut.test.ts: phase 586, at review: the owner gives the fenced commit the watcher, passes it to the storage steps, and keeps the session open only for the watcher\u2019s own cut (source text)"
+    ],
+    "exit": 1
+   },
+   "seconds": 3.7
+  },
+  "C4": {
+   "file": "src/crdt/accountReceive.ts",
+   "what": "the owner does not hand the watcher to the commit's storage steps: input ends an attempt only before its first read",
+   "tests": [
+    "test/reductionInputCut.test.ts",
+    "test/reductionInputCutQueue.test.ts"
+   ],
+   "unit": {
+    "passed": 41,
+    "failed": [
+     "reductionInputCut.test.ts: phase 586, at review: the owner gives the fenced commit the watcher, passes it to the storage steps, and keeps the session open only for the watcher\u2019s own cut (source text)"
+    ],
+    "exit": 1
+   },
+   "seconds": 3.7
+  }
+ }
+}

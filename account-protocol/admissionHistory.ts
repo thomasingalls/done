@@ -71,6 +71,8 @@ interface ContinuationTimeline {
   publishers: ReadonlyMap<string, PublisherTimeline>;
 }
 const timelines = new WeakMap<AdmissionHistory, ContinuationTimeline>();
+// Indexed by the exact verified transition, including when reached via a later publisher history.
+const recoveryCheckpointDigests = new WeakMap<VerifiedMembership, string>();
 const requireHistory = (history: AdmissionHistory) => {
   if (!verified.has(history)) throw Error('Unverified admission history');
   return history;
@@ -307,6 +309,8 @@ export async function extendMembershipHistory(
                 verifyMembershipCertification(proof, timeline.membership, checkpoint),
               );
   const state = membershipState(membership);
+  if (proof.kind === 'recovery-successor')
+    recoveryCheckpointDigests.set(membership, proof.epoch.intent.checkpointDigest);
   const current = captureAuthority({
     ...root.current,
     tip: state.epoch,
@@ -392,6 +396,9 @@ export function historyMembershipAt(history: AdmissionHistory, epoch: number): V
     state = timelines.get(publisherRoots.get(h) ?? h)?.memberships.get(epoch);
   if (!state) throw Error('Unknown historical membership');
   return state;
+}
+export function historyRecoveryCheckpointDigest(history: AdmissionHistory, epoch: number) {
+  return recoveryCheckpointDigests.get(historyMembershipAt(history, epoch));
 }
 /** Read the verified roster, including candidates not yet certified for sync. */
 export function historyDevices(history: AdmissionHistory) {

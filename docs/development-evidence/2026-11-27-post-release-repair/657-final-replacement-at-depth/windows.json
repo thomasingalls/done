@@ -1,0 +1,38 @@
+[
+  {
+    "records": 36864,
+    "outcome": "installed",
+    "hold": 1036.2,
+    "key": 531.0,
+    "reserve": 245.9,
+    "replacement": 488.4,
+    "fullCensus": true
+  },
+  {
+    "records": 36864,
+    "outcome": "aborted",
+    "hold": 456.7,
+    "key": 236.7,
+    "reserve": 202.3,
+    "replacement": null,
+    "fullCensus": false
+  },
+  {
+    "records": 44900,
+    "outcome": "installed",
+    "hold": 959.8,
+    "key": 487.0,
+    "reserve": 241.1,
+    "replacement": 506.5,
+    "fullCensus": true
+  },
+  {
+    "records": 44900,
+    "outcome": "aborted",
+    "hold": 601.8,
+    "key": 336.1,
+    "reserve": 243.0,
+    "replacement": null,
+    "fullCensus": false
+  }
+]

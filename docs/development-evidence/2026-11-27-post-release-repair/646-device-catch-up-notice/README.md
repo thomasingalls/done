@@ -1,0 +1,9 @@
+# Receiving a snapshot this device cannot use
+
+The visible receive notice and Account details distinguish a signed snapshot whose certified generation opener is absent, a snapshot over the existing install bound, a retired cut the device cannot prove, and a verified fold waiting for local readiness. A missing opener is identified only after checking scope, membership, the snapshot and admission signatures, and the installed predecessor. A corrupt signature and a present but incorrect key remain integrity failures. The retained opener is copied at operation entry as before. Removal follows the existing separate membership path.
+
+A single unavailable page or transient network failure cannot identify a missing key or prove service pruning. The notice for an unproved cut explains the consequence conditionally. Its Retry receiving action clears the scheduling suppression for the skipped snapshot and asks for a fresh catalog and proof. It preserves the standing warning and receive cursors. A newer snapshot or authority can also cause a fresh check. A verified fold waiting on local storage keeps its existing readiness path. There is no destructive action, replacement installation, or guided re-sync in this phase.
+
+Nine generated installation checks passed, including missing-key, supplied-key, invalid admission with the same key absent, retained-key capture across an asynchronous check and prepared/full fold equivalence. The four focused notice, session bridge, receive scheduler and retired-cut suites passed 59 checks. Ordinary transport refusal alone produced no snapshot-key notice. The native mixed-version flows exercised normal recovery of history; the missing-key case used a generated signed fixture.
+
+New copy is in [SyncNotice](../../../../src/ui/SyncNotice.tsx). It says what this device can verify about the current snapshot and preserves access to its existing writing.

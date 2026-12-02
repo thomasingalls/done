@@ -1,0 +1,27 @@
+#!/bin/zsh
+# lab579: put the lab harness in scripts/performance/lab579, build the tip lab bundle with the
+# released flags, run tip0, tip50, tip0b one at a time, remove the harness from scripts. Every step
+# has a deadline. (Phase 578's lab-round2.sh, paths moved.)
+set -u
+W=/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+L=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/579b/lab
+RUNS=${1:-"tip0 0 tip
+tip50 50 tip
+tip0b 0 tip"}
+cd $W || exit 2
+mkdir -p scripts/performance/lab579
+cp $L/src/harness.ts $L/src/playwright.config.ts $L/src/vite.config.ts $L/src/instrument.ts scripts/performance/lab579/
+echo "lab build start $(date +%T)" >> $L/runs/index.txt
+rm -rf $L/builds/tip
+VITE_ACCOUNT_LEDGER=incremental VITE_ACCOUNT_BATCH=coordinated-2000 VITE_ACCOUNT_RETENTION_AUTO=1 VITE_ACCOUNT_RETENTION_RESUME=1 VITE_ACCOUNT_RANGE_RECEIVE=1 VITE_ACCOUNT_HISTORY_AUTO=0 \
+  timeout 600 pnpm exec vite build --config scripts/performance/lab579/vite.config.ts --minify false --outDir $L/builds/tip > $L/runs/build-tip.log 2>&1
+RC=$?
+echo "lab build exit $RC $(date +%T); progress text in bundle: $(grep -rl 'reading uploads to make a snapshot' $L/builds/tip | wc -l | tr -d ' '); rule anchor: $(grep -rl 'paced(waiter.since, now, rule)' $L/builds/tip | wc -l | tr -d ' ')" >> $L/runs/index.txt
+if [ $RC -ne 0 ]; then rm -rf scripts/performance/lab579; exit $RC; fi
+print -r -- "$RUNS" | while read -r name rtt build; do
+  [ -z "$name" ] && continue
+  $L/run.sh "$name" "$rtt" "$build" < /dev/null
+  echo "$name rc=$?" >> $L/runs/index.txt
+done
+rm -rf scripts/performance/lab579
+echo "lab harness removed $(date +%T); left: $(ls scripts/performance | grep -c lab579)" >> $L/runs/index.txt

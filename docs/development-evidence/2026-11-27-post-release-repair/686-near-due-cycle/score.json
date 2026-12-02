@@ -1,0 +1,725 @@
+{
+  "name": "phase686-cycle.json",
+  "rtt": 0,
+  "stoppedBy": "pruned-and-quiet",
+  "typingSeconds": 487,
+  "gate1": {
+    "devices": {
+      "A": {
+        "starts": [
+          {
+            "command": "inspect",
+            "due": 1796128771113,
+            "start": 1796128831180.005,
+            "durableAfterBoundMs": 67,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796128831734,
+            "start": 1796128909150.002,
+            "durableAfterBoundMs": 0,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "create",
+            "due": 1796128909892,
+            "start": 1796128971155.005,
+            "durableAfterBoundMs": 1263,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796128984928,
+            "start": 1796129045215.005,
+            "durableAfterBoundMs": 287,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796129061200,
+            "start": 1796129122274.005,
+            "durableAfterBoundMs": 1074,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "resume",
+            "due": 1796129124451,
+            "start": 1796129185309.005,
+            "durableAfterBoundMs": 858,
+            "recheckAfterBoundMs": 0
+          }
+        ],
+        "failures": [],
+        "pass": true
+      },
+      "B": {
+        "starts": [
+          {
+            "command": "inspect",
+            "due": 1796128836906,
+            "start": 1796128896929.005,
+            "durableAfterBoundMs": 23,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796128897642,
+            "start": 1796128976149.005,
+            "durableAfterBoundMs": 22,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796128977172,
+            "start": 1796129038069,
+            "durableAfterBoundMs": 896,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "verify",
+            "due": 1796129039387,
+            "start": 1796129099761.005,
+            "durableAfterBoundMs": 374,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "inspect",
+            "due": 1796129112975,
+            "start": 1796129174382.005,
+            "durableAfterBoundMs": 1407,
+            "recheckAfterBoundMs": 0
+          },
+          {
+            "command": "prune",
+            "due": 1796129112975,
+            "start": 1796129176825.005,
+            "durableAfterBoundMs": 3849,
+            "recheckAfterBoundMs": 1814.9951171875
+          }
+        ],
+        "failures": [],
+        "pass": true
+      }
+    },
+    "pass": true
+  },
+  "gate2": {
+    "create": 1,
+    "verify": 1,
+    "prune": 1,
+    "resume": 1,
+    "discard": 0,
+    "inspect": 8,
+    "failed": [],
+    "parked": [],
+    "halted": {
+      "A": 0,
+      "B": 0
+    },
+    "times": [
+      [
+        "A",
+        "create",
+        199.9,
+        13.8
+      ],
+      [
+        "B",
+        "verify",
+        328.5,
+        13.2
+      ],
+      [
+        "B",
+        "prune",
+        405.6,
+        3.0
+      ],
+      [
+        "A",
+        "resume",
+        414.1,
+        2.4
+      ]
+    ],
+    "inspectSeconds": [
+      0.6,
+      0.7,
+      0.7,
+      1.0,
+      1.3,
+      1.3,
+      2.2,
+      1.8
+    ],
+    "pass": true
+  },
+  "installs": {
+    "A": [
+      {
+        "at": 0.6,
+        "result": [
+          "installed",
+          null
+        ],
+        "update": 1380,
+        "rows": 7205,
+        "storageTask": 1154,
+        "pageWait": 25,
+        "handoff": "prepared",
+        "fetchToResult": 1307
+      },
+      {
+        "at": 340.8,
+        "result": [
+          "installed",
+          null
+        ],
+        "update": 327431,
+        "rows": 11359,
+        "storageTask": 2954,
+        "pageWait": 111,
+        "handoff": "prepared",
+        "fetchToResult": 3561
+      }
+    ],
+    "B": [
+      {
+        "at": 65.9,
+        "result": [
+          "installed",
+          null
+        ],
+        "update": 1380,
+        "rows": 2707,
+        "storageTask": 445,
+        "pageWait": 7,
+        "handoff": "prepared",
+        "fetchToResult": 541
+      },
+      {
+        "at": 344.0,
+        "result": [
+          "installed",
+          null
+        ],
+        "update": 327431,
+        "rows": 6709,
+        "storageTask": 2256,
+        "pageWait": 112,
+        "handoff": "prepared",
+        "fetchToResult": 2796
+      }
+    ]
+  },
+  "gate3": {
+    "A": {
+      "idleN": 616,
+      "idleMax": 727,
+      "idleP50": 157,
+      "bound": 1454,
+      "gatedN": 209,
+      "gatedMax": 609,
+      "maxBy": {
+        "install": 222,
+        "command": 609,
+        "admission": 604
+      },
+      "nBy": {
+        "install": 59,
+        "command": 106,
+        "admission": 44
+      },
+      "over": [],
+      "overN": 0,
+      "heldMax": 298,
+      "errors": 0,
+      "typed": 1217
+    },
+    "B": {
+      "idleN": 543,
+      "idleMax": 765,
+      "idleP50": 184,
+      "bound": 1530,
+      "gatedN": 212,
+      "gatedMax": 527,
+      "maxBy": {
+        "install": 301,
+        "command": 506,
+        "admission": 527
+      },
+      "nBy": {
+        "install": 63,
+        "command": 104,
+        "admission": 45
+      },
+      "over": [],
+      "overN": 0,
+      "heldMax": 0,
+      "errors": 0,
+      "typed": 1052
+    }
+  },
+  "gate3pass": true,
+  "gate3local": [
+    {
+      "what": "A inspect",
+      "at": 59.9,
+      "seconds": 0.6,
+      "A": {
+        "max": 39,
+        "n": 2,
+        "localIdleN": 203,
+        "localIdleMax": 297,
+        "localBound": 594,
+        "over": 0
+      },
+      "B": {
+        "max": null,
+        "n": 0,
+        "localIdleN": 130,
+        "localIdleMax": 207,
+        "localBound": 414,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 125.7,
+      "seconds": 0.7,
+      "A": {
+        "max": 82,
+        "n": 2,
+        "localIdleN": 283,
+        "localIdleMax": 297,
+        "localBound": 594,
+        "over": 0
+      },
+      "B": {
+        "max": 76,
+        "n": 1,
+        "localIdleN": 209,
+        "localIdleMax": 229,
+        "localBound": 458,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 137.9,
+      "seconds": 0.7,
+      "A": {
+        "max": 218,
+        "n": 2,
+        "localIdleN": 313,
+        "localIdleMax": 447,
+        "localBound": 894,
+        "over": 0
+      },
+      "B": {
+        "max": 78,
+        "n": 2,
+        "localIdleN": 240,
+        "localIdleMax": 362,
+        "localBound": 724,
+        "over": 0
+      }
+    },
+    {
+      "what": "A create",
+      "at": 199.9,
+      "seconds": 13.8,
+      "A": {
+        "max": 330,
+        "n": 35,
+        "localIdleN": 343,
+        "localIdleMax": 447,
+        "localBound": 894,
+        "over": 0
+      },
+      "B": {
+        "max": 230,
+        "n": 35,
+        "localIdleN": 343,
+        "localIdleMax": 438,
+        "localBound": 876,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 204.9,
+      "seconds": 1.0,
+      "A": {
+        "max": 330,
+        "n": 2,
+        "localIdleN": 336,
+        "localIdleMax": 447,
+        "localBound": 894,
+        "over": 0
+      },
+      "B": {
+        "max": 230,
+        "n": 2,
+        "localIdleN": 336,
+        "localIdleMax": 438,
+        "localBound": 876,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 266.8,
+      "seconds": 1.3,
+      "A": {
+        "max": 154,
+        "n": 3,
+        "localIdleN": 306,
+        "localIdleMax": 529,
+        "localBound": 1058,
+        "over": 0
+      },
+      "B": {
+        "max": 302,
+        "n": 4,
+        "localIdleN": 306,
+        "localIdleMax": 452,
+        "localBound": 904,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 274.0,
+      "seconds": 1.3,
+      "A": {
+        "max": 430,
+        "n": 4,
+        "localIdleN": 324,
+        "localIdleMax": 529,
+        "localBound": 1058,
+        "over": 0
+      },
+      "B": {
+        "max": 174,
+        "n": 4,
+        "localIdleN": 324,
+        "localIdleMax": 452,
+        "localBound": 904,
+        "over": 0
+      }
+    },
+    {
+      "what": "B verify",
+      "at": 328.5,
+      "seconds": 13.2,
+      "A": {
+        "max": 609,
+        "n": 33,
+        "localIdleN": 303,
+        "localIdleMax": 529,
+        "localBound": 1058,
+        "over": 0
+      },
+      "B": {
+        "max": 506,
+        "n": 33,
+        "localIdleN": 303,
+        "localIdleMax": 452,
+        "localBound": 904,
+        "over": 0
+      }
+    },
+    {
+      "what": "admission B",
+      "at": 341.7,
+      "seconds": 20.0,
+      "A": {
+        "max": 604,
+        "n": 53,
+        "localIdleN": 353,
+        "localIdleMax": 727,
+        "localBound": 1454,
+        "over": 0
+      },
+      "B": {
+        "max": 527,
+        "n": 50,
+        "localIdleN": 353,
+        "localIdleMax": 765,
+        "localBound": 1530,
+        "over": 0
+      }
+    },
+    {
+      "what": "A inspect",
+      "at": 351.0,
+      "seconds": 2.2,
+      "A": {
+        "max": 432,
+        "n": 6,
+        "localIdleN": 332,
+        "localIdleMax": 529,
+        "localBound": 1058,
+        "over": 0
+      },
+      "B": {
+        "max": 299,
+        "n": 5,
+        "localIdleN": 331,
+        "localIdleMax": 452,
+        "localBound": 904,
+        "over": 0
+      }
+    },
+    {
+      "what": "B inspect",
+      "at": 403.1,
+      "seconds": 1.8,
+      "A": {
+        "max": 383,
+        "n": 5,
+        "localIdleN": 282,
+        "localIdleMax": 727,
+        "localBound": 1454,
+        "over": 0
+      },
+      "B": {
+        "max": 400,
+        "n": 5,
+        "localIdleN": 283,
+        "localIdleMax": 765,
+        "localBound": 1530,
+        "over": 0
+      }
+    },
+    {
+      "what": "B prune",
+      "at": 405.6,
+      "seconds": 3.0,
+      "A": {
+        "max": 257,
+        "n": 8,
+        "localIdleN": 282,
+        "localIdleMax": 727,
+        "localBound": 1454,
+        "over": 0
+      },
+      "B": {
+        "max": 481,
+        "n": 8,
+        "localIdleN": 283,
+        "localIdleMax": 765,
+        "localBound": 1530,
+        "over": 0
+      }
+    },
+    {
+      "what": "A resume",
+      "at": 414.1,
+      "seconds": 2.4,
+      "A": {
+        "max": 577,
+        "n": 6,
+        "localIdleN": 282,
+        "localIdleMax": 727,
+        "localBound": 1454,
+        "over": 0
+      },
+      "B": {
+        "max": 380,
+        "n": 7,
+        "localIdleN": 283,
+        "localIdleMax": 765,
+        "localBound": 1530,
+        "over": 0
+      }
+    }
+  ],
+  "gate3localPass": true,
+  "gate4": {
+    "idleN": 1086,
+    "idleMax": 11829.39990234375,
+    "bound": 23658.7998046875,
+    "duringN": 205,
+    "duringMax": 13125.10009765625,
+    "allMax": 13125.10009765625,
+    "medianAll": 4014.300048828125,
+    "over": 0,
+    "notSeen": 0,
+    "bound583": 77700,
+    "pass": true,
+    "passAgainst583": true
+  },
+  "gate5": {
+    "history": 0,
+    "other": 0,
+    "otherRows": [],
+    "requests": 2214,
+    "page429": 0,
+    "pass": true
+  },
+  "hints": {
+    "A": {
+      "hints": 5,
+      "whilePaused": 0,
+      "whileRunning": 1,
+      "recheckSame": 0,
+      "recheckChanged": 0,
+      "rechecks": []
+    },
+    "B": {
+      "hints": 5,
+      "whilePaused": 3,
+      "whileRunning": 1,
+      "recheckSame": 1,
+      "recheckChanged": 1,
+      "rechecks": [
+        [
+          268.2,
+          "create",
+          false
+        ],
+        [
+          405.0,
+          "prune",
+          true
+        ]
+      ]
+    }
+  },
+  "due": {
+    "A": {
+      "uploads": [
+        [
+          60.5,
+          1,
+          1106
+        ],
+        [
+          138.7,
+          1,
+          1302
+        ],
+        [
+          275.3,
+          1,
+          1540
+        ],
+        [
+          353.2,
+          2,
+          196
+        ]
+      ],
+      "decided": [
+        [
+          60.5,
+          1,
+          17.4
+        ],
+        [
+          138.7,
+          1,
+          -60.8
+        ]
+      ]
+    },
+    "B": {
+      "uploads": [
+        [
+          126.4,
+          1,
+          1273
+        ],
+        [
+          205.9,
+          1,
+          1439
+        ],
+        [
+          268.2,
+          1,
+          1531
+        ],
+        [
+          405.0,
+          2,
+          249
+        ]
+      ],
+      "decided": [
+        [
+          126.4,
+          1,
+          18.5
+        ],
+        [
+          205.9,
+          1,
+          -61.0
+        ]
+      ]
+    }
+  },
+  "missingAfterSettle": [
+    0,
+    0
+  ],
+  "shownTwice": {
+    "A": 0,
+    "B": 0
+  },
+  "records": [
+    {
+      "sequence": 1,
+      "admitted": 1,
+      "bytes": 4269,
+      "installBytes": 6636,
+      "independent": true
+    },
+    {
+      "sequence": 2,
+      "admitted": 1,
+      "bytes": 657499,
+      "installBytes": 987041,
+      "independent": true
+    }
+  ],
+  "errors": [],
+  "typingErrors": [],
+  "alerts": [],
+  "machine": {
+    "load1": [
+      4.80224609375,
+      16.35009765625
+    ],
+    "samplesWithOtherTests": 0,
+    "samples": 17,
+    "uploads": [
+      [
+        -6.0,
+        1000
+      ],
+      [
+        114.1,
+        1156
+      ],
+      [
+        234.1,
+        1250
+      ],
+      [
+        354.1,
+        1315
+      ],
+      [
+        474.1,
+        1370
+      ]
+    ],
+    "foreignAtStart": [],
+    "foreignAtEnd": []
+  }
+}

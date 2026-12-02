@@ -1,0 +1,58 @@
+"""lab588: each install's steps (ms) from the Worker's and the page's marks, one line per install.
+python3 -I steps.py <run.json> [...]"""
+import json, sys
+
+COLS = ['rows', 'update', 'fetch', 'head', 'state', 'verify', 'retained', 'load', 'cuts', 'append',
+        'readback', 'toPage', 'pageHold', 'storageTask']
+
+
+def installs(d, role):
+    m = d['worker'][role].get('m', [])
+    pm = ((d.get('pageLab') or {}).get(role) or {}).get('m', [])
+    out, cur = [], None
+    for row in m:
+        t, tag = row[0], row[1]
+        if tag == 'r:fetch':
+            cur = {'r:fetch': t, 'x': {}}
+        elif cur is not None and tag[:2] in ('r:', 'i:', 'q:'):
+            cur.setdefault(tag, t)
+            cur['x'][tag] = row[2:]
+            if tag == 'r:result':
+                if 'r:fetched' in cur:
+                    out.append(cur)
+                cur = None
+    for r in out:
+        for row in pm:
+            if r['r:enqueue'] - 5 <= row[0] <= r['r:result'] + 5:
+                r.setdefault(row[1], row[0])
+    return out
+
+
+def g(r, a, b):
+    return r[b] - r[a] if a in r and b in r else None
+
+
+for path in sys.argv[1:]:
+    d = json.load(open(path))
+    print('== %s (reduce=%s)' % (path.split('/')[-1], d['reduce']))
+    print('   dev ' + ' '.join('%8s' % c for c in COLS) + '  result')
+    for role in 'AB':
+        for r in installs(d, role):
+            before_load = 'i:retained' if 'i:retained' in r else 'i:verify'
+            vals = {
+                'rows': r['x'].get('i:load', [None])[0],
+                'update': r['x'].get('i:verify', [None])[0],
+                'fetch': g(r, 'r:fetch', 'r:fetched'),
+                'head': g(r, 'w:fence-in', 'w:fence-head'),
+                'state': g(r, 'i:task', 'i:state'),
+                'verify': g(r, 'i:state', 'i:verify'),
+                'retained': g(r, 'i:pre-retained', 'i:retained'),
+                'load': g(r, before_load, 'i:load'),
+                'cuts': g(r, 'i:load', 'i:cuts'),
+                'append': g(r, 'i:checked', 'i:append'),
+                'readback': g(r, 'i:append', 'i:readback'),
+                'toPage': g(r, 'i:readback', 'w:published') if 'w:published' in r else g(r, 'i:readback', 'w:applied'),
+                'pageHold': g(r, 'w:fence-in', 'w:commit-done') if 'w:fence-in' in r else g(r, 'w:prep-in', 'w:applied'),
+                'storageTask': g(r, 'i:task', 'i:promoted'),
+            }
+            print('   %s   ' % role + ' '.join('%8s' % ('-' if vals[c] is None else vals[c]) for c in COLS) + '  ' + str(r['x'].get('r:result')))

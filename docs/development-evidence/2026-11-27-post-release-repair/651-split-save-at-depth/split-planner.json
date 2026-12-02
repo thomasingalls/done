@@ -1,0 +1,413 @@
+[
+  {
+    "version": "split-save",
+    "size": 36864,
+    "interval": 10,
+    "result": "complete",
+    "ms": 49070,
+    "attempts": [
+      {
+        "kind": "preparation-checkpoint",
+        "stage": "verifying",
+        "ms": 7826,
+        "opened": 36864,
+        "fresh": 32767,
+        "imported": 0,
+        "saved": 32767
+      },
+      {
+        "kind": "cut",
+        "stage": "verifying",
+        "ms": 2235,
+        "opened": 36864,
+        "fresh": 0,
+        "imported": 0,
+        "saved": 32767
+      },
+      {
+        "kind": "preparation-checkpoint",
+        "stage": "verifying",
+        "ms": 7519,
+        "opened": 36864,
+        "fresh": 6670,
+        "imported": 32767,
+        "saved": 39437
+      },
+      {
+        "kind": "cut",
+        "stage": "verifying",
+        "ms": 2479,
+        "opened": 36864,
+        "fresh": 0,
+        "imported": 0,
+        "saved": 39437
+      },
+      {
+        "kind": "preparation-checkpoint",
+        "stage": "verifying",
+        "ms": 8476,
+        "opened": 36864,
+        "fresh": 4266,
+        "imported": 39437,
+        "saved": 43703
+      },
+      {
+        "kind": "cut",
+        "stage": "opening",
+        "ms": 1487,
+        "opened": 12608,
+        "fresh": 0,
+        "imported": 0,
+        "saved": 43703
+      },
+      {
+        "kind": "preparation-checkpoint",
+        "stage": "verifying",
+        "ms": 9222,
+        "opened": 36864,
+        "fresh": 4047,
+        "imported": 43703,
+        "saved": 47750
+      },
+      {
+        "kind": "cut",
+        "stage": "reading",
+        "ms": 909,
+        "opened": 0,
+        "fresh": 0,
+        "imported": 0,
+        "saved": 47750
+      },
+      {
+        "kind": "prepared-removal",
+        "stage": "coverage",
+        "ms": 8917,
+        "opened": 36864,
+        "fresh": 5499,
+        "imported": 47750,
+        "saved": 47750
+      }
+    ],
+    "phases": [
+      {
+        "phase": "inspect",
+        "ms": 715,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 9,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 4,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 705,
+        "result": "completed"
+      },
+      {
+        "phase": "inspect",
+        "ms": 539,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 1,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 5,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 764,
+        "result": "completed"
+      },
+      {
+        "phase": "inspect",
+        "ms": 524,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 9,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 951,
+        "result": "completed"
+      },
+      {
+        "phase": "inspect",
+        "ms": 539,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 11,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 1142,
+        "result": "completed"
+      }
+    ],
+    "parked": false
+  },
+  {
+    "version": "split-save",
+    "size": 44900,
+    "interval": 10,
+    "result": "three cuts without new durable progress",
+    "ms": 60042,
+    "attempts": [
+      {
+        "kind": "preparation-checkpoint",
+        "stage": "verifying",
+        "ms": 8257,
+        "opened": 44900,
+        "fresh": 32767,
+        "imported": 0,
+        "saved": 32767
+      },
+      {
+        "kind": "cut",
+        "stage": "opening",
+        "ms": 1771,
+        "opened": 34080,
+        "fresh": 0,
+        "imported": 0,
+        "saved": 32767
+      },
+      {
+        "kind": "preparation-checkpoint",
+        "stage": "verifying",
+        "ms": 8046,
+        "opened": 44900,
+        "fresh": 6749,
+        "imported": 32767,
+        "saved": 39516
+      },
+      {
+        "kind": "cut",
+        "stage": "opening",
+        "ms": 1954,
+        "opened": 35136,
+        "fresh": 0,
+        "imported": 0,
+        "saved": 39516
+      },
+      {
+        "kind": "preparation-checkpoint",
+        "stage": "verifying",
+        "ms": 9382,
+        "opened": 44900,
+        "fresh": 6595,
+        "imported": 39516,
+        "saved": 46111
+      },
+      {
+        "kind": "cut",
+        "stage": "reading",
+        "ms": 636,
+        "opened": 0,
+        "fresh": 0,
+        "imported": 0,
+        "saved": 46111
+      },
+      {
+        "kind": "cut",
+        "stage": "verifying",
+        "ms": 10020,
+        "opened": 44900,
+        "fresh": 5957,
+        "imported": 46111,
+        "saved": 46111
+      },
+      {
+        "kind": "cut",
+        "stage": "verifying",
+        "ms": 9953,
+        "opened": 44900,
+        "fresh": 3492,
+        "imported": 46111,
+        "saved": 46111
+      },
+      {
+        "kind": "cut",
+        "stage": "verifying",
+        "ms": 10023,
+        "opened": 44900,
+        "fresh": 3537,
+        "imported": 49603,
+        "saved": 46111
+      }
+    ],
+    "phases": [
+      {
+        "phase": "inspect",
+        "ms": 750,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 7,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 6,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 710,
+        "result": "completed"
+      },
+      {
+        "phase": "inspect",
+        "ms": 606,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 1,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 4,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 1,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 827,
+        "result": "completed"
+      },
+      {
+        "phase": "inspect",
+        "ms": 652,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 1,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 3,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 1,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 1022,
+        "result": "completed"
+      },
+      {
+        "phase": "inspect",
+        "ms": 907,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 3,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 10,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 346,
+        "result": "cut"
+      },
+      {
+        "phase": "inspect",
+        "ms": 1010,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 11,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 3,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 135,
+        "result": "cut"
+      }
+    ],
+    "parked": false
+  }
+]

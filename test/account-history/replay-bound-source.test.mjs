@@ -1,7 +1,4 @@
-// Phase 547: the cold history replay itself counts the positions it would read and refuses past
-// HISTORY_REPLAY_EVENTS before reading any, with a named error carrying both numbers. Before this
-// phase it read 4,096 positions and then failed with a plain error. Same signed-page apparatus as
-// multi-page-source.test.mjs, with up to 4,100 accepted positions from one publisher.
+// Authenticated page replay across multiple unlocked turns, from genesis or a prior snapshot.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sourceFixture } from '../account-membership/replacement-source-fixture.mjs';
@@ -63,7 +60,6 @@ async function fixture(t, total, at = 0) {
       const heads = [{ credentialId: input.producer, position: at, link: rows[at - 1].link }];
       const checkpoint = await c.createHistoryCheckpoint(
         expected,
-        expected,
         input.keys.get(1),
         authority,
         input.producer,
@@ -103,7 +99,7 @@ async function fixture(t, total, at = 0) {
     ];
     return json([...body, signed(f.x.f.f.keys.acceptance, json(body))]);
   };
-  return { input, requests, progress, expected };
+  return { input, requests, progress, expected, rows };
 }
 
 const historyStages = (h) => h.progress.filter((x) => x.stage === 'history');
@@ -123,20 +119,83 @@ for (const at of [0, 3])
   });
 
 for (const at of [0, 3])
-  test(`a replay of 4,097 positions is refused before any position is read${at ? ' after an admitted snapshot' : ''}`, async (t) => {
+  test(`replay crosses 4,096 positions from ${at} with one exact suffix read and a verified terminal link`, async (t) => {
     const h = await fixture(t, at + 4097, at);
-    await assert.rejects(c.readHistorySource(h.input), (e) => {
-      assert.equal(e.message, 'History replay exceeds its event bound');
-      assert.equal(e.needed, 4097);
-      assert.equal(e.allowed, 4096);
-      return true;
-    });
-    assert.deepEqual(h.requests, []);
-    assert.deepEqual(historyStages(h), []);
-    // The count the history owner uses before it starts a replay agrees with the replay's own.
-    const start = c.historyReplayStart({
-      previous: h.input.previous?.checkpoint ?? null,
-      keys: h.input.keys,
-    });
-    assert.equal(c.historyReplayPositions(h.input.heads, start), 4097);
+    const doc = await c.readHistorySource(h.input);
+    try {
+      assert(c.sameDocState(doc, h.expected));
+      assert.equal(h.requests.length, 513);
+      assert.deepEqual(h.requests.at(-1), { after: at + 4096, limit: 1 });
+      assert.deepEqual(historyStages(h).at(-1), { stage: 'history', completed: 4097, total: 4097 });
+    } finally {
+      doc.destroy();
+    }
+  });
+test('a later signed service head and a changed caller object cannot extend the chosen cut', async (t) => {
+  const h = await fixture(t, 137, 0);
+  h.input.heads = [{ ...h.input.heads[0], position: 128, link: h.rows[127].link }];
+  const real = h.input.read;
+  h.input.read = async (req) => {
+    const bytes = await real(req);
+    if (h.requests.length === 1) h.input.heads[0].link = '00'.repeat(32);
+    return bytes;
+  };
+  const doc = await c.readHistorySource(h.input);
+  try {
+    assert.ok(doc.getText('master').toString().endsWith(' 128;'));
+    assert.equal(h.requests.length, 16);
+  } finally {
+    doc.destroy();
+  }
+  await assert.rejects(c.readHistorySource(h.input));
+});
+test('lock at an unlocked turn boundary drops the partial replay; a fresh call starts at its authenticated baseline', async (t) => {
+  const h = await fixture(t, 133, 0);
+  let live = true;
+  const input = {
+    ...h.input,
+    lifetime: {
+      assertCurrent() {
+        if (!live) throw Error('locked');
+      },
+    },
+    progress(stage) {
+      if (stage.stage === 'history' && stage.completed === 128)
+        setTimeout(() => {
+          live = false;
+        }, 0);
+    },
+  };
+  await assert.rejects(c.readHistorySource(input), /locked/);
+  assert.equal(h.requests.length, 16);
+  h.requests.length = 0;
+  const doc = await c.readHistorySource(h.input);
+  try {
+    assert.equal(h.requests[0].after, 0);
+    assert(c.sameDocState(doc, h.expected));
+  } finally {
+    doc.destroy();
+  }
+});
+
+for (const size of (process.env.HISTORY_EXACT_REPLAY_SIZES ?? '')
+  .split(',')
+  .filter(Boolean)
+  .map(Number))
+  test(`measure an unlocked exact-cut replay at ${size} positions`, async (t) => {
+    const h = await fixture(t, size);
+    const started = performance.now();
+    const doc = await c.readHistorySource(h.input);
+    try {
+      assert(c.sameDocState(doc, h.expected));
+      console.log(
+        JSON.stringify({
+          size,
+          pages: h.requests.length,
+          replayMs: Math.round(performance.now() - started),
+        }),
+      );
+    } finally {
+      doc.destroy();
+    }
   });

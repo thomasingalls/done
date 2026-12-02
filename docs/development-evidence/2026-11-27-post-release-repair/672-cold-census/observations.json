@@ -1,0 +1,80 @@
+[
+  {
+    "label": "cold-publish",
+    "size": 35000,
+    "reply": "received",
+    "replyMs": 7151,
+    "finishedMs": 7151,
+    "outcome": "committed",
+    "stages": {
+      "request": 23,
+      "capture": 75,
+      "authorityAndCatalog": 6,
+      "ledgerCensus": 6142,
+      "checkpointAndCuts": 1,
+      "retirement": 0,
+      "signPage": 1,
+      "compareCapture": 900,
+      "authorizeWriteCommit": 4
+    }
+  },
+  {
+    "label": "cold-admit",
+    "size": 35000,
+    "reply": "received",
+    "replyMs": 6719,
+    "finishedMs": 6719,
+    "outcome": "committed",
+    "stages": {
+      "request": 9,
+      "capture": 71,
+      "authorityAndCatalog": 5,
+      "ledgerCensus": 5799,
+      "checkpointAndCuts": 1,
+      "retirement": 0,
+      "signPage": 1,
+      "compareCapture": 830,
+      "authorizeWriteCommit": 3
+    }
+  },
+  {
+    "label": "cold-prune",
+    "size": 35000,
+    "reply": "history-timeout",
+    "replyMs": 10000,
+    "finishedMs": 22360,
+    "outcome": "committed",
+    "stages": {
+      "request": 7,
+      "capture": 74,
+      "authorityAndCatalog": 6,
+      "ledgerCensus": 5983,
+      "checkpointAndCuts": 0,
+      "retirement": 67,
+      "prepareTombstones": 6620,
+      "verifyTombstones": 8225,
+      "signPage": 0,
+      "compareCapture": 839,
+      "authorizeWriteCommit": 538
+    }
+  },
+  {
+    "label": "first-mutation-after-prune",
+    "size": 35000,
+    "reply": "received",
+    "replyMs": 8333,
+    "finishedMs": 8333,
+    "outcome": "committed",
+    "stages": {
+      "request": 3,
+      "capture": 181,
+      "authorityAndCatalog": 7,
+      "ledgerCensus": 6822,
+      "checkpointAndCuts": 0,
+      "retirement": 0,
+      "signPage": 0,
+      "compareCapture": 1315,
+      "authorizeWriteCommit": 4
+    }
+  }
+]

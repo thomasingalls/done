@@ -1,0 +1,11 @@
+# Phase 610 — Verify the source and the proposed replacement before local deletion
+
+The private planner now reopens observations from its authenticated census. For a non-deleting predecessor it checks the physical and baseline-backed representations separately and together. Carried sources, previously attempted envelopes, receipt entry extents and installed checkpoints supply their original updates. Existing signature, counter, cut, projection, journal and single-use plan checks still apply. The source, transfer and candidate-only comparisons run before reservation. A confirmed source conflict identifies the existing records. An inconclusive candidate returns an ineligible result with its comparison stage and verdict. Missing source coverage remains an integrity failure. No comparison authorizes opening an older inconclusive baseline.
+
+The product comparator uses pinned Yjs and browser value comparisons. Its interruptible work runs during preparation. The archived slow and fast comparators remain independent and unchanged. There is no on-disk or service change.
+
+On fake IndexedDB the physically conflicting signed rows were refused before and after an ordinary trim. The signed emoji with both split witnesses retired was refused at the candidate-only check. Each refusal preserved the full stored image. Retaining a split witness or compacting that same honest fixture first produced a usable new baseline. A historical-writer seam still reconstructs the old reduced images strictly for the existing compatibility observations. With both new plan conditions bypassed, the confirmed-conflict and emoji tests both failed. A separate control gives internally consistent old and new observations with a conflicting transfer. The five focused files passed 50 tests on the restored code; the application TypeScript check passed.
+
+`node_modules/.bin/vitest run --maxWorkers=1 test/coverageIdentityOwner.test.ts test/retentionPreparationOwner.test.ts test/localRetentionStorage.test.ts test/historyFoldOracle.test.ts test/retiredCutVerification.test.ts`
+
+No product cold-reader enforcement, automated prune, production-account test, or release claim is included here. Preparation cancellation is exercised by the focused suite. The maximum duration of a native Yjs call was not measured in this phase.

@@ -1,0 +1,123 @@
+{
+  "scopedHttp": [
+    {
+      "action": "publish",
+      "stagesMs": {
+        "request": 0,
+        "capture": 100,
+        "authorityAndCatalog": 5,
+        "ledgerCensus": 75,
+        "checkpointAndCuts": 1,
+        "retirement": 0,
+        "signPage": 0,
+        "compareCapture": 899,
+        "authorizeWriteCommit": 2
+      },
+      "firstPublishMs": 18328,
+      "traffic": false,
+      "startPosition": 35000,
+      "offered": 0,
+      "accepted": 0,
+      "reply": "received",
+      "responseMs": 1086,
+      "finishedByMs": 1086,
+      "outcome": "committed",
+      "authoritative": true,
+      "reconciliation": "signed HTTP read"
+    },
+    {
+      "action": "admit",
+      "stagesMs": {
+        "request": 0,
+        "capture": 74,
+        "authorityAndCatalog": 6,
+        "ledgerCensus": 72,
+        "checkpointAndCuts": 1,
+        "retirement": 0,
+        "signPage": 0,
+        "compareCapture": 870,
+        "authorizeWriteCommit": 1
+      },
+      "firstPublishMs": 18328,
+      "traffic": false,
+      "startPosition": 35000,
+      "offered": 0,
+      "accepted": 0,
+      "reply": "received",
+      "responseMs": 1027,
+      "finishedByMs": 1027,
+      "outcome": "committed",
+      "authoritative": true,
+      "reconciliation": "signed HTTP read"
+    },
+    {
+      "action": "prune",
+      "stagesMs": {
+        "request": 0,
+        "capture": 74,
+        "authorityAndCatalog": 6,
+        "ledgerCensus": 71,
+        "checkpointAndCuts": 0,
+        "retirement": 59,
+        "prepareTombstones": 6850,
+        "verifyTombstones": 8303,
+        "signPage": 0,
+        "compareCapture": 869,
+        "authorizeWriteCommit": 506
+      },
+      "firstPublishMs": 18328,
+      "traffic": false,
+      "startPosition": 35000,
+      "offered": 0,
+      "accepted": 0,
+      "reply": "history-timeout",
+      "responseMs": 10001,
+      "finishedByMs": 16741,
+      "outcome": "committed",
+      "authoritative": true,
+      "reconciliation": "HTTP history-timeout; fresh signed domain read"
+    },
+    {
+      "action": "prune",
+      "stagesMs": {
+        "request": 0,
+        "capture": 78,
+        "authorityAndCatalog": 14,
+        "ledgerCensus": 72,
+        "checkpointAndCuts": 0,
+        "retirement": 60,
+        "prepareTombstones": 7807,
+        "verifyTombstones": 9632,
+        "signPage": 1,
+        "compareCapture": 2880,
+        "proveAppends": 350,
+        "authorizeWriteCommit": 536
+      },
+      "firstPublishMs": 19258,
+      "traffic": true,
+      "startPosition": 35000,
+      "offered": 373,
+      "accepted": 373,
+      "reply": "history-timeout",
+      "responseMs": 10000,
+      "finishedByMs": 21431,
+      "outcome": "committed",
+      "authoritative": true,
+      "reconciliation": "signed HTTP read"
+    }
+  ],
+  "coldDirectPrune": [
+    {
+      "attempt": 1,
+      "elapsedMs": 33313,
+      "result": "unavailable",
+      "converted": 0
+    },
+    {
+      "attempt": 2,
+      "elapsedMs": 15859,
+      "result": "committed",
+      "converted": 34999
+    }
+  ]
+}

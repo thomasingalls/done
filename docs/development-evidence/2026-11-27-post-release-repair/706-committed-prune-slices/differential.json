@@ -1,0 +1,130 @@
+{
+  "results": [
+    {
+      "prefix": 0,
+      "case": "intact",
+      "accepted": true
+    },
+    {
+      "prefix": 0,
+      "case": "changedSubmission",
+      "accepted": false
+    },
+    {
+      "prefix": 0,
+      "case": "changedResponse",
+      "accepted": false
+    },
+    {
+      "prefix": 0,
+      "case": "missingOldRow",
+      "accepted": false
+    },
+    {
+      "prefix": 0,
+      "case": "missingWitness",
+      "accepted": false
+    },
+    {
+      "prefix": 20,
+      "case": "intact",
+      "accepted": true
+    },
+    {
+      "prefix": 20,
+      "case": "changedSubmission",
+      "accepted": false
+    },
+    {
+      "prefix": 20,
+      "case": "changedResponse",
+      "accepted": false
+    },
+    {
+      "prefix": 20,
+      "case": "missingOldRow",
+      "accepted": false
+    },
+    {
+      "prefix": 20,
+      "case": "missingWitness",
+      "accepted": false
+    },
+    {
+      "prefix": 40,
+      "case": "intact",
+      "accepted": true
+    },
+    {
+      "prefix": 40,
+      "case": "changedSubmission",
+      "accepted": false
+    },
+    {
+      "prefix": 40,
+      "case": "changedResponse",
+      "accepted": false
+    },
+    {
+      "prefix": 40,
+      "case": "missingOldRow",
+      "accepted": false
+    },
+    {
+      "prefix": 40,
+      "case": "missingWitness",
+      "accepted": false
+    },
+    {
+      "prefix": 60,
+      "case": "intact",
+      "accepted": true
+    },
+    {
+      "prefix": 60,
+      "case": "changedSubmission",
+      "accepted": false
+    },
+    {
+      "prefix": 60,
+      "case": "changedResponse",
+      "accepted": false
+    },
+    {
+      "prefix": 60,
+      "case": "missingOldRow",
+      "accepted": false
+    },
+    {
+      "prefix": 60,
+      "case": "missingWitness",
+      "accepted": false
+    },
+    {
+      "prefix": 80,
+      "case": "intact",
+      "accepted": true
+    },
+    {
+      "prefix": 80,
+      "case": "changedSubmission",
+      "accepted": false
+    },
+    {
+      "prefix": 80,
+      "case": "changedResponse",
+      "accepted": false
+    },
+    {
+      "prefix": 80,
+      "case": "missingOldRow",
+      "accepted": false
+    },
+    {
+      "prefix": 80,
+      "case": "missingWitness",
+      "accepted": false
+    }
+  ],
+  "warmChangeRefused": true
+}

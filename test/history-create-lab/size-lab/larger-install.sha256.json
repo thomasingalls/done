@@ -1,0 +1,26 @@
+{
+  "account-protocol/historyCheckpoint.ts": {
+    "before": "3caf7e63b1a4abf2b4c58facc5c083995d68660bd5f7724daf54ac88897c9eb0",
+    "after": "c343316ce6360978f385fb8e83a57220dff3a6589807aa54185a07666dae8813"
+  },
+  "src/crdt/historyInstall.ts": {
+    "before": "cc891b195c220e3a7bb0d6ac645130a27242326c4a7dd85acbcdc88437029ed7",
+    "after": "d2245ae7182463adbf998b5f0b46940701f18d2c42dd8c738058c76773d025cc"
+  },
+  "src/crdt/contentRecord.ts": {
+    "before": "4427c4baf2feaf942e53ee2eae92b40533697f14a8ab87828f5ddbb2c9fa1479",
+    "after": "d4adaed202763cf8e107c566981cd7bdf17fff021a73426752cd1c8a1cda528a"
+  },
+  "src/crdt/contentStore.ts": {
+    "before": "3af044ba4e93cd6720ddaa9e272008bc68c6ad9a20b15d1429627cffe3b2179d",
+    "after": "560825b531c95ced45ea056db97fd81a089ffa5f72e8fa1134422d86534fd50d"
+  },
+  "src/crdt/accountReceive.ts": {
+    "before": "4cf83d5d0d138fac9bb88402ddc9c053e26656afd48cbe285b5fa3af4d6f5405",
+    "after": "562ba6c9d945a10113459eb75ae89c2d3ccd1cec27b17a014314b194752bad71"
+  },
+  "test/history-create-lab/lifecycle.spec.ts": {
+    "before": "97ba67761fd52e4032868bce29e70ba77937f7183935aaf81e11f28b15752a69",
+    "after": "092b56317902224df77ff6c2e21d9405f1f7e40e70657f0eb1569f3e38afd442"
+  }
+}

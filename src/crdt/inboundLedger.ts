@@ -36,6 +36,7 @@ import {
 import { membershipEventEpoch } from './accountMembership';
 import {
   verifyStoredInboundReceipt,
+  observeAuthenticatedFork,
   inspectOwnedInboundReceipt,
   inspectOwnedInboundRequest,
   type InboundReceiptTurn,
@@ -577,6 +578,8 @@ function contentCoverage(content: readonly OpenedRecord[], reuseBaseline = false
   }
   return {
     doc,
+    containsOriginals: (updates: readonly Bytes[]) =>
+      updates.every((update) => originals.has(update)),
     append,
     clear() {
       release();
@@ -747,6 +750,10 @@ export function createInboundCoverage(options: { incremental?: boolean; direct?:
         if (input !== records || coverage !== at) captureError('Coverage view was invalidated');
       };
       return {
+        containsOriginals(input: readonly OpenedRecord[], updates: readonly Bytes[]) {
+          current(input);
+          return at!.containsOriginals(updates);
+        },
         check(input: readonly OpenedRecord[], updates: readonly Bytes[]) {
           current(input);
           try {
@@ -837,6 +844,8 @@ export async function verifyInboundLedger(
   },
   continuation?: { state: InboundState; after: number },
   syntaxTurn?: InboundReceiptTurn,
+  observeOriginals?: (updates: readonly Bytes[], sequence: number, publisher?: string) => void,
+  observeFork?: (updates: readonly Bytes[], seq: number, publisher?: string) => void,
 ): Promise<InboundState> {
   countLedgerWork('inboundVerifications');
   const clone = (s: InboundState): InboundState => ({
@@ -885,6 +894,7 @@ export async function verifyInboundLedger(
             )
           : await check();
         try {
+          observeOriginals?.([result.update], entry.record.seq);
           if (reuse?.checkCoverage) await reuse.checkCoverage([result.update]);
           else if (reuse) reuse.coverage.check(records, [result.update]);
           else localCoverage!.check([result.update]);
@@ -939,8 +949,18 @@ export async function verifyInboundLedger(
         for (const selected of receipt.entries) {
           lifetime.assertCurrent();
           const result = selected.result;
-          if (result.kind === 'conflict') state.conflict = true;
-          else if (result.kind === 'received') {
+          if (result.kind === 'conflict') {
+            if (observeFork)
+              await observeAuthenticatedFork(
+                context,
+                selected.original,
+                result.position,
+                lifetime,
+                (updates) => observeFork(updates, record.seq, request.publisher),
+              );
+            state.conflict = true;
+          } else if (result.kind === 'received') {
+            observeOriginals?.(result.updates, record.seq, request.publisher);
             if (reuse?.checkCoverage) await reuse.checkCoverage(result.updates);
             else if (reuse) reuse.coverage.check(records, result.updates);
             else localCoverage!.check(result.updates);
@@ -972,6 +992,10 @@ export async function verifyInboundLedger(
     localCoverage?.clear();
   }
 }
+
+/** A signed alternate digest at an already retained publisher position stops all streams. */
+export const hasInboundFork = (s: Pick<InboundState, 'conflict' | 'peers'>) =>
+  s.conflict || [...(s.peers?.values() ?? [])].some((peer) => peer.conflict);
 
 /** Read preparation only: these hints cannot verify/apply a page or establish retained history. */
 export type InboundReadCursor = Pick<InboundState, 'prefix' | 'startingPoint' | 'conflict'> & {

@@ -162,3 +162,41 @@ it('authority invalidation during candidate construction cannot return paired pr
   });
   await expect(x.plan()).rejects.toThrow('obsolete owner');
 });
+
+it('settles every outstanding row open and erases its plaintext on a sibling failure', async () => {
+  const f = await fixture(),
+    original = f.crypt.open.bind(f.crypt);
+  const returned: Bytes[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let calls = 0,
+    settled = 0;
+  vi.spyOn(f.crypt, 'open').mockImplementation(async (t, r) => {
+    const n = ++calls;
+    try {
+      if (n === 1) throw Error('row refused');
+      const plain = await original(t, r);
+      returned.push(plain);
+      await gate;
+      return plain;
+    } finally {
+      settled++;
+    }
+  });
+  const plan = f.plan().then(
+    () => 'accepted',
+    (e) => (e as Error).message,
+  );
+  try {
+    await vi.waitFor(() => expect(returned.length).toBeGreaterThan(0));
+    expect(calls).toBeLessThanOrEqual(16);
+    expect(settled).toBeLessThan(calls);
+  } finally {
+    release();
+  }
+  expect(await plan).toBe('row refused');
+  expect(settled).toBe(calls);
+  expect(returned.every((b) => b.every((x) => x === 0))).toBe(true);
+});

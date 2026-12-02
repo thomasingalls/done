@@ -1,0 +1,112 @@
+{
+  "fixture": {
+    "provisionMs": 94,
+    "bytes": 3510318,
+    "count": 12000
+  },
+  "trace": {
+    "rows": [
+      [
+        1796148055061.5,
+        "trusted-enter"
+      ],
+      [
+        1796148055062.2,
+        "entry",
+        1,
+        "local"
+      ],
+      [
+        1796148055062.3,
+        "grant",
+        1,
+        "local"
+      ],
+      [
+        1796148055097.3,
+        "intent-draft-fork-start"
+      ],
+      [
+        1796148055174,
+        "intent-draft-fork-end"
+      ],
+      [
+        1796148055174,
+        "command-fork-start"
+      ],
+      [
+        1796148055249.2,
+        "command-fork-end"
+      ],
+      [
+        1796148055293.1,
+        "apply-command-to-draft-start"
+      ],
+      [
+        1796148055293.4,
+        "apply-command-to-draft-end"
+      ],
+      [
+        1796148055294.7,
+        "source-proof-fork-start"
+      ],
+      [
+        1796148055367.6,
+        "source-proof-fork-end"
+      ],
+      [
+        1796148055367.7,
+        "source-proof-compare-start"
+      ],
+      [
+        1796148055367.7,
+        "compare-documents-start"
+      ],
+      [
+        1796148055469.6,
+        "compare-documents-end"
+      ],
+      [
+        1796148055469.6,
+        "source-proof-compare-end"
+      ],
+      [
+        1796148055470.4,
+        "append-journal-start"
+      ],
+      [
+        1796148055472.2,
+        "append-journal-end"
+      ],
+      [
+        1796148055472.2,
+        "journalled",
+        109
+      ],
+      [
+        1796148055472.3,
+        "compare-documents-start"
+      ],
+      [
+        1796148055574.9,
+        "compare-documents-end"
+      ],
+      [
+        1796148055588.6,
+        "release",
+        1,
+        "local"
+      ],
+      [
+        1796148055598.5,
+        "card-dom"
+      ],
+      [
+        1796148055600.7,
+        "card-frame"
+      ]
+    ],
+    "dropped": 0,
+    "aggregates": {}
+  }
+}

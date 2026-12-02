@@ -1,0 +1,47 @@
+# as delivered
+NONE exit 0 tests 67 failed 0
+R1 exit 1 tests 67 failed 5
+    publish verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted
+    publish verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted
+    prune verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted
+    prune verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted
+    failing tests:
+R2 exit 1 tests 67 failed 3
+    the last proof is compared: uploads landing during each of the first seven proofs, then none, commit in the first attempt (phase 572)
+    the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs
+    failing tests:
+R3 exit 1 tests 67 failed 2
+    the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs
+    failing tests:
+R4 exit 0 tests 67 failed 0
+R5 exit 0 tests 67 failed 0
+R6 exit 1 tests 67 failed 5
+    a census that started from a verified tip is not complete and cannot be continued; the refusal quarantines nothing
+    a complete census of another publisher cannot be continued, under either publisher’s authority; the refusal quarantines nothing
+    a complete census cannot be continued under another authority: after a membership change, or a second verification of the same one
+    nothing but a complete census continues: not the census result, a copy, an object with its prototype, or one built with its constructor
+    failing tests:
+R8 exit 0 tests 67 failed 0
+
+# after the four added cases
+NONE exit 0 tests 71 failed 0
+R4 exit 1 tests 71 failed 2
+    the comparison after the last proof is the complete one: another publish landing inside the eighth proof is not overwritten (phase 572, at review)
+    failing tests:
+R5 exit 1 tests 71 failed 2
+    a complete census is not continued onto a capture that starts from a verified tip; the refusal quarantines nothing (phase 572, at review)
+    failing tests:
+R8 exit 1 tests 71 failed 3
+    a publish whose verification owner closes after it verified is refused unavailable at commit and stores nothing; with the owner open the same request commits (phase 572, 
+    a quarantine set that fills after a publish verified refuses it ledger-integrity at commit, though its own ledgers are healthy: the owner fails closed (phase 572, at revi
+    failing tests:
+BASE exit 1 tests 71 failed 24
+    publish verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted
+    publish verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted
+    publish verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted
+    publish verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted
+    publish verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converte
+    publish verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converte
+    prune verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted
+    prune verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted
+    … and 16 more

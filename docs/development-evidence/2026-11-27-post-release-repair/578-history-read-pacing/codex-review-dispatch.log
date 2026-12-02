@@ -1,0 +1,33 @@
+fatal: not a git repository (or any of the parent directories): .git
+
+ RUN  v4.1.10 /private/tmp/done-review578.jWLeL9
+
+stdout | test/reviewPacing578.test.ts > review: capacity can change between admission and sending
+review grant to send { withHistory: false, answers: [ 200 ] }
+
+stdout | test/reviewPacing578.test.ts > review: capacity can change between admission and sending
+review grant to send { withHistory: true, answers: [ 429, 200 ] }
+
+ ↓ test/reviewPacing578.test.ts > the device mirrors the service allowance numbers exactly (requirement 5)
+ ↓ test/reviewPacing578.test.ts > at 2,207 positions with sync throughout, a paced history command costs sync no refusal, and the unpaced command of today does (real service budget)
+ ↓ test/reviewPacing578.test.ts > sync waits for nothing on the device, with or without a history command, even in a burst far past the allowance (requirement 6)
+ ↓ test/reviewPacing578.test.ts > a history command whose replay fits inside what sync does not need is not slowed at all (requirement 6)
+ ↓ test/reviewPacing578.test.ts > a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)
+ ↓ test/reviewPacing578.test.ts > steady sync at the full rate of the allowance cannot stop the replay from finishing, and a replay cannot starve sync just below it (starvation both ways)
+ ↓ test/reviewPacing578.test.ts > the mirror starts empty: an owner opened on a session an earlier owner had half used costs sync no refusal (requirement 1)
+ ↓ test/reviewPacing578.test.ts > history holds at most one of the four places at once and starts only while sync has room for two more, so sync with long requests in flight is not refused for want of a place (requirement 1)
+ ↓ test/reviewPacing578.test.ts > a paced wait ends the moment its signal stops, and grants nothing after (requirement 3)
+ ↓ test/reviewPacing578.test.ts > a batch read is counted as the service charges it, one unit for each inner read, so batches beside a paced command cost sync no refusal (requirement 1)
+ ↓ test/reviewPacing578.test.ts > a request that ended on the device without a response keeps its place in the mirror for as long as the service may still be working on it (requirement 1)
+ ↓ test/reviewPacing578.test.ts > the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)
+ ↓ test/reviewPacing578.test.ts > a request whose connection fails on its own does not hold a place, so failing sync requests do not hold up a command (requirement 6; the packaged case history.spec.ts:203)
+ ↓ test/reviewPacing578.test.ts > review: observe actual overlap in the published long-request case
+ ↓ test/reviewPacing578.test.ts > review: staggered finite sync calls can keep the concurrency floor closed
+ ↓ test/reviewPacing578.test.ts > review: a server operation can hold a reservation after both timeouts
+ ✓ test/reviewPacing578.test.ts > review: capacity can change between admission and sending 27ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 16 skipped (17)
+   Start at  04:44:52
+   Duration  445ms (transform 210ms, setup 38ms, import 244ms, tests 28ms, environment 0ms)
+

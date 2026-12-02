@@ -1,4 +1,6 @@
+import type { HistorySharingRequest } from './historyLedgerSharing.ts';
 import type { DeliveryVerification } from './deliveryVerification.ts';
+import { sameDecisionRows } from './historyMutationPrefix.ts';
 import { LedgerIntegrityError } from './publisherTips.ts';
 import {
   isPrunedCheckpoint,
@@ -31,6 +33,7 @@ import {
   checkHistoryExchangeLifetime,
   parseHistoryCatalog,
   verifyHistoryCatalog,
+  type HistoryExchange,
   type HistoryCatalog,
   type HistoryCheckpointPage,
 } from '../account-protocol/historyExchange.ts';
@@ -44,6 +47,8 @@ import {
   read,
   unchanged,
   verifiedCensus,
+  verifiedHistoryReadCensus,
+  createHistoryMutationCensus,
   verifyServed,
   snapshot,
   snapshotBytes,
@@ -55,6 +60,9 @@ import {
   type DeliveryHook,
   type Snapshot,
   type DeliveryAuthority,
+  type DecisionRow,
+  type LedgerCensus,
+  type CompleteLedgerCensus,
 } from './delivery.ts';
 import { membershipEnabled } from './membershipStore.ts';
 import { rethrowAuthorization } from './authorization.ts';
@@ -90,6 +98,29 @@ const zero = EMPTY_HISTORY_CHECKPOINT;
 // A later read can observe a legitimate append while the initial snapshot is being verified.
 // Discard that attempt and reverify a fresh snapshot within the existing bounded retry loop.
 class HistorySnapshotChanged extends Error {}
+// Publish, admit, discard and prune commit across uploads that landed after their capture only by
+// proving them (phase 570, `appendView` below). One attempt proves at most this many times, and
+// after its last proof it compares once more, so it opens its write transaction at most one time
+// more than this (phase 572). Each proof covers only what landed while the last one ran.
+const APPEND_PROOFS = 8;
+// A legal first record always makes progress, even when it alone exceeds the input budget.
+const PRUNE_SLICE_MAX_ROWS = 2048;
+const PRUNE_SLICE_MAX_BYTES = 4 * 1024 * 1024;
+const PRUNE_SLICE_PREPARE_MS = 3500;
+
+const historyMutationCensus = createHistoryMutationCensus();
+const witnessOf = (s: Snapshot) =>
+  (s.publisher ? s.publisherWitness : s.promotion.delivery_witness) ?? null;
+/** Everything a stream's capture holds except its rows and the two live ledger witnesses. */
+const headerBytes = (s: Snapshot) =>
+  snapshotBytes({
+    ...s,
+    rows: [],
+    publisherWitness: null,
+    promotion: { ...s.promotion, delivery_witness: null },
+  });
+const byPublisher = (a: Snapshot, b: Snapshot) =>
+  a.publisher! < b.publisher! ? -1 : a.publisher! > b.publisher! ? 1 : 0;
 /** Resolve historical eligibility from the same verified chain, never a producer-supplied key. */
 function memberships(auth: DeliveryAuthority, history: AdmissionHistory) {
   if (history.current.tip !== auth.a.tip || history.current.head !== auth.a.head)
@@ -127,6 +158,36 @@ export async function exchangeHistoryCheckpoint(
   } catch {
     return no('malformed');
   }
+  const role =
+    r.action === 'prune-step'
+      ? 'prune-step'
+      : r.action === 'read' && r.payload === 'latest'
+        ? 'latest'
+        : undefined;
+  if (!role || !reuse?.tips || reuse.historySharing.closed)
+    return exchangeParsed(db, r, issuer, now, hook, reuse);
+  if (!(await reuse.historySharing.enter(r.workspaceId, role, r.expiresAt - now())))
+    return no('unavailable');
+  try {
+    if (r.expiresAt <= now()) return no('unavailable');
+    return await exchangeParsed(db, r, issuer, now, hook, reuse, {
+      role,
+      remaining: () => r.expiresAt - now(),
+    });
+  } finally {
+    reuse.historySharing.leave(r.workspaceId, role);
+  }
+}
+
+async function exchangeParsed(
+  db: DatabaseSync,
+  r: HistoryExchange,
+  issuer: HistoryCheckpointIssuer,
+  now: () => number,
+  hook: DeliveryHook,
+  reuse?: DeliveryVerification,
+  sharing?: HistorySharingRequest,
+) {
   const requestedHash =
     r.action === 'publish'
       ? await historyCheckpointHash(r.payload)
@@ -136,9 +197,16 @@ export async function exchangeHistoryCheckpoint(
           ? (r.payload as string)
           : null;
   const fast = r.action === 'read' || r.action === 'source' ? reuse : undefined;
+  // Only these four may commit across a proved append (phase 570). Reads keep the exact comparison.
+  const mutation =
+    r.action === 'publish' ||
+    r.action === 'admit' ||
+    r.action === 'discard' ||
+    r.action === 'prune' ||
+    r.action === 'prune-step';
   // Publish, admit and discard write only history tables, which no verified tip or authority proof
   // reads, so they retire nothing. A prune replaces old wire bytes of the account it prunes under
-  // the same authority: never reuse that account's tips through it (phase 553).
+  // the same authority. Retire the account's tips unless an owned slice proves its exact rewrite.
   let pruning: string | undefined;
   const catalogRead = r.action === 'read' && r.payload === 'catalog';
   const capture = (authorityOnly = false) => {
@@ -180,7 +248,7 @@ export async function exchangeHistoryCheckpoint(
           catalog?.previous,
           catalog?.pending,
           requestedHash,
-          ...(r.action === 'prune' && catalog
+          ...((r.action === 'prune' || r.action === 'prune-step') && catalog
             ? db
                 .prepare(
                   'SELECT hash FROM history_checkpoint_records WHERE workspace_id=? AND sequence<? AND admission IS NOT NULL',
@@ -219,13 +287,129 @@ export async function exchangeHistoryCheckpoint(
           streams: c.streams.map((s) => snapshotBytes(fast?.tips ? { ...s, rows: [] } : s)),
         })
       : 'null';
+  type Capture = NonNullable<ReturnType<typeof capture>>;
+  /**
+   * Phase 570, publish, admit, discard and prune only. These were decided on `before`. A delivery
+   * decision committed since then appends rows to one publisher's ledger and moves that ledger's
+   * witness, in one transaction (`decideSubmission`), and nothing the work was decided on. So an
+   * attempt may commit across such an append, but only a proved one (the loop that uses this view
+   * is in the attempt, after `after-verify`):
+   *
+   * - Each ledger it verified completely, from its first row to its end (`ledgers`), may have grown.
+   *   The rows past that end are checked by continuing that complete census
+   *   (`verifiedCensus(..., from)`, which accepts nothing else) under the same publisher authority
+   *   object, through their last row, against the witness read with them. This runs outside the
+   *   write transaction. A failure is thrown, as the next attempt's full census would throw it.
+   * - Inside the write transaction, the complete capture must then be exactly `before` plus the
+   *   proved rows and their witnesses: the authority header, the publishers by identity, every
+   *   earlier row in order, every unchanged witness, the catalog, retained records, the discard row
+   *   and the source inventory. Streams are compared by publisher, never by query position.
+   * - Rows that land while a suffix is being proved are proved in a further round, at most
+   *   APPEND_PROOFS proofs in all, then compared once more. Anything else (a new publisher stream, a
+   *   changed header, earlier row or witness, growth of a ledger it did not verify, rows found after
+   *   the last proof) rolls back and starts over.
+   *
+   * It returns null if two captured streams would share a key. No capture can produce that (the
+   * publishers are distinct, and `snapshot` returns the original device's ledger, with no
+   * `publisher`, for its credential); the caller then uses the exact comparison (phase 572).
+   */
+  const appendView = (
+    before: Capture,
+    ledgers: ReadonlyMap<string, LedgerCensus>,
+    authorities: ReadonlyMap<string, DeliveryAuthority>,
+    original: string,
+  ) => {
+    const streams = new Map<string, Snapshot>([
+      [original, before.original],
+      ...before.streams.map((s) => [s.publisher!, s] as const),
+    ]);
+    if (streams.size !== before.streams.length + 1) return null;
+    const joined = JSON.stringify(before.streams.map((s) => s.publisher!).sort());
+    const proved = new Map<
+      string,
+      {
+        authority: DeliveryAuthority;
+        ledger: CompleteLedgerCensus;
+        rows: DecisionRow[];
+        witness: string | null;
+      }
+    >();
+    for (const [id, s] of streams) {
+      const ledger = ledgers.get(id)?.complete,
+        authority = authorities.get(id);
+      if (ledger && authority && ledger.count === s.rows.length)
+        proved.set(id, { authority, ledger, rows: [], witness: witnessOf(s) });
+    }
+    return {
+      /** In the write transaction: each stream past what is proved, or null if anything but an
+       * append to a proved ledger changed. The complete comparison follows when nothing was added. */
+      look() {
+        const publishers = db
+          .prepare(
+            'SELECT credential_id FROM publisher_witnesses WHERE account_id=? UNION SELECT credential_id FROM publisher_decisions WHERE account_id=? LIMIT ?',
+          )
+          .all(before.original.account.id, before.original.account.id, HISTORY_HEAD_LIMIT + 1)
+          .map((v) => String(v.credential_id))
+          .sort();
+        if (JSON.stringify(publishers) !== joined) return null;
+        const seen = new Map<string, Snapshot>();
+        for (const [id, s] of streams) {
+          const p = proved.get(id);
+          const now = snapshot(
+            db,
+            r.workspaceId,
+            id === original ? undefined : id,
+            p ? p.ledger.count : s.rows.length,
+          );
+          if (!now || headerBytes(now) !== headerBytes(s)) return null;
+          if (now.rows.length ? !p : witnessOf(now) !== (p ? p.witness : witnessOf(s))) return null;
+          seen.set(id, now);
+        }
+        return seen;
+      },
+      /** `before` with every proved suffix and witness, streams in publisher order. */
+      expected() {
+        const witness = proved.has(original)
+          ? proved.get(original)!.witness
+          : before.original.promotion.delivery_witness;
+        const grown = (s: Snapshot, id: string): Snapshot => {
+          const p = proved.get(id);
+          return {
+            ...s,
+            promotion: { ...s.promotion, delivery_witness: witness },
+            ...(s.publisher ? { publisherWitness: p ? p.witness : s.publisherWitness } : {}),
+            rows: p ? [...s.rows, ...p.rows] : s.rows,
+          };
+        };
+        return captureBytes({
+          ...before,
+          original: grown(before.original, original),
+          streams: before.streams.map((s) => grown(s, s.publisher!)).sort(byPublisher),
+        });
+      },
+      /** In the write transaction: the complete capture, streams in publisher order. */
+      current() {
+        const now = capture();
+        return now ? captureBytes({ ...now, streams: [...now.streams].sort(byPublisher) }) : null;
+      },
+      /** Outside any transaction: prove each stream's new rows from what is already proved. */
+      async prove(seen: ReadonlyMap<string, Snapshot>) {
+        for (const [id, s] of seen) {
+          if (!s.rows.length) continue;
+          const p = proved.get(id)!;
+          const ledger = (await verifiedCensus(s, p.authority, reuse, p.ledger)).complete;
+          proved.set(id, { ...p, ledger, rows: [...p.rows, ...s.rows], witness: witnessOf(s) });
+        }
+      },
+    };
+  };
   for (let retry = 0; retry < 4; retry++) {
     try {
       db.exec('BEGIN');
       let before = capture(catalogRead);
       db.exec('ROLLBACK');
       if (!before) return no('unavailable');
-      if (r.action === 'prune') pruning = before.original.account.id;
+      if (r.action === 'prune' || r.action === 'prune-step') pruning = before.original.account.id;
       const { authority: auth, history } = catalogRead
         ? await reuseWorkspaceAuthorityHistory(before.original, issuer, reuse)
         : await verifyCurrentWorkspaceAuthorityWithHistory(before.original, issuer);
@@ -379,6 +563,7 @@ export async function exchangeHistoryCheckpoint(
       const cutSnapshots: Snapshot[] = [];
       const publisherSnapshots = new Map<string, Snapshot>();
       const ledgers = new Map<string, Awaited<ReturnType<typeof census>>>();
+      const ledgerAuthorities = new Map<string, DeliveryAuthority>();
       const currentHeads = [];
       for (const head of eligible) {
         if (p.roster.some((m) => m.id === head.credentialId && m.state === 'pending')) {
@@ -413,8 +598,19 @@ export async function exchangeHistoryCheckpoint(
           rows: [],
         };
         publisherSnapshots.set(head.credentialId, s);
-        const ledger = await verifiedCensus(s, selectPublisher(auth, head.credentialId), reuse);
+        const publisherAuthority = selectPublisher(auth, head.credentialId);
+        const ledger =
+          r.action === 'publish' ||
+          r.action === 'admit' ||
+          r.action === 'prune' ||
+          r.action === 'prune-step' ||
+          sharing
+            ? await historyMutationCensus(s, publisherAuthority, reuse, sharing)
+            : r.action === 'read'
+              ? await verifiedHistoryReadCensus(s, publisherAuthority, reuse)
+              : await verifiedCensus(s, publisherAuthority, reuse);
         ledgers.set(head.credentialId, ledger);
+        ledgerAuthorities.set(head.credentialId, publisherAuthority);
         currentHeads.push({
           credentialId: head.credentialId,
           position: ledger.through,
@@ -530,7 +726,26 @@ export async function exchangeHistoryCheckpoint(
       }
       const retiredSnapshots: { hash: string; receipt: string }[] = [];
       const pruned: { publisher: string | undefined; ordinal: number; bytes: Uint8Array }[] = [];
-      if (r.action === 'prune') {
+      let remaining = 0,
+        inputBytes = 0;
+      const sliceStarted = performance.now();
+      const take = (size: number) => {
+        if (r.action !== 'prune-step') return true;
+        const count = retiredSnapshots.length + pruned.length;
+        if (
+          remaining ||
+          (count > 0 &&
+            (count >= PRUNE_SLICE_MAX_ROWS ||
+              inputBytes + size > PRUNE_SLICE_MAX_BYTES ||
+              performance.now() - sliceStarted > PRUNE_SLICE_PREPARE_MS))
+        ) {
+          remaining++;
+          return false;
+        }
+        inputBytes += size;
+        return true;
+      };
+      if (r.action === 'prune' || r.action === 'prune-step') {
         if (
           !latest?.admission ||
           !previous?.admission ||
@@ -550,6 +765,8 @@ export async function exchangeHistoryCheckpoint(
           if (!old) continue; // Already compacted receipts were authenticated by get.
           if (!old.admission) throw Error('Unadmitted history cannot be pruned');
           await verifyCuts(old.checkpoint);
+          if (r.action === 'prune-step' && !take(Buffer.byteLength(JSON.stringify(old.checkpoint))))
+            continue;
           const receipt = await preparePrunedCheckpoint(
             old.checkpoint,
             old.admission,
@@ -582,6 +799,7 @@ export async function exchangeHistoryCheckpoint(
               isPrunedDecision(row.submission)
             )
               continue;
+            if (!take(row.submission.byteLength + row.response.byteLength)) continue;
             const bytes = await preparePrunedDecision(
               row,
               selectPublisher(auth, publisher),
@@ -594,6 +812,7 @@ export async function exchangeHistoryCheckpoint(
               selectPublisher(auth, publisher),
               row.ordinal,
               auth.a.tip,
+              'prepared',
             );
             pruned.push({ publisher: stream.publisher, ordinal: row.ordinal, bytes });
           }
@@ -605,6 +824,7 @@ export async function exchangeHistoryCheckpoint(
         v: 1,
         kind: 'history-checkpoint-page',
         requestHash: await historyExchangeHash(r),
+        ...(r.action === 'prune-step' ? { remaining } : {}),
         catalog: signedCatalog,
         checkpoint: selected?.checkpoint ?? null,
         admission: selected?.admission ?? completedAdmission,
@@ -614,14 +834,50 @@ export async function exchangeHistoryCheckpoint(
         signature: '00'.repeat(64),
       });
       hook('after-verify', 'history-checkpoint');
-      db.exec('BEGIN IMMEDIATE');
-      if (
-        (fast?.tips &&
-          [...publisherSnapshots.values(), ...cutSnapshots].some((s) => !unchanged(db, s, fast))) ||
-        captureBytes(capture()) !== captureBytes(before)
-      ) {
-        db.exec('ROLLBACK');
-        continue;
+      if (mutation) {
+        // Phase 570. Each round opens the write transaction, looks past what is proved, and either
+        // compares the complete capture there (nothing new) or rolls back and proves what landed.
+        // A round that holds the transaction goes on to commit with no await in between. After the
+        // last allowed proof one more round compares, and can commit (phase 572).
+        const view = appendView(before, ledgers, ledgerAuthorities, auth.request.candidate.signer);
+        let held = false;
+        if (!view) {
+          // Phase 572: no append view, so the exact comparison, as before phase 570.
+          db.exec('BEGIN IMMEDIATE');
+          held = captureBytes(capture()) === captureBytes(before);
+          if (!held) db.exec('ROLLBACK');
+        } else
+          for (let proofs = 0; ; proofs++) {
+            const want = view.expected();
+            db.exec('BEGIN IMMEDIATE');
+            const seen = view.look();
+            const added = !!seen && [...seen.values()].some((s) => s.rows.length > 0);
+            held = !!seen && !added && view.current() === want;
+            if (held) break;
+            db.exec('ROLLBACK');
+            if (!seen || !added || proofs === APPEND_PROOFS) break;
+            await view.prove(seen);
+          }
+        if (!held) continue;
+        // Phase 572. Quarantine lives in the verification owner's memory, not in what the comparison
+        // read, and survives restored bytes until the owner restarts. Since phase 570 an attempt can
+        // outlive another device's upload, so check again here, synchronously, in the transaction
+        // and before any write: the original device's ledger and every publisher this attempt
+        // verified, including those that never published. A quarantined one refuses.
+        for (const s of [before.original, ...publisherSnapshots.values()])
+          reuse?.tips?.checkQuarantine(s);
+      } else {
+        db.exec('BEGIN IMMEDIATE');
+        if (
+          (fast?.tips &&
+            [...publisherSnapshots.values(), ...cutSnapshots].some(
+              (s) => !unchanged(db, s, fast),
+            )) ||
+          captureBytes(capture()) !== captureBytes(before)
+        ) {
+          db.exec('ROLLBACK');
+          continue;
+        }
       }
       issuer.check(auth.seal, before.original.promotion.request_digest, auth.a.acceptanceKey);
       const complete = issuer.authorize?.(db, {
@@ -630,6 +886,45 @@ export async function exchangeHistoryCheckpoint(
         credentialId: r.credentialId,
         action: 'checkpoint',
       });
+      // Capture the exact postimage before changing a row. Any later appends already passed
+      // appendView's full comparison. Only the original fully verified prefix seeds delivery.
+      const replacements = new Map<string | undefined, Map<number, Uint8Array>>();
+      const readbacks: (() => () => void)[] = [];
+      if (r.action === 'prune-step' && reuse?.tips) {
+        for (const row of pruned) {
+          const stream = replacements.get(row.publisher) ?? new Map<number, Uint8Array>();
+          stream.set(row.ordinal, row.bytes);
+          replacements.set(row.publisher, stream);
+        }
+        for (const [id, source] of publisherSnapshots) {
+          const changes = replacements.get(source.publisher);
+          if (!changes) continue;
+          const tail = snapshot(db, r.workspaceId, source.publisher, source.rows.length);
+          if (!tail) throw new LedgerIntegrityError();
+          const rows = source.rows.map((row) => {
+            const bytes = changes.get(row.ordinal);
+            return bytes ? { ...row, submission: bytes } : row;
+          });
+          const expected = rows.concat(tail.rows);
+          const header = snapshotBytes({ ...tail, rows: [] });
+          readbacks.push(() => {
+            const stored = snapshot(db, r.workspaceId, source.publisher);
+            if (
+              !stored ||
+              snapshotBytes({ ...stored, rows: [] }) !== header ||
+              !sameDecisionRows(stored.rows, expected)
+            )
+              throw new LedgerIntegrityError();
+            return historyMutationCensus.prepareOwnedReplacement(
+              { ...source, rows },
+              ledgerAuthorities.get(id)!,
+              reuse,
+              ledgers.get(id)!,
+            );
+          });
+        }
+        if (readbacks.length !== replacements.size) throw new LedgerIntegrityError();
+      }
       for (const item of retiredSnapshots)
         db.prepare(
           'UPDATE history_checkpoint_records SET checkpoint=? WHERE workspace_id=? AND hash=?',
@@ -674,9 +969,12 @@ export async function exchangeHistoryCheckpoint(
           'INSERT INTO history_checkpoint_catalog VALUES (?,?) ON CONFLICT(workspace_id) DO UPDATE SET value=excluded.value',
         ).run(p.workspaceId, JSON.stringify(signedCatalog));
       hook('before-commit', 'history-checkpoint');
+      const transfers = readbacks.map((read) => read());
       checkHistoryExchangeLifetime(r.expiresAt, now());
       complete?.();
       db.exec('COMMIT');
+      for (const install of transfers) install();
+      if (r.action === 'prune-step' && reuse?.tips) pruning = undefined;
       hook('after-commit', 'history-checkpoint');
       return { ok: true as const, page };
     } catch (cause) {
@@ -686,7 +984,7 @@ export async function exchangeHistoryCheckpoint(
       rethrowAuthorization(cause);
       return no('unavailable');
     } finally {
-      // After every attempt, including one that committed and then failed to answer. Authority
+      // Atomic prune and unsuccessful slice attempts retire the old captures. Authority
       // proofs stay: a prune changes no authority header byte, and they are keyed by those bytes.
       if (pruning) reuse?.tips?.invalidateAccount(pruning);
     }

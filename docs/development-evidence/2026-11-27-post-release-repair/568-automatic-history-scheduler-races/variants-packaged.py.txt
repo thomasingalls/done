@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Apply one variant from variants.py, run the packaged spec's cases matching a pattern, keep the
+output, restore the file and check its sha256. Usage: packaged-variant.py VARIANT PATTERN OUTDIR LOG"""
+import hashlib, os, subprocess, sys, time
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'variants.py')).read()
+ns = {}
+exec(src.replace('\nmain()\n', '\n'), ns)
+W, V = ns['W'], ns['V']
+name, pattern, outdir, log = sys.argv[1:5]
+_, target, edits = V[name]
+path = os.path.join(W, target)
+saved = open(path, 'rb').read()
+try:
+    s = saved.decode()
+    for old, new in edits:
+        assert s.count(old) == 1
+        s = s.replace(old, new)
+    open(path, 'w').write(s)
+    t = time.time()
+    p = subprocess.run(['pnpm', 'exec', 'playwright', 'test', '--config', 'playwright.packaged-account.config.ts',
+                        'test/packaged-account/automatic-history.spec.ts', '-g', pattern, '--output', outdir,
+                        '--reporter=list'], cwd=W, capture_output=True, text=True, timeout=400)
+    open(log, 'w').write(p.stdout + p.stderr + f'\nexit {p.returncode}, {time.time() - t:.1f} s\n')
+finally:
+    open(path, 'wb').write(saved)
+    assert hashlib.sha256(open(path, 'rb').read()).digest() == hashlib.sha256(saved).digest()
+    print('restored', target)

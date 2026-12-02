@@ -5,3 +5,10 @@ export class LocalBaselineError extends Error {
     super('Local baseline refused: ' + reason);
   }
 }
+
+export class CoverageIdentityConflict extends Error {
+  readonly code = 'coverage-identity-conflict';
+  constructor() {
+    super('coverage-identity-conflict');
+  }
+}

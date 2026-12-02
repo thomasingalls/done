@@ -40,7 +40,7 @@ import {
 import { historyMembership } from '../../account-protocol/admissionHistory';
 import { historySourceHash, parseHistorySources } from '../../account-protocol/historySources';
 
-export const RECOVERY_SOURCE_EVENTS = 4096;
+import { historyReplayTurns } from '../account/historyReplayBound';
 export const RECOVERY_SOURCE_UPDATE_BYTES = 64 * 1024 * 1024;
 export interface RecoverySourceOptions {
   prepared: unknown;
@@ -285,8 +285,8 @@ export async function readRecoverySource(input: RecoverySourceOptions) {
       else if (p.kind === 'membership-certification')
         for (const m of p.epoch.delivery.certificate.members) publishers.add(m.id);
     const heads: { credentialId: string; position: number; link: string }[] = [];
-    let events = 0,
-      updateBytes = 0;
+    const turns = historyReplayTurns(guard);
+    let updateBytes = 0;
     for (const publisher of [...publishers].sort()) {
       const history = checked.history ? historyPublisher(checked.history, publisher) : null;
       const current = history?.current ?? {
@@ -307,6 +307,7 @@ export async function readRecoverySource(input: RecoverySourceOptions) {
       let position = cut?.position ?? 0,
         link = cut?.link ?? ZERO_REFUSAL,
         observed = position;
+      let target: { position: number; link: string } | undefined;
       do {
         guard();
         const request = parseRecoveryRead({
@@ -315,7 +316,7 @@ export async function readRecoverySource(input: RecoverySourceOptions) {
           bootstrap: proof,
           publisher,
           after: position,
-          limit: 16,
+          limit: Math.min(16, turns.remaining, target ? target.position - position : 16),
           nonce: hex(random(32)),
           signature: '00'.repeat(64),
         });
@@ -329,9 +330,10 @@ export async function readRecoverySource(input: RecoverySourceOptions) {
         guard();
         if (page.through < observed) throw Error('Recovery accepted prefix regressed');
         observed = page.through;
+        target ??= { position: page.through, link: page.link };
+        if (page.through === target.position && page.link !== target.link)
+          throw Error('Recovery terminal link changed');
         for (const entry of page.entries) {
-          if (++events > RECOVERY_SOURCE_EVENTS)
-            throw Error('Recovery history exceeds supported bounds');
           const envelope = unhex(entry.envelope, entry.envelope.length / 2),
             e = decodeNetworkEnvelope(envelope);
           if (
@@ -395,7 +397,10 @@ export async function readRecoverySource(input: RecoverySourceOptions) {
         }
         if (position === page.through && link !== page.link)
           throw Error('Recovery terminal link changed');
-      } while (position < observed);
+        await turns.accepted(page.entries.length);
+      } while (position < target.position);
+      if (position !== target.position || link !== target.link)
+        throw Error('Recovery terminal link changed');
       const required = history?.finalization ?? history?.boundaries.at(-1);
       if (
         required &&

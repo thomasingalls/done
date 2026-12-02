@@ -1,0 +1,20 @@
+"""lab579: the lab table for the record, from summarize578.py's summary.json files.
+python3 -I table.py label:summary.json ..."""
+import json, sys
+print('| Run | Delay | Idle max / bound (ms) | Command | Time (ms) | Busy → peer / other → busy (ms) | Probes | Over the bound | 429s history / other | Paced: count, waited | Rules | Held |')
+print('|---|---|---|---|---|---|---|---|---|---|---|---|')
+for arg in sys.argv[1:]:
+    label, path = arg.split(':', 1)
+    d = json.load(open(path))
+    for name, run in d.items():
+        for r in run['commands']:
+            if r['cmd'] not in ('create', 'verify', 'prune'):
+                continue
+            over = ', '.join('%s %d ms at +%d' % (o['role'], o['ms'], o['typedAt']) for o in r['over']) or 'none'
+            print('| %s %s | %d | %d / %d | %s %s | %s | %s / %s | %d / %d | %s | %d / %d | %d, %.1f s | %s | %d |' % (
+                label, name, run['rtt'], max(run['idle']), run['bound'], r['cmd'], r['role'], r['durationMs'],
+                r['busyToPeerMaxMs'] if r['busyToPeerMaxMs'] is not None else '–',
+                r['otherToBusyMaxMs'] if r['otherToBusyMaxMs'] is not None else '–',
+                r['probes'][0], r['probes'][1], over, r['429']['history'], r['429']['other'],
+                r['paced']['count'], r['paced']['totalMs'] / 1000,
+                ', '.join('%s %d' % kv for kv in r['rules'].items()), r['heldBack']))

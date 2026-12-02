@@ -1791,7 +1791,8 @@ function outboundEvidenceFixture() {
         observerFailed: true,
         journalOnlyBeforeRendererCrash: true,
         replayedOutgoingCallbacks: 0,
-        recovery: { kinds: ['state'], journal: 0, fields: [[]] },
+        compaction: { status: 'retained', stateSequence: null, removed: [] },
+        recovery: { kinds: ['update'], journal: 0, fields: [[]] },
         persistedStoresAfterCompaction: ['content'],
       },
     },
@@ -1868,6 +1869,9 @@ test('160 generated outbound evidence faults reject ineffective mutations, lost 
         (r) => (r['counterexample-listener-gap.json'].recoveredText = 'base'),
         (r) => (r['counterexample-listener-gap.json'].journalOnlyBeforeRendererCrash = false),
         (r) => (r['counterexample-listener-gap.json'].replayedOutgoingCallbacks = 1),
+        (r) => r['counterexample-listener-gap.json'].compaction.removed.push(1),
+        (r) => (r['counterexample-listener-gap.json'].recovery.kinds = ['state']),
+        (r) => (r['counterexample-listener-gap.json'].recovery.journal = 1),
         (r) => r['counterexample-listener-gap.json'].recovery.kinds.push('outbound'),
       ]) {
         const bad = structuredClone(reports);

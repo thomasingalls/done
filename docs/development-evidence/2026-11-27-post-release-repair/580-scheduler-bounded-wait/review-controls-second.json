@@ -1,0 +1,44 @@
+{
+ "before": {
+  "src/account/automaticHistoryMaintenance.ts": "791aea6f04874b52889a41c5282034c4e34fbdfba794de4c2c2dbe979d7855fc"
+ },
+ "results": {
+  "NONE": {
+   "unit": {
+    "passed": 38,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "A1": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "after a retry backoff under busy sync the command starts as the backoff ends, not a bounded wait after it",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 37,
+    "failed": [
+     "automaticServiceHistory.test.ts: phase 580, at review: after a retry backoff the bounded wait counts from the backoff\u2019s end, so under busy sync the retry starts one bound after it and not as it ends"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.1
+  },
+  "A4": {
+   "file": "src/account/automaticHistoryMaintenance.ts",
+   "what": "a sequence runs five commands, not one inspection and at most three actions",
+   "tests": [
+    "test/automaticServiceHistory.test.ts"
+   ],
+   "unit": {
+    "passed": 37,
+    "failed": [
+     "automaticServiceHistory.test.ts: phase 580, at review: a sequence that pauses between its commands is still one inspection and at most three actions; what is due after the fourth starts with a fresh inspection"
+    ],
+    "exit": 1
+   },
+   "seconds": 1.1
+  }
+ }
+}

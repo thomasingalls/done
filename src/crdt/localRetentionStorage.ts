@@ -1,5 +1,6 @@
 /** Private atomic reclamation. Only an exact, complete verified cut can clear logical stores. */
 import { ledgerWorkStart, measureLedgerWork } from './accountLedgerMetrics';
+import { MaintenanceInterrupted } from './contentMaintenance';
 import { contentTransaction } from './contentDatabase';
 import {
   CONTENT_STORES,
@@ -26,7 +27,7 @@ import { type BaselineStorageOwner } from './localBaselineStorage';
 import {
   copyRetentionMaterial,
   reservedRetentionVerifier,
-  verifyRetentionPlan,
+  matchesRetentionPlan,
   type LocalRetentionPlan,
   type RetentionBinding,
   type RetentionInventory,
@@ -34,6 +35,7 @@ import {
 import { concat, hex, type Bytes } from './custodyCrypto';
 import { eraseVerified } from './verifiedRecords';
 import type { SessionTask } from './writeSession';
+import type { ReductionInputCut } from './reductionInputCut';
 
 /** Group only a complete enumerated deletion set, after the transaction census matches.
  * No range/max-sequence inference: omissions, duplicates and foreign stores refuse before writes.
@@ -70,75 +72,123 @@ function exchange(
   owner: BaselineStorageOwner,
   counter: ContentCounter | BaselineCounter,
   checkPlan: (actual: RetentionInventory) => void,
-  replacement?: { chunks: StoredRecord[]; deleteRows: { store: string; key: number }[] },
+  beforeWrite: () => void,
+  replacement?: {
+    chunks: StoredRecord[];
+    deleteRows: { store: string; key: number }[];
+    cut?: Pick<ReductionInputCut, 'input' | 'check'>;
+  },
 ) {
   const elapsed = ledgerWorkStart();
-  return task.wait(() =>
-    contentTransaction<void>(
-      owner.db,
-      task,
-      [...CONTENT_STORES],
-      'readwrite',
-      (tx, _result, guard) => {
-        const actual: RetentionInventory = { rows: [], metadata: [] };
-        let remaining = CONTENT_STORES.length;
-        for (const name of CONTENT_STORES) {
-          const store = tx.objectStore(name),
-            values = store.getAll(),
-            keys = store.getAllKeys();
-          keys.onsuccess = () =>
-            guard(() => {
-              if (keys.result.length !== values.result.length)
-                corrupt('Retention transaction census differs.');
-              keys.result.forEach((key, i) => {
-                const value = values.result[i];
-                if (name === 'meta') actual.metadata.push({ key, value });
-                else actual.rows.push({ store: name, key, value });
-              });
-              if (--remaining) return;
-              try {
-                measureLedgerWork(
-                  replacement ? 'retentionReplaceCensus' : 'retentionReserveCensus',
-                  elapsed,
-                );
-                const compare = ledgerWorkStart();
-                checkPlan(actual);
-                owner.checkCommit();
-                measureLedgerWork(
-                  replacement ? 'retentionReplaceCompare' : 'retentionReserveCompare',
-                  compare,
-                );
-                const writes = ledgerWorkStart();
-                const stores = replacement
-                  ? completeRemovalStores(actual, replacement.deleteRows)
-                  : [];
-                if (replacement) {
-                  replacement.chunks.forEach((row, i) =>
-                    tx.objectStore('meta').put(row, baselineChunkKey(i)),
-                  );
-                  // Exact old metadata keys were compared above. Only obsolete chunk keys are removed.
-                  for (const m of actual.metadata)
-                    if (Array.isArray(m.key) && Number(m.key[1]) >= replacement.chunks.length)
-                      tx.objectStore('meta').delete(m.key);
-                  // The complete physical census still matches the exact verified plan in this
-                  // transaction. Every key in these stores was individually covered above;
-                  // transaction serialization excludes a row appearing between proof and clear.
-                  for (const name of stores) tx.objectStore(name).clear();
+  let stop: (() => void) | undefined;
+  let partial: RetentionInventory | undefined;
+  return task
+    .wait(() =>
+      contentTransaction<void>(
+        owner.db,
+        task,
+        [...CONTENT_STORES],
+        'readwrite',
+        (tx, _result, guard) => {
+          const actual: RetentionInventory = { rows: [], metadata: [] };
+          partial = actual;
+          const cut = replacement?.cut;
+          if (cut) {
+            cut.check();
+            // Abort pending reads as soon as input is reported. Use the transaction's own
+            // guard so onabort delivers this exact watcher's error after rollback settles.
+            // A synchronous observer inside a request callback still reaches the last check.
+            const cancel = () =>
+              queueMicrotask(() => {
+                if (!stop || tx.error) return;
+                try {
+                  cut.check();
+                } catch (cause) {
+                  // An already-aborting transaction owns its failure. Record this watcher's
+                  // interruption only if its abort actually won, then await normal settlement.
+                  try {
+                    tx.abort();
+                  } catch {
+                    return;
+                  }
+                  guard(() => {
+                    throw cause;
+                  });
                 }
-                tx.objectStore('meta').put(counter, 'counter');
-                measureLedgerWork(
-                  replacement ? 'retentionReplaceWrites' : 'retentionReserveWrites',
-                  writes,
-                );
-              } finally {
-                eraseVerified(actual);
-              }
-            });
-        }
-      },
-      'strict',
-    ),
-  );
+              });
+            cut.input.addEventListener('abort', cancel, { once: true });
+            stop = () => cut.input.removeEventListener('abort', cancel);
+          }
+          let remaining = CONTENT_STORES.length;
+          for (const name of CONTENT_STORES) {
+            const store = tx.objectStore(name),
+              values = store.getAll(),
+              keys = store.getAllKeys();
+            keys.onsuccess = () =>
+              guard(() => {
+                if (keys.result.length !== values.result.length)
+                  corrupt('Retention transaction census differs.');
+                keys.result.forEach((key, i) => {
+                  const value = values.result[i];
+                  if (name === 'meta') actual.metadata.push({ key, value });
+                  else actual.rows.push({ store: name, key, value });
+                });
+                if (--remaining) return;
+                // All reads are in. The synchronous last check still covers comparison, but
+                // a reported key must never replace a proof or write failure during unwind.
+                stop?.();
+                stop = undefined;
+                try {
+                  measureLedgerWork(
+                    replacement ? 'retentionReplaceCensus' : 'retentionReserveCensus',
+                    elapsed,
+                  );
+                  const compare = ledgerWorkStart();
+                  checkPlan(actual);
+                  owner.checkCommit();
+                  measureLedgerWork(
+                    replacement ? 'retentionReplaceCompare' : 'retentionReserveCompare',
+                    compare,
+                  );
+                  const writes = ledgerWorkStart();
+                  const stores = replacement
+                    ? completeRemovalStores(actual, replacement.deleteRows)
+                    : [];
+                  beforeWrite();
+                  if (replacement) {
+                    replacement.chunks.forEach((row, i) =>
+                      tx.objectStore('meta').put(row, baselineChunkKey(i)),
+                    );
+                    // Exact old metadata keys were compared above. Only obsolete chunk keys are removed.
+                    for (const m of actual.metadata)
+                      if (Array.isArray(m.key) && Number(m.key[1]) >= replacement.chunks.length)
+                        tx.objectStore('meta').delete(m.key);
+                    // The complete physical census still matches the exact verified plan in this
+                    // transaction. Every key in these stores was individually covered above;
+                    // transaction serialization excludes a row appearing between proof and clear.
+                    for (const name of stores) tx.objectStore(name).clear();
+                  }
+                  tx.objectStore('meta').put(counter, 'counter');
+                  measureLedgerWork(
+                    replacement ? 'retentionReplaceWrites' : 'retentionReserveWrites',
+                    writes,
+                  );
+                } finally {
+                  eraseVerified(actual);
+                  partial = undefined;
+                }
+              });
+          }
+        },
+        'strict',
+      ),
+    )
+    .finally(() => {
+      // An aborted census may have collected some stores without reaching its final callback.
+      eraseVerified(partial);
+      stop?.();
+      stop = undefined;
+    });
 }
 
 export async function removePlannedLocalHistory(
@@ -146,6 +196,10 @@ export async function removePlannedLocalHistory(
   owner: BaselineStorageOwner,
   plan: LocalRetentionPlan,
   binding: RetentionBinding,
+  // Phase 586: input reported during the fenced commit ends it at these points, all before the
+  // replace exchange. After the reserve that burns the reserved range; the old era stays.
+  cut?: Pick<ReductionInputCut, 'check' | 'last' | 'input'>,
+  beforeReservation?: () => void,
 ): Promise<RetentionInventory> {
   // Snapshot caller-owned parameters before awaiting; callbacks retain their original receiver.
   owner = {
@@ -230,9 +284,26 @@ export async function removePlannedLocalHistory(
     phase = ledgerWorkStart();
     await task.wait(owner.assertCurrent);
     measureLedgerWork('retentionReserveAuthority', phase);
+    cut?.check();
     phase = ledgerWorkStart();
-    await exchange(task, owner, reserved, (actual) => verifyRetentionPlan(plan, actual, binding));
+    await exchange(
+      task,
+      owner,
+      reserved,
+      (actual) => {
+        if (!matchesRetentionPlan(plan, actual, binding)) {
+          // The live owner used to do this preflight in a separate readonly transaction.
+          if (beforeReservation) throw new MaintenanceInterrupted();
+          corrupt('Retention inventory changed; replan required.');
+        }
+      },
+      () => {
+        cut?.check();
+        beforeReservation?.();
+      },
+    );
     measureLedgerWork('retentionReserveExchange', phase);
+    cut?.check();
     phase = ledgerWorkStart();
     // Old representation and era remain usable on interruption; this range is now burned.
     const expected = reservedRetentionVerifier(plan, reserved, binding);
@@ -277,14 +348,23 @@ export async function removePlannedLocalHistory(
         mac: await owner.crypt.sign(task, baselineCounterPayload(owner.identity, next)),
       };
       measureLedgerWork('retentionSeal', phase);
+      cut?.check();
       phase = ledgerWorkStart();
       await task.wait(owner.assertCurrent);
       measureLedgerWork('retentionReplaceAuthority', phase);
       phase = ledgerWorkStart();
-      await exchange(task, owner, next, expected.verify, {
-        chunks,
-        deleteRows: evidence.deleteRows,
-      });
+      await exchange(
+        task,
+        owner,
+        next,
+        expected.verify,
+        () => {
+          // The census can take hundreds of milliseconds. IndexedDB has still written
+          // nothing in this transaction. Stop listening immediately before its first write.
+          cut?.last();
+        },
+        { chunks, deleteRows: evidence.deleteRows, ...(cut && { cut }) },
+      );
       measureLedgerWork('retentionReplaceExchange', phase);
       // Caller must authenticate/read back this exact successor before releasing admission.
       return structuredClone({

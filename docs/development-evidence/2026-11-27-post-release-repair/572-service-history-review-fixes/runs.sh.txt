@@ -1,0 +1,35 @@
+#!/bin/zsh
+# Phase 572: the runs after the variants, one at a time. Each step logs to $S/runs/<name>.log and
+# appends a line to $S/runs/summary.txt with its start, end, exit code, load and a ps snapshot of
+# other test runs on this Mac. Steps: $@ (names below), in order.
+S=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/572b
+W=/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+mkdir -p $S/runs
+cd $W
+others() { ps -Ao pid,etime,command | grep -E "playwright|ms-playwright|Chrome for Testing|[Cc]hromium|vitest|node --test" | grep -v -E "grep|Google Chrome.app|Claude.app|claude-code" | grep -v "scratchpad/572b" | cut -c1-160 | tr '\n' ';'; }
+step() {
+  local name=$1; shift
+  local t0=$(date +%s)
+  echo "$name start $(date +%T) load $(uptime | sed 's/.*averages: //') others[$(others)]" >> $S/runs/summary.txt
+  "$@" > $S/runs/$name.log 2>&1
+  local code=$?
+  echo "$name end $(date +%T) exit $code seconds $(( $(date +%s) - t0 )) others[$(others)]" >> $S/runs/summary.txt
+}
+OTHER=($(cat $S/other-node-files.txt))
+PACKAGED=(test/packaged-account/history.spec.ts test/packaged-account/automatic-history.spec.ts test/packaged-account/recovery.spec.ts test/packaged-account/receiver-compatibility.spec.ts test/packaged-account/membership-connection.spec.ts)
+for s in "$@"; do
+  case $s in
+    history-tip) step history-tip node --test test/account-history/*.test.mjs ;;
+    history-base) step history-base python3 $S/at-base.py $S/runs/history-base.inner.log -- node --test test/account-history/*.test.mjs ;;
+    other-tip) step other-tip node --test --test-timeout=600000 $OTHER ;;
+    other-base) step other-base python3 $S/at-base.py $S/runs/other-base.inner.log -- node --test --test-timeout=600000 $OTHER ;;
+    size-tip) step size-tip node --test --test-timeout=300000 test/account-history/append-size.node.mjs ;;
+    size-base) step size-base python3 $S/at-base.py $S/runs/size-base.inner.log -- node --test --test-timeout=300000 test/account-history/append-size.node.mjs ;;
+    size-35k) step size-35k env COVERED=34997 node --test --test-timeout=1500000 --test-name-pattern="with uploads landing" $S/append-size-scaled.node.mjs ;;
+    build) step build pnpm build ;;
+    packaged-tip) step packaged-tip pnpm exec playwright test --config playwright.packaged-account.config.ts $PACKAGED ;;
+    packaged-base) step packaged-base python3 $S/at-base.py $S/runs/packaged-base.inner.log -- pnpm exec playwright test --config playwright.packaged-account.config.ts $PACKAGED ;;
+    *) echo "unknown step $s" >> $S/runs/summary.txt ;;
+  esac
+done
+echo "all done $(date +%T)" >> $S/runs/summary.txt

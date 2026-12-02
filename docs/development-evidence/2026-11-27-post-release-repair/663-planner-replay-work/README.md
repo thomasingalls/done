@@ -1,0 +1,7 @@
+# Phase 663 — Spend resumable receipts on work worth saving
+
+A preparation witness receipt can certify consecutive links ending at its addressed event. Its input binds the starting witness and every ordered event, with a distinct context for the block. The ordinary verifier still computes the same chain. Blocks end at 16 events or 16 KiB, with a larger event alone. A first experiment using 128 events allowed too much work between save opportunities in the scheduler tests. The smaller blocks meet their existing interruption and protected-window bounds.
+
+A content frame already present verbatim in the immutable replay input is checked by exact bytes in the decoded and applied content index on every pass. Other frames keep their normal coverage proof. The separate source, transfer and candidate identity comparisons still run. During their replay, membership in the union of saved clock intervals can use coalesced ranges. Split evidence and raw claims retain every original endpoint.
+
+The 257-event control needs 17 receipts, reuses all 17 and rejects an interior swap on both verifiers. A merged-content fixture exercises the fallback for a content basis that cannot be encoded. On the preceding tree its old assertion counted three separate identity checks as per-frame coverage checks. The updated control distinguishes the two and requires a real non-verbatim original. The scheduler's 96-pair fixture now finishes with 536 verification units; its published progress still matches the completed journal. The 51 focused reference/owner tests passed.

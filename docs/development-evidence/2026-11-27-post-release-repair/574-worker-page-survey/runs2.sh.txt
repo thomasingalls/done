@@ -1,0 +1,30 @@
+#!/bin/sh
+# Like runs.sh, but first: the tree fingerprint must match the baseline, and no foreign timed run
+# may be live (waits up to 10 minutes, then skips). runs2.sh <label> <snapshot> <build> <scenario>
+W=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/wps
+WT=/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+LABEL=$1; SNAP=$2; BUILD=$3; SCEN=$4
+$W/tree-state.sh | head -6 > $W/tree-state-now.txt
+if ! cmp -s $W/tree-state-now.txt $W/tree-state-ref.txt; then
+  echo "$(date '+%H:%M:%S') SKIP $LABEL: tree changed" >> $W/runs-index.txt
+  diff $W/tree-state-ref.txt $W/tree-state-now.txt >> $W/runs-index.txt
+  exit 3
+fi
+began=$(date +%s)
+while :; do
+  OTHER=$(ps -Ao pid,command | grep -E "playwright test|ms-playwright|chrome-headless-shell|vitest|node --test" | grep -v -E "grep|$W" | head -3)
+  [ -z "$OTHER" ] && break
+  if [ $(( $(date +%s) - began )) -gt 600 ]; then
+    echo "$(date '+%H:%M:%S') SKIP $LABEL: foreign run still live after 10 min: $OTHER" >> $W/runs-index.txt
+    exit 4
+  fi
+  echo "$(date '+%H:%M:%S') wait $LABEL: $OTHER" | cut -c1-240 >> $W/runs-index.txt
+  sleep 15
+done
+cd $WT || exit 2
+$W/check-overlap.sh "$LABEL:before" > /dev/null
+echo "$(date '+%H:%M:%S') start $LABEL" >> $W/runs-index.txt
+WPS_DEADLINE_MS=${WPS_DEADLINE_MS:-900000} timeout 1000 node $W/run.mjs "$LABEL" "$SNAP" "$BUILD" "$SCEN" > $W/logs/$LABEL.log 2>&1
+RC=$?
+$W/check-overlap.sh "$LABEL:after" > /dev/null
+echo "$(date '+%H:%M:%S') end $LABEL exit $RC" >> $W/runs-index.txt

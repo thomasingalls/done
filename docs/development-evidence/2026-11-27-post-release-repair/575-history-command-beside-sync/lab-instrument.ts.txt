@@ -1,0 +1,88 @@
+/** TEMPORARY lab 575 instrumentation (test bundle only, removed after the run; filed as .txt in the
+ * phase 575 record). The Account Worker records each storage task, each history step, its fetches
+ * (history replay reads and exchanges tagged) and event-loop gaps, and answers dumps on the
+ * same-origin BroadcastChannel the 569i harness reads. No product code is changed: lab575's vite
+ * config inserts the calls when it builds. */
+type Lab = {
+  q: [number, number, number, string][];
+  h: [number, number, number][];
+  f: [number, number, string, number, string][];
+  gaps: [number, number][];
+  queued(enq: number, start: number, end: number, kind: string): void;
+  step(enq: number, start: number, end: number): void;
+  tag(body: Uint8Array): void;
+};
+const g = globalThis as unknown as { __lab575?: Lab };
+const tagged = new Set<string>();
+const keyOf = (b: Uint8Array) => Array.from(b.subarray(Math.max(0, b.length - 24))).join(',');
+const lab: Lab = (g.__lab575 ??= {
+  q: [],
+  h: [],
+  f: [],
+  gaps: [],
+  queued(enq, start, end, kind) {
+    this.q.push([enq, start, end, kind]);
+    if (this.q.length > 50000) this.q.splice(0, 10000);
+  },
+  step(enq, start, end) {
+    this.h.push([enq, start, end]);
+  },
+  tag(body) {
+    tagged.add(keyOf(body));
+    if (tagged.size > 5000) tagged.clear();
+  },
+});
+let last = performance.now();
+setInterval(() => {
+  const now = performance.now(),
+    gap = now - last;
+  if (gap > 25) lab.gaps.push([Date.now() - Math.round(gap), Math.round(gap)]);
+  if (lab.gaps.length > 50000) lab.gaps.splice(0, 10000);
+  last = now;
+}, 5);
+const realFetch = fetch.bind(globalThis);
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const s = Date.now();
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  let path = url;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    /* relative */
+  }
+  const body = init?.body;
+  let tag = 'o';
+  if (body instanceof Uint8Array) {
+    const k = keyOf(body);
+    if (tagged.has(k)) {
+      tag = 'h';
+      tagged.delete(k);
+    }
+  } else if (typeof body === 'string' && body.includes('history-checkpoint-request')) {
+    const action = /"action":"(\w+)"/.exec(body)?.[1] ?? '?';
+    tag = body.includes('"payload":"catalog"') ? 'cat' : 'hx:' + action;
+  }
+  try {
+    const r = await realFetch(input, init);
+    lab.f.push([s, Date.now(), path, r.status, tag]);
+    return r;
+  } catch (e) {
+    lab.f.push([s, Date.now(), path, -1, tag]);
+    throw e;
+  }
+}) as typeof fetch;
+const bc = new BroadcastChannel('lab569');
+bc.onmessage = (event: MessageEvent) => {
+  const m = event.data as { dump?: boolean; from?: number; to?: number; nonce?: string };
+  if (!m?.dump) return;
+  const from = m.from ?? 0,
+    to = m.to ?? Infinity;
+  bc.postMessage({
+    realm: 'account-worker',
+    nonce: m.nonce,
+    q: lab.q.filter((x) => x[2] >= from && x[0] <= to),
+    h: lab.h.filter((x) => x[2] >= from && x[0] <= to),
+    f: lab.f.filter((x) => x[1] >= from && x[0] <= to),
+    gaps: lab.gaps.filter((x) => x[0] + x[1] >= from && x[0] <= to),
+  });
+};

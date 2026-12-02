@@ -165,9 +165,15 @@ test(
       window.replayed = 0;
       editor.outgoing(() => window.replayed++);
     });
-    await f.page.evaluate(() => opened.compactContent());
+    // Separate the recovered journal flush from the ordinary Account trim.
+    await f.page.evaluate(() => editor.whenDurable());
+    const beforeTrim = await inventory(f.page);
+    const { status, stateSequence, removed } = await f.page.evaluate(() => opened.compactContent());
+    const compaction = { status, stateSequence, removed };
+    assert.deepEqual(compaction, { status: 'retained', stateSequence: null, removed: [] });
     assert.equal(await f.page.evaluate(() => replayed), 0);
-    const compacted = JSON.parse(await inventory(f.page));
+    const afterTrim = await inventory(f.page);
+    assert.equal(afterTrim, beforeTrim, 'ordinary trim preserves the flushed rows and journal');
     await close(f.page);
     // Inspection in the same disposable browser; no writer authority or key escapes.
     const recovery = await f.page.evaluate(
@@ -191,7 +197,8 @@ test(
       },
       { slotId: item.slotId, code: item.code, scope: item.scope },
     );
-    assert.ok(recovery.kinds.includes('state'));
+    assert.equal(recovery.journal, 0, 'the recovered journal was flushed');
+    assert.ok(recovery.kinds.includes('update'));
     assert.ok(!recovery.kinds.includes('outbound'));
     artifact('counterexample-listener-gap.json', {
       acceptedText,
@@ -201,7 +208,8 @@ test(
       recoveredText,
       replayedOutgoingCallbacks: 0,
       recovery,
-      persistedStoresAfterCompaction: compacted[0].map((db) => db[0]),
+      compaction,
+      persistedStoresAfterCompaction: JSON.parse(afterTrim)[0].map((db) => db[0]),
       scope:
         'Current document durability works. An asynchronous observer is insufficient as a future outbox; this does not claim current sync lost data, because no Account relay is connected.',
     });

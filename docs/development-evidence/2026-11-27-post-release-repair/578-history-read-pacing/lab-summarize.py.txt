@@ -1,0 +1,70 @@
+"""lab578: per run and command, from the run JSON files (python3 -I summarize.py run.json ...):
+duration; the longest probe each way and every probe over the run's bound (569i's: twice the
+largest idle probe, at least 1 s), with when it was typed; the HTTP 429s the busy device received
+during the command, split into history (fetches the scoped transport sent for background access,
+tagged 'bg' in the Worker; in the base build, replay reads known by their bytes and history exchanges) and everything else; paced waits (count, total, longest); and, for the
+busy device's non-history requests, the most in flight at once and the most started in any 2 s.
+Second round: the grants by each rule (normal, floor, last-place) and the hold-backs at dispatch."""
+import json, sys
+out = {}
+for path in sys.argv[1:]:
+    d = json.load(open(path))
+    name = path.split('/')[-1][:-5]
+    idle = [b['peerMs'] for b in d.get('baseline', []) if b.get('peerMs') is not None]
+    bound = max(1000, 2 * max(idle)) if idle else None
+    rows = []
+    for p in d['phases']:
+        if p.get('skipped') or p['name'] not in ('create', 'verify', 'resume', 'create2', 'verify2', 'resume2', 'prune'):
+            continue
+        c0, c1 = p['clickAt'], p.get('finishedAt') or p['clickAt']
+        role = p['role']
+        probes = p.get('probes', [])
+        busy = [x['peerMs'] for x in probes if x['role'] == role]
+        other = [x['peerMs'] for x in probes if x['role'] != role]
+        over = [x for x in probes if x['peerMs'] is None or (bound is not None and x['peerMs'] > bound)]
+        lb = p.get('labBusy') or {}
+        f = [x for x in lb.get('f', []) if c0 <= x[0] <= c1]
+        # History: what the transport sent for background access, and (in the base build, which has
+        # none) replay reads known by their bytes and history exchanges other than the catalog.
+        ish = lambda x: x[4] == 'bg' or x[4].startswith('hx:')
+        hist = [x for x in f if ish(x)]
+        sync = [x for x in f if not ish(x)]
+        r429h = sum(1 for x in hist if x[3] == 429)
+        r429s = sum(1 for x in sync if x[3] == 429)
+        paced = [x for x in lb.get('p', []) if c0 <= x[1] <= c1]
+        waits = [x[1] - x[0] for x in paced]
+        rules = {}
+        for x in paced:
+            rules[x[2] if len(x) > 2 else '?'] = rules.get(x[2] if len(x) > 2 else '?', 0) + 1
+        held = sum(1 for x in lb.get('b', []) if c0 <= x[0] <= c1)
+        # Non-history requests of the busy device: most at once, most begun in any 2 s.
+        ev = sorted([(x[0], 1) for x in sync] + [(x[1], -1) for x in sync])
+        cur = most = 0
+        for _, k in ev:
+            cur += k
+            most = max(most, cur)
+        starts = sorted(x[0] for x in sync)
+        window = max([sum(1 for t in starts if s <= t < s + 2000) for s in starts] or [0])
+        mx = lambda xs: None if not xs else (None if None in xs else max(xs))
+        rows.append({
+            'cmd': p['name'], 'role': role, 'durationMs': p.get('durationMs'), 'bound': bound,
+            'busyToPeerMaxMs': mx(busy), 'otherToBusyMaxMs': mx(other), 'probes': [len(busy), len(other)],
+            'over': [{'role': x['role'], 'ms': x['peerMs'], 'typedAt': x['entered'] - c0} for x in over],
+            '429': {'history': r429h, 'other': r429s},
+            'historyRequests': len(hist), 'otherRequests': len(sync),
+            'paced': {'count': len(waits), 'totalMs': sum(waits), 'longestMs': max(waits or [0])},
+            'otherMostAtOnce': most, 'otherMostIn2s': window, 'rules': rules, 'heldBack': held,
+            'status': ((p.get('after') or {}).get('status') or '')[:90],
+            'alert': ((p.get('after') or {}).get('alert') or '')[:120],
+        })
+    out[name] = {'rtt': d['rtt'], 'idle': idle, 'bound': bound, 'commands': rows,
+                 'errors': d.get('errors', [])[:20], 'foreign': [d.get('foreignAtStart'), d.get('foreignAtEnd')]}
+    print('=' * 100)
+    print(name, 'rtt', d['rtt'], 'idle', idle, 'bound', bound, 'errors', len(d.get('errors', [])))
+    for r in rows:
+        print('  %-8s %s %6s ms | busy->peer %6s other->busy %6s probes %s | over %s | 429 history %d other %d | hist req %d other req %d | paced %d waits, %d ms, longest %d | other at once %d, in 2 s %d | rules %s held %d | %s %s' % (
+            r['cmd'], r['role'], r['durationMs'], r['busyToPeerMaxMs'], r['otherToBusyMaxMs'], r['probes'],
+            r['over'] or 'none', r['429']['history'], r['429']['other'], r['historyRequests'], r['otherRequests'],
+            r['paced']['count'], r['paced']['totalMs'], r['paced']['longestMs'], r['otherMostAtOnce'], r['otherMostIn2s'], r['rules'], r['heldBack'],
+            r['status'][:50], r['alert'][:80]))
+json.dump(out, open(sys.argv[1].rsplit('/', 1)[0] + '/summary.json', 'w'), indent=1)

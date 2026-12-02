@@ -33,6 +33,8 @@ type Replay = Awaited<ReturnType<typeof replayFullLocalHistory>>;
  * No physical placement/allocation or write authority; never pass records to a storage mutation. */
 export interface AccountBaselineRead {
   kind: 'baseline-plus-suffix';
+  /** Owner-local projection of the authenticated physical format. */
+  reduced?: true;
   anchor: BaselineAnchor;
   firstSuffix: number;
   /** Epoch through which the authenticated origin checked authority boundaries. */
@@ -189,6 +191,7 @@ export async function verifyCompleteLocalBaseline(
     if (read && baseline.journalEra)
       return {
         kind: 'baseline-plus-suffix',
+        ...(reduced ? { reduced: true as const } : {}),
         anchor: { ...stored.anchor },
         firstSuffix: baseline.cut.nextSequence,
         authorityEpoch: baseline.authorityState.epoch,

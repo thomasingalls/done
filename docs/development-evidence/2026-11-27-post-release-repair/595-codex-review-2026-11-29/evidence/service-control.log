@@ -1,0 +1,13 @@
+(node:41856) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Different verified-pending target was cancelled by automatic Discard [ 'inspect', 'discard', 'inspect' ]
+✔ review: automatic Discard rechecks the catalog but can cancel a different live proposal (1689.537208ms)
+✔ review: automatic Discard cancels the originally blocked proposal after the peer releases it (994.0665ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3458.080333

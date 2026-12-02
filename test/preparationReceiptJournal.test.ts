@@ -513,3 +513,70 @@ it('accepts all72 bounded extents for two publishers without any relative-index 
     eraseVerified(v);
   }
 });
+
+it('a second import under the same owner reauthenticates the delta and reuses only its syntax', async () => {
+  const syntax = await import('../src/crdt/inboundRecord');
+  const a = await auth(),
+    j = createPreparationJournal({ context, current }),
+    owner = {};
+  const macCheck = vi.fn(a.verify);
+  try {
+    eraseVerified(await check(j, slots(whole), [whole.record], verify()));
+    const delta = await j.delta(a);
+    const parse = vi.spyOn(syntax, 'captureInboundReceiptSyntax');
+    try {
+      for (const [scope, expectedParses] of [
+        [owner, 1],
+        [owner, 1],
+        [{}, 2],
+      ] as const) {
+        const p = await authenticatePreparationReceipts(
+          context,
+          delta.payload,
+          delta.mac,
+          { verify: macCheck },
+          current,
+          scope,
+        );
+        try {
+          expect(preparationReceiptCount(p)).toBe(1);
+        } finally {
+          disposePreparationReceipts(p);
+        }
+        expect(parse).toHaveBeenCalledTimes(expectedParses);
+      }
+      expect(macCheck).toHaveBeenCalledTimes(3);
+    } finally {
+      parse.mockRestore();
+      eraseVerified(delta);
+    }
+  } finally {
+    j.dispose();
+  }
+});
+
+it('imports the exact input captured at entry even if the caller changes a shared Buffer view during authentication', async () => {
+  const a = await auth(),
+    j = createPreparationJournal({ context, current });
+  try {
+    eraseVerified(await check(j, slots(whole), [whole.record], verify()));
+    const delta = await j.delta(a);
+    try {
+      const bytes = Buffer.from(delta.payload),
+        mac = Buffer.from(delta.mac);
+      const pending = authenticatePreparationReceipts(context, bytes, mac, a, current, {});
+      bytes.fill(0);
+      mac.fill(0);
+      const p = await pending;
+      try {
+        expect(preparationReceiptCount(p)).toBe(1);
+      } finally {
+        disposePreparationReceipts(p);
+      }
+    } finally {
+      eraseVerified(delta);
+    }
+  } finally {
+    j.dispose();
+  }
+});

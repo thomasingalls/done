@@ -1,0 +1,12 @@
+g591-u0.json A install 1 task ms 2696 cards in window 21 with a turn during the task 7 not shown 0 longest 136 held max 0
+g591-u0.json B install 1 task ms 1087 cards in window 18 with a turn during the task 3 not shown 0 longest 135 held max 0
+g591-r0.json A install 1 task ms 599 cards in window 17 with a turn during the task 1 not shown 0 longest 189 held max 0
+g591-r0.json B install 1 task ms 605 cards in window 16 with a turn during the task 2 not shown 0 longest 189 held max 0
+g591-u50.json A install 1 task ms 2723 cards in window 21 with a turn during the task 7 not shown 0 longest 115 held max 0
+g591-u50.json B install 1 task ms 1163 cards in window 18 with a turn during the task 3 not shown 0 longest 105 held max 0
+gbase-u50.json A install 1 task ms 2726 cards in window 18 with a turn during the task 2 not shown 0 longest 2601 held max 2179
+gbase-u50.json B install 1 task ms 1143 cards in window 18 with a turn during the task 3 not shown 0 longest 938 held max 522
+g591-L0.json A install 1 task ms 2709 cards in window 22 with a turn during the task 7 not shown 0 longest 84 held max 0
+g591-L0.json A install 2 task ms 4074 cards in window 25 with a turn during the task 11 not shown 0 longest 283 held max 0
+g591-L0.json B install 1 task ms 1120 cards in window 18 with a turn during the task 3 not shown 0 longest 77 held max 0
+g591-L0.json B install 2 task ms 2123 cards in window 20 with a turn during the task 5 not shown 0 longest 233 held max 0

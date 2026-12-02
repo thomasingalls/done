@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Phase 568 variant driver: apply one deliberately wrong variant of the product (one or more
+exact replacements, or a whole file set taken from e74b9ce2f), run the four changed test files,
+record which cases fail, restore every file and check its sha256.
+
+Usage: variants.py OUT.json [--unit-only] [NAME ...]   (no names: every variant, then NONE)
+--unit-only reruns the unit files only and keeps each variant's earlier node result, marked so."""
+import hashlib, json, os, re, subprocess, sys, time
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+TIP = 'e74b9ce2f'
+SCHED = 'src/account/automaticHistoryMaintenance.ts'
+MAINT = 'src/account/historyMaintenance.ts'
+OWNER = 'src/crdt/historyOwner.ts'
+SOURCE = 'src/crdt/historySource.ts'
+BRIDGE = 'src/crdt/accountSessionBridge.ts'
+PRODUCT = [SCHED, MAINT, OWNER, SOURCE, BRIDGE, 'src/account/historyFailure.ts',
+           'src/crdt/accountReceive.ts']
+UNIT = ['test/automaticServiceHistory.test.ts', 'test/accountSessionBridge.test.ts']
+NODE = ['test/account-history/automation.test.mjs', 'test/account-history/source.test.mjs']
+
+ADVANCED = ("    throw new HistoryAccountMoved(\n      'history-advanced',\n"
+            "      'History advanced while reading; retry against its new baseline',\n    );\n")
+PRUNE_MOVED = ("      throw new HistoryAccountMoved(\n        'history-prune-unchanged',\n"
+               "        'Pruning requires two unchanged admitted snapshots',\n      );\n"
+               "    if (!latest.checkpoint || !latest.admission || !previous.checkpoint || !previous.admission)\n"
+               "      throw new HistoryRefusal(\n")
+V = {
+    'TIP': ('every product file as at e74b9ce2f (the code before this phase)', 'tip', None),
+    'R1': ('scheduler: a race is not consulted, so it halts as before', SCHED, [
+        ('        if (retryable || options.raced(cause)) {', '        if (retryable) {')]),
+    'R2': ('scheduler: a race is retried at once, outside the backoff', SCHED, [
+        ('          notBefore = Date.now() + SERVICE_HISTORY_RETRY_MS * 2 ** (failures - 1);',
+         '          notBefore = retryable\n            ? Date.now() + SERVICE_HISTORY_RETRY_MS * 2 ** (failures - 1)\n            : 0;')]),
+    'M1': ('owner: "advanced while reading" is not named a race', MAINT, [
+        (ADVANCED, ADVANCED.replace('HistoryAccountMoved', 'HistoryRefusal'))]),
+    'M2': ('owner: a catalog that moved between the prune reads is not named a race', MAINT, [
+        (PRUNE_MOVED, PRUNE_MOVED.replace('throw new HistoryAccountMoved', 'throw new HistoryRefusal', 1))]),
+    'M3': ('owner: a missing snapshot at prune is named a race too', MAINT, [
+        (PRUNE_MOVED, PRUNE_MOVED.replace('      throw new HistoryRefusal(\n', '      throw new HistoryAccountMoved(\n'))]),
+    'M4': ('owner: the race keeps its type but gets another code (the page would say another sentence)', MAINT, [
+        (ADVANCED, ADVANCED.replace("'history-advanced'", "'history-failed'"))]),
+    'S1': ('replay: carried sources that changed are not named a race', SOURCE, [
+        ("        throw new HistoryAccountMoved(\n          'history-failed',\n"
+         "          'History source inventory changed during replay',\n        );\n",
+         "        throw Error('History source inventory changed during replay');\n")]),
+    'O1': ('preparation: a latest snapshot that moved is not named a race', OWNER, [
+        ("        throw new HistoryAccountMoved(\n          'history-advanced',\n"
+         "          'History advanced during preparation. Retry against its new baseline.',\n",
+         "        throw new HistoryRefusal(\n          'history-advanced',\n"
+         "          'History advanced during preparation. Retry against its new baseline.',\n")]),
+    'P1': ('scheduler: refused outcomes are dropped from what it keeps', SCHED, [
+        ('        ...(tooLarge ? { tooLarge } : {}),\n        ...(replay ? { replay } : {}),\n', '')]),
+    'P2': ('scheduler: a park ends at the next answer, whatever the catalog', SCHED, [
+        ('    if (parked && (parked.sequence !== answer.sequence || parked.pending !== answer.pending))\n',
+         '    if (parked)\n')]),
+    'P3': ('scheduler: a park never ends when the catalog changes', SCHED, [
+        ('    if (parked && (parked.sequence !== answer.sequence || parked.pending !== answer.pending))\n',
+         '    if (parked && false)\n')]),
+    'P4': ('scheduler: only Create parks; verify and resume repeat', SCHED, [
+        ("    if (command !== 'inspect' && (answer.tooLarge || answer.replay))\n",
+         "    if (command === 'create' && (answer.tooLarge || answer.replay))\n")]),
+    'P5': ('scheduler: the parked outcome is not kept beside later answers', SCHED, [
+        ('    history =\n      parked && !answer.tooLarge && !answer.replay\n'
+         '        ? Object.freeze({ ...answer, ...parked.outcome })\n        : answer;\n',
+         '    history = answer;\n')]),
+    'W1': ('scheduler: its own pending proposal is resumed again (what "waiting" meant is ignored)', SCHED, [
+        ("        const pending = waitingAt === answer.sequence ? 'waiting' : answer.pending;",
+         '        const pending = answer.pending;')]),
+    'W2': ('scheduler: its own pending proposal always reads as waiting, even before the owner said so', SCHED, [
+        ("        const pending = waitingAt === answer.sequence ? 'waiting' : answer.pending;",
+         "        const pending =\n          waitingAt === answer.sequence || (answer.pending === 'resume' && own)\n"
+         "            ? 'waiting'\n            : answer.pending;")]),
+    'W3': ('scheduler: any saved own proposal counts as pending on the service', SCHED, [
+        ("      own: saved === 'waiting',", "      own: saved !== undefined,")]),
+    'B1': ('bridge: the race reason does not cross', BRIDGE, [
+        ("!['peer', 'stale', 'connection', 'raced', 'owner-error'].includes(v.reason))",
+         "!['peer', 'stale', 'connection', 'owner-error'].includes(v.reason))")]),
+    'NONE': ('as built, no variant', SCHED, []),
+}
+
+
+def sha(path):
+    return hashlib.sha256(open(os.path.join(W, path), 'rb').read()).hexdigest()
+
+
+def run(cmd, timeout):
+    t = time.time()
+    p = subprocess.run(cmd, cwd=W, capture_output=True, text=True, timeout=timeout)
+    return p, round(time.time() - t, 1)
+
+
+def unit():
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'unit-run.json')
+    p, secs = run(['pnpm', 'exec', 'vitest', 'run', *UNIT, '--reporter=json', '--outputFile=' + out], 600)
+    try:
+        report = json.load(open(out))
+    except Exception:
+        return {'error': (p.stdout + p.stderr)[-2000:], 'seconds': secs}
+    failed = [f"{os.path.basename(r['name'])} › {a['title']}" for r in report['testResults']
+              for a in r['assertionResults'] if a['status'] != 'passed']
+    loadErrors = [os.path.basename(r['name']) + ': ' + r.get('message', '')[:300]
+                  for r in report['testResults'] if r.get('status') == 'failed' and not r['assertionResults']]
+    return {'passed': report['numPassedTests'], 'failed': failed, 'loadErrors': loadErrors, 'seconds': secs}
+
+
+def node():
+    p, secs = run(['node', '--test', '--test-timeout=120000', '--test-reporter=tap', *NODE], 900)
+    failed, passed = [], 0
+    for line in p.stdout.splitlines():
+        m = re.match(r'^(\s*)(not ok|ok) \d+ - (.*?)(?: # .*)?$', line)
+        if not m:
+            continue
+        if m.group(2) == 'ok':
+            passed += 1
+        else:
+            failed.append(('  ' if m.group(1) else '') + m.group(3))
+    return {'passed': passed, 'failed': failed, 'seconds': secs}
+
+
+def apply(name):
+    what, target, edits = V[name]
+    if target == 'tip':
+        for f in PRODUCT:
+            src = subprocess.run(['git', 'show', f'{TIP}:{f}'], cwd=W, capture_output=True, check=True).stdout
+            open(os.path.join(W, f), 'wb').write(src)
+        return
+    path = os.path.join(W, target)
+    s = open(path).read()
+    for old, new in edits:
+        assert s.count(old) == 1, (name, old[:80], s.count(old))
+        s = s.replace(old, new)
+    open(path, 'w').write(s)
+
+
+def main():
+    out = sys.argv[1]
+    unit_only = '--unit-only' in sys.argv
+    names = [a for a in sys.argv[2:] if a != '--unit-only'] or [n for n in V if n != 'NONE'] + ['NONE']
+    before = {f: sha(f) for f in PRODUCT}
+    saved = {f: open(os.path.join(W, f), 'rb').read() for f in PRODUCT}
+    results = json.load(open(out)) if os.path.exists(out) else {}
+    for name in names:
+        try:
+            apply(name)
+            if unit_only:
+                earlier = results[name]['node']
+                results[name] = {'what': V[name][0], 'file': V[name][1], 'unit': unit(),
+                                 'node': {**earlier, 'from': 'the earlier full run (node files unchanged since)'}}
+            else:
+                results[name] = {'what': V[name][0], 'file': V[name][1], 'unit': unit(), 'node': node()}
+        finally:
+            for f, b in saved.items():
+                open(os.path.join(W, f), 'wb').write(b)
+            after = {f: sha(f) for f in PRODUCT}
+            assert after == before, ('restore failed', name)
+            results.setdefault(name, {})['restored'] = {f: after[f] for f in PRODUCT}
+        r = results[name]
+        print(name, 'unit failed', len(r['unit'].get('failed', [])), r['unit'].get('loadErrors'),
+              'node failed', len(r['node'].get('failed', [])), flush=True)
+        json.dump(results, open(out, 'w'), indent=2)
+        open(out, 'a').write('\n')
+
+
+main()

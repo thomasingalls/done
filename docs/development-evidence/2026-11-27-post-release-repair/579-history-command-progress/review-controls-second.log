@@ -1,0 +1,4 @@
+NONE 103 []
+P1 CAUGHT | ['historyCommandSteps.test.ts: phase 579, at review: a command with an observer waits on the allowance exactly as one without: one admission for every request, granted before the request is signed and held until it is answered', 'historyCommandSteps.test.ts: phase 579, at review: a request refused for capacity is not told as a reply: the observer hears one reply for each request the service answered, and a wait and a start for every attempt'] 35.2 s
+P3 CAUGHT | ['historyCommandSteps.test.ts: phase 579, at review: a request refused for capacity is not told as a reply: the observer hears one reply for each request the service answered, and a wait and a start for every attempt'] 32.6 s
+wrote /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/579r/out/controls-NONE-P1-P3.json

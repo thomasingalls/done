@@ -1,3 +1,10 @@
+import {
+  retentionEvidence,
+  eraseOriginals,
+  checkSourceCoverage,
+  checkReplacementCoverage,
+  type CoverageFailure,
+} from './retentionCoverage';
 import { inspectInboundReceipt, isInboundReceiptNamespace } from './inboundRecord';
 /** Private dry run. No database handle, allocator, sealing callback, write, or deletion operation. */
 import { type DiskRow } from './contentCompaction';
@@ -5,6 +12,7 @@ import {
   corrupt,
   parseCounter,
   parseStoredRecord,
+  viewStoredRecord,
   counterPayload,
   recordStore,
   type ContentCounter,
@@ -114,12 +122,16 @@ function exact(a: unknown, b: unknown): boolean {
     Object.getPrototypeOf(b) !== Object.prototype
   )
     return false;
-  const ak = Object.keys(a).sort(),
-    bk = Object.keys(b).sort();
-  return (
-    exact(ak, bk) &&
-    ak.every((k) => exact((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
-  );
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const k of keys) {
+    if (
+      !Object.prototype.propertyIsEnumerable.call(b, k) ||
+      !exact((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])
+    )
+      return false;
+  }
+  return true;
 }
 export function sameRetentionInventory(expected: RetentionInventory, current: RetentionInventory) {
   // Synchronous comparison borrows bytes; only the ordering arrays are copied. No await,
@@ -261,6 +273,7 @@ export async function planLocalRetention(
   | {
       kind: 'skipped';
       reason: 'capacity' | 'ineligible' | 'history-required';
+      coverage?: CoverageFailure;
       detail?: import('./localRetentionDetail').LocalRetentionDetail;
     }
 > {
@@ -274,6 +287,7 @@ export async function planLocalRetention(
   });
   const coverage = createInboundCoverage();
   const records: OpenedRecord[] = [];
+  const receivedFrames = new Map<number, Bytes[]>();
   let previous: Awaited<ReturnType<typeof openEncryptedBaselineSnapshot>> | undefined;
   let decoded: ReturnType<typeof decodeLocalBaseline> | undefined;
   let candidate: Candidate | undefined;
@@ -281,6 +295,14 @@ export async function planLocalRetention(
   let projected: Awaited<ReturnType<typeof replayLocalBaseline>> | undefined;
   let counter: ContentCounter | undefined;
   let delivered = false;
+  const sourceEvidence: Awaited<ReturnType<typeof retentionEvidence>>[] = [];
+  let predecessor: ReturnType<typeof decodeLocalBaseline> | undefined;
+  let replacementEvidence: Awaited<ReturnType<typeof retentionEvidence>> | undefined;
+  const withhold = (coverage: CoverageFailure) => ({
+    kind: 'skipped' as const,
+    reason: 'ineligible' as const,
+    coverage,
+  });
   try {
     const raw = inventory.metadata.find((m) => m.key === 'counter')?.value;
     const version = (raw as { v?: number } | undefined)?.v;
@@ -334,36 +356,66 @@ export async function planLocalRetention(
       counter = parseCounter({ ...allocation, v: 2 }, scope, stored.intent);
     } else counter = stored;
     const reuse = preparation && (await preparation(counter));
+    const identity = reuse && { memo: reuse.memo, current: context.assertCurrent };
+    const observe =
+      reuse &&
+      ((updates: readonly Bytes[], sequence: number) => {
+        const frames = receivedFrames.get(sequence) ?? [];
+        if (!frames.length) receivedFrames.set(sequence, frames);
+        for (const update of updates) frames.push(update.slice());
+      });
     const seen = new Set<number>();
     reportRetentionProgress(progress, {
       stage: 'opening',
       completed: 0,
       total: inventory.rows.length,
     });
-    for (const row of inventory.rows) {
+    // Keep all validation on this task. Batches bound native work that can still be
+    // outstanding at a cut. Wait for every decryption before the task releases its inputs.
+    for (let first = 0; first < inventory.rows.length;) {
       const pause = checkpoint();
       if (pause) await pause;
-      const r = parseStoredRecord(row.value);
+      const previousCount = records.length;
+      const batch: StoredRecord[] = [];
+      let ciphertextBytes = 0;
+      while (first < inventory.rows.length && batch.length < 16) {
+        const row = inventory.rows[first]!;
+        const length = viewStoredRecord(row.value).ct.length;
+        if (batch.length && ciphertextBytes + length > 512 * 1024) break;
+        ciphertextBytes += length;
+        first++;
+        const r = parseStoredRecord(row.value);
+        if (
+          row.key !== r.seq ||
+          row.store !== recordStore(r.kind) ||
+          seen.has(r.seq) ||
+          r.seq >= counter.next_seq ||
+          r.gen > counter.active_gen ||
+          !counter.reserved[String(r.gen)] ||
+          (pointer &&
+            r.seq >= pointer.firstSequence &&
+            r.seq < pointer.firstSequence + pointer.chunks)
+        )
+          corrupt('Retention row placement differs.');
+        seen.add(r.seq);
+        batch.push(r);
+      }
+      const opened = await Promise.allSettled(
+        batch.map(async (r) => ({
+          seq: r.seq,
+          kind: r.kind,
+          gen: r.gen,
+          bytes: await crypt.open(r),
+        })),
+      );
+      for (const result of opened) if (result.status === 'fulfilled') records.push(result.value);
+      for (const result of opened) if (result.status === 'rejected') throw result.reason;
+      context.assertCurrent();
+      task.step(() => {});
       if (
-        row.key !== r.seq ||
-        row.store !== recordStore(r.kind) ||
-        seen.has(r.seq) ||
-        r.seq >= counter.next_seq ||
-        r.gen > counter.active_gen ||
-        !counter.reserved[String(r.gen)] ||
-        (pointer &&
-          r.seq >= pointer.firstSequence &&
-          r.seq < pointer.firstSequence + pointer.chunks)
+        Math.floor(records.length / 32) !== Math.floor(previousCount / 32) ||
+        records.length === inventory.rows.length
       )
-        corrupt('Retention row placement differs.');
-      seen.add(r.seq);
-      // Every attempt opens every row itself (phase 556). A saved `opened:` receipt cost a hash
-      // of the same ciphertext to reuse, about what authenticated decryption costs, plus its share
-      // of every save, load and readback of the journal; it saved nothing. Old receipts of that
-      // kind may still be imported from a journal and are never consulted.
-      const bytes = await crypt.open(r);
-      records.push({ seq: r.seq, kind: r.kind, gen: r.gen, bytes });
-      if (records.length % 32 === 0 || records.length === inventory.rows.length)
         reportRetentionProgress(progress, {
           stage: 'opening',
           completed: records.length,
@@ -374,18 +426,35 @@ export async function planLocalRetention(
     const replay = { records, counter };
     // Integrity failures in existing evidence must never be reported as capacity/ineligibility.
     reportRetentionProgress(progress, { stage: 'verifying' });
-    if (stored.v !== 5 && previous)
-      reference = await replayFullLocalHistory(replay, context, reuse);
+    if (stored.v !== 5 && previous) {
+      reference = await replayFullLocalHistory(replay, context, reuse, observe);
+      sourceEvidence.push(
+        await retentionEvidence(
+          records,
+          reference.census,
+          context,
+          checkpoint,
+          undefined,
+          observe ? receivedFrames : undefined,
+        ),
+      );
+    }
     if (previous) {
-      const old = decodeLocalBaseline(previous.baseline.payload);
+      const old = (predecessor = decodeLocalBaseline(previous.baseline.payload));
+      const suffix = records.filter((r) => r.seq >= old.cut.nextSequence);
       try {
         projected = await replayLocalBaseline(
           previous.baseline,
           previous.anchor,
-          { records: records.filter((r) => r.seq >= old.cut.nextSequence), counter },
+          { records: suffix, counter },
           context,
           crypt.auth,
         );
+        sourceEvidence.push(
+          await retentionEvidence(suffix, projected.census, context, checkpoint, old),
+        );
+        const failure = await checkSourceCoverage(sourceEvidence, checkpoint, identity);
+        if (failure) return withhold(failure);
         if (stored.v === 5) {
           if (records.some((r) => r.seq < old.cut.nextSequence))
             corrupt('Retired physical prefix reappeared.');
@@ -400,7 +469,6 @@ export async function planLocalRetention(
             context.assertCurrent,
           );
       } finally {
-        eraseVerified(old);
         eraseVerified(projected);
         projected = undefined;
       }
@@ -439,14 +507,52 @@ export async function planLocalRetention(
             reportRetentionProgress(progress, { stage: 'building' });
           },
           reuse,
+          observe,
         );
         candidate = prepared.candidate;
         reference = prepared.reference;
+        sourceEvidence.push(
+          await retentionEvidence(
+            records,
+            reference.census,
+            context,
+            checkpoint,
+            undefined,
+            observe ? receivedFrames : undefined,
+          ),
+        );
+        const failure = await checkSourceCoverage(sourceEvidence, checkpoint, identity);
+        if (failure) return withhold(failure);
       }
     } catch (error) {
       // Full-reference verification used to run outside candidate refusal handling. Keep failures
       // from that boundary as failures even though the builder now returns both results together.
       if (!buildingCandidate) throw error;
+      // If construction itself refused this first baseline, still distinguish a proved conflict
+      // in its source from a harmless ineligible replacement.
+      if (
+        !previous &&
+        !reference &&
+        (error instanceof LocalBaselineCapacityError ||
+          (error instanceof LocalBaselineError &&
+            ['ineligible', 'history-required'].includes(error.reason)))
+      ) {
+        for (const frames of receivedFrames.values()) eraseVerified(frames);
+        receivedFrames.clear();
+        reference = await replayFullLocalHistory(replay, context, reuse, observe);
+        sourceEvidence.push(
+          await retentionEvidence(
+            records,
+            reference.census,
+            context,
+            checkpoint,
+            undefined,
+            observe ? receivedFrames : undefined,
+          ),
+        );
+        const failure = await checkSourceCoverage(sourceEvidence, checkpoint, identity);
+        if (failure) return withhold(failure);
+      }
       if (error instanceof LocalBaselineCapacityError)
         return {
           kind: 'skipped',
@@ -562,6 +668,22 @@ export async function planLocalRetention(
     );
     context.assertCurrent();
     task.step(() => {});
+    replacementEvidence = await retentionEvidence(
+      [],
+      projected.census,
+      context,
+      checkpoint,
+      decoded,
+    );
+    const failure = await checkReplacementCoverage(
+      sourceEvidence,
+      replacementEvidence,
+      checkpoint,
+      identity,
+    );
+    if (failure) return withhold(failure);
+    context.assertCurrent();
+    task.step(() => {});
     const plan: LocalRetentionPlan = Object.freeze({ kind: 'local-retention-dry-run' });
     retainCurrent();
     plans.set(plan, {
@@ -597,6 +719,10 @@ export async function planLocalRetention(
     throw error;
   } finally {
     coverage.clear();
+    for (const frames of receivedFrames.values()) eraseVerified(frames);
+    for (const e of sourceEvidence) eraseOriginals(e);
+    if (replacementEvidence) eraseOriginals(replacementEvidence);
+    eraseVerified(predecessor);
     eraseVerified(records);
     eraseVerified(decoded);
     eraseVerified(reference);

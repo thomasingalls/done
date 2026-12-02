@@ -1,13 +1,23 @@
 import { openMenuSection } from '../geometry/openApp';
 import { test, expect } from '@playwright/test';
-import { pairedEditors, openSaved, add } from './devices';
+import {
+  pairedEditors,
+  openSaved,
+  add,
+  watchSeals,
+  acceptedText,
+  underCut,
+  unsentText,
+} from './devices';
 import { pending, compared, unlock } from '../device-enrollment/helpers';
 import { startService, stopService } from './server';
+import { DatabaseSync } from 'node:sqlite';
 
 test('joined device invites a third through packaged UI; all three retain and exchange writing', async ({
   page,
   browser,
 }, info) => {
+  test.setTimeout(180000);
   page.setDefaultTimeout(15000);
   const service = await startService(info.outputPath('service'), undefined, true, true);
   let pair: Awaited<ReturnType<typeof pairedEditors>> | undefined;
@@ -40,23 +50,43 @@ test('joined device invites a third through packaged UI; all three retain and ex
     pair.second.setDefaultTimeout(15000);
     console.log('First two editors open');
     observe(pair.second);
+    // Phase 571, after 571j: what this case calls accepted or unsent is checked on the service's
+    // rows and the stored snapshots, not taken from a reply or a route block.
+    const dbPath = info.outputPath('service/account.sqlite');
+    const sealsA = watchSeals(page, [
+        'Original writing before the third connection',
+        'First device writing not yet sent',
+      ]),
+      sealsB = watchSeals(pair.second, ['Joined device writing in the second snapshot']);
     await add(page, 'Original writing before the third connection');
     await expect(pair.second.locator('.shell')).toContainText(
       'Original writing before the third connection',
       { timeout: 15000 },
     );
-    // Carry writing that ordinary update delivery never accepted through a generation-one handoff.
+    // Phase 571: a snapshot holds only accepted writing. The first device's next edit stays unsent
+    // and in no snapshot or handoff; before, it was carried to the third device through the
+    // generation-one handoff and this case asserted that it arrived. Two snapshots and pruning show
+    // instead that the third device takes accepted writing from history: what is pruned can reach
+    // it no other way.
+    const original = await acceptedText(
+      dbPath,
+      [sealsA],
+      'Original writing before the third connection',
+    );
     await page.route('**/account/delivery/submit', (route) => route.abort());
-    await add(page, 'Snapshot-only writing for generation-one third device');
+    await add(page, 'First device writing not yet sent');
     const panel = (p: typeof page) =>
       p.getByRole('region', { name: 'History maintenance', exact: true });
-    for (const p of [page, pair.second]) {
-      await openMenuSection(p, 'Data');
-      await p.getByRole('button', { name: 'History maintenance', exact: true }).click();
+    const check = async (p: typeof page) => {
       await panel(p).getByRole('button', { name: 'Check history', exact: true }).click();
       await expect(
         panel(p).getByRole('button', { name: 'Check history', exact: true }),
       ).toBeEnabled();
+    };
+    for (const p of [page, pair.second]) {
+      await openMenuSection(p, 'Data');
+      await p.getByRole('button', { name: 'History maintenance', exact: true }).click();
+      await check(p);
       await panel(p)
         .getByRole('button', {
           name: p === page ? 'Create history snapshot' : 'Verify history snapshot',
@@ -68,6 +98,50 @@ test('joined device invites a third through packaged UI; all three retain and ex
           : 'Verified snapshot 1 is saved.',
         { timeout: 15000 },
       );
+    }
+    await add(pair.second, 'Joined device writing in the second snapshot');
+    const covered = await acceptedText(
+      dbPath,
+      [sealsB],
+      'Joined device writing in the second snapshot',
+    );
+    await check(pair.second);
+    await panel(pair.second).getByRole('button', { name: 'Create history snapshot' }).click();
+    await expect(panel(pair.second)).toContainText(
+      'Snapshot saved. Verify it from another approved device.',
+      { timeout: 15000 },
+    );
+    await check(page);
+    await panel(page).getByRole('button', { name: 'Resume history snapshot' }).click();
+    await expect(panel(page)).toContainText('Verified snapshot 1 is saved.', { timeout: 15000 });
+    await check(page);
+    await panel(page).getByRole('button', { name: 'Verify history snapshot' }).click();
+    await expect(panel(page)).toContainText('Verified snapshot 2 is saved.', { timeout: 15000 });
+    await check(pair.second);
+    await panel(pair.second).getByRole('button', { name: 'Resume history snapshot' }).click();
+    await expect(panel(pair.second)).toContainText('Verified snapshot 2 is saved.', {
+      timeout: 15000,
+    });
+    underCut(dbPath, 1, original, 'Original writing before the third connection');
+    underCut(dbPath, 2, covered, 'Joined device writing in the second snapshot');
+    unsentText(dbPath, [sealsA], 'First device writing not yet sent');
+    await panel(pair.second).getByRole('button', { name: 'Prune covered history' }).click();
+    await expect(panel(pair.second)).toContainText('Covered service history removed.', {
+      timeout: 15000,
+    });
+    const db = new DatabaseSync(info.outputPath('service/account.sqlite'), { readOnly: true });
+    try {
+      expect(
+        Number(
+          db
+            .prepare(
+              "SELECT count(*) AS n FROM delivery_decisions WHERE substr(CAST(submission AS TEXT),1,1)='{'",
+            )
+            .get()!['n'],
+        ),
+      ).toBeGreaterThan(0);
+    } finally {
+      db.close();
     }
     await openMenuSection(pair.second, 'Account');
     await pair.second.getByRole('button', { name: 'Devices', exact: true }).click();
@@ -97,16 +171,27 @@ test('joined device invites a third through packaged UI; all three retain and ex
     await expect(third.locator('.shell')).toContainText('Keep the first device writing', {
       timeout: 20000,
     });
+    // Accepted before the first snapshot and pruned since: it came through history.
     await expect(third.locator('.shell')).toContainText(
       'Original writing before the third connection',
     );
     await expect(third.locator('.shell')).toContainText(
-      'Snapshot-only writing for generation-one third device',
+      'Joined device writing in the second snapshot',
     );
+    await expect(third.locator('.shell')).not.toContainText('First device writing not yet sent');
+    unsentText(dbPath, [sealsA], 'First device writing not yet sent');
     await page.unroute('**/account/delivery/submit');
+    // Once the first device's uploads go out, its edit reaches both other devices the ordinary way.
+    await page.evaluate(() => dispatchEvent(new Event('online')));
+    await expect(third.locator('.shell')).toContainText('First device writing not yet sent', {
+      timeout: 20000,
+    });
     await pair.second.getByRole('link', { name: 'Close and return to accounts' }).click();
     await pair.second.goto('/');
     await openSaved(pair.second, pair.next.code, true);
+    await expect(pair.second.locator('.shell')).toContainText('First device writing not yet sent', {
+      timeout: 20000,
+    });
     await add(third, 'Third device writing reaches both existing devices');
     for (const p of [page, pair.second])
       await expect(p.locator('.shell')).toContainText(

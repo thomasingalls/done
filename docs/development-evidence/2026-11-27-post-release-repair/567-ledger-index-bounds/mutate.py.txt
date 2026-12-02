@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Phase 567 mutation driver: apply one deliberately wrong variant of a product file, run the
+named test files, record which cases fail, restore the file and check its sha256."""
+import hashlib, json, os, subprocess, sys, time
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+S = os.path.dirname(os.path.abspath(__file__))
+LEDGER = 'src/crdt/incrementalAccountLedger.ts'
+OWNER = 'src/crdt/accountReceive.ts'
+UNIT = [
+    'test/accountLedgerIndexBudget.test.ts',
+    'test/accountLedgerCloneBudget.test.ts',
+    'test/inboundAppendIndex.test.ts',
+    'test/inboundAppendTurn.test.ts',
+    'test/sendPathWalks.test.ts',
+]
+
+BUILD_GATE = "  if (counter.v !== 2) return;\n  accountLedgerLogicalRows(view, records, proofBytes, recordOwnership); // validation only\n"
+BUILD_SOURCES = "        sourceCount += x.index.sources.length;\n        sources.set(x.id, x.index);\n"
+CONT_GATE = "  if (!old || !added || counter.v !== 2) return;\n"
+CONT_VALIDATE = ("  accountLedgerLogicalRows(\n    previous,\n    records,\n    reuse.memo.ownedBytes?.() ?? 0,\n"
+                 "    reuse.recordOwnership,\n  );\n")
+CONT_HEADER = "  for (const row of added) if (!content(row)) inboundReceiptByteWork(row.bytes, base);\n"
+CONT_SOURCES = "          indexes.sourceCount += x.index.sources.length;\n          indexes.sources.set(x.id, x.index);\n"
+OWNER_VALIDATE = "                  accountLedgerLogicalRows(result, records, memo.ownedBytes(), recordOwnership);\n"
+BYTES = "records.reduce((n, r) => n + r.bytes.length, 0) > 32 * 1024 * 1024"
+
+V = {
+    'L1': ('index build: physical-row bound back (records.length > 32768)', LEDGER, [
+        (BUILD_GATE, BUILD_GATE.replace("counter.v !== 2)", "counter.v !== 2 || records.length > 32768)"))]),
+    'L2': ('index build: raw-byte bound back (> 32 MiB)', LEDGER, [
+        (BUILD_GATE, BUILD_GATE.replace("counter.v !== 2)", "counter.v !== 2 || " + BYTES + ")"))]),
+    'L3': ('index build: logical-row bound back (> 32768)', LEDGER, [
+        (BUILD_GATE, "  if (counter.v !== 2) return;\n  if (accountLedgerLogicalRows(view, records, proofBytes, recordOwnership) > 32768) return;\n")]),
+    'L4': ('index build: source bound back (sourceCount > 32768)', LEDGER, [
+        (BUILD_SOURCES, "        sourceCount += x.index.sources.length;\n        if (sourceCount > 32768) return;\n        sources.set(x.id, x.index);\n")]),
+    'L5': ('continuation: physical-row bound back', LEDGER, [
+        (CONT_GATE, "  if (!old || !added || counter.v !== 2 || records.length > 32768) return;\n")]),
+    'L6': ('continuation: raw-byte bound back', LEDGER, [
+        (CONT_GATE, "  if (!old || !added || counter.v !== 2 || " + BYTES + ") return;\n")]),
+    'L7': ('continuation: logical-row bound back on the retained view', LEDGER, [
+        (CONT_VALIDATE, "  if (\n    accountLedgerLogicalRows(\n      previous,\n      records,\n      reuse.memo.ownedBytes?.() ?? 0,\n"
+                        "      reuse.recordOwnership,\n    ) > 32768\n  )\n    return;\n")]),
+    'L8': ('continuation: phase 405 cumulative expanded-work bound back', LEDGER, [
+        (CONT_HEADER, "  let logicalWork = accountLedgerLogicalRows(previous, records, reuse.memo.ownedBytes?.() ?? 0, reuse.recordOwnership);\n"
+                      "  for (const row of added)\n    if (!content(row)) {\n      logicalWork += inboundReceiptByteWork(row.bytes, base) - 1;\n"
+                      "      if (logicalWork > 32768) return;\n    }\n")]),
+    'L9': ('continuation: source bound back', LEDGER, [
+        (CONT_SOURCES, "          indexes.sourceCount += x.index.sources.length;\n          if (indexes.sourceCount > 32768) return;\n          indexes.sources.set(x.id, x.index);\n")]),
+    'R1': ('owner: recheck after replay drops the indexes past 32768 logical rows', OWNER, [
+        (OWNER_VALIDATE, "                  if (accountLedgerLogicalRows(result, records, memo.ownedBytes(), recordOwnership) > 32768)\n"
+                         "                    delete result.indexes;\n")]),
+    'K1': ('kept check removed: the continuation fixed-header loop', LEDGER, [(CONT_HEADER, "")]),
+    'K2': ('kept check removed: validation at the index build', LEDGER, [
+        (BUILD_GATE, "  if (counter.v !== 2) return;\n")]),
+    'K3': ('kept check removed: validation in the continuation', LEDGER, [(CONT_VALIDATE, "")]),
+    'K4': ('kept check removed: the owner validation after replay', OWNER, [(OWNER_VALIDATE, "")]),
+    'H1': ('hidden-dependence style: prefix comparison stops at row 32,768', LEDGER, [
+        ("  for (let i = 0; i < before.length; i++) {\n    const a = before[i]!,",
+         "  for (let i = 0; i < Math.min(before.length, 32768); i++) {\n    const a = before[i]!,")]),
+}
+V['C1'] = ('logical count: each extent counted without the row it occupies', LEDGER, [
+    ("for (const entry of view.census.entries) logicalRows += inboundEntryExtent(entry).count - 1;",
+     "for (const entry of view.census.entries) logicalRows += inboundEntryExtent(entry).count;")])
+V['C2'] = ('reporting: usage no longer returns the logical count', LEDGER, [
+    ("  return { logicalRows, ownedBytes }; // reported, not a gate: decisions 2026-11-11",
+     "  return { ownedBytes } as never; // reported, not a gate: decisions 2026-11-11")])
+V['K5'] = ('kept check removed: the proof-byte observation check in the validation itself', LEDGER, [
+    ("  if (!Number.isSafeInteger(proofBytes) || proofBytes < 0)\n    captureError('Invalid index byte observation');\n", "")])
+V['NONE'] = ('as built, no variant', LEDGER, [])
+# L2/L3/L6/L7 share anchors with L1/L5/L8; OLD composes them explicitly below.
+V['OLD'] = ('all nine ledger bounds put back (L1-L9) for the real-size case', LEDGER, [
+    (BUILD_GATE, "  if (counter.v !== 2 || records.length > 32768 || " + BYTES + ") return;\n"
+                 "  if (accountLedgerLogicalRows(view, records, proofBytes, recordOwnership) > 32768) return;\n"),
+    V['L4'][2][0],
+    (CONT_GATE, "  if (!old || !added || counter.v !== 2 || records.length > 32768 || " + BYTES + ") return;\n"),
+    (CONT_VALIDATE,
+     "  let logicalWork = accountLedgerLogicalRows(previous, records, reuse.memo.ownedBytes?.() ?? 0, reuse.recordOwnership);\n"
+     "  if (logicalWork > 32768) return;\n"),
+    (CONT_HEADER,
+     "  for (const row of added)\n    if (!content(row)) {\n      logicalWork += inboundReceiptByteWork(row.bytes, base) - 1;\n"
+     "      if (logicalWork > 32768) return;\n    }\n"),
+    V['L9'][2][0],
+])
+
+
+def sha(path):
+    return hashlib.sha256(open(path, 'rb').read()).hexdigest()
+
+
+def run(name, tests, mode):
+    desc, rel, edits = V[name]
+    path = os.path.join(W, rel)
+    original = open(path).read()
+    before = sha(path)
+    mutated = original
+    for old, new in edits:
+        assert mutated.count(old) == 1, (name, old[:60])
+        mutated = mutated.replace(old, new)
+    others = subprocess.run("pgrep -fl 'vitest|playwright' | grep -v l2-onboarding | wc -l",
+                            shell=True, capture_output=True, text=True).stdout.strip()
+    out = os.path.join(S, 'mut', name + '.json')
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    started = time.time()
+    try:
+        open(path, 'w').write(mutated)
+        if mode == 'unit':
+            cmd = ['pnpm', 'exec', 'vitest', 'run', *tests, '--reporter=json', '--outputFile=' + out]
+        else:
+            cmd = ['node', '--test', 'test/ledger-real-size/real-size.test.mjs']
+        p = subprocess.run(cmd, cwd=W, capture_output=True, text=True, timeout=1500)
+    finally:
+        open(path, 'w').write(original)
+    after = sha(path)
+    assert after == before, ('restore failed', name)
+    result = {'variant': name, 'what': desc, 'file': rel, 'exit': p.returncode,
+              'seconds': round(time.time() - started, 1), 'othersRunning': int(others or 0),
+              'sha256Restored': after}
+    if mode == 'unit':
+        data = json.load(open(out))
+        failed = [t['fullName'] for f in data['testResults'] for t in f['assertionResults']
+                  if t['status'] == 'failed']
+        result.update(failed=failed, total=data['numTotalTests'], numFailed=data['numFailedTests'])
+        if data['numTotalTests'] == 0 or (p.returncode != 0 and not failed):
+            result['error'] = (p.stdout + p.stderr)[-2000:]
+    else:
+        full = p.stdout + '\n' + p.stderr
+        open(os.path.join(S, 'mut', name + '.log'), 'w').write(full)
+        lines = [l[l.index('LEDGER-REAL-SIZE '):] for l in full.splitlines() if 'LEDGER-REAL-SIZE ' in l]
+        result.update(lines=list(dict.fromkeys(lines)), tail=full[-3000:])
+    return result
+
+
+if __name__ == '__main__':
+    mode = sys.argv[1]
+    names = sys.argv[2:]
+    results = []
+    for n in names:
+        r = run(n, UNIT, mode)
+        results.append(r)
+        print(json.dumps({k: v for k, v in r.items() if k not in ('tail', 'error')})[:1500], flush=True)
+    log = os.path.join(S, f'mutations-{mode}-{int(time.time())}.json')
+    json.dump(results, open(log, 'w'), indent=1)
+    print('written', log)

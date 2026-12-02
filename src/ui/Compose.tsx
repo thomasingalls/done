@@ -15,29 +15,17 @@ import { useRef, useState } from 'react';
 
 export interface ComposeProps {
   placeholder: string;
-  /** Returns false when the target refused it — a full Next, a frozen day. */
-  onSubmit: (value: string) => Promise<boolean>;
+  onSubmit: (value: string) => void;
 }
 
 export const Compose = ({ placeholder, onSubmit }: ComposeProps): React.ReactElement => {
   const [value, setValue] = useState('');
-  const [pending, setPending] = useState(false);
-  const submitting = useRef(false);
   const composing = useRef(false);
 
   const submit = (): void => {
-    const text = value.trim();
-    if (text.length === 0 || submitting.current) return;
-    submitting.current = true;
-    setPending(true);
-    void onSubmit(text)
-      .then((accepted) => {
-        if (accepted) setValue('');
-      })
-      .finally(() => {
-        submitting.current = false;
-        setPending(false);
-      });
+    if (!value.trim() || composing.current) return;
+    onSubmit(value);
+    setValue('');
   };
 
   return (
@@ -46,8 +34,6 @@ export const Compose = ({ placeholder, onSubmit }: ComposeProps): React.ReactEle
         className="compose-field"
         rows={1}
         value={value}
-        readOnly={pending}
-        aria-busy={pending}
         placeholder={placeholder}
         aria-label={placeholder}
         onChange={(event) => setValue(event.target.value)}
@@ -79,11 +65,10 @@ export const Compose = ({ placeholder, onSubmit }: ComposeProps): React.ReactEle
         type="button"
         className="compose-submit"
         onClick={submit}
-        disabled={pending || value.trim().length === 0}
+        disabled={value.trim().length === 0}
       >
         Add
       </button>
-      {pending && <span role="status">Waiting to save…</span>}
     </div>
   );
 };

@@ -1,0 +1,10 @@
+{
+  "src/account/automaticHistoryMaintenance.ts": {
+    "before": "4de1f48f5665d6b0cb45a7543c3d6595637481e7eaa43c04d0e66a9c90af6ffd",
+    "after": "3106ea9e04f66a35adf593c1b6f653e57059fa215700abf2e68cf5c6497344ca"
+  },
+  "src/account/historyMaintenance.ts": {
+    "before": "c3cc59cc57d12fa389fd5f46ce295387169cde8c19e5dcdec0729599b4da49bb",
+    "after": "581836b8c58a1645ce86bfbf55f255b9e335551b0390ec637b6926e283e7b606"
+  }
+}

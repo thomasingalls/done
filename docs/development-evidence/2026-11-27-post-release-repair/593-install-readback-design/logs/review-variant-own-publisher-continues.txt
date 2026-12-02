@@ -1,0 +1,6 @@
+P593 case {"spec":"12/4/10/0","case":"own-receipt-appended-alone","rows":151,"path":"full","full":"accept","cont":"InboundError: Inbound verification refused: prefix","agree":false,"ms":{"cont":0,"full":47}}
+P593 case {"spec":"20/6/6/1","case":"own-receipt-appended-alone","rows":215,"path":"full","full":"accept","cont":"InboundError: Inbound verification refused: prefix","agree":false,"ms":{"cont":0,"full":64}}
+P593 case {"spec":"8/10/4/2","case":"own-receipt-appended-alone","rows":159,"path":"full","full":"accept","cont":"InboundError: Inbound verification refused: prefix","agree":false,"ms":{"cont":0,"full":56}}
+P593 case {"spec":"30/2/12/1","case":"own-receipt-appended-alone","rows":267,"path":"full","full":"accept","cont":"InboundError: Inbound verification refused: prefix","agree":false,"ms":{"cont":0,"full":65}}
+P593 summary {"variant":"own-publisher-continues","off":false,"total":275,"disagreements":4}
+      Tests  1 passed (1)

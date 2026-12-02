@@ -1,0 +1,869 @@
+diff --git a/test/coverage-identity/answers-capture.ts b/test/coverage-identity/answers-capture.ts
+new file mode 100644
+index 0000000..8e47cff
+--- /dev/null
++++ b/test/coverage-identity/answers-capture.ts
+@@ -0,0 +1,97 @@
++import { appendFileSync, writeFileSync } from 'node:fs';
++import { serialize } from 'node:v8';
++import { expect } from 'vitest';
++import { compareCoverage } from './reference';
++import { Y } from '../../src/crdt/yjs';
++
++type F = { saved: Uint8Array[]; originals: Uint8Array[]; complete: boolean };
++type Bag = [readonly Uint8Array[], readonly Uint8Array[]];
++export function log(data: object) {
++  appendFileSync('samples/' + process.env['PROBE'] + '.jsonl', JSON.stringify(data) + '\n');
++}
++export function record(
++  label: string,
++  rows: number,
++  olds: F[],
++  next: F,
++  compacted: boolean,
++  omit: boolean,
++) {
++  if (!omit) expect([...olds, next].every((o) => o.complete)).toBe(true);
++  const saved = olds.flatMap((o) => o.saved),
++    originals = olds.flatMap((o) => o.originals);
++  const transfer: Bag = [next.saved, [...saved, ...originals, ...next.originals]],
++    reopen: Bag = [next.saved, next.originals];
++  if (label.startsWith('depth') || label === 'owner' || label === 'largest-editor') {
++    const dump = (stage: string, bags: Bag[]) =>
++      writeFileSync('samples/' + label + '-' + rows + '-' + stage + '.bin', serialize(bags));
++    // Preserve the signed observer's per-representation source calls and its combined call.
++    const source: Bag[] = olds.map((o) => [o.saved, o.originals]);
++    source.push([saved, originals]);
++    if (!omit) {
++      dump('source', source);
++      dump('transfer', [transfer]);
++      dump('reopen', [reopen]);
++    }
++    if (label.startsWith('depth')) {
++      log({
++        label,
++        rows,
++        saved: saved.length,
++        originals: originals.length,
++        nextOriginals: next.originals.length,
++      });
++      return;
++    }
++  }
++  const source = olds.map((o) => compareCoverage(o.saved, o.originals)),
++    t = compareCoverage(...transfer),
++    r = compareCoverage(...reopen);
++  const combined = compareCoverage(saved, originals);
++  let extra;
++  if (
++    !omit &&
++    combined === 'covered' &&
++    source.every((v) => v === 'covered') &&
++    t === 'covered' &&
++    r !== 'covered'
++  ) {
++    const deletionFrames = originals.filter((u) => {
++      const d = Y.decodeUpdate(u);
++      return d.ds.clients.size > 0;
++    });
++    const witnesses = deletionFrames.map((u) => ({
++      deletes: [...Y.decodeUpdate(u).ds.clients].map(([id, rs]) => [
++        id,
++        rs.map((r) => [r.clock, r.len]),
++      ]),
++      alone: compareCoverage(next.saved, [...next.originals, u]),
++    }));
++    const describe = (u: Uint8Array) => {
++      const d = Y.decodeUpdate(u);
++      return {
++        strings: d.structs
++          .filter((s) => s instanceof Y.Item && s.content instanceof Y.ContentString)
++          .map((s) => [s.id.client, s.id.clock, (s as Y.Item).content.getContent().join('')]),
++        ds: [...d.ds.clients].map(([c, rs]) => [c, rs.map((x) => [x.clock, x.len])]),
++      };
++    };
++    extra = {
++      witnesses,
++      candidate: next.saved.map(describe),
++      surviving: next.originals.map(describe),
++    };
++  }
++  log({
++    label,
++    rows,
++    compact: compacted,
++    omit,
++    saved: saved.length,
++    source,
++    combined,
++    transfer: t,
++    reopen: r,
++    extra,
++  });
++}
+diff --git a/test/coverage-identity/answers-inputs.ts b/test/coverage-identity/answers-inputs.ts
+new file mode 100644
+index 0000000..7a5ea1d
+--- /dev/null
++++ b/test/coverage-identity/answers-inputs.ts
+@@ -0,0 +1,12 @@
++import { appendFileSync } from 'node:fs';
++export function saveUpdates(label: string, ops: [boolean, Uint8Array][], start?: Uint8Array) {
++  const encode = (b: Uint8Array) => Buffer.from(b).toString('base64');
++  appendFileSync(
++    'samples/inputs.jsonl',
++    JSON.stringify({
++      label,
++      start: start && encode(start),
++      ops: ops.map(([peer, u]) => [peer, encode(u)]),
++    }) + '\n',
++  );
++}
+diff --git a/test/coverage-identity/build-probe.mjs b/test/coverage-identity/build-probe.mjs
+new file mode 100644
+index 0000000..fab9af9
+--- /dev/null
++++ b/test/coverage-identity/build-probe.mjs
+@@ -0,0 +1,6 @@
++import { build } from 'vite';
++await build({
++  configFile: false,
++  logLevel: 'error',
++  build: { ssr: 'test/coverage-identity/reference.ts', outDir: 'samples/bundle', minify: false },
++});
+diff --git a/test/coverage-identity/measure.sh b/test/coverage-identity/measure.sh
+new file mode 100644
+index 0000000..0209e0e
+--- /dev/null
++++ b/test/coverage-identity/measure.sh
+@@ -0,0 +1,6 @@
++set -eu
++prefix="$1"
++for stage in reopen source transfer; do
++  file="samples/$prefix-$stage.bin"
++  node --expose-gc test/coverage-identity/meter.mjs "$file"
++done
+diff --git a/test/coverage-identity/meter.mjs b/test/coverage-identity/meter.mjs
+new file mode 100644
+index 0000000..8b78952
+--- /dev/null
++++ b/test/coverage-identity/meter.mjs
+@@ -0,0 +1,22 @@
++import { deserialize } from 'node:v8';
++import { readFileSync } from 'node:fs';
++import { compareCoverage } from '../../samples/bundle/reference.js';
++const file = process.argv[2],
++  bags = deserialize(readFileSync(file));
++global.gc();
++const rss0 = process.memoryUsage.rss() / 1048576,
++  high0 = process.resourceUsage().maxRSS / 1024;
++const calls = [];
++for (const [saved, originals] of process.env.SINGLE_SOURCE === '1' ? bags.slice(0, 1) : bags) {
++  const start = performance.now();
++  const verdict = compareCoverage(saved, originals);
++  calls.push({
++    saved: saved.length,
++    originals: originals.length,
++    verdict,
++    ms: performance.now() - start,
++  });
++}
++const rss1 = process.memoryUsage.rss() / 1048576,
++  high1 = process.resourceUsage().maxRSS / 1024;
++console.log(JSON.stringify({ file, calls, rss0, rss1, high0, high1, node: process.version }));
+diff --git a/test/coverage-identity/planner-dry-run.ts b/test/coverage-identity/planner-dry-run.ts
+index 2fd4a46..bbf5893 100644
+--- a/test/coverage-identity/planner-dry-run.ts
++++ b/test/coverage-identity/planner-dry-run.ts
+@@ -1,3 +1,4 @@
++import { record } from './answers-capture';
+ /** Test oracle on the live planner's detached evidence. Neither this module nor its
+  * comparator is an input to a real reservation or destructive exchange. */
+ import { expect, vi } from 'vitest';
+@@ -182,16 +183,17 @@ type Result = {
+   installed?: boolean;
+ };
+
+-async function inspect(
++export async function inspect(
+   args: Args,
+   plan: Awaited<ReturnType<typeof planner.planLocalRetention>>,
+   omission?: Omission,
+ ): Promise<Result> {
+   const olds = await currentFrames(args, omission === 'source envelopes' ? omission : undefined);
+-  const representations = olds.map((o) => compareCoverage(o.saved, o.originals));
++  const depth = process.env['PROBE']?.startsWith('depth');
++  const representations = depth ? [] : olds.map((o) => compareCoverage(o.saved, o.originals));
+   const saved = olds.flatMap((o) => o.saved),
+     originals = olds.flatMap((o) => o.originals);
+-  const combined = compareCoverage(saved, originals);
++  const combined = depth ? 'covered' : compareCoverage(saved, originals);
+   const source = [combined, ...representations].includes('coverage-identity-conflict')
+     ? 'coverage-identity-conflict'
+     : (representations.find((v) => v !== 'covered') ?? combined);
+@@ -227,6 +229,15 @@ async function inspect(
+     b,
+     omission === 'carried source index 1' ? omission : undefined,
+   );
++  record(
++    process.env['LABEL'] ?? process.env['PROBE']!,
++    inventory.rows.length,
++    olds,
++    next,
++    inventory.rows.some((r) => (r.value as { kind: string }).kind === 'state'),
++    !!omission,
++  );
++  if (depth) return { source: 'covered', representations: [], decision: 'native-skip' }; // capture only; verdicts run in separate processes
+   const transfer = compareCoverage(next.saved, [...saved, ...originals, ...next.originals]);
+   const reopen = compareCoverage(next.saved, next.originals);
+   let decision: Result['decision'] = 'eligible';
+@@ -298,3 +309,12 @@ export function diskImage(db: IDBDatabase) {
+     tx.onabort = () => reject(tx.error);
+   });
+ }
++
++export async function probeBaseline(p, tail, ctx, auth) {
++  const b = decodeLocalBaseline(p.baseline.payload);
++  return observe(
++    () => replayLocalBaseline(p.baseline, p.anchor, tail, ctx, auth),
++    [b.snapshot, ...saved(tail.records)],
++    b,
++  );
++}
+diff --git a/test/coverage-identity/review.config.ts b/test/coverage-identity/review.config.ts
+new file mode 100644
+index 0000000..383e57d
+--- /dev/null
++++ b/test/coverage-identity/review.config.ts
+@@ -0,0 +1,2 @@
++import { defineConfig } from 'vitest/config';
++export default defineConfig({ test: { environment: 'node', maxWorkers: 1, testTimeout: 600000 } });
+diff --git a/test/coverageIdentityOwner.test.ts b/test/coverageIdentityOwner.test.ts
+index d38b0f4..dd1adb5 100644
+--- a/test/coverageIdentityOwner.test.ts
++++ b/test/coverageIdentityOwner.test.ts
+@@ -246,6 +246,13 @@ it.each([
+       reopen: compactFirst || retainDelete ? 'covered' : 'unresolved',
+       decision: compactFirst || retainDelete ? 'eligible' : 'reopen',
+     });
++    if (process.env.PROBE === 'advance' && !compactFirst && !retainDelete) {
++      await addOwn(f);
++      expect((await dryRun(f)).oracle.decision).toBe('reopen');
++      await addPeer(f, 'later unrelated peer upload');
++      expect((await dryRun(f)).oracle.decision).toBe('eligible');
++      return;
++    }
+     // Phase 601 then exercises the existing production removal on this disposable store.
+     expect(await f.owner.removeHistory(task, async () => {}, noJournal, 0)).toMatchObject({
+       kind: 'removed',
+diff --git a/test/coverageIdentityReference.test.ts b/test/coverageIdentityReference.test.ts
+index 683563b..2bb541b 100644
+--- a/test/coverageIdentityReference.test.ts
++++ b/test/coverageIdentityReference.test.ts
+@@ -1,3 +1,4 @@
++import { saveUpdates } from './coverage-identity/answers-inputs';
+ // @vitest-environment node
+ import fc from 'fast-check';
+ import { afterEach, describe, expect, it } from 'vitest';
+@@ -257,21 +258,25 @@ it('uses retained single-half deletions after the snapshot merges their delete r
+   expect(compareCoverage([snapshot], [...rows, insert('📚')])).toBe(conflict);
+ });
+
+-it('checks known overlaps across native segment layouts and catches a one-clock substitution', () => {
+-  fc.assert(
+-    fc.property(
++it('checks known overlaps across native segment layouts and catches a one-clock substitution', async () => {
++  await fc.assert(
++    fc.asyncProperty(
+       fc.array(
+         fc.string({ unit: fc.constantFrom('a', 'b', 'c', 'd'), minLength: 1, maxLength: 8 }),
+         { minLength: 2, maxLength: 9 },
+       ),
+       fc.nat(),
+-      (chunks, n) => {
++      async (chunks, n) => {
+         const { d, rows } = writer();
+         const t = d.getText('goals');
+         for (const chunk of chunks) t.insert(t.length, chunk);
+         const full = Y.encodeStateAsUpdate(d),
+           value = chunks.join(''),
+           i = n % value.length;
++        saveUpdates(
++          'ascii',
++          rows.map((u) => [false, u]),
++        );
+         const altered = insert(value.slice(0, i) + '!' + value.slice(i + 1));
+         expect(compareCoverage([full], [...rows].reverse())).toBe('covered');
+         expect(compareCoverage([...rows].reverse(), [full])).toBe('covered');
+@@ -307,6 +312,10 @@ it('covers two writers replayed from update rows or a compacted snapshot', () =>
+           raw.push(bytes);
+           Y.applyUpdate(peer.d, bytes);
+         }
++        saveUpdates(
++          'two-writer',
++          raw.map((u, i) => [ops[i].second, u]),
++        );
+         for (const { d } of writers) {
+           const snapshot = Y.encodeStateAsUpdate(d);
+           expect(compareCoverage([snapshot], raw)).toBe('covered');
+diff --git a/test/ledger-real-size/answers-depth.ts b/test/ledger-real-size/answers-depth.ts
+new file mode 100644
+index 0000000..0382df0
+--- /dev/null
++++ b/test/ledger-real-size/answers-depth.ts
+@@ -0,0 +1,155 @@
++// @vitest-environment node
++/** Phase 567 real-size case: a genuinely signed Account ledger past every old index bound.
++ *
++ * Long-running, so not part of `pnpm test`. It runs from `test/ledger-real-size/real-size.test.mjs`
++ * (`node --test test/ledger-real-size/real-size.test.mjs`) through `vite/ledgerRealSize.config.ts`.
++ *
++ * The history: own positions written as the Account owner writes them (capture, position,
++ * attempt, envelope, submission, response: seven rows in six storage steps) and a peer's
++ * positions received as binary range receipts of eight positions each (one physical row per
++ * receipt), all signed by the independent Node oracle of `test/local-baseline/fixtures.mjs`.
++ * 5,000 own positions and 1,100 receipts: 44,900 rows, about 34 MB, 52,600 logical rows.
++ *
++ * The owner is replicated as `accountReceive.ts`'s `validate` runs it on a composed, incremental,
++ * shared-record device (the same verified-records cache, verification memo and incremental
++ * coverage owned across calls; `checkFull`; the continuation; its validation after replay), and
++ * the delivery proposal check as `accountDelivery.ts` and `verifyProposed` run it. Nothing in
++ * the product is changed or mocked. The replica follows the investigation's probe (phase 567). */
++import { expect, it } from 'vitest';
++import { sign } from 'node:crypto';
++// @ts-expect-error JavaScript fixture.
++import { memberFixture } from '../local-baseline/fixtures.mjs';
++// @ts-expect-error JavaScript oracle.
++import { hash } from '../account-decisions/oracle.mjs';
++import { referenceBytes } from '../inbound-page/fixtures';
++import {
++  accountLedgerLogicalRows,
++  extendAccountLedger,
++  indexVerifiedLedger,
++  sameAccountLedger,
++  type AccountLedgerView,
++} from '../../src/crdt/incrementalAccountLedger';
++import {
++  createInboundCoverage,
++  inboundMemoSlots,
++  inspectInbound,
++  verifyInboundLedger,
++} from '../../src/crdt/inboundLedger';
++import { extendSpoolWitness, verifySpool, verifySpoolWitness } from '../../src/crdt/spoolRecord';
++import { verifyDelivery } from '../../src/crdt/deliveryRecord';
++import { advanceSelfReceive } from '../../src/crdt/accountSyncState';
++import { verifyInstalledSuccessor } from '../../src/crdt/accountSuccessor';
++import { createInboundReceiptTurn } from '../../src/crdt/accountInbound';
++import { createVerificationMemo } from '../../src/crdt/verificationMemo';
++import { createVerifiedRecords, eraseVerified } from '../../src/crdt/verifiedRecords';
++import {
++  emptySpoolWitness,
++  type ContentCounter,
++  type OpenedRecord,
++} from '../../src/crdt/contentRecord';
++
++const OWN = Number(process.env['LEDGER_REAL_SIZE_OWN'] ?? 5000),
++  PAGES = Number(process.env['LEDGER_REAL_SIZE_PAGES'] ?? 1100),
++  SENDS = 2,
++  RECEIVES = 2,
++  OLD_ROWS = 32768,
++  OLD_BYTES = 32 * 1024 * 1024;
++const log = (label: string, value: unknown) =>
++  process.stderr.write(`LEDGER-REAL-SIZE ${label} ${JSON.stringify(value)}\n`);
++const json = (v: unknown) => new Uint8Array(Buffer.from(JSON.stringify(v)));
++const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
++const text = new TextDecoder();
++type Row = OpenedRecord;
++type Witness = ReturnType<typeof emptySpoolWitness>;
++type Counter = Extract<ContentCounter, { v: 2 }>;
++
++export async function largeLedger() {
++  const m = await memberFixture();
++  const ctx = m.ctx,
++    rows = m.rows as Row[];
++  // The receiving owner reads binary receipts only after its receipt-version floor is set.
++  ctx.inbound.inboundReceiptVersion = 1;
++  const existing = ctx.inbound.reader.id as string,
++    peer = m.f.context.candidate.id as string;
++  const signed = (v: unknown[], key: unknown) =>
++    json([...v, sign(null, json(v), key as Parameters<typeof sign>[2]).toString('hex')]);
++  /** Eight peer positions through the fixture's own signing, received as one binary receipt. */
++  const appendPage = async () => {
++    const entries: { update: Uint8Array<ArrayBuffer>; envelope: Uint8Array; proof: Uint8Array }[] =
++      [];
++    let first: unknown[] | undefined, last: unknown[] | undefined;
++    for (let i = 0; i < 8; i++) {
++      const e = await m.appendPeer();
++      const legacy = JSON.parse(text.decode(e.record)) as unknown[];
++      first ??= legacy;
++      last = legacy;
++      entries.push(e);
++    }
++    rows.splice(rows.length - 16);
++    const firstPosition = first![8] as number,
++      lastPosition = last![8] as number,
++      base = ctx.inbound;
++    const request = signed(
++      [
++        'done/private-read/v2',
++        2,
++        base.service.id,
++        base.service.origin,
++        ctx.route.workspace,
++        existing,
++        peer,
++        base.authority.lineage,
++        base.authority.head,
++        ctx.route.epoch,
++        firstPosition - 1,
++        8,
++        '96'.repeat(32),
++        30000,
++      ],
++      m.f.keys.existing,
++    );
++    const page = signed(
++      [
++        'done/private-read-page/v2',
++        2,
++        hash(request),
++        lastPosition,
++        lastPosition,
++        entries.map((e) => [hex(e.envelope), hex(e.proof)]),
++      ],
++      m.f.f.keys.acceptance,
++    );
++    for (const e of entries)
++      rows.push({ seq: rows.length + 1, gen: 1, kind: 'update', bytes: e.update });
++    rows.push({
++      seq: rows.length + 1,
++      gen: 1,
++      kind: 'heads',
++      bytes: referenceBytes({
++        baseline: base.baseline.id,
++        lineage: base.authority.lineage,
++        head: base.authority.head,
++        reader: existing,
++        publisher: peer,
++        firstPosition,
++        previous: first![9] as string,
++        lastLink: last![10] as string,
++        firstEntry: 0,
++        entryCount: 8,
++        request,
++        page,
++      }),
++    });
++  };
++
++  // ---- History: OWN own positions with PAGES binary receipts interleaved evenly.
++  let pages = 0;
++  for (let i = 0; i < OWN; i++) {
++    await m.appendOwn();
++    while (pages < PAGES && (pages + 1) * (OWN / PAGES) <= i + 1) {
++      await appendPage();
++      pages++;
++    }
++  }
++  return m;
++}
+diff --git a/test/local-baseline/fixtures.mjs b/test/local-baseline/fixtures.mjs
+index 268aadf..1e319db 100644
+--- a/test/local-baseline/fixtures.mjs
++++ b/test/local-baseline/fixtures.mjs
+@@ -98,16 +98,19 @@ export async function memberFixture() {
+     ownPrevious = zero,
+     lastCheckpoint = null;
+   const add = (kind, data) => rows.push({ seq: rows.length + 1, gen: 1, kind, bytes: data });
+-  const appendPeer = async (remove = false, insertion = 'peer text') => {
++  const appendPeer = async (remove = false, insertion = 'peer text', supplied) => {
+     let update;
+     const capture = (u) => {
+       update = new Uint8Array(u);
+     };
+-    peerDoc.on('update', capture);
+-    const text = peerDoc.getText('peer');
+-    if (remove && text.length) text.delete(0, 1);
+-    else text.insert(text.length, insertion);
+-    peerDoc.off('update', capture);
++    if (supplied) update = supplied;
++    else {
++      peerDoc.on('update', capture);
++      const text = peerDoc.getText('peer');
++      if (remove && text.length) text.delete(0, 1);
++      else text.insert(text.length, insertion);
++      peerDoc.off('update', capture);
++    }
+     const pr = { ...route, credential: peer.id, history: historyPublisher(history, peer.id) };
+     const envelope = await sealNetworkEnvelope(
+       { ...networkRoute(pr), seq: ++position },
+diff --git a/test/localBaseline.test.ts b/test/localBaseline.test.ts
+index 4b74725..477e061 100644
+--- a/test/localBaseline.test.ts
++++ b/test/localBaseline.test.ts
+@@ -1,3 +1,6 @@
++import { probeBaseline } from './coverage-identity/planner-dry-run';
++import { record } from './coverage-identity/answers-capture';
++import { readFileSync } from 'node:fs';
+ // @vitest-environment node
+ import { verifyMembershipChain } from '../account-protocol/membershipLocator';
+ import { verifyInstalledSuccessor } from '../src/crdt/accountSuccessor';
+@@ -1381,6 +1384,16 @@ it('rebases successive partial cuts using only authenticated predecessors and su
+           f.ctx,
+           auth,
+         );
++        if (process.env.PROBE === 'rebases') {
++          const source = await probeBaseline(
++            previous,
++            { ...all, records: f.rows.slice(cut, next) },
++            f.ctx,
++            auth,
++          );
++          const candidate = await probeBaseline(p, { ...all, records: [] }, f.ctx, auth);
++          record('rebase', next, [source], candidate, false, false);
++        }
+         const b = decodeLocalBaseline(p.baseline.payload);
+         expect(b.revision).toBe(previous.anchor.revision + 1);
+         expect(b.predecessor).toBe(previous.anchor.hash);
+@@ -2081,3 +2094,166 @@ it('borrowed exact inventory comparison preserves both callers and rejects added
+     false,
+   );
+ });
++
++import { inspect as reviewCandidate } from './coverage-identity/planner-dry-run';
++async function sampleActual(f, records, label) {
++  const g = await retentionFixture(f, records);
++  const plan = await g.plan();
++  if (plan.kind !== 'local-retention-dry-run') throw Error(plan.reason);
++  try {
++    process.env.LABEL = label;
++    await reviewCandidate([g.task, g.inventory, g.context, g.read, g.binding], plan);
++  } finally {
++    disposeRetentionPlan(plan);
++  }
++}
++it('phase answers depth and generated protocol cases', async () => {
++  const what = process.env.PROBE;
++  if (what === 'depthLedger') {
++    const { largeLedger } = await import('./ledger-real-size/answers-depth');
++    const f = await largeLedger();
++    try {
++      await sampleActual({ ...f, input: (rows) => memberInput(rows, f.ctx) }, f.rows, what);
++    } finally {
++      f.clear();
++    }
++    return;
++  }
++  if (what.startsWith('depth')) {
++    const count = Number(what.slice(5));
++    const f = await memberFixture();
++    try {
++      for (let i = 0; i < count; i++) {
++        await f.appendOwn();
++        await f.appendPeer();
++      }
++      console.log('built pairs', count, 'rows', f.rows.length);
++      await sampleActual({ ...f, input: (rows) => memberInput(rows, f.ctx) }, f.rows, what);
++    } finally {
++      f.clear();
++    }
++    return;
++  }
++  if (
++    what === 'admitted' ||
++    what === 'product-peers' ||
++    what === 'directed' ||
++    what === 'largest-editor'
++  ) {
++    for (const line of readFileSync(
++      what === 'directed'
++        ? 'samples/directed-input.jsonl'
++        : what === 'product-peers'
++          ? 'samples/peer-input.jsonl'
++          : 'samples/editor-frames.jsonl',
++      'utf8',
++    )
++      .trim()
++      .split('\n')) {
++      const h = JSON.parse(line),
++        f = await memberFixture();
++      try {
++        const decode = (s) => Uint8Array.from(Buffer.from(s, 'base64'));
++        const records = [{ gen: 1, kind: 'state', seq: 1, bytes: decode(h.start) }];
++        for (const row of h.rows) {
++          const prior = f.rows.length;
++          if (row.peer) await f.appendPeer(false, '', decode(row.bytes));
++          else for (const u of row.local) await f.appendOwn('accepted', decode(u));
++          records.push({
++            gen: 1,
++            kind: 'update',
++            seq: records.length + 1,
++            bytes: decode(row.bytes),
++          });
++          for (const other of f.rows.slice(prior))
++            if (other.kind !== 'update') records.push({ ...other, seq: records.length + 1 });
++        }
++        if (what !== 'largest-editor' || records.length === 273)
++          await sampleActual(
++            { ...f, input: (rows) => memberInput(rows, f.ctx) },
++            records,
++            what === 'largest-editor' ? what : h.label,
++          );
++      } finally {
++        f.clear();
++      }
++    }
++    return;
++  }
++  if (what === 'corpus' || what === 'advance-gen') {
++    let two = 0;
++    for (const line of readFileSync('samples/inputs.jsonl', 'utf8').trim().split('\n')) {
++      const h = JSON.parse(line);
++      if (what === 'advance-gen' && (h.label !== 'two-writer' || ++two !== 11)) continue;
++      if (h.label === 'product') continue; // use the admitted disk and source frames for these
++      const f = await memberFixture();
++      try {
++        if (h.start)
++          f.rows.push({
++            seq: 1,
++            gen: 1,
++            kind: 'state',
++            bytes: Uint8Array.from(Buffer.from(h.start, 'base64')),
++          });
++        for (const [peer, encoded] of h.ops) {
++          const u = Uint8Array.from(Buffer.from(encoded, 'base64'));
++          if (peer) await f.appendPeer(false, '', u);
++          else await f.appendOwn('accepted', u);
++        }
++        await sampleActual({ ...f, input: (rows) => memberInput(rows, f.ctx) }, f.rows, h.label);
++        if (what === 'advance-gen') {
++          await f.appendPeer();
++          await sampleActual(
++            { ...f, input: (rows) => memberInput(rows, f.ctx) },
++            f.rows,
++            'following-peer',
++          );
++        }
++      } finally {
++        f.clear();
++      }
++    }
++    return;
++  }
++  const settings = [
++    [30, 13102026],
++    [12, 131027],
++    [12, 131026],
++    [8, 131026],
++  ];
++  for (const [j, [numRuns, seed]] of settings.entries()) {
++    const lo = j === 2 ? 3 : 2;
++    const gen = fc.array(fc.boolean(), { minLength: lo, maxLength: 8 });
++    const arb =
++      j === 0
++        ? fc.tuple(gen, fc.nat())
++        : j === 1
++          ? fc.tuple(gen, fc.nat(6), fc.nat(7))
++          : fc.tuple(gen);
++    for (const [actions, a, b] of fc.sample(arb, { numRuns, seed })) {
++      if (j === 3) {
++        const f = await memberFixture();
++        try {
++          await f.appendOwn();
++          await f.appendPeer();
++          for (const own of actions) await (own ? f.appendOwn() : f.appendPeer());
++          await sampleActual(
++            { ...f, input: (rows) => memberInput(rows, f.ctx) },
++            f.rows,
++            'own-peer-end',
++          );
++        } finally {
++          f.clear();
++        }
++      } else {
++        const f = await fixture(actions, true);
++        const cut = j === 2 ? f.rows.length : f.cuts[(j === 0 ? a : b) % f.cuts.length];
++        await sampleActual(
++          f,
++          f.rows.slice(0, cut).map((r) => ({ ...r, seq: r.seq + (j === 1 ? a : 0) })),
++          ['prefix', 'holes', 'rebase-actions-end-fresh'][j],
++        );
++      }
++    }
++  }
++}, 3600000);
+diff --git a/test/workspaceAdmission.test.ts b/test/workspaceAdmission.test.ts
+index e904536..77c3a57 100644
+--- a/test/workspaceAdmission.test.ts
++++ b/test/workspaceAdmission.test.ts
+@@ -1,3 +1,4 @@
++import { appendFileSync } from 'node:fs';
+ // @vitest-environment node
+ import { accountTextPreparation } from '../src/crdt/accountTextPreparation';
+ import { describe, it, expect, vi } from 'vitest';
+@@ -27,6 +28,7 @@ const create = async (w: AdmittedWorkspace, text = 'card', to = next) => {
+   const receipt = await w.command({ kind: 'compose', to, text }).accepted;
+   return (receipt.value as { id: string }).id;
+ };
++const remoteFrames = new WeakMap<AdmittedWorkspace, Set<string>>();
+ const remote = (w: AdmittedWorkspace, fn: (d: ReturnType<typeof createDoc>) => void) => {
+   const d = createDoc();
+   applyUpdate(d, w.snapshot());
+@@ -36,6 +38,9 @@ const remote = (w: AdmittedWorkspace, fn: (d: ReturnType<typeof createDoc>) => v
+   });
+   d.transact(() => fn(d));
+   d.destroy();
++  const inbox = remoteFrames.get(w) ?? new Set();
++  inbox.add(Buffer.from(update).toString('base64'));
++  remoteFrames.set(w, inbox);
+   return new Uint8Array(update);
+ };
+ const until = async (condition: () => boolean) => {
+@@ -61,6 +66,7 @@ const makeFixture = async (
+     release: (() => void) | undefined,
+     gate: Promise<void> | undefined;
+   const account = preparation.startsWith('account-');
++  const originalsByRecord = new Map<string, Uint8Array[]>();
+   const sources: import('../src/crdt/sourceCapture').SourceUpdate[][] = [];
+   const direct: Uint8Array[] = [];
+   let beforeAppend: (() => void) | undefined;
+@@ -79,6 +85,10 @@ const makeFixture = async (
+             update: Uint8Array,
+             captured: import('../src/crdt/sourceCapture').SourceUpdate[],
+           ) {
++            originalsByRecord.set(
++              Buffer.from(update).toString('base64'),
++              captured.map((s) => s.bytes.slice()),
++            );
+             sources.push(captured.map((s) => ({ ...s, bytes: s.bytes.slice() })));
+             return update.slice();
+           },
+@@ -186,6 +196,7 @@ const makeFixture = async (
+   return {
+     doc,
+     prepareRemote,
++    originalsByRecord,
+     sources,
+     direct,
+     beforeAppend: (fn: () => void) => {
+@@ -1805,6 +1816,8 @@ describe('persistent text buffers', () => {
+               mode === 'account-text' ? 'account-snapshots' : 'local-handoff',
+             ),
+             b = await makeFixture(undefined, mode);
++          const reviewStart = b.doc.snapshot(),
++            initialCount = b.disk.length + b.wal.length;
+           const prefix = [
+             'insert',
+             'insert',
+@@ -1859,11 +1872,27 @@ describe('persistent text buffers', () => {
+                   }
+                   outputs.push((await ticket.accepted).revision);
+                 } else if (step.kind === 'remote') {
+-                  await f.doc.receive(
+-                    remote(f.doc, (d) =>
+-                      d.getText('master').insert(d.getText('master').length, 'R'),
+-                    ),
+-                  ).accepted;
++                  if (process.env.PRODUCT_PEER === '1') {
++                    const peer = await makeFixture(f.doc.snapshot(), 'account-text');
++                    try {
++                      await master(peer.doc).input(
++                        insert('R'),
++                        selection(peer.doc.read().master.length),
++                      ).accepted;
++                      const u = peer.emitted.at(-1)!;
++                      const known = remoteFrames.get(f.doc) ?? new Set();
++                      known.add(Buffer.from(u).toString('base64'));
++                      remoteFrames.set(f.doc, known);
++                      await f.doc.receive(u).accepted;
++                    } finally {
++                      await peer.doc.close();
++                    }
++                  } else
++                    await f.doc.receive(
++                      remote(f.doc, (d) =>
++                        d.getText('master').insert(d.getText('master').length, 'R'),
++                      ),
++                    ).accepted;
+                   outputs.push('remote');
+                 } else
+                   outputs.push(
+@@ -1888,6 +1917,13 @@ describe('persistent text buffers', () => {
+             } finally {
+               replay.destroy();
+             }
++            if (mode === 'account-text')
++              await saveEditor(
++                process.env.PRODUCT_PEER === '1' ? 'product-peers' : 'account-text',
++                b,
++                reviewStart,
++                initialCount,
++              );
+           } finally {
+             await a.doc.close();
+             await b.doc.close();
+@@ -2086,3 +2122,64 @@ it('prepared remote frames preserve intervening direct text, structural commands
+     await f.doc.close();
+   }
+ });
++
++it('phase answers product commands from the compose and history generator', async () => {
++  const histories = fc.sample(
++    fc.array(fc.constantFrom('compose', 'undo', 'redo'), { minLength: 3, maxLength: 12 }),
++    { seed: 8941, numRuns: 20 },
++  );
++  for (const actions of histories) {
++    const f = await makeFixture(undefined, 'account-text');
++    try {
++      const start = f.doc.snapshot(),
++        initialCount = f.disk.length + f.wal.length;
++      for (const [i, action] of actions.entries()) {
++        if (action === 'compose') await create(f.doc, 'entry ' + i + ' 🙂', done);
++        else if (f.doc.read()[action] > 0) await f.doc.command({ kind: action }).accepted;
++      }
++      await saveEditor('product', f, start, initialCount);
++    } finally {
++      await f.doc.close();
++    }
++  }
++});
++
++async function saveEditor(label, f, start, initialCount) {
++  await f.doc.whenDurable();
++  const encode = (u) => Buffer.from(u).toString('base64');
++  const rows = [...f.disk, ...f.wal].slice(initialCount).map((u) => {
++    const bytes = encode(u),
++      group = f.originalsByRecord.get(bytes);
++    if (group) return { bytes, local: group.map(encode) };
++    if (remoteFrames.get(f.doc)?.has(bytes)) return { bytes, peer: true };
++    throw Error('Unclassified persisted content');
++  });
++  appendFileSync(
++    label === 'directed-product'
++      ? 'samples/directed-input.jsonl'
++      : label === 'product-peers'
++        ? 'samples/peer-input.jsonl'
++        : 'samples/editor-frames.jsonl',
++    JSON.stringify({ label, start: encode(start), rows }) + '\n',
++  );
++}
++it('phase answers directed two product editors', async () => {
++  const owner = await makeFixture(undefined, 'account-text'),
++    start = owner.doc.snapshot(),
++    count = owner.disk.length + owner.wal.length;
++  const peer = await makeFixture(start, 'account-text');
++  try {
++    await master(peer.doc).input({ name: 'insert', text: '📝' }, selection(0)).accepted;
++    const inbound = peer.emitted.at(-1)!;
++    remoteFrames.set(owner.doc, new Set([Buffer.from(inbound).toString('base64')]));
++    await owner.doc.receive(inbound).accepted;
++    for (let i = 0; i < 2; i++)
++      await master(owner.doc).input({ name: 'backspace' }, selection(0, 1)).accepted;
++    expect(owner.doc.read().master).toBe('');
++    await master(owner.doc).input({ name: 'insert', text: 'later' }, selection(0)).accepted;
++    await saveEditor('directed-product', owner, start, count);
++  } finally {
++    await owner.doc.close();
++    await peer.doc.close();
++  }
++});

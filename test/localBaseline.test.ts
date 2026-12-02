@@ -63,6 +63,7 @@ import {
   nextSpoolPosition,
   type SpoolEntry,
 } from '../src/crdt/spoolRecord';
+import { reducedCoverageKey } from '../src/crdt/ledgerHints';
 import { encodeDeliveryEntry } from '../src/crdt/deliveryRecord';
 import { capturedRecovery, encodeSourceCapsule } from '../src/crdt/sourceCapture';
 import {
@@ -1302,6 +1303,28 @@ it('logical reads require an era, carry exact partial originals and isolate ever
   expect(reread!.ledger.census.delivery.spool.positions.map((p) => p.position)).toEqual([2, 3, 4]);
   expect(nextSpoolPosition(reread!.ledger.census.delivery.spool)).toBe(5);
 });
+it('uses authenticated changes to comparison inputs to wake a reduced device', async () => {
+  const f = await fixture();
+  const inputs = await Promise.all(f.cuts.map((end) => f.input(f.rows.slice(0, end))));
+  const reduced = await prepareLocalBaseline(inputs[0]!, f.ctx, auth, null, {
+    current: 'ab'.repeat(32),
+    previous: null,
+    revision: 1,
+  });
+  const keys = [];
+  const physicalCut = inputs[0]!.counter.next_seq;
+  for (const input of inputs) {
+    const suffix = { ...input, records: input.records.filter((row) => row.seq >= physicalCut) };
+    const read = await verifyCompleteLocalBaseline(suffix, f.ctx, auth, reduced, true, true);
+    expect(read?.reduced).toBe(true);
+    keys.push(reducedCoverageKey(read!, f.ctx.inbound.authority.head));
+  }
+  // Positions 1 and 2 use the exact same captured originals, then 3 introduces a new capsule.
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).not.toBe(keys[1]);
+  expect(keys[3]).toBe(keys[2]);
+});
+
 it('non-deleting logical reads still refuse changed physical prefix evidence', async () => {
   const f = await fixture(),
     prefix = await f.input(f.rows.slice(0, f.cuts[1]!));
@@ -1907,7 +1930,11 @@ it('dry run skips unsettled/pending/capacity cuts but refuses damaged evidence b
     ...f.rows,
     { seq, kind: 'update', gen: 1, bytes: updates[1]! },
   ]);
-  expect(await pending.plan()).toEqual({ kind: 'skipped', reason: 'ineligible' });
+  expect(await pending.plan()).toEqual({
+    kind: 'skipped',
+    reason: 'ineligible',
+    coverage: { stage: 'source', verdict: 'pending' },
+  });
   // Past the reduced-baseline write ceiling (phase 542); the released 4 MiB one now completes.
   const large = new Y.Doc({ gc: false });
   large.getText('large').insert(0, 'x'.repeat(LARGE_LOCAL_BASELINE_WRITE_LIMIT / 2));

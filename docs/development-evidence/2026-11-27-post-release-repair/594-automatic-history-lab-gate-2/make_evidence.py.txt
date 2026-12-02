@@ -1,0 +1,51 @@
+"""lab594: evidence.json from the gate outputs and the raw run files.
+python3 -I make_evidence.py <record dir> <scratch dir>
+Reads <scratch>/runs/{A0,A50}.gate.json (gateA.py --json), <scratch>/runs/BC.gate.json (gateB.py
+--json over B1..B3 and C1), <scratch>/runs/index.txt, and hashes the compressed raw files in the
+record folder (lab-*.json.gz)."""
+import glob, hashlib, json, os, re, sys
+
+rec, scr = sys.argv[1], sys.argv[2]
+sha = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest()
+out = {
+    'phase': 594,
+    'kind': 'lab gate, measurement only',
+    'productChange': False,
+    'base': 'b67fa9565 plus the eight waiting patches 0001 to 0008 (phases 583 to 592), working tree only',
+    'builds': {
+        'flags': 'VITE_ACCOUNT_LEDGER=incremental VITE_ACCOUNT_BATCH=coordinated-2000 VITE_ACCOUNT_RETENTION_AUTO=1 '
+                 'VITE_ACCOUNT_RETENTION_RESUME=1 VITE_ACCOUNT_RANGE_RECEIVE=1',
+        'auto': 'flags plus VITE_ACCOUNT_HISTORY_AUTO=1 (part A only)',
+        'manual': 'flags only (parts B and C)',
+        'transform': 'lab-vite.config.ts.txt: phase 583 Worker records plus phase 588 install marks',
+    },
+    'seed': '565i/lab/snap-2000 (2,000 accepted uploads by A, 201 by B; A 14,402 and B 5,407 saved records)',
+    'partA': {},
+    'partAbuilds': {'A0': 'auto (phase 584 threshold 1,024)',
+                    'A50': 'auto256 (threshold lowered to 256 by the lab transform, so that a prune came due inside one run)'},
+    'notRun': {'B3': 'stopped in its wait for a quiet machine before it started, and C1 (part C) not made: the '
+                     'coordinating session decision of 2026-11-29, so that other work on the machine was not held up'},
+    'machine': {'B1': 'quiet: load 2.8 to 4.4, no other test process', 'B2': 'loaded: the wait for a quiet machine gave up '
+                'after 900 s; load 6.7 at the start, 7.7 to 11.6 during; fseventsd at 130 to 160 % CPU; no other test process'},
+}
+for name in ('A0', 'A50'):
+    p = os.path.join(scr, 'runs', name + '.gate.json')
+    if os.path.exists(p):
+        s = json.load(open(p))
+        s['gate1'] = {k: v for k, v in s['gate1'].items()}
+        out['partA'][name] = s
+p = os.path.join(scr, 'runs', 'BC.gate.json')
+if os.path.exists(p):
+    runs = json.load(open(p))
+    out['partB'] = [r for r in runs if r['name'].startswith('B')]
+    out['partC'] = [r for r in runs if r['name'].startswith('C')]
+idx = open(os.path.join(scr, 'runs', 'index.txt')).read().splitlines()
+out['lock'] = {'taken': len([l for l in idx if l.startswith('lock taken')]),
+               'released': len([l for l in idx if l.startswith('lock released')]),
+               'staleRemoved': len([l for l in idx if 'stale lock removed' in l]),
+               'index': 'lab-index.txt'}
+out['rawFiles'] = {os.path.basename(f): {'sha256': sha(f), 'bytes': os.path.getsize(f)}
+                   for f in sorted(glob.glob(os.path.join(rec, 'lab-*.json.gz')))}
+out['harnessFiles'] = {os.path.basename(f): sha(f) for f in sorted(glob.glob(os.path.join(rec, 'lab-*.txt')))}
+json.dump(out, open(os.path.join(rec, 'evidence.json'), 'w'), indent=1)
+print('evidence.json written:', len(out['rawFiles']), 'raw files,', len(out['harnessFiles']), 'harness files')

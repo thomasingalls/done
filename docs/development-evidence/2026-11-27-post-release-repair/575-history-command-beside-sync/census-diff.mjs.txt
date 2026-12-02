@@ -1,0 +1,21 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+const root = process.argv[2];
+const { census } = await import(join(root, 'scripts/account-crypto-prep/census.mjs'));
+const now = census(root);
+const was = JSON.parse(readFileSync(join(root, 'docs/account-crypto/census.json'), 'utf8'));
+const key = (s) => s.path ?? JSON.stringify(s);
+const before = new Map(was.sources.map((s) => [key(s), s]));
+const after = new Map(now.sources.map((s) => [key(s), s]));
+for (const [k, s] of after) if (!before.has(k)) console.log('added source', k, JSON.stringify(s).slice(0, 300));
+for (const [k] of before) if (!after.has(k)) console.log('removed source', k);
+for (const [k, s] of after) if (before.has(k) && JSON.stringify(before.get(k)) !== JSON.stringify(s)) {
+  const b = before.get(k);
+  const diffKeys = Object.keys({ ...b, ...s }).filter((f) => JSON.stringify(b[f]) !== JSON.stringify(s[f]));
+  console.log('changed source', k, 'fields', diffKeys.join(','), diffKeys.filter((f) => f !== 'sha256' && f !== 'hash').map((f) => f + ': ' + JSON.stringify(b[f]).slice(0, 200) + ' -> ' + JSON.stringify(s[f]).slice(0, 200)).join(' | '));
+}
+console.log('sources', was.sources.length, '->', now.sources.length, 'domains', was.domains.length, '->', now.domains.length);
+const dk = (d) => JSON.stringify(d);
+const db = new Set(was.domains.map(dk)), da = new Set(now.domains.map(dk));
+for (const d of da) if (!db.has(d)) console.log('domain added/changed', d.slice(0, 300));
+for (const d of db) if (!da.has(d)) console.log('domain removed/changed', d.slice(0, 300));

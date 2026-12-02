@@ -1,0 +1,4 @@
+B1.json A install 1 task ms 600 cards in window 17 with a turn during the task 1 not shown 0 longest 201 held max 0
+B1.json B install 1 task ms 602 cards in window 17 with a turn during the task 1 not shown 0 longest 206 held max 0
+B2.json A install 1 task ms 573 cards in window 16 with a turn during the task 2 not shown 0 longest 119 held max 0
+B2.json B install 1 task ms 578 cards in window 17 with a turn during the task 1 not shown 0 longest 127 held max 0

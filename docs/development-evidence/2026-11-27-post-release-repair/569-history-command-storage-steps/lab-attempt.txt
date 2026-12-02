@@ -1,0 +1,31 @@
+Phase 569: the two attempts to time one Create at 2,207 uploads with the 569i lab harness.
+Driver: a scratch script that built the 569i lab configuration (vite build --minify false with
+VITE_ACCOUNT_LEDGER=incremental VITE_ACCOUNT_BATCH=coordinated-2000 VITE_ACCOUNT_RETENTION_AUTO=1
+VITE_ACCOUNT_RETENTION_RESUME=1 VITE_ACCOUNT_RANGE_RECEIVE=1 VITE_ACCOUNT_HISTORY_AUTO=0) at the base (product
+files swapped from 5dcce8a60 and restored, sha256 checked) and at the tip, then ran a scratch copy of
+569i's harness.ts (imports made absolute; seed 565i/lab/snap-2000; LAB_STEPS=inspectB,create; RTT 0).
+
+Driver log:
+11:25:16 build base exit 0
+11:25:16 product files restored, sha256 checked
+11:25:20 build tip exit 0
+11:25:20 run base start load 4.72 5.31 4.66 foreign []
+11:25:22 run base exit 1 load 4.50 5.25 4.64 foreign []
+11:25:22 run tip start load 4.50 5.25 4.64 foreign []
+11:25:23 run tip exit 1 load 4.50 5.25 4.64 foreign []
+11:25:48 builds present: runs only
+11:25:48 product files restored, sha256 checked
+11:25:48 run base start load 3.96 5.07 4.60 foreign []
+11:25:49 run base exit 1 load 3.96 5.07 4.60 foreign []
+11:25:49 run tip start load 3.96 5.07 4.60 foreign []
+11:25:50 run tip exit 1 load 3.96 5.07 4.60 foreign []
+
+Attempt 1 (harness loaded as CommonJS from outside the repo), first lines of the error:
+  SyntaxError: Cannot use 'import.meta' outside a module
+    at account-service/historyCheckpoint.ts:2 (imported through account-service/development-server.ts)
+
+Attempt 2 (a package.json with type module beside the harness):
+Error: Cannot find package '@playwright/test' imported from /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpa
+Did you mean to import "@playwright/test/index.js"?
+
+Stopped there, as asked, rather than rebuild the harness inside the repo. Both lab builds were deleted.

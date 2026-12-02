@@ -1,0 +1,36 @@
+Phase 581 browser runs: headless Chromium, packaged build of this working copy (base 06e26af1d plus
+the phase 581 diff, `pnpm build` at 11:22), test/packaged-account/text-ceiling-581.spec.ts
+(browser-spec.ts.txt), one device, a fresh generated account per case, shared lock held for each.
+Load averages are the Mac's 1/5/15-minute figures at the time of each row.
+
+## First attempt (harness slip; no timing recorded)
+
+lock taken 11:31:49; load 5.72 5.67 7.27
+{"case":"one unit over","said":"That text is over 262,144 characters, too long for one action. Split it into smaller cards, or paste it into a card in parts.Dismiss","draftKept":true,"editable":true,"load":"5.5 5.6 7.2","at":"2026-11-29T10:31:53.600Z"}
+  ✘  1 one compose of exactly the ceiling, single-byte (52.1s)
+  ✘  2 one compose of exactly the ceiling, three-byte (1.0m)
+    TimeoutError: locator.textContent: Timeout 30000ms exceeded.
+      - waiting for locator('.workspace-status')
+    > 80 |         said: (await page.locator('.workspace-status').textContent())?.trim(),
+playwright exit 1
+lock released 11:33:46
+
+Both saves finished; the spec then waited for a status line that the page renders only while it has
+something to say, and failed before writing its row. The spec was changed to read that line with
+allTextContents() and run again. Nothing in the product changed between the attempts.
+
+## Second attempt (the measurement)
+
+lock taken 11:34:55; load 4.53 5.24 6.78
+{"case":"one unit over","said":"That text is over 262,144 characters, too long for one action. Split it into smaller cards, or paste it into a card in parts.Dismiss","draftKept":true,"editable":true,"load":"4.6 5.2 6.8","at":"2026-11-29T10:34:59.358Z"}
+{"case":"exactly 262144 units, single-byte","utf8Bytes":262144,"fieldClearedMs":18896,"savedMs":18904,"deadlineMs":1200000,"said":"","cardShown":true,"load":"3.9 5.0 6.7","at":"2026-11-29T10:35:18.331Z"}
+  ✓  1 one compose of exactly the ceiling, single-byte (21.4s)
+{"case":"exactly 262144 units, three-byte","utf8Bytes":786414,"fieldClearedMs":30882,"savedMs":30895,"deadlineMs":1200000,"said":"","cardShown":true,"load":"3.6 4.9 6.5","at":"2026-11-29T10:35:51.751Z"}
+  ✓  2 one compose of exactly the ceiling, three-byte (33.4s)
+  2 passed (55.4s)
+playwright exit 0
+load after 5.23 5.19 6.65
+lock released 11:35:51
+
+"Dismiss" is the status line's button text, read with the sentence. The three-byte card is
+262,135 three-byte characters after a 9-character ASCII marker: 262,144 UTF-16 units, 786,414 bytes.

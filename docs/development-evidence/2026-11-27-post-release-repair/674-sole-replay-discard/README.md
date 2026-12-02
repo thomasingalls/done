@@ -1,0 +1,5 @@
+# Phase 674 · Discard after the sole producer proves an exact contradiction
+
+The exact-cut comparator supplies the hash of the checkpoint it opened and compared. The automatic owner can persist cancellation only when the current membership has one member, that member produced the checkpoint, the signed pending hash and saved proposal both match this local proof, and no competing cancellation or saved admission exists. The other refusal codes confer no permission. The existing cancellation path saves the exact intent before dispatch and retains the proposal until a signed reply. A manual verification still reports the refusal.
+
+The generated service case lost the first successful cancellation reply, reopened the local progress, sent the same hash again, and cleared the attempt after authenticated reconciliation. A timeout, an unbound refusal with the same code, and a real local proof type carrying another hash left the saved checkpoint intact. The existing two-device exact-snapshot cases also passed. Run node --test test/account-history/sole-replay-discard.test.mjs test/account-history/exact-snapshots.test.mjs (5 passes).

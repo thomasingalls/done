@@ -1,0 +1,70 @@
+{
+ "before": {
+  "src/crdt/actionSize.ts": "aff7d982198fb059de117b18c5af670c10d718f719b7c1cb4090ca671ca61c95",
+  "src/crdt/admittedWorkspace.ts": "f6fb19276d8041490136e23c6414b195f84cb573e4073a13374a9f902740e29a"
+ },
+ "results": {
+  "NONE": {
+   "unit": {
+    "passed": 305,
+    "failed": [],
+    "exit": 0
+   }
+  },
+  "X1": {
+   "file": "src/crdt/admittedWorkspace.ts",
+   "what": "a compose is measured in UTF-8 bytes, not UTF-16 units: three-byte text a third of the ceiling long is refused",
+   "tests": [
+    "test/oversizedActions.test.ts",
+    "test/oversizedActionsUi.test.tsx"
+   ],
+   "unit": {
+    "passed": 302,
+    "failed": [
+     "oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole",
+     "oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole",
+     "oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole"
+    ],
+    "exit": 1
+   },
+   "seconds": 30.2
+  },
+  "X2": {
+   "file": "src/crdt/admittedWorkspace.ts",
+   "what": "a paste or insert is measured in UTF-8 bytes, not UTF-16 units",
+   "tests": [
+    "test/oversizedActions.test.ts",
+    "test/oversizedActionsUi.test.tsx"
+   ],
+   "unit": {
+    "passed": 302,
+    "failed": [
+     "oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole",
+     "oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole",
+     "oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole"
+    ],
+    "exit": 1
+   },
+   "seconds": 45.2
+  },
+  "X3": {
+   "file": "src/crdt/actionSize.ts",
+   "what": "the ceiling is 256,000 units, not 262,144",
+   "tests": [
+    "test/oversizedActions.test.ts",
+    "test/oversizedActionsUi.test.tsx"
+   ],
+   "unit": {
+    "passed": 301,
+    "failed": [
+     "oversizedActions.test.ts: the one action ceiling is 262,144 UTF-16 units",
+     "oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole",
+     "oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole",
+     "oversizedActions.test.ts: a compose and a paste of exactly 262,144 units save whole and reopen whole"
+    ],
+    "exit": 1
+   },
+   "seconds": 30.6
+  }
+ }
+}

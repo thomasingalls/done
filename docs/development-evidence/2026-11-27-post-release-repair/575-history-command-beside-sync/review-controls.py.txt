@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Reviewer's controls for phase 575 (a history command beside sync). None of these is one of the
+builder's 33 variants. Each edits one product file (every edit must match exactly once), runs the
+two unit files, restores the file and checks its sha256. The tree holds uncommitted work, so
+restoring is by saved text, not by git. Usage: python3 -I controls.py [names...]"""
+import hashlib, json, pathlib, re, subprocess, sys, time
+
+ROOT = pathlib.Path('/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1')
+OUT = pathlib.Path(__file__).parent
+UNIT = ['test/historyCommandSteps.test.ts', 'test/automaticServiceHistory.test.ts']
+BS = 'src/crdt/historyBesideSync.ts'
+HC = 'src/crdt/historyCommand.ts'
+AR = 'src/crdt/accountReceive.ts'
+
+VARIANTS = {
+    'A1': ('a waiter for the turn whose signal stops stays in the line, so the turn is later granted to nobody and kept',
+           [(BS, "        const at = waiting.indexOf(entry);\n        if (at >= 0) waiting.splice(at, 1);\n        reject(signal.reason);",
+                 "        reject(signal.reason);")]),
+    'A2': ('a command that fails keeps the turn',
+           [(BS, "          return await run(steps(network, life));",
+                 "          const value = await run(steps(network, life));\n          release();\n          return value;"),
+            (BS, "          end();\n          release();\n        }\n      });",
+                 "          end();\n        }\n      });")]),
+    'A3': ('a local baseline change that throws keeps the turn',
+           [(BS, "      const release = await acquire(signal);\n      try {\n        return await work();\n      } finally {\n        release();\n      }",
+                 "      const release = await acquire(signal);\n      const value = await work();\n      release();\n      return value;")]),
+    'A4': ("the Worker-route install takes the turn without holding it, so a command can start during it",
+           [(BS, "      if (held) return undefined;\n      held = true;\n      return releaser();",
+                 "      if (held) return undefined;\n      return releaser();")]),
+    'A5': ('a write step that finds a handoff pending still refreshes custody before it goes round again',
+           [(BS, "              if (ports.pendingHandoffs()) return { again: true as const };\n              try {\n                return { done: await work(task) };",
+                 "              try {\n                if (ports.pendingHandoffs()) return { again: true as const };\n                return { done: await work(task) };")]),
+    'A6': ('a waiting write is woken when any handoff is applied, not only the last (expected to change nothing: the step checks again)',
+           [(BS, "        if (ports.pendingHandoffs()) return;\n        turns.delete(wake);",
+                 "        turns.delete(wake);")]),
+    'A7': ("a storage step skips the owner's fresh authority check",
+           [(BS, "      await ports.enter(task);\n      task.step(() => life.check());",
+                 "      task.step(() => life.check());")]),
+    'A8': ("the command's signal leaves out the owner's close, so only a retirement stops its requests and waits",
+           [(BS, "    const signal = AbortSignal.any([network.signal, life.signal]);",
+                 "    const signal = life.signal;")]),
+    'B1': ('a save remembers what it meant to write, not what the step read back',
+           [(HC, "      remember(await steps.write((task) => storage.replace(task, agree, before, next)));",
+                 "      await steps.write((task) => storage.replace(task, agree, before, next));\n      remember(next);")]),
+    'B2': ('a progress load answered from memory skips the liveness check',
+           [(HC, "      if (known && steps.custody && steps.custody() === known.custody) {\n        guard();\n",
+                 "      if (known && steps.custody && steps.custody() === known.custody) {\n")]),
+    'B3': ('a save does not forget the remembered progress before it writes (expected to change nothing: a failed save refreshes custody)',
+           [(HC, "      known = undefined;\n      remember(await steps.write(",
+                 "      remember(await steps.write(")]),
+    'C1': ('one composed baseline entry (advance) waits for the turn inside its admission fence, not outside',
+           [(AR, "              return historyExclusive(carrier.signal, () =>\n                enqueue(new Uint8Array([1]), async (_input, promote) => {\n                  const result = await installLocalBaseline(\n                    expectedRevision,\n                    true,\n                    'install',\n                    true,\n                  );\n                  promote([]);\n                  return result;\n                }),\n              );",
+                 "              return enqueue(new Uint8Array([1]), (_input, promote) =>\n                historyExclusive(carrier.signal, () =>\n                  (async () => {\n                    const result = await installLocalBaseline(expectedRevision, true, 'install', true);\n                    promote([]);\n                    return result;\n                  })(),\n                ),\n              );")]),
+}
+
+def sha(p): return hashlib.sha256((ROOT / p).read_bytes()).hexdigest()
+
+def run(tag):
+    out = OUT / ('controls-' + tag + '.json')
+    if out.exists(): out.unlink()
+    n = subprocess.run(['pnpm', 'exec', 'vitest', 'run', *UNIT, '--reporter=json', '--outputFile=' + str(out)],
+                       cwd=ROOT, capture_output=True, text=True, timeout=900)
+    (OUT / ('controls-' + tag + '.log')).write_text((n.stdout + n.stderr)[-40000:])
+    passed, failed = 0, []
+    if out.exists():
+        for f in json.loads(out.read_text()).get('testResults', []):
+            if not f.get('assertionResults') and f.get('status') == 'failed':
+                failed.append(pathlib.Path(f['name']).name + ': FILE FAILED TO LOAD')
+            for a in f.get('assertionResults', []):
+                if a['status'] == 'passed': passed += 1
+                elif a['status'] == 'failed': failed.append(pathlib.Path(f['name']).name + ': ' + a['title'][:170])
+    else:
+        failed.append('NO REPORT (exit %d)' % n.returncode)
+    return {'exit': n.returncode, 'passed': passed, 'failed': failed}
+
+paths = sorted({p for _, edits in VARIANTS.values() for p, _, _ in edits})
+before = {p: sha(p) for p in paths}
+results = {'before': before}
+for name in sys.argv[1:] or ['NONE', *VARIANTS]:
+    t0 = time.time()
+    if name == 'NONE':
+        r = run(name)
+    else:
+        what, edits = VARIANTS[name]
+        originals = {p: (ROOT / p).read_text() for p in sorted({p for p, _, _ in edits})}
+        texts = dict(originals)
+        for p, old, new in edits:
+            assert texts[p].count(old) == 1, (name, 'anchor count', p, texts[p].count(old))
+            texts[p] = texts[p].replace(old, new)
+        try:
+            for p in originals: (ROOT / p).write_text(texts[p])
+            r = run(name)
+        finally:
+            for p in originals: (ROOT / p).write_text(originals[p])
+        for p in originals: assert sha(p) == before[p], (name, 'not restored', p)
+        r['what'] = what
+    r['seconds'] = round(time.time() - t0, 1)
+    results[name] = r
+    print(name, 'exit', r['exit'], '| passed', r['passed'], '| failed', len(r['failed']), '|', r['seconds'], 's', flush=True)
+    for f in r['failed'][:12]: print('    ', f, flush=True)
+for p in paths: assert sha(p) == before[p]
+suffix = '' if len(sys.argv) < 2 else '-' + '-'.join(sys.argv[1:])
+(OUT / ('controls%s.json' % suffix)).write_text(json.dumps(results, indent=1, ensure_ascii=False) + '\n')
+print('done')

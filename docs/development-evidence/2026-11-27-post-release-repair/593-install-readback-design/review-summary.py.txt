@@ -1,0 +1,50 @@
+"""Phase 593 review: counts from the review pass logs. Usage: review-summary.py <scratch>."""
+import collections, hashlib, json, os, sys
+
+S = sys.argv[1]
+
+
+def lines(name, tag):
+    out = []
+    for line in open(os.path.join(S, name)):
+        if line.startswith(tag):
+            out.append(json.loads(line.split(' ', 2)[2]))
+    return out
+
+
+def tally(cs):
+    t = collections.Counter()
+    kinds = set()
+    for c in cs:
+        if 'agree' not in c:
+            t['notConstructibleOrSkipped'] += 1
+            continue
+        if 'existing continuation' in c['case']:
+            t['existingBehaviourCases'] += 1
+            continue
+        kinds.add(c['case'].split('@')[0])
+        t['compared'] += 1
+        t['agree' if c['agree'] else 'disagree'] += 1
+        t['path:' + c['path']] += 1
+        t['bothAccept' if c['full'] == 'accept' else 'bothRefuse'] += 1
+    t['kinds'] = len(kinds)
+    return dict(t)
+
+
+small = lines('review-compare-small.log', 'P593 case ')
+red = lines('review-reduced-prototype.log', 'P593R case ')
+print('small', json.dumps(tally(small)))
+print('reduced', json.dumps(tally(red)))
+for c in small:
+    if 'own-receipt' in c['case'] or 'conflict-then' in c['case'] or 'install-then-own' in c['case']:
+        print(' ', c['spec'], c['case'], c.get('path'), c.get('full', '')[:60], '|', c.get('agree'))
+print('not constructible', sorted({(c['case']) for c in small + red if 'not constructible' in c['case'] or 'notConstructible' in c}))
+for f in sorted(os.listdir(S)):
+    if f.startswith('review-variant-') or f.startswith('review-reduced-variant-'):
+        tag = 'P593R ' if 'reduced' in f else 'P593 '
+        s = [json.loads(l.split(' ', 2)[2]) for l in open(os.path.join(S, f)) if l.startswith(tag + 'summary')]
+        caught = collections.Counter(c['case'].split('@')[0] for c in lines(f, tag + 'case ') if c.get('agree') is False and 'existing continuation' not in c['case'])
+        print(f[7:-4], s[0] if s else None, dict(caught.most_common(3)))
+for f in sorted(os.listdir(S)):
+    if f.startswith('review-') and f.endswith('.log'):
+        print('sha256', f, hashlib.sha256(open(os.path.join(S, f), 'rb').read()).hexdigest())

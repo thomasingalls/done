@@ -1,0 +1,4 @@
+NONE exit 0 | passed 6 | failed 0
+K1 exit 1 | passed 5 | failed 1
+     corrupt accepted history cannot be hidden: recovery read is refused, and restoring the row in the same service process brings back neither the read nor an admission
+K2 exit 0 | passed 6 | failed 0

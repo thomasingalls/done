@@ -1,0 +1,474 @@
+{
+ "before": {
+  "src/account/scopedTransport.ts": "6a141ce0e717b507e43192f19ea809d1c5ae89c1f01fb2c0367369eadf258ec4",
+  "src/crdt/accountReceive.ts": "1b54c50b55590af99132aa1bb4a2a65bc24cc7a1d7869ea8f37c5415b1877256",
+  "src/crdt/historyBesideSync.ts": "6039344e1dde49a1f861d7bf95fdd6c62ffd6255a33de5077ae66867b67c714c",
+  "src/crdt/historyCommand.ts": "668b1ccbfba44340fc4073819d472335f7b5e9eeae6b330a56ff47ec08b0899f",
+  "src/crdt/historyOwner.ts": "cec20929269bc8decb1965db8e1c99e9368d6042359052ecf415a059d2cabca5"
+ },
+ "results": {
+  "NONE": {
+   "unit": {
+    "passed": 65,
+    "failed": []
+   },
+   "node": {
+    "passed": 17,
+    "failed": []
+   }
+  },
+  "BASE": {
+   "file": "all five product files at 31b385e37; src/crdt/historyBesideSync.ts removed",
+   "what": "the code before this phase",
+   "unit": {
+    "passed": 26,
+    "failed": [
+     "automaticServiceHistory.test.ts: the live owner names only its own account-moved refusals a race, and preparation names only a moved latest snapshot one (source text; phase 568, at review)",
+     "historyCommandSteps.test.ts: file failed to run"
+    ]
+   },
+   "node": {
+    "passed": 16,
+    "failed": [
+     "a request stopped while it waits for login access or for a grant another request is acquiring stops at once; the shared work goes on (phase 575)"
+    ]
+   },
+   "seconds": 7.5
+  },
+  "W1": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "the whole command runs in one storage task, every step on it (the composition before phase 575)",
+   "unit": {
+    "passed": 54,
+    "failed": [
+     "historyCommandSteps.test.ts: production (phase 575): each storage step is its own queued task, so a send and a receive run while a replay read is pending",
+     "historyCommandSteps.test.ts: at 2,207 positions sync waits for one short step at most beside the command, where the command as one queued task held it throughout (both arms, phase 575)",
+     "historyCommandSteps.test.ts: a write that meets a staged receive handoff after an admission committed waits for its own turn and saves once; the command is never started again (finding 1)",
+     "historyCommandSteps.test.ts: a handoff staged just after the storage task before a write, outside any task, makes that write wait: no save runs while a handoff is pending (finding 1)",
+     "historyCommandSteps.test.ts: neither a foreground task every tick nor a receive that stages and applies a handoff back to back can starve a waiting write (phase 575)",
+     "historyCommandSteps.test.ts: the command never holds the queue across a request: every exchange and replay read is sent with no history step queued (phase 575)",
+     "historyCommandSteps.test.ts: membership installation writing its marker before it replaces the base: the command stops when it begins, before any request or step in that window (finding 2)",
+     "historyCommandSteps.test.ts: a write queued behind a transition that retires the command does not save (finding 2)",
+     "historyCommandSteps.test.ts: stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)",
+     "historyCommandSteps.test.ts: progress loads are answered from what the command last read or wrote while custody is unchanged; once custody changes the next load is read and a changed progress refuses before any request (phase 575)",
+     "historyCommandSteps.test.ts: a write step refreshes custody even when its save fails, and no read step refreshes (phase 575)"
+    ]
+   },
+   "seconds": 22.4
+  },
+  "F1a": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "a write that finds a handoff pending refuses instead of waiting for its turn",
+   "unit": {
+    "passed": 61,
+    "failed": [
+     "historyCommandSteps.test.ts: a write that meets a staged receive handoff after an admission committed waits for its own turn and saves once; the command is never started again (finding 1)",
+     "historyCommandSteps.test.ts: a handoff staged just after the storage task before a write, outside any task, makes that write wait: no save runs while a handoff is pending (finding 1)",
+     "historyCommandSteps.test.ts: neither a foreground task every tick nor a receive that stages and applies a handoff back to back can starve a waiting write (phase 575)",
+     "historyCommandSteps.test.ts: stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)"
+    ]
+   },
+   "seconds": 16.1
+  },
+  "F1b": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "the naive retry: a write refuses, and the command is run again as a whole, three attempts (afterReceivedHandoffs)",
+   "unit": {
+    "passed": 61,
+    "failed": [
+     "historyCommandSteps.test.ts: a write that meets a staged receive handoff after an admission committed waits for its own turn and saves once; the command is never started again (finding 1)",
+     "historyCommandSteps.test.ts: a handoff staged just after the storage task before a write, outside any task, makes that write wait: no save runs while a handoff is pending (finding 1)",
+     "historyCommandSteps.test.ts: neither a foreground task every tick nor a receive that stages and applies a handoff back to back can starve a waiting write (phase 575)",
+     "historyCommandSteps.test.ts: stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)"
+    ]
+   },
+   "seconds": 16.3
+  },
+  "F1c": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "no re-check for a pending handoff inside the write step",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: a handoff staged just after the storage task before a write, outside any task, makes that write wait: no save runs while a handoff is pending (finding 1)"
+    ]
+   },
+   "seconds": 15.9
+  },
+  "F1d": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "no macrotask before the in-step re-check",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: a handoff staged just after the storage task before a write, outside any task, makes that write wait: no save runs while a handoff is pending (finding 1)"
+    ]
+   },
+   "seconds": 15.6
+  },
+  "F1e": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "the waiting write queues a moment after the last handoff is applied, not at that moment",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: neither a foreground task every tick nor a receive that stages and applies a handoff back to back can starve a waiting write (phase 575)"
+    ]
+   },
+   "seconds": 20.8
+  },
+  "F1f": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "the waiting write polls every 25 ms for no pending handoff, as the lab prototype did, instead of being woken when the last one is applied",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: neither a foreground task every tick nor a receive that stages and applies a handoff back to back can starve a waiting write (phase 575)"
+    ]
+   },
+   "seconds": 21.1
+  },
+  "F1g": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "a command that fails is run again as a whole, once (a general retry)",
+   "unit": {
+    "passed": 59,
+    "failed": [
+     "historyCommandSteps.test.ts: an admission whose reply was lost is reconciled by Resume and never becomes a new Create (findings 1 and 4)",
+     "historyCommandSteps.test.ts: a publish whose reply was lost is resumed with its exact saved bytes (finding 4)",
+     "historyCommandSteps.test.ts: local reduction retiring the read era mid-command ends the command as an account move: no request, step or save after it, keys erased (finding 2)",
+     "historyCommandSteps.test.ts: membership installation writing its marker before it replaces the base: the command stops when it begins, before any request or step in that window (finding 2)",
+     "historyCommandSteps.test.ts: progress loads are answered from what the command last read or wrote while custody is unchanged; once custody changes the next load is read and a changed progress refuses before any request (phase 575)",
+     "historyCommandSteps.test.ts: a write step refreshes custody even when its save fails, and no read step refreshes (phase 575)"
+    ]
+   },
+   "seconds": 15.8
+  },
+  "F2a": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "no per-owner exclusion: every wait for the turn is granted at once",
+   "unit": {
+    "passed": 62,
+    "failed": [
+     "historyCommandSteps.test.ts: two history commands at once, manual or automatic, run one after the other: no step of the second starts before the first ends (finding 2)",
+     "historyCommandSteps.test.ts: a local baseline change waits for a running command, and a command waits for a running baseline change (finding 2)",
+     "historyCommandSteps.test.ts: stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)"
+    ]
+   },
+   "seconds": 15.5
+  },
+  "F2b": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "retiring does nothing",
+   "unit": {
+    "passed": 58,
+    "failed": [
+     "historyCommandSteps.test.ts: local reduction retiring the read era mid-command ends the command as an account move: no request, step or save after it, keys erased (finding 2)",
+     "historyCommandSteps.test.ts: membership installation writing its marker before it replaces the base: the command stops when it begins, before any request or step in that window (finding 2)",
+     "historyCommandSteps.test.ts: a write queued behind a transition that retires the command does not save (finding 2)",
+     "historyCommandSteps.test.ts: a command retired by an authority change ends with the outcome that makes automatic maintenance look again later, not halt (finding 3)",
+     "historyCommandSteps.test.ts: a command retired while a history exchange is in flight ends as an account move, not as a stopped connection (finding 3)",
+     "historyCommandSteps.test.ts: stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)",
+     "historyCommandSteps.test.ts: stopping reaches a request in flight that would never answer: the command ends at once (finding 4)"
+    ]
+   },
+   "seconds": 23.5
+  },
+  "F2c": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "the liveness check between steps does not look at the lifetime",
+   "unit": {
+    "passed": 65,
+    "failed": []
+   },
+   "seconds": 15.8
+  },
+  "F2d": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "retiring marks the lifetime but stops no wait or request (no abort)",
+   "unit": {
+    "passed": 60,
+    "failed": [
+     "historyCommandSteps.test.ts: local reduction retiring the read era mid-command ends the command as an account move: no request, step or save after it, keys erased (finding 2)",
+     "historyCommandSteps.test.ts: a command retired by an authority change ends with the outcome that makes automatic maintenance look again later, not halt (finding 3)",
+     "historyCommandSteps.test.ts: a command retired while a history exchange is in flight ends as an account move, not as a stopped connection (finding 3)",
+     "historyCommandSteps.test.ts: stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)",
+     "historyCommandSteps.test.ts: stopping reaches a request in flight that would never answer: the command ends at once (finding 4)"
+    ]
+   },
+   "seconds": 23.4
+  },
+  "F2e": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "a step does not check the lifetime when it starts",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: a write queued behind a transition that retires the command does not save (finding 2)"
+    ]
+   },
+   "seconds": 15.8
+  },
+  "F3a": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "a retired command ends with whatever stopped it",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: a command retired while a history exchange is in flight ends as an account move, not as a stopped connection (finding 3)"
+    ]
+   },
+   "seconds": 15.9
+  },
+  "F3b": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "a retired command ends with a plain refusal of the same code",
+   "unit": {
+    "passed": 58,
+    "failed": [
+     "historyCommandSteps.test.ts: local reduction retiring the read era mid-command ends the command as an account move: no request, step or save after it, keys erased (finding 2)",
+     "historyCommandSteps.test.ts: membership installation writing its marker before it replaces the base: the command stops when it begins, before any request or step in that window (finding 2)",
+     "historyCommandSteps.test.ts: a write queued behind a transition that retires the command does not save (finding 2)",
+     "historyCommandSteps.test.ts: a command retired by an authority change ends with the outcome that makes automatic maintenance look again later, not halt (finding 3)",
+     "historyCommandSteps.test.ts: a command retired while a history exchange is in flight ends as an account move, not as a stopped connection (finding 3)",
+     "historyCommandSteps.test.ts: stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)",
+     "historyCommandSteps.test.ts: stopping reaches a request in flight that would never answer: the command ends at once (finding 4)"
+    ]
+   },
+   "seconds": 15.8
+  },
+  "F4a": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "a wait for the turn ignores its signal",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)"
+    ]
+   },
+   "seconds": 16.2
+  },
+  "F4b": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "a write waiting for a handoff ignores its signal",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)"
+    ]
+   },
+   "seconds": 16.3
+  },
+  "R1": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "custody is refreshed after a successful save only",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: a write step refreshes custody even when its save fails, and no read step refreshes (phase 575)"
+    ]
+   },
+   "seconds": 15.8
+  },
+  "R2": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "a read step refreshes custody as well",
+   "unit": {
+    "passed": 58,
+    "failed": [
+     "historyCommandSteps.test.ts: production (phase 575): each storage step is its own queued task, so a send and a receive run while a replay read is pending",
+     "historyCommandSteps.test.ts: at 2,207 positions sync waits for one short step at most beside the command, where the command as one queued task held it throughout (both arms, phase 575)",
+     "historyCommandSteps.test.ts: a write that meets a staged receive handoff after an admission committed waits for its own turn and saves once; the command is never started again (finding 1)",
+     "historyCommandSteps.test.ts: a handoff staged just after the storage task before a write, outside any task, makes that write wait: no save runs while a handoff is pending (finding 1)",
+     "historyCommandSteps.test.ts: neither a foreground task every tick nor a receive that stages and applies a handoff back to back can starve a waiting write (phase 575)",
+     "historyCommandSteps.test.ts: progress loads are answered from what the command last read or wrote while custody is unchanged; once custody changes the next load is read and a changed progress refuses before any request (phase 575)",
+     "historyCommandSteps.test.ts: a write step refreshes custody even when its save fails, and no read step refreshes (phase 575)"
+    ]
+   },
+   "seconds": 15.8
+  },
+  "M1": {
+   "file": "src/crdt/historyCommand.ts",
+   "what": "a progress load is answered from memory whatever the custody",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: progress loads are answered from what the command last read or wrote while custody is unchanged; once custody changes the next load is read and a changed progress refuses before any request (phase 575)"
+    ]
+   },
+   "seconds": 16.0
+  },
+  "M2": {
+   "file": "src/crdt/historyCommand.ts",
+   "what": "no progress load is answered from memory",
+   "unit": {
+    "passed": 61,
+    "failed": [
+     "historyCommandSteps.test.ts: production (phase 575): each storage step is its own queued task, so a send and a receive run while a replay read is pending",
+     "historyCommandSteps.test.ts: at 2,207 positions sync waits for one short step at most beside the command, where the command as one queued task held it throughout (both arms, phase 575)",
+     "historyCommandSteps.test.ts: a handoff staged just after the storage task before a write, outside any task, makes that write wait: no save runs while a handoff is pending (finding 1)",
+     "historyCommandSteps.test.ts: progress loads are answered from what the command last read or wrote while custody is unchanged; once custody changes the next load is read and a changed progress refuses before any request (phase 575)"
+    ]
+   },
+   "seconds": 15.7
+  },
+  "M3": {
+   "file": "src/crdt/historyBesideSync.ts",
+   "what": "the custody a load is matched against is the owner's latest, not what the step saw",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: progress loads are answered from what the command last read or wrote while custody is unchanged; once custody changes the next load is read and a changed progress refuses before any request (phase 575)"
+    ]
+   },
+   "seconds": 15.9
+  },
+  "E1": {
+   "file": "src/crdt/historyCommand.ts",
+   "what": "nothing is erased when the command ends",
+   "unit": {
+    "passed": 30,
+    "failed": [
+     "historyCommandSteps.test.ts: runs Create and Check with every storage operation inside a step of its own, and saves only in write steps",
+     "historyCommandSteps.test.ts: erases every key copy and drops the signing key after success, a refusal, a thrown error and an abort mid-replay",
+     "historyCommandSteps.test.ts: Create reads none of this device's own writing: one storage step fewer, and the snapshot it publishes is exactly the accepted replay (phase 571)",
+     "historyCommandSteps.test.ts: a saved snapshot an earlier build made with writing the service never accepted is refused on Resume by a sole device, nothing is admitted, and Discard then Create is admitted (phase 571)",
+     "historyCommandSteps.test.ts: a refused custody step ends the command with the same refusal, and nothing is saved after it",
+     "historyCommandSteps.test.ts: every custody step opens custody again: one that finds another owner mid-command refuses the same way, and nothing is saved after it",
+     "historyCommandSteps.test.ts: a save checks whose custody it opened even when every load before it agreed: it refuses and saves nothing (phase 569, at review)",
+     "historyCommandSteps.test.ts: custody that names this device's credential under another membership of the account is refused (phase 569, at review)",
+     "historyCommandSteps.test.ts: a source whose own authority differs from the verified timeline is refused before custody is opened (phase 569, at review)",
+     "historyCommandSteps.test.ts: an exchange is not signed or sent once the command may no longer continue (phase 569, at review)",
+     "historyCommandSteps.test.ts: a replay read that returns nothing once the command may no longer continue ends with that failure, not with a refusal (phase 569, at review)",
+     "historyCommandSteps.test.ts: a request signed for the replay is not sent if the command could no longer continue once it was signed (phase 569, at review)",
+     "historyCommandSteps.test.ts: a liveness failure once the last save is done still ends the command, as the scopes that enclosed it checked on settling",
+     "historyCommandSteps.test.ts: a liveness failure between steps ends the command, and no storage step runs after it",
+     "historyCommandSteps.test.ts: queue arm A: with each step its own queued task, a send and a receive run while a replay read is pending",
+     "historyCommandSteps.test.ts: queue arm B (production until phase 575, now the control): with the whole command one queued task, a send and a receive wait for it to end",
+     "historyCommandSteps.test.ts: production (phase 575): each storage step is its own queued task, so a send and a receive run while a replay read is pending",
+     "historyCommandSteps.test.ts: at 2,207 positions sync waits for one short step at most beside the command, where the command as one queued task held it throughout (both arms, phase 575)",
+     "historyCommandSteps.test.ts: a write that meets a staged receive handoff after an admission committed waits for its own turn and saves once; the command is never started again (finding 1)",
+     "historyCommandSteps.test.ts: an admission whose reply was lost is reconciled by Resume and never becomes a new Create (findings 1 and 4)",
+     "historyCommandSteps.test.ts: a publish whose reply was lost is resumed with its exact saved bytes (finding 4)",
+     "historyCommandSteps.test.ts: a handoff staged just after the storage task before a write, outside any task, makes that write wait: no save runs while a handoff is pending (finding 1)",
+     "historyCommandSteps.test.ts: neither a foreground task every tick nor a receive that stages and applies a handoff back to back can starve a waiting write (phase 575)",
+     "historyCommandSteps.test.ts: the command never holds the queue across a request: every exchange and replay read is sent with no history step queued (phase 575)",
+     "historyCommandSteps.test.ts: two history commands at once, manual or automatic, run one after the other: no step of the second starts before the first ends (finding 2)",
+     "historyCommandSteps.test.ts: a local baseline change waits for a running command, and a command waits for a running baseline change (finding 2)",
+     "historyCommandSteps.test.ts: local reduction retiring the read era mid-command ends the command as an account move: no request, step or save after it, keys erased (finding 2)",
+     "historyCommandSteps.test.ts: membership installation writing its marker before it replaces the base: the command stops when it begins, before any request or step in that window (finding 2)",
+     "historyCommandSteps.test.ts: a write queued behind a transition that retires the command does not save (finding 2)",
+     "historyCommandSteps.test.ts: a command retired by an authority change ends with the outcome that makes automatic maintenance look again later, not halt (finding 3)",
+     "historyCommandSteps.test.ts: a command retired while a history exchange is in flight ends as an account move, not as a stopped connection (finding 3)",
+     "historyCommandSteps.test.ts: stopping reaches a wait for the turn: behind a command, behind a staged handoff, and after a retirement, each promptly, with keys erased (finding 4)",
+     "historyCommandSteps.test.ts: stopping reaches a request in flight that would never answer: the command ends at once (finding 4)",
+     "historyCommandSteps.test.ts: progress loads are answered from what the command last read or wrote while custody is unchanged; once custody changes the next load is read and a changed progress refuses before any request (phase 575)",
+     "historyCommandSteps.test.ts: a write step refreshes custody even when its save fails, and no read step refreshes (phase 575)"
+    ]
+   },
+   "seconds": 10.6
+  },
+  "T1": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "a stopped request still waits for login access and for another request's grant",
+   "unit": {
+    "passed": 65,
+    "failed": []
+   },
+   "node": {
+    "passed": 16,
+    "failed": [
+     "a request stopped while it waits for login access or for a grant another request is acquiring stops at once; the shared work goes on (phase 575)"
+    ]
+   },
+   "seconds": 21.7
+  },
+  "S1": {
+   "file": "src/crdt/accountReceive.ts",
+   "what": "the history entry runs as one storage task again (source text)",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: the live owner runs each history command beside sync through the one coordination, and every authority transition and baseline change retires it (source text; phase 575)"
+    ]
+   },
+   "seconds": 15.9
+  },
+  "S2": {
+   "file": "src/crdt/accountReceive.ts",
+   "what": "membership installation writes its marker without retiring the command (source text)",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: the live owner runs each history command beside sync through the one coordination, and every authority transition and baseline change retires it (source text; phase 575)"
+    ]
+   },
+   "seconds": 15.8
+  },
+  "S3": {
+   "file": "src/crdt/accountReceive.ts",
+   "what": "reduction's commit does not take the turn (source text)",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: the live owner runs each history command beside sync through the one coordination, and every authority transition and baseline change retires it (source text; phase 575)"
+    ]
+   },
+   "seconds": 16.2
+  },
+  "S4": {
+   "file": "src/crdt/accountReceive.ts",
+   "what": "the install reachable from inside a fence does not take the turn (source text)",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: the live owner runs each history command beside sync through the one coordination, and every authority transition and baseline change retires it (source text; phase 575)"
+    ]
+   },
+   "seconds": 15.8
+  },
+  "S5": {
+   "file": "src/crdt/accountReceive.ts",
+   "what": "applying a handoff does not wake a waiting write (source text)",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: the live owner runs each history command beside sync through the one coordination, and every authority transition and baseline change retires it (source text; phase 575)"
+    ]
+   },
+   "seconds": 15.8
+  },
+  "S6": {
+   "file": "src/crdt/accountReceive.ts",
+   "what": "device removal does not retire the command (source text)",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyCommandSteps.test.ts: the live owner runs each history command beside sync through the one coordination, and every authority transition and baseline change retires it (source text; phase 575)"
+    ]
+   },
+   "seconds": 15.9
+  },
+  "S7": {
+   "file": "src/crdt/accountReceive.ts",
+   "what": "the scheduler still treats a pending receive as a connection failure (source text)",
+   "unit": {
+    "passed": 63,
+    "failed": [
+     "automaticServiceHistory.test.ts: the live owner names only its own account-moved refusals a race, and preparation names only a moved latest snapshot one (source text; phase 568, at review)",
+     "historyCommandSteps.test.ts: the live owner runs each history command beside sync through the one coordination, and every authority transition and baseline change retires it (source text; phase 575)"
+    ]
+   },
+   "seconds": 15.9
+  },
+  "N1": {
+   "file": "src/crdt/historyOwner.ts",
+   "what": "the native save returns nothing instead of what it read back (native binding; no unit test reaches it)",
+   "unit": {
+    "passed": 65,
+    "failed": []
+   },
+   "seconds": 16.0
+  }
+ }
+}

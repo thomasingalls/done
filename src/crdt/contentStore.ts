@@ -12,6 +12,10 @@ import {
   disposePreparationCheckpoint,
   preparationCheckpointRoom,
   savePreparationDelta,
+  saveInTurns,
+  type SavePhase,
+  type SaveBudget,
+  type SaveTurns,
   removePreparationCache,
   type PreparationCheckpoint,
   type PreparationStorageOwner,
@@ -34,6 +38,7 @@ import {
   reportRetentionProgress,
   type RetentionProgressSink,
 } from './contentMaintenance';
+import { canReadFoldSuffix } from './foldReadback';
 import { withContentSelection, type ContentSelection } from './contentSelection';
 import {
   countLedgerWork,
@@ -44,6 +49,7 @@ import {
 } from './accountLedgerMetrics';
 import {
   compactContent,
+  retainAccountContent,
   equalStoredRecord,
   type DiskState,
   type WorkerCompactionCommit,
@@ -58,7 +64,7 @@ import { deriveStoreName } from './storeName';
 /** Internal carrier owner. Only custody constructs its crypto callbacks. No key or reservation escapes. */
 import { hex, random, type Bytes } from './custodyCrypto';
 import { CUSTODY_STORE, openCustodyDb, recordKey } from './custodyRecord';
-import { contentTransaction, openContentDb } from './contentDatabase';
+import { contentTransaction, openContentDb, observeContentWrites } from './contentDatabase';
 import {
   CONTENT_STORES,
   ContentError,
@@ -83,6 +89,7 @@ import {
   type OpenedRecord,
 } from './contentRecord';
 import type { SessionTask } from './writeSession';
+import type { ReductionInputCut } from './reductionInputCut';
 import type {
   BaselineAuthentication,
   LocalReplayInput,
@@ -137,6 +144,10 @@ export interface ContentCreationOptions {
     mode: 'fresh' | 'resume',
   ): void | PromiseLike<void>;
 }
+export type PreparationOwnerTurn = <T>(
+  phase: SavePhase,
+  operation: (task: SessionTask, fresh: () => Promise<void>, journal: () => void) => Promise<T>,
+) => Promise<T>;
 export interface ContentReceipt {
   readonly storeId: string;
   readonly generation: number;
@@ -147,6 +158,7 @@ export const createContentOwner = (
   scope: ContentIdentity,
   generation: number,
   crypt: ContentCrypto,
+  workspace: 'local' | 'account' = 'local',
 ) => {
   if (
     crypt.readBaseline &&
@@ -155,6 +167,7 @@ export const createContentOwner = (
     throw Error('Logical Account reads require an owned baseline verifier.');
   let db: IDBDatabase | undefined, custodyDb: IDBDatabase | undefined;
   const pendingPreparations = new Set<() => void>();
+  const syntaxOwner = {};
   // Phase 556: what the last fenced preparation save cost (undefined until one is measured, phase
   // 564), and whether a slice was cut short since.
   let preparationSaveMs: number | undefined,
@@ -387,6 +400,7 @@ export const createContentOwner = (
     task: SessionTask,
     snapshot: DiskState,
     allowExactBaselineReuse = false,
+    foldReadback = false,
   ): Promise<OpenedRecord[]> => {
     const counter = snapshot.counter;
     const opened: OpenedRecord[] = [],
@@ -504,15 +518,31 @@ export const createContentOwner = (
               countLedgerWork('baselineExactReuses');
             } else {
               held = await openEncryptedBaselineSnapshot(task, owner, snapshot);
-              countLedgerWork('baselineFullReplays');
-              logical = await verifyCompleteLocalBaseline(
-                { records: opened, counter },
-                context,
-                baselineAuth(task),
-                held,
-                crypt.readBaseline === true,
-                held.counter.v === 5,
-              );
+              if (
+                foldReadback &&
+                canReadFoldSuffix(
+                  !!reuse,
+                  held,
+                  !allowExactBaselineReuse || forceFullRead,
+                  baselineReuse,
+                  prior,
+                  context,
+                  snapshot.chunks,
+                  equalStoredRecord,
+                )
+              )
+                logical = await baselineReuse!.advance(task, opened, context, counter, {}, true);
+              if (!logical) {
+                countLedgerWork('baselineFullReplays');
+                logical = await verifyCompleteLocalBaseline(
+                  { records: opened, counter },
+                  context,
+                  baselineAuth(task),
+                  held,
+                  crypt.readBaseline === true,
+                  held.counter.v === 5,
+                );
+              }
               if (oracleLoad) {
                 oracleLoad = false;
                 recordingOracle = true;
@@ -592,11 +622,16 @@ export const createContentOwner = (
       throw cause;
     }
   };
-  function load(task: SessionTask): Promise<OpenedRecord[]>;
+  function load(
+    task: SessionTask,
+    select?: undefined,
+    readback?: 'fold' | 'full',
+  ): Promise<OpenedRecord[]>;
   function load<T>(task: SessionTask, select: (lease: ContentSelection) => T): Promise<T>;
   async function load<T>(
     task: SessionTask,
     select?: (lease: ContentSelection) => T,
+    readback?: 'fold' | 'full',
   ): Promise<OpenedRecord[] | T> {
     if (select && !canSelect) throw Error('Content selection requires the private Account owner');
     const selected = () => {
@@ -614,7 +649,7 @@ export const createContentOwner = (
     countLedgerWork('loads');
     const began = ledgerWorkStart();
     try {
-      if (crypt.warmLoads && openedView && warm && !forceFullRead) {
+      if (!readback && crypt.warmLoads && openedView && warm && !forceFullRead) {
         const at = ledgerWorkStart();
         const checked = await warm.check(db!, task);
         measureLedgerWork('warmShapeCheck', at);
@@ -683,13 +718,18 @@ export const createContentOwner = (
           }
         }
       }
-      const allowExactBaselineReuse = !forceFullRead;
+      const allowExactBaselineReuse = !forceFullRead && readback !== 'full';
       forceFullRead = false;
       const at = ledgerWorkStart();
       const snapshot = await read(task, true);
       measureLedgerWork('physicalRead', at);
       countLedgerWork('loadedRows', snapshot.rows.length);
-      const result = await openSnapshot(task, snapshot, allowExactBaselineReuse);
+      const result = await openSnapshot(
+        task,
+        snapshot,
+        allowExactBaselineReuse,
+        readback === 'fold',
+      );
       // This full read completed. It settles a return to the app unless another arrived meanwhile.
       if (!forceFullRead) resumeFullRead = false;
       if (ledgerProfiling)
@@ -835,6 +875,7 @@ export const createContentOwner = (
     fresh: (task: SessionTask) => Promise<void>,
     check: () => void,
   ): PreparationStorageOwner => ({
+    syntaxOwner,
     name: db!.name,
     crypt,
     async capture(task) {
@@ -861,12 +902,18 @@ export const createContentOwner = (
         if (!delivered) eraseVerified(inventory);
       }
     },
-    async reserve(task, count) {
-      await fresh(task);
-      task.step(check);
+    observeWrites: () => observeContentWrites(db!.name),
+    authorize: fresh,
+    checkJournal: check,
+    async checkCounter(task, expected) {
+      const current = await currentCounter(task);
+      if (!equalCounter(scope, current, expected)) throw new MaintenanceInterrupted();
+    },
+    async reserve(task, count, expected) {
       for (;;) {
         if (disposed) throw new MaintenanceInterrupted();
         const before = await currentCounter(task);
+        if (expected && !equalCounter(scope, before, expected)) throw new MaintenanceInterrupted();
         let next = reserveCounter(before, count, generation);
         next = { ...next, mac: await crypt.sign(task, counterPayload(scope, next)) };
         if (await compareAndWrite(task, before, next, [], check)) {
@@ -879,8 +926,9 @@ export const createContentOwner = (
             task.step(() => {
               openedView!.counter = structuredClone(next);
             });
-          return { first: before.next_seq, generation };
+          return { first: before.next_seq, generation, counter: next };
         }
+        if (expected) throw new MaintenanceInterrupted();
       }
     },
   });
@@ -919,7 +967,6 @@ export const createContentOwner = (
       disposeRetentionPlan,
       assertRetentionInventory,
       copyRetentionCandidate,
-      matchesRetentionPlan,
     } = await task.wait(() => import('./localRetentionPlan'));
     reportRetentionProgress(progress, { stage: 'reading' });
     const inventory = await retentionInventory(task);
@@ -1021,10 +1068,10 @@ export const createContentOwner = (
                   context.assertCurrent();
                 },
                 room: preparationCheckpointRoom(read.checkpoint),
-                // After an interrupted slice the next keeps the plain target until one saves, so
-                // a device interrupted at a steady rhythm still makes progress (phase 556).
+                // An interrupted attempt leaves a smaller fresh-work target on the next retry.
+                // Reserve time to carry its delta through the two write turns.
                 ...(preparationInterrupted
-                  ? {}
+                  ? { sliceMs: 500 }
                   : {
                       setupSince,
                       ...(preparationSaveMs === undefined ? {} : { carriedMs: preparationSaveMs }),
@@ -1061,6 +1108,8 @@ export const createContentOwner = (
         fresh: () => Promise<void>,
         checkJournal: () => void,
         beforeMutation: () => void,
+        // Phase 586: input reported during the fenced commit ends it before the era switch.
+        cut?: Pick<ReductionInputCut, 'check' | 'last' | 'input'>,
       ) => {
         if (used) throw new MaintenanceInterrupted();
         used = true;
@@ -1075,27 +1124,20 @@ export const createContentOwner = (
         let candidate: ReturnType<typeof copyRetentionCandidate> | undefined;
         try {
           check();
+          cut?.check();
           reportRetentionProgress(progress, { stage: 'current' });
           let phase = ledgerWorkStart();
           await fresh();
           check();
           measureLedgerWork('retentionFinalAuthority', phase);
+          cut?.check();
           phase = ledgerWorkStart();
           candidate = copyRetentionCandidate(prepared, binding);
           measureLedgerWork('retentionPlanCopy', phase);
-          phase = ledgerWorkStart();
-          actual = await retentionInventory(currentTask);
-          measureLedgerWork('retentionPreflightRead', phase);
-          phase = ledgerWorkStart();
-          // Another owned storage job may have run between preparation and final FIFO entry.
-          // Abandon rather than broadening/reusing the cut; no nonce has been reserved yet.
-          if (!matchesRetentionPlan(prepared, actual, binding)) throw new MaintenanceInterrupted();
-          measureLedgerWork('retentionPreflightCompare', phase);
-          check();
           const { removePlannedLocalHistory } = await currentTask.wait(
             () => import('./localRetentionStorage'),
           );
-          beforeMutation();
+          cut?.check();
           reportRetentionProgress(progress, { stage: 'installing' });
           phase = ledgerWorkStart();
           expected = await removePlannedLocalHistory(
@@ -1103,6 +1145,8 @@ export const createContentOwner = (
             baselineOwner(fresh, check),
             prepared,
             binding,
+            cut,
+            beforeMutation,
           );
           measureLedgerWork('retentionAdapter', phase);
           clearView();
@@ -1186,39 +1230,48 @@ export const createContentOwner = (
       };
       pendingPreparations.add(dispose);
       transferred = true;
+      const persist = async (save: () => ReturnType<typeof savePreparationDelta>) => {
+        if (used || disposed) throw new MaintenanceInterrupted();
+        used = true;
+        const began = performance.now();
+        try {
+          const saved = await save();
+          // The next slice pays this again, so its budget counts it (phase 556).
+          preparationSaveMs = performance.now() - began;
+          preparationInterrupted = false;
+          try {
+            measure?.('save', preparationSaveMs);
+          } catch {
+            /* A measurement observer cannot change the saved result. */
+          }
+          return saved;
+        } catch (cause) {
+          if (cause instanceof MaintenanceInterrupted) preparationInterrupted = true;
+          throw cause;
+        } finally {
+          dispose();
+        }
+      };
       return Object.freeze({
         kind: 'preparation-checkpoint' as const,
         dispose,
-        async persist(
-          currentTask: SessionTask,
-          fresh: () => Promise<void>,
-          checkJournal: () => void,
-        ) {
-          if (used || disposed) throw new MaintenanceInterrupted();
-          used = true;
-          const began = performance.now();
-          try {
-            const saved = await savePreparationDelta(
+        persist(currentTask: SessionTask, fresh: () => Promise<void>, checkJournal: () => void) {
+          return persist(() =>
+            savePreparationDelta(
               currentTask,
               preparationStorage(implementation, fresh, checkJournal),
               checkpoint,
               delta,
-            );
-            // The next slice pays this again, so its budget counts it (phase 556).
-            preparationSaveMs = performance.now() - began;
-            preparationInterrupted = false;
-            try {
-              measure?.('save', preparationSaveMs);
-            } catch {
-              /* A measurement observer cannot change the saved result. */
-            }
-            return saved;
-          } catch (cause) {
-            if (cause instanceof MaintenanceInterrupted) preparationInterrupted = true;
-            throw cause;
-          } finally {
-            dispose();
-          }
+            ),
+          );
+        },
+        persistInTurns(schedule: PreparationOwnerTurn, budget: SaveBudget) {
+          const turn: SaveTurns = (phase, operation) =>
+            schedule(phase, (task, fresh, journal) => {
+              if (disposed || !pendingPreparations.has(dispose)) throw new MaintenanceInterrupted();
+              return operation(task, preparationStorage(implementation, fresh, journal));
+            });
+          return persist(() => saveInTurns(checkpoint, delta, turn, budget));
         },
       });
     } finally {
@@ -1353,6 +1406,15 @@ export const createContentOwner = (
       custodyDb = undefined;
     },
     load: (task: SessionTask) => load(task),
+    // The fenced installer alone can try the suffix. Both reads inspect physical storage.
+    // A suffix exception never supplies the final verdict.
+    async readInstalledFold(task: SessionTask) {
+      try {
+        eraseVerified(await load(task, undefined, 'fold'));
+      } catch {
+        eraseVerified(await load(task, undefined, 'full'));
+      }
+    },
     /** Explicit logical recovery seam; physical load/rotation/census semantics stay unchanged. */
     async loadAccount(
       task: SessionTask,
@@ -1908,6 +1970,8 @@ export const createContentOwner = (
       checkJournal: () => void,
       workerCommit?: WorkerCompactionCommit,
     ) => {
+      if (workspace === 'account')
+        return retainAccountContent(task, { storeId: scope.storeId, generation });
       if (metadata?.active()) {
         const rows = await load(task);
         eraseVerified(rows);

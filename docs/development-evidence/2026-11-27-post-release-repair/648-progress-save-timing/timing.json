@@ -1,0 +1,66 @@
+[
+  {
+    "size": 36864,
+    "saves": [
+      {
+        "id": 1,
+        "held": 2573.0,
+        "drain": 15.6,
+        "enter": 5.7,
+        "captureAndMatch": 322.3,
+        "newPrefix": 257.6,
+        "delta": 675.6,
+        "reserve": 80.1,
+        "bytes": 6444379,
+        "chunks": 25,
+        "seal": 9.0,
+        "openAuxiliary": 1.7,
+        "transaction": 9.0,
+        "readback": 1131.4,
+        "release": 65.0,
+        "maxBoundaryKey": 2564.3
+      }
+    ]
+  },
+  {
+    "size": 44900,
+    "saves": [
+      {
+        "id": 1,
+        "held": 2595.6,
+        "drain": 19.1,
+        "enter": 23.8,
+        "captureAndMatch": 538.8,
+        "newPrefix": 192.4,
+        "delta": 461.7,
+        "reserve": 117.4,
+        "bytes": 4321494,
+        "chunks": 17,
+        "seal": 12.8,
+        "openAuxiliary": 41.8,
+        "transaction": 6.5,
+        "readback": 1151.2,
+        "release": 30.1,
+        "maxBoundaryKey": 2577.6
+      },
+      {
+        "id": 2,
+        "held": 4140.8,
+        "drain": 48.5,
+        "enter": 28.0,
+        "captureAndMatch": 546.8,
+        "newPrefix": 191.7,
+        "delta": 961.1,
+        "reserve": 5.0,
+        "bytes": 28802783,
+        "chunks": 110,
+        "seal": 51.3,
+        "openAuxiliary": 1.0,
+        "transaction": 37.1,
+        "readback": 2211.5,
+        "release": 58.8,
+        "maxBoundaryKey": 4093.6
+      }
+    ]
+  }
+]

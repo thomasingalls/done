@@ -1,0 +1,75 @@
+"""Phase 593: summarize the probe logs into evidence.json fields. Usage: summarize.py <scratch> <record>."""
+import collections, hashlib, json, os, sys
+
+S, R = sys.argv[1], sys.argv[2]
+
+
+def cases(name, tag='P593 case '):
+    out = []
+    path = os.path.join(S, name)
+    if not os.path.exists(path):
+        return out
+    for line in open(path):
+        if line.startswith(tag) or line.startswith(tag.replace('P593 ', 'P593R ')):
+            out.append(json.loads(line.split(' ', 2)[2]))
+    return out
+
+
+def summary(name):
+    path = os.path.join(S, name)
+    for line in open(path):
+        if ' summary ' in line:
+            return json.loads(line.split(' ', 2)[2])
+
+
+def tally(cs, existing=True):
+    t = collections.Counter()
+    for c in cs:
+        if 'agree' not in c:
+            t['notConstructibleOrSkipped'] += 1
+            continue
+        if 'existing continuation' in c['case']:
+            t['existingBehaviourCases'] += 1
+            continue
+        t['compared'] += 1
+        t['agree' if c['agree'] else 'disagree'] += 1
+        t['path:' + c['path']] += 1
+        t['bothAccept' if c['full'] == 'accept' and c['cont'] == 'accept' else
+          'bothRefuseSameError' if c['full'] != 'accept' and c['full'] == c['cont'] else 'other'] += 1
+    return dict(t)
+
+
+ev = {}
+small = cases('final-compare-small.log')
+real = cases('final-compare-real.log')
+red = cases('final-reduced-prototype.log', 'P593R case ')
+ev['unreducedSmall'] = tally(small)
+ev['unreducedReal'] = tally(real)
+ev['reduced'] = tally(red)
+ev['realRows'] = sorted({c.get('rows') for c in real if c.get('rows')})
+ev['faultKinds'] = sorted({c['case'].split('@')[0].split(' (')[0] for c in small + real + red if 'agree' in c})
+ev['notConstructible'] = sorted({c['case'] for c in small + real + red if 'not constructible' in c['case'] or 'notConstructible' in c})
+ev['controlOff'] = summary('final-control-off-small.log')
+vs = {}
+for f in sorted(os.listdir(S)):
+    if f.startswith('final-variant-') or f.startswith('final-reduced-variant-'):
+        s = summary(f)
+        caught = collections.Counter(c['case'].split('@')[0] for c in cases(f, 'P593 case ' if 'reduced' not in f else 'P593R case ')
+                                     if c.get('agree') is False and 'existing continuation' not in c['case'])
+        vs[f[6:-4]] = {'disagreements': s and s.get('disagreements'), 'total': s and s.get('total'),
+                       'caughtBy': dict(caught.most_common(4))}
+ev['variants'] = vs
+tim = []
+for line in open(os.path.join(S, 'final-timing.log')):
+    if line.startswith('P593 timing '):
+        tim.append(json.loads(line.split(' ', 2)[2]))
+for line in open(os.path.join(S, 'final-reduced-prototype.log')):
+    if line.startswith('P593R timing '):
+        tim.append({'reduced': True, **json.loads(line.split(' ', 2)[2])})
+ev['timing'] = tim
+hashes = {}
+for f in sorted(os.listdir(S)):
+    if f.endswith('.log') or f.endswith('.txt'):
+        hashes[f] = hashlib.sha256(open(os.path.join(S, f), 'rb').read()).hexdigest()
+ev['rawLogSha256'] = hashes
+print(json.dumps(ev, indent=1))

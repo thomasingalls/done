@@ -1,0 +1,86 @@
+/** TEMPORARY lab 575 build (removed after the run; filed as .txt in the phase 575 record): the
+ * application config plus a transform that inserts lab575/instrument.ts calls into the Worker
+ * bundle. Product source files are not changed. Build from the worktree root:
+ *   <released flags> pnpm exec vite build --config scripts/performance/lab575/vite.config.ts \
+ *     --minify false --outDir <absolute scratch path> */
+import { defineConfig, type ConfigEnv, type UserConfig, type Plugin } from 'vite';
+import application from '../../../vite.config';
+
+const insert = (code: string, at: string, extra: string, before = false) => {
+  if (code.split(at).length !== 2) throw Error('lab575 anchor moved: ' + at);
+  return code.replace(at, before ? extra + at : at + extra);
+};
+const lab = (): Plugin => {
+  const hits = new Set<string>();
+  return {
+    name: 'lab575-instrument',
+    enforce: 'pre',
+    transform(code, id) {
+      // Every Worker entry that can host the Account owner (in the lab the first-device Worker does).
+      if (/\/src\/crdt\/\w+\.worker\.ts$/.test(id)) {
+        hits.add('worker');
+        return "import '../../scripts/performance/lab575/instrument';\n" + code;
+      }
+      if (id.endsWith('/src/crdt/accountCapture.ts')) {
+        hits.add('queue');
+        let c = insert(
+          code,
+          '    const enqueued = ledgerWorkStart();',
+          '\n    const labEnq = Date.now();\n    let labStart = 0;',
+        );
+        c = insert(c, '        const began = ledgerWorkStart();', '\n        labStart = Date.now();');
+        c = insert(
+          c,
+          "          measureLedgerWork('storageOperation', began);",
+          "\n          (globalThis as any).__lab575?.queued(labEnq, labStart, Date.now(), preparation ? 'p' : kind === 'warm-audit' ? 'w' : 'f');",
+        );
+        return c;
+      }
+      if (id.endsWith('/src/crdt/accountReceive.ts') && code.includes('createHistoryCoordination')) {
+        hits.add('steps');
+        const at = '    storage: (work) => runCaptureTask((task) => work(task)),';
+        if (code.split(at).length !== 2) throw Error('lab575 anchor moved: ' + at);
+        return code.replace(
+          at,
+          '    storage: (work) => {\n      const labE = Date.now();\n      return runCaptureTask(async (task) => {\n        const labS = Date.now();\n        try {\n          return await work(task);\n        } finally {\n          (globalThis as any).__lab575?.step(labE, labS, Date.now());\n        }\n      });\n    },',
+        );
+      }
+      if (id.endsWith('/src/crdt/historyCommand.ts')) {
+        hits.add('reads');
+        return insert(
+          code,
+          '      const page = await privateDeliveryPost(',
+          '      (globalThis as any).__lab575?.tag(request);\n',
+          true,
+        );
+      }
+      if (id.endsWith('/src/crdt/historyOwner.ts') && code.includes('runHistoryCommand')) {
+        hits.add('owner');
+      }
+      return undefined;
+    },
+    buildEnd(error) {
+      // Only the Account Worker's bundle carries the owner. The base build has no coordination, so
+      // its history steps are not separate tasks to time (LAB575_BASE=1).
+      if (error || !hits.has('worker') || !hits.has('queue')) return;
+      const need = ['queue', 'reads', ...(process.env['LAB575_BASE'] === '1' ? [] : ['steps'])];
+      if (need.some((n) => !hits.has(n)))
+        throw Error('lab575 instrumentation missing: ' + [...hits].join(','));
+    },
+  };
+};
+
+export default defineConfig(async (env: ConfigEnv) => {
+  const base = (await (typeof application === 'function'
+    ? application(env)
+    : application)) as UserConfig;
+  // A Vite build applies top-level plugins to the page only; the Account Worker takes worker.plugins.
+  const workerPlugins = base.worker?.plugins;
+  return {
+    ...base,
+    worker: {
+      ...base.worker,
+      plugins: () => [...(typeof workerPlugins === 'function' ? workerPlugins() : []), lab()],
+    },
+  };
+});

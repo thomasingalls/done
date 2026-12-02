@@ -316,6 +316,8 @@ test('expiry or account changes at the final boundary refuse and leave original 
 
 test('schema 22 requires an explicit upgrade and preserves every retained account row', async (t) => {
   const x = await ready(t);
+  const currentVersion = mutate(x, (db) => db.prepare('PRAGMA user_version').get().user_version);
+  assert.ok(currentVersion > 22);
   mutate(x, (db) =>
     db.exec(
       'DROP TABLE history_checkpoint_records; DROP TABLE history_checkpoint_discards; DROP TABLE history_checkpoint_catalog; DROP TABLE recovery_successors; PRAGMA user_version=22',
@@ -348,7 +350,7 @@ test('schema 22 requires an explicit upgrade and preserves every retained accoun
   );
   assert.equal(
     mutate(x, (db) => db.prepare('PRAGMA user_version').get().user_version),
-    25,
+    currentVersion,
   );
   assert.match(
     mutate(

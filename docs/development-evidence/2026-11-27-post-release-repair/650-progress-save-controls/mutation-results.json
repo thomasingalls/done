@@ -1,0 +1,32 @@
+[
+  {
+    "removed": "source-marker",
+    "test": "previously reserved low row arriving",
+    "result": "failed assertion"
+  },
+  {
+    "removed": "head-predecessor",
+    "test": "racing new head cannot be overwritten",
+    "result": "failed assertion"
+  },
+  {
+    "removed": "reserve-authorize",
+    "test": "a changed authorize at reserve stops",
+    "result": "failed assertion"
+  },
+  {
+    "removed": "reserve-checkJournal",
+    "test": "a changed checkJournal at reserve stops",
+    "result": "failed assertion"
+  },
+  {
+    "removed": "publish-authorize",
+    "test": "a changed authorize at publish stops",
+    "result": "failed assertion"
+  },
+  {
+    "removed": "publish-checkJournal",
+    "test": "a changed checkJournal at publish stops",
+    "result": "failed assertion"
+  }
+]

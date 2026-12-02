@@ -1,0 +1,7 @@
+# Phase 731 · Prune and join CI checks
+
+The required test inventory gains the two-case native prune file. The graph now lists 831 test files, of which 825 are required. The planning manifest lists 1,195 obligations with 618 unresolved. CI runs both prune cases as native regressions. The aggregate still requires an execution adapter for this file. Updating the inventory gives no qualification credit.
+
+Two source-wiring assertions in the join owner's focused suite failed on the signed starting code. The history storage entry now checks both current authority and history permission. Identity conflict is an additional retirement site. Manual commands obtain the manual allowance on the same scoped background transport used by automatic commands, and its availability supplies the History controls. The assertions now require those concrete paths. The executable coordination and pacing cases remain in the suite.
+
+The runtime census matched 554 sources and 202 labels/templates. One registered source location moved by a line. The focused join, enrollment, Worker bridge, queue and history suites passed 120 tests in six files. All 11 inventory and 178 CI adapter checks passed. The application build with automatic history on passed type checking, its 350 kB initial-JavaScript budget (322.2 kB gzipped) and origin isolation. The two native prune cases and their removal control are recorded in phase 729, and Chromium's positive and negative join runs in phase 730.

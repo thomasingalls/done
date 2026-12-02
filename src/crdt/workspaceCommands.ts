@@ -102,7 +102,7 @@ export const sliceInsertText = (text: string): readonly [head: string, rest: str
  * and completed by text slices. 2 KiB below the 16 KiB admission update limit, which leaves room
  * for the card's own fields (about 400 bytes measured); anything still over is refused, not sealed. */
 export const COMPOSE_WHOLE_BYTES = 14 * 1024;
-const utf8Length = (text: string) => {
+export const utf8Length = (text: string) => {
   let bytes = 0;
   for (let i = 0; i < text.length; i++) {
     const unit = text.charCodeAt(i);

@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Reviewer's real-size runs for phase 567.
+  realsize.py control  : one gate back at the append only (physical rows), run the real-size case.
+  realsize.py audit    : a temporary copy of the case that times a complete check with a warm
+                         verification memo and a fresh coverage (the background audit's shape).
+Every edit is restored or removed and the product file's sha256 is checked."""
+import hashlib, subprocess, sys, pathlib
+
+ROOT = pathlib.Path('/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1')
+OUT = pathlib.Path(__file__).parent
+LEDGER = ROOT / 'src/crdt/incrementalAccountLedger.ts'
+CASE = ROOT / 'test/ledger-real-size/ledger.real-size.ts'
+PROBE = ROOT / 'test/ledger-real-size/auditprobe.real-size.ts'
+sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+
+def once(text, old, new):
+    assert text.count(old) == 1, (old[:60], text.count(old))
+    return text.replace(old, new)
+
+mode = sys.argv[1]
+if mode == 'control':
+    original = LEDGER.read_text()
+    before = sha(LEDGER)
+    try:
+        LEDGER.write_text(once(original,
+            "  if (!old || !added || counter.v !== 2) return;\n",
+            "  if (!old || !added || counter.v !== 2 || records.length > 32768) return;\n"))
+        p = subprocess.run(['node', '--test', 'test/ledger-real-size/real-size.test.mjs'],
+                           cwd=ROOT, capture_output=True, text=True, timeout=900)
+    finally:
+        LEDGER.write_text(original)
+    assert sha(LEDGER) == before
+    (OUT / 'real-size-append-gate.log').write_text(p.stdout + p.stderr)
+    print('exit', p.returncode, 'restored', before[:12])
+    for line in (p.stdout + p.stderr).split('\n'):
+        if 'LEDGER-REAL-SIZE' in line or 'AssertionError' in line or 'expected' in line:
+            print(line[:300])
+elif mode == 'audit':
+    text = CASE.read_text()
+    text = once(text, "  const owner = () => {\n",
+                "  const owner = (shared?: ReturnType<typeof createVerificationMemo>) => {\n")
+    text = once(text,
+                "    const memo = createVerificationMemo(),\n      coverage = createInboundCoverage({ incremental: true, direct: true });\n",
+                "    const memo = shared ?? createVerificationMemo(),\n      coverage = shared\n        ? createInboundCoverage()\n        : createInboundCoverage({ incremental: true, direct: true });\n")
+    text = once(text,
+                "  log('open', { ms: Math.round(open.ms), adopted: open.adopted, logicalRows, indexSizes });\n",
+                "  log('open', { ms: Math.round(open.ms), adopted: open.adopted, logicalRows, indexSizes });\n"
+                "  for (let n = 0; n < 2; n++) {\n"
+                "    const audit = owner(o.memo);\n"
+                "    const ms = (await audit.validate(copy(current), counterAt())).ms;\n"
+                "    log('audit', { ms: Math.round(ms), full: audit.counts.full });\n"
+                "    audit.verified.clear();\n"
+                "    audit.coverage.clear();\n"
+                "  }\n"
+                "  if (logicalRows) return;\n")
+    try:
+        PROBE.write_text(text)
+        p = subprocess.run(['node', 'node_modules/vitest/vitest.mjs', 'run', '--config',
+                            'vite/ledgerRealSize.config.ts', 'auditprobe'],
+                           cwd=ROOT, capture_output=True, text=True, timeout=900)
+    finally:
+        PROBE.unlink(missing_ok=True)
+    (OUT / 'real-size-audit-probe.log').write_text(p.stdout + p.stderr)
+    print('exit', p.returncode)
+    for line in (p.stdout + p.stderr).split('\n'):
+        if 'LEDGER-REAL-SIZE' in line or 'Error' in line or 'Test Files' in line or 'Tests ' in line:
+            print(line[:300])

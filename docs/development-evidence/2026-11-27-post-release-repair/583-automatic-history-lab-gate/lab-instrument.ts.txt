@@ -1,0 +1,177 @@
+/** TEMPORARY lab 583 instrumentation (test bundle only; removed after the runs; filed as .txt in the
+ * phase 583 record). Phase 578's and 579's records, unchanged in meaning: each storage task (q), each
+ * history storage step (h), the Worker's fetches with history's tags (f), each paced history grant
+ * with its rule (p, lab 583 adds the places in flight), each hold-back at dispatch (b), event-loop
+ * gaps (gaps). Lab 583 adds: the automatic history scheduler's decisions (s), the owner's unmet
+ * conditions whenever they change (u), the owner's turn (t), each history write's wait for staged
+ * receive handoffs (w) and local reduction's attempts and phases (r). No product code is changed:
+ * lab583's vite config inserts the calls when it builds. */
+type Row = unknown[];
+type Lab = {
+  q: Row[];
+  h: Row[];
+  f: Row[];
+  p: Row[];
+  b: Row[];
+  gaps: Row[];
+  s: Row[];
+  u: Row[];
+  t: Row[];
+  w: Row[];
+  r: Row[];
+  schedules: number;
+  queued(enq: number, start: number, end: number, kind: string): void;
+  step(enq: number, start: number, end: number): void;
+  bg(body: unknown): void;
+  tag(body: Uint8Array): void;
+  paced(since: number, granted: number, rule: string, inFlight?: number): void;
+  held(): void;
+  sch(...row: unknown[]): void;
+  sched(...row: unknown[]): void;
+  unmet(list: readonly string[]): void;
+  turn(kind: string, a: number, b: number): void;
+  hw(t0: number, t1: number, pending: number): void;
+  ret(...row: unknown[]): void;
+};
+const CAP = 400000;
+const push = (xs: Row[], row: Row) => {
+  xs.push(row);
+  if (xs.length > CAP) xs.splice(0, 50000);
+};
+const g = globalThis as unknown as { __lab578?: Lab };
+const background = new Set<unknown>();
+// A replay read's bytes are copied by the transport before they are sent, so a read is also known by
+// its last 24 bytes (the signature), as lab 575 did.
+const tagged = new Set<string>();
+const keyOf = (b: Uint8Array) => Array.from(b.subarray(Math.max(0, b.length - 24))).join(',');
+const wall = (performanceTime: number) =>
+  Math.round(performanceTime + (Date.now() - performance.now()));
+let lastUnmet = '\u0000';
+let lastSched: unknown[] | undefined;
+const lab: Lab = (g.__lab578 ??= {
+  q: [],
+  h: [],
+  f: [],
+  p: [],
+  b: [],
+  gaps: [],
+  s: [],
+  u: [],
+  t: [],
+  w: [],
+  r: [],
+  schedules: 0,
+  queued(enq, start, end, kind) {
+    push(this.q, [enq, start, end, kind]);
+  },
+  step(enq, start, end) {
+    push(this.h, [enq, start, end]);
+  },
+  bg(body) {
+    background.add(body);
+    if (background.size > 5000) background.clear();
+  },
+  tag(body) {
+    tagged.add(keyOf(body));
+    if (tagged.size > 5000) tagged.clear();
+  },
+  paced(since, granted, rule, inFlight) {
+    push(this.p, [wall(since), wall(granted), rule, inFlight ?? null]);
+  },
+  held() {
+    const now = Date.now();
+    push(this.b, [now, now]);
+  },
+  /** One scheduler event: start, end, fail, attempt, hint, phase. */
+  sch(...row) {
+    push(this.s, [Date.now(), ...row]);
+  },
+  /** A schedule() decision: [dueSince, at, ready, kept, quietUntil, notBefore, turnCommand, steps].
+   * Under typing this runs at every key, so it is kept only when what it decided changed: due or
+   * not, the due moment, ready or kept, the turn, or the start moment by more than 1.5 s. */
+  sched(...row) {
+    this.schedules++;
+    const prev = lastSched;
+    const changed =
+      !prev ||
+      prev[0] !== row[0] ||
+      prev[2] !== row[2] ||
+      prev[3] !== row[3] ||
+      prev[6] !== row[6] ||
+      prev[7] !== row[7] ||
+      (prev[1] === undefined) !== (row[1] === undefined) ||
+      (typeof prev[1] === 'number' &&
+        typeof row[1] === 'number' &&
+        Math.abs((prev[1] as number) - (row[1] as number)) > 1500);
+    if (!changed) return;
+    lastSched = row;
+    push(this.s, [Date.now(), 'sched', ...row.map((x) => (x === undefined ? null : x))]);
+  },
+  unmet(list) {
+    const key = list.join(',');
+    if (key === lastUnmet) return;
+    lastUnmet = key;
+    push(this.u, [Date.now(), key]);
+  },
+  turn(kind, a, b) {
+    push(this.t, [kind, a, b]);
+  },
+  hw(t0, t1, pending) {
+    push(this.w, [t0, t1, pending]);
+  },
+  ret(...row) {
+    push(this.r, [Date.now(), ...row]);
+  },
+});
+let last = performance.now();
+setInterval(() => {
+  const now = performance.now(),
+    gap = now - last;
+  if (gap > 25) push(lab.gaps, [Date.now() - Math.round(gap), Math.round(gap)]);
+  last = now;
+}, 5);
+const realFetch = fetch.bind(globalThis);
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const s = Date.now();
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  let path = url;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    /* relative */
+  }
+  const body = init?.body;
+  let tag = 'o';
+  if (background.has(body)) {
+    background.delete(body);
+    tag = 'bg';
+  } else if (body instanceof Uint8Array && tagged.has(keyOf(body))) {
+    tagged.delete(keyOf(body));
+    tag = 'bg';
+  } else if (typeof body === 'string' && body.includes('history-checkpoint-request')) {
+    const action = /"action":"(\w+)"/.exec(body)?.[1] ?? '?';
+    tag = body.includes('"payload":"catalog"') ? 'cat' : 'hx:' + action;
+  }
+  try {
+    const r = await realFetch(input, init);
+    push(lab.f, [s, Date.now(), path, r.status, tag]);
+    return r;
+  } catch (e) {
+    push(lab.f, [s, Date.now(), path, -1, tag]);
+    throw e;
+  }
+}) as typeof fetch;
+// Fallback reader, for a Worker Playwright does not list: the page asks on this channel.
+const bc = new BroadcastChannel('lab583');
+bc.onmessage = (event: MessageEvent) => {
+  const m = event.data as { dump?: boolean; nonce?: string; from?: number; all?: boolean };
+  if (!m?.dump) return;
+  const { q, h, f, p, b, gaps, u, t, w, r, schedules } = lab;
+  bc.postMessage({
+    realm: 'channel:' + location.pathname,
+    nonce: m.nonce,
+    n: lab.s.length,
+    s: lab.s.slice(m.from ?? 0),
+    ...(m.all ? { q, h, f, p, b, gaps, u, t, w, r, schedules } : {}),
+  });
+};

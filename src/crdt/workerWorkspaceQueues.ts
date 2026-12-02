@@ -11,6 +11,8 @@ import { eraseWorkerMessage } from './workerChannel';
 import { createWorkerFrameStream } from './workerFrameStream';
 import type { AccountMirrorOpening } from './accountMirrorMaterial';
 
+import type { ConditionalFoldQueue, PageFoldDecline } from './pageFoldEligibility';
+
 export const workspaceQueueRefused = () =>
   Error('Worker workspace handoff changed or is unavailable');
 /** The single handoff slot is held by another operation. Thrown only before a flight begins, so
@@ -135,9 +137,10 @@ export function createWorkerWorkspaceQueues(config: {
       return result;
     });
   };
-  const enqueue: OwnedReceiveQueue = <T>(
+  const fenced = <T>(
     bytes: Bytes,
     operation: (bytes: Bytes, promote: (updates: readonly Bytes[]) => void) => Promise<T>,
+    decline?: (reason: PageFoldDecline) => T,
   ) => {
     const { state: f, input } = begin(bytes, 'fenced');
     let result: T;
@@ -169,12 +172,27 @@ export function createWorkerWorkspaceQueues(config: {
       });
     };
     return track(f, input, async () => {
-      await config.channel.request('workspaceFence', { id: f.id });
+      const reply = await config.channel.request(decline ? 'workspaceTryFold' : 'workspaceFence', {
+        id: f.id,
+      });
       live();
+      if (
+        decline &&
+        phaseOf(f) === 'preparing' &&
+        (reply === 'typing' ||
+          reply === 'hidden' ||
+          reply === 'unsent-writing' ||
+          reply === 'local-storage')
+      )
+        return decline(reply);
+      if (reply !== undefined) throw workspaceQueueRefused();
       if (phaseOf(f) !== 'settled') throw workspaceQueueRefused();
       return result;
     });
   };
+  const enqueue: OwnedReceiveQueue = (bytes, operation) => fenced(bytes, operation);
+  const tryFold: ConditionalFoldQueue = (bytes, operation, decline) =>
+    fenced(bytes, operation, decline);
   const phaseOf = (f: Flight) => f.phase;
   const stop = () => {
     closed = true;
@@ -185,6 +203,7 @@ export function createWorkerWorkspaceQueues(config: {
   return Object.freeze({
     prepare,
     enqueue,
+    tryFold,
     methods: {
       workspaceFrames(input: unknown) {
         const f = current(input, 'streaming');

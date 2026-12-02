@@ -1,0 +1,23 @@
+{
+  "image": "sha256:3550c2a772a45e66d6703f695f34eed80be981e8b238884ca0769fb2dde27e86",
+  "started": "2026-12-01T19:41:56.075Z",
+  "checks": [
+    "Non-root Node 24 runtime excludes repository, tests, development state and build tools",
+    "Explicit initialization publishes a pinned identity using external secret custody",
+    "Ordinary API startup refuses an uninitialized volume",
+    "A second container cannot take ownership of the same live store",
+    "Keyless app container serves the session API through exact-origin scoped boundaries",
+    "Every packaged service-worker precache response matches its recorded bytes",
+    "SIGKILL/restart reacquires ownership and preserves identity plus the accepted registration attempt",
+    "Graceful stop exits cleanly; explicit initialization retry retains the existing identity"
+  ],
+  "imageId": "sha256:3550c2a772a45e66d6703f695f34eed80be981e8b238884ca0769fb2dde27e86",
+  "platform": "linux/arm64",
+  "sourceRevision": "8814e2a547060f55bb3b33bdeb5fd93d1e60d424-dirty",
+  "nodeVersion": "v24.22.1",
+  "ageVersion": "v1.3.2",
+  "precacheUrls": 73,
+  "ok": true,
+  "cleanupFailures": [],
+  "finished": "2026-12-01T19:42:02.667Z"
+}

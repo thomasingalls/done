@@ -1,0 +1,48 @@
+{
+ "tip": {
+  "exit": 1,
+  "passed": 22,
+  "failed": [
+   "a complete four-page allowance stays coalesced without skipping any receipt",
+   "a short batch advances only its returned prefix and refetches every missing prediction",
+   "batch HTTP preserves original receipts and cold replay without changing the stored format",
+   "shared sync scheduler keeps lane-specific outcomes for a real conflict delivery decision"
+  ]
+ },
+ "release": {
+  "exit": 1,
+  "passed": 22,
+  "failed": [
+   "a complete four-page allowance stays coalesced without skipping any receipt",
+   "a short batch advances only its returned prefix and refetches every missing prediction",
+   "batch HTTP preserves original receipts and cold replay without changing the stored format",
+   "shared sync scheduler keeps lane-specific outcomes for a real conflict delivery decision"
+  ]
+ },
+ "windowSeconds": 178.5,
+ "restored": true,
+ "swapped": [
+  "account-protocol/admissionHistory.ts",
+  "account-service/delivery.ts",
+  "account-service/historyCheckpoint.ts",
+  "account-service/publisherTips.ts",
+  "src/account/automaticHistoryMaintenance.ts",
+  "src/account/historyFailure.ts",
+  "src/account/historyFailureCodes.ts",
+  "src/account/historyMaintenance.ts",
+  "src/account/scopedTransport.ts",
+  "src/crdt/accountInbound.ts",
+  "src/crdt/accountReceive.ts",
+  "src/crdt/accountSessionBridge.ts",
+  "src/crdt/historyBesideSync.ts",
+  "src/crdt/historyCheckpoint.ts",
+  "src/crdt/historyCommand.ts",
+  "src/crdt/historyOwner.ts",
+  "src/crdt/historyReceiveFence.ts",
+  "src/crdt/historySource.ts",
+  "src/crdt/incrementalAccountLedger.ts",
+  "src/crdt/membershipSource.ts",
+  "src/ui/AccountHistory.tsx",
+  "src/ui/historyFailureMessages.ts"
+ ]
+}

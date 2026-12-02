@@ -1,0 +1,5 @@
+NONE 42 []
+C2 CAUGHT | ['reductionInputCut.test.ts: phase 586, at review: the owner gives the fenced commit the watcher, passes it to the storage steps, and keeps the session open only for the watcher’s own cut (source text)'] 3.7 s
+C3 CAUGHT | ['reductionInputCut.test.ts: phase 586, at review: the owner gives the fenced commit the watcher, passes it to the storage steps, and keeps the session open only for the watcher’s own cut (source text)'] 3.7 s
+C4 CAUGHT | ['reductionInputCut.test.ts: phase 586, at review: the owner gives the fenced commit the watcher, passes it to the storage steps, and keeps the session open only for the watcher’s own cut (source text)'] 3.7 s
+wrote /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/586r/out/controls-NONE-C2-C3-C4.json

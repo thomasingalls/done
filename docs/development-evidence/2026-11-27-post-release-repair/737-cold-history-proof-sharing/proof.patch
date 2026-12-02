@@ -1,0 +1,99 @@
+--- a/account-service/delivery.ts
++++ b/account-service/delivery.ts
+@@ -970,0 +971 @@
++      globalThis.__proof737?.note("rows");
+@@ -1072,0 +1074 @@
++  globalThis.__proof737?.note("endWitness");
+@@ -1883,0 +1886,56 @@
++
++// Test-only flight. Only immutable numbers and hashes leave the leading census.
++const inspectFlightInput = createHistoryMutationPrefixes();
++const censusFlights = new WeakMap<object, Map<string, any>>();
++
++export async function investigateColdProof(action, payload, s, auth, reuse, ordinary) {
++  const probe = globalThis.__proof737;
++  if (!probe || !reuse?.tips || s.rows.length < 32 ||
++      !(action === 'prune-step' || (action === 'read' && payload === 'latest')) ||
++      reuse.tips.prefix(s)) return ordinary();
++  probe.note('eligible');
++  // The fixture can line up two genuine captures. No such barrier in the depth timings.
++  await probe.capture(reuse);
++  if (!probe.share) return ordinary();
++  const stamp = reuse.tips.flightStamp(s);
++  const input = inspectFlightInput(s, auth, reuse);
++  if (!input) return ordinary();
++  const lifetime = reuse.historyLifetime;
++  let active = censusFlights.get(lifetime);
++  if (!active) censusFlights.set(lifetime, active = new Map());
++  const witness = s.publisher ? s.publisherWitness : s.promotion.delivery_witness;
++  const key = JSON.stringify([input.contextKey, s.rows.length, input.physicalDigest, witness]);
++  const pending = active.get(key);
++  if (pending) {
++    if (pending.action === action || pending.joined || pending.stamp !== stamp) return ordinary();
++    pending.joined = true;
++    probe.note('waiter');
++    probe.joined(reuse);
++    const prefix = await pending.promise;
++    if (!prefix || reuse.historyLifetime !== lifetime || reuse.tips.flightStamp(s) !== stamp) {
++      probe.note('fallback');
++      return ordinary();
++    }
++    const from = await restoreHistoryCensus(s, auth, prefix);
++    // Re-check the follower's own terminal boundary and current witness under its own authority.
++    const result = await verifiedCensus({ ...s, rows: [] }, auth, reuse, from);
++    if (action === 'read') reuse.tips.remember(s, auth, result);
++    probe.note('used');
++    return result;
++  }
++  if (active.size >= 8) return ordinary();
++  const flight = { ...Promise.withResolvers(), action, stamp, joined: false };
++  active.set(key, flight);
++  try {
++    const result = await ordinary();
++    if (result.complete && result.count === s.rows.length) {
++      const { count, through, commitment, previous } = result;
++      flight.resolve(Object.freeze({ count, through, commitment, previous }));
++    }
++    return result;
++  } finally {
++    flight.resolve(null);
++    active.delete(key);
++  }
++}
++
+--- a/account-service/historyCheckpoint.ts
++++ b/account-service/historyCheckpoint.ts
+@@ -48,0 +49 @@
++  investigateColdProof,
+@@ -380,0 +382 @@
++      globalThis.__proof737?.note("authority");
+@@ -386,0 +389 @@
++      globalThis.__proof737?.note("request");
+@@ -570 +573 @@
+-        const ledger =
++        const ledger = await investigateColdProof(r.action, r.payload, s, publisherAuthority, reuse, async () =>
+@@ -578 +581 @@
+-              : await verifiedCensus(s, publisherAuthority, reuse);
++              : await verifiedCensus(s, publisherAuthority, reuse));
+@@ -587,0 +591 @@
++        globalThis.__proof737?.note("cut");
+@@ -603,0 +608 @@
++            globalThis.__proof737?.note("served");
+@@ -848,0 +854 @@
++      globalThis.__proof737?.note("commitSeal");
+@@ -939,0 +946 @@
++      globalThis.__proof737?.note("finalExpiry");
+--- a/account-service/historyMutationPrefix.ts
++++ b/account-service/historyMutationPrefix.ts
+@@ -82 +82 @@
+-      matched,
++      contextKey: key, physicalDigest, matched,
+--- a/account-service/publisherTips.ts
++++ b/account-service/publisherTips.ts
+@@ -457,0 +458,6 @@
++    flightStamp(s: Snapshot) {
++      checkVersion();
++      const key = ledgerKey(s);
++      check(key);
++      return captureOwner(key).commit;
++    },

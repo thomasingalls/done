@@ -1,0 +1,45 @@
+history-base-pristine start 15:30:48 load 4.18 3.15 2.92 others[]
+history-base-pristine end 15:34:02 exit 0 seconds 194 others[]
+all done 15:34:02
+build start 15:55:02 load 1.67 1.80 2.43 others[]
+build end 15:55:10 exit 0 seconds 8 others[]
+all done 15:55:10
+build start 16:30:36 load 4.31 4.40 3.97 others[]
+build end 16:30:44 exit 0 seconds 8 others[]
+packaged-tip start 16:30:44 load 4.04 4.33 3.96 others[]
+packaged-tip end 16:36:45 exit 1 seconds 361 others[]
+history-tip start 16:36:45 load 4.79 4.79 4.29 others[]
+history-tip end 16:40:11 exit 1 seconds 206 others[]
+vitest-tip start 16:40:11 load 5.99 5.90 4.92 others[]
+vitest-tip end 16:40:21 exit 0 seconds 10 others[]
+recovery-tip start 16:40:21 load 6.34 5.99 4.97 others[]
+recovery-tip end 16:40:28 exit 1 seconds 7 others[]
+ceremony-tip start 16:40:29 load 7.20 6.17 5.04 others[]
+ceremony-tip end 16:42:24 exit 0 seconds 115 others[]
+vitest-base start 16:42:24 load 4.09 5.39 4.87 others[]
+vitest-base end 16:42:33 exit 0 seconds 9 others[]
+recovery-base start 16:42:34 load 3.77 5.27 4.83 others[]
+recovery-base end 16:42:42 exit 0 seconds 8 others[]
+ceremony-base start 16:42:42 load 6.04 5.70 4.99 others[]
+ceremony-base end 16:44:36 exit 0 seconds 114 others[]
+packaged-base start 16:44:36 load 5.07 5.53 5.01 others[]
+packaged-base end 16:50:25 exit 0 seconds 349 others[]
+build start 16:50:25 load 4.57 5.11 5.00 others[]
+build end 16:50:33 exit 0 seconds 8 others[]
+all done 16:50:33
+variants start 16:50:57
+variants end 16:56:21 exit 0
+history-tip2 start 16:56:39 load 6.66 5.35 5.14 others[]
+history-tip2 end 17:00:18 exit 0 seconds 219 others[]
+all done 17:00:18
+audit start 17:47:13 others[       0]
+audit end 17:50:26
+build start 17:51:44 load 3.82 4.20 4.40 others[]
+build end 17:51:51 exit 0 seconds 7 others[]
+packaged-tip2 start 17:51:51 load 3.83 4.19 4.39 others[]
+packaged-tip2 end 17:57:45 exit 0 seconds 354 others[]
+packaged-base2 start 17:57:45 load 3.93 4.11 4.28 others[]
+packaged-base2 end 18:03:27 exit 0 seconds 342 others[]
+build start 18:03:27 load 1.81 2.81 3.63 others[]
+build end 18:03:33 exit 0 seconds 6 others[]
+all done 18:03:33

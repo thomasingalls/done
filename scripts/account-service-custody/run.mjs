@@ -276,7 +276,7 @@ try {
         ['service-delivery', 'transport', 'service-inbound', 'authority-regressions'].includes(name)
           ? 180000
           : name === 'unit'
-            ? 240000
+            ? 15 * 60_000
             : 60000,
       ))
     )

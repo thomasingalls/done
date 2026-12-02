@@ -1,3 +1,7 @@
+import { workspacePendingCards, type PendingCards } from './pendingCards';
+import { coverageIdentityNotice } from '../account/coverageIdentityNotice';
+import { ApprovedWriting } from './ApprovedWriting';
+import { WorkspaceExport } from './WorkspaceExport';
 import { SyncNotice } from './SyncNotice';
 import type { SyncRuntime } from '../crdt/accountSyncDriver';
 import type { NetworkLoginView } from '../crdt/accountSessionBridge';
@@ -34,6 +38,7 @@ interface CommandFeedback {
 }
 
 export interface WorkspaceUi {
+  pendingCards: PendingCards;
   workspace: AdmittedWorkspace;
   sync?: SyncRuntime | undefined;
   snapshot: WorkspaceSnapshot;
@@ -107,6 +112,7 @@ export const WorkspaceUiProvider = ({
   slotId?: string;
 }) => {
   const [snapshot, setSnapshot] = useState(() => workspace.read());
+  const submissions = workspacePendingCards(workspace);
   const [error, setError] = useState('');
   const [storage, setStorage] = useState('Unknown');
   useLayoutEffect(() => {
@@ -166,7 +172,8 @@ export const WorkspaceUiProvider = ({
           return result.value;
         } catch (cause) {
           if (cause instanceof ActionTooLarge) {
-            setError(TOO_LARGE_FOR_ONE_ACTION_MESSAGE);
+            // Its own sentence: over the text ceiling, or more than the queue could ever hold.
+            setError(cause.message);
             return undefined;
           }
           if (options?.feedback !== 'local')
@@ -214,6 +221,7 @@ export const WorkspaceUiProvider = ({
       actorId,
       storage,
       ...actions,
+      pendingCards: submissions,
       lock: onLock,
       accountWorkspace,
       protection,
@@ -233,6 +241,7 @@ export const WorkspaceUiProvider = ({
       actorId,
       storage,
       actions,
+      submissions,
       onLock,
       accountWorkspace,
       networkLogin,
@@ -246,10 +255,28 @@ export const WorkspaceUiProvider = ({
       onProtect,
     ],
   );
+  if (workspace.identityReadOnly)
+    return (
+      <main className="account-screen">
+        <h1>Read-only workspace</h1>
+        <p role="status">{coverageIdentityNotice}</p>
+        <WorkspaceExport workspace={workspace} />
+        <button onClick={onLock}>Lock workspace</button>
+        <ApprovedWriting
+          entries={workspace.exportEntries().filter((entry) => entry.path.endsWith('.md'))}
+        />
+      </main>
+    );
   return (
     <Context value={value}>
       {children}
-      {sync && <SyncNotice sync={sync} {...(networkLogin ? { login: networkLogin } : {})} />}
+      {sync && (
+        <SyncNotice
+          names={snapshot}
+          sync={sync}
+          {...(networkLogin ? { login: networkLogin } : {})}
+        />
+      )}
       <WorkspaceStatus
         workspace={workspace}
         error={error}

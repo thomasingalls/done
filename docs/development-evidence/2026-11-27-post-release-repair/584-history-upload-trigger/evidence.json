@@ -1,0 +1,123 @@
+{
+  "phase": 584,
+  "step": "568i H2: create from uploads since the last verified snapshot, after a random 0 to 30 s delay",
+  "base": "06e26af1d plus patches 0001 (579), 0002 (582), 0003 (581), 0004 (580), applied in that order",
+  "flag": "VITE_ACCOUNT_HISTORY_AUTO off",
+  "productSentences": [],
+  "constants": {
+    "SERVICE_HISTORY_MIN_UPLOADS": 1024,
+    "SERVICE_HISTORY_CREATE_DELAY_MS": 30000
+  },
+  "runs": {
+    "unit": {
+      "test/automaticServiceHistory.test.ts": "44 passed (38 existing, 6 new)",
+      "three named files at the final product code": "119 passed, 1 failed (test/accountSessionBridge.test.ts parked-Create case, relied on growth); fixed in one line, then 19 passed",
+      "test/historyCommandSteps.test.ts": "57 passed"
+    },
+    "node": {
+      "file": "test/account-history/automation.test.mjs",
+      "result": "11 passed, 59 s",
+      "lock": "12:27:50 to 12:28:50",
+      "uploadProbe": "300 uploads in 1.19 s (3.96 ms each); 1,100-upload case 5.4 s",
+      "log": "node.log.gz"
+    },
+    "control": {
+      "what": "phase 580's scheduler with the two new constants exported, against the new and rewritten cases",
+      "unit": "7 of 7 failed",
+      "node": "2 of 2 failed: reduced device ran [inspect] (expected [inspect, create]); 2,000-record device ran [inspect, create] (expected [inspect])",
+      "file": "control.json"
+    },
+    "variants": {
+      "file": "variants.log",
+      "against": "test/automaticServiceHistory.test.ts",
+      "caught": 12,
+      "of": 12,
+      "list": {
+        "V1": "the threshold is more than 1,024, not at least",
+        "V2": "local record growth makes a Create due again, beside the uploads",
+        "V3": "an hour between Creates in one session again",
+        "V4": "no delay before a Create",
+        "V5": "the delay never reaches 30 s",
+        "V6": "a decision survives a changed catalog (an admitted snapshot)",
+        "V7": "the delay is drawn again at every look",
+        "V8": "an inspection prompted by a notification goes on to Create before the delay ends",
+        "V9": "the delay is counted inside the one-minute bound, so typing absorbs it",
+        "V10": "input pushes the look after the delay out",
+        "V11": "a Create does not use up the count it was decided on",
+        "V12": "a malformed upload count is accepted instead of halting"
+      }
+    },
+    "build": "pnpm build passed",
+    "browser": {
+      "command": "playwright test --config playwright.packaged-account.config.ts test/packaged-account/automatic-history.spec.ts",
+      "result": "2 passed in 1.4 min (34.0 s, 45.0 s)",
+      "lock": "12:53:33 to 12:55:29, released by trap",
+      "log": "packaged.log.gz",
+      "anchorsChanged": [
+        "SERVICE_HISTORY_MIN_RECORDS = 1024; -> SERVICE_HISTORY_MIN_UPLOADS = 1024;",
+        "const value = options.observe(), -> const value = options.observe();",
+        "const { answer, own } = capture(...) -> const { answer, own, since } = capture(...)"
+      ]
+    },
+    "checks": "tsc -b --noEmit, oxfmt --check, oxlint on changed files: clean"
+  },
+  "notEstablished": [
+    "1,024 and 30 s are not measurements",
+    "no browser timing of the delay or the look under typing or load",
+    "how often real sessions inspect (read from code)"
+  ],
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-29",
+    "flag": "VITE_ACCOUNT_HISTORY_AUTO stays off",
+    "committedBy": "not the coordinating session; cut as a patch for the operator to sign, at their standing request of 2026-11-29",
+    "productCodeChangedAtReview": false,
+    "testFilesChangedAtReview": [
+      "test/automaticServiceHistory.test.ts"
+    ],
+    "ownVariants": {
+      "count": 4,
+      "what": {
+        "B1": "a count read at an earlier catalog state still makes a Create due after another snapshot was verified",
+        "B2": "a hint's inspection during a decided Create's delay waits for the delay to end",
+        "B3": "a decision stays due while something is pending, so the scheduler keeps inspecting",
+        "B4": "any command's answer updates the upload count, not only an inspection's"
+      },
+      "notCaughtByDeliveredTests": [
+        "B3",
+        "B4"
+      ],
+      "afterAdding": {
+        "B3": "caught"
+      },
+      "arguedNotTested": {
+        "B4": "a count from another command's answer names its catalog state too; either behaviour is safe"
+      }
+    },
+    "casesAdded": [
+      "a decided Create is dropped when the look finds another device's snapshot pending, also when verifying it is refused; no further inspection without an event (B3)"
+    ],
+    "runAgain": {
+      "schedulerUnitFile": "44 passed as handed back, 45 with the added case",
+      "threeUnitFiles": "121 passed",
+      "nodeAutomationFile": "The node file `test/account-history/automation.test.mjs`, under the shared lock: 11 passed in 59 s, both full-size cases among them.",
+      "browser": "A fresh `pnpm build` and the packaged `automatic-history` file, once: 2 passed (`review-runs.log.gz`). Both cases run in quiet.",
+      "notRunAgain": [
+        "the builder's control and 12 variants"
+      ]
+    },
+    "labGate": "phase 583 ran with the old trigger; nothing here addresses its two failures",
+    "forTheOperator": [
+      "a device writing alone sees the threshold up to about five minutes late while connected",
+      "the random delay only partly prevents two devices both building a snapshot (calculated, not measured)",
+      "1,024 and 30 s are not measurements"
+    ],
+    "bookkeeping": {
+      "censusSources": 532,
+      "testFiles": 787,
+      "requiredTestFiles": 781,
+      "planObligations": 1151,
+      "planUnresolved": 574
+    }
+  }
+}

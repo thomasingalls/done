@@ -1,0 +1,10 @@
+P593 case {"spec":"12/4/10/0","case":"peer-conflict-then-v1-install","rows":143,"path":"continued","full":"ContentError: History installation after stream conflict","cont":"accept","agree":false,"ms":{"cont":1,"full":0}}
+P593 case {"spec":"12/4/10/0","case":"own-conflict-then-v1-install","rows":155,"path":"continued","full":"ContentError: History installation after stream conflict","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 case {"spec":"20/6/6/1","case":"peer-conflict-then-v1-install","rows":211,"path":"continued","full":"ContentError: History installation after stream conflict","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 case {"spec":"20/6/6/1","case":"own-conflict-then-v1-install","rows":220,"path":"continued","full":"ContentError: History installation after stream conflict","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 case {"spec":"8/10/4/2","case":"peer-conflict-then-v1-install","rows":161,"path":"continued","full":"ContentError: History installation after stream conflict","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 case {"spec":"8/10/4/2","case":"own-conflict-then-v1-install","rows":164,"path":"continued","full":"ContentError: History installation after stream conflict","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 case {"spec":"30/2/12/1","case":"peer-conflict-then-v1-install","rows":257,"path":"continued","full":"ContentError: History installation after stream conflict","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 case {"spec":"30/2/12/1","case":"own-conflict-then-v1-install","rows":270,"path":"continued","full":"ContentError: History installation after stream conflict","cont":"accept","agree":false,"ms":{"cont":2,"full":0}}
+P593 summary {"variant":"skip-conflict-precondition","off":false,"total":275,"disagreements":8}
+      Tests  1 passed (1)

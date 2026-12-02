@@ -1,3 +1,4 @@
+import { installExtension } from './foldReadback';
 import { createInboundReceiptTurn } from './accountInbound';
 /** Private reduced-owner continuation. Only a full authenticated replay may seed this cache. */
 import type { LocalBaselineContext } from './localBaselineReplay';
@@ -81,6 +82,7 @@ export async function createBaselineReuse(
     prefix = copyRecords(initial.records.filter((r) => r.seq < initial.firstSuffix)),
     header = {
       kind: initial.kind,
+      ...(initial.reduced ? { reduced: true as const } : {}),
       anchor: { ...initial.anchor },
       firstSuffix: initial.firstSuffix,
       authorityEpoch: initial.authorityEpoch,
@@ -166,6 +168,7 @@ export async function createBaselineReuse(
       c: LocalBaselineContext,
       allocation: ContentCounter,
       id: object,
+      foldReadback = false,
     ): Promise<AccountBaselineRead | undefined> {
       if (!matches(c)) return;
       const check = () => {
@@ -199,19 +202,31 @@ export async function createBaselineReuse(
             try {
               const suffix = appendedRecords(before, candidate);
               if (!suffix) return;
-              const next = await extendAccountLedger(
-                previous,
-                before,
-                candidate,
-                c.route,
-                allocation,
-                c.inbound,
-                c.signer,
-                guardedSubtle(check),
-                { memo, current: check },
-                undefined,
-                syntaxTurn,
-              );
+              const extension = foldReadback
+                ? await installExtension(
+                    previous,
+                    candidate,
+                    suffix,
+                    c,
+                    allocation,
+                    guardedSubtle(check),
+                  )
+                : undefined;
+              const next =
+                extension ??
+                (await extendAccountLedger(
+                  previous,
+                  before,
+                  candidate,
+                  c.route,
+                  allocation,
+                  c.inbound,
+                  c.signer,
+                  guardedSubtle(check),
+                  { memo, current: check },
+                  undefined,
+                  syntaxTurn,
+                ));
               if (!next) return;
               const checking = coverage.bind(candidate);
               // Unlike the ordinary census, baseline replay also proves every unallocated source.

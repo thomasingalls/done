@@ -66,6 +66,9 @@ const MAX_PUBLISHERS = 128,
   AUDIT_ROWS = 256;
 const witness = (s: Snapshot) =>
   (s.publisher ? s.publisherWitness : s.promotion.delivery_witness) ?? null;
+/** The account and publisher a snapshot's ledger belongs to: the key of its tip and quarantine. */
+const ledgerKey = (s: Snapshot) =>
+  s.account.id + ':' + (s.publisher ?? JSON.parse(s.promotion.request).candidate.signer);
 export const publisherContext = (s: Snapshot) =>
   createHash('sha256')
     .update(
@@ -279,6 +282,20 @@ export function createPublisherTips(db: DatabaseSync, path: string, signal: () =
     if (active?.key !== key) queued.set(key, tip);
     pump();
   };
+  const storeTip = (key: string, compact: Tip, replacing = false) => {
+    tips.delete(key);
+    tips.set(key, compact);
+    let bytes = 0;
+    for (const v of tips.values()) bytes += 2 * JSON.stringify(v).length;
+    while (tips.size > MAX_PUBLISHERS || bytes > MAX_BYTES) {
+      const first = tips.keys().next().value!;
+      bytes -= 2 * JSON.stringify(tips.get(first)).length;
+      tips.delete(first);
+      queued.delete(first);
+    }
+    if (!replacing && tips.has(key) && compact.count - compact.audited >= AUDIT_ROWS)
+      queue(key, compact);
+  };
   const fingerprint = (
     s: Snapshot,
     count: number,
@@ -438,9 +455,20 @@ export function createPublisherTips(db: DatabaseSync, path: string, signal: () =
       });
       return s;
     },
+    verificationStamp(s: Snapshot) {
+      checkVersion();
+      const key = ledgerKey(s);
+      check(key);
+      return captureOwner(key).commit;
+    },
     prefix(s: Snapshot) {
-      check(s.account.id + ':' + (s.publisher ?? JSON.parse(s.promotion.request).candidate.signer));
+      check(ledgerKey(s));
       return captures.get(s)?.prefix;
+    },
+    /** Throws LedgerIntegrityError while this snapshot's ledger is quarantined (phase 572). It reads
+     * no storage, so a writer can consult it synchronously inside its write transaction. */
+    checkQuarantine(s: Snapshot) {
+      check(ledgerKey(s));
     },
     served(s: Snapshot) {
       return captures.get(s)?.served;
@@ -486,6 +514,53 @@ export function createPublisherTips(db: DatabaseSync, path: string, signal: () =
         return;
       c.owner.commit = {};
     },
+    /** The mutation verifier supplies only the prefix whose exact new representation it checked
+     * in this write transaction. The caller publishes this handoff synchronously after COMMIT. */
+    prepareReplacement(s: Snapshot, auth: DeliveryAuthority, prefix: VerifiedPrefix) {
+      if (!db.isTransaction || prefix.count !== s.rows.length) throw Error('Invalid replacement');
+      const key = ledgerKey(s);
+      check(key);
+      const capturedVersion = checkVersion(),
+        capturedRevision = revision;
+      const owner = captureOwner(key),
+        commit = owner.commit;
+      let consumed = false;
+      const compact: Tip = {
+        count: prefix.count,
+        commitment: prefix.commitment,
+        through: prefix.through,
+        previous: prefix.previous,
+        context: publisherContext(s),
+        witness: witness(s),
+        workspace: s.promotion.workspace_id,
+        publisher: auth.credential,
+        pin: { ...auth.pin },
+        audited: Math.min(tips.get(key)?.audited ?? prefix.count, prefix.count),
+        extendable: !s.rows.length || s.rows.at(-1)?.kind === 'accepted',
+      };
+      return () => {
+        if (consumed) return;
+        consumed = true;
+        if (
+          closed ||
+          db.isTransaction ||
+          checkVersion() !== capturedVersion ||
+          capturedRevision !== revision ||
+          owners.get(key) !== owner ||
+          owner.commit !== commit
+        )
+          return;
+        check(key);
+        const auditDue = queued.has(key) || active?.key === key;
+        invalidatePublisher(key);
+        captureOwner(key);
+        storeTip(key, compact, true);
+        if (tips.has(key) && (auditDue || compact.count - compact.audited >= AUDIT_ROWS)) {
+          queued.set(key, compact);
+          pump();
+        }
+      };
+    },
     remember(s: Snapshot, auth: DeliveryAuthority, result: VerifiedPrefix) {
       const c = captures.get(s);
       if (
@@ -526,23 +601,10 @@ export function createPublisherTips(db: DatabaseSync, path: string, signal: () =
         audited: tip.audited,
         extendable: c.terminal,
       };
-      tips.delete(c.key);
-      tips.set(c.key, compact);
-      let bytes = 0;
-      for (const v of tips.values()) bytes += 2 * JSON.stringify(v).length;
-      while (tips.size > MAX_PUBLISHERS || bytes > MAX_BYTES) {
-        const first = tips.keys().next().value!;
-        bytes -= 2 * JSON.stringify(tips.get(first)).length;
-        tips.delete(first);
-        queued.delete(first);
-      }
-      if (tips.has(c.key) && compact.count - compact.audited >= AUDIT_ROWS) queue(c.key, compact);
+      storeTip(c.key, compact);
     },
     failure(s: Snapshot): never {
-      return fail(
-        captures.get(s)?.key ??
-          s.account.id + ':' + (s.publisher ?? JSON.parse(s.promotion.request).candidate.signer),
-      );
+      return fail(captures.get(s)?.key ?? ledgerKey(s));
     },
   };
 }

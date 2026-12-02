@@ -1,0 +1,82 @@
+diff --git a/account-service/historyCheckpoint.ts b/account-service/historyCheckpoint.ts
+index 246197192..141db2549 100644
+--- a/account-service/historyCheckpoint.ts
++++ b/account-service/historyCheckpoint.ts
+@@ -90,6 +90,13 @@ const zero = EMPTY_HISTORY_CHECKPOINT;
+ // A later read can observe a legitimate append while the initial snapshot is being verified.
+ // Discard that attempt and reverify a fresh snapshot within the existing bounded retry loop.
+ class HistorySnapshotChanged extends Error {}
++/** TEMPORARY lab 569i: in-memory retry counter read by the in-process harness (no logging). */
++const labSvc = (action: string, what: string, retry: number) => {
++  const g = globalThis as { __lab569svc?: { t: number; action: string; what: string; retry: number }[] };
++  const list = (g.__lab569svc ??= []);
++  if (action !== 'read' && action !== 'source') list.push({ t: Date.now(), action, what, retry });
++  if (list.length > 5000) list.splice(0, 1000);
++};
+ /** Resolve historical eligibility from the same verified chain, never a producer-supplied key. */
+ function memberships(auth: DeliveryAuthority, history: AdmissionHistory) {
+   if (history.current.tip !== auth.a.tip || history.current.head !== auth.a.head)
+@@ -219,6 +226,28 @@ export async function exchangeHistoryCheckpoint(
+           streams: c.streams.map((s) => snapshotBytes(fast?.tips ? { ...s, rows: [] } : s)),
+         })
+       : 'null';
++  // TEMPORARY lab 569i: with LAB569_SVC_NARROW=1, a commit-time change counts only if it is not
++  // an append: every row captured before must still be there unchanged, in order, and nothing else
++  // in the authority, catalog, records, sources or discards may differ. Appended rows and the tip
++  // witnesses they move are ignored. Lab evidence only; needs its own security review.
++  const labNarrow = process.env['LAB569_SVC_NARROW'] === '1';
++  const labPrefix = (now: ReturnType<typeof capture>, was: ReturnType<typeof capture>) => {
++    if (!now || !was || now.streams.length !== was.streams.length) return false;
++    const trim = (x: (typeof now)['original'], n: number) =>
++      snapshotBytes({
++        ...x,
++        promotion: { ...x.promotion, delivery_witness: null } as typeof x.promotion,
++        ...(x.publisher ? { publisherWitness: null } : {}),
++        rows: x.rows.slice(0, n),
++      });
++    const shape = (c: NonNullable<typeof now>, ref: NonNullable<typeof was>) =>
++      JSON.stringify({
++        ...c,
++        original: trim(c.original, ref.original.rows.length),
++        streams: c.streams.map((x, i) => trim(x, ref.streams[i]!.rows.length)),
++      });
++    return shape(now, was) === shape(was, was);
++  };
+   for (let retry = 0; retry < 4; retry++) {
+     try {
+       db.exec('BEGIN');
+@@ -618,9 +647,10 @@ export async function exchangeHistoryCheckpoint(
+       if (
+         (fast?.tips &&
+           [...publisherSnapshots.values(), ...cutSnapshots].some((s) => !unchanged(db, s, fast))) ||
+-        captureBytes(capture()) !== captureBytes(before)
++        (labNarrow ? !labPrefix(capture(), before) : captureBytes(capture()) !== captureBytes(before))
+       ) {
+         db.exec('ROLLBACK');
++        labSvc(r.action, 'retry-changed', retry);
+         continue;
+       }
+       issuer.check(auth.seal, before.original.promotion.request_digest, auth.a.acceptanceKey);
+@@ -678,10 +708,14 @@ export async function exchangeHistoryCheckpoint(
+       complete?.();
+       db.exec('COMMIT');
+       hook('after-commit', 'history-checkpoint');
++      labSvc(r.action, 'ok', retry);
+       return { ok: true as const, page };
+     } catch (cause) {
+       if (db.isTransaction) db.exec('ROLLBACK');
+-      if (cause instanceof HistorySnapshotChanged) continue;
++      if (cause instanceof HistorySnapshotChanged) {
++        labSvc(r.action, 'retry-snapshot', retry);
++        continue;
++      }
+       if (cause instanceof LedgerIntegrityError) return no('ledger-integrity');
+       rethrowAuthorization(cause);
+       return no('unavailable');
+@@ -691,5 +725,6 @@ export async function exchangeHistoryCheckpoint(
+       if (pruning) reuse?.tips?.invalidateAccount(pruning);
+     }
+   }
++  labSvc(r.action, 'state-changed', 4);
+   return no('state-changed');
+ }

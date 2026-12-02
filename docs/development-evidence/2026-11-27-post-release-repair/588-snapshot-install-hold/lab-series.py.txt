@@ -1,0 +1,38 @@
+"""lab588: card times (turn to showing in the page) by window, per device.
+python3 -I series.py <run.json> [...]"""
+import json, sys
+
+
+def windows(d):
+    m = d['marks']
+    t0 = m['typing']
+    cmds = {c['name']: c for c in d['commands']}
+    w = [('idle', t0 + 10000, m['idleEnd'])]
+    if 'bulk' in m:
+        nxt = cmds.get('resume2') or cmds.get('create2') or {}
+        w.append(('post-bulk quiet', m['bulk'], nxt.get('checkAt', m['bulk'] + 15000)))
+    for n in ('1', '2'):
+        c, v = cmds.get('create' + n), cmds.get('verify' + n)
+        if not (c and v and c.get('clickAt') and v.get('endAt')):
+            continue
+        w.append(('create' + n, c['clickAt'], c['endAt']))
+        w.append(('verify' + n, v['clickAt'], v['endAt']))
+        w.append(('after%s 0-5s' % n, v['endAt'], v['endAt'] + 5000))
+        w.append(('after%s 5-20s' % n, v['endAt'] + 5000, v['endAt'] + 20000))
+    return w
+
+
+for path in sys.argv[1:]:
+    d = json.load(open(path))
+    print('==', path.split('/')[-1])
+    for role in 'AB':
+        seen = d['page'][role]['seen']
+        ct = [(c['slot'], seen[c['id']][0] - c['slot'], c.get('held', 0)) for c in d['cards']
+              if c['role'] == role and not c.get('error') and c['id'] in seen]
+        print(' ', role)
+        for name, a, b in windows(d):
+            xs = sorted(ms for s, ms, h in ct if a <= s <= b)
+            hs = max((h for s, ms, h in ct if a <= s <= b), default=0)
+            if xs:
+                print('    %-16s n=%3d p50=%4d p90=%4d max=%5d read-only max=%4d' % (
+                    name, len(xs), xs[len(xs) // 2], xs[int(len(xs) * .9)], xs[-1], hs))

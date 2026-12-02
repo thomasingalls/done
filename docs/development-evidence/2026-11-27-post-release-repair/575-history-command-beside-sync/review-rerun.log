@@ -1,0 +1,38 @@
+Phase 575, at review: tests run again by the coordinating session on the reviewed files, 2026-11-29.
+
+A slip: the first step of this run was meant to be the 18 unit files, but their list was not on disk yet, so 'vitest run' began with no file named, which is the full unit suite. It was stopped after about 80 s without a result and is not counted. The 18 files were run afterwards (last block).
+
+start 00:37:42
+== unit related
+
+ RUN  v4.1.10 /Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+
+== scoped-client
+✔ a request stopped while it waits for login access or for a grant another request is acquiring stops at once; the shared work goes on (phase 575) (148.8185ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15476.884125
+== build
+build exit 0
+== packaged
+00:39:44
+packaged exit 0
+  ✓   9 test/packaged-account/receiver-compatibility.spec.ts:6:1 › a legacy session host receives both ways across restart without requesting unsupported history (18.5s)
+  ✓  10 test/packaged-account/receiver-compatibility.spec.ts:71:1 › a false capability hint and history outage cannot bypass cold retained history before ordinary receive (20.5s)
+  ✓  11 test/packaged-account/recovery.spec.ts:20:1 › packaged recovery resumes, detaches old devices and supports enrollment, rotation and recovery again (1.2m)
+  ✓  12 test/packaged-account/recovery.spec.ts:352:1 › a never-paired account recovers and admits its next device without an original handoff checkpoint (23.8s)
+
+  12 passed (6.0m)
+end 00:45:44
+
+== the 18 unit files (00:45:53)
+ Test Files  18 passed (18)
+      Tests  271 passed (271)
+   Start at  00:45:53
+   Duration  27.00s (transform 1.95s, setup 437ms, import 3.92s, tests 46.57s, environment 881ms)
+

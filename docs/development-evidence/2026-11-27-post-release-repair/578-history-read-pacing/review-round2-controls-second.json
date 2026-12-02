@@ -1,0 +1,113 @@
+{
+ "before": {
+  "src/account/historyMaintenance.ts": "0893bb7b19c6868e0736195b98c3aefc9be44c0070bd2ba2c989d08332fc81dc",
+  "src/account/historyPacing.ts": "ab97d1a5aa9c75865aeadd83ce58ac16b5a03ffb527bea3442e4b8173e6400d4",
+  "src/account/requestPacing.ts": "4c397312198831ef6fde61f46aae736983dda5cfff396ae886d5ebedd7a3241b",
+  "src/account/scopedTransport.ts": "8058d576444bbcf56310830a362fe96522c790cee970d15f27fbbd5f5a639ace",
+  "src/crdt/historySource.ts": "b16efca1db30e19d835ce50a11f50e08f6c3b3a4ec955ed6bb990252a23937af"
+ },
+ "results": {
+  "Z20": {
+   "file": "src/account/requestPacing.ts",
+   "what": "no timer for the end of a stopped request's 10 s: a wait blocked only by those never wakes by itself",
+   "unit": {
+    "passed": 81,
+    "failed": [
+     "historyReadPacing.test.ts: four requests the device stopped at once, with nothing else happening: a wait is granted by itself the moment their ten seconds are over, not earlier and not only when some other request ends (phase 578, at review, second round)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 35,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 49.7
+  },
+  "W7": {
+   "file": "src/account/requestPacing.ts",
+   "what": "the units are floored at zero, as the second brief asked, not at minus what the transport's own requests could still take",
+   "unit": {
+    "passed": 82,
+    "failed": [],
+    "exit": 0
+   },
+   "node": {
+    "passed": 35,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 49.4
+  },
+  "W10": {
+   "file": "src/account/historyPacing.ts",
+   "what": "a hold-back that the history transport wrapped is not recognised: a history exchange held back ends the command",
+   "unit": {
+    "passed": 80,
+    "failed": [
+     "historyCommandSteps.test.ts: a request the transport held back at dispatch is waited out by the real command and built afresh, for a replay read and for an exchange: nothing held back reaches the service, the command finishes, and each new wait keeps the time the request first began waiting (phase 578, at review, second round)",
+     "historyReadPacing.test.ts: round 2, A: a held-back request is never a refusal: nothing calls it the service being busy, and the paced loop waits it out like a refusal for capacity"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 35,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 49.0
+  },
+  "W14": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "a request held back at dispatch is still charged a unit in the estimate",
+   "unit": {
+    "passed": 81,
+    "failed": [
+     "historyReadPacing.test.ts: a request held back at dispatch costs the estimate nothing: after seventy of them, none of which reached the network, a request that begins waiting is admitted at once by the normal rule (phase 578, at review, second round)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 35,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 49.4
+  },
+  "W15": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "a request held back at dispatch keeps a place in the estimate for good",
+   "unit": {
+    "passed": 80,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, A and B: a request held back at dispatch keeps its place in time: under the same busy sync it is sent the moment a place is free again, not ten seconds later",
+     "historyReadPacing.test.ts: a request held back at dispatch costs the estimate nothing: after seventy of them, none of which reached the network, a request that begins waiting is admitted at once by the normal rule (phase 578, at review, second round)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 35,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 49.5
+  },
+  "W20": {
+   "file": "src/account/historyMaintenance.ts",
+   "what": "an exchange is built afresh only once its whole 30 s lifetime is gone, not after 10 s: one whose check after signing took 12 to 30 s is sent late",
+   "unit": {
+    "passed": 81,
+    "failed": [
+     "historyCommandSteps.test.ts: the bound on the check after signing, from both sides: one that took 12 s, well inside the 30 s lifetime, still means the exchange is built afresh, and one that took 9 s does not (phase 578, at review, second round)"
+    ],
+    "exit": 1
+   },
+   "node": {
+    "passed": 35,
+    "failed": [],
+    "exit": 0
+   },
+   "seconds": 49.4
+  }
+ }
+}

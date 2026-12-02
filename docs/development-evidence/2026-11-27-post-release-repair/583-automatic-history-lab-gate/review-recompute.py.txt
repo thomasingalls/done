@@ -1,0 +1,72 @@
+"""Phase 583, at review: the failing gates and the 429 count recomputed by the coordinating session
+from the raw run files, without the builder's summary script.
+Gate 1: each automatic command's start against the moment it became due (the later of dueSince and
+the retry clock), bound 60,000 ms plus one key interval (400 ms).
+Gate 3: a card's time from Enter to its insertion in the page, on the device that typed it: the
+longest during any automatic command, and the longest among cards entered in the 15 s after each
+Verify ended; and the same for a key (keydown to the next frame).
+Gate 5: every response with status 429 the Workers recorded.
+Run from the record folder: python3 -I review-recompute.py.txt"""
+import json, gzip
+for name in ['ctl0', 'tip0', 'tip50']:
+    d = json.load(gzip.open('lab-%s.json.gz' % name))
+    cmds = []
+    for r in 'AB':
+        cur = None
+        for x in d['sched'].get(r, []):
+            if x[1] == 'start':
+                cur = {'role': r, 'cmd': x[2], 'start': x[0], 'due': x[3], 'notBefore': x[4]}
+            elif x[1] in ('end', 'fail') and cur and x[2] == cur['cmd']:
+                cur['end'] = x[0]; cur['ok'] = x[1] == 'end'; cmds.append(cur); cur = None
+    cmds.sort(key=lambda c: c['start'])
+    print('%s: rtt %s control %s; %d automatic commands; errors %d; cards %d' % (name, d['rtt'], d['control'], len(cmds), len(d['errors']), len(d['cards'])))
+    if not cmds:
+        typed = {r: (d['marks'].get('stopTyping', d['endedAt']) - d['marks']['typing' + r]) / 1000 for r in 'AB' if ('typing' + r) in d['marks']}
+        print('   no command started; seconds of typing per device:', {k: round(v) for k, v in typed.items()})
+        continue
+    waits = [(c['start'] - max(c['due'] if c['due'] is not None else c['start'], c['notBefore'] or 0), c['role'], c['cmd']) for c in cmds]
+    late = [w for w in waits if w[0] > 60400]
+    print('   gate 1: longest wait from due %d ms (%s %s); %d of %d starts past 60,400 ms; all ended ok: %s' % (max(waits)[0], max(waits)[1], max(waits)[2], len(late), len(waits), all(c['ok'] for c in cmds)))
+    print('   commands:', ', '.join('%s %s %.1fs' % (c['role'], c['cmd'], (c['end'] - c['start']) / 1000) for c in cmds if c['cmd'] != 'inspect'))
+    wins = [(c['start'], c['end']) for c in cmds]
+    after = [(c['end'], c['end'] + 15000, c['role']) for c in cmds if c['cmd'] == 'verify']
+    for r in 'AB':
+        cards = [(c['enter'], c['acked'] - c['enter']) for c in d['cards'] if c['role'] == r and c.get('acked') and c.get('enter')]
+        during = [ms for t, ms in cards if any(a <= t <= b for a, b in wins)]
+        post = [ms for t, ms in cards if any(a <= t <= b for a, b, _ in after)]
+        keys = [(k[0], k[2] - k[0]) for k in d['page'][r]['keys'] if k[2] is not None]
+        t0 = d['marks']['typing' + r]
+        # the page's key clock is performance time origin based in ms since epoch (same scale as the marks)
+        kd = [ms for t, ms in keys if any(a <= t <= b for a, b in wins)]
+        kp = [ms for t, ms in keys if any(a <= t <= b for a, b, _ in after)]
+        print('   gate 3 %s: cards during commands max %d ms (n %d); in the 15 s after a Verify max %d ms (n %d); keys during max %d ms, after a Verify max %d ms' % (
+            r, max(during, default=0), len(during), max(post, default=0), len(post), max(kd, default=0), max(kp, default=0)))
+    n429 = sum(1 for r in 'AB' for f in d['worker'][r]['f'] if f[3] == 429)
+    print('   gate 5: 429 responses recorded by the Workers: %d (of %d requests)' % (n429, sum(len(d['worker'][r]['f']) for r in 'AB')))
+
+print()
+print('The hold after each Verify. A card record has the time its turn came (slot), when the compose')
+print('field would take it (ready), how long the harness found the field read-only (held), Enter and')
+print('the insertion in the page (acked). Above, a card is timed from Enter, so a field that is')
+print('read-only delays Enter and does not show. Here: from the card\'s slot.')
+for name in ['tip0', 'tip50']:
+    d = json.load(gzip.open('lab-%s.json.gz' % name))
+    ends = []
+    for r in 'AB':
+        cur = None
+        for x in d['sched'].get(r, []):
+            if x[1] == 'start': cur = (x[2], x[0])
+            elif x[1] == 'end' and cur and x[2] == cur[0]:
+                if cur[0] == 'verify': ends.append((x[0], r))
+                cur = None
+    for end, who in sorted(ends):
+        for r in 'AB':
+            c = [x for x in d['cards'] if x['role'] == r and end <= x['slot'] <= end + 15000 and x.get('acked')]
+            if not c: continue
+            w = max(c, key=lambda x: x['acked'] - x['slot'])
+            print('   %s: after %s\'s Verify, device %s: longest slot-to-shown %d ms (field read-only %d ms; that card\'s slot %.1f s after the Verify ended); cards in the window %d' % (
+                name, who, r, w['acked'] - w['slot'], max(x['held'] for x in c), (w['slot'] - end) / 1000, len(c)))
+    for r in 'AB':
+        idle = [x['acked'] - x['slot'] for x in d['cards'] if x['role'] == r and x.get('acked')]
+        idle.sort()
+        print('   %s device %s, all cards: median slot-to-shown %d ms, 99th %d ms, max %d ms' % (name, r, idle[len(idle) // 2], idle[int(len(idle) * .99)], idle[-1]))

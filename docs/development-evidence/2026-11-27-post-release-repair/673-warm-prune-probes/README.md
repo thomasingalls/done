@@ -1,0 +1,7 @@
+# Phase 673 · Warm prune capacity and uncertain replies
+
+The capacity probe generates one ledger, selects signed checkpoint heads at several cuts, builds authenticated admitted catalogs, then clones the store for each trial. An idempotent publish warms the same mutation verifier. Setup uses a fixed clock. Each measured prune uses advancing real time and a freshly signed 30-second request. Count physically converted rows after completion, including after expiry. Small control at fixed depth 181 converted exactly 159 and 180.
+
+The scheduler probe uses a real sole-device retained admission, the product scheduler and checkpoint owner, the scoped HTTP transport and the service. In-memory local progress exercises compare, replace and readback. The fixture records only command names, client state, elapsed times, aggregate counts and the authenticated result. The HTTP timer and scheduler clock run at normal speed. After a timeout, wait 65 seconds with no events and supply one external wake as a later notification would. Stop observing after confirmation or 210 seconds. At 150 positions one signed prune converted 149 rows, the scheduler confirmed it, and cleared its retained attempt.
+
+Use HISTORY_PRUNE_CUTS=48000,56000,60000,62000,64000,68000,72000 with node --test test/account-history/warm-prune-capacity.node.mjs. Use HISTORY_AUTO_PRUNE_ROWS=35000 with node --test test/account-history/automatic-deep-prune.node.mjs. The two full-depth runs are serialized.

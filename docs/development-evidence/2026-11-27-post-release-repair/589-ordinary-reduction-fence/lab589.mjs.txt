@@ -1,0 +1,387 @@
+// Phase 589 lab runner (measurement only; nothing here edits the repository). Phase 586's runner
+// (lab586.mjs), pointed at this worktree, in two modes.
+//
+//   build: on a copy of phase 565's snap-2000, device A completes its first reduction with nothing
+//     typed (a control beside phase 585's 598 ms), then typing words into one card grows the store.
+//     At each target (rows added since that reduction) the session closes and the profiles, service
+//     and seed are copied as a snapshot. In every session after the first, a key is pressed at least
+//     every 2 s (typing, or Shift while waiting), so the scheduler's 10 s quiet never passes and no
+//     reduction can start; in the first, the 30-minute cooldown after the reduction holds.
+//   measure: on a copy of a grown snapshot, device A opens and adds one card; with offsets, ten idle
+//     keys and then, in each fence, keys from the chosen offset every 100 ms until it ends. Every
+//     fence is recorded, with the owner Worker's profile-only step timers around it, until a commit
+//     completes.
+//
+// node lab589.mjs build <label> <snapshot> <build-dir> <targets, e.g. 1100,2000,4000>
+// node lab589.mjs measure <label> <snapshot> <build-dir> [offsets, e.g. 3,40,60]
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const WT = '/Users/thomasingalls/Code/done/.claude/worktrees/agent-a3eb2858d995c11a7';
+const S =
+  '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/589b';
+const { chromium } = await import(WT + '/node_modules/@playwright/test/index.mjs');
+const { startDevelopmentAccountServer } = await import(WT + '/account-service/development-server.ts');
+const { startAccountGateway } = await import(WT + '/scripts/lib/account-gateway.mjs');
+
+const [mode, label, snapshot, build, extra] = process.argv.slice(2);
+if (!['build', 'measure'].includes(mode) || !label || !snapshot || !build)
+  throw Error('usage: lab589.mjs build|measure <label> <snapshot> <build> [targets|offsets]');
+const port = Number(new URL(JSON.parse(readFileSync(join(snapshot, 'service', 'pin.json'), 'utf8')).origin).port);
+const origin = `http://localhost:${port}`;
+const probe = readFileSync(join(S, 'probe-init.js'), 'utf8');
+const out = join(S, 'runs', label);
+const work = join(S, 'work', label);
+const startedAt = Date.now();
+const deadline = startedAt + (mode === 'build' ? 40 : 13) * 60000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const left = () => {
+  if (Date.now() > deadline) throw Error('run deadline passed');
+};
+const PARTS = ['service', 'A', 'B', 'seed.json'];
+mkdirSync(out, { recursive: true });
+rmSync(work, { recursive: true, force: true });
+mkdirSync(work, { recursive: true });
+for (const name of PARTS) cpSync(join(snapshot, name), join(work, name), { recursive: true });
+const seed = JSON.parse(readFileSync(join(work, 'seed.json'), 'utf8'));
+const notes = { mode, label, snapshot, build, extra, startedAt: new Date(startedAt).toISOString(), events: [] };
+const note = (what, x = {}) => {
+  notes.events.push({ at: Date.now() - startedAt, what, ...x });
+  console.log(`[${((Date.now() - startedAt) / 1000).toFixed(1)}s] ${what}`, Object.keys(x).length ? JSON.stringify(x).slice(0, 400) : '');
+};
+
+let device, app, backend;
+async function startService() {
+  backend = await startDevelopmentAccountServer({
+    directory: join(work, 'service'),
+    port: port + 3,
+    policy: { origin, rpId: 'localhost' },
+    networkSessions: true,
+    membershipContinuation: true,
+  });
+  app = await startAccountGateway({ port, origin, servicePort: port + 3, packaged: build });
+}
+async function stopAll() {
+  await device?.context.close().catch(() => {});
+  device = undefined;
+  await app?.close().catch(() => {});
+  app = undefined;
+  await backend?.close().catch(() => {});
+  backend = undefined;
+}
+
+async function open(role) {
+  const actor = seed.actors.find((a) => a.role === role);
+  const context = await chromium.launchPersistentContext(join(work, role), {
+    headless: true,
+    baseURL: origin,
+    timezoneId: 'Europe/Paris',
+    viewport: { width: 1280, height: 900 },
+  });
+  context.setDefaultTimeout(60000);
+  await context.addInitScript({ content: probe });
+  const page = context.pages()[0] ?? (await context.newPage());
+  const d = { role, actor, context, page, errors: [] };
+  device = d;
+  page.on('pageerror', (e) => d.errors.push(String(e.message).slice(0, 300)));
+  page.on('console', (m) => {
+    if (m.type() === 'error') d.errors.push('console: ' + m.text().slice(0, 300));
+  });
+  page.on('worker', (w) => void w.evaluate(probe).catch(() => {}));
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+  for (const credential of actor.credentials) await cdp.send('WebAuthn.addCredential', { authenticatorId, credential });
+  await page.goto('/');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.reload();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, { timeout: 30000 });
+  const codeEntry = page.getByLabel('Unlock code', { exact: true });
+  const saved = page.getByRole('button', { name: actor.joined ? /Resume device connection/ : /^Unlock Device owner/ });
+  for (const began = Date.now(); ; ) {
+    if ((await codeEntry.isVisible()) || (await saved.isVisible())) break;
+    if (Date.now() - began > 60000) throw Error('no unlock form');
+    await sleep(100);
+  }
+  if (!(await codeEntry.isVisible())) await saved.click();
+  await codeEntry.waitFor({ state: 'visible' });
+  await codeEntry.fill(actor.code);
+  const button = actor.joined
+    ? page.getByRole('button', { name: /^(Unlock enrollment|Unlock and get invitation)$/ })
+    : page.getByRole('button', { name: 'Confirm code and unlock with passkey' });
+  await button.click();
+  await page.locator('.shell').waitFor({ state: 'visible', timeout: 180000 });
+  note(`${role} opened`);
+  return d;
+}
+const ownerWorkers = (d) => d.page.workers().filter((w) => /(firstDeviceOwner|enrollmentOwner|accountOwner)\.worker/.test(w.url()));
+const workerCosts = async (d) => {
+  for (const w of ownerWorkers(d)) {
+    const v = await w.evaluate(() => (globalThis.__doneLedgerMetrics ? globalThis.__doneLedgerMetrics() : null)).catch(() => null);
+    if (v) return { costs: v.costs, work: v.work };
+  }
+  return null;
+};
+// The policy's count: hint.records is the number of opened rows of these three stores.
+const rows = (page) =>
+  page.evaluate(async () => {
+    const by = { content: 0, heads: 0, outbound: 0, total: 0 };
+    for (const info of await indexedDB.databases()) {
+      if (!info.name) continue;
+      const db = await new Promise((resolve, reject) => {
+        const q = indexedDB.open(info.name);
+        q.onsuccess = () => resolve(q.result);
+        q.onerror = () => reject(q.error);
+      });
+      try {
+        const names = [...db.objectStoreNames];
+        if (!['meta', 'content', 'heads', 'outbound'].every((n) => names.includes(n))) continue;
+        const tx = db.transaction(['content', 'heads', 'outbound'], 'readonly');
+        for (const n of ['content', 'heads', 'outbound']) {
+          const c = await new Promise((resolve, reject) => {
+            const q = tx.objectStore(n).count();
+            q.onsuccess = () => resolve(q.result);
+            q.onerror = () => reject(q.error);
+          });
+          by[n] += c;
+          by.total += c;
+        }
+      } finally {
+        db.close();
+      }
+    }
+    return by;
+  });
+const compose = (page) => page.locator('.day-panel[data-active="true"] .collection[data-section="done"] .compose-field');
+const doneCards = (page) => page.locator('.day-panel[data-active="true"] .card[data-section="done"]');
+async function editCard(page, text) {
+  await compose(page).fill(text);
+  await sleep(300);
+  await compose(page).press('Enter');
+  await page.waitForFunction((t) => document.querySelector('.shell')?.textContent?.includes(t), text, { timeout: 30000 });
+  const card = doneCards(page).filter({ hasText: text }).locator('.card-surface');
+  await card.focus();
+  await page.keyboard.press('Enter');
+  await page.locator('.card[data-editing="true"] .cm-content').waitFor({ state: 'visible', timeout: 10000 });
+  await page.keyboard.press('End');
+}
+function watchKeys(page) {
+  return page.evaluate(() => {
+    const phrases = ['Input is waiting to be saved.', 'Input is waiting for storage.'];
+    const k = (globalThis.__labKeys = { downs: [], paints: [], notices: [] });
+    document.addEventListener('keydown', (e) => {
+      if (e.key.length === 1) k.downs.push([performance.now(), e.key]);
+    }, true);
+    const target = document.querySelector('.card[data-editing="true"] .cm-content');
+    let last = target.textContent.length;
+    new MutationObserver(() => {
+      const len = target.textContent.length;
+      if (len === last) return;
+      last = len;
+      const t = performance.now();
+      requestAnimationFrame((rafAt) => setTimeout(() => k.paints.push([t, rafAt, performance.now(), len]), 0));
+    }).observe(target, { subtree: true, childList: true, characterData: true });
+    const on = new Map();
+    new MutationObserver((records) => {
+      for (const r of records) {
+        const el = r.target.nodeType === 3 ? r.target.parentElement : r.target;
+        if (!el) continue;
+        const text = el.textContent ?? '';
+        if (text.length > 120) continue;
+        const hit = phrases.find((p) => text.includes(p));
+        if (hit && !on.has(el)) {
+          on.set(el, performance.now());
+          k.notices.push(['on', performance.now(), hit]);
+        } else if (!hit && on.has(el)) {
+          k.notices.push(['off', performance.now(), '', performance.now() - on.get(el)]);
+          on.delete(el);
+        }
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+}
+const fenceOpen = (page) => page.evaluate(() => globalThis.__wpsFence?.open === true);
+const replaced = (c) => c?.costs?.retentionReplaceExchange?.calls ?? 0;
+const fencedCalls = (c) => c?.costs?.retentionFenced?.calls ?? 0;
+
+/** Waits for one fence; with an offset, presses keys from it every 100 ms until two after it ends. */
+async function oneFence(d, offset, typed, timeoutMs) {
+  const page = d.page;
+  await page.evaluate(() => (globalThis.__wpsFence = null));
+  // Read between fences: a Worker busy inside the commit would answer an evaluate late.
+  const wPre = await workerCosts(d);
+  const found = await page
+    .waitForFunction(() => globalThis.__wpsFence?.open === true, undefined, { polling: 2, timeout: timeoutMs })
+    .then(() => true, () => false);
+  if (!found) return { offset, found: false };
+  const typedAt = [];
+  if (offset === undefined) {
+    await page.waitForFunction(() => globalThis.__wpsFence?.open === false, undefined, { polling: 2, timeout: 120000 });
+  } else {
+    const fenceAt = await page.evaluate(() => globalThis.__wpsFence.at);
+    for (;;) {
+      const since = await page.evaluate((t) => performance.now() - t, fenceAt);
+      if (since >= offset - 2) break;
+      await sleep(Math.max(0, offset - since - 2));
+    }
+    let after = 0;
+    for (let i = 0; i < 200 && after < 2; i++) {
+      typedAt.push(await page.evaluate(() => performance.now()));
+      await page.keyboard.press(String.fromCharCode(107 + (typed.n % 15)));
+      typed.n++;
+      await sleep(100);
+      if (!(await fenceOpen(page))) after++;
+    }
+  }
+  await sleep(2000);
+  const fence = await page.evaluate(() => globalThis.__wpsFence);
+  const wAfter = await workerCosts(d);
+  const kind = replaced(wAfter) > replaced(wPre) ? 'commit' : fencedCalls(wAfter) > fencedCalls(wPre) ? 'cut' : 'other';
+  return { offset, found: true, fence, typedAt, wPre, wAfter, kind };
+}
+
+/** Types words into the open card until the store holds `target` rows, then lets it settle. */
+async function grow(d, target, keepAwake, limitMs) {
+  const page = d.page;
+  const words = ['plan', 'note', 'task', 'idea', 'list', 'call', 'mail', 'read', 'walk', 'draft'];
+  const began = Date.now();
+  let n = 0,
+    chars = 0,
+    r = await rows(page);
+  const floor = r.total;
+  while (r.total < target) {
+    left();
+    if (Date.now() - began > limitMs) return { reached: false, rows: r, words: n, chars, ms: Date.now() - began };
+    const w = words[n % words.length] + ' ';
+    await page.keyboard.type(w, { delay: 30 });
+    chars += w.length;
+    n++;
+    await sleep(100);
+    if (n % 5 === 0) {
+      r = await rows(page);
+      if (r.total < floor * 0.5) throw Error('the store was reduced during growth: ' + JSON.stringify(r));
+    }
+  }
+  // Settle: rows unchanged for three polls 2 s apart. Shift is a keydown with no text.
+  let same = 0,
+    last = r.total;
+  for (const t = Date.now(); Date.now() - t < 120000 && same < 3; ) {
+    if (keepAwake) await page.keyboard.press('Shift');
+    await sleep(2000);
+    r = await rows(page);
+    if (r.total < floor * 0.5) throw Error('the store was reduced while settling: ' + JSON.stringify(r));
+    same = r.total === last ? same + 1 : 0;
+    last = r.total;
+  }
+  return { reached: true, rows: r, words: n, chars, ms: Date.now() - began };
+}
+
+let failure;
+const result = { mode, label };
+try {
+  if (mode === 'build') {
+    const targets = (extra ?? '1100,2000,4000').split(',').map(Number);
+    result.sessions = [];
+    let base;
+    for (const [i, target] of targets.entries()) {
+      left();
+      await startService();
+      const d = await open('A');
+      const page = d.page;
+      const s = { target };
+      if (i > 0) await page.keyboard.press('Shift');
+      s.rowsAtOpen = await rows(page);
+      if (i === 0) {
+        // The first reduction, nothing typed: the control beside phase 585's 598 ms.
+        await sleep(1500);
+        s.rows0 = await rows(page);
+        const f = await oneFence(d, undefined, { n: 0 }, 240000);
+        s.first = f;
+        let after = s.rows0;
+        for (const t = Date.now(); Date.now() - t < 60000; ) {
+          await sleep(3000);
+          after = await rows(page);
+          if (after.total < s.rows0.total * 0.5) break;
+        }
+        s.rowsReduced = after;
+        base = after.total;
+        note('first reduction', { fenceMs: f.fence?.endAt ? Math.round(f.fence.endAt - f.fence.at) : null, kind: f.kind, rows0: s.rows0.total, after: after.total });
+        if (after.total >= s.rows0.total * 0.5) throw Error('first reduction did not complete');
+        // The 30-minute cooldown now holds in this session. Rows per card, from the compose field.
+        const before = await rows(page);
+        for (let c = 0; c < 5; c++) {
+          await compose(page).fill(`lab589 card ${c + 1} for the cadence estimate`);
+          await sleep(300);
+          await compose(page).press('Enter');
+          await sleep(4000);
+        }
+        await sleep(4000);
+        s.cards = { count: 5, before, after: await rows(page) };
+        note('cards', { before: before.total, after: s.cards.after.total });
+      }
+      await editCard(page, `lab589 grow ${i + 1}`);
+      s.grow = await grow(d, base + target, i > 0, 10 * 60000);
+      note('grown', { target, rows: s.grow.rows, words: s.grow.words, ms: s.grow.ms, reached: s.grow.reached });
+      s.errors = d.errors;
+      result.sessions.push(s);
+      await stopAll();
+      if (!s.grow.reached) break;
+      const snap = join(S, 'snaps', `r${target}`);
+      if (existsSync(snap)) throw Error('snapshot exists: ' + snap);
+      for (const name of PARTS) cpSync(join(work, name), join(snap, name), { recursive: true });
+      writeFileSync(join(snap, 'grown.json'), JSON.stringify({ target, base, rows: s.grow.rows }, null, 1));
+      note('snapshot', { snap });
+    }
+  } else {
+    const offsets = extra ? extra.split(',').filter(Boolean).map(Number) : [];
+    await startService();
+    const d = await open('A');
+    const page = d.page;
+    await editCard(page, 'lab589 type target');
+    await watchKeys(page);
+    await sleep(1000);
+    const idleAt = [];
+    if (offsets.length)
+      for (const ch of 'abcdefghij') {
+        idleAt.push(await page.evaluate(() => performance.now()));
+        await page.keyboard.press(ch);
+        await sleep(100);
+      }
+    await sleep(1500);
+    const rows0 = await rows(page);
+    note('ready', { rows: rows0 });
+    const fences = [];
+    const typed = { n: idleAt.length };
+    let completed = false;
+    for (let i = 0; i < 8 && !completed; i++) {
+      left();
+      const f = await oneFence(d, offsets[i], typed, 300000);
+      fences.push(f);
+      if (!f.found) {
+        note('no fence within 300 s', { i });
+        break;
+      }
+      completed = f.kind === 'commit';
+      note('fence', { i, offset: f.offset, fenceMs: f.fence?.endAt ? Math.round((f.fence.endAt - f.fence.at) * 10) / 10 : null, kind: f.kind, keys: f.typedAt.length });
+    }
+    await sleep(3000);
+    const rowsAfter = await rows(page);
+    note('outcome', { rowsBefore: rows0.total, rowsAfter: rowsAfter.total, completed });
+    const keys = await page.evaluate(() => globalThis.__labKeys);
+    const text = await page.locator('.card[data-editing="true"] .cm-content').textContent().catch(() => null);
+    Object.assign(result, { offsets, rows0, rowsAfter, completed, idleAt, fences, keys, text, typedCount: typed.n });
+    result.pageDump = await page.evaluate(() => globalThis.__wps?.dump()).catch((e) => ({ error: String(e) }));
+    result.errors = d.errors;
+  }
+} catch (cause) {
+  failure = cause;
+  note('failure', { message: String(cause?.stack ?? cause).slice(0, 800) });
+} finally {
+  writeFileSync(join(out, 'result.json'), JSON.stringify(result));
+  await stopAll();
+  rmSync(work, { recursive: true, force: true });
+  writeFileSync(join(out, 'notes.json'), JSON.stringify(notes, null, 1));
+}
+if (failure) process.exitCode = 1;

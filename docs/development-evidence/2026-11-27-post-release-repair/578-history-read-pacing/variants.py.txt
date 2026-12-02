@@ -1,0 +1,211 @@
+"""Phase 578 variant driver. Each variant edits one product file (each edit must match exactly once),
+runs the two unit files (and the scoped-transport node file for transport variants), records which
+cases fail, restores the file and checks its sha256. BASE puts every changed product file back to
+the base commit 30c2b4ad7 (tree 00935fa29) and removes the two new modules for its run.
+Run from the worktree root: python3 -I variants.py [NAMES...]"""
+import hashlib, json, os, subprocess, sys, time
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+S = '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/578b/variants4'
+BASE_COMMIT = '30c2b4ad7'
+UNIT = ['test/historyReadPacing.test.ts', 'test/historyCommandSteps.test.ts']
+NODE = ['test/account-sessions/scoped-client.test.mjs']
+# Second round: the exchange helper's variants also run the history client's node file, whose case
+# 'catalog rollback and progress changes during async signing refuse' guards the check after signing.
+NODE_HM = ['test/account-history/client.test.mjs']
+ST = 'src/account/scopedTransport.ts'
+RP = 'src/account/requestPacing.ts'
+HP = 'src/account/historyPacing.ts'
+HS = 'src/crdt/historySource.ts'
+HM = 'src/account/historyMaintenance.ts'
+HC = 'src/crdt/historyCommand.ts'
+HO = 'src/crdt/historyOwner.ts'
+PD = 'src/account/privateDeliveryHttp.ts'
+AR = 'src/crdt/accountReceive.ts'
+ONCE = '(async <T>(attempt: () => Promise<T>) => attempt())'
+
+V = [
+ ('U1', ST, "today's unpaced history: background access sends as sync does (the transport's two retries, then a refusal ends it) and admits at once", [
+   ('      fetch: (path: string, init: RequestInit) => this.#request(binding, path, init, false, true),\n      admit: (signal: AbortSignal, since?: number) =>\n        this.#allowance.admit(\n          AbortSignal.any([signal, this.#stop.signal, binding.login.networkSignal]),\n          since,\n        ),',
+    '      fetch: (path: string, init: RequestInit) => this.#request(binding, path, init),\n      admit: async () => () => {},')]),
+ ('W1', ST, 'background access admits at once (no pacing), its refusals still come back at once and are retried afresh', [
+   ('      admit: (signal: AbortSignal, since?: number) =>\n        this.#allowance.admit(\n          AbortSignal.any([signal, this.#stop.signal, binding.login.networkSignal]),\n          since,\n        ),',
+    '      admit: async () => () => {},')]),
+ ('G1', HP, 'a give-up count: the third refusal for capacity in a row ends the command', [
+   ('    for (;;) {\n      const release = await access.admit(signal, since);', '    for (let refusals = 0; ; ) {\n      const release = await access.admit(signal, since);'),
+   ('        if (!refusedForCapacity(cause) && !heldBackAtDispatch(cause)) throw cause;', '        if ((!refusedForCapacity(cause) && !heldBackAtDispatch(cause)) || ++refusals >= 3) throw cause;')]),
+ ('G2', ST, 'a wait after signing: the transport retries a background refusal with the same signed bytes, without end', [
+   ('      if (response.status !== 429 || background || attempt >= 2) return response;', '      if (response.status !== 429 || (!background && attempt >= 2)) return response;')]),
+ ('T1', ST, "the transport still retries a background refusal twice with the same bytes, as it does sync's", [
+   ('      if (response.status !== 429 || background || attempt >= 2) return response;', '      if (response.status !== 429 || attempt >= 2) return response;')]),
+ ('P1', HS, 'the replay reads are not paced (readHistorySource ignores the hook for them)', [
+   ('          ({ request, pages } = await send(async () => {', '          ({ request, pages } = await ' + ONCE + '(async () => {')]),
+ ('P2', HM, "an exchange is signed before its admission: the wait comes between signing and sending", [
+   ('    const { request, raw } = await send(async () => {',
+    "    const early = parseHistoryExchange({ v: 1, kind: 'history-checkpoint-request', ...scope, epoch: p.epoch, head: p.head, nonce: hex(random(32)), expiresAt: (io.now?.() ?? Date.now()) + HISTORY_EXCHANGE_REQUEST_LIFETIME_MS, action, payload, signature: '00'.repeat(64) });\n    early.signature = await owner.sign(await historyExchangeMessage(early));\n    const { request, raw } = await send(async () => {"),
+   ('      request.signature = await owner.sign(await historyExchangeMessage(request));', '      Object.assign(request, early);')]),
+ ('P3', HC, "the command's own catalog read (previous) is not paced", [
+   ('      const page = await send(async () => {', '      const page = await ' + ONCE + '(async () => {')]),
+ ('P4', HC, 'the replay is given no pacing', [
+   ('        exchange,\n        ...(paced ? { request: paced } : {}),\n      });', '        exchange,\n      });')]),
+ ('P5', HC, "runHistoryMaintenance's exchanges are given no pacing", [
+   ('        exchange,\n        ...(paced ? { request: paced } : {}),\n      },', '        exchange,\n      },')]),
+ ('S1', RP, 'a paced wait ignores its signal', [
+   ("      signal.addEventListener('abort', stop, { once: true });\n      this.#waiting.push(waiter);", '      this.#waiting.push(waiter);')]),
+ ('S2', HP, "the paced loop waits without the command's signal", [
+   ('      const release = await access.admit(signal, since);', '      const release = await access.admit(new AbortController().signal, since);')]),
+ ('N1', RP, "the mirror's burst differs from the service's (130)", [
+   ('export const SESSION_ALLOWANCE = Object.freeze({ burst: 120, perSecond: 16, active: 4 });', 'export const SESSION_ALLOWANCE = Object.freeze({ burst: 130, perSecond: 16, active: 4 });')]),
+ ('N2', RP, "the mirror's rate differs from the service's (20 a second)", [
+   ('export const SESSION_ALLOWANCE = Object.freeze({ burst: 120, perSecond: 16, active: 4 });', 'export const SESSION_ALLOWANCE = Object.freeze({ burst: 120, perSecond: 20, active: 4 });')]),
+ ('N3', RP, "the mirror's places differ from the service's (5)", [
+   ('export const SESSION_ALLOWANCE = Object.freeze({ burst: 120, perSecond: 16, active: 4 });', 'export const SESSION_ALLOWANCE = Object.freeze({ burst: 120, perSecond: 16, active: 5 });')]),
+ ('Y1', ST, 'sync waits for the allowance too (sync slowed when nothing else runs)', [
+   ('      fetch: (path: string, init: RequestInit) => this.#request(binding, path, init),\n      openNotifications',
+    '      fetch: (path: string, init: RequestInit) =>\n        this.#allowance\n          .admit(init.signal ?? new AbortController().signal)\n          .then((release) => this.#request(binding, path, init).finally(release)),\n      openNotifications')]),
+ ('K1', ST, 'sync requests are not counted in the mirror, only background ones', [
+   ('        ended = cost ? this.#allowance.sent(cost, refunded) : undefined;', '        ended = cost && background ? this.#allowance.sent(cost, refunded) : undefined;')]),
+ ('K2', ST, 'a batch read is counted as one unit', [
+   ('      ? { cost: INBOUND_BATCH_COUNT, refunded: INBOUND_BATCH_COUNT - 1 }', '      ? { cost: 1, refunded: 1 }')]),
+ ('R1', RP, 'no reserve: history takes every unit the mirror shows', [
+   ('  reserve: 60,', '  reserve: 0,')]),
+ ('R2', RP, 'history waits for a full allowance (reserve 119)', [
+   ('  reserve: 60,', '  reserve: 119,')]),
+ ('R3', RP, "history paced at a steady 12 a second whatever the allowance holds (the prototype's rate, without its burst)", [
+   ('      room && this.#tokens - 1 >= BACKGROUND_PACING.reserve\n',
+    '      room && this.#tokens - 1 >= BACKGROUND_PACING.reserve && now >= this.#last + 1000 / 12\n')]),
+ ('F1', RP, 'no floor', [
+   ('        : room && now >= floorAt\n', '        : false\n')]),
+ ('F2', RP, 'the floor needs a spare unit in the mirror (the first version of this step)', [
+   ('        : room && now >= floorAt\n', '        : room && this.#tokens >= 1 && now >= floorAt\n')]),
+ ('F3', RP, 'the floor takes the fourth place too (the second version of this step)', [
+   ('        : room && now >= floorAt\n', '        : lastPlace && now >= floorAt\n'),
+   ('      lastPlace ? lastPlaceAt : Infinity,', '      lastPlace ? floorAt : Infinity,')]),
+ ('C1', RP, 'history starts while sync has three requests in flight', [
+   ('  startActive: 2,', '  startActive: 3,')]),
+ ('C2', RP, 'two history requests at once', [
+   ('  active: 1,', '  active: 2,')]),
+ ('M1', RP, 'the mirror starts full', [
+   ('  #tokens = 0;', '  #tokens = SESSION_ALLOWANCE.burst;')]),
+ ('M2', RP, 'a refusal for capacity does not empty the mirror', [
+   ("      if (end === 'refused') this.#tokens = Math.min(this.#tokens + refunded, 0);", "      if (end === 'refused') this.#tokens += refunded;")]),
+ ('L1', RP, 'a request the device stopped frees its place at once', [
+   ("        this.#lingering.push({ until: now + BACKGROUND_PACING.lingerMs, cost });\n", "")]),
+ ('L2', ST, 'a request whose connection failed on its own holds its place as a stopped one does (the version before the packaged run)', [
+   ("        ended?.(signal.aborted ? 'stopped' : 'failed');", "        ended?.('stopped');")]),
+ ('O1', AR, 'the live owner hands history its sync access', [
+   ('                  historyAccess,\n                );', '                  access,\n                );')]),
+ # Round 2.
+ ('RA1', ST, 'no check at dispatch: an admitted background request is sent whatever sync took meanwhile', [
+   ('      if (background && !this.#allowance.dispatch()) throw new BackgroundHeldBack();\n', '')]),
+ ('RA2', RP, 'the check at dispatch applies the wrong rule (two in flight for every admission)', [
+   ("      permit?.rule === 'last-place' ? SESSION_ALLOWANCE.active - 1 : BACKGROUND_PACING.startActive;", '      BACKGROUND_PACING.startActive;')]),
+ ('RA3', RP, 'a grant given back at dispatch still counts as a start for the floors', [
+   ('      this.#last = permit.last;\n', '')]),
+ ('RA4', HP, 'a held-back request loses its seniority: each new wait starts now', [
+   ('      const release = await access.admit(signal, since);', '      const release = await access.admit(signal);')]),
+ ('RA5', HP, 'a hold-back ends the command instead of being waited out', [
+   ('        if (!refusedForCapacity(cause) && !heldBackAtDispatch(cause)) throw cause;', '        if (!refusedForCapacity(cause)) throw cause;')]),
+ ('RA6', PD, 'the delivery post turns a held-back replay read into "unavailable"', [
+   ('    if (cause instanceof BackgroundHeldBack) throw cause;\n', '')]),
+ ('RA7', RP, "a grant that already sent once is given back when the transport's second send is held back (the version before the fix)", [
+   ('    if (permit && !permit.sent && !permit.givenBack) {', '    if (permit && !permit.givenBack) {')]),
+ ('RB1', RP, 'no last-place floor', [
+   ('  lastPlaceMs: 10_000,', '  lastPlaceMs: Infinity,')]),
+ ('RB2', RP, 'the last-place floor takes a place when four are in flight (and its dispatch check allows it)', [
+   ('      lastPlace = inFlight <= SESSION_ALLOWANCE.active - 1;', '      lastPlace = inFlight <= SESSION_ALLOWANCE.active;'),
+   ("      permit?.rule === 'last-place' ? SESSION_ALLOWANCE.active - 1 : BACKGROUND_PACING.startActive;", "      permit?.rule === 'last-place' ? SESSION_ALLOWANCE.active : BACKGROUND_PACING.startActive;")]),
+ ('RB3', RP, 'the last-place floor after one second', [
+   ('  lastPlaceMs: 10_000,', '  lastPlaceMs: 1000,')]),
+ ('RC1', HM, "no progress check before the expiry is created, only after signing (the order before round 2, here with the rebuild)", [
+   ('        guard();\n        await durable();\n        const created', '        guard();\n        const created')]),
+ ('RC2', HM, 'no rebuild: a request whose check after signing took 31 s is sent anyway', [
+   ('        if ((io.now?.() ?? Date.now()) - created > HISTORY_EXCHANGE_SEND_WITHIN_MS) continue;\n', '')]),
+ ('RC3', HM, "no progress check after signing (the second round's first version)", [
+   ('        request.signature = await owner.sign(await historyExchangeMessage(request));\n        await durable();\n', '        request.signature = await owner.sign(await historyExchangeMessage(request));\n')]),
+ ('RC4', HM, 'the order before round 2 exactly: no check before the expiry and no rebuild', [
+   ('        guard();\n        await durable();\n        const created', '        guard();\n        const created'),
+   ('        if ((io.now?.() ?? Date.now()) - created > HISTORY_EXCHANGE_SEND_WITHIN_MS) continue;\n', '')]),
+ ('RD1', RP, 'stops are pruned only when a background request is waiting (the rule before round 2)', [
+   ("        this.#prune(now);\n        this.#lingering.push(", "        this.#lingering.push(")]),
+ ('RE1', RP, 'the estimate unfloored: its units can sink without limit', [
+   ('    this.#tokens = Math.max(this.#tokens, -pending);\n', '')]),
+]
+
+def sha(p):
+    return hashlib.sha256(open(os.path.join(W, p), 'rb').read()).hexdigest()
+
+def run_unit(tag):
+    out = os.path.join(S, tag + '-unit.json')
+    if os.path.exists(out): os.remove(out)
+    subprocess.run(['timeout', '900', 'pnpm', 'exec', 'vitest', 'run', *UNIT, '--reporter=json', '--outputFile=' + out],
+                   cwd=W, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        d = json.load(open(out))
+    except Exception as e:
+        return {'error': 'no report: %s' % e}
+    failed, passed = [], 0
+    for f in d['testResults']:
+        if f.get('status') == 'failed' and not f.get('assertionResults'):
+            failed.append(os.path.basename(f['name']) + ': file failed to run')
+        for a in f.get('assertionResults', []):
+            if a['status'] == 'passed': passed += 1
+            elif a['status'] == 'failed': failed.append(os.path.basename(f['name']) + ': ' + a['title'])
+    return {'passed': passed, 'failed': failed}
+
+def run_node(tag, files=NODE):
+    r = subprocess.run(['timeout', '600', 'node', '--test', '--test-timeout=60000', *files], cwd=W, capture_output=True, text=True)
+    open(os.path.join(S, tag + '-node.log'), 'w').write(r.stdout + r.stderr)
+    failed = [l.strip()[2:].rsplit(' (', 1)[0] for l in r.stdout.splitlines() if l.strip().startswith('✖') and 'failing tests' not in l]
+    passed = sum(1 for l in r.stdout.splitlines() if l.startswith('✔'))
+    return {'passed': passed, 'failed': sorted(set(failed))}
+
+CHANGED = [ST, HS, HM, HC, HO, AR, PD]
+NEW = [RP, HP]
+files = sorted({v[1] for v in V} | set(CHANGED) | set(NEW))
+before = {p: sha(p) for p in files}
+only = sys.argv[1:]
+results = {}
+if not only or 'NONE' in only:
+    results['NONE'] = {'unit': run_unit('NONE'), 'node': run_node('NONE'), 'nodeHistoryClient': run_node('NONE-hm', NODE_HM)}
+    print('NONE', len(results['NONE']['unit'].get('failed', [])), len(results['NONE']['node']['failed']), len(results['NONE']['nodeHistoryClient']['failed']), flush=True)
+if not only or 'BASE' in only:
+    saved = {p: open(os.path.join(W, p)).read() for p in CHANGED + NEW}
+    t0 = time.time()
+    try:
+        for p in CHANGED:
+            open(os.path.join(W, p), 'w').write(subprocess.run(['git', 'show', BASE_COMMIT + ':' + p], cwd=W, capture_output=True, text=True, check=True).stdout)
+        for p in NEW: os.remove(os.path.join(W, p))
+        r = {'file': 'the seven changed product files at ' + BASE_COMMIT + '; the two new modules removed', 'what': 'the code before this phase', 'unit': run_unit('BASE'), 'node': run_node('BASE')}
+    finally:
+        for p, text in saved.items(): open(os.path.join(W, p), 'w').write(text)
+    for p in saved: assert sha(p) == before[p], 'restore failed for ' + p
+    r['seconds'] = round(time.time() - t0, 1)
+    results['BASE'] = r
+    print('BASE caught by', len(r['unit'].get('failed', [])) + len(r['node']['failed']), 'case(s)', r['seconds'], 's', flush=True)
+for name, path, what, edits in V:
+    if only and name not in only: continue
+    full = os.path.join(W, path)
+    original = open(full).read()
+    text = original
+    for old, new in edits:
+        if text.count(old) != 1:
+            print(name, 'EDIT DOES NOT MATCH ONCE:', repr(old[:60]), text.count(old)); sys.exit(2)
+        text = text.replace(old, new)
+    t0 = time.time()
+    try:
+        open(full, 'w').write(text)
+        r = {'file': path, 'what': what, 'unit': run_unit(name)}
+        if path in (ST, RP, PD): r['node'] = run_node(name)
+        if path == HM: r['node'] = run_node(name, NODE_HM)
+    finally:
+        open(full, 'w').write(original)
+    assert sha(path) == before[path], 'restore failed for ' + path
+    r['seconds'] = round(time.time() - t0, 1)
+    results[name] = r
+    n = len(r['unit'].get('failed', [])) + len(r.get('node', {}).get('failed', []))
+    print(name, 'caught by', n, 'case(s)', r['seconds'], 's', flush=True)
+for p in files: assert sha(p) == before[p]
+out = os.path.join(S, 'variants.json' if not only else 'variants-' + '-'.join(only) + '.json')
+json.dump({'base': BASE_COMMIT, 'before': before, 'results': results}, open(out, 'w'), indent=1)
+print('wrote', out)

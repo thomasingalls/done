@@ -1,3 +1,4 @@
+import { identityConflictNotice, type DeviceNoticeNames } from '../account/coverageIdentityNotice';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type {
   LocalRetentionDetail,
@@ -39,6 +40,8 @@ export function localHistoryCapacityMessage(detail: LocalRetentionDetail | undef
   const first = (() => {
     switch (detail?.cause) {
       case 'snapshot-size':
+        if (sized && needed > allowed && mib(needed) === mib(allowed))
+          return `The smaller history snapshot would need ${needed.toLocaleString()} bytes, and this version saves snapshots of up to ${allowed.toLocaleString()} bytes.`;
         return sized
           ? `The smaller history snapshot would need ${mib(needed)}, and this version saves snapshots of up to ${mib(allowed)}.`
           : 'The smaller history snapshot is larger than this version saves.';
@@ -87,7 +90,9 @@ export function aboutTime(milliseconds: number): string {
   const unit = d.unit.slice(0, -1);
   return `about ${d.value} ${d.value === 1 ? unit : d.unit}`;
 }
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Phase 565: shown until a figure has been measured. Phase 579 shows it for history commands too. */
+export const ESTIMATING_TIME_LEFT = 'Estimating the time left…';
 const stepNames = {
   1: 'checking saved history',
   2: 'building the smaller history',
@@ -162,7 +167,7 @@ function reductionMessages(
       : `${head}.`;
   const time =
     e.stepLeft === undefined
-      ? 'Estimating the time left…'
+      ? ESTIMATING_TIME_LEFT
       : e.step === 3 || (e.allLeft !== undefined && aboutTime(e.allLeft) === aboutTime(e.stepLeft))
         ? `${capital(aboutTime(e.stepLeft))} left${quietly(e)}.`
         : e.allLeft === undefined
@@ -179,8 +184,9 @@ function reductionMessages(
     estimate: e,
   };
 }
-/** Re-renders a running reduction's estimate each second; reads nothing from the Worker. */
-function useDisplayClock(active: boolean) {
+/** Re-renders a running reduction's estimate each second; reads nothing from the Worker. Phase 579:
+ * a running history command's estimate uses it too. */
+export function useDisplayClock(active: boolean) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (!active) return;
@@ -196,10 +202,16 @@ const refused = (status: LocalRetentionStatus) =>
 export function LocalHistoryMaintenance({
   runtime,
   status,
+  sync,
+  names,
 }: {
   runtime: LocalRetentionView;
   status: LocalRetentionStatus;
+  sync?: import('../crdt/accountSyncDriver').SyncRuntime | undefined;
+  names?: DeviceNoticeNames;
 }) {
+  const readDispute = () => sync?.status.identityConflict;
+  const dispute = useSyncExternalStore(sync?.onStatus ?? noSubscription, readDispute, readDispute);
   // While running, only the active pass's facts: an attempt that has not reported yet still
   // carries the last pass's, which ended.
   const facts =
@@ -235,7 +247,9 @@ export function LocalHistoryMaintenance({
     : 'Checking and reducing technical history on this device…';
   const message =
     status.phase === 'halted'
-      ? 'Automatic maintenance stopped because a storage or verification check failed. Lock and reopen this workspace before trying again.'
+      ? status.reason === 'coverage-identity-conflict'
+        ? identityConflictNotice(dispute ?? true, names)
+        : 'Automatic maintenance stopped because a storage or verification check failed. Lock and reopen this workspace before trying again.'
       : status.phase === 'running'
         ? stageMessage
         : status.phase === 'waiting' && attention
@@ -279,6 +293,11 @@ export function LocalHistoryMaintenance({
       >
         {reduced ? reduced.lines[0] : message}
       </p>
+      {status.sourceCoverage && (
+        <p className="menu-note">
+          Source coverage <code>{status.sourceCoverage}</code>
+        </p>
+      )}
       {reduced?.lines.slice(1).map((line) => (
         <p className="menu-note" key={line}>
           {line}

@@ -1,0 +1,9 @@
+== probe.ts (four @ts-expect-error lines): pnpm exec tsc -p tsconfig.json
+exit 0
+== probe-control.ts (the same file with the directives removed)
+..probe-control.ts(16,36): error TS2741: Property '#state' is missing in type 'LedgerCensus' but required in type 'CompleteLedgerCensus'.
+..probe-control.ts(19,36): error TS2345: Argument of type 'CompleteLedgerCensus | undefined' is not assignable to parameter of type 'CompleteLedgerCensus'.
+  Type 'undefined' is not assignable to type 'CompleteLedgerCensus'.
+..probe-control.ts(22,44): error TS2741: Property '#state' is missing in type '{ count: number; }' but required in type 'CompleteLedgerCensus'.
+..probe-control.ts(26,38): error TS2739: Type '{}' is missing the following properties from type 'CompleteLedgerCensus': #state, count
+exit 1

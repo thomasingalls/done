@@ -315,3 +315,101 @@ it('a clear during signing cannot return a delta from the retired revision', asy
   expect(j.statistics.pending).toBe(0);
   j.dispose();
 });
+
+it('resumes only positive identity comparisons for the ordered saved and original frames', async () => {
+  const { preparedIdentityCoverage } = await import('../src/crdt/preparedIdentityCoverage');
+  const { Y } = await import('../src/crdt/yjs');
+  const frame = (client: number, value: string) => {
+    const d = new Y.Doc({ gc: false });
+    try {
+      d.clientID = client;
+      d.getText('proof').insert(0, value);
+      return new Uint8Array(Y.encodeStateAsUpdate(d));
+    } finally {
+      d.destroy();
+    }
+  };
+  const x = frame(181, 'x'),
+    y = frame(182, 'y'),
+    fork = frame(181, 'z');
+  const old = createPreparationJournal({ context, current }),
+    a = await auth();
+  const check = (j: typeof old, s: Bytes[], o: Bytes[]) =>
+    preparedIdentityCoverage(s, o, () => undefined, { memo: j.memo, current });
+  expect(await check(old, [x, y], [x])).toBe('covered');
+  const delta = await old.delta(a);
+  old.dispose();
+  const proof = await authenticatePreparationReceipts(
+    context,
+    delta.payload,
+    delta.mac,
+    a,
+    current,
+  );
+  const next = createPreparationJournal({ context, current });
+  try {
+    next.import(proof);
+    expect(await check(next, [x.slice(), y.slice()], [x.slice()])).toBe('covered');
+    expect(next.statistics.hits).toBe(1);
+    expect(await check(next, [y, x], [x])).toBe('covered');
+    expect(await check(next, [x], [x, y])).toBe('missing');
+    expect(await check(next, [x, y], [fork])).toBe('coverage-identity-conflict');
+    expect(await check(next, [x, y], [new Uint8Array([0, 0, 0])])).toBe('unresolved');
+    expect(next.statistics).toMatchObject({ hits: 1, pending: 1 });
+    await expect(
+      preparedIdentityCoverage(
+        [x],
+        [x],
+        () => {
+          throw Error('cut');
+        },
+        { memo: next.memo, current },
+      ),
+    ).rejects.toThrow('cut');
+  } finally {
+    next.dispose();
+    disposePreparationReceipts(proof);
+  }
+});
+
+it('a remembered syntax check confers no authentication and cannot cover different result bytes', async () => {
+  const owner = {},
+    a = await auth(),
+    j = createPreparationJournal({ context, current });
+  try {
+    await j.memo.check('spool:1', 'route', [], async () => {}, current);
+    const delta = await j.delta(a);
+    for (let n = 0; n < 2; n++)
+      disposePreparationReceipts(
+        await authenticatePreparationReceipts(context, delta.payload, delta.mac, a, current, owner),
+      );
+    await expect(
+      authenticatePreparationReceipts(
+        context,
+        delta.payload,
+        delta.mac,
+        { verify: async () => false },
+        current,
+        owner,
+      ),
+    ).rejects.toThrow();
+    const rows = decode(delta.payload) as [string, string, Bytes][];
+    rows[0]![2] = encode(17); // Structurally valid encoding, invalid result for this role.
+    const malformed = encode(rows);
+    // Even a synthetic verifier that returns true for the old MAC cannot seed syntax
+    // reuse across different bytes. A new lifetime must validate the payload too.
+    for (const scope of [owner, {}])
+      await expect(
+        authenticatePreparationReceipts(
+          context,
+          malformed,
+          delta.mac,
+          { verify: async () => true },
+          current,
+          scope,
+        ),
+      ).rejects.toThrow();
+  } finally {
+    j.dispose();
+  }
+});

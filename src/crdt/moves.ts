@@ -160,12 +160,12 @@ const collectionAt = (workspace: Workspace, ref: Ref): Collection | undefined =>
  * conditions on it — only the freeze, which cannot apply to a day you are
  * composing into unless you have navigated three days back on purpose.
  */
-export const compose = (
+export const composeCard = (
   workspace: Workspace,
   ref: Ref,
   text: string,
   options: { origin?: string | null; goalsContext?: GoalsContext | null; open?: boolean } = {},
-): boolean => {
+): string | false => {
   if (!canAccept(workspace, ref)) return false;
 
   const target = collectionAt(workspace, ref);
@@ -182,11 +182,14 @@ export const compose = (
     () => {
       registerCard(workspace.doc, id, card, ref);
       target.insert(ARRIVAL_INDEX, [id]);
-      return true;
+      return id;
     },
     options.open === true,
   );
 };
+
+export const compose = (...args: Parameters<typeof composeCard>): boolean =>
+  Boolean(composeCard(...args));
 
 /* -------------------------------------------------------------------------- */
 /* Moving                                                                      */

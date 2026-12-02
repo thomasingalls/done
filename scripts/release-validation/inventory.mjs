@@ -179,7 +179,9 @@ export function buildInventory(root, policy) {
     }))
     .filter((r) => r.missingFromCheck.length);
   const allCommands = graph.flatMap((n) => flattenPackages(graph, n.id));
-  const testPaths = files.filter((p) => /\.(?:test\.(?:ts|tsx|mjs)|node\.mjs|spec\.ts)$/.test(p));
+  const testPaths = files.filter((p) =>
+    /\.(?:test\.(?:ts|tsx|mjs)|node\.mjs|spec\.(?:ts|mjs))$/.test(p),
+  );
   for (const path of files.filter((p) => /\.(?:test|spec|node)\./.test(p)))
     assert(testPaths.includes(path), 'Unrecognized test file kind: ' + path);
   const tests = testPaths.map((path) => {
@@ -188,8 +190,8 @@ export function buildInventory(root, policy) {
     let invocation;
     if (/\.(?:test|node)\.mjs$/.test(path))
       invocation = { argv: ['node', '--test', '--test-concurrency=1', path] };
-    else if (/\.spec\.ts$/.test(path)) {
-      const config = policy.playwright[dirname(path)];
+    else if (/\.spec\.(?:ts|mjs)$/.test(path)) {
+      const config = policy.playwright[path] ?? policy.playwright[dirname(path)];
       assert(config, 'Unmapped Playwright family: ' + path);
       assert(existsSync(join(root, config[0])), 'Missing Playwright config: ' + config[0]);
       invocation = { config: config[0], packages: config.slice(1) };

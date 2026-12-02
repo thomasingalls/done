@@ -98,20 +98,28 @@ export async function memberFixture() {
     ownPrevious = zero,
     lastCheckpoint = null;
   const add = (kind, data) => rows.push({ seq: rows.length + 1, gen: 1, kind, bytes: data });
-  const appendPeer = async (remove = false) => {
+  const appendPeer = async (
+    remove = false,
+    insertion = 'peer text',
+    supplied = undefined,
+    extra = [],
+  ) => {
     let update;
     const capture = (u) => {
       update = new Uint8Array(u);
     };
-    peerDoc.on('update', capture);
-    const text = peerDoc.getText('peer');
-    if (remove && text.length) text.delete(0, 1);
-    else text.insert(text.length, 'peer text');
-    peerDoc.off('update', capture);
+    if (supplied) update = supplied;
+    else {
+      peerDoc.on('update', capture);
+      const text = peerDoc.getText('peer');
+      if (remove && text.length) text.delete(0, 1);
+      else text.insert(text.length, insertion);
+      peerDoc.off('update', capture);
+    }
     const pr = { ...route, credential: peer.id, history: historyPublisher(history, peer.id) };
     const envelope = await sealNetworkEnvelope(
       { ...networkRoute(pr), seq: ++position },
-      { actor_id: history.principal, actor_kind: 'human', updates: [update] },
+      { actor_id: history.principal, actor_kind: 'human', updates: [update, ...extra] },
       kg,
       await signing(f.keys.new),
       crypto.getRandomValues(new Uint8Array(12)),
@@ -176,22 +184,27 @@ export async function memberFixture() {
       hex(request),
       hex(page),
     ]);
-    add('update', update);
+    for (const frame of [update, ...extra]) add('update', frame);
     add('heads', record);
     previous = accepted.link;
     return { update, record, envelope, proof };
   };
-  const appendOwn = async (kind = 'accepted') => {
-    const own = ++ownPosition;
+  function defaultOwnUpdate() {
     const d = new Y.Doc({ gc: false });
     d.getText('own').insert(0, 'unaccepted local writing');
     const update = new Uint8Array(Y.encodeStateAsUpdate(d));
     d.destroy();
-    const capsule = makeSourceCapsule(route, [
-        { actor: route.principal, kind: 'human', bytes: update },
-      ]),
-      id = JSON.parse(Buffer.from(capsule).toString())[2];
-    add('update', update);
+    return update;
+  }
+  const appendOwn = async (kind = 'accepted', update = defaultOwnUpdate(), unallocated = []) => {
+    const own = ++ownPosition;
+    const originals = [update, ...unallocated];
+    const capsule = makeSourceCapsule(
+      route,
+      originals.map((bytes) => ({ actor: route.principal, kind: 'human', bytes })),
+    );
+    const id = JSON.parse(Buffer.from(capsule).toString())[2];
+    for (const bytes of originals) add('update', bytes);
     add('outbound', capsule);
     const event = (e) =>
       add(e.type === 'envelope' ? 'outbound' : 'heads', encodeSpoolEntry(e, route));
@@ -254,7 +267,6 @@ export async function memberFixture() {
         { credentialId: peer.id, position, link: previous },
       ].sort((a, b) => a.credentialId.localeCompare(b.credentialId));
       const cp = await createHistoryCheckpoint(
-        doc,
         doc,
         kg,
         authority,

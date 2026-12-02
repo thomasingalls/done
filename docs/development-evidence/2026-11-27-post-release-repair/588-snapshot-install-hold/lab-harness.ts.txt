@@ -1,0 +1,563 @@
+/** TEMPORARY lab 588 (from phase 583's harness; put in scripts/performance/lab588 for a run and removed
+ * after it; never committed). The short scenario: both devices open at once and type a card (5 to 8
+ * keys and Enter) every 0.4 s. After an idle window, A runs Check history and Create; then B runs
+ * Check history and Verify, which admits the snapshot, and each device installs it. Optionally a
+ * second, larger snapshot: A types LAB_BULK cards of LAB_BULK_CHARS characters, then Create and
+ * Verify again. Every press happens between two cards in that device's typing loop, so typing
+ * keeps its focus. LAB_REDUCE=1 first waits, without typing, until each device's automatic local
+ * reduction has finished. A card is timed from its turn (slot) to its showing in the page.
+ *
+ * Env: LAB_SNAPSHOT (dir with service/A/B/seed.json), LAB_BUILD, LAB_OUT, LAB_RTT, LAB_TYPE_MS (400),
+ * LAB_IDLE_MS (30000), LAB_AFTER_MS (25000), LAB_BULK (0), LAB_BULK_CHARS (200000), LAB_REDUCE,
+ * LAB_TIMEOUT_MS. */
+import { test, expect, chromium, type Page, type BrowserContext, type Worker } from '@playwright/test';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createServer, connect, type Socket } from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
+import { startDevelopmentAccountServer } from '../../../account-service/development-server.ts';
+import { startAccountGateway } from '../../lib/account-gateway.mjs';
+import { restoreAuthenticator, type SavedCredential } from '../../../test/packaged-account/devices';
+
+const port = 54611;
+const servicePort = 54624;
+const relayPort = 54625;
+const origin = `http://localhost:${port}`;
+type Role = 'A' | 'B';
+type Actor = { role: Role; joined: boolean; code: string; credentials: SavedCredential[] };
+const SEL = '.day-panel[data-active="true"] .collection[data-section="done"] .compose-field';
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
+
+const foreign = () => {
+  try {
+    return execFileSync('pgrep', ['-fl', 'vitest|playwright test|node --test'], {
+      encoding: 'utf8',
+      timeout: 5000,
+    })
+      .split('\n')
+      .filter((l) => l.trim() && !l.includes('lab588'))
+      .map((l) => l.slice(0, 160));
+  } catch {
+    return [];
+  }
+};
+
+function startRelay(listen: number, target: number, rtt: number) {
+  const half = rtt / 2;
+  const pipe = (from: Socket, to: Socket) => {
+    let chain = Promise.resolve();
+    from.on('data', (chunk) => {
+      chain = chain.then(
+        () =>
+          new Promise<void>((r) =>
+            setTimeout(() => {
+              if (!to.destroyed) to.write(chunk);
+              r();
+            }, half),
+          ),
+      );
+    });
+    from.on('end', () => void chain.then(() => to.end()));
+    from.on('error', () => to.destroy());
+    from.on('close', () => void chain.then(() => to.destroy()));
+  };
+  const server = createServer((client) => {
+    const upstream = connect(target, '127.0.0.1');
+    pipe(client, upstream);
+    pipe(upstream, client);
+  });
+  return new Promise<{ close(): Promise<void> }>((accept) =>
+    server.listen(listen, '127.0.0.1', () =>
+      accept({ close: () => new Promise((r) => server.close(() => r())) }),
+    ),
+  );
+}
+
+/** Installed in each page (phase 583's): cards seen, compose keys, the status banner. */
+const install = () => {
+  const g = globalThis as unknown as { __lab583?: unknown };
+  if (g.__lab583) return;
+  const RX = /zq[AB]\d+w/g;
+  const state = {
+    seen: {} as Record<string, [number, number]>,
+    keys: [] as [number, number, number, string][],
+    banner: [] as [number, string][],
+  };
+  g.__lab583 = state;
+  const origin = performance.timeOrigin;
+  const mark = (el: Element) => {
+    const text = el.textContent ?? '';
+    const m = (text.length > 200 ? text.slice(0, 200) : text).match(RX);
+    if (!m) return;
+    const now = Date.now();
+    for (const id of m)
+      if (!state.seen[id]) {
+        const rec: [number, number] = [now, 0];
+        state.seen[id] = rec;
+        requestAnimationFrame(() => {
+          rec[1] = Date.now();
+        });
+      }
+  };
+  new MutationObserver((list) => {
+    for (const m of list) {
+      if (m.type === 'characterData') {
+        const c = m.target.parentElement?.closest('.card');
+        if (c) mark(c);
+        continue;
+      }
+      for (const n of m.addedNodes) {
+        if (n.nodeType === Node.TEXT_NODE) {
+          const c = n.parentElement?.closest('.card');
+          if (c) mark(c);
+          continue;
+        }
+        if (n.nodeType !== Node.ELEMENT_NODE) continue;
+        const el = n as Element;
+        const c = el.closest('.card');
+        if (c) mark(c);
+        else for (const cc of el.querySelectorAll('.card')) mark(cc);
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  let lastKd = 0,
+    lastKey = '';
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      const el = e.target as HTMLTextAreaElement | null;
+      if (!el?.classList?.contains('compose-field')) return;
+      lastKd = origin + e.timeStamp;
+      lastKey = e.key;
+    },
+    true,
+  );
+  document.addEventListener(
+    'input',
+    (e) => {
+      const el = e.target as HTMLTextAreaElement | null;
+      if (!el?.classList?.contains('compose-field')) return;
+      const rec: [number, number, number, string] = [lastKd, Date.now(), 0, lastKey];
+      state.keys.push(rec);
+      requestAnimationFrame(() => {
+        rec[2] = Date.now();
+      });
+    },
+    true,
+  );
+  let banner = '';
+  setInterval(() => {
+    const text = document.querySelector('aside.workspace-status')?.textContent ?? '';
+    if (text !== banner) {
+      banner = text;
+      state.banner.push([Date.now(), text]);
+    }
+  }, 100);
+};
+
+test.setTimeout(Number(process.env['LAB_TIMEOUT_MS'] ?? 20 * 60 * 1000));
+test('lab588 snapshot installation under typing', async () => {
+  const snapshot = process.env['LAB_SNAPSHOT']!,
+    build = process.env['LAB_BUILD']!,
+    out = process.env['LAB_OUT']!,
+    rtt = Number(process.env['LAB_RTT'] ?? 0),
+    typeMs = Number(process.env['LAB_TYPE_MS'] ?? 400),
+    idleMs = Number(process.env['LAB_IDLE_MS'] ?? 30000),
+    afterMs = Number(process.env['LAB_AFTER_MS'] ?? 25000),
+    bulk = Number(process.env['LAB_BULK'] ?? 0),
+    bulkChars = Number(process.env['LAB_BULK_CHARS'] ?? 200000),
+    reduce = process.env['LAB_REDUCE'] === '1';
+  for (const p of [port, servicePort, relayPort])
+    try {
+      execFileSync('lsof', ['-nP', `-iTCP:${p}`, '-sTCP:LISTEN'], { timeout: 5000 });
+      throw Error('lab port busy: ' + p);
+    } catch (e) {
+      if ((e as Error).message.startsWith('lab port busy')) throw e;
+    }
+  const work = join(dirname(out), 'work-' + Date.now());
+  mkdirSync(work, { recursive: true });
+  for (const name of ['service', 'A', 'B', 'seed.json'])
+    cpSync(join(snapshot, name), join(work, name), { recursive: true });
+  const actors = (JSON.parse(readFileSync(join(work, 'seed.json'), 'utf8')) as { actors: Actor[] })
+    .actors;
+  const backend = await startDevelopmentAccountServer({
+    directory: join(work, 'service'),
+    port: servicePort,
+    policy: { origin, rpId: 'localhost' },
+    networkSessions: true,
+    membershipContinuation: true,
+  });
+  const relay = rtt > 0 ? await startRelay(relayPort, servicePort, rtt) : undefined;
+  const app = await startAccountGateway({
+    port,
+    origin,
+    servicePort: relay ? relayPort : servicePort,
+    packaged: build,
+  });
+  const result: Record<string, unknown> = {
+    snapshot,
+    build,
+    rtt,
+    typeMs,
+    reduce,
+    bulk,
+    bulkChars,
+    foreignAtStart: foreign(),
+    startedAt: Date.now(),
+  };
+  const errors: string[] = [];
+  const failures: [number, Role, string, number][] = [];
+  const contexts: BrowserContext[] = [];
+  const pages: Partial<Record<Role, Page>> = {};
+  const db = new DatabaseSync(join(work, 'service', 'account.sqlite'), { readOnly: true });
+  const records = () =>
+    db
+      .prepare(
+        'SELECT sequence, admission IS NOT NULL AS admitted, length(checkpoint) AS bytes FROM history_checkpoint_records ORDER BY sequence',
+      )
+      .all();
+  const cards: Record<string, unknown>[] = [];
+  const typingErrors: string[] = [];
+  const commands: Record<string, unknown>[] = [];
+  const marks: Record<string, number> = {};
+  const localLog: { t: number; role: Role; text: string }[] = [];
+  let stopTyping = false;
+  // Work to run between two cards of a device's typing loop.
+  const actions: Record<Role, { run: (page: Page) => Promise<void>; done: (e?: unknown) => void }[]> = {
+    A: [],
+    B: [],
+  };
+  const act = (role: Role, run: (page: Page) => Promise<void>) =>
+    new Promise<void>((resolve, reject) =>
+      actions[role].push({ run, done: (e) => (e ? reject(e) : resolve()) }),
+    );
+  try {
+    const open = async (actor: Actor) => {
+      const context = await chromium.launchPersistentContext(join(work, actor.role), {
+        headless: true,
+        baseURL: origin,
+        timezoneId: 'Europe/Paris',
+        viewport: { width: 1280, height: 900 },
+      });
+      contexts.push(context);
+      context.setDefaultTimeout(60000);
+      const page = context.pages()[0] ?? (await context.newPage());
+      page.on('pageerror', (e) => errors.push(`${Date.now()} ${actor.role} pageerror ${e.message}`));
+      page.on('console', (m) => {
+        if (m.type() === 'error')
+          errors.push(`${Date.now()} ${actor.role} console ${m.text().slice(0, 300)}`);
+      });
+      page.on('response', (r) => {
+        if (!r.url().includes('/account/')) return;
+        if (r.status() >= 400)
+          failures.push([Date.now(), actor.role, new URL(r.url()).pathname, r.status()]);
+      });
+      await restoreAuthenticator(page, actor.credentials);
+      await page.goto('/');
+      await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+      await page.reload();
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, {
+        timeout: 30000,
+      });
+      const codeEntry = page.getByLabel('Unlock code', { exact: true });
+      const saved = page.getByRole('button', { name: /^Unlock Device owner|Resume device connection/ });
+      await expect
+        .poll(async () => (await codeEntry.isVisible()) || (await saved.first().isVisible()), {
+          timeout: 60000,
+        })
+        .toBe(true);
+      if (!(await codeEntry.isVisible())) await saved.first().click();
+      await codeEntry.fill(actor.code);
+      marks['unlock' + actor.role] = Date.now();
+      await page
+        .getByRole('button', {
+          name: actor.joined ? 'Unlock enrollment' : 'Confirm code and unlock with passkey',
+          exact: true,
+        })
+        .first()
+        .click({ timeout: 15000 });
+      await page.locator('.shell').waitFor({ state: 'visible', timeout: 300000 });
+      await expect
+        .poll(
+          async () =>
+            (await page.locator('#menu details[data-menu-section="Data"]').count()) > 0 &&
+            !(await page.getByRole('button', { name: 'Unlock enrollment' }).isVisible()),
+          { timeout: 300000, intervals: [100] },
+        )
+        .toBe(true);
+      await page.locator(SEL).waitFor({ state: 'attached', timeout: 120000 });
+      await page.evaluate(install);
+      marks['ready' + actor.role] = Date.now();
+      return page;
+    };
+    const dataMenu = async (page: Page) => {
+      const trigger = page.getByRole('button', { name: 'Open menu', exact: true });
+      if ((await trigger.isVisible()) && (await page.locator('.shell').getAttribute('data-menu')) !== 'open')
+        await trigger.click();
+      const section = page.locator('#menu details[data-menu-section="Data"]');
+      if ((await section.getAttribute('open')) === null) await section.locator('summary').click();
+    };
+    const panel = (page: Page) => page.getByRole('region', { name: 'History maintenance', exact: true });
+    const openPanel = async (page: Page) => {
+      await dataMenu(page);
+      if (!(await panel(page).isVisible()))
+        await page.getByRole('button', { name: 'History maintenance', exact: true }).click();
+    };
+    const localText = (page: Page) =>
+      page
+        .locator('section[aria-label="History on this device"]')
+        .first()
+        .textContent({ timeout: 2000 })
+        .catch(() => '(not shown)');
+    const typeLoop = async (role: Role) => {
+      const page = pages[role]!;
+      const compose = page.locator(SEL);
+      let k = 0,
+        n = 0,
+        t0 = Date.now();
+      while (!stopTyping) {
+        let slot = t0 + k * typeMs;
+        const wait = slot - Date.now();
+        if (wait > 0) await sleep(wait);
+        else if (wait < -typeMs) {
+          t0 = Date.now() - k * typeMs;
+          slot = Date.now();
+        }
+        if (stopTyping) break;
+        for (const a of actions[role].splice(0)) {
+          const s = Date.now();
+          try {
+            await a.run(page);
+            a.done();
+          } catch (e) {
+            a.done(e);
+          }
+          // The action's time is not a card's: start the next card's turn from now.
+          if (Date.now() - s > typeMs) {
+            t0 = Date.now() - k * typeMs;
+            slot = Date.now();
+          }
+        }
+        const id = `zq${role}${++n}w`;
+        const ready = Date.now();
+        try {
+          await compose.focus({ timeout: 30000 });
+          let held = 0;
+          const clear = await compose.evaluate(
+            (el) => !(el as HTMLTextAreaElement).readOnly && (el as HTMLTextAreaElement).value === '',
+          );
+          if (!clear) {
+            const h0 = Date.now();
+            await page.waitForFunction(
+              (sel) => {
+                const el = document.querySelector(sel) as HTMLTextAreaElement | null;
+                return !!el && !el.readOnly && el.value === '';
+              },
+              SEL,
+              { polling: 10, timeout: 30000 },
+            );
+            held = Date.now() - h0;
+          }
+          for (const ch of id) await page.keyboard.type(ch);
+          const enter = Date.now();
+          await page.keyboard.press('Enter');
+          cards.push({ id, role, k, slot, ready, held, enter, acked: Date.now() });
+        } catch (e) {
+          typingErrors.push(`${role} ${id} ${Date.now()} ${String(e).slice(0, 200)}`);
+          cards.push({ id, role, k, slot, ready, error: true });
+          await sleep(200);
+        }
+        k++;
+      }
+    };
+    const isEnabled = (role: Role) =>
+      panel(pages[role]!)
+        .getByRole('button', { name: 'Check history', exact: true })
+        .isEnabled({ timeout: 1000 })
+        .catch(() => false);
+    const visible = (role: Role, name: string) =>
+      panel(pages[role]!)
+        .getByRole('button', { name, exact: true })
+        .isVisible()
+        .catch(() => false);
+    const poll = async (until: () => Promise<boolean>, ms: number) => {
+      const deadline = Date.now() + ms;
+      while (Date.now() < deadline) {
+        if (await until()) return true;
+        await sleep(100);
+      }
+      return false;
+    };
+    const command = async (name: string, role: Role, button: string) => {
+      const entry: Record<string, unknown> = { name, role, button };
+      commands.push(entry);
+      entry['checkAt'] = Date.now();
+      await act(role, async (page) => {
+        await openPanel(page);
+        await panel(page).getByRole('button', { name: 'Check history', exact: true }).click();
+      });
+      entry['shown'] = await poll(async () => (await isEnabled(role)) && (await visible(role, button)), 120000);
+      if (!entry['shown']) {
+        entry['panel'] = await panel(pages[role]!)
+          .evaluate((s) => ({
+            text: (s.textContent ?? '').slice(0, 1500),
+            buttons: [...s.querySelectorAll('button')].map((b) => b.textContent),
+          }))
+          .catch((e) => String(e));
+        return entry;
+      }
+      await act(role, (page) =>
+        panel(page).getByRole('button', { name: button, exact: true }).click({ timeout: 10000 }),
+      );
+      entry['clickAt'] = Date.now();
+      entry['began'] = await poll(async () => !(await isEnabled(role)), 10000);
+      entry['ok'] = await poll(() => isEnabled(role), 600000);
+      entry['endAt'] = Date.now();
+      entry['records'] = records();
+      return entry;
+    };
+
+    const actorA = actors.find((x) => x.role === 'A')!,
+      actorB = actors.find((x) => x.role === 'B')!;
+    pages.A = await open(actorA);
+    pages.B = await open(actorB);
+    if (reduce) {
+      for (const role of ['A', 'B'] as const) await dataMenu(pages[role]!);
+      const deadline = Date.now() + 300000;
+      const last: Record<string, string> = {};
+      for (;;) {
+        let done = 0;
+        for (const role of ['A', 'B'] as const) {
+          const text = (await localText(pages[role]!)) ?? '';
+          if (text !== last[role]) {
+            last[role] = text;
+            localLog.push({ t: Date.now(), role, text: text.slice(0, 300) });
+          }
+          if (/was reduced at|has been reduced/.test(text)) done++;
+        }
+        if (done === 2 || Date.now() > deadline) break;
+        await sleep(1000);
+      }
+      marks['reduced'] = Date.now();
+      await sleep(15000);
+    }
+    const typing = [typeLoop('A'), typeLoop('B')];
+    marks['typing'] = Date.now();
+    await sleep(idleMs);
+    marks['idleEnd'] = Date.now();
+    const round = async (n: number) => {
+      // After its snapshot is admitted elsewhere, A's saved attempt is reconciled by Resume first.
+      if (n > 1) {
+        const r = await command('resume' + n, 'A', 'Resume history snapshot');
+        if (!r['shown']) commands.pop();
+      }
+      const c = await command('create' + n, 'A', 'Create history snapshot');
+      const v = c['ok'] ? await command('verify' + n, 'B', 'Verify history snapshot') : undefined;
+      marks['admitted' + n] = Date.now();
+      await sleep(afterMs);
+      marks['after' + n] = Date.now();
+      return v?.['ok'] === true;
+    };
+    const first = await round(1);
+    if (first && bulk > 0) {
+      await act('A', async (page) => {
+        const compose = page.locator(SEL);
+        for (let i = 0; i < bulk; i++) {
+          await compose.focus();
+          await compose.fill(`zqA${900000 + i}w ` + 'bulk text '.repeat(Math.ceil(bulkChars / 10)).slice(0, bulkChars));
+          await page.keyboard.press('Enter');
+          await page.waitForFunction(
+            (sel) => {
+              const el = document.querySelector(sel) as HTMLTextAreaElement | null;
+              return !!el && !el.readOnly && el.value === '';
+            },
+            SEL,
+            { polling: 50, timeout: 60000 },
+          );
+        }
+      });
+      marks['bulk'] = Date.now();
+      await sleep(15000);
+      await round(2);
+    }
+    marks['stopTyping'] = Date.now();
+    stopTyping = true;
+    await Promise.all(typing);
+    const typed = cards.filter((c) => !c.error).map((c) => c.id as string);
+    const settleDeadline = Date.now() + 120000;
+    let missing: Record<Role, string[]> = { A: [], B: [] };
+    while (Date.now() < settleDeadline) {
+      const seenA = (await pages.A!.evaluate(() => Object.keys((globalThis as any).__lab583.seen))) as string[];
+      const seenB = (await pages.B!.evaluate(() => Object.keys((globalThis as any).__lab583.seen))) as string[];
+      const a = new Set(seenA),
+        b = new Set(seenB);
+      missing = { A: typed.filter((id) => !a.has(id)), B: typed.filter((id) => !b.has(id)) };
+      if (!missing.A.length && !missing.B.length) break;
+      await sleep(1000);
+    }
+    marks['settled'] = Date.now();
+    result['missingAfterSettle'] = { A: missing.A.slice(0, 50), B: missing.B.slice(0, 50), counts: [missing.A.length, missing.B.length] };
+    const workerDump = async (role: Role) => {
+      let best: { q: unknown[] } | undefined;
+      for (const w of pages[role]!.workers()) {
+        const got = await (w as Worker)
+          .evaluate(() => {
+            const l = (globalThis as any).__lab588;
+            return l ? { realm: 'worker:' + location.pathname, m: l.m, q: l.q, gaps: l.gaps } : null;
+          })
+          .catch(() => null);
+        if (got && (!best || got.q.length > best.q.length)) best = got;
+      }
+      if (best && best.q.length) return best;
+      return pages[role]!.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const bc = new BroadcastChannel('lab588');
+            const nonce = String(Math.random());
+            const replies: { realm?: string; q?: unknown[] }[] = [];
+            setTimeout(() => {
+              bc.close();
+              replies.sort((x, y) => (y.q?.length ?? 0) - (x.q?.length ?? 0));
+              resolve({ ...(replies.find((r) => r.realm?.startsWith('worker')) ?? { none: true }), via: 'channel' });
+            }, 3000);
+            bc.onmessage = (event: MessageEvent) => {
+              const m = event.data as { nonce?: string };
+              if (m?.nonce === nonce) replies.push(m as never);
+            };
+            bc.postMessage({ dump: true, nonce });
+          }),
+      );
+    };
+    result['worker'] = { A: await workerDump('A'), B: await workerDump('B') };
+    result['pageLab'] = {
+      A: await pages.A!.evaluate(() => (globalThis as any).__lab588 ?? null),
+      B: await pages.B!.evaluate(() => (globalThis as any).__lab588 ?? null),
+    };
+    result['page'] = {
+      A: await pages.A!.evaluate(() => (globalThis as any).__lab583),
+      B: await pages.B!.evaluate(() => (globalThis as any).__lab583),
+    };
+    result['local'] = { A: await localText(pages.A!), B: await localText(pages.B!) };
+    result['records'] = records();
+    result['foreignAtEnd'] = foreign();
+  } finally {
+    stopTyping = true;
+    result['marks'] = marks;
+    result['cards'] = cards;
+    result['commands'] = commands;
+    result['localLog'] = localLog;
+    result['typingErrors'] = typingErrors.slice(0, 300);
+    result['failures'] = failures;
+    result['errors'] = errors.slice(0, 300);
+    result['endedAt'] = Date.now();
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, JSON.stringify(result));
+    db.close();
+    for (const c of contexts) await c.close().catch(() => {});
+    await app.close().catch(() => {});
+    await relay?.close().catch(() => {});
+    await backend.close().catch(() => {});
+    rmSync(work, { recursive: true, force: true });
+  }
+});

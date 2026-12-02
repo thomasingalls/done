@@ -1,0 +1,178 @@
+{
+  "phase": 586,
+  "base": "06e26af1d plus the four phases signed as b67fa9565 (same tree), plus phase 585's record",
+  "worktree": "/Users/thomasingalls/Code/done/.claude/worktrees/agent-a322bca7a41e99212",
+  "built": true,
+  "securityReviewOwed": true,
+  "operatorDecision": "small fix now, record your design for the format change and call it out loudly for codex, and remind me about it before i pass work for review to codex",
+  "files": {
+    "src/crdt/reductionInputCut.ts": {
+      "change": "added",
+      "sha256": "ccb3895eae6732dfd9b63593aa9dfa8f8bd0b2a8816fd930b105b78f87b33396"
+    },
+    "src/crdt/accountReceive.ts": {
+      "change": "modified",
+      "baseSha256": "95182ae37e81becc0c14141b90a63c5266958343400fdfdda7276a7c36d95201",
+      "sha256": "a8db813272b8bc249f3043e85aff08d54964964ba7e94766268a294ef2cf5f4b"
+    },
+    "src/crdt/contentStore.ts": {
+      "change": "modified",
+      "baseSha256": "d346e402cbfb8582e79ed53266787cb1118b43b64a0f2f1158a7ba0052ae15a3",
+      "sha256": "6638508652bd7262c886a09da48b282324419f7ea6d759c88b5934a663e25cab"
+    },
+    "src/crdt/localRetentionStorage.ts": {
+      "change": "modified",
+      "baseSha256": "165d9a3b66cbc8037b108666679405d24adc925a4802aabdfa9ddfefc893d646",
+      "sha256": "70d289d0fdef9ef7e00e28a2b5e839e2adf66de48cbe26dd951eee9b37d21052"
+    },
+    "test/reductionInputCut.test.ts": {
+      "change": "added",
+      "sha256": "57d95e4c07e2d00780d4d98c7b5620db910cc9f912cc74d7fa3d6f202ab4fa15"
+    },
+    "test/reductionInputCutQueue.test.ts": {
+      "change": "added",
+      "sha256": "a5c25de253510a61722f35d84c5b9a59cc37244568d7889e020a655ab550cfb1"
+    }
+  },
+  "lastCutPoint": "src/crdt/localRetentionStorage.ts:292, cut.last(), immediately before the replace exchange",
+  "gate": {
+    "fixture": "565i/lab/snap-2000, device A, 14,435 rows",
+    "build": "the released flags plus VITE_ACCOUNT_LEDGER_PROFILE=1, vite build into scratch",
+    "idleInFieldMs": [
+      3.8,
+      1.8,
+      2.0,
+      1.8,
+      1.7,
+      1.8,
+      1.7,
+      1.8,
+      2.3,
+      3.0
+    ],
+    "attempts": [
+      {
+        "firstKeyAfterFenceMs": 4.2,
+        "ended": "cut before the reserve",
+        "fenceMs": 16.9,
+        "keyInFieldMs": [
+          14.1
+        ]
+      },
+      {
+        "firstKeyAfterFenceMs": 151.0,
+        "ended": "cut after the reserve",
+        "fenceMs": 204.6,
+        "keyInFieldMs": [
+          55.2
+        ]
+      },
+      {
+        "firstKeyAfterFenceMs": 331.7,
+        "ended": "completed (not cut)",
+        "fenceMs": 478.3,
+        "keyInFieldMs": [
+          149.2,
+          43.9
+        ]
+      }
+    ],
+    "typed": 17,
+    "inCard": 17,
+    "pageErrors": 0,
+    "rowsBefore": 14435,
+    "rowsAfter": 11,
+    "control": "phase 585 base1: fence 598 ms, keys 73 to 600 ms late",
+    "raw": {
+      "result.json": "c82487ef0fc3a23a8616e03e604319726bd50f94aadf70e9654362f3a2c614b4",
+      "notes.json": "01849c05343a263b6882ff88a253ce010fb5c2a5bc26bf644fa94733d7117e57",
+      "probe-init.js (phase 574's, unchanged)": "1d24597ed94bec4528e2ecf648c1f50bbd85f2578959913f52b6d89923ba839a",
+      "where": "scratchpad/586b/runs/gate1/ (outside git)"
+    }
+  },
+  "packagedSpec": {
+    "file": "test/packaged-account/recovered-reduction.spec.ts",
+    "result": "2 passed",
+    "log": "7e08f042f43f4bc4be167bf26fa79d6c1ff3268b32d365d1b03ec6a8140da27e"
+  },
+  "unitTests": {
+    "files": [
+      "test/reductionInputCut.test.ts",
+      "test/reductionInputCutQueue.test.ts",
+      "test/workerWorkspaceQueues.test.ts",
+      "test/windowAccountMirrorRebind.test.ts",
+      "test/retentionFenceCollision.test.ts",
+      "test/windowJoinedMirror.test.ts",
+      "test/localRetentionStorage.test.ts"
+    ],
+    "result": "7 files, 96 passed, at the final code",
+    "log": "981933c46ae036b9096afc0c827527f8970b0170d3a63bffa81b6e228ccbff7f"
+  },
+  "variants": "variants.json: 12 caught, 1 not caught (V10, defence in depth by reading)",
+  "lock": "taken once for the gate, the packaged spec and the variant pass (13:15:25 to 13:20:11), released by its trap; an earlier waiter was stopped before it took the lock",
+  "refusedToolCalls": [],
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-29",
+    "securityReview": "this is not one; the phase joins the operator's bulk Codex review",
+    "committedBy": "not the coordinating session; cut as a patch for the operator to sign, at their standing request of 2026-11-29",
+    "productCodeChangedAtReview": false,
+    "testFilesChangedAtReview": [
+      "test/reductionInputCut.test.ts",
+      "test/historyCommandSteps.test.ts"
+    ],
+    "mergedOnto": "the main working copy holding phase 584 (tree 93293c293bd04e13db4d06298419180961df104e); accountReceive.ts is the builder's change applied to the main copy's file; the registry line moved from 978 to 983",
+    "ownVariants": {
+      "count": 4,
+      "what": {
+        "C1": "with a watcher present no failure after the first write closes the session, not only the watcher's own cut",
+        "C2": "the owner runs the commit without the watcher: input never ends an attempt",
+        "C3": "the owner closes the session on any failure after the first write, the watcher's cut included",
+        "C4": "the owner does not hand the watcher to the commit's storage steps: input ends an attempt only before its first read"
+      },
+      "notCaughtByDeliveredTests": [
+        "C2",
+        "C3",
+        "C4"
+      ],
+      "afterAdding": {
+        "C2": "caught",
+        "C3": "caught",
+        "C4": "caught"
+      }
+    },
+    "casesAdded": [
+      "writing saved by the same open owner after a cut past the reserve takes sequence numbers above the burned range; the owner then reduces and a cold owner opens the result (no variant of its own)",
+      "the owner's wiring of the watcher, pinned as source text (C2, C3, C4)"
+    ],
+    "runAgain": {
+      "twoUnitFiles": "40 passed as handed back, 42 with the added cases",
+      "sevenUnitFiles": "98 passed",
+      "browser": "A fresh `pnpm build`, a released-flags send-cost build, and the packaged `recovered-reduction` file once under the shared lock: 2 passed in 52 s (`review-browser.log.gz`). It reduces a store through the changed commit in a browser, with no key pressed during the commit.",
+      "notRunAgain": [
+        "the browser gate with keys during a commit",
+        "the builder's 13 variants"
+      ]
+    },
+    "forTheOperator": [
+      "a key pressed once the switch has begun still waits (about 150 to 300 ms at 2,000 positions), and that grows with history",
+      "worst case before the switch about 100 to 135 ms",
+      "a cut attempt is retried after 60 s and ten quiet seconds; someone who never pauses never reduces, as before",
+      "one browser run, a desktop, one size"
+    ],
+    "bookkeeping": {
+      "censusSources": 533,
+      "testFiles": 789,
+      "requiredTestFiles": 783,
+      "planObligations": 1153,
+      "planUnresolved": 576,
+      "constructionRegistryLine": "978 to 983"
+    },
+    "missedAtReview": {
+      "what": "phase 575's source-text case in test/historyCommandSteps.test.ts failed on this phase's wiring; that file was not run by the builder or at review",
+      "foundBy": "the builder of phase 590, working on top of this phase",
+      "repair": "the expectation names fencedReductionCommit(enqueue, …) and pins in reductionInputCut.ts that it calls the queue as before; the patch was cut again before the operator signed it",
+      "runAfter": "the five test files that read product source text: 148 passed"
+    }
+  }
+}

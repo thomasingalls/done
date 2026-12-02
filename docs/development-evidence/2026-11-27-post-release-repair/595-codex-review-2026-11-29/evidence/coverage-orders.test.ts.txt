@@ -1,0 +1,26 @@
+// @vitest-environment node
+import { it, expect } from 'vitest';
+import { Y, sameDocState } from '../src/crdt/yjs';
+import { verifyInboundCoverage } from '../src/crdt/inboundLedger';
+it('equal identifiers can conceal different live text with both originals present',()=>{
+  function written(s:string) {
+    const d=new Y.Doc({gc:false}); d.clientID=251;
+    d.getText('draft').insert(0,s); const u=Y.encodeStateAsUpdate(d); d.destroy(); return u;
+  }
+  const left=written('ABC'), right=written('XYZ');
+  function replay(updates:Uint8Array[]) { const d=new Y.Doc({gc:false}); for(const u of updates) Y.applyUpdate(d,u); return d; }
+  const a=replay([left,right]),b=replay([right,left]);
+  expect(a.getText('draft').toString()).toBe('ABC'); expect(b.getText('draft').toString()).toBe('XYZ');
+  expect(sameDocState(a,b)).toBe(false);
+  const rows=[left,right].map((bytes,i)=>({seq:i+1,gen:1,kind:'update' as const,bytes:new Uint8Array(bytes)}));
+  expect(()=>verifyInboundCoverage(rows,[left,right] as any)).not.toThrow();
+  a.destroy();b.destroy();
+});
+it('equivalent compacted content need not have a row with the received wire bytes',()=>{
+  const d=new Y.Doc({gc:false}), updates:Uint8Array<ArrayBuffer>[]=[];
+  d.on('update',(u:Uint8Array)=>updates.push(new Uint8Array(u)));
+  d.getText('draft').insert(0,'A');d.getText('draft').insert(1,'B');
+  const combined=new Uint8Array(Y.encodeStateAsUpdate(d));
+  expect(updates.every(u=>!Buffer.from(u).equals(Buffer.from(combined)))).toBe(true);
+  expect(()=>verifyInboundCoverage([{seq:3,gen:1,kind:'state',bytes:combined}],updates)).not.toThrow();d.destroy();
+});

@@ -1,0 +1,64 @@
+{
+  "fixture": {
+    "provisionMs": 90.60000038146973,
+    "bytes": 3510318,
+    "count": 12000
+  },
+  "trace": {
+    "rows": [
+      [
+        1796137443848.0999,
+        "trusted-enter"
+      ],
+      [
+        1796137443848.7998,
+        "entry",
+        1,
+        "local"
+      ],
+      [
+        1796137443848.7998,
+        "grant",
+        1,
+        "local"
+      ],
+      [
+        1796137443963.5999,
+        "command-fork-start"
+      ],
+      [
+        1796137444041.5999,
+        "command-fork-end"
+      ],
+      [
+        1796137444275.2998,
+        "append-journal-start"
+      ],
+      [
+        1796137444277.0999,
+        "append-journal-end"
+      ],
+      [
+        1796137444277.0999,
+        "journalled",
+        109
+      ],
+      [
+        1796137444393.5999,
+        "release",
+        1,
+        "local"
+      ],
+      [
+        1796137444403.4,
+        "card-dom"
+      ],
+      [
+        1796137444405.2998,
+        "card-frame"
+      ]
+    ],
+    "dropped": 0,
+    "aggregates": {}
+  }
+}

@@ -3,6 +3,7 @@ import { parseHistoryMaintenanceProgress } from '../account/historyMaintenance';
 import { approvalProgress } from '../account/approvalProgress';
 import { completedRetainedConnection } from '../account/membershipConnection';
 import { archiveNativeRotation } from '../account/deviceRemovalVault';
+import { verifyLostRecoveryProgress } from '../account/lostRecoveryProgress';
 import { same } from '../../account-protocol/admission';
 import type { CustodyRecord } from './custodyRecord';
 import type { SessionTask } from './writeSession';
@@ -62,6 +63,8 @@ export async function retentionAttemptsSettled(
             ? (raw as { previous: unknown }).previous
             : raw;
         if (legacy === null) return true;
+        if ((legacy as { kind?: string }).kind === 'lost-device-recovery')
+          return kind === 'joined' && completedRecovery(legacy, owner.source);
         const certification = (legacy as { content?: { certification?: unknown } }).content
           ?.certification;
         return (
@@ -75,4 +78,24 @@ export async function retentionAttemptsSettled(
   }
   task.step(() => {});
   return true;
+}
+
+/** Phase 582. A lost-device recovery resumes only until its installation exists
+ * (`lostDeviceRecovery.ts`), and the custody permit above admits only an active installation. The
+ * ceremony is settled when its own verified outcome, key sealed, is exactly the authority this
+ * device installed. Read only: the record stays where it is. */
+async function completedRecovery(
+  raw: unknown,
+  source: Parameters<Parameters<typeof withAccountProgressCustody>[5]>[0]['source'],
+) {
+  if (source.kind !== 'joined') return false;
+  try {
+    const { progress, authority } = await verifyLostRecoveryProgress(
+      raw,
+      source.authority.base.pin,
+    );
+    return progress.key !== null && authority !== null && same(authority, source.authority);
+  } catch {
+    return false;
+  }
 }

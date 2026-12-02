@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""Phase 569: for each history command in a recorder run, the time from the click to its first
+request, between its requests, and from its last own request to the result being seen."""
+import json, sys
+for path in sys.argv[1:]:
+    d = json.load(open(path))
+    print('==', path.split('/')[-1])
+    for m in d['marks']:
+        w = [e for e in d['log'] if e['device'] == m['device'] and m['start'] <= e['t'] <= m['end']
+             and e['path'] in ('/account/history/v1/checkpoint', '/account/delivery/read-v2')]
+        ts = [m['start']] + [e['t'] for e in w]
+        gaps = [ts[i + 1] - ts[i] for i in range(len(ts) - 1)]
+        names = [e.get('what', '').split(' ')[0] for e in w]
+        print(f"  {m['label']:8} page {m.get('pageMs', '-'):>5} ms, total {m['end'] - m['start']:5} ms; click->first and gaps:",
+              ' '.join(f'{n}+{g}' for n, g in zip(names, gaps)))

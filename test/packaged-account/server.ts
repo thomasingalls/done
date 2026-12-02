@@ -75,9 +75,10 @@ export const startBackend = (
   state: string,
   networkSessions = false,
   membershipContinuation = false,
+  script = 'scripts/serve-account-service.mjs',
 ) =>
   startProcess(
-    'scripts/serve-account-service.mjs',
+    script,
     'Account API development:',
     state,
     resolve('dist'),

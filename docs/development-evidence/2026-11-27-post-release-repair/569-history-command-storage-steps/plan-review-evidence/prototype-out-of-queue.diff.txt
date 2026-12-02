@@ -1,0 +1,592 @@
+diff --git a/src/crdt/accountReceive.ts b/src/crdt/accountReceive.ts
+index a9db7e9b3..38573f51b 100644
+--- a/src/crdt/accountReceive.ts
++++ b/src/crdt/accountReceive.ts
+@@ -31,6 +31,9 @@ import { RetiredHistoryRequired, type RetiredCut } from './retainedHistory';
+ import type { PreparedReceiveFinish } from './admissionQueue';
+ import type { createLocalBaselineShadow, BaselineShadowResult } from './localBaselineShadow';
+ import { createCpuBudget, cpuCheckpoint } from './cpuBudget';
++import { begin as labBegin, end as labEnd, timed as labTimed, add as labAdd } from './lab569';
++import { HistoryRefusal as LabHistoryRefusal } from '../account/historyFailure';
++let labHistoryTail: Promise<unknown> = Promise.resolve();
+ import { createAuthorityAuthentication } from './accountAuthority';
+ import {
+   authenticateJoinedAccountRows,
+@@ -3472,14 +3475,8 @@ async function openAccountReceiveOwner(
+       },
+       ...(access && !account.detached
+         ? {
+-            history: (command: import('../account/historyMaintenance').HistoryMaintenanceCommand) =>
+-              runCaptureTask(async (task) => {
+-                await assertCurrent(task);
+-                // Even an empty prepared receipt retains a checked authority context until its
+-                // final handoff. History refreshes that context; never invalidate a pending one.
+-                // New receives cannot stage while this serialized storage task is running.
+-                if (pendingPromotions) throw new HistoryReceivePending();
+-                const refreshCustody = async () => {
++            history: (command: import('../account/historyMaintenance').HistoryMaintenanceCommand) => {
++              const refreshCustody = async (task: SessionTask) => {
+                   try {
+                     // History owns only its encrypted progress and shared seal reservations. Refresh
+                     // the live custody fence after both success and an interrupted reservation.
+@@ -3525,9 +3522,102 @@ async function openAccountReceiveOwner(
+                     throw cause;
+                   }
+                 };
++              if (import.meta.env?.['VITE_LAB569_OQ'] === '1') {
++                const paceSpec = String(import.meta.env?.['VITE_LAB569_PACE'] ?? '');
++                const pace = /^\d+,\d+$/.test(paceSpec)
++                  ? { burst: Number(paceSpec.split(',')[0]), intervalMs: Number(paceSpec.split(',')[1]) }
++                  : undefined;
++                const outside = () =>
++                  runNetworkTask(async (network) => {
++                    const fenceBase = base;
++                    let fenceRecord: typeof expectedRecord | undefined;
++                    const fence = () => {
++                      if (
++                        handoff ||
++                        base !== fenceBase ||
++                        (fenceRecord !== undefined && expectedRecord !== fenceRecord)
++                      )
++                        throw new LabHistoryRefusal(
++                          'history-authority-changed',
++                          'Account changed during history maintenance',
++                        );
++                    };
++                    const hop = <T,>(work: (task: SessionTask) => Promise<T>) =>
++                      runCaptureTask(async (task) => {
++                        await assertCurrent(task);
++                        task.step(fence);
++                        if (fenceRecord === undefined) {
++                          if (pendingPromotions) throw new HistoryReceivePending();
++                          fenceRecord = expectedRecord;
++                        }
++                        return work(task);
++                      });
++                    const write = async <T,>(work: (task: SessionTask) => Promise<T>): Promise<T> => {
++                      for (let attempt = 0; ; attempt++) {
++                        try {
++                          return await runCaptureTask(async (task) => {
++                            await assertCurrent(task);
++                            task.step(fence);
++                            if (pendingPromotions) throw new HistoryReceivePending();
++                            try {
++                              return await work(task);
++                            } finally {
++                              await refreshCustody(task);
++                              fenceRecord = expectedRecord;
++                            }
++                          });
++                        } catch (cause) {
++                          if (!(cause instanceof HistoryReceivePending) || attempt >= 200) throw cause;
++                          labAdd('writeWait', 25);
++                          await network.wait(() => new Promise((r) => setTimeout(r, 25)));
++                        }
++                      }
++                    };
++                    labBegin(command);
++                    let labOutcome = 'error';
++                    try {
++                      const { runOutsideHistoryMaintenance } = await network.wait(
++                        () => import('./historyOwner'),
++                      );
++                      const labResult = await runOutsideHistoryMaintenance(
++                        {
++                          network,
++                          fence,
++                          hop,
++                          write,
++                          kind: joined ? 'joined' : 'promotion',
++                          slotId: options.slotId,
++                          code: options.code,
++                          ...(pace ? { pace } : {}),
++                        },
++                        command,
++                        access,
++                      );
++                      labOutcome = JSON.stringify(labResult).slice(0, 200);
++                      return labResult;
++                    } catch (labCause) {
++                      labOutcome =
++                        'throw ' + String((labCause as Error)?.message ?? labCause).slice(0, 200);
++                      throw labCause;
++                    } finally {
++                      labEnd(command, labOutcome);
++                    }
++                  });
++                const flight = labHistoryTail.then(outside, outside);
++                labHistoryTail = flight.catch(() => {});
++                return flight;
++              }
++              return runCaptureTask(async (task) => {
++                await assertCurrent(task);
++                // Even an empty prepared receipt retains a checked authority context until its
++                // final handoff. History refreshes that context; never invalidate a pending one.
++                // New receives cannot stage while this serialized storage task is running.
++                if (pendingPromotions) throw new HistoryReceivePending();
++                labBegin(command);
++                let labOutcome = 'error';
+                 try {
+                   const { runNativeHistoryMaintenance } = await import('./historyOwner');
+-                  return await runNativeHistoryMaintenance(
++                  const labResult = await runNativeHistoryMaintenance(
+                     {
+                       task,
+                       kind: joined ? 'joined' : 'promotion',
+@@ -3537,10 +3627,17 @@ async function openAccountReceiveOwner(
+                     command,
+                     access,
+                   );
++                  labOutcome = JSON.stringify(labResult).slice(0, 200);
++                  return labResult;
++                } catch (labCause) {
++                  labOutcome = 'throw ' + String((labCause as Error)?.message ?? labCause).slice(0, 200);
++                  throw labCause;
+                 } finally {
+-                  await refreshCustody();
++                  await labTimed('refreshCustody', () => refreshCustody(task));
++                  labEnd(command, labOutcome);
+                 }
+-              }),
++              });
++            },
+             remove: (target: string) =>
+               runCaptureTask(async (task) => {
+                 await assertCurrent(task);
+diff --git a/src/crdt/historyOwner.ts b/src/crdt/historyOwner.ts
+index 1a878a9b3..22a97eb61 100644
+--- a/src/crdt/historyOwner.ts
++++ b/src/crdt/historyOwner.ts
+@@ -32,6 +32,8 @@ import { hex, random } from './custodyCrypto';
+ import type { ScopedAccess } from '../account/scopedTransport';
+ import { HistoryRefusal, type HistoryFailureCode } from '../account/historyFailure';
+ import type { Diagnostic } from '../../account-protocol/diagnostics';
++import { add as labAdd, timed as labTimed, tagHistoryRead } from './lab569';
++import type { SessionTask } from './writeSession';
+ 
+ /** Why a read of accepted writing returned nothing, from the transport's own closed diagnostic
+  * vocabulary (phase 551). A named service hint is unsigned and only chooses the sentence. */
+@@ -67,7 +69,21 @@ export async function runNativeHistoryMaintenance(
+   access: ScopedAccess,
+ ) {
+   const { task, kind, slotId, code } = input;
+-  return withNativeHistorySource(input, async (source) => {
++  const labT0 = performance.now();
++  return withNativeHistorySource(input, async (source0) => {
++    labAdd('sourceOpen', performance.now() - labT0);
++    const source = {
++      ...source0,
++      sign: async (bytes: Uint8Array<ArrayBuffer>) => {
++        const s = performance.now();
++        try {
++          return await source0.sign(bytes);
++        } finally {
++          labAdd('sign', performance.now() - s);
++        }
++      },
++      local: () => labTimed('local', () => source0.local()),
++    };
+     const timeline = await verifyCheckpointTimeline(
+         source.base,
+         source.proofs,
+@@ -87,9 +103,13 @@ export async function runNativeHistoryMaintenance(
+         );
+       return historyMembership(state);
+     };
+-    const exchange = createHistoryTransport(authority, access, task.signal);
++    const exchange0 = createHistoryTransport(authority, access, task.signal);
++    const exchange = ((request: Parameters<typeof exchange0>[0]) =>
++      labTimed('x:' + request.action, () => exchange0(request))) as typeof exchange0;
+     const read = async (request: Uint8Array<ArrayBuffer>) => {
+       let seen: Diagnostic['code'] | undefined;
++      const labR = performance.now();
++      tagHistoryRead(request);
+       const page = await privateDeliveryPost(
+         p.pin,
+         access,
+@@ -103,6 +123,7 @@ export async function runNativeHistoryMaintenance(
+         },
+         true,
+       );
++      labAdd('read', performance.now() - labR);
+       guard();
+       if (!page)
+         throw new HistoryRefusal(
+@@ -160,7 +181,7 @@ export async function runNativeHistoryMaintenance(
+       heads: HistoryCheckpoint['heads'],
+       sources: HistoryCheckpoint['sources'],
+     ) =>
+-      readHistorySource({
++      labTimed('replay', () => readHistorySource({
+         base: source.base,
+         proofs: source.proofs,
+         earlySuccessor: source.earlySuccessor,
+@@ -178,8 +199,10 @@ export async function runNativeHistoryMaintenance(
+         sign: source.sign,
+         read,
+         exchange,
+-      });
++      }));
++    const labC0 = performance.now();
+     return withHistoryCustody(task, kind, slotId, code, async (custody) => {
++      labAdd('custodyOpen', performance.now() - labC0);
+       if (custody.credentialId !== source.producer || !same(membershipState(custody.authority), p))
+         throw new HistoryRefusal('history-authority-changed', 'History custody and source differ');
+       return runHistoryMaintenance(
+@@ -194,7 +217,7 @@ export async function runNativeHistoryMaintenance(
+               const local = await source.local();
+               try {
+                 guard();
+-                return await createHistoryCheckpoint(
++                return await labTimed('createCp', () => createHistoryCheckpoint(
+                   accepted,
+                   local,
+                   source.keys.get(p.generation)!,
+@@ -204,7 +227,7 @@ export async function runNativeHistoryMaintenance(
+                   prior,
+                   source.sign,
+                   sources,
+-                );
++                ));
+               } finally {
+                 local.destroy();
+               }
+@@ -220,14 +243,14 @@ export async function runNativeHistoryMaintenance(
+             );
+             try {
+               guard();
+-              return await admitHistoryCheckpoint(
++              return await labTimed('admitCp', () => admitHistoryCheckpoint(
+                 checkpoint,
+                 source.keys.get(p.generation)!,
+                 authority,
+                 source.producer,
+                 accepted,
+                 source.sign,
+-              );
++              ));
+             } finally {
+               accepted.destroy();
+             }
+@@ -246,8 +269,299 @@ export async function runNativeHistoryMaintenance(
+             }),
+         },
+         command,
+-        { signal: task.signal, load: custody.load, replace: custody.replace, exchange },
++        {
++          signal: task.signal,
++          load: () => labTimed('load', () => custody.load()),
++          replace: (before, next) => labTimed('save', () => custody.replace(before, next)),
++          exchange,
++        },
+       );
+     });
+   });
+ }
++
++/** TEMPORARY lab 569i prototype (scratch only, never committed): the same command, with network,
++ * replay and checkpoint computation outside the serialized storage tail. `hop` runs a short
++ * storage task that first re-checks custody against the receive owner's expected record;
++ * `write` additionally refreshes that record after the custody write. Keys and the signing
++ * CryptoKey are copied out of the first hop and erased when the command settles. */
++export async function runOutsideHistoryMaintenance(
++  input: {
++    network: SessionTask;
++    fence(): void;
++    hop<T>(work: (task: SessionTask) => Promise<T>): Promise<T>;
++    write<T>(work: (task: SessionTask) => Promise<T>): Promise<T>;
++    kind: 'promotion' | 'joined';
++    slotId: string;
++    code: string;
++    /** Optional background pacing for replay reads (minimum ms between read starts after a burst). */
++    pace?: { burst: number; intervalMs: number };
++  },
++  command: HistoryMaintenanceCommand,
++  access: ScopedAccess,
++) {
++  const { network, kind, slotId, code } = input;
++  const guard = () => {
++    network.step(() => {});
++    input.fence();
++  };
++  const labT0 = performance.now();
++  const held = await input.hop((task) =>
++    withNativeHistorySource({ task, kind, slotId, code }, async (source) =>
++      withHistoryCustody(task, kind, slotId, code, async (custody) => {
++        const tl = await verifyCheckpointTimeline(
++          source.base,
++          source.proofs,
++          source.earlySuccessor,
++        );
++        if (!same(tl.history.current, source.history.current))
++          throw new HistoryRefusal('history-authority-changed', 'History source authority changed');
++        if (
++          custody.credentialId !== source.producer ||
++          !same(membershipState(custody.authority), membershipState(historyMembership(tl.history)))
++        )
++          throw new HistoryRefusal('history-authority-changed', 'History custody and source differ');
++        return {
++          base: structuredClone(source.base),
++          proofs: structuredClone(source.proofs),
++          earlySuccessor: structuredClone(source.earlySuccessor),
++          binding: structuredClone(source.binding),
++          producer: source.producer,
++          keys: new Map([...source.keys].map(([g, k]) => [g, k.slice()] as const)),
++          snapshot: structuredClone(source.snapshot),
++          installed: structuredClone(source.installed),
++          signing: (source as unknown as { signingKey: CryptoKey }).signingKey,
++        };
++      }),
++    ),
++  );
++  labAdd('hopOpen', performance.now() - labT0);
++  try {
++    const timeline = await verifyCheckpointTimeline(held.base, held.proofs, held.earlySuccessor),
++      authority = historyMembership(timeline.history),
++      p = membershipState(authority);
++    const authorityAt = async (epoch: number, head: string) => {
++      const state = timeline.states.get(epoch);
++      if (!state || state.current.head !== head)
++        throw new HistoryRefusal(
++          'history-authority-changed',
++          'Unknown history checkpoint authority',
++        );
++      return historyMembership(state);
++    };
++    const sign = async (bytes: Uint8Array<ArrayBuffer>) => {
++      guard();
++      const s = performance.now();
++      const signature = hex(
++        new Uint8Array(await crypto.subtle.sign('Ed25519', held.signing, bytes)),
++      );
++      labAdd('sign', performance.now() - s);
++      guard();
++      return signature;
++    };
++    const exchange0 = createHistoryTransport(authority, access, network.signal);
++    const exchange = ((request: Parameters<typeof exchange0>[0]) =>
++      labTimed('x:' + request.action, () =>
++        network.wait(() => exchange0(request)),
++      )) as typeof exchange0;
++    let reads = 0,
++      nextAt = 0;
++    const read = async (request: Uint8Array<ArrayBuffer>) => {
++      if (input.pace && reads >= input.pace.burst) {
++        // Concurrency-safe slots: each read reserves the next start time before it waits.
++        const now = performance.now(),
++          at = Math.max(now, nextAt);
++        nextAt = at + input.pace.intervalMs;
++        const wait = at - now;
++        if (wait > 0) {
++          labAdd('paceWait', wait);
++          await network.wait(() => new Promise((r) => setTimeout(r, wait)));
++        }
++      }
++      reads++;
++      let seen: Diagnostic['code'] | undefined;
++      const labR = performance.now();
++      tagHistoryRead(request);
++      const page = await network.wait(() =>
++        privateDeliveryPost(
++          p.pin,
++          access,
++          'read-v2',
++          request,
++          READ_PAGE_LIMIT,
++          network.signal,
++          (d) => {
++            seen = d.code;
++            recordPrivateTransportDiagnostic(d);
++          },
++          true,
++        ),
++      );
++      labAdd('read', performance.now() - labR);
++      guard();
++      if (!page)
++        throw new HistoryRefusal(
++          readFailure(seen),
++          'Accepted writing is unavailable. Retry history maintenance when connected.',
++        );
++      return page;
++    };
++    const previous = async (expected: HistoryCheckpoint | string | null) => {
++      const hash =
++        expected === null
++          ? EMPTY_HISTORY_CHECKPOINT
++          : typeof expected === 'string'
++            ? expected
++            : await historyCheckpointHash(expected);
++      const request = parseHistoryExchange({
++        v: 1,
++        kind: 'history-checkpoint-request',
++        workspaceId: p.workspaceId,
++        lineageId: p.lineageId,
++        epoch: p.epoch,
++        head: p.head,
++        credentialId: held.producer,
++        nonce: hex(random(32)),
++        expiresAt: Date.now() + HISTORY_EXCHANGE_REQUEST_LIFETIME_MS,
++        action: 'read',
++        payload: 'latest',
++        signature: '00'.repeat(64),
++      });
++      request.signature = await sign(await historyExchangeMessage(request));
++      const page = await exchange(request);
++      guard();
++      if (
++        page.catalog.latest !== hash ||
++        (page.checkpoint === null) !== (hash === EMPTY_HISTORY_CHECKPOINT)
++      )
++        throw new HistoryRefusal(
++          'history-advanced',
++          'History advanced during preparation. Retry against its new baseline.',
++        );
++      if (!page.checkpoint) return null;
++      if (!page.admission)
++        throw new HistoryRefusal('history-reply-unverified', 'History baseline has no admission');
++      const cp = page.checkpoint;
++      await verifyHistoryCheckpointAdmission(
++        page.admission,
++        cp,
++        await authorityAt(cp.manifest.epoch, cp.manifest.epochHead),
++      );
++      return { checkpoint: cp, admission: page.admission };
++    };
++    const replay = (
++      prior: Awaited<ReturnType<typeof previous>>,
++      heads: HistoryCheckpoint['heads'],
++      sources: HistoryCheckpoint['sources'],
++    ) =>
++      labTimed('replay', () =>
++        readHistorySource({
++          base: held.base,
++          proofs: held.proofs,
++          earlySuccessor: held.earlySuccessor,
++          binding: held.binding,
++          producer: held.producer,
++          keys: held.keys,
++          heads,
++          sources,
++          previous: prior,
++          ...(held.snapshot?.kind === 'recovery-reading' ? { recovery: held.snapshot } : {}),
++          ...(held.snapshot?.kind === 'replacement-checkpoint' && held.installed
++            ? { replacement: { checkpoint: held.snapshot, admission: held.installed.admission } }
++            : {}),
++          lifetime: { assertCurrent: guard },
++          sign,
++          read,
++          exchange,
++        }),
++      );
++    return await runHistoryMaintenance(
++      {
++        authority,
++        credentialId: held.producer,
++        authorityAt,
++        sign,
++        prepare: async (prior, heads, sources) => {
++          const accepted = await replay(await previous(prior), heads, sources);
++          try {
++            // Only this device's own saved writing needs storage: one short read task.
++            const local = await labTimed('local', () =>
++              input.hop((task) =>
++                withNativeHistorySource({ task, kind, slotId, code }, (source) => source.local()),
++              ),
++            );
++            try {
++              guard();
++              return await labTimed('createCp', () =>
++                createHistoryCheckpoint(
++                  accepted,
++                  local,
++                  held.keys.get(p.generation)!,
++                  authority,
++                  held.producer,
++                  heads,
++                  prior,
++                  sign,
++                  sources,
++                ),
++              );
++            } finally {
++              local.destroy();
++            }
++          } finally {
++            accepted.destroy();
++          }
++        },
++        admit: async (checkpoint) => {
++          const accepted = await replay(
++            await previous(checkpoint.manifest.parent),
++            checkpoint.heads,
++            checkpoint.sources,
++          );
++          try {
++            guard();
++            return await labTimed('admitCp', () =>
++              admitHistoryCheckpoint(
++                checkpoint,
++                held.keys.get(p.generation)!,
++                authority,
++                held.producer,
++                accepted,
++                sign,
++              ),
++            );
++          } finally {
++            accepted.destroy();
++          }
++        },
++        replayStart: (prior) =>
++          historyReplayStart({
++            previous: prior,
++            keys: held.keys,
++            ...(held.snapshot?.kind === 'recovery-reading' ? { recovery: held.snapshot } : {}),
++            ...(held.snapshot?.kind === 'replacement-checkpoint' && held.installed
++              ? { replacement: { checkpoint: held.snapshot } }
++              : {}),
++          }),
++      },
++      command,
++      {
++        signal: network.signal,
++        load: () =>
++          labTimed('load', () =>
++            input.hop((task) => withHistoryCustody(task, kind, slotId, code, (c) => c.load())),
++          ),
++        replace: (before, next) =>
++          labTimed('save', () =>
++            input.write((task) =>
++              withHistoryCustody(task, kind, slotId, code, (c) => c.replace(before, next)),
++            ),
++          ),
++        exchange,
++      },
++    );
++  } finally {
++    for (const key of held.keys.values()) key.fill(0);
++    held.keys.clear();
++  }
++}
+diff --git a/src/crdt/membershipSource.ts b/src/crdt/membershipSource.ts
+index ffb7444b9..8c41a0353 100644
+--- a/src/crdt/membershipSource.ts
++++ b/src/crdt/membershipSource.ts
+@@ -72,6 +72,8 @@ export async function withNativeHistorySource<T>(
+     installed?: Parameters<typeof openReplacementSource>[0]['installed'];
+     local(): Promise<InstanceType<typeof Y.Doc>>;
+     subtle: SubtleCrypto;
++    /** TEMPORARY lab 569i: the non-extractable signing key, for the out-of-queue prototype. */
++    signingKey?: CryptoKey;
+   }) => Promise<T>,
+ ) {
+   const { task, kind, slotId, code } = input,
+@@ -188,6 +190,7 @@ export async function withNativeHistorySource<T>(
+         generation,
+         producer,
+         subtle,
++        signingKey: signing,
+         snapshot: original
+           ? (marker!.catchup ?? null)
+           : joined!.marker!.v === 3

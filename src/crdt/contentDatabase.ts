@@ -73,6 +73,26 @@ export const openContentDb = (
     };
   });
 
+// Only active during a progress save. The exclusive Account storage owner performs its
+// native content writes here, including inserts into ranges reserved by an earlier job.
+// An attempted write invalidates even on abort. Writers on another handle in this realm
+// share the name. Physical prefix authentication still runs at readback and on resume.
+const observedWrites = new Map<string, { version: number; observers: number }>();
+export function observeContentWrites(name: string) {
+  const state = observedWrites.get(name) ?? { version: 0, observers: 0 };
+  state.observers++;
+  observedWrites.set(name, state);
+  let active = true;
+  return {
+    version: () => state.version,
+    dispose() {
+      if (!active) return;
+      active = false;
+      if (--state.observers === 0) observedWrites.delete(name);
+    },
+  };
+}
+
 export const contentTransaction = <T>(
   db: IDBDatabase,
   task: SessionTask,
@@ -88,6 +108,10 @@ export const contentTransaction = <T>(
   new Promise((resolve, reject) => {
     let value!: T, failure: unknown;
     const tx = task.step(() => db.transaction(stores, mode, { durability }));
+    if (mode === 'readwrite') {
+      const watched = observedWrites.get(db.name);
+      if (watched) watched.version++;
+    }
     const abort = () => {
       try {
         tx.abort();

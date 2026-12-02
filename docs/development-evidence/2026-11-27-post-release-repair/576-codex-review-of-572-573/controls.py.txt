@@ -1,0 +1,39 @@
+"""Phase 576 controls for the two recovery read cases. Each edits one service file (one exact
+match), runs test/account-recovery/read.test.mjs, restores the file and checks its sha256.
+Usage: python3 -I controls.py"""
+import hashlib, json, pathlib, subprocess
+W = pathlib.Path('/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1')
+OUT = pathlib.Path(__file__).parent
+V = {
+    'NONE': None,
+    'K1': ('a failed ledger is not quarantined, so restored bytes verify again',
+           'account-service/publisherTips.ts', "      poisoned.add(key);\n", ""),
+    'K2': ('a recovery read does not compare the membership head it was prepared against',
+           'account-service/lostDeviceRecovery.ts',
+           "        if (\n          auth.a.head !== checked.prepared.head.head ||\n          auth.a.tip !== checked.prepared.head.epoch ||\n          auth.removal\n        )\n          return no('state-changed');\n",
+           "        if (auth.removal) return no('state-changed');\n"),
+}
+def sha(p): return hashlib.sha256((W / p).read_bytes()).hexdigest()
+def run():
+    r = subprocess.run(['timeout', '300', 'node', '--test', '--test-timeout=120000', 'test/account-recovery/read.test.mjs'], cwd=W, capture_output=True, text=True)
+    lines = r.stdout.splitlines()
+    failed = sorted({l.strip()[2:].rsplit(' (', 1)[0] for l in lines if l.strip().startswith('✖') and 'failing tests' not in l})
+    return {'exit': r.returncode, 'passed': sum(1 for l in lines if l.startswith('✔')), 'failed': failed}
+results = {}
+for name, v in V.items():
+    if v is None:
+        results[name] = run()
+    else:
+        what, path, old, new = v
+        full = W / path; original = full.read_text(); before = sha(path)
+        assert original.count(old) == 1, (name, original.count(old))
+        try:
+            full.write_text(original.replace(old, new))
+            results[name] = {'what': what, 'file': path, **run()}
+        finally:
+            full.write_text(original)
+        assert sha(path) == before, (name, 'not restored')
+    r = results[name]
+    print(name, 'exit', r['exit'], '| passed', r['passed'], '| failed', len(r['failed']))
+    for f in r['failed']: print('    ', f[:200])
+(OUT / 'controls.json').write_text(json.dumps(results, indent=1, ensure_ascii=False) + '\n')

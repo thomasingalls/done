@@ -1,0 +1,7 @@
+lock taken 16:55:10
+unit exit 0 16:55:43:  Tests 266 passed (266)
+node exit 0 16:55:44: ℹ tests 7 ℹ pass 7 ℹ fail 0 
+pnpm build exit 0 16:55:52
+packaged exit 0 17:01:29:  ✓ 4 test/packaged-account/history-install-prepared.spec.ts:402:1 › every early return and refusal of a prepared install leaves the slot free and no promotion pending; a changed context is never promoted; a failed retention check at each call closes as before and reopening installs (2.0m); 8 passed (5.6m);
+variant M1 exit 0 17:10:13: {"name": "M1", "what": "the prepared install commits the snapshot but hands the page nothing to apply", "specs": ["test/packaged-account/history.spec.ts", "test/packaged-account/history-install-prepared.spec.ts"], "grep": null, "build": [0, 6], "exit": 1, "seconds": 517, "caught": true, "summary": [
+variant M5 exit 0 17:11:38: {"name": "M5", "what": "an install found already installed stages nothing on the prepared handoff", "specs": ["test/packaged-account/history-install-prepared.spec.ts"], "grep": "early return", "exit": 1, "seconds": 84, "caught": true, "summary": ["

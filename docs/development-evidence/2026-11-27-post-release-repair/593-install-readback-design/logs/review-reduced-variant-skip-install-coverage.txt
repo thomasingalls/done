@@ -1,0 +1,3 @@
+P593R case {"case":"update-missing","records":91,"path":"continued","cont":"accept","full":"ContentError: Inbound content coverage is missing","agree":false,"ms":{"cont":3,"full":13}}
+P593R summary {"variant":"skip-install-coverage","total":11,"disagreements":1}
+      Tests  1 passed (1)

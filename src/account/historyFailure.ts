@@ -29,6 +29,20 @@ export class HistoryRefusal extends Error {
   }
 }
 
+/** Local result of independently comparing a specific authenticated proposal with its exact replay. */
+export class UnacceptedCheckpointWriting extends HistoryRefusal {
+  constructor(readonly checkpointHash: string) {
+    super('history-unaccepted-writing', 'History checkpoint holds writing that was not accepted');
+  }
+}
+
+/** One of this device's own refusals because the account changed while it worked: another device
+ * admitted a snapshot, or the carried sources changed, between two of its signed reads (phase 568).
+ * Nothing was saved or sent for it. Its code and message are the ones the refusal always had, so a
+ * page-requested command ends exactly as before; only automatic maintenance tells it apart, to look
+ * again on a later event instead of stopping for the session. */
+export class HistoryAccountMoved extends HistoryRefusal {}
+
 /** An authorization refusal's reason, after the scoped transport's own retries. */
 export function grantFailure(reason: string): HistoryFailureCode {
   switch (reason) {

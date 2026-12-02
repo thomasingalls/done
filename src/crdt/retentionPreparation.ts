@@ -281,6 +281,9 @@ function validateResult(slot: string, bytes: Bytes) {
     eraseVerified(value);
   }
 }
+// A lifetime key can identify a cache but cannot seed it. The set contains only
+// commitments to authenticated, fully checked deltas. It holds no writing or receipts.
+const syntaxCaches = new WeakMap<object, Set<string>>();
 /** Authenticating a delta creates the only import capability. Raw decoded values cannot seed reuse. */
 export async function authenticatePreparationReceipts(
   context: string,
@@ -288,12 +291,13 @@ export async function authenticatePreparationReceipts(
   mac: Bytes,
   auth: Pick<BaselineAuthentication, 'verify'>,
   current: () => void,
+  syntaxOwner?: object,
 ): Promise<PreparationReceipts> {
   current();
   if (!hashString(context) || payload.length > PREPARATION_VALUE_BYTES || mac.length !== 32)
     invalid();
-  const copied = payload.slice(),
-    signature = mac.slice();
+  const copied = new Uint8Array(payload),
+    signature = new Uint8Array(mac);
   let entries: Receipt[] = [];
   let delivered = false;
   try {
@@ -306,6 +310,13 @@ export async function authenticatePreparationReceipts(
     }
     current();
     if (!valid) invalid();
+    let cache = syntaxOwner && syntaxCaches.get(syntaxOwner);
+    if (syntaxOwner && !cache) syntaxCaches.set(syntaxOwner, (cache = new Set()));
+    const key =
+      cache &&
+      context + hex(signature) + hex(new Uint8Array(await crypto.subtle.digest('SHA-256', copied)));
+    current();
+    const knownSyntax = key !== undefined && cache?.has(key);
     const raw = decodePreparationValue(copied);
     try {
       if (!Array.isArray(raw) || raw.length > PREPARATION_ENTRIES) return invalid();
@@ -321,7 +332,7 @@ export async function authenticatePreparationReceipts(
           seen.has(row[0])
         )
           invalid();
-        validateResult(row[0], row[2]);
+        if (!knownSyntax) validateResult(row[0], row[2]);
         seen.add(row[0]);
         entries.push({ slot: row[0], digest: row[1], result: row[2].slice() });
       }
@@ -332,6 +343,11 @@ export async function authenticatePreparationReceipts(
       kind: 'authenticated-preparation-receipts',
     });
     current();
+    if (cache && key !== undefined && !knownSyntax) {
+      // At most one full checkpoint of delta identities. Eviction costs validation only.
+      if (cache.size >= 256) cache.clear();
+      cache.add(key);
+    }
     proofs.set(proof, { context, entries });
     delivered = true;
     return proof;

@@ -1,0 +1,6 @@
+NONE 40 []
+C1 CAUGHT | ['reductionInputCut.test.ts: the watcher answers only to input kinds, and owns only the error it raised', 'reductionInputCut.test.ts: a failure inside the switch with input reported is not a cut and closes as before'] 3.7 s
+C2 NOT CAUGHT | [] 3.7 s
+C3 NOT CAUGHT | [] 3.7 s
+C4 NOT CAUGHT | [] 3.7 s
+wrote /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/586r/out/controls.json

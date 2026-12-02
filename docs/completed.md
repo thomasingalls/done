@@ -20832,3 +20832,34 @@ Outcome precedes the rewrite of the implementation seat's document.
 ### Production checkpoint for PR #65
 
 The rollout of build `913b5864` completed. The operator unlocked the desktop, followed the guided passkey sign-in, confirmed the phone’s build and observed edits arriving in both directions. The cluster fetched the signed documentation checkpoint after Codeberg service recovered. [Production rollout and device evidence](https://codeberg.org/oxidationlabs/ol-infra/pulls/76)
+
+### 2026-11-30 — Two-turn reduction progress save (phases 648–651)
+
+Reservation and publication each keep the journal and authority checks at page admission. Full source inspection and post-publication readback run outside admission. The generated browser runs recorded 16 progress-save holds under 100 ms. The planner completed under ten-second cuts at 36,864 records. The 44,900-record cut case remains open. [Measurements and scope](development-evidence/2026-11-27-post-release-repair/651-split-save-at-depth/README.md).
+
+### 2026-11-30 — Final replacement and interrupted progress (phases 652–657)
+
+One redundant physical census was removed. The final transaction can yield to input before its first replacement write. Once it writes, verified readback and rebinding the journal precede release. At 36,864 and 44,900 records the installed holds were 1036.2 and 959.8 ms. The 100 ms target remains open. [Final replacement measurements](development-evidence/2026-11-27-post-release-repair/657-final-replacement-at-depth/README.md).
+
+A burned progress-save reservation schedules its own retry. Separately, a test-only 500 ms fresh-work slice advanced a stuck planner by 774 verified receipts at 44,900 records. Completion at that depth under repeated ten-second cuts remains open. [Reservation retry](development-evidence/2026-11-27-post-release-repair/655-save-reservation-retry/README.md). [Ten-second planner cuts](development-evidence/2026-11-27-post-release-repair/656-planner-cut-attribution/README.md).
+
+### 2026-11-30 — Baseline switch and reclamation design (phase 658)
+
+The [revised design](development-evidence/2026-11-27-post-release-repair/658-retirement-switch-design/README.md) answers the four phase 595 findings and accounts for both destructive-transaction timings from the retained native traces. The proposed format, timing experiment and changed detection boundary await review.
+
+### 2026-11-30 — Small strict switch and verified reopen (phase 659)
+
+The disposable first conversion kept every retired row. At 36,864 and 44,900 rows the full-reader switch took 0.9 and 1.0 ms, and the boundary key waited 147.8 and 185.5 ms. The fold reader required full replay in both cases. [Native switch and reopen measurements](development-evidence/2026-11-27-post-release-repair/659-small-switch-reopen/README.md).
+
+### 2026-11-30 — Routine second reduction on desktop (phase 660)
+
+Across twelve desktop Chromium runs with 1,024, 2,048 or 4,096 new rows, 12/12 boundary keys and 8/12 whole holds finished under 100 ms. The longest observed boundary key waited 96.9 ms. Both previously small and previously deep devices completed a second verified reduction and cold-reopened with the edit. [Repeat reduction timings](development-evidence/2026-11-27-post-release-repair/660-already-reduced-boundary/README.md).
+
+
+### 2026-11-30 — Verify service history mutations at 35,000 positions (phases 666–669)
+
+Re-reading the actual unchanged bytes let publish and admit reuse the earlier complete census. Quiet / card-traffic domain times were 1.07 / 2.00 s for publish, 1.12 / 1.86 s for admit and 23.68 / 30.01 s for prune. Across the six commands 5 committed and 4 returned a reply within the HTTP wait. Sixty matched pairs agreed with the pinned verifier. The first cold census and per-row prune receipt work remain material. [Measurements and deployment inventory](development-evidence/2026-11-27-post-release-repair/669-service-mutation-remeasurement/README.md).
+
+### 2026-11-30 — Independent checks on each prepared prune receipt (phase 670)
+
+At 35,000 positions the service finished prune in 16.74 s quiet and 21.43 s with cards. The corresponding durable results were committed and committed. All three signatures remain required before the next receipt can be signed. [Evidence, cold retry and deployment files](development-evidence/2026-11-27-post-release-repair/670-prune-receipt-verification/README.md).

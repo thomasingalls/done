@@ -1,0 +1,37 @@
+#!/bin/zsh
+# Phase 571: runs, one at a time. Each step logs to $S/runs/<name>.log and appends a line to
+# $S/runs/summary.txt with start, end, exit code and a ps snapshot of other test runs.
+S=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/571
+W=/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1
+mkdir -p $S/runs
+cd $W
+others() { ps -Ao pid,etime,command | grep -E "playwright|ms-playwright|Chrome for Testing|[Cc]hromium|vitest|node --test" | grep -v -E "grep|Google Chrome.app|Claude.app|claude-code" | grep -v "scratchpad/571" | cut -c1-160 | tr '\n' ';'; }
+step() {
+  local name=$1; shift
+  local t0=$(date +%s)
+  echo "$name start $(date +%T) load $(uptime | sed 's/.*averages: //') others[$(others)]" >> $S/runs/summary.txt
+  "$@" > $S/runs/$name.log 2>&1
+  local code=$?
+  echo "$name end $(date +%T) exit $code seconds $(( $(date +%s) - t0 )) others[$(others)]" >> $S/runs/summary.txt
+}
+PACKAGED=(test/packaged-account/history.spec.ts test/packaged-account/automatic-history.spec.ts test/packaged-account/recovery.spec.ts test/packaged-account/receiver-compatibility.spec.ts test/packaged-account/membership-connection.spec.ts)
+for s in "$@"; do
+  case $s in
+    history-base-pristine) step history-base-pristine node --test test/account-history/*.test.mjs ;;
+    history-tip) step history-tip node --test test/account-history/*.test.mjs ;;
+    history-tip2) step history-tip2 node --test test/account-history/*.test.mjs ;;
+    build) step build pnpm build ;;
+    packaged-tip) step packaged-tip pnpm exec playwright test --config playwright.packaged-account.config.ts $PACKAGED ;;
+    packaged-base) step packaged-base python3 $S/at-base.py $S/runs/packaged-base.inner.log -- pnpm exec vite build ';;' pnpm exec playwright test --config playwright.packaged-account.config.ts $PACKAGED ;;
+    recovery-tip) step recovery-tip node --test --test-timeout=600000 test/account-recovery/*.test.mjs ;;
+    ceremony-tip) step ceremony-tip node --test --test-timeout=900000 test/account-ceremony/content-transfer.test.mjs ;;
+    vitest-tip) step vitest-tip pnpm exec vitest run test/automaticServiceHistory.test.ts test/accountSessionBridge.test.ts test/historyCommandSteps.test.ts test/accountHistory.test.tsx test/historyInstallBound.test.ts ;;
+    recovery-base) step recovery-base env AT_BASE_ALL=1 python3 $S/at-base.py $S/runs/recovery-base.inner.log -- node --test --test-timeout=600000 test/account-recovery/*.test.mjs ;;
+    ceremony-base) step ceremony-base env AT_BASE_ALL=1 python3 $S/at-base.py $S/runs/ceremony-base.inner.log -- node --test --test-timeout=900000 test/account-ceremony/content-transfer.test.mjs ;;
+    vitest-base) step vitest-base env AT_BASE_ALL=1 python3 $S/at-base.py $S/runs/vitest-base.inner.log -- pnpm exec vitest run test/automaticServiceHistory.test.ts test/accountSessionBridge.test.ts test/historyCommandSteps.test.ts test/accountHistory.test.tsx test/historyInstallBound.test.ts ;;
+    packaged-tip2) step packaged-tip2 pnpm exec playwright test --config playwright.packaged-account.config.ts $PACKAGED ;;
+    packaged-base2) step packaged-base2 python3 $S/at-base.py $S/runs/packaged-base2.inner.log -- pnpm exec vite build ';;' pnpm exec playwright test --config playwright.packaged-account.config.ts $PACKAGED ;;
+    *) echo "unknown step $s" >> $S/runs/summary.txt ;;
+  esac
+done
+echo "all done $(date +%T)" >> $S/runs/summary.txt

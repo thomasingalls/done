@@ -1,0 +1,108 @@
+== base-u0.json rtt=0 reduce=False bulk=3
+marks (s from typing): {'unlockA': -12.6, 'readyA': -6.7, 'unlockB': -4.9, 'readyB': -0.0, 'typing': 0.0, 'idleEnd': 30.0, 'admitted1': 72.0, 'after1': 97.0, 'bulk': 204.1, 'admitted2': 339.5, 'after2': 364.5, 'stopTyping': 364.5, 'settled': 367.8}
+  command create1  A shown=True ok=True ms=18639 records=[{'sequence': 1, 'admitted': 0, 'bytes': 150833}]
+  command verify1  B shown=True ok=True ms=19972 records=[{'sequence': 1, 'admitted': 1, 'bytes': 150833}]
+  command create2  A shown=False ok=None ms=None records=None
+  device A idle n=50 max=51 p50=35 bound=151; all n=640 p50=142 max=2535
+    after verify1: cards 51, longest 2535 ms (+0.8 s from the Verify end), field read-only up to 2127 ms, over bound 2 -> FAIL
+    install A: result ['installed', None]; fetch 190 ms; page fence held 2779 ms; bytes [151921]
+      r:fetched +190, r:enqueue +0, q:fence-req +0, w:fence-in +0, w:fence-head +35, q:op +0, i:task +1, i:state +56, i:verify +26, i:pre-retained +0, i:retained +0, i:load +70, i:cuts +438, i:checked +0, i:append +47, i:readback +2085, i:promoted +0, q:op-end +0, w:commit-done +25, w:rebind +-19, w:published +15, q:ctx-done +0, q:fence-done +31, r:result +0
+      verify extra [74602, False, True]; cuts [False, False]; load [15230]
+    storage tasks over 500 ms: [(33.5, 530, 0, 'f'), (72.6, 2722, 0, 'f'), (227.9, 526, 11, 'f'), (236.7, 529, 13, 'f'), (241.2, 544, 22, 'f'), (243.3, 524, 7, 'f'), (245.6, 507, 10, 'f'), (247.9, 516, 12, 'f'), (250.0, 511, 11, 'f'), (252.5, 540, 12, 'f'), (254.9, 533, 15, 'f'), (257.1, 515, 12, 'f'), (259.5, 508, 6, 'f'), (261.7, 519, 13, 'f'), (263.9, 513, 3, 'f'), (266.3, 513, 11, 'f'), (268.7, 519, 11, 'f'), (271.0, 537, 3, 'f'), (276.0, 522, 2, 'f'), (281.2, 508, 12, 'f')]
+    page gaps over 200 ms: []
+  device B idle n=51 max=60 p50=35 bound=160; all n=910 p50=103 max=1218
+    after verify1: cards 54, longest 1218 ms (+0.4 s from the Verify end), field read-only up to 794 ms, over bound 2 -> FAIL
+    install B: result ['installed', None]; fetch 172 ms; page fence held 1155 ms; bytes [151921]
+      r:fetched +172, r:enqueue +0, q:fence-req +0, w:fence-in +0, w:fence-head +4, q:op +1, i:task +0, i:state +39, i:verify +32, i:pre-retained +0, i:retained +0, i:load +51, i:cuts +76, i:checked +0, i:append +41, i:readback +894, i:promoted +0, q:op-end +0, w:commit-done +21, w:rebind +-17, w:published +13, q:ctx-done +1, q:fence-done +30, r:result +0
+      verify extra [74602, False, True]; cuts [False, False]; load [6423]
+    storage tasks over 500 ms: [(72.4, 1133, 0, 'f'), (341.1, 519, 2, 'f')]
+    page gaps over 200 ms: []
+  missing after settle: [0, 0] errors 0 [] typingErrors 0 []
+  local {'A': 'History on this deviceAutomatic maintenance is on for this device. It reduces technical history while keeping your tasks and notes.', 'B': 'History on this deviceAutomatic maintenance is on for this device. It reduces technical history while keeping your tasks and notes.'}
+  records [{'sequence': 1, 'admitted': 1, 'bytes': 150833}]
+== base-r0.json rtt=0 reduce=True bulk=1
+marks (s from typing): {'unlockA': -57.9, 'readyA': -51.5, 'unlockB': -50.2, 'readyB': -45.3, 'reduced': -15.0, 'typing': 0.0, 'idleEnd': 30.0, 'admitted1': 78.3, 'after1': 103.3, 'bulk': 125.2, 'admitted2': 260.6, 'after2': 285.6, 'stopTyping': 285.6, 'settled': 288.7}
+  command create1  A shown=True ok=True ms=24736 records=[{'sequence': 1, 'admitted': 0, 'bytes': 147595}]
+  command verify1  B shown=True ok=True ms=21089 records=[{'sequence': 1, 'admitted': 1, 'bytes': 147595}]
+  command create2  A shown=False ok=None ms=None records=None
+  device A idle n=50 max=64 p50=38 bound=164; all n=661 p50=128 max=379
+    after verify1: cards 55, longest 379 ms (+0.1 s from the Verify end), field read-only up to 0 ms, over bound 2 -> FAIL
+    install A: result ['installed', None]; fetch 219 ms; page fence held 638 ms; bytes [148665]
+      r:fetched +219, r:enqueue +0, q:fence-req +0, w:fence-in +0, w:fence-head +38, q:op +0, i:task +0, i:state +28, i:verify +25, i:pre-retained +0, i:retained +8, i:load +11, i:cuts +34, i:checked +0, i:append +31, i:readback +443, i:promoted +0, q:op-end +0, w:commit-done +24, w:rebind +-20, w:published +16, q:ctx-done +0, q:fence-done +33, r:result +0
+      verify extra [72992, False, True]; cuts [False, False]; load [1403]
+    storage tasks over 500 ms: [(-35.3, 7189, 0, 'p'), (-28.1, 501, 0, 'f'), (78.1, 580, 0, 'f'), (107.4, 623, 0, 'f'), (196.1, 919, 45, 'w'), (267.8, 501, 150, 'f'), (273.8, 522, 105, 'f'), (278.2, 502, 83, 'f'), (284.6, 514, 123, 'f')]
+    page gaps over 200 ms: []
+  device B idle n=50 max=70 p50=36 bound=170; all n=714 p50=118 max=568
+    after verify1: cards 55, longest 568 ms (+0.9 s from the Verify end), field read-only up to 158 ms, over bound 2 -> FAIL
+    install B: result ['installed', None]; fetch 145 ms; page fence held 623 ms; bytes [148665]
+      r:fetched +145, r:enqueue +0, q:fence-req +0, w:fence-in +0, w:fence-head +2, q:op +0, i:task +0, i:state +10, i:verify +32, i:pre-retained +0, i:retained +6, i:load +12, i:cuts +34, i:checked +0, i:append +24, i:readback +483, i:promoted +0, q:op-end +0, w:commit-done +24, w:rebind +-20, w:published +16, q:ctx-done +0, q:fence-done +35, r:result +0
+      verify extra [72992, False, True]; cuts [False, False]; load [1392]
+    storage tasks over 500 ms: [(-35.2, 3091, 0, 'p'), (-32.1, 620, 0, 'f'), (-31.5, 2007, 0, 'p'), (-19.5, 3533, 0, 'p'), (79.1, 601, 0, 'f'), (155.2, 789, 0, 'w'), (254.7, 1140, 12, 'f'), (259.0, 529, 143, 'f'), (267.0, 504, 102, 'f'), (277.0, 507, 137, 'f'), (279.8, 509, 145, 'f')]
+    page gaps over 200 ms: []
+  missing after settle: [0, 0] errors 0 [] typingErrors 0 []
+  local {'A': 'History on this deviceHistory on this device was reduced at 2:16 PM.', 'B': 'History on this deviceHistory on this device was reduced at 2:16 PM.'}
+  records [{'sequence': 1, 'admitted': 1, 'bytes': 147595}]
+== base-r0b.json rtt=0 reduce=True bulk=2
+marks (s from typing): {'unlockA': -58.9, 'readyA': -53.0, 'unlockB': -51.2, 'readyB': -46.4, 'reduced': -15.0, 'typing': 0.0, 'idleEnd': 30.0, 'admitted1': 77.6, 'after1': 102.6, 'bulk': 190.9, 'admitted2': 231.9, 'after2': 256.9, 'stopTyping': 256.9, 'settled': 260.0}
+  command create1  A shown=True ok=True ms=24361 records=[{'sequence': 1, 'admitted': 0, 'bytes': 147589}]
+  command verify1  B shown=True ok=True ms=20774 records=[{'sequence': 1, 'admitted': 1, 'bytes': 147589}]
+  command resume2  A shown=True ok=True ms=2573 records=[{'sequence': 1, 'admitted': 1, 'bytes': 147589}]
+  command create2  A shown=True ok=True ms=8334 records=[{'sequence': 1, 'admitted': 1, 'bytes': 147589}, {'sequence': 2, 'admitted': 0, 'bytes': 1560829}]
+  command verify2  B shown=True ok=True ms=9490 records=[{'sequence': 1, 'admitted': 1, 'bytes': 147589}, {'sequence': 2, 'admitted': 1, 'bytes': 1560829}]
+  device A idle n=50 max=58 p50=37 bound=158; all n=419 p50=80 max=2114
+    after verify1: cards 55, longest 410 ms (+0.4 s from the Verify end), field read-only up to 0 ms, over bound 1 -> FAIL
+    after verify2: cards 51, longest 2114 ms (+0.6 s from the Verify end), field read-only up to 1700 ms, over bound 21 -> FAIL
+    install A: result ['installed', None]; fetch 158 ms; page fence held 612 ms; bytes [148659]
+      r:fetched +158, r:enqueue +0, q:fence-req +0, w:fence-in +0, w:fence-head +11, q:op +1, i:task +0, i:state +30, i:verify +26, i:pre-retained +0, i:retained +5, i:load +11, i:cuts +34, i:checked +0, i:append +19, i:readback +445, i:promoted +0, q:op-end +0, w:commit-done +34, w:rebind +-21, w:published +17, q:ctx-done +0, q:fence-done +34, r:result +1
+      verify extra [72989, False, True]; cuts [False, False]; load [1403]
+    install A: result ['installed', None]; fetch 640 ms; page fence held 2109 ms; bytes [1561901]
+      r:fetched +640, r:enqueue +0, q:fence-req +7, w:fence-in +13, w:fence-head +76, q:op +0, i:task +0, i:state +78, i:verify +245, i:pre-retained +0, i:retained +10, i:load +29, i:cuts +110, i:checked +0, i:append +54, i:readback +1452, i:promoted +0, q:op-end +0, w:commit-done +66, w:rebind +-57, w:published +46, q:ctx-done +1, q:fence-done +84, r:result +0
+      verify extra [779608, False, True]; cuts [False, False]; load [3428]
+    storage tasks over 500 ms: [(-36.3, 7159, 0, 'p'), (-29.2, 504, 0, 'f'), (77.8, 570, 0, 'f'), (106.0, 583, 4, 'f'), (132.9, 652, 0, 'f'), (154.2, 676, 0, 'f'), (178.9, 720, 0, 'f'), (213.3, 674, 0, 'f'), (214.1, 745, 97, 'f'), (215.1, 538, 0, 'f'), (218.8, 815, 0, 'f'), (232.5, 1978, 0, 'f'), (235.3, 516, 40, 'f'), (237.1, 546, 0, 'f'), (240.9, 550, 24, 'f'), (245.3, 532, 103, 'f'), (248.1, 559, 91, 'f'), (252.7, 503, 0, 'f')]
+    page gaps over 200 ms: []
+  device B idle n=50 max=59 p50=35 bound=159; all n=639 p50=95 max=2184
+    after verify1: cards 55, longest 540 ms (+1.6 s from the Verify end), field read-only up to 129 ms, over bound 2 -> FAIL
+    after verify2: cards 52, longest 2184 ms (+2.1 s from the Verify end), field read-only up to 1760 ms, over bound 35 -> FAIL
+    install B: result ['installed', None]; fetch 153 ms; page fence held 651 ms; bytes [148659]
+      r:fetched +153, r:enqueue +0, q:fence-req +0, w:fence-in +0, w:fence-head +14, q:op +0, i:task +0, i:state +30, i:verify +31, i:pre-retained +0, i:retained +7, i:load +14, i:cuts +33, i:checked +0, i:append +18, i:readback +470, i:promoted +0, q:op-end +0, w:commit-done +38, w:rebind +-20, w:published +16, q:ctx-done +0, q:fence-done +33, r:result +0
+      verify extra [72989, False, True]; cuts [False, False]; load [1392]
+    install B: result ['installed', None]; fetch 655 ms; page fence held 2168 ms; bytes [1561901]
+      r:fetched +655, r:enqueue +0, q:fence-req +0, w:fence-in +0, w:fence-head +68, q:op +0, i:task +2, i:state +92, i:verify +327, i:pre-retained +0, i:retained +11, i:load +26, i:cuts +82, i:checked +0, i:append +33, i:readback +1455, i:promoted +0, q:op-end +1, w:commit-done +83, w:rebind +-61, w:published +49, q:ctx-done +0, q:fence-done +87, r:result +0
+      verify extra [779608, False, True]; cuts [False, False]; load [3552]
+    storage tasks over 500 ms: [(-36.3, 3014, 0, 'p'), (-33.3, 612, 0, 'f'), (-32.7, 3064, 0, 'p'), (-19.6, 3943, 0, 'p'), (79.1, 603, 0, 'f'), (173.4, 746, 0, 'w'), (221.5, 642, 0, 'f'), (224.1, 551, 0, 'f'), (224.8, 592, 61, 'f'), (225.6, 715, 1, 'f'), (227.1, 778, 1, 'f'), (234.0, 2027, 1, 'f'), (236.8, 582, 0, 'f'), (237.5, 527, 0, 'f'), (239.0, 510, 0, 'f'), (241.6, 533, 30, 'f'), (242.4, 564, 114, 'f'), (244.4, 557, 78, 'f'), (248.5, 560, 20, 'f'), (251.2, 584, 50, 'f')]
+    page gaps over 200 ms: []
+  missing after settle: [0, 0] errors 0 [] typingErrors 0 []
+  local {'A': 'History on this deviceHistory on this device was reduced at 2:31 PM.', 'B': 'History on this deviceHistory on this device was reduced at 2:31 PM.'}
+  records [{'sequence': 1, 'admitted': 1, 'bytes': 147589}, {'sequence': 2, 'admitted': 1, 'bytes': 1560829}]
+== proto-u0.json rtt=0 reduce=False bulk=2
+marks (s from typing): {'unlockA': -12.0, 'readyA': -6.2, 'unlockB': -4.9, 'readyB': 0.0, 'typing': 0.0, 'idleEnd': 30.0, 'admitted1': 70.9, 'after1': 95.9, 'bulk': 191.4, 'admitted2': 229.7, 'after2': 254.7, 'stopTyping': 254.7, 'settled': 258.9}
+  command create1  A shown=True ok=True ms=18549 records=[{'sequence': 1, 'admitted': 0, 'bytes': 148215}]
+  command verify1  B shown=True ok=True ms=20095 records=[{'sequence': 1, 'admitted': 1, 'bytes': 148215}]
+  command resume2  A shown=True ok=True ms=3027 records=[{'sequence': 1, 'admitted': 1, 'bytes': 148215}]
+  command create2  A shown=True ok=True ms=7395 records=[{'sequence': 1, 'admitted': 1, 'bytes': 148215}, {'sequence': 2, 'admitted': 0, 'bytes': 1356765}]
+  command verify2  B shown=True ok=True ms=8097 records=[{'sequence': 1, 'admitted': 1, 'bytes': 148215}, {'sequence': 2, 'admitted': 1, 'bytes': 1356765}]
+  device A idle n=51 max=55 p50=37 bound=155; all n=399 p50=71 max=343
+    after verify1: cards 55, longest 96 ms (+17.5 s from the Verify end), field read-only up to 0 ms, over bound 0 -> PASS
+    after verify2: cards 55, longest 343 ms (-1.5 s from the Verify end), field read-only up to 0 ms, over bound 9 -> FAIL
+    install A: result ['installed', None]; fetch 240 ms; page fence held prepared: page apply at +2784 ms ms; bytes [149297]
+      r:fetched +240, r:enqueue +0, i:task +0, i:state +35, i:verify +25, i:pre-retained +0, i:retained +0, i:load +68, i:cuts +470, i:checked +0, i:append +52, i:readback +2071, i:promoted +0, q:prep-req +0, w:prep-in +8, w:applied +55, q:prep-done +4, r:result +0
+      verify extra [73296, False, True]; cuts [False, False]; load [15206]
+    install A: result ['installed', None]; fetch 631 ms; page fence held prepared: page apply at +4335 ms ms; bytes [1357849]
+      r:fetched +631, r:enqueue +0, i:task +1, i:state +49, i:verify +219, i:pre-retained +0, i:retained +0, i:load +96, i:cuts +564, i:checked +0, i:append +65, i:readback +3231, i:promoted +0, q:prep-req +0, w:prep-in +0, w:applied +110, q:prep-done +30, r:result +1
+      verify extra [677570, False, True]; cuts [True, False]; load [16969]
+    storage tasks over 500 ms: [(70.9, 2721, 0, 'f'), (210.2, 508, 11, 'f'), (214.6, 1161, 5, 'f'), (218.4, 716, 43, 'f'), (223.0, 503, 10, 'f'), (227.8, 510, 2, 'f'), (229.9, 4224, 1, 'f'), (236.8, 520, 0, 'f'), (241.1, 503, 0, 'f'), (243.6, 515, 0, 'f'), (245.7, 532, 0, 'f'), (248.0, 512, 0, 'f'), (250.2, 516, 0, 'f'), (252.4, 503, 0, 'f'), (254.5, 509, 0, 'f')]
+    page gaps over 200 ms: []
+  device B idle n=51 max=66 p50=36 bound=166; all n=637 p50=82 max=319
+    after verify1: cards 55, longest 109 ms (+17.9 s from the Verify end), field read-only up to 0 ms, over bound 0 -> PASS
+    after verify2: cards 55, longest 313 ms (-0.1 s from the Verify end), field read-only up to 0 ms, over bound 7 -> FAIL
+    install B: result ['installed', None]; fetch 185 ms; page fence held prepared: page apply at +1220 ms ms; bytes [149297]
+      r:fetched +185, r:enqueue +0, i:task +0, i:state +26, i:verify +31, i:pre-retained +0, i:retained +0, i:load +51, i:cuts +104, i:checked +0, i:append +42, i:readback +904, i:promoted +0, q:prep-req +1, w:prep-in +16, w:applied +45, q:prep-done +4, r:result +0
+      verify extra [73296, False, True]; cuts [False, False]; load [6414]
+    install B: result ['installed', None]; fetch 609 ms; page fence held prepared: page apply at +2253 ms ms; bytes [1357849]
+      r:fetched +609, r:enqueue +0, i:task +1, i:state +36, i:verify +272, i:pre-retained +0, i:retained +0, i:load +69, i:cuts +135, i:checked +0, i:append +54, i:readback +1593, i:promoted +0, q:prep-req +1, w:prep-in +0, w:applied +92, q:prep-done +10, r:result +1
+      verify extra [677570, False, True]; cuts [False, False]; load [8673]
+    storage tasks over 500 ms: [(71.3, 1158, 0, 'f'), (223.6, 517, 28, 'f'), (225.2, 616, 47, 'f'), (231.3, 2159, 1, 'f')]
+    page gaps over 200 ms: []
+  missing after settle: [0, 0] errors 0 [] typingErrors 0 []
+  local {'A': 'History on this deviceAutomatic maintenance is on for this device. It reduces technical history while keeping your tasks and notes.', 'B': 'History on this deviceAutomatic maintenance is on for this device. It reduces technical history while keeping your tasks and notes.'}
+  records [{'sequence': 1, 'admitted': 1, 'bytes': 148215}, {'sequence': 2, 'admitted': 1, 'bytes': 1356765}]

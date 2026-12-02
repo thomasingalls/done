@@ -1,0 +1,40 @@
+"""lab583: evidence.json from the run summaries. Usage: python3 -I make_evidence.py <out.json> <summary...>"""
+import json, sys
+
+BOUND = 60400
+out = {'phase': 583, 'kind': 'lab gate, measurement only', 'productChange': False, 'runs': {}}
+for p in sys.argv[2:]:
+    s = json.load(open(p))
+    name = s['name'].split('.')[0]
+    t0 = s['marks']['typingA']
+    rel = lambda t: None if t is None else round((t - t0) / 1000, 1)
+    cmds = []
+    for c, g in zip(s['commands'], s['gate1']['starts']):
+        cmds.append({'device': c['role'], 'command': c['cmd'], 'dueAtS': rel(c['dueSince']),
+                     'startAtS': rel(c['start']), 'waitMs': g['wait'], 'afterBoundMs': g['afterBound'],
+                     'ms': c.get('ms'), 'outcome': c.get('outcome'), 'failed': c.get('failed')})
+    g3 = {}
+    for r in 'AB':
+        x = s['gate3'][r]
+        g3[r] = {m: {k: x[m].get(k) for k in ('idleN', 'idleMax', 'bound', 'busyN', 'busyMax', 'busyP99', 'over',
+                                              'afterN', 'afterMax', 'afterOver')} for m in ('keys', 'cards')}
+        g3[r]['fieldHeld'] = [[rel(h[0]), h[1], h[2]] for h in x['held']]
+        g3[r]['droppedKeys'] = x['dropped']
+        g3[r]['cardsTyped'] = x['typed']
+    g4 = {k: s['gate4'].get(k) for k in ('idleN', 'idleMax', 'idleP50', 'bound', 'busyN', 'busyMax', 'busyP50',
+                                         'busyP99', 'over', 'afterMax', 'missing')}
+    run = {'rttMs': s['rtt'], 'control': s['control'], 'stoppedBy': s['stoppedBy'],
+           'typingS': rel(s['marks'].get('stopTyping')), 'openBAtS': rel(s['marks'].get('openB')),
+           'commands': cmds,
+           'gate1': {'maxWaitMs': s['gate1']['maxWait'], 'boundMs': BOUND,
+                     'over': len([c for c in cmds if c['waitMs'] > BOUND]), 'starts': len(cmds)},
+           'gate3': g3, 'gate4': g4, 'gate5': {k: v for k, v in s['gate5'].items()},
+           'pacing': s['pacing'], 'turns': s['turns'],
+           'reduction': {r: {'attempts': len(s['reduction'][r]['attempts']), 'phases': s['reduction'][r]['phases']}
+                         for r in 'AB'},
+           'hintsAtS': {r: [rel(t) for t in s['hints'][r]] for r in 'AB'},
+           'schedulerPhaseChanges': {r: len(s['phases'][r]) for r in 'AB'},
+           'records': s['records'], 'missingAfterSettle': s['missingAfterSettle'],
+           'cadence': s['cadence'], 'errors': s['errors'], 'failures': s['failures']}
+    out['runs'][name] = run
+json.dump(out, open(sys.argv[1], 'w'), indent=1)

@@ -1,0 +1,188 @@
+{
+  "asDelivered": {
+    "NONE": {
+      "exit": 0,
+      "tests": 67,
+      "failed": []
+    },
+    "R1": {
+      "files": [
+        "account-service/historyCheckpoint.ts"
+      ],
+      "exit": 1,
+      "tests": 67,
+      "failed": [
+        "publish verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+        "publish verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+        "prune verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+        "prune verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted"
+      ],
+      "restored": {
+        "account-service/historyCheckpoint.ts": "96ebc18aa0c5b7feb45d059d91ad3c88fb5c436d247896aad1284fa3dcbeac01"
+      }
+    },
+    "R2": {
+      "files": [
+        "account-service/historyCheckpoint.ts"
+      ],
+      "exit": 1,
+      "tests": 67,
+      "failed": [
+        "the last proof is compared: uploads landing during each of the first seven proofs, then none, commit in the first attempt (phase 572)",
+        "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs"
+      ],
+      "restored": {
+        "account-service/historyCheckpoint.ts": "96ebc18aa0c5b7feb45d059d91ad3c88fb5c436d247896aad1284fa3dcbeac01"
+      }
+    },
+    "R3": {
+      "files": [
+        "account-service/historyCheckpoint.ts"
+      ],
+      "exit": 1,
+      "tests": 67,
+      "failed": [
+        "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs"
+      ],
+      "restored": {
+        "account-service/historyCheckpoint.ts": "96ebc18aa0c5b7feb45d059d91ad3c88fb5c436d247896aad1284fa3dcbeac01"
+      }
+    },
+    "R4": {
+      "files": [
+        "account-service/historyCheckpoint.ts"
+      ],
+      "exit": 0,
+      "tests": 67,
+      "failed": [],
+      "restored": {
+        "account-service/historyCheckpoint.ts": "96ebc18aa0c5b7feb45d059d91ad3c88fb5c436d247896aad1284fa3dcbeac01"
+      }
+    },
+    "R5": {
+      "files": [
+        "account-service/delivery.ts"
+      ],
+      "exit": 0,
+      "tests": 67,
+      "failed": [],
+      "restored": {
+        "account-service/delivery.ts": "d2f6b259a995c6c210ed62f45acfdffe4d46ee18367f7d60eef5e48d5861679d"
+      }
+    },
+    "R6": {
+      "files": [
+        "account-service/delivery.ts"
+      ],
+      "exit": 1,
+      "tests": 67,
+      "failed": [
+        "a census that started from a verified tip is not complete and cannot be continued; the refusal quarantines nothing",
+        "a complete census of another publisher cannot be continued, under either publisher’s authority; the refusal quarantines nothing",
+        "a complete census cannot be continued under another authority: after a membership change, or a second verification of the same one",
+        "nothing but a complete census continues: not the census result, a copy, an object with its prototype, or one built with its constructor"
+      ],
+      "restored": {
+        "account-service/delivery.ts": "d2f6b259a995c6c210ed62f45acfdffe4d46ee18367f7d60eef5e48d5861679d"
+      }
+    },
+    "R8": {
+      "files": [
+        "account-service/publisherTips.ts"
+      ],
+      "exit": 0,
+      "tests": 67,
+      "failed": [],
+      "restored": {
+        "account-service/publisherTips.ts": "757b627a6485e6d78453f5065206569a488b5bbb1d55480cfdeb65e334cbac86"
+      }
+    }
+  },
+  "afterTheAddedCases": {
+    "NONE": {
+      "exit": 0,
+      "tests": 71,
+      "failed": []
+    },
+    "R4": {
+      "files": [
+        "account-service/historyCheckpoint.ts"
+      ],
+      "exit": 1,
+      "tests": 71,
+      "failed": [
+        "the comparison after the last proof is the complete one: another publish landing inside the eighth proof is not overwritten (phase 572, at review)"
+      ],
+      "restored": {
+        "account-service/historyCheckpoint.ts": "96ebc18aa0c5b7feb45d059d91ad3c88fb5c436d247896aad1284fa3dcbeac01"
+      }
+    },
+    "R5": {
+      "files": [
+        "account-service/delivery.ts"
+      ],
+      "exit": 1,
+      "tests": 71,
+      "failed": [
+        "a complete census is not continued onto a capture that starts from a verified tip; the refusal quarantines nothing (phase 572, at review)"
+      ],
+      "restored": {
+        "account-service/delivery.ts": "d2f6b259a995c6c210ed62f45acfdffe4d46ee18367f7d60eef5e48d5861679d"
+      }
+    },
+    "R8": {
+      "files": [
+        "account-service/publisherTips.ts"
+      ],
+      "exit": 1,
+      "tests": 71,
+      "failed": [
+        "a publish whose verification owner closes after it verified is refused unavailable at commit and stores nothing; with the owner open the same request commits (phase 572, ",
+        "a quarantine set that fills after a publish verified refuses it ledger-integrity at commit, though its own ledgers are healthy: the owner fails closed (phase 572, at revi"
+      ],
+      "restored": {
+        "account-service/publisherTips.ts": "757b627a6485e6d78453f5065206569a488b5bbb1d55480cfdeb65e334cbac86"
+      }
+    },
+    "BASE": {
+      "files": [
+        "account-service/historyCheckpoint.ts",
+        "account-service/delivery.ts",
+        "account-service/publisherTips.ts"
+      ],
+      "exit": 1,
+      "tests": 71,
+      "failed": [
+        "publish verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+        "publish verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+        "publish verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+        "publish verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+        "publish verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converte",
+        "publish verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converte",
+        "prune verified O and J; J is quarantined and its bytes restored, then O uploads: refused ledger-integrity at commit, nothing stored or converted",
+        "prune verified O and J; O is quarantined and its bytes restored, then J uploads: refused ledger-integrity at commit, nothing stored or converted",
+        "prune verified O and J; J is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+        "prune verified O and J; O is quarantined and its bytes restored, and nothing is uploaded: refused ledger-integrity at commit, nothing stored or converted",
+        "prune verified O and J; J uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+        "prune verified O and J; O uploads, then is quarantined and its bytes restored while its append is proved: refused ledger-integrity at commit, nothing stored or converted",
+        "publish verified O and a joined device that never published; that device is quarantined and its stray witness removed, then O uploads: refused ledger-integrity, nothing s",
+        "a census that started from a verified tip is not complete and cannot be continued; the refusal quarantines nothing",
+        "a complete census is not continued onto a capture that starts from a verified tip; the refusal quarantines nothing (phase 572, at review)",
+        "a complete census of another publisher cannot be continued, under either publisher’s authority; the refusal quarantines nothing",
+        "a complete census cannot be continued under another authority: after a membership change, or a second verification of the same one",
+        "nothing but a complete census continues: not the census result, a copy, an object with its prototype, or one built with its constructor",
+        "a publish whose verification owner closes after it verified is refused unavailable at commit and stores nothing; with the owner open the same request commits (phase 572, ",
+        "a quarantine set that fills after a publish verified refuses it ledger-integrity at commit, though its own ledgers are healthy: the owner fails closed (phase 572, at revi",
+        "the last proof is compared: uploads landing during each of the first seven proofs, then none, commit in the first attempt (phase 572)",
+        "the comparison after the last proof is the complete one: another publish landing inside the eighth proof is not overwritten (phase 572, at review)",
+        "the backstop: uploads landing while every round is proved end in state-changed after four attempts of eight proofs"
+      ],
+      "restored": {
+        "account-service/historyCheckpoint.ts": "96ebc18aa0c5b7feb45d059d91ad3c88fb5c436d247896aad1284fa3dcbeac01",
+        "account-service/delivery.ts": "d2f6b259a995c6c210ed62f45acfdffe4d46ee18367f7d60eef5e48d5861679d",
+        "account-service/publisherTips.ts": "757b627a6485e6d78453f5065206569a488b5bbb1d55480cfdeb65e334cbac86"
+      }
+    }
+  },
+  "note": "two proved-append files; asDelivered ran 67 cases, afterTheAddedCases 71; names are cut at 170 characters"
+}

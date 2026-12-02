@@ -1,0 +1,70 @@
+{
+ "before": {
+  "src/crdt/accountReceive.ts": "eca7645604972d643cf23f4ea34d899f77cab9e87c4f75c65a73b897a32a3150",
+  "src/crdt/accountSessionBridge.ts": "d9bdd228eea7f71efde69732e3505e8cb13e0b1e4fd76c4c59fe6c99beb0be79",
+  "src/crdt/historyCommand.ts": "754977beb7afba577f4a16e4702bb86ecef84623e4c11110c19de8da9e5900c8",
+  "src/crdt/historyCommandProgress.ts": "c41d16622473072e762d9297e953b1d4eb00596f47f72336c59a3e6eb892c939",
+  "src/ui/AccountHistory.tsx": "8bb1e0cabb45818ada4dd1a14edc43ad3dfd9143a969d960b72bf1ef786fe6e5",
+  "src/ui/LocalHistoryMaintenance.tsx": "6eb339b1a65f37f950f20d68281eed1a76251e21b173b2ed6f46bd6c61594d38"
+ },
+ "results": [
+  {
+   "id": "T4",
+   "file": "src/crdt/historyCommandProgress.ts",
+   "what": "Create on an account with several devices is given a sole device's five steps",
+   "start": "10:32:45",
+   "quick": {
+    "exit": 1,
+    "passed": 66,
+    "failed": [
+     "accountHistoryProgress.test.tsx > names each step, numbered from its plan, and only the step when a plan has one or the command left it",
+     "historyCommandProgress.test.ts > names the steps of each command, for an account with one device and with several",
+     "historyCommandProgress.test.ts > leaves the plan, and stops numbering, when the command takes another path",
+     "historyCommandProgress.test.ts > copies only well-formed facts across the Worker boundary"
+    ],
+    "seconds": 3.3
+   },
+   "steps": {
+    "exit": 0,
+    "passed": 3,
+    "failed": [],
+    "seconds": 10.6
+   },
+   "restored": true,
+   "end": "10:32:59",
+   "failed": [
+    "accountHistoryProgress.test.tsx > names each step, numbered from its plan, and only the step when a plan has one or the command left it",
+    "historyCommandProgress.test.ts > names the steps of each command, for an account with one device and with several",
+    "historyCommandProgress.test.ts > leaves the plan, and stops numbering, when the command takes another path",
+    "historyCommandProgress.test.ts > copies only well-formed facts across the Worker boundary"
+   ]
+  },
+  {
+   "id": "P12",
+   "file": "src/ui/AccountHistory.tsx",
+   "what": "with no facts of its own the section says nothing while a command runs",
+   "start": "10:32:59",
+   "quick": {
+    "exit": 1,
+    "passed": 68,
+    "failed": [
+     "accountHistoryProgress.test.tsx > shows the running command\u2019s step, count, estimate and bar, updates them each second, and after it the status exactly as before",
+     "accountHistoryProgress.test.tsx > without a progress view, or with none of its own, says what it said before"
+    ],
+    "seconds": 2.8
+   },
+   "steps": {
+    "exit": 0,
+    "passed": 3,
+    "failed": [],
+    "seconds": 10.6
+   },
+   "restored": true,
+   "end": "10:33:12",
+   "failed": [
+    "accountHistoryProgress.test.tsx > shows the running command\u2019s step, count, estimate and bar, updates them each second, and after it the status exactly as before",
+    "accountHistoryProgress.test.tsx > without a progress view, or with none of its own, says what it said before"
+   ]
+  }
+ ]
+}

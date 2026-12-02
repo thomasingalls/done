@@ -1,0 +1,9 @@
+#!/bin/sh
+# lab575 batch: lines "name rtt build" on stdin, one at a time.
+L=/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/575b/lab
+while read -r name rtt build; do
+  [ -z "$name" ] && continue
+  $L/run.sh "$name" "$rtt" "$build" < /dev/null
+  echo "$name rc=$?" >> $L/runs/index.txt
+done
+echo "batch-done $(date +%T)" >> $L/runs/index.txt

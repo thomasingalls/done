@@ -1,0 +1,435 @@
+[
+  {
+    "version": "split-save",
+    "size": 36864,
+    "interval": 10,
+    "result": "complete",
+    "ms": 48975,
+    "attempts": [
+      {
+        "kind": "preparation-checkpoint",
+        "stage": "verifying",
+        "ms": 8710,
+        "opened": 36864,
+        "fresh": 32767,
+        "imported": 0,
+        "saved": 32767
+      },
+      {
+        "kind": "cut",
+        "stage": "opening",
+        "ms": 1312,
+        "opened": 18304,
+        "fresh": 0,
+        "imported": 0,
+        "saved": 32767
+      },
+      {
+        "kind": "preparation-checkpoint",
+        "stage": "verifying",
+        "ms": 7664,
+        "opened": 36864,
+        "fresh": 6274,
+        "imported": 32767,
+        "saved": 39041
+      },
+      {
+        "kind": "cut",
+        "stage": "verifying",
+        "ms": 2375,
+        "opened": 36864,
+        "fresh": 0,
+        "imported": 0,
+        "saved": 39041
+      },
+      {
+        "kind": "preparation-checkpoint",
+        "stage": "verifying",
+        "ms": 8541,
+        "opened": 36864,
+        "fresh": 4527,
+        "imported": 39041,
+        "saved": 43568
+      },
+      {
+        "kind": "cut",
+        "stage": "opening",
+        "ms": 1420,
+        "opened": 12224,
+        "fresh": 0,
+        "imported": 0,
+        "saved": 43568
+      },
+      {
+        "kind": "preparation-checkpoint",
+        "stage": "verifying",
+        "ms": 9342,
+        "opened": 36864,
+        "fresh": 3836,
+        "imported": 43568,
+        "saved": 47404
+      },
+      {
+        "kind": "cut",
+        "stage": "reading",
+        "ms": 657,
+        "opened": 0,
+        "fresh": 0,
+        "imported": 0,
+        "saved": 47404
+      },
+      {
+        "kind": "prepared-removal",
+        "stage": "coverage",
+        "ms": 8952,
+        "opened": 36864,
+        "fresh": 5845,
+        "imported": 47404,
+        "saved": 47404
+      }
+    ],
+    "phases": [
+      {
+        "phase": "inspect",
+        "ms": 787,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 9,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 3,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 694,
+        "result": "completed"
+      },
+      {
+        "phase": "inspect",
+        "ms": 523,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 4,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 1,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 858,
+        "result": "completed"
+      },
+      {
+        "phase": "inspect",
+        "ms": 550,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 1,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 8,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 3,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 964,
+        "result": "completed"
+      },
+      {
+        "phase": "inspect",
+        "ms": 563,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 11,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 1143,
+        "result": "completed"
+      }
+    ],
+    "parked": false
+  },
+  {
+    "version": "split-save",
+    "size": 44900,
+    "interval": 10,
+    "result": "three cuts without new durable progress",
+    "ms": 90170,
+    "attempts": [
+      {
+        "kind": "preparation-checkpoint",
+        "stage": "verifying",
+        "ms": 8202,
+        "opened": 44900,
+        "fresh": 32767,
+        "imported": 0,
+        "saved": 32767
+      },
+      {
+        "kind": "cut",
+        "stage": "opening",
+        "ms": 1836,
+        "opened": 36448,
+        "fresh": 0,
+        "imported": 0,
+        "saved": 32767
+      },
+      {
+        "kind": "preparation-checkpoint",
+        "stage": "verifying",
+        "ms": 8377,
+        "opened": 44900,
+        "fresh": 6962,
+        "imported": 32767,
+        "saved": 39729
+      },
+      {
+        "kind": "cut",
+        "stage": "opening",
+        "ms": 1610,
+        "opened": 25504,
+        "fresh": 0,
+        "imported": 0,
+        "saved": 39729
+      },
+      {
+        "kind": "preparation-checkpoint",
+        "stage": "verifying",
+        "ms": 9085,
+        "opened": 44900,
+        "fresh": 6544,
+        "imported": 39729,
+        "saved": 46273
+      },
+      {
+        "kind": "cut",
+        "stage": "reading",
+        "ms": 1061,
+        "opened": 0,
+        "fresh": 0,
+        "imported": 0,
+        "saved": 46273
+      },
+      {
+        "kind": "cut",
+        "stage": "verifying",
+        "ms": 9888,
+        "opened": 44900,
+        "fresh": 4985,
+        "imported": 46273,
+        "saved": 46273
+      },
+      {
+        "kind": "cut",
+        "stage": "verifying",
+        "ms": 10119,
+        "opened": 44900,
+        "fresh": 3195,
+        "imported": 46273,
+        "saved": 46273
+      },
+      {
+        "kind": "cut",
+        "stage": "verifying",
+        "ms": 10006,
+        "opened": 44900,
+        "fresh": 3402,
+        "imported": 49468,
+        "saved": 49468
+      },
+      {
+        "kind": "cut",
+        "stage": "verifying",
+        "ms": 10079,
+        "opened": 44900,
+        "fresh": 3374,
+        "imported": 49468,
+        "saved": 49468
+      },
+      {
+        "kind": "cut",
+        "stage": "verifying",
+        "ms": 9895,
+        "opened": 44900,
+        "fresh": 3420,
+        "imported": 49468,
+        "saved": 49468
+      },
+      {
+        "kind": "cut",
+        "stage": "verifying",
+        "ms": 10012,
+        "opened": 44900,
+        "fresh": 3222,
+        "imported": 49468,
+        "saved": 49468
+      }
+    ],
+    "phases": [
+      {
+        "phase": "inspect",
+        "ms": 748,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 7,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 7,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 704,
+        "result": "completed"
+      },
+      {
+        "phase": "inspect",
+        "ms": 622,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 4,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 1,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 845,
+        "result": "completed"
+      },
+      {
+        "phase": "inspect",
+        "ms": 619,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 4,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 1,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 1093,
+        "result": "completed"
+      },
+      {
+        "phase": "inspect",
+        "ms": 920,
+        "result": "completed"
+      },
+      {
+        "phase": "reserve",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "seal",
+        "ms": 8,
+        "result": "completed"
+      },
+      {
+        "phase": "publish",
+        "ms": 2,
+        "result": "completed"
+      },
+      {
+        "phase": "readback",
+        "ms": 583,
+        "result": "cut"
+      },
+      {
+        "phase": "inspect",
+        "ms": 1016,
+        "result": "cut"
+      },
+      {
+        "phase": "inspect",
+        "ms": 1027,
+        "result": "cut"
+      },
+      {
+        "phase": "inspect",
+        "ms": 782,
+        "result": "cut"
+      },
+      {
+        "phase": "inspect",
+        "ms": 821,
+        "result": "cut"
+      }
+    ],
+    "parked": false
+  }
+]

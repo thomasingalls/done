@@ -1,0 +1,35 @@
+NONE 0 0
+BASE caught by 3 case(s) 17.3 s
+U1 caught by 8 case(s) 37.2 s
+W1 caught by 8 case(s) 37.8 s
+G1 caught by 3 case(s) 21.5 s
+G2 caught by 2 case(s) 38.9 s
+T1 caught by 2 case(s) 37.4 s
+P1 caught by 2 case(s) 20.0 s
+P2 caught by 2 case(s) 21.8 s
+P3 caught by 2 case(s) 21.8 s
+P4 caught by 2 case(s) 21.4 s
+P5 caught by 3 case(s) 22.9 s
+S1 caught by 2 case(s) 38.6 s
+S2 caught by 1 case(s) 22.5 s
+N1 caught by 1 case(s) 36.8 s
+N2 caught by 5 case(s) 36.6 s
+N3 caught by 1 case(s) 38.7 s
+Y1 caught by 7 case(s) 76.8 s
+K1 caught by 4 case(s) 36.8 s
+K2 caught by 1 case(s) 37.3 s
+R1 caught by 4 case(s) 38.3 s
+R2 caught by 2 case(s) 37.9 s
+R3 caught by 1 case(s) 38.3 s
+F1 caught by 4 case(s) 188.7 s
+F2 caught by 1 case(s) 186.2 s
+F3 caught by 1 case(s) 38.4 s
+C1 caught by 3 case(s) 37.7 s
+C2 caught by 2 case(s) 38.5 s
+M1 caught by 3 case(s) 38.3 s
+M2 caught by 1 case(s) 38.6 s
+L1 caught by 1 case(s) 38.4 s
+L2 caught by 1 case(s) 37.8 s
+O1 caught by 1 case(s) 21.8 s
+wrote /private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/578b/variants/variants.json
+exit 0

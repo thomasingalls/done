@@ -1,0 +1,50 @@
+# Phase 572: every step's start, end, exit, load and the other test runs seen (ps), from runs.sh and bookkeeping.sh.
+variants start 19:02:07 load 5.79 4.13 3.83 (variants.log); end 19:07:09 exit 0
+history-tip start 19:07:33 load 2.89 3.77 3.78 others[]
+history-tip end 19:10:46 exit 0 seconds 193 others[]
+size-tip start 19:10:47 load 5.35 5.27 4.50 others[]
+size-tip end 19:11:18 exit 0 seconds 32 others[]
+history-base start 19:11:18 load 5.68 5.33 4.54 others[]
+history-base end 19:14:31 exit 0 seconds 193 others[]
+other-tip start 19:14:32 load 4.71 5.70 4.93 others[]
+other-tip end 19:16:52 exit 1 seconds 140 others[]
+other-base start 19:16:52 load 5.43 6.63 5.50 others[]
+other-base end 19:19:11 exit 0 seconds 139 others[]
+size-35k start 19:19:11 load 4.58 6.56 5.70 others[]
+size-35k end 19:24:05 exit 1 seconds 294 others[]
+all done 19:24:05
+build start 19:24:45 load 2.82 4.55 5.08 others[]
+build end 19:24:51 exit 0 seconds 6 others[]
+packaged-tip start 19:24:51 load 2.67 4.50 5.06 others[]
+packaged-tip end 19:30:47 exit 0 seconds 356 others[]
+packaged-base start 19:30:47 load 3.23 3.31 4.25 others[]
+packaged-base end 19:36:45 exit 0 seconds 358 others[]
+all done 19:36:45
+census-check start 19:37:28 load 3.17 2.95 3.70
+census-check end 19:37:29 exit 1 seconds 1
+inventory-check start 19:37:29 load 3.17 2.95 3.70
+inventory-check end 19:37:30 exit 1 seconds 1
+plan start 19:37:30 load 3.17 2.95 3.70
+plan end 19:37:31 exit 1 seconds 1
+fmt start 19:37:31 load 3.17 2.95 3.70
+fmt end 19:37:32 exit 0 seconds 1
+lint start 19:37:32 load 3.16 2.95 3.69
+lint end 19:37:33 exit 0 seconds 1
+typecheck start 19:37:33 load 3.16 2.95 3.69
+typecheck end 19:37:33 exit 0 seconds 0
+census-check start 19:38:30 load 2.62 2.79 3.58
+census-check end 19:38:31 exit 0 seconds 1
+crypto-prep start 19:38:31 load 2.62 2.79 3.58
+crypto-prep end 19:38:33 exit 0 seconds 2
+registry start 19:38:33 load 2.65 2.80 3.58
+registry end 19:38:37 exit 0 seconds 4
+inventory-check start 19:38:37 load 2.51 2.77 3.57
+inventory-check end 19:38:38 exit 0 seconds 1
+inventory start 19:38:38 load 2.51 2.77 3.57
+inventory end 19:38:40 exit 0 seconds 2
+plan start 19:38:40 load 2.51 2.77 3.57
+plan end 19:38:43 exit 0 seconds 3
+adapters start 19:38:50 load 2.43 2.74 3.55
+adapters end 19:39:51 exit 0 seconds 61
+contracts start 19:39:51 load 4.26 3.24 3.68
+contracts end 19:40:07 exit 0 seconds 16

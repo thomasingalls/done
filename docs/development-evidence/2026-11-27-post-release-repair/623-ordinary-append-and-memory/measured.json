@@ -1,0 +1,150 @@
+[
+  {
+    "rows": 36864,
+    "arms": [
+      {
+        "enabled": false,
+        "ms": 15822.70000076294,
+        "checks": [],
+        "counts": {
+          "content": 8202,
+          "heads": 16376,
+          "outbound": 12286
+        },
+        "heapSamples": 18,
+        "peakHeap": 849044341,
+        "heapOverStart": 776948277
+      },
+      {
+        "enabled": true,
+        "ms": 17087.80000114441,
+        "checks": [
+          {
+            "rows": 36864,
+            "sources": 8192,
+            "verdict": "covered",
+            "extractMs": 94.80000114440918,
+            "compareMs": 1117.5,
+            "ms": 1212.3000011444092,
+            "originalBytes": 163328
+          }
+        ],
+        "counts": {
+          "content": 8202,
+          "heads": 16376,
+          "outbound": 12286
+        },
+        "heapSamples": 42,
+        "peakHeap": 930783720,
+        "heapOverStart": 662494414
+      }
+    ],
+    "append": {
+      "keyWaitMs": 2,
+      "comparisonMs": 269.5999984741211,
+      "verdict": "covered",
+      "capsules": 1,
+      "added": 2
+    },
+    "heapReport": {
+      "begin": {
+        "usedSize": 202270648,
+        "totalSize": 207536128,
+        "embedderHeapUsedSize": 8988696,
+        "backingStorageSize": 532843144
+      },
+      "decoded": {
+        "usedSize": 211909124,
+        "totalSize": 216186880,
+        "embedderHeapUsedSize": 8988696,
+        "backingStorageSize": 533169869
+      },
+      "replayed": {
+        "usedSize": 212176056,
+        "totalSize": 216186880,
+        "embedderHeapUsedSize": 8988696,
+        "backingStorageSize": 533169843
+      },
+      "clone": {
+        "usedSize": 212170460,
+        "totalSize": 216186880,
+        "embedderHeapUsedSize": 8988696,
+        "backingStorageSize": 533174346
+      }
+    }
+  },
+  {
+    "rows": 44900,
+    "arms": [
+      {
+        "enabled": false,
+        "ms": 19961.29999923706,
+        "checks": [],
+        "counts": {
+          "content": 9987,
+          "heads": 19948,
+          "outbound": 14965
+        },
+        "heapSamples": 19,
+        "peakHeap": 1074515318,
+        "heapOverStart": 991006751
+      },
+      {
+        "enabled": true,
+        "ms": 20939.90000152588,
+        "checks": [
+          {
+            "rows": 44900,
+            "sources": 9978,
+            "verdict": "covered",
+            "extractMs": 101.30000114440918,
+            "compareMs": 1425.3999996185303,
+            "ms": 1526.7000007629395,
+            "originalBytes": 199048
+          }
+        ],
+        "counts": {
+          "content": 9987,
+          "heads": 19948,
+          "outbound": 14965
+        },
+        "heapSamples": 46,
+        "peakHeap": 1226932280,
+        "heapOverStart": 904764486
+      }
+    ],
+    "append": {
+      "keyWaitMs": 2.200000762939453,
+      "comparisonMs": 366,
+      "verdict": "covered",
+      "capsules": 1,
+      "added": 2
+    },
+    "heapReport": {
+      "begin": {
+        "usedSize": 241662056,
+        "totalSize": 250494976,
+        "embedderHeapUsedSize": 9329928,
+        "backingStorageSize": 649042114
+      },
+      "decoded": {
+        "usedSize": 253344600,
+        "totalSize": 258359296,
+        "embedderHeapUsedSize": 9329928,
+        "backingStorageSize": 649440259
+      },
+      "replayed": {
+        "usedSize": 253665932,
+        "totalSize": 258359296,
+        "embedderHeapUsedSize": 9329928,
+        "backingStorageSize": 649440233
+      },
+      "clone": {
+        "usedSize": 253660364,
+        "totalSize": 258359296,
+        "embedderHeapUsedSize": 9329928,
+        "backingStorageSize": 649445629
+      }
+    }
+  }
+]

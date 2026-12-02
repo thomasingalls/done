@@ -714,10 +714,9 @@ it('phase 565: the owner’s verification counts reach the published status thro
   const done = run.status.reduction!;
   expect(done.finishedAt).toBeDefined();
   expect(done.pass).toBeGreaterThanOrEqual(3);
-  // The final pass checked everything: the exact count (this fixture's full check makes 1,249
-  // results; the journal reports every 32, and the owner sends the exact count when checking
-  // ends), against the census estimate (1,250).
-  expect(done.total).toBe(1249);
+  // Check the completed count independently of the census estimate. The fixture has 96
+  // pairs; exact saved originals take no receipt and bounded witness blocks share one.
+  expect(done.total).toBe(536);
   expect(planned).toBeGreaterThanOrEqual(done.total!);
   expect(planned).toBeLessThanOrEqual(1.05 * done.total!);
   run.dispose();

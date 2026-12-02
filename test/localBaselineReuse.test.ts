@@ -13,7 +13,12 @@ import {
 } from '../src/crdt/contentRecord';
 import { sameAccountLedger } from '../src/crdt/incrementalAccountLedger';
 import type { SessionTask } from '../src/crdt/writeSession';
+import { decodeHistoryInstall, encodeHistoryInstall } from '../src/crdt/historyInstall';
 import { makeSourceCapsule } from '../src/crdt/sourceCapture';
+import { encodeDeliveryEntry, publicationState } from '../src/crdt/deliveryRecord';
+import { decodePositionResponse } from '../account-protocol/positionDecision';
+// @ts-expect-error Independent signed service responses from the Node fixture.
+import { refusal, response } from './account-decisions/oracle.mjs';
 import { Y } from '../src/crdt/yjs';
 import { WARM_AUDIT_MS, WARM_AUDIT_ROWS } from '../src/crdt/warmContent';
 // @ts-expect-error Shared real-crypto Node protocol fixture.
@@ -117,6 +122,64 @@ it('generated own/peer append histories match independent full baseline replay a
     { seed: 131026, numRuns: 8 },
   );
 });
+it.each(['already verified', 'appended with the peer receipt'])(
+  'replays a peer receipt with an own delivery contradiction %s',
+  async (when) => {
+    const x = await fixture();
+    const membership = x.f.f;
+    const own = await x.f.appendOwn();
+    const accepted = decodePositionResponse(own.proof);
+    if (accepted.kind !== 'accepted') throw Error('Expected accepted own upload');
+    const { workspace, credential, position, link } = accepted.head;
+    const refused = response({
+      kind: 'refused',
+      refusal: refusal(
+        { workspace, credential, position, ...accepted.leaf },
+        membership.f.keys.acceptance,
+      ),
+    });
+    const appendRefusal = () =>
+      x.rows.push({
+        seq: x.rows.at(-1)!.seq + 1,
+        gen: 1,
+        kind: 'heads',
+        bytes: encodeDeliveryEntry(
+          { type: 'response', position, wire: refused },
+          x.c.route,
+          x.c.inbound.authority,
+        ),
+      });
+    if (when === 'already verified') appendRefusal();
+    const prior = await x.replay();
+    expect(prior.ledger.inbound.prefix.observedThrough).toBe(position);
+    expect(prior.ledger.delivery.conflict).toBe(when === 'already verified');
+    const reuse = await createBaselineReuse(task, prior, x.c, (await x.suffix()).counter, {});
+    clean.push(reuse.clear);
+    if (when !== 'already verified') appendRefusal();
+    const peer = await x.f.appendPeer();
+    const candidate = await x.suffix();
+    const cold = await x.replay();
+    // A disputed projection must return control to the carrier's authenticated baseline replay.
+    expect(
+      await reuse.advance(task, candidate.records, x.c, candidate.counter, {}),
+    ).toBeUndefined();
+    expect(reuse.matches(x.c)).toBe(false);
+    const { delivery, inbound } = cold.ledger;
+    expect(publicationState(delivery)).toBe('conflict');
+    expect(delivery.acceptedThrough).toBe(position);
+    expect(delivery.refusals.has(position)).toBe(true);
+    expect(delivery.responses.get(position)).toEqual([own.proof, refused]);
+    expect(inbound.conflict).toBe(true);
+    expect(inbound.prefix).toEqual({ position, link, observedThrough: position });
+    expect(inbound.retained.get(position)?.proof).toEqual(own.proof);
+    const received = inbound.peers?.get(membership.context.candidate.id);
+    expect(received?.prefix.position).toBe(2);
+    expect(received?.retained.get(2)?.proof).toEqual(peer.proof);
+    // The receipt alone cannot establish that the new peer update is present on disk.
+    x.rows.splice(x.rows.length - 2, 1);
+    await expect(x.replay()).rejects.toThrow(/coverage/i);
+  },
+);
 it('unallocated capsule coverage is checked before the view is installed', async () => {
   const x = await fixture(),
     d = new Y.Doc({ gc: false });
@@ -130,7 +193,7 @@ it('unallocated capsule coverage is checked before the view is installed', async
   await expect(x.reuse.advance(task, a.records, x.c, a.counter, {})).rejects.toThrow();
   expect(x.reuse.matches(x.c)).toBe(false);
 });
-it('old-row replacement and checkpoint installation require full replay', async () => {
+it('old-row replacement forces replay and a supported installation must match independent replay', async () => {
   const x = await fixture();
   await x.f.appendPeer();
   let a = await x.suffix();
@@ -142,8 +205,10 @@ it('old-row replacement and checkpoint installation require full replay', async 
   const y = await fixture();
   await y.f.appendHistory();
   a = await y.suffix();
-  expect(await y.reuse.advance(task, a.records, y.c, a.counter, {})).toBeUndefined();
-  expect(y.reuse.matches(y.c)).toBe(false);
+  const installed = await y.reuse.advance(task, a.records, y.c, a.counter, {}, true);
+  expect(installed).toBeDefined();
+  expect(sameAccountLedger(installed!.ledger, (await y.replay()).ledger)).toBe(true);
+  y.reuse.compare(await y.replay());
 });
 it('the reference comparison refuses changed retained delivery obligations even with identical rows', async () => {
   const x = await fixture();
@@ -209,4 +274,216 @@ it('the reference audit becomes due after 256 appended rows without waiting for 
   expect(await x.reuse.advance(task, a.records, x.c, a.counter, {})).toBeDefined();
   expect(x.reuse.due()).toBe(true);
   expect(x.reuse.delay()).toBe(0);
+});
+
+// The experimental suffix reader is injected by the test configuration; production falls
+// through to the full reader. Both inspect independently recomputed event witnesses.
+it.each([
+  'missing snapshot content',
+  'invalid admission signature',
+  'changed checkpoint ciphertext',
+  'different reader',
+] as const)('the readback refuses a correctly witnessed installation with %s', async (change) => {
+  const x = await fixture();
+  await x.f.appendHistory();
+  const record = x.rows.at(-1)!;
+  const install = decodeHistoryInstall(record.bytes);
+  const flip = (hex: string) => (hex.startsWith('0') ? '1' : '0') + hex.slice(1);
+  switch (change) {
+    case 'missing snapshot content':
+      x.rows.at(-2)!.bytes = Uint8Array.of(0, 0);
+      break;
+    case 'invalid admission signature':
+      install.admission.signature = flip(install.admission.signature);
+      break;
+    case 'changed checkpoint ciphertext':
+      install.checkpoint.ct = flip(install.checkpoint.ct);
+      break;
+    case 'different reader':
+      install.reader = flip(install.reader);
+      break;
+  }
+  record.bytes = encodeHistoryInstall(install);
+  await expect(x.replay()).rejects.toThrow();
+  await expect(
+    (async () => {
+      const a = await x.suffix();
+      return (await x.reuse.advance(task, a.records, x.c, a.counter, {})) ?? (await x.replay());
+    })(),
+  ).rejects.toThrow();
+});
+
+it('matches complete replay before and after a fold across mixed generated suffixes', async () => {
+  await fc.assert(
+    fc.asyncProperty(fc.array(fc.boolean(), { minLength: 2, maxLength: 6 }), async (actions) => {
+      const x = await fixture();
+      let reader = x.reuse;
+      const step = async (fold = false) => {
+        const a = await x.suffix();
+        const reference = await x.replay();
+        const next = await reader.advance(task, a.records, x.c, a.counter, {}, fold);
+        if (next) {
+          expect(sameAccountLedger(next.ledger, reference.ledger)).toBe(true);
+          expect(next.records).toEqual(reference.records);
+          reader.compare(reference);
+        } else {
+          if (fold)
+            throw Error('Experimental fold was not exercised');
+          reader.clear();
+          reader = await createBaselineReuse(task, reference, x.c, a.counter, {});
+          clean.push(reader.clear);
+        }
+      };
+      for (const own of actions) {
+        if (own) await x.f.appendOwn();
+        else await x.f.appendPeer();
+        await step();
+      }
+      await x.f.appendHistory();
+      await step(true);
+      await x.f.appendPeer();
+      await step();
+      await x.f.appendOwn();
+      await step();
+      await x.f.appendHistory();
+      await step(true);
+    }),
+    { seed: 629, numRuns: 8 },
+  );
+});
+
+it.skipIf(!process.env['FOLD_WIDE'])(
+  'compares two installs in each of 200 distinct seeded mixed histories',
+  async () => {
+    const counts = {
+      histories: 0,
+      installs: 0,
+      suffix: 0,
+      fallback: 0,
+      unsafe: 0,
+      disagreements: 0,
+    };
+    const failures: string[] = [];
+    for (let seed = 0; seed < 200; seed++) {
+      // A permutation modulo 256 gives each fixture its own eight-action schedule.
+      const schedule = (seed * 157 + 91) & 255;
+      const x = await fixture();
+      let reader = x.reuse;
+      try {
+        for (let i = 0; i < 8; i++) {
+          if (schedule & (1 << i)) await x.f.appendOwn();
+          else await x.f.appendPeer();
+          const a = await x.suffix();
+          if (!(await reader.advance(task, a.records, x.c, a.counter, {}))) {
+            throw Error('fixture did not establish its verified prefix');
+          }
+          if (i !== 3 && i !== 7) continue;
+          await x.f.appendHistory();
+          const input = await x.suffix();
+          const full = await x.replay().catch(() => undefined);
+          const candidate = await reader
+            .advance(task, input.records, x.c, input.counter, {}, true)
+            .catch(() => undefined);
+          counts.installs++;
+          if (candidate) {
+            counts.suffix++;
+            if (!full) {
+              counts.unsafe++;
+              failures.push('unsafe ' + seed + '/' + i);
+              break;
+            }
+            try {
+              reader.compare(full);
+              expect(candidate.records).toEqual(full.records);
+              expect(candidate.anchor).toEqual(full.anchor);
+              expect(candidate.authorityEpoch).toBe(full.authorityEpoch);
+              expect(candidate.firstSuffix).toBe(full.firstSuffix);
+            } catch {
+              counts.disagreements++;
+              failures.push('projection ' + seed + '/' + i);
+            }
+          } else {
+            counts.fallback++;
+            if (!full) {
+              failures.push('valid install refused by both ' + seed + '/' + i);
+              break;
+            }
+            reader.clear();
+            reader = await createBaselineReuse(task, full, x.c, input.counter, {});
+          }
+        }
+        counts.histories++;
+      } finally {
+        reader.clear();
+        clean.splice(0).forEach((f) => f());
+      }
+    }
+    if (process.env['FOLD_REPORT']) {
+      const { writeFileSync } = await import('node:fs');
+      writeFileSync(process.env['FOLD_REPORT'], JSON.stringify({ counts, failures }) + '\n', {
+        flag: 'wx',
+      });
+    }
+    expect(failures).toEqual([]);
+    expect(counts.installs).toBe(400);
+    expect(counts.suffix).toBeGreaterThan(0);
+  },
+  1_200_000,
+);
+
+it('restricts the experimental install extension to the verified atomic suffix and witness', async () => {
+  const { installExtension } = await import('../src/crdt/foldReadback');
+  const { indexVerifiedLedger } = await import('../src/crdt/incrementalAccountLedger');
+  const x = await fixture(),
+    prior = await x.suffix();
+  const indexes = await indexVerifiedLedger(
+    x.initial.ledger,
+    x.initial.records,
+    x.c.route,
+    prior.counter,
+    crypto.subtle,
+  );
+  if (!indexes) throw Error('missing fixture indexes');
+  const before = { ...x.initial.ledger, indexes };
+  await x.f.appendHistory();
+  const a = await x.suffix(),
+    tail = a.records.slice(-2);
+  const check = (
+    rows = tail,
+    previous: import('../src/crdt/incrementalAccountLedger').AccountLedgerView = before,
+    allocation: ContentCounter = a.counter,
+    context = x.c,
+  ) =>
+    installExtension(
+      previous,
+      [...x.initial.records, ...a.records],
+      rows,
+      context,
+      allocation,
+      crypto.subtle,
+    );
+  expect(await check()).toBeDefined();
+  const { indexes: _, ...without } = before;
+  expect(await check(tail, without)).toBeUndefined();
+  expect(await check(tail, before, { ...a.counter, v: 1 })).toBeUndefined();
+  expect(await check([...tail, tail[0]!])).toBeUndefined();
+  expect(await check([{ ...tail[0]!, kind: 'outbound' }, tail[1]!])).toBeUndefined();
+  expect(await check([tail[0]!, { ...tail[1]!, kind: 'outbound' }])).toBeUndefined();
+  expect(await check([tail[0]!, { ...tail[1]!, bytes: Uint8Array.of(0) }])).toBeUndefined();
+  expect(
+    await check(tail, before, a.counter, {
+      ...x.c,
+      route: { ...x.c.route, epoch: x.c.route.epoch + 1 },
+    }),
+  ).toBeUndefined();
+  expect(
+    await check(tail, { ...before, indexes: { ...indexes, epoch: x.c.route.epoch + 1 } }),
+  ).toBeUndefined();
+  if (a.counter.v !== 2) throw Error('missing witness');
+  await expect(
+    check(tail, before, {
+      ...a.counter,
+      spool: { ...a.counter.spool, events: a.counter.spool.events + 1 },
+    }),
+  ).rejects.toThrow('witness');
 });

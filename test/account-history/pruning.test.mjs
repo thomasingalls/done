@@ -252,3 +252,78 @@ test('pruning refuses while the latest snapshot is one an earlier build admitted
   assert.deepEqual(await f.exchange(prune), { ok: false, refusal: 'checkpoint-too-large' });
   assert.equal(kept(), before);
 });
+
+const receiptDomains = [
+  'done/service-pruned-accepted-decision/v1',
+  'done/env-sig/v2',
+  'done/envelope-submission/v1',
+];
+for (const failed of [undefined, ...receiptDomains]) {
+  test(
+    'prepared prune receipt ' +
+      (failed ? 'refuses a failed ' + failed : 'starts all three checks before any completes'),
+    async (t) => {
+      const f = await fixture(t);
+      const original = crypto.subtle.verify.bind(crypto.subtle);
+      let signed = false,
+        release,
+        timer,
+        timedOut = false,
+        reachedTogether = false;
+      const gate = new Promise((resolve) => {
+        release = resolve;
+      });
+      const checked = new Set();
+      t.mock.method(crypto.subtle, 'verify', async (...args) => {
+        const bytes = Buffer.from(args[3]);
+        const domain =
+          bytes.length >= 2 ? bytes.toString('ascii', 2, 2 + bytes.readUInt16BE(0)) : '';
+        if (signed && receiptDomains.includes(domain)) {
+          checked.add(domain);
+          if (!failed) {
+            if (checked.size === 1)
+              timer = setTimeout(() => {
+                timedOut = true;
+                release();
+              }, 5000);
+            if (checked.size === 3 && timer) {
+              reachedTogether = !timedOut;
+              clearTimeout(timer);
+              release();
+            }
+            await gate;
+          }
+          if (domain === failed) return false;
+        }
+        return original(...args);
+      });
+      const core = f.f.core;
+      const exchange = core.exchangeHistoryCheckpoint;
+      t.mock.method(core, 'exchangeHistoryCheckpoint', function (input, issuer) {
+        return exchange.call(this, input, {
+          ...issuer,
+          async pruneSign(bytes) {
+            const signature = await issuer.pruneSign(bytes);
+            signed = true;
+            return signature;
+          },
+        });
+      });
+      const before = f.f.rows('delivery_decisions');
+      try {
+        const result = await f.exchange(f.request);
+        assert.deepEqual(checked, new Set(receiptDomains));
+        if (failed) {
+          assert.deepEqual(result, { ok: false, refusal: 'unavailable' });
+          assert.deepEqual(f.f.rows('delivery_decisions'), before);
+        } else {
+          assert.equal(result.ok, true);
+          assert.equal(reachedTogether, true);
+        }
+      } finally {
+        clearTimeout(timer);
+        release();
+      }
+    },
+  );
+}

@@ -1,0 +1,171 @@
+"""Phase 575 variant driver. Each variant edits one product file (exactly one match per edit), runs
+the unit files (and the scoped-transport node file for transport variants), records which cases
+fail, then restores the file and checks its sha256. Run from the worktree root: python3 -I variants.py"""
+import hashlib, json, os, subprocess, sys, time
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+S = '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/575b/variants'
+UNIT = ['test/historyCommandSteps.test.ts', 'test/automaticServiceHistory.test.ts']
+NODE = ['test/account-sessions/scoped-client.test.mjs']
+BS = 'src/crdt/historyBesideSync.ts'
+HC = 'src/crdt/historyCommand.ts'
+AR = 'src/crdt/accountReceive.ts'
+ST = 'src/account/scopedTransport.ts'
+HO = 'src/crdt/historyOwner.ts'
+RF = "(await import('./historyReceiveFence')).HistoryReceivePending"
+
+V = [
+ ('W1', BS, 'the whole command runs in one storage task, every step on it (the composition before phase 575)', [
+   ('          return await run(steps(network, life));',
+    '          return await ports.storage((held) => run({ ...steps(network, life), read: (work) => work(held), write: (work) => work(held) }));')]),
+ ('F1a', BS, 'a write that finds a handoff pending refuses instead of waiting for its turn', [
+   ('          const outcome = await turn(signal, () =>',
+    '          if (ports.pendingHandoffs()) throw new (' + RF + ')();\n          const outcome = await turn(signal, () =>')]),
+ ('F1b', BS, 'the naive retry: a write refuses, and the command is run again as a whole, three attempts (afterReceivedHandoffs)', [
+   ('          const outcome = await turn(signal, () =>',
+    '          if (ports.pendingHandoffs()) throw new (' + RF + ')();\n          const outcome = await turn(signal, () =>'),
+   ('          return await run(steps(network, life));',
+    '          for (let attempt = 0; ; attempt++) { try { return await run(steps(network, life)); } catch (c) { if (!(c instanceof ' + RF + ') || attempt === 2) throw c; } }')]),
+ ('F1c', BS, 'no re-check for a pending handoff inside the write step', [
+   ('              if (ports.pendingHandoffs()) return { again: true as const };\n', '')]),
+ ('F1d', BS, 'no macrotask before the in-step re-check', [
+   ('              await task.wait(settle);\n', '')]),
+ ('F1e', BS, 'the waiting write queues a moment after the last handoff is applied, not at that moment', [
+   ("        signal.removeEventListener('abort', stop);\n        run();", "        signal.removeEventListener('abort', stop);\n        setTimeout(run, 1);")]),
+ ('F1f', BS, 'the waiting write polls every 25 ms for no pending handoff, as the lab prototype did, instead of being woken when the last one is applied', [
+   ("      turns.add(wake);\n      signal.addEventListener('abort', stop, { once: true });",
+    "      const poll = () => {\n        if (signal.aborted) return;\n        if (ports.pendingHandoffs()) return void setTimeout(poll, 25);\n        signal.removeEventListener('abort', stop);\n        run();\n      };\n      setTimeout(poll, 25);\n      signal.addEventListener('abort', stop, { once: true });")]),
+ ('F1g', BS, 'a command that fails is run again as a whole, once (a general retry)', [
+   ('          return await run(steps(network, life));',
+    '          try { return await run(steps(network, life)); } catch { return await run(steps(network, life)); }')]),
+ ('F2a', BS, 'no per-owner exclusion: every wait for the turn is granted at once', [
+   ('      if (signal.aborted) return reject(signal.reason);\n      const stop = () => {\n        const at',
+    '      if (signal.aborted) return reject(signal.reason);\n      return resolve(() => {});\n      const stop = () => {\n        const at')]),
+ ('F2b', BS, 'retiring does nothing', [
+   ('        if (retired) return;\n        retired = true;\n        controller.abort(reason);', '        return;')]),
+ ('F2c', BS, 'the liveness check between steps does not look at the lifetime', [
+   ('        network.step(() => {});\n        life.check();', '        network.step(() => {});')]),
+ ('F2d', BS, 'retiring marks the lifetime but stops no wait or request (no abort)', [
+   ('        retired = true;\n        controller.abort(reason);', '        retired = true;')]),
+ ('F2e', BS, 'a step does not check the lifetime when it starts', [
+   ('      task.step(() => life.check());\n', '')]),
+ ('F3a', BS, 'a retired command ends with whatever stopped it', [
+   ('          if (life.retired) throw life.reason;\n', '')]),
+ ('F3b', BS, 'a retired command ends with a plain refusal of the same code', [
+   ('          if (life.retired) throw life.reason;',
+    "          if (life.retired) throw new (await import('../account/historyFailure')).HistoryRefusal('history-authority-changed', 'History source authority changed');")]),
+ ('F4a', BS, 'a wait for the turn ignores its signal', [
+   ("      signal.addEventListener('abort', stop, { once: true });\n      waiting.push(entry);", '      waiting.push(entry);')]),
+ ('F4b', BS, 'a write waiting for a handoff ignores its signal', [
+   ("      turns.add(wake);\n      signal.addEventListener('abort', stop, { once: true });", '      turns.add(wake);')]),
+ ('R1', BS, 'custody is refreshed after a successful save only', [
+   ('                return { done: await work(task) };', '                const done = await work(task);\n                await ports.refresh(task);\n                return { done };'),
+   ('              } finally {\n                await ports.refresh(task);\n                seen = ports.custody();', '              } finally {\n                seen = ports.custody();')]),
+ ('R2', BS, 'a read step refreshes custody as well', [
+   ('          await enter(task);\n          return work(task);', '          await enter(task);\n          try {\n            return await work(task);\n          } finally {\n            await ports.refresh(task);\n          }')]),
+ ('M1', HC, 'a progress load is answered from memory whatever the custody', [
+   ('      if (known && steps.custody && steps.custody() === known.custody) {', '      if (known && steps.custody) {')]),
+ ('M2', HC, 'no progress load is answered from memory', [
+   ('      if (known && steps.custody && steps.custody() === known.custody) {', '      if (false as boolean) {')]),
+ ('M3', BS, "the custody a load is matched against is the owner's latest, not what the step saw", [
+   ('        return current === seen ? seen : {};', '        return current;')]),
+ ('E1', HC, 'nothing is erased when the command ends', [
+   ('    if (held) eraseHistorySource(held);', '    void held;')]),
+ ('T1', ST, 'a stopped request still waits for login access and for another request\'s grant', [
+   ('        const auth = await until(binding.login.authorization(), signal);', '        const auth = await binding.login.authorization();'),
+   ('            grant = await until(pending, signal);', '            grant = await pending;')]),
+ ('S1', AR, 'the history entry runs as one storage task again (source text)', [
+   ('              historyTurns.command(async (steps) => {', '              runCaptureTask(async (steps) => {')]),
+ ('S2', AR, 'membership installation writes its marker without retiring the command (source text)', [
+   ("      if (history.current.tip < route.epoch) throw Error('Membership cannot regress');\n      // A running history command ends before this transition writes its marker (phase 575).\n      historyTurns.retire();",
+    "      if (history.current.tip < route.epoch) throw Error('Membership cannot regress');")]),
+ ('S3', AR, "reduction's commit does not take the turn (source text)", [
+   ('                              return await historyExclusive(carrier.signal, () =>', '                              return await ((_: AbortSignal, w: () => Promise<any>) => w())(carrier.signal, () =>')]),
+ ('S4', AR, 'the install reachable from inside a fence does not take the turn (source text)', [
+   ('        const release = historyTurns.tryExclusive();', '        const release = () => {};')]),
+ ('S5', AR, 'applying a handoff does not wake a waiting write (source text)', [
+   ('        historyTurns.handoffSettled();\n', '')]),
+ ('S6', AR, 'device removal does not retire the command (source text)', [
+   ("                  throw Error('Choose another saved device');\n                historyTurns.retire();", "                  throw Error('Choose another saved device');")]),
+ ('S7', AR, 'the scheduler still treats a pending receive as a connection failure (source text)', [
+   ('        retryable: (cause) => cause instanceof HistoryTransportUnavailable,', '        retryable: (cause) =>\n          cause instanceof HistoryTransportUnavailable || cause instanceof HistoryReceivePending,')]),
+ ('N1', HO, 'the native save returns nothing instead of what it read back (native binding; no unit test reaches it)', [
+   ('        await owner.replace(before, next);\n        return owner.load();', '        await owner.replace(before, next);\n        return null;')]),
+]
+
+def sha(p):
+    return hashlib.sha256(open(os.path.join(W, p), 'rb').read()).hexdigest()
+
+def run_unit(tag):
+    out = os.path.join(S, tag + '-unit.json')
+    if os.path.exists(out): os.remove(out)
+    subprocess.run(['timeout', '600', 'pnpm', 'exec', 'vitest', 'run', *UNIT, '--reporter=json', '--outputFile=' + out],
+                   cwd=W, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        d = json.load(open(out))
+    except Exception as e:
+        return {'error': 'no report: %s' % e}
+    failed, passed = [], 0
+    for f in d['testResults']:
+        if f.get('status') == 'failed' and not f.get('assertionResults'):
+            failed.append(os.path.basename(f['name']) + ': file failed to run')
+        for a in f.get('assertionResults', []):
+            if a['status'] == 'passed': passed += 1
+            elif a['status'] == 'failed': failed.append(os.path.basename(f['name']) + ': ' + a['title'])
+    return {'passed': passed, 'failed': failed}
+
+def run_node(tag):
+    r = subprocess.run(['timeout', '600', 'node', '--test', '--test-timeout=60000', *NODE], cwd=W, capture_output=True, text=True)
+    open(os.path.join(S, tag + '-node.log'), 'w').write(r.stdout + r.stderr)
+    failed = [l.strip()[2:].rsplit(' (', 1)[0] for l in r.stdout.splitlines() if l.strip().startswith('✖') and 'failing tests' not in l]
+    passed = sum(1 for l in r.stdout.splitlines() if l.startswith('✔'))
+    return {'passed': passed, 'failed': sorted(set(failed))}
+
+files = sorted({v[1] for v in V})
+before = {p: sha(p) for p in files}
+only = sys.argv[1:]
+results = {}
+if not only or 'NONE' in only:
+    results['NONE'] = {'unit': run_unit('NONE'), 'node': run_node('NONE')}
+    print('NONE', len(results['NONE']['unit'].get('failed', [])), len(results['NONE']['node']['failed']), flush=True)
+BASE_FILES = [AR, HC, HO, ST, 'src/crdt/historyReceiveFence.ts']
+if not only or 'BASE' in only:
+    saved = {p: open(os.path.join(W, p)).read() for p in BASE_FILES + [BS]}
+    sums = {p: sha(p) for p in saved}
+    t0 = time.time()
+    try:
+        for p in BASE_FILES:
+            open(os.path.join(W, p), 'w').write(subprocess.run(['git', 'show', '31b385e37:' + p], cwd=W, capture_output=True, text=True, check=True).stdout)
+        os.remove(os.path.join(W, BS))
+        r = {'file': 'all five product files at 31b385e37; ' + BS + ' removed', 'what': 'the code before this phase', 'unit': run_unit('BASE'), 'node': run_node('BASE')}
+    finally:
+        for p, text in saved.items(): open(os.path.join(W, p), 'w').write(text)
+    for p in saved: assert sha(p) == sums[p], 'restore failed for ' + p
+    r['seconds'] = round(time.time() - t0, 1)
+    results['BASE'] = r
+    print('BASE caught by', len(r['unit'].get('failed', [])) + len(r['node']['failed']), 'case(s)', r['seconds'], 's', flush=True)
+for name, path, what, edits in V:
+    if only and name not in only: continue
+    full = os.path.join(W, path)
+    original = open(full).read()
+    text = original
+    for old, new in edits:
+        if text.count(old) != 1:
+            print(name, 'EDIT DOES NOT MATCH ONCE:', repr(old[:60]), text.count(old)); sys.exit(2)
+        text = text.replace(old, new)
+    t0 = time.time()
+    try:
+        open(full, 'w').write(text)
+        r = {'file': path, 'what': what, 'unit': run_unit(name)}
+        if path == ST: r['node'] = run_node(name)
+    finally:
+        open(full, 'w').write(original)
+    assert sha(path) == before[path], 'restore failed for ' + path
+    r['seconds'] = round(time.time() - t0, 1)
+    results[name] = r
+    n = len(r['unit'].get('failed', [])) + len(r.get('node', {}).get('failed', []))
+    print(name, 'caught by', n, 'case(s)', r['seconds'], 's', flush=True)
+for p in files: assert sha(p) == before[p]
+out = os.path.join(S, 'variants.json' if not only else 'variants-' + '-'.join(only) + '.json')
+json.dump({'before': before, 'results': results}, open(out, 'w'), indent=1)
+print('wrote', out)

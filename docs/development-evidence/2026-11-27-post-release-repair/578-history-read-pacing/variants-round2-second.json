@@ -1,0 +1,789 @@
+{
+ "base": "30c2b4ad7",
+ "before": {
+  "src/account/historyMaintenance.ts": "c7fb0d2b263862b7ae1187f1d155b806269ade274c16d9755ccd5782f3f391f0",
+  "src/account/historyPacing.ts": "ab97d1a5aa9c75865aeadd83ce58ac16b5a03ffb527bea3442e4b8173e6400d4",
+  "src/account/privateDeliveryHttp.ts": "fccb2703e36fb2480bc46df6ce82c8b9c5d59dd7c6eddc18fe7a13cf5daa962c",
+  "src/account/requestPacing.ts": "4c397312198831ef6fde61f46aae736983dda5cfff396ae886d5ebedd7a3241b",
+  "src/account/scopedTransport.ts": "8058d576444bbcf56310830a362fe96522c790cee970d15f27fbbd5f5a639ace",
+  "src/crdt/accountReceive.ts": "d1c271f2df5acfae9dec8bb8c1f92f34615e3ca8176a3e573d2e913043e8add0",
+  "src/crdt/historyCommand.ts": "c8ce7b6b67f15523c299428e7672a68395b9743aa0e899dda7bc1a4808db0cf5",
+  "src/crdt/historyOwner.ts": "a72830fc8f7048e0f7af3d44b5502fbde8791f3d3315b8a159b8950048c080ed",
+  "src/crdt/historySource.ts": "b16efca1db30e19d835ce50a11f50e08f6c3b3a4ec955ed6bb990252a23937af"
+ },
+ "results": {
+  "NONE": {
+   "unit": {
+    "passed": 76,
+    "failed": []
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   }
+  },
+  "BASE": {
+   "file": "the seven changed product files at 30c2b4ad7; the two new modules removed",
+   "what": "the code before this phase",
+   "unit": {
+    "passed": 0,
+    "failed": [
+     "historyCommandSteps.test.ts: file failed to run",
+     "historyReadPacing.test.ts: file failed to run"
+    ]
+   },
+   "node": {
+    "passed": 17,
+    "failed": [
+     "background access on the real service: a refusal for capacity comes back at once, its bytes not retried, while sync on the same transport and grant is still retried twice; and the allowance starts empty, so the first background admission waits for the floor (phase 578)"
+    ]
+   },
+   "seconds": 17.2
+  },
+  "U1": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "today's unpaced history: background access sends as sync does (the transport's two retries, then a refusal ends it) and admits at once",
+   "unit": {
+    "passed": 60,
+    "failed": [
+     "historyReadPacing.test.ts: at 2,207 positions with sync throughout, a paced history command costs sync no refusal, and the unpaced command of today does (real service budget)",
+     "historyReadPacing.test.ts: a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)",
+     "historyReadPacing.test.ts: steady sync at the full rate of the allowance cannot stop the replay from finishing, and a replay cannot starve sync just below it (starvation both ways)",
+     "historyReadPacing.test.ts: the mirror starts empty: an owner opened on a session an earlier owner had half used costs sync no refusal (requirement 1)",
+     "historyReadPacing.test.ts: history holds at most one of the four places at once and starts only while sync has room for two more, so sync with two or three overlapping requests in flight is not refused for want of a place (requirement 1; rewritten in round 2)",
+     "historyReadPacing.test.ts: a batch read is counted as the service charges it, one unit for each inner read, so batches beside a paced command cost sync no refusal (requirement 1)",
+     "historyReadPacing.test.ts: a request that ended on the device without a response keeps its place in the mirror for as long as the service may still be working on it (requirement 1)",
+     "historyReadPacing.test.ts: a request the device stopped while the service still works on it keeps its place, through the real transport: history takes no fourth place and sync requests meanwhile are admitted (phase 578, at review)",
+     "historyReadPacing.test.ts: the mirror never holds more than the burst: after ten idle minutes a paced command still leaves sync its reserve and is never refused itself (phase 578, at review)",
+     "historyReadPacing.test.ts: a wait asked for after its signal stopped is refused at once and takes no place in the line; the transport closing and the login ending each end a wait at once (phase 578, at review)",
+     "historyReadPacing.test.ts: round 2, A: an admission is checked again when the request goes on the wire; if sync took the places meanwhile it is held back, not sent or charged, and sent afresh later, and the next sync request is admitted as alone (Codex finding 2)",
+     "historyReadPacing.test.ts: round 2, B: sync that keeps three or four places busy without a gap slows history to the last-place floor and cannot stop it; history takes a place once in ten seconds, within ten seconds and the moment a place is free, never the fourth, and sync is never refused beside it (Codex finding 1, its schedule)",
+     "historyReadPacing.test.ts: round 2, A and B: a request held back at dispatch keeps its place in time: under the same busy sync it is sent the moment a place is free again, not ten seconds later",
+     "historyReadPacing.test.ts: round 2, E: the estimate never sinks below what its own requests could take: a minute of batch reads of one read each, more than four a second, which the service never refuses, leaves history able to use its normal rule again within seconds (the coordinating session's review)",
+     "historyReadPacing.test.ts: round 2, A: a grant that has already sent once is not given back when the transport's second send is held back, so the floors still count that send as a start (found while writing the record)",
+     "historyReadPacing.test.ts: round 2, E: the floor ignores units, so full-rate sync with two requests always out, which holds the estimate below one unit, still leaves history the floor's pace, not just the last-place floor's"
+    ]
+   },
+   "node": {
+    "passed": 17,
+    "failed": [
+     "background access on the real service: a refusal for capacity comes back at once, its bytes not retried, while sync on the same transport and grant is still retried twice; and the allowance starts empty, so the first background admission waits for the floor (phase 578)"
+    ]
+   },
+   "seconds": 37.8
+  },
+  "W1": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "background access admits at once (no pacing), its refusals still come back at once and are retried afresh",
+   "unit": {
+    "passed": 51,
+    "failed": [
+     "historyReadPacing.test.ts: at 2,207 positions with sync throughout, a paced history command costs sync no refusal, and the unpaced command of today does (real service budget)",
+     "historyReadPacing.test.ts: a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)",
+     "historyReadPacing.test.ts: steady sync at the full rate of the allowance cannot stop the replay from finishing, and a replay cannot starve sync just below it (starvation both ways)",
+     "historyReadPacing.test.ts: the mirror starts empty: an owner opened on a session an earlier owner had half used costs sync no refusal (requirement 1)"
+    ]
+   },
+   "node": {
+    "passed": 17,
+    "failed": [
+     "background access on the real service: a refusal for capacity comes back at once, its bytes not retried, while sync on the same transport and grant is still retried twice; and the allowance starts empty, so the first background admission waits for the floor (phase 578)"
+    ]
+   },
+   "seconds": 63.6
+  },
+  "G1": {
+   "file": "src/account/historyPacing.ts",
+   "what": "a give-up count: the third refusal for capacity in a row ends the command",
+   "unit": {
+    "passed": 72,
+    "failed": [
+     "historyCommandSteps.test.ts: a refusal for capacity is waited out and signed afresh however many come in a row, for a replay read and for an exchange; any other failure still ends the command at once (phase 578)",
+     "historyCommandSteps.test.ts: the request bytes of a replay read refused for capacity are erased before the next is signed (phase 578, at review)",
+     "historyReadPacing.test.ts: a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)",
+     "historyReadPacing.test.ts: steady sync at the full rate of the allowance cannot stop the replay from finishing, and a replay cannot starve sync just below it (starvation both ways)"
+    ]
+   },
+   "seconds": 21.7
+  },
+  "G2": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "a wait after signing: the transport retries a background refusal with the same signed bytes, without end",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyReadPacing.test.ts: a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)"
+    ]
+   },
+   "node": {
+    "passed": 17,
+    "failed": [
+     "background access on the real service: a refusal for capacity comes back at once, its bytes not retried, while sync on the same transport and grant is still retried twice; and the allowance starts empty, so the first background admission waits for the floor (phase 578)"
+    ]
+   },
+   "seconds": 38.8
+  },
+  "T1": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "the transport still retries a background refusal twice with the same bytes, as it does sync's",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyReadPacing.test.ts: a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)"
+    ]
+   },
+   "node": {
+    "passed": 17,
+    "failed": [
+     "background access on the real service: a refusal for capacity comes back at once, its bytes not retried, while sync on the same transport and grant is still retried twice; and the allowance starts empty, so the first background admission waits for the floor (phase 578)"
+    ]
+   },
+   "seconds": 38.2
+  },
+  "P1": {
+   "file": "src/crdt/historySource.ts",
+   "what": "the replay reads are not paced (readHistorySource ignores the hook for them)",
+   "unit": {
+    "passed": 73,
+    "failed": [
+     "historyCommandSteps.test.ts: a paced command builds and signs every request after its own admission, one at a time, and sends it at once: every exchange and every replay read (2,207 positions; phase 578)",
+     "historyCommandSteps.test.ts: a refusal for capacity is waited out and signed afresh however many come in a row, for a replay read and for an exchange; any other failure still ends the command at once (phase 578)",
+     "historyCommandSteps.test.ts: the request bytes of a replay read refused for capacity are erased before the next is signed (phase 578, at review)"
+    ]
+   },
+   "seconds": 20.3
+  },
+  "P2": {
+   "file": "src/account/historyMaintenance.ts",
+   "what": "an exchange is signed before its admission: the wait comes between signing and sending",
+   "unit": {
+    "passed": 72,
+    "failed": [
+     "historyCommandSteps.test.ts: an exchange is not signed or sent once the command may no longer continue (phase 569, at review)",
+     "historyCommandSteps.test.ts: a paced command builds and signs every request after its own admission, one at a time, and sends it at once: every exchange and every replay read (2,207 positions; phase 578)",
+     "historyCommandSteps.test.ts: a refusal for capacity is waited out and signed afresh however many come in a row, for a replay read and for an exchange; any other failure still ends the command at once (phase 578)",
+     "historyCommandSteps.test.ts: round 2, C: an exchange checks progress before it creates its expiry, so a progress read that goes through the storage queue and takes 31 s cannot leave a signed request to expire unsent (Codex finding 3)"
+    ]
+   },
+   "seconds": 22.4
+  },
+  "P3": {
+   "file": "src/crdt/historyCommand.ts",
+   "what": "the command's own catalog read (previous) is not paced",
+   "unit": {
+    "passed": 74,
+    "failed": [
+     "historyCommandSteps.test.ts: a paced command builds and signs every request after its own admission, one at a time, and sends it at once: every exchange and every replay read (2,207 positions; phase 578)",
+     "historyCommandSteps.test.ts: a refusal for capacity is waited out and signed afresh however many come in a row, for a replay read and for an exchange; any other failure still ends the command at once (phase 578)"
+    ]
+   },
+   "seconds": 22.1
+  },
+  "P4": {
+   "file": "src/crdt/historyCommand.ts",
+   "what": "the replay is given no pacing",
+   "unit": {
+    "passed": 73,
+    "failed": [
+     "historyCommandSteps.test.ts: a paced command builds and signs every request after its own admission, one at a time, and sends it at once: every exchange and every replay read (2,207 positions; phase 578)",
+     "historyCommandSteps.test.ts: a refusal for capacity is waited out and signed afresh however many come in a row, for a replay read and for an exchange; any other failure still ends the command at once (phase 578)",
+     "historyCommandSteps.test.ts: the request bytes of a replay read refused for capacity are erased before the next is signed (phase 578, at review)"
+    ]
+   },
+   "seconds": 20.5
+  },
+  "P5": {
+   "file": "src/crdt/historyCommand.ts",
+   "what": "runHistoryMaintenance's exchanges are given no pacing",
+   "unit": {
+    "passed": 72,
+    "failed": [
+     "historyCommandSteps.test.ts: a paced command builds and signs every request after its own admission, one at a time, and sends it at once: every exchange and every replay read (2,207 positions; phase 578)",
+     "historyCommandSteps.test.ts: a refusal for capacity is waited out and signed afresh however many come in a row, for a replay read and for an exchange; any other failure still ends the command at once (phase 578)",
+     "historyCommandSteps.test.ts: stopping reaches a paced wait: a retirement and the owner closing each end it at once, nothing sent, keys erased (phase 578)",
+     "historyCommandSteps.test.ts: round 2, C: an exchange checks progress before it creates its expiry, so a progress read that goes through the storage queue and takes 31 s cannot leave a signed request to expire unsent (Codex finding 3)"
+    ]
+   },
+   "seconds": 22.4
+  },
+  "S1": {
+   "file": "src/account/requestPacing.ts",
+   "what": "a paced wait ignores its signal",
+   "unit": {
+    "passed": 73,
+    "failed": [
+     "historyCommandSteps.test.ts: stopping reaches a paced wait: a retirement and the owner closing each end it at once, nothing sent, keys erased (phase 578)",
+     "historyReadPacing.test.ts: a paced wait ends the moment its signal stops, and grants nothing after (requirement 3)",
+     "historyReadPacing.test.ts: a wait asked for after its signal stopped is refused at once and takes no place in the line; the transport closing and the login ending each end a wait at once (phase 578, at review)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 38.3
+  },
+  "S2": {
+   "file": "src/account/historyPacing.ts",
+   "what": "the paced loop waits without the command's signal",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyCommandSteps.test.ts: stopping reaches a paced wait: a retirement and the owner closing each end it at once, nothing sent, keys erased (phase 578)"
+    ]
+   },
+   "seconds": 44.4
+  },
+  "N1": {
+   "file": "src/account/requestPacing.ts",
+   "what": "the mirror's burst differs from the service's (130)",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyReadPacing.test.ts: the device mirrors the service allowance numbers exactly (requirement 5)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 38.2
+  },
+  "N2": {
+   "file": "src/account/requestPacing.ts",
+   "what": "the mirror's rate differs from the service's (20 a second)",
+   "unit": {
+    "passed": 70,
+    "failed": [
+     "historyReadPacing.test.ts: the device mirrors the service allowance numbers exactly (requirement 5)",
+     "historyReadPacing.test.ts: at 2,207 positions with sync throughout, a paced history command costs sync no refusal, and the unpaced command of today does (real service budget)",
+     "historyReadPacing.test.ts: steady sync at the full rate of the allowance cannot stop the replay from finishing, and a replay cannot starve sync just below it (starvation both ways)",
+     "historyReadPacing.test.ts: history holds at most one of the four places at once and starts only while sync has room for two more, so sync with two or three overlapping requests in flight is not refused for want of a place (requirement 1; rewritten in round 2)",
+     "historyReadPacing.test.ts: a batch read is counted as the service charges it, one unit for each inner read, so batches beside a paced command cost sync no refusal (requirement 1)",
+     "historyReadPacing.test.ts: the mirror never holds more than the burst: after ten idle minutes a paced command still leaves sync its reserve and is never refused itself (phase 578, at review)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.8
+  },
+  "N3": {
+   "file": "src/account/requestPacing.ts",
+   "what": "the mirror's places differ from the service's (5)",
+   "unit": {
+    "passed": 72,
+    "failed": [
+     "historyReadPacing.test.ts: the device mirrors the service allowance numbers exactly (requirement 5)",
+     "historyReadPacing.test.ts: round 2, A and B: the rule that admitted a request is the one checked when it is sent, and a request held back keeps its place in time: the admission it gave back is not a start for either floor (allowance)",
+     "historyReadPacing.test.ts: round 2, B: sync that keeps three or four places busy without a gap slows history to the last-place floor and cannot stop it; history takes a place once in ten seconds, within ten seconds and the moment a place is free, never the fourth, and sync is never refused beside it (Codex finding 1, its schedule)",
+     "historyReadPacing.test.ts: round 2, A and B: a request held back at dispatch keeps its place in time: under the same busy sync it is sent the moment a place is free again, not ten seconds later"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.9
+  },
+  "Y1": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "sync waits for the allowance too (sync slowed when nothing else runs)",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyReadPacing.test.ts: at 2,207 positions with sync throughout, a paced history command costs sync no refusal, and the unpaced command of today does (real service budget)",
+     "historyReadPacing.test.ts: sync waits for nothing on the device, with or without a history command, even in a burst far past the allowance (requirement 6)",
+     "historyReadPacing.test.ts: a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)",
+     "historyReadPacing.test.ts: steady sync at the full rate of the allowance cannot stop the replay from finishing, and a replay cannot starve sync just below it (starvation both ways)",
+     "historyReadPacing.test.ts: history holds at most one of the four places at once and starts only while sync has room for two more, so sync with two or three overlapping requests in flight is not refused for want of a place (requirement 1; rewritten in round 2)",
+     "historyReadPacing.test.ts: a batch read is counted as the service charges it, one unit for each inner read, so batches beside a paced command cost sync no refusal (requirement 1)",
+     "historyReadPacing.test.ts: a request the device stopped while the service still works on it keeps its place, through the real transport: history takes no fourth place and sync requests meanwhile are admitted (phase 578, at review)",
+     "historyReadPacing.test.ts: round 2, A: an admission is checked again when the request goes on the wire; if sync took the places meanwhile it is held back, not sent or charged, and sent afresh later, and the next sync request is admitted as alone (Codex finding 2)",
+     "historyReadPacing.test.ts: round 2, B: sync that keeps three or four places busy without a gap slows history to the last-place floor and cannot stop it; history takes a place once in ten seconds, within ten seconds and the moment a place is free, never the fourth, and sync is never refused beside it (Codex finding 1, its schedule)",
+     "historyReadPacing.test.ts: round 2, A and B: a request held back at dispatch keeps its place in time: under the same busy sync it is sent the moment a place is free again, not ten seconds later",
+     "historyReadPacing.test.ts: round 2, A: a grant that has already sent once is not given back when the transport's second send is held back, so the floors still count that send as a start (found while writing the record)",
+     "historyReadPacing.test.ts: round 2, E: the floor ignores units, so full-rate sync with two requests always out, which holds the estimate below one unit, still leaves history the floor's pace, not just the last-place floor's"
+    ]
+   },
+   "node": {
+    "passed": 17,
+    "failed": [
+     "a request stopped while it waits for login access or for a grant another request is acquiring stops at once; the shared work goes on (phase 575)"
+    ]
+   },
+   "seconds": 76.8
+  },
+  "K1": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "sync requests are not counted in the mirror, only background ones",
+   "unit": {
+    "passed": 64,
+    "failed": [
+     "historyReadPacing.test.ts: steady sync at the full rate of the allowance cannot stop the replay from finishing, and a replay cannot starve sync just below it (starvation both ways)",
+     "historyReadPacing.test.ts: history holds at most one of the four places at once and starts only while sync has room for two more, so sync with two or three overlapping requests in flight is not refused for want of a place (requirement 1; rewritten in round 2)",
+     "historyReadPacing.test.ts: a batch read is counted as the service charges it, one unit for each inner read, so batches beside a paced command cost sync no refusal (requirement 1)",
+     "historyReadPacing.test.ts: a request that ended on the device without a response keeps its place in the mirror for as long as the service may still be working on it (requirement 1)",
+     "historyReadPacing.test.ts: a request the device stopped while the service still works on it keeps its place, through the real transport: history takes no fourth place and sync requests meanwhile are admitted (phase 578, at review)",
+     "historyReadPacing.test.ts: the mirror never holds more than the burst: after ten idle minutes a paced command still leaves sync its reserve and is never refused itself (phase 578, at review)",
+     "historyReadPacing.test.ts: round 2, A: an admission is checked again when the request goes on the wire; if sync took the places meanwhile it is held back, not sent or charged, and sent afresh later, and the next sync request is admitted as alone (Codex finding 2)",
+     "historyReadPacing.test.ts: round 2, B: sync that keeps three or four places busy without a gap slows history to the last-place floor and cannot stop it; history takes a place once in ten seconds, within ten seconds and the moment a place is free, never the fourth, and sync is never refused beside it (Codex finding 1, its schedule)",
+     "historyReadPacing.test.ts: round 2, A and B: a request held back at dispatch keeps its place in time: under the same busy sync it is sent the moment a place is free again, not ten seconds later",
+     "historyReadPacing.test.ts: round 2, E: the estimate never sinks below what its own requests could take: a minute of batch reads of one read each, more than four a second, which the service never refuses, leaves history able to use its normal rule again within seconds (the coordinating session's review)",
+     "historyReadPacing.test.ts: round 2, A: a grant that has already sent once is not given back when the transport's second send is held back, so the floors still count that send as a start (found while writing the record)",
+     "historyReadPacing.test.ts: round 2, E: the floor ignores units, so full-rate sync with two requests always out, which holds the estimate below one unit, still leaves history the floor's pace, not just the last-place floor's"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.4
+  },
+  "K2": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "a batch read is counted as one unit",
+   "unit": {
+    "passed": 74,
+    "failed": [
+     "historyReadPacing.test.ts: a batch read is counted as the service charges it, one unit for each inner read, so batches beside a paced command cost sync no refusal (requirement 1)",
+     "historyReadPacing.test.ts: round 2, E: the estimate never sinks below what its own requests could take: a minute of batch reads of one read each, more than four a second, which the service never refuses, leaves history able to use its normal rule again within seconds (the coordinating session's review)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 38.0
+  },
+  "R1": {
+   "file": "src/account/requestPacing.ts",
+   "what": "no reserve: history takes every unit the mirror shows",
+   "unit": {
+    "passed": 68,
+    "failed": [
+     "historyReadPacing.test.ts: at 2,207 positions with sync throughout, a paced history command costs sync no refusal, and the unpaced command of today does (real service budget)",
+     "historyReadPacing.test.ts: a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)",
+     "historyReadPacing.test.ts: steady sync at the full rate of the allowance cannot stop the replay from finishing, and a replay cannot starve sync just below it (starvation both ways)",
+     "historyReadPacing.test.ts: a batch read is counted as the service charges it, one unit for each inner read, so batches beside a paced command cost sync no refusal (requirement 1)",
+     "historyReadPacing.test.ts: the mirror never holds more than the burst: after ten idle minutes a paced command still leaves sync its reserve and is never refused itself (phase 578, at review)",
+     "historyReadPacing.test.ts: a wait asked for after its signal stopped is refused at once and takes no place in the line; the transport closing and the login ending each end a wait at once (phase 578, at review)",
+     "historyReadPacing.test.ts: round 2, E: the estimate never sinks below what its own requests could take: a minute of batch reads of one read each, more than four a second, which the service never refuses, leaves history able to use its normal rule again within seconds (the coordinating session's review)",
+     "historyReadPacing.test.ts: round 2, A: a grant that has already sent once is not given back when the transport's second send is held back, so the floors still count that send as a start (found while writing the record)"
+    ]
+   },
+   "node": {
+    "passed": 17,
+    "failed": [
+     "background access on the real service: a refusal for capacity comes back at once, its bytes not retried, while sync on the same transport and grant is still retried twice; and the allowance starts empty, so the first background admission waits for the floor (phase 578)"
+    ]
+   },
+   "seconds": 37.4
+  },
+  "R2": {
+   "file": "src/account/requestPacing.ts",
+   "what": "history waits for a full allowance (reserve 119)",
+   "unit": {
+    "passed": 73,
+    "failed": [
+     "historyReadPacing.test.ts: a history command whose replay fits inside what sync does not need is not slowed at all (requirement 6)",
+     "historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)",
+     "historyReadPacing.test.ts: round 2, E: the estimate never sinks below what its own requests could take: a minute of batch reads of one read each, more than four a second, which the service never refuses, leaves history able to use its normal rule again within seconds (the coordinating session's review)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.9
+  },
+  "R3": {
+   "file": "src/account/requestPacing.ts",
+   "what": "history paced at a steady 12 a second whatever the allowance holds (the prototype's rate, without its burst)",
+   "unit": {
+    "passed": 72,
+    "failed": [
+     "historyReadPacing.test.ts: a history command whose replay fits inside what sync does not need is not slowed at all (requirement 6)",
+     "historyReadPacing.test.ts: every attempt gives its admission back, however it ends: after a request that failed for another reason and after one stopped in flight, the allowance admits the next at once (phase 578, at review)",
+     "historyReadPacing.test.ts: past the burst a paced command goes at the rate the allowance refills, not at the floor: 2,207 positions beside light sync within 1.3 times the time of today (phase 578, at review)",
+     "historyReadPacing.test.ts: round 2, A: a held-back request is never a refusal: nothing calls it the service being busy, and the paced loop waits it out like a refusal for capacity"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 41.0
+  },
+  "F1": {
+   "file": "src/account/requestPacing.ts",
+   "what": "no floor",
+   "unit": {
+    "passed": 71,
+    "failed": [
+     "historyReadPacing.test.ts: a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)",
+     "historyReadPacing.test.ts: steady sync at the full rate of the allowance cannot stop the replay from finishing, and a replay cannot starve sync just below it (starvation both ways)",
+     "historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)",
+     "historyReadPacing.test.ts: round 2, A and B: the rule that admitted a request is the one checked when it is sent, and a request held back keeps its place in time: the admission it gave back is not a start for either floor (allowance)",
+     "historyReadPacing.test.ts: round 2, E: the floor ignores units, so full-rate sync with two requests always out, which holds the estimate below one unit, still leaves history the floor's pace, not just the last-place floor's"
+    ]
+   },
+   "node": {
+    "passed": 17,
+    "failed": [
+     "background access on the real service: a refusal for capacity comes back at once, its bytes not retried, while sync on the same transport and grant is still retried twice; and the allowance starts empty, so the first background admission waits for the floor (phase 578)"
+    ]
+   },
+   "seconds": 176.7
+  },
+  "F2": {
+   "file": "src/account/requestPacing.ts",
+   "what": "the floor needs a spare unit in the mirror (the first version of this step)",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, E: the floor ignores units, so full-rate sync with two requests always out, which holds the estimate below one unit, still leaves history the floor's pace, not just the last-place floor's"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 38.0
+  },
+  "F3": {
+   "file": "src/account/requestPacing.ts",
+   "what": "the floor takes the fourth place too (the second version of this step)",
+   "unit": {
+    "passed": 68,
+    "failed": [
+     "historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)",
+     "historyReadPacing.test.ts: round 2, A and B: the rule that admitted a request is the one checked when it is sent, and a request held back keeps its place in time: the admission it gave back is not a start for either floor (allowance)",
+     "historyReadPacing.test.ts: round 2, B: sync that keeps three or four places busy without a gap slows history to the last-place floor and cannot stop it; history takes a place once in ten seconds, within ten seconds and the moment a place is free, never the fourth, and sync is never refused beside it (Codex finding 1, its schedule)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 59.3
+  },
+  "C1": {
+   "file": "src/account/requestPacing.ts",
+   "what": "history starts while sync has three requests in flight",
+   "unit": {
+    "passed": 67,
+    "failed": [
+     "historyReadPacing.test.ts: the device mirrors the service allowance numbers exactly (requirement 5)",
+     "historyReadPacing.test.ts: a request that ended on the device without a response keeps its place in the mirror for as long as the service may still be working on it (requirement 1)",
+     "historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)",
+     "historyReadPacing.test.ts: a request the device stopped while the service still works on it keeps its place, through the real transport: history takes no fourth place and sync requests meanwhile are admitted (phase 578, at review)",
+     "historyReadPacing.test.ts: round 2, A: an admission is checked again when the request goes on the wire; if sync took the places meanwhile it is held back, not sent or charged, and sent afresh later, and the next sync request is admitted as alone (Codex finding 2)",
+     "historyReadPacing.test.ts: round 2, A and B: the rule that admitted a request is the one checked when it is sent, and a request held back keeps its place in time: the admission it gave back is not a start for either floor (allowance)",
+     "historyReadPacing.test.ts: round 2, B: sync that keeps three or four places busy without a gap slows history to the last-place floor and cannot stop it; history takes a place once in ten seconds, within ten seconds and the moment a place is free, never the fourth, and sync is never refused beside it (Codex finding 1, its schedule)",
+     "historyReadPacing.test.ts: round 2, A: a grant that has already sent once is not given back when the transport's second send is held back, so the floors still count that send as a start (found while writing the record)",
+     "historyReadPacing.test.ts: round 2, E: the floor ignores units, so full-rate sync with two requests always out, which holds the estimate below one unit, still leaves history the floor's pace, not just the last-place floor's"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.7
+  },
+  "C2": {
+   "file": "src/account/requestPacing.ts",
+   "what": "two history requests at once",
+   "unit": {
+    "passed": 74,
+    "failed": [
+     "historyReadPacing.test.ts: the device mirrors the service allowance numbers exactly (requirement 5)",
+     "historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.6
+  },
+  "M1": {
+   "file": "src/account/requestPacing.ts",
+   "what": "the mirror starts full",
+   "unit": {
+    "passed": 72,
+    "failed": [
+     "historyReadPacing.test.ts: the mirror starts empty: an owner opened on a session an earlier owner had half used costs sync no refusal (requirement 1)",
+     "historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)",
+     "historyReadPacing.test.ts: a wait asked for after its signal stopped is refused at once and takes no place in the line; the transport closing and the login ending each end a wait at once (phase 578, at review)",
+     "historyReadPacing.test.ts: round 2, A: a grant that has already sent once is not given back when the transport's second send is held back, so the floors still count that send as a start (found while writing the record)"
+    ]
+   },
+   "node": {
+    "passed": 17,
+    "failed": [
+     "background access on the real service: a refusal for capacity comes back at once, its bytes not retried, while sync on the same transport and grant is still retried twice; and the allowance starts empty, so the first background admission waits for the floor (phase 578)"
+    ]
+   },
+   "seconds": 37.5
+  },
+  "M2": {
+   "file": "src/account/requestPacing.ts",
+   "what": "a refusal for capacity does not empty the mirror",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyReadPacing.test.ts: a refusal for capacity is waited out and signed afresh however long it lasts; no count ends the command, and nothing signed waits to be sent (requirements 2 and 4)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.5
+  },
+  "L1": {
+   "file": "src/account/requestPacing.ts",
+   "what": "a request the device stopped frees its place at once",
+   "unit": {
+    "passed": 72,
+    "failed": [
+     "historyReadPacing.test.ts: a request that ended on the device without a response keeps its place in the mirror for as long as the service may still be working on it (requirement 1)",
+     "historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)",
+     "historyReadPacing.test.ts: a request the device stopped while the service still works on it keeps its place, through the real transport: history takes no fourth place and sync requests meanwhile are admitted (phase 578, at review)",
+     "historyReadPacing.test.ts: round 2, D: what is kept of stopped requests stays bounded with no history command: each stop prunes the stops whose time is over (Codex finding 4)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.6
+  },
+  "L2": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "a request whose connection failed on its own holds its place as a stopped one does (the version before the packaged run)",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyReadPacing.test.ts: a request whose connection fails on its own does not hold a place, so failing sync requests do not hold up a command (requirement 6; the packaged case history.spec.ts:203)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.6
+  },
+  "O1": {
+   "file": "src/crdt/accountReceive.ts",
+   "what": "the live owner hands history its sync access",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyCommandSteps.test.ts: the live owner sends every history request through background access on its own transport (source text; phase 578)"
+    ]
+   },
+   "seconds": 22.2
+  },
+  "RA1": {
+   "file": "src/account/scopedTransport.ts",
+   "what": "no check at dispatch: an admitted background request is sent whatever sync took meanwhile",
+   "unit": {
+    "passed": 73,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, A: an admission is checked again when the request goes on the wire; if sync took the places meanwhile it is held back, not sent or charged, and sent afresh later, and the next sync request is admitted as alone (Codex finding 2)",
+     "historyReadPacing.test.ts: round 2, A and B: a request held back at dispatch keeps its place in time: under the same busy sync it is sent the moment a place is free again, not ten seconds later",
+     "historyReadPacing.test.ts: round 2, A: a grant that has already sent once is not given back when the transport's second send is held back, so the floors still count that send as a start (found while writing the record)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.6
+  },
+  "RA2": {
+   "file": "src/account/requestPacing.ts",
+   "what": "the check at dispatch applies the wrong rule (two in flight for every admission)",
+   "unit": {
+    "passed": 69,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, A and B: the rule that admitted a request is the one checked when it is sent, and a request held back keeps its place in time: the admission it gave back is not a start for either floor (allowance)",
+     "historyReadPacing.test.ts: round 2, B: sync that keeps three or four places busy without a gap slows history to the last-place floor and cannot stop it; history takes a place once in ten seconds, within ten seconds and the moment a place is free, never the fourth, and sync is never refused beside it (Codex finding 1, its schedule)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 60.0
+  },
+  "RA3": {
+   "file": "src/account/requestPacing.ts",
+   "what": "a grant given back at dispatch still counts as a start for the floors",
+   "unit": {
+    "passed": 74,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, A and B: the rule that admitted a request is the one checked when it is sent, and a request held back keeps its place in time: the admission it gave back is not a start for either floor (allowance)",
+     "historyReadPacing.test.ts: round 2, A and B: a request held back at dispatch keeps its place in time: under the same busy sync it is sent the moment a place is free again, not ten seconds later"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.6
+  },
+  "RA4": {
+   "file": "src/account/historyPacing.ts",
+   "what": "a held-back request loses its seniority: each new wait starts now",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, A and B: a request held back at dispatch keeps its place in time: under the same busy sync it is sent the moment a place is free again, not ten seconds later"
+    ]
+   },
+   "seconds": 22.2
+  },
+  "RA5": {
+   "file": "src/account/historyPacing.ts",
+   "what": "a hold-back ends the command instead of being waited out",
+   "unit": {
+    "passed": 72,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, A: an admission is checked again when the request goes on the wire; if sync took the places meanwhile it is held back, not sent or charged, and sent afresh later, and the next sync request is admitted as alone (Codex finding 2)",
+     "historyReadPacing.test.ts: round 2, A: a held-back request is never a refusal: nothing calls it the service being busy, and the paced loop waits it out like a refusal for capacity",
+     "historyReadPacing.test.ts: round 2, A and B: a request held back at dispatch keeps its place in time: under the same busy sync it is sent the moment a place is free again, not ten seconds later",
+     "historyReadPacing.test.ts: round 2, A: a grant that has already sent once is not given back when the transport's second send is held back, so the floors still count that send as a start (found while writing the record)"
+    ]
+   },
+   "seconds": 22.2
+  },
+  "RA6": {
+   "file": "src/account/privateDeliveryHttp.ts",
+   "what": "the delivery post turns a held-back replay read into \"unavailable\"",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, A: a held-back request is never a refusal: nothing calls it the service being busy, and the paced loop waits it out like a refusal for capacity"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.6
+  },
+  "RA7": {
+   "file": "src/account/requestPacing.ts",
+   "what": "a grant that already sent once is given back when the transport's second send is held back (the version before the fix)",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, A: a grant that has already sent once is not given back when the transport's second send is held back, so the floors still count that send as a start (found while writing the record)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.5
+  },
+  "RB1": {
+   "file": "src/account/requestPacing.ts",
+   "what": "no last-place floor",
+   "unit": {
+    "passed": 73,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, A and B: the rule that admitted a request is the one checked when it is sent, and a request held back keeps its place in time: the admission it gave back is not a start for either floor (allowance)",
+     "historyReadPacing.test.ts: round 2, B: sync that keeps three or four places busy without a gap slows history to the last-place floor and cannot stop it; history takes a place once in ten seconds, within ten seconds and the moment a place is free, never the fourth, and sync is never refused beside it (Codex finding 1, its schedule)",
+     "historyReadPacing.test.ts: round 2, A and B: a request held back at dispatch keeps its place in time: under the same busy sync it is sent the moment a place is free again, not ten seconds later"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.6
+  },
+  "RB2": {
+   "file": "src/account/requestPacing.ts",
+   "what": "the last-place floor takes a place when four are in flight (and its dispatch check allows it)",
+   "unit": {
+    "passed": 73,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, A and B: the rule that admitted a request is the one checked when it is sent, and a request held back keeps its place in time: the admission it gave back is not a start for either floor (allowance)",
+     "historyReadPacing.test.ts: round 2, B: sync that keeps three or four places busy without a gap slows history to the last-place floor and cannot stop it; history takes a place once in ten seconds, within ten seconds and the moment a place is free, never the fourth, and sync is never refused beside it (Codex finding 1, its schedule)",
+     "historyReadPacing.test.ts: round 2, A and B: a request held back at dispatch keeps its place in time: under the same busy sync it is sent the moment a place is free again, not ten seconds later"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.6
+  },
+  "RB3": {
+   "file": "src/account/requestPacing.ts",
+   "what": "the last-place floor after one second",
+   "unit": {
+    "passed": 72,
+    "failed": [
+     "historyReadPacing.test.ts: the allowance itself: empty at first, one background request at a time, none while sync holds three places, a request the device stopped holds its place for 10 s and one whose connection failed does not (requirements 1 and 3)",
+     "historyReadPacing.test.ts: a request the device stopped while the service still works on it keeps its place, through the real transport: history takes no fourth place and sync requests meanwhile are admitted (phase 578, at review)",
+     "historyReadPacing.test.ts: round 2, A and B: the rule that admitted a request is the one checked when it is sent, and a request held back keeps its place in time: the admission it gave back is not a start for either floor (allowance)",
+     "historyReadPacing.test.ts: round 2, E: the floor ignores units, so full-rate sync with two requests always out, which holds the estimate below one unit, still leaves history the floor's pace, not just the last-place floor's"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.8
+  },
+  "RC1": {
+   "file": "src/account/historyMaintenance.ts",
+   "what": "the progress check after the expiry is created and the request signed (the order before round 2)",
+   "unit": {
+    "passed": 74,
+    "failed": [
+     "historyCommandSteps.test.ts: an exchange is not signed or sent once the command may no longer continue (phase 569, at review)",
+     "historyCommandSteps.test.ts: round 2, C: an exchange checks progress before it creates its expiry, so a progress read that goes through the storage queue and takes 31 s cannot leave a signed request to expire unsent (Codex finding 3)"
+    ]
+   },
+   "seconds": 22.3
+  },
+  "RD1": {
+   "file": "src/account/requestPacing.ts",
+   "what": "stops are pruned only when a background request is waiting (the rule before round 2)",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, D: what is kept of stopped requests stays bounded with no history command: each stop prunes the stops whose time is over (Codex finding 4)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.5
+  },
+  "RE1": {
+   "file": "src/account/requestPacing.ts",
+   "what": "the estimate unfloored: its units can sink without limit",
+   "unit": {
+    "passed": 75,
+    "failed": [
+     "historyReadPacing.test.ts: round 2, E: the estimate never sinks below what its own requests could take: a minute of batch reads of one read each, more than four a second, which the service never refuses, leaves history able to use its normal rule again within seconds (the coordinating session's review)"
+    ]
+   },
+   "node": {
+    "passed": 18,
+    "failed": []
+   },
+   "seconds": 37.7
+  }
+ }
+}

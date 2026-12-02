@@ -308,6 +308,18 @@
     ],
     "test/inbound-index": [
       "playwright.inbound-index.config.ts"
+    ],
+    "scripts/performance/deep-enrollment": [
+      "scripts/performance/deep-enrollment/playwright.config.ts"
+    ],
+    "test/history-create-lab": [
+      "test/history-create-lab/playwright.config.ts"
+    ],
+    "test/automatic-history-lab/admit-seed.spec.ts": [
+      "test/automatic-history-lab/seed.config.ts"
+    ],
+    "test/automatic-history-lab/release-cycle.spec.mjs": [
+      "test/automatic-history-lab/release.config.mjs"
     ]
   },
   "vectorGenerators": {

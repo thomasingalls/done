@@ -53,7 +53,7 @@ import {
   type ContentCounter,
 } from './contentRecord';
 import { eraseJournalSnapshot, type ObservedEntry } from './journalStore';
-import { validateContentUpdates } from './contentCompaction';
+import { retainAccountContent } from './contentCompaction';
 import { createAdmissionOwner } from './admissionQueue';
 import { createAdmittedWorkspace } from './admittedWorkspace';
 import type { AccountWorkspaceOptions } from './accountWorkspace';
@@ -63,6 +63,8 @@ import type { ContentSelection } from './contentSelection';
 /** Internal composition hook; never supplied by application or transport callers. */
 export interface CaptureExtension {
   version: 7 | 8 | 9;
+  /** Evaluated after the full authenticated opening, before granting any writer upgrades. */
+  readOnlyAfterReplay?(): boolean;
   /** Private semantic oracle scheduling; readiness grants no verification or effect permission. */
   audit?: {
     due(): boolean;
@@ -197,7 +199,7 @@ export async function openAccountCaptureOwner(
           );
           await extension.initializeJoined(task, v);
           await owner.initialize(task);
-          await extension.activate(task, owner);
+          if (!extension.readOnlyAfterReplay?.()) await extension.activate(task, owner);
           return;
         }
         let v = await verifyAccountUnderPermit(task, options, extension?.version === 9 ? 9 : 8);
@@ -267,6 +269,7 @@ export async function openAccountCaptureOwner(
         );
         await extension?.initialize(task, v);
         await owner.initialize(task);
+        if (extension?.readOnlyAfterReplay?.()) return;
         if (extension) {
           if (v.marker.v < extension.version)
             await withPromotionRoot(task, v.claim, v.record, options.code, async (root, subtle) => {
@@ -624,36 +627,7 @@ export async function openAccountCaptureOwner(
         ),
       ),
     compactContent: (interrupt?: AbortSignal) =>
-      run(async (ownedTask) => {
-        const task = maintenanceTask(ownedTask, interrupt);
-        // The generic compactor already retains every outbound row. Validate capsule syntax/identity
-        // before it may delete any content, including exact journal/disk overlap.
-        await withSnapshot(task, async (journal) => {
-          const records = await owner!.carrier.load(task);
-          let recovered;
-          try {
-            recovered = recovery(records, journal);
-          } finally {
-            for (const r of records) r.bytes.fill(0);
-            for (const r of recovered?.journal ?? []) r.bytes.fill(0);
-          }
-        });
-        return owner!.carrier.compact(task, () => {
-          const entries = owner!.journal.snapshot();
-          try {
-            for (const entry of entries) {
-              const c = decodeSourceCapsule(entry.bytes, route);
-              try {
-                validateContentUpdates(c.sources.map((s) => s.bytes));
-              } finally {
-                eraseCapsule(c);
-              }
-            }
-          } finally {
-            eraseJournalSnapshot(entries);
-          }
-        });
-      }),
+      live.run((task) => retainAccountContent(maintenanceTask(task, interrupt), owner!.describe())),
   });
   return {
     copyMirrorOpening: () =>

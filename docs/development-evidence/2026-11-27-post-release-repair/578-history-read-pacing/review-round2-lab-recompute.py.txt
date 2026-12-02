@@ -1,0 +1,35 @@
+"""Phase 578, at review, second round: the lab table recomputed by the coordinating session from the
+raw run files, without the builder's summary script. For Create, Verify and Prune of each run: the
+time, the longest probe and any over the bound (twice the largest idle probe, at least 1 s), the busy
+device's requests in the command's window by kind and status (the Worker's own record), the 429s the
+page-level network list saw in the same window (a second source), the paced waits with the rule that
+granted each, the hold-backs at dispatch, and the most requests other than history's that the busy
+device had out at once.
+Run from the record folder: python3 -I review-round2-lab-recompute.py.txt"""
+import json, gzip, collections
+for name in ['r2tip0', 'r2tip0b', 'r2tip50']:
+    d = json.load(gzip.open('lab-%s.json.gz' % name))
+    idle = [b['peerMs'] for b in d['baseline']]
+    bound = max(1000, 2 * max(idle))
+    print(name, 'rtt', d['rtt'], 'bound', bound, 'errors', len(d['errors']))
+    for p in d['phases']:
+        if p['name'] not in ('create', 'verify', 'prune'): continue
+        c0, c1 = p['clickAt'], p['finishedAt']
+        f = [x for x in p['labBusy']['f'] if c0 <= x[0] <= c1]
+        hist = lambda x: x[4] == 'bg' or str(x[4]).startswith('hx:')
+        tags = collections.Counter((('hist' if hist(x) else 'other'), x[3]) for x in f)
+        probes = [(x['role'], x['peerMs']) for x in p['probes']]
+        grants = [x for x in p['labBusy']['p'] if c0 <= x[1] <= c1]
+        waits = [x[1] - x[0] for x in grants]
+        rules = dict(collections.Counter(x[2] for x in grants))
+        held = [x for x in p['labBusy']['b'] if c0 <= x[0] <= c1]
+        net429 = [n for n in d['net'] if n.get('status') == 429 and c0 <= n['t'] <= c1 + 50]
+        other = sorted([(x[0], 1) for x in f if not hist(x)] + [(x[1], -1) for x in f if not hist(x)], key=lambda e: (e[0], e[1]))
+        most = now = 0
+        for _, step in other:
+            now += step
+            most = max(most, now)
+        print('  %-7s %s %6d ms | probes n=%d max %s over=%s | requests %s | page-level 429s %s | paced waits n=%d total=%.1f s longest=%d ms rules %s | held back %d | other requests at once, most %d' % (
+            p['name'], p['role'], p['durationMs'], len(probes), max([m for _, m in probes] or [0]),
+            [(r, m) for r, m in probes if m > bound], dict(sorted(tags.items())), dict(collections.Counter(n['role'] for n in net429)),
+            len(waits), sum(waits) / 1000, max(waits or [0]), rules, len(held), most))

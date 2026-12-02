@@ -1,0 +1,10 @@
+
+ RUN  v4.1.10 /private/tmp/done-correctness-591.EkR9jW
+
+---------------------·--·--·····-------·-----·------------·--
+
+ Test Files  2 passed (2)
+      Tests  10 passed | 51 skipped (61)
+   Start at  18:29:36
+   Duration  3.77s (transform 794ms, setup 47ms, import 1.12s, tests 2.34s, environment 0ms)
+

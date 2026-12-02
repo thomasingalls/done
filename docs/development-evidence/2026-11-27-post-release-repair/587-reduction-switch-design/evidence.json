@@ -1,0 +1,49 @@
+{
+  "phase": 587,
+  "base": "b67fa9565",
+  "worktree": {
+    "path": "/Users/thomasingalls/Code/done/.claude/worktrees/agent-ab3e1ad84c57ad6d4",
+    "startedAt": "60413e4c8",
+    "switchedTo": "b67fa9565",
+    "how": "git checkout --detach b67fa9565, sparse-checkout without the two large evidence folders, pnpm install --frozen-lockfile --offline, as the rules list"
+  },
+  "built": false,
+  "kind": "design only",
+  "securityReviewOwed": true,
+  "reviewer": "Codex, in the operator's bulk review before release; then the operator's approval",
+  "design": {
+    "path": "docs/account-local-retention-switch-design.md",
+    "sha256": "320d3dd89d6db0c4abd7ac22177bfa6eb5622bfabbd8cd5b4b66b587cf6ebb56"
+  },
+  "record": {
+    "README.md": "09925ad2248d7a422c58b98a90e348eb14316869f518c2903d0f6c91263a1b19",
+    "for-backlog.md": "5cb875121e922aa76a5350725b2edb6b538ebbcfdc6242462548f1ca37653d36",
+    "for-decisions.md": "14b21e7ab9c381601310810b9ce96574df1f7b8ee19f7ef33bb93c0630db1654"
+  },
+  "productFilesChanged": [],
+  "testFilesChanged": [],
+  "measured": "nothing; phase 585's probe runs on fake IndexedDB in Node, where the proposed transaction does no row-sized work by construction; the deciding Chromium measurement is specified in the design's section 10",
+  "fenceEstimateMs": {
+    "desktop": "35 to 95, flat in rows, still growing with baseline chunks",
+    "basis": "phase 585's browser step times for the parts that stay inside (fence entry and checks ~25, fresh authority ~3, context copy and page key switch ~20); assumed 5 to 30 for the switch transaction and 2 to 10 for the readback",
+    "phone": "not established; 105 to 285 if a phone is three times slower (assumed)"
+  },
+  "releasedReadersIdenticalToBase": "git diff --stat 5d0705fc2 b67fa9565 and 60413e4c8 b67fa9565 over the reader files: empty",
+  "testsRun": [],
+  "variants": "none: no test was added",
+  "lock": "not taken: nothing ran longer than 20 seconds, no browser run",
+  "refusedToolCalls": [],
+  "coordinatorReview": {
+    "by": "the coordinating session",
+    "date": "2026-11-29",
+    "built": false,
+    "read": "the whole design document",
+    "citationsChecked": 5,
+    "citationsHold": true,
+    "addedToTheDocument": "a marked review block under 'For the reviewer'",
+    "designSha256AsHandedBack": "320d3dd89d6db0c4abd7ac22177bfa6eb5622bfabbd8cd5b4b66b587cf6ebb56",
+    "designSha256AsMerged": "fedfeaac73ecb6cad76fbf928479bd333bbbf7f28de819b60abbb076c9b1e96a",
+    "status": "not approved; the operator's to approve after Codex's review",
+    "owed": "a reminder to the operator before they pass work to Codex"
+  }
+}

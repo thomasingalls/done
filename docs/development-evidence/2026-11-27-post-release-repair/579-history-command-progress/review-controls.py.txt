@@ -1,0 +1,148 @@
+"""Phase 579, at review: the coordinating session's own wrong variants, chosen from the product code
+before reading the builder's variant list. Each variant edits one product file (every edit must
+match exactly once), runs only the unit files that cover that file, records the failing cases,
+restores the file and checks its sha256.
+Run from anywhere: python3 -I controls.py [--check] [NAMES...]
+  --check  only confirms that every edit matches once; changes nothing."""
+import hashlib, json, os, subprocess, sys, time
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+S = '/private/tmp/claude-502/-Users-thomasingalls-Code-done--claude-worktrees-l2-onboarding-863db1/a2cb3ea1-c2ed-4b47-b08f-dc5bb9d6e506/scratchpad/579r/out'
+os.makedirs(S, exist_ok=True)
+HC = 'src/crdt/historyCommand.ts'
+HCP = 'src/crdt/historyCommandProgress.ts'
+AH = 'src/ui/AccountHistory.tsx'
+SB = 'src/crdt/accountSessionBridge.ts'
+T_STEPS = 'test/historyCommandSteps.test.ts'
+T_PURE = 'test/historyCommandProgress.test.ts'
+T_PAGE = 'test/accountHistoryProgress.test.tsx'
+T_VIEW = 'test/accountHistory.test.tsx'
+T_BRIDGE = 'test/accountSessionBridge.test.ts'
+TESTS = {HC: [T_STEPS, T_PURE], HCP: [T_PURE, T_PAGE, T_STEPS, T_BRIDGE], AH: [T_PAGE, T_VIEW], SB: [T_BRIDGE, T_PAGE]}
+
+V = [
+ ('P1', HC, 'a command with an observer is not paced at all: its requests go without waiting on the allowance', [
+   ("          note({ kind: 'waiting' });\n          return paced(async () => {\n            note({ kind: 'sending' });\n            try {\n              return await attempt();\n"
+    "            } catch (cause) {\n              note({ kind: 'waiting' });\n              throw cause;\n            }\n          });",
+    "          note({ kind: 'waiting' });\n          note({ kind: 'sending' });\n          return attempt();")]),
+ ('P2', HC, 'a throw from the observer is not dropped: it reaches the command', [
+   ("    try {\n      const returned: unknown = observe(Object.freeze(event));\n      if (returned instanceof Promise) returned.catch(() => {});\n    } catch {\n"
+    "      // A presentation failure cannot interrupt the command or change what it does.\n    }",
+    "    const returned: unknown = observe(Object.freeze(event));\n    if (returned instanceof Promise) returned.catch(() => {});")]),
+ ('P3', HC, 'an exchange that fails or is refused is counted as answered, so refusals make the pace look faster', [
+   ("          const reply = await transport(input);\n          note({ kind: 'answered' });\n          return reply;",
+    "          try {\n            return await transport(input);\n          } finally {\n            note({ kind: 'answered' });\n          }")]),
+ ('P4', HC, "a replay read's reply is not counted: the pace is measured from exchanges only", [
+   ("      note?.({ kind: 'answered' });\n      return page;", "      return page;")]),
+ ('P5', HC, 'a command that fails never says it ended: its facts stay as the running command', [
+   ("    return status;\n  } finally {\n    if (held) eraseHistorySource(held);\n    note?.({ kind: 'end' });\n  }",
+    "    note?.({ kind: 'end' });\n    return status;\n  } finally {\n    if (held) eraseHistorySource(held);\n  }")]),
+ ('P6', HCP, 'a command that left its plan is numbered again as soon as it reaches a later step of the plan', [
+   ("    if (offPlan || i < index) offPlan = true;\n    else index = i;",
+    "    if (i < index) offPlan = true;\n    else {\n      offPlan = false;\n      index = i;\n    }")]),
+ ('P7', HCP, 'the pace window is always the last three replies, whatever their age', [
+   ("        const anchor = Math.min(byTime < 0 ? 0 : byTime, byCount);", "        const anchor = byCount;")]),
+ ('P8', HCP, 'while no reply comes the pace is not slowed: the figure keeps the pace of the last replies', [
+   ("  const pace = late > closed ? Math.max(closed, (span + late) / (f.windowCount + 1)) : closed;", "  const pace = closed;")]),
+ ('P9', HCP, 'the time a request spends on the wire counts as waiting for the allowance, so a slow network shows the going-slower sentence', [
+   ("      case 'sending':\n        if (waitingSince !== undefined) pendingWait += Math.max(0, at - waitingSince);\n        waitingSince = undefined;\n        return;",
+    "      case 'sending':\n        return;")]),
+ ('P10', HCP, 'the wait in progress is not counted: during one long wait the going-slower sentence goes away', [
+   ("  const waiting =\n    f.waitedMs + (f.waitingSince !== undefined ? Math.max(0, now - f.waitingSince) : 0);", "  const waiting = f.waitedMs;")]),
+ ('P11', HCP, "a later replay's pages are left out of the whole command's time (a sole device's Create forgets its second replay)", [
+   ("      laterUnits += requestsOf(a, f.command) + pages + 1;", "      laterUnits += requestsOf(a, f.command) + 1;")]),
+ ('P12', HCP, "a replay step's work that sends nothing is not counted: the step's figure is one request short", [
+   ("    stepUnits = left === undefined ? undefined : left + 1;", "    stepUnits = left === undefined ? undefined : left;")]),
+ ('P13', HCP, 'facts with a field nobody knows are admitted by the bridge', [
+   ("      if (typeof key !== 'string' || !known.has(key) || !('value' in d[key]!)) return;",
+    "      if (typeof key !== 'string' || !('value' in d[key]!)) return;")]),
+ ('P14', HCP, "facts whose step number is not the plan's place of their activity are admitted", [
+   ("    if (n('step') !== undefined && plan[n('step')! - 1] !== activity) return;\n", "")]),
+ ('P15', HCP, "listeners are told inside the command's own event, every time, with no timer and no rate", [
+   ("  const changed = () => {\n    if (signal.aborted || timer !== undefined) return;\n    timer = setTimeout(publish, Math.max(0, lastPublished + publishMs - Date.now()));\n  };",
+    "  const changed = () => {\n    if (signal.aborted) return;\n    publish();\n  };")]),
+ ('P16', HCP, "a finished command's facts are not cleared", [
+   ("        else if (event.kind === 'end') {\n          current = mine = undefined;\n        } else mine.record(event, at);",
+    "        else if (event.kind === 'end') {\n          mine = undefined;\n        } else mine.record(event, at);")]),
+ ('P17', AH, "the section shows any running command's facts, not only those of the command it asked for", [
+   ("  return facts && asked && facts.command === asked.command && facts.since >= asked.at\n    ? facts\n    : undefined;",
+    "  return facts && asked ? facts : undefined;")]),
+ ('P18', AH, 'from one hour the text gives a figure, not "more than an hour"', [
+   ("  milliseconds >= HISTORY_LONG_MS ? 'more than an hour' : aboutTime(milliseconds);", "  aboutTime(milliseconds);")]),
+ ('P19', AH, 'a command of one step is numbered: "Step 1 of 1"', [
+   ("    e.step !== undefined && e.steps > 1", "    e.step !== undefined")]),
+ ('P20', AH, "beside this device's saved snapshot that is waiting, the positions sentence still says to make one soon", [
+   ("        status.pending === 'waiting' || (status.pending === 'resume' && saved === 'waiting'),", "        status.pending === 'waiting',")]),
+ ('P21', SB, "the session is not published again when only the command's facts change", [
+   ("      if (source.devices.historyCommand) attach(source.devices.historyCommand.onStatus(observe));\n", "")]),
+ ('P22', SB, "the command's facts cross the bridge as given, not checked and copied", [
+   ("    ? copyHistoryCommandFacts(v.historyCommand)\n", "    ? (v.historyCommand as HistoryCommandFacts)\n")]),
+]
+
+def sha(p):
+    return hashlib.sha256(open(os.path.join(W, p), 'rb').read()).hexdigest()
+
+def run_unit(tag, tests):
+    out = os.path.join(S, tag + '-unit.json')
+    if os.path.exists(out): os.remove(out)
+    t0 = time.time()
+    r = subprocess.run(['timeout', '420', 'pnpm', 'exec', 'vitest', 'run', *tests, '--reporter=json', '--outputFile=' + out],
+                       cwd=W, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        d = json.load(open(out))
+    except Exception as e:
+        return {'error': 'no report (exit %s after %.0f s): %s' % (r.returncode, time.time() - t0, e)}
+    failed, passed = [], 0
+    for f in d['testResults']:
+        if f.get('status') == 'failed' and not f.get('assertionResults'):
+            failed.append(os.path.basename(f['name']) + ': file failed to run')
+        for a in f.get('assertionResults', []):
+            if a['status'] == 'passed': passed += 1
+            elif a['status'] == 'failed': failed.append(os.path.basename(f['name']) + ': ' + a['title'])
+    return {'passed': passed, 'failed': failed, 'exit': r.returncode}
+
+args = sys.argv[1:]
+check = '--check' in args
+only = [a for a in args if a != '--check']
+files = sorted({v[1] for v in V})
+before = {p: sha(p) for p in files}
+if check:
+    bad = 0
+    for name, path, what, edits in V:
+        text = open(os.path.join(W, path)).read()
+        for old, new in edits:
+            if text.count(old) != 1:
+                bad += 1
+                print(name, 'DOES NOT MATCH ONCE:', text.count(old), repr(old[:70]))
+    print('checked', len(V), 'variants;', bad, 'do not match')
+    for p in files: print(before[p], p)
+    sys.exit(1 if bad else 0)
+results = {}
+if not only or 'NONE' in only:
+    every = sorted({t for ts in TESTS.values() for t in ts})
+    results['NONE'] = {'unit': run_unit('NONE', every)}
+    print('NONE', results['NONE']['unit'].get('passed'), results['NONE']['unit'].get('failed', results['NONE']['unit'].get('error')), flush=True)
+for name, path, what, edits in V:
+    if only and name not in only: continue
+    full = os.path.join(W, path)
+    original = open(full).read()
+    text = original
+    for old, new in edits:
+        if text.count(old) != 1:
+            print(name, 'EDIT DOES NOT MATCH ONCE:', repr(old[:60]), text.count(old)); sys.exit(2)
+        text = text.replace(old, new)
+    t0 = time.time()
+    try:
+        open(full, 'w').write(text)
+        r = {'file': path, 'what': what, 'tests': TESTS[path], 'unit': run_unit(name, TESTS[path])}
+    finally:
+        open(full, 'w').write(original)
+    assert sha(path) == before[path], 'restore failed for ' + path
+    r['seconds'] = round(time.time() - t0, 1)
+    results[name] = r
+    u = r['unit']
+    print(name, 'CAUGHT' if (u.get('error') or u['failed']) else 'NOT CAUGHT', '|', u.get('error') or u['failed'][:4], r['seconds'], 's', flush=True)
+for p in files: assert sha(p) == before[p]
+out = os.path.join(S, 'controls.json' if not only else 'controls-' + '-'.join(only) + '.json')
+json.dump({'before': before, 'results': results}, open(out, 'w'), indent=1)
+print('wrote', out)

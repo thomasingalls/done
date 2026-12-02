@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Phase 571 variant driver: apply one deliberately wrong variant of the product (exact replacements,
+each anchor present exactly once), run the test files that guard it, record which cases fail,
+restore every touched file and check its sha256.
+
+Usage: variants.py OUT.json [NAME ...]   (no names: every variant, then NONE)"""
+import hashlib, json, os, re, subprocess, sys, time
+
+W = '/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1'
+HC = 'src/crdt/historyCheckpoint.ts'
+CMD = 'src/crdt/historyCommand.ts'
+AUTO = 'src/account/automaticHistoryMaintenance.ts'
+BRIDGE = 'src/crdt/accountSessionBridge.ts'
+YJS = 'src/crdt/yjs.ts'
+
+NEW_CHECK = """    // Nothing the replay lacks: no insertion, deletion or other content under an accepted identifier.
+    if (!sameDocState(doc, baseline))
+      throw new HistoryRefusal(
+        'history-unaccepted-writing',
+        'History checkpoint holds writing that was not accepted',
+      );
+"""
+SCHED_COND = """      if (
+        !closed &&
+        (command === 'verify' || command === 'resume') &&
+        history?.pending === command &&
+        options.refused(cause)
+      ) {"""
+PREPARE = """          const accepted = await replay(await previous(prior), heads, sources);
+          try {
+            guard();
+            return await createHistoryCheckpoint("""
+
+VARIANTS = {
+    # The verifier as released: only that nothing accepted is missing.
+    'V1-containment-only': [(HC, NEW_CHECK, '')],
+    # Equal insertions and deletions only (state vector and delete set), not content.
+    'V2-sv-ds-only': [(HC, '    if (!sameDocState(doc, baseline))\n',
+                       "    if (\n      hex(genesisCoverageParts(doc).sv) !== hex(genesisCoverageParts(baseline).sv) ||\n      hex(genesisCoverageParts(doc).ds) !== hex(genesisCoverageParts(baseline).ds)\n    )\n")],
+    # Byte-for-byte equality of the two encodings.
+    'V3-bytes': [(HC, '    if (!sameDocState(doc, baseline))\n',
+                  "    if (hex(Y.encodeStateAsUpdate(doc)) !== hex(Y.encodeStateAsUpdate(baseline)))\n")],
+    # A producer that still merges this device's own writing, read in a step of its own when the
+    # storage offers it (the fakes in historyCommandSteps.test.ts do, as 0976dd619's did).
+    'V4-producer-merges-local': [(CMD, PREPARE,
+        """          const accepted = await replay(await previous(prior), heads, sources);
+          const read = (storage as unknown as { local?: (t: Task) => Promise<import('./yjs').YDoc> })
+            .local;
+          if (read) {
+            const local = await steps.read((t) => read(t));
+            const { Y } = await import('./yjs');
+            Y.applyUpdate(accepted, Y.encodeStateAsUpdate(local));
+            local.destroy();
+          }
+          try {
+            guard();
+            return await createHistoryCheckpoint(""")],
+    # The scheduler halts on the refusal, as at 0976dd619.
+    'V5-refusal-halts': [(AUTO, SCHED_COND, SCHED_COND.replace('        !closed &&\n', '        false &&\n        !closed &&\n'))],
+    # The park ends on every account notification.
+    'V6-unpark-on-hint': [(AUTO, """      event++;
+      needsInspect = true;""", """      event++;
+      parked = undefined;
+      needsInspect = true;""")],
+    # Any command meeting the refusal is parked, whatever the answer that started it.
+    'V7-park-any-command': [(AUTO, """        (command === 'verify' || command === 'resume') &&
+        history?.pending === command &&
+        options.refused(cause)""", """        history !== undefined &&
+        options.refused(cause)""")],
+    # The refusal carries no code: the generic sentence, and the scheduler cannot name it.
+    'V8-plain-error': [(HC, """      throw new HistoryRefusal(
+        'history-unaccepted-writing',
+        'History checkpoint holds writing that was not accepted',
+      );""", """      throw Error('History checkpoint holds writing that was not accepted');""")],
+    # The session bridge refuses the scheduler's new reason.
+    'V9-bridge-refuses-reason': [(BRIDGE, "'raced', 'refused', 'owner-error'", "'raced', 'owner-error'")],
+    # A naive closing of the deleted-content gap: normalise through a non-collecting document.
+    'V10-gc-false-normalization': [(YJS, """const normalizedIntegratedState = (bytes: Uint8Array): Uint8Array => {
+  const doc = createDoc();""", """const normalizedIntegratedState = (bytes: Uint8Array): Uint8Array => {
+  const doc = new Y.Doc({ gc: false });""")],
+}
+NODE = ['test/account-history/checkpoint.test.mjs', 'test/account-history/exact-snapshots.test.mjs',
+        'test/account-history/source.test.mjs', 'test/account-recovery/history.test.mjs']
+AUTOMATION = ['test/account-history/automation.test.mjs']
+VITEST = ['test/historyCommandSteps.test.ts', 'test/automaticServiceHistory.test.ts',
+          'test/accountSessionBridge.test.ts', 'test/accountHistory.test.tsx']
+WITH_AUTOMATION = {'V1-containment-only', 'V5-refusal-halts', 'V6-unpark-on-hint', 'V7-park-any-command',
+                   'V8-plain-error', 'NONE'}
+
+
+def sha(path):
+    return hashlib.sha256(open(os.path.join(W, path), 'rb').read()).hexdigest()
+
+
+def run(cmd, timeout):
+    t = time.time()
+    p = subprocess.run(cmd, cwd=W, capture_output=True, text=True, timeout=timeout)
+    return p.returncode, p.stdout + p.stderr, round(time.time() - t, 1)
+
+
+def failures(out):
+    names = []
+    for line in out.splitlines():
+        m = re.match(r'^\s*✖ (.+?)(?: \([\d.]+m?s\))?$', line)
+        if m and not m.group(1).startswith('failing tests'):
+            names.append('node: ' + m.group(1))
+        m = re.match(r'^\s*[×✗] (.+?)(?: \d+m?s)?$', line)
+        if m:
+            names.append('vitest: ' + m.group(1))
+    return sorted(set(names))
+
+
+def one(name, edits, log):
+    touched = sorted({f for f, _, _ in edits})
+    before = {f: sha(f) for f in touched}
+    saved = {f: open(os.path.join(W, f), 'rb').read() for f in touched}
+    result = {'name': name, 'files': touched}
+    try:
+        for f, old, new in edits:
+            text = open(os.path.join(W, f)).read()
+            assert text.count(old) == 1, f'{name}: anchor not unique in {f}'
+            open(os.path.join(W, f), 'w').write(text.replace(old, new))
+        runs = []
+        code, out, secs = run(['node', '--test', '--test-timeout=300000', *NODE], 900)
+        runs.append(('node', code, secs, out))
+        if name in WITH_AUTOMATION:
+            code, out, secs = run(['node', '--test', '--test-timeout=300000', *AUTOMATION], 900)
+            runs.append(('automation', code, secs, out))
+        code, out, secs = run(['pnpm', 'exec', 'vitest', 'run', '--reporter=verbose', *VITEST], 900)
+        runs.append(('vitest', code, secs, out))
+        fails = []
+        for label, code, secs, out in runs:
+            log.write(f'\n===== {name} {label} exit {code} {secs}s\n{out}\n')
+            fails += failures(out)
+        result['runs'] = [{'suite': l, 'exit': c, 'seconds': s} for l, c, s, _ in runs]
+        result['failed'] = fails
+        result['caught'] = len(fails) > 0
+    finally:
+        for f, b in saved.items():
+            open(os.path.join(W, f), 'wb').write(b)
+        assert {f: sha(f) for f in touched} == before, f'{name}: restore failed'
+        result['restored'] = 'sha256 checked'
+    return result
+
+
+def main():
+    out = sys.argv[1]
+    names = sys.argv[2:] or [*VARIANTS, 'NONE']
+    results = []
+    with open(out.replace('.json', '.log'), 'a') as log:
+        for name in names:
+            edits = VARIANTS.get(name, [])
+            print(name, flush=True)
+            results.append(one(name, edits, log))
+            json.dump(results, open(out, 'w'), indent=2, ensure_ascii=False)
+            print(' ', 'caught' if results[-1]['caught'] else 'NOT caught', len(results[-1]['failed']), flush=True)
+
+
+main()

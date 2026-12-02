@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Reviewer's controls for phase 568. Each variant edits one product file, runs the two scheduler
+unit files and four account-history node files, restores the file and checks its sha256.
+Usage: controls.py [names...]"""
+import hashlib, json, re, subprocess, sys, pathlib
+
+ROOT = pathlib.Path('/Users/thomasingalls/Code/done/.claude/worktrees/l2-onboarding-863db1')
+OUT = pathlib.Path(__file__).parent
+UNIT = ['test/automaticServiceHistory.test.ts', 'test/accountSessionBridge.test.ts']
+NODE = ['test/account-history/automation.test.mjs', 'test/account-history/source.test.mjs',
+        'test/account-history/race.test.mjs', 'test/account-history/refusals.test.mjs']
+VARIANTS = {
+    # The live owner calls every refusal of this device a race, so integrity refusals retry too.
+    'C1': ('src/crdt/accountReceive.ts',
+           "        raced: (cause) => cause instanceof HistoryAccountMoved,\n",
+           "        raced: (cause) => cause instanceof HistoryAccountMoved || cause instanceof Error,\n"),
+    # The replay no longer compares the service's carried sources with the ones it was given.
+    'C2': ('src/crdt/historySource.ts',
+           "      if (!same(page.sources, sources))\n        throw new HistoryAccountMoved(\n          'history-failed',\n          'History source inventory changed during replay',\n        );\n",
+           ""),
+    # Prune no longer refuses when an admitted snapshot is missing with an unchanged catalog.
+    'C3': ('src/account/historyMaintenance.ts',
+           "    if (!latest.checkpoint || !latest.admission || !previous.checkpoint || !previous.admission)\n      throw new HistoryRefusal(\n        'history-prune-unchanged',\n        'Pruning requires two unchanged admitted snapshots',\n      );\n",
+           ""),
+    # The session bridge lets any status reason cross from the Worker.
+    'C9': ('src/crdt/accountSessionBridge.ts',
+           "    (v.reason !== undefined &&\n      !['peer', 'stale', 'connection', 'raced', 'owner-error'].includes(v.reason))\n",
+           "    false\n"),
+    # The scheduler treats a race during a command as that command having succeeded for parking:
+    # after a raced Create it will not create again until the catalog changes.
+    'C10': ('src/account/automaticHistoryMaintenance.ts',
+            "          reason = retryable ? 'connection' : 'raced';\n",
+            "          reason = retryable ? 'connection' : 'raced';\n          if (!retryable && history) parked = { command: 'create', sequence: history.sequence, pending: history.pending, outcome: {} };\n"),
+}
+
+def sha(p):
+    return hashlib.sha256((ROOT / p).read_bytes()).hexdigest()
+
+def run():
+    failed = []
+    report = OUT / 'vitest.json'
+    report.unlink(missing_ok=True)
+    u = subprocess.run(['pnpm', 'exec', 'vitest', 'run', *UNIT, '--maxWorkers=1', '--reporter=json',
+                        '--outputFile=' + str(report)], cwd=ROOT, capture_output=True, text=True, timeout=600)
+    if report.exists():
+        for f in json.loads(report.read_text()).get('testResults', []):
+            for t in f.get('assertionResults', []):
+                if t.get('status') != 'passed':
+                    failed.append('unit :: ' + t['title'][:140])
+            if f.get('status') != 'passed' and not f.get('assertionResults'):
+                failed.append('unit :: FILE FAILED ' + pathlib.Path(f['name']).name)
+    elif u.returncode:
+        failed.append('unit :: no report, exit ' + str(u.returncode))
+    n = subprocess.run(['node', '--test', '--test-concurrency=1', *NODE], cwd=ROOT,
+                       capture_output=True, text=True, timeout=900)
+    for line in (n.stdout + n.stderr).split('\n'):
+        m = re.match(r'^\s*✖ (.*?)( \([0-9.]+ms\))?$', line)
+        if m and 'node :: ' + m.group(1)[:140] not in failed:
+            failed.append('node :: ' + m.group(1)[:140])
+    return u.returncode, n.returncode, failed
+
+names = sys.argv[1:] or list(VARIANTS)
+results = {}
+for name in names:
+    path, old, new = VARIANTS[name]
+    original = (ROOT / path).read_text()
+    before = sha(path)
+    assert original.count(old) == 1, (name, 'anchor count', original.count(old))
+    try:
+        (ROOT / path).write_text(original.replace(old, new))
+        ucode, ncode, failed = run()
+    finally:
+        (ROOT / path).write_text(original)
+    assert sha(path) == before, (name, 'not restored')
+    results[name] = {'file': path, 'unitExit': ucode, 'nodeExit': ncode, 'failed': failed, 'restored': before}
+    print(name, 'unit', ucode, 'node', ncode, 'failed', len(failed), flush=True)
+    for f in failed:
+        print('   ', f, flush=True)
+(OUT / ('controls-' + '-'.join(names) + '.json')).write_text(json.dumps(results, indent=2))
