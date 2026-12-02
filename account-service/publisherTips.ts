@@ -455,6 +455,12 @@ export function createPublisherTips(db: DatabaseSync, path: string, signal: () =
       });
       return s;
     },
+    verificationStamp(s: Snapshot) {
+      checkVersion();
+      const key = ledgerKey(s);
+      check(key);
+      return captureOwner(key).commit;
+    },
     prefix(s: Snapshot) {
       check(ledgerKey(s));
       return captures.get(s)?.prefix;

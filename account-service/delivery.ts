@@ -1,3 +1,4 @@
+import type { HistorySharingRequest } from './historyLedgerSharing.ts';
 import {
   verifyCertificationHistory,
   verifyEarlyHistory,
@@ -1185,22 +1186,67 @@ export function createHistoryMutationCensus() {
     s: Snapshot,
     auth: Authority,
     reuse?: DeliveryVerification,
+    sharing?: HistorySharingRequest,
   ): Promise<LedgerCensus> => {
-    if (!reuse?.tips || s.rows.length < 32) return verifiedCensus(s, auth, reuse);
-    let evidence: ReturnType<typeof inspect>, from: CompleteLedgerCensus | undefined;
+    const latest = sharing?.role === 'latest';
+    const ordinary = () =>
+      latest ? verifiedHistoryReadCensus(s, auth, reuse) : verifiedCensus(s, auth, reuse);
+    if (!reuse?.tips || s.rows.length < 32) return ordinary();
+    const tips = reuse.tips;
     try {
-      if (!reuse.tips.prefix(s)) evidence = inspect(s, auth, reuse);
-      if (evidence?.matched) from = await restoreHistoryCensus(s, auth, evidence.matched);
+      if (tips.prefix(s)) return ordinary();
     } catch {
-      // Only the original verifier classifies failures, including a closed verification owner.
-      return verifiedCensus(s, auth, reuse);
+      // The reference verifier owns quarantine and refusal classification on a closed owner.
+      return ordinary();
     }
-    // Even an empty suffix checks the current witness and the boundary at the prefix end.
-    const result = from
-      ? await verifiedCensus({ ...s, rows: s.rows.slice(from.count) }, auth, reuse, from)
-      : await verifyCapturedLedger(s, auth, reuse, undefined, !!evidence);
-    if (result.complete) evidence?.remember(result);
-    return result;
+    let evidence: ReturnType<typeof inspect>;
+    const physical = () => (evidence ??= inspect(s, auth, reuse));
+    const full = async () => {
+      if (latest) return verifiedHistoryReadCensus(s, auth, reuse);
+      let from: CompleteLedgerCensus | undefined;
+      try {
+        const saved = physical()?.matched;
+        if (saved) from = await restoreHistoryCensus(s, auth, saved);
+      } catch {
+        return verifiedCensus(s, auth, reuse);
+      }
+      const result = from
+        ? await verifiedCensus({ ...s, rows: s.rows.slice(from.count) }, auth, reuse, from)
+        : await verifyCapturedLedger(s, auth, reuse, undefined, !!evidence);
+      if (result.complete) evidence?.remember(result);
+      return result;
+    };
+    if (!sharing) return full();
+    const stamp = tips.verificationStamp(s),
+      lifetime = reuse.historyLifetime;
+    const identity = () => {
+      const bytes = physical();
+      const witness = s.publisher ? s.publisherWitness : s.promotion.delivery_witness;
+      return (
+        bytes && JSON.stringify([bytes.contextKey, s.rows.length, bytes.physicalDigest, witness])
+      );
+    };
+    return reuse.historySharing.verify(
+      stamp,
+      sharing.role,
+      identity,
+      s.rows.length,
+      sharing.remaining,
+      full,
+      async (prefix) => {
+        const current = () =>
+          lifetime === reuse.historyLifetime && stamp === tips.verificationStamp(s);
+        if (!current()) return ordinary();
+        // Recreate private receipt indexes from this request's exact matched capture. The
+        // continuation verifies this authority's end boundary and its signed witness again.
+        const from = await restoreHistoryCensus(s, auth, prefix);
+        if (!current()) return ordinary();
+        const result = await verifiedCensus({ ...s, rows: [] }, auth, reuse, from);
+        if (latest) tips.remember(s, auth, result);
+        else evidence?.remember(result);
+        return result;
+      },
+    );
   };
   return Object.assign(verify, {
     prepareOwnedReplacement(

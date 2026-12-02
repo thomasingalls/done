@@ -8354,3 +8354,268 @@ for (const kind of ['live', 'legacy', 'signed fork', 'signed fork without overla
     const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');
     await reducedDeviceInstall(t, membershipReadingFixture, kind);
   });
+
+test(
+  'cold prune and latest share a joined publisher across key rotation, then serve a returning reader',
+  { timeout: 30000 },
+  async (t) => {
+    const { AsyncLocalStorage } = await import('node:async_hooks');
+    const { client: c } = await import('../account-history/client.mjs');
+    const { createDeliveryVerification } =
+      await import('../../account-service/deliveryVerification.ts');
+    const { exchangeHistoryCheckpoint } =
+      await import('../../account-service/historyCheckpoint.ts');
+    const { enableMembershipStore } = await import('../../account-service/membershipStore.ts');
+    const x = await removalFixture(t);
+    const publisher = x.context.candidate.id,
+      signer = async (bytes) => signed(x.keys.new, bytes);
+    const doc = new c.Y.Doc({ gc: false }),
+      key = new Uint8Array(32).fill(83);
+    doc.getMap('meta').set('schemaVersion', 4);
+    doc
+      .getMap('meta')
+      .set('actor:' + x.context.principalId, { kind: 'human', name: 'Writer', color: 'blue' });
+    doc.getText('master').insert(0, 'Writing from the surviving joined device.');
+    t.after(() => {
+      doc.destroy();
+      key.fill(0);
+    });
+    const updates = [c.Y.encodeStateAsUpdate(doc)];
+    const upload = async (position, epoch, gen, parent) => {
+      const wire = x.make(position, 'joined ' + position, {
+        epoch,
+        gen,
+        credential: publisher,
+        signer: x.keys.new,
+        parent,
+        updates,
+      });
+      const reply = await x.deliveryCall(wire);
+      assert.equal(JSON.parse(Buffer.from(reply.bytes))[2], 'accepted');
+    };
+    for (let i = 1; i <= 16; i++) await upload(i, 3, 1);
+    const removal = await rotationRequest(x, await removalRequest(x, x.context.existing.id, 'new'));
+    const rotated = await x.authority.owner.commitRotation(x.f.core, removal.request);
+    assert.ok(rotated.ok);
+    const membership = c.historyMembership(
+      (
+        await c.verifyMembershipChain(
+          {
+            successor: x.successor,
+            certification: x.certification,
+            continuations: [rotated.rotation],
+          },
+          x.base,
+        )
+      ).history,
+    );
+    assert.equal(c.membershipState(membership).generation, 2);
+    const request = async (action, payload) => {
+      const r = {
+        v: 1,
+        kind: 'history-checkpoint-request',
+        workspaceId: x.workspace,
+        lineageId: x.context.lineageId,
+        epoch: 4,
+        head: rotated.rotation.head,
+        credentialId: publisher,
+        nonce: randomBytes(32).toString('hex'),
+        expiresAt: 31000,
+        action,
+        payload,
+        signature: '00'.repeat(64),
+      };
+      r.signature = await signer(await historyExchangeMessage(r));
+      return r;
+    };
+    const submit = async (action, payload) => {
+      const r = await request(action, payload),
+        out = await x.authority.owner.exchangeHistoryCheckpoint(x.f.core, r);
+      assert.ok(out.ok, JSON.stringify(out));
+      return verifyHistoryCheckpointPage(out.page, r, x.authority.pin);
+    };
+    const snapshot = async (previous) => {
+      const { heads, sources } = await submit('read', 'latest');
+      const cp = await c.createHistoryCheckpoint(
+        doc,
+        key,
+        membership,
+        publisher,
+        heads,
+        previous,
+        signer,
+        sources,
+      );
+      await submit('publish', cp);
+      await submit(
+        'admit',
+        await c.admitHistoryCheckpoint(cp, key, membership, publisher, doc, signer),
+      );
+      return cp;
+    };
+    const { decodePositionResponse } = await import('../../account-protocol/positionDecision.ts');
+    const obsolete = x.make(17, 'old generation', {
+      epoch: 4,
+      gen: 1,
+      credential: publisher,
+      signer: x.keys.new,
+      updates,
+    });
+    const refused = decodePositionResponse((await x.deliveryCall(obsolete)).bytes);
+    assert.equal(refused.kind, 'refused');
+    await upload(17, 4, 2, refused.refusal);
+    for (let i = 18; i <= 39; i++) await upload(i, 4, 2);
+    const first = await snapshot(null);
+    await upload(40, 4, 2);
+    const latest = await snapshot(first);
+    const prune = await request('prune-step', {
+      previous: await c.historyCheckpointHash(first),
+      latest: await c.historyCheckpointHash(latest),
+    });
+    const read = await request('read', 'latest');
+    const seed = new DatabaseSync(x.f.path);
+    t.after(() => seed.close());
+    const issuer = x.authority.owner.exchangeHistoryCheckpoint({
+      exchangeHistoryCheckpoint: (_r, i) => i,
+    });
+    const run = (db, r, owner) =>
+      exchangeHistoryCheckpoint(
+        db,
+        r,
+        issuer,
+        () => 1000,
+        () => {},
+        owner,
+      );
+    const fresh = (db, path) => createDeliveryVerification({ db, path, signal() {} });
+    const independentRead = async (db, path) => {
+      const verifier = fresh(db, path);
+      try {
+        // Keep the native quarantine and commit guards, while verifying this capture from zero.
+        verifier.historySharing.verify = (_stamp, _role, _identity, _n, _time, full) => full();
+        return await run(db, read, verifier);
+      } finally {
+        verifier.close();
+      }
+    };
+    for (const firstRole of ['latest', 'prune-step']) {
+      const path = x.authority.dir + '/cold-shared-' + firstRole + '.sqlite';
+      seed.prepare('VACUUM INTO ?').run(path);
+      const db = new DatabaseSync(path);
+      enableMembershipStore(db);
+      const owner = fresh(db, path);
+      const reached = Promise.withResolvers(),
+        joined = Promise.withResolvers(),
+        release = Promise.withResolvers();
+      const seen = [],
+        reused = [];
+      const verify = owner.historySharing.verify.bind(owner.historySharing);
+      owner.historySharing.verify = (stamp, role, identity, n, remaining, full, resume) => {
+        seen.push(role);
+        return verify(
+          stamp,
+          role,
+          () => {
+            const id = identity();
+            if (role !== firstRole) joined.resolve();
+            return id;
+          },
+          n,
+          remaining,
+          async () => {
+            if (
+              role === firstRole &&
+              !seen.includes(firstRole === 'latest' ? 'prune-step' : 'latest')
+            ) {
+              reached.resolve();
+              await release.promise;
+            }
+            return full();
+          },
+          (prefix) => {
+            reused.push(role);
+            return resume(prefix);
+          },
+        );
+      };
+      try {
+        const expectedRead = await independentRead(db, path);
+        const leading = run(db, firstRole === 'latest' ? read : prune, owner);
+        await Promise.race([reached.promise, leading.then((v) => assert.fail(JSON.stringify(v)))]);
+        const following = run(db, firstRole === 'latest' ? prune : read, owner);
+        await Promise.race([joined.promise, following.then((v) => assert.fail(JSON.stringify(v)))]);
+        // A third request enters while both slots are occupied. It acquires fresh rows after its turn.
+        const thirdScope = new AsyncLocalStorage();
+        let thirdLedgerQueries = 0;
+        const prepare = db.prepare.bind(db);
+        db.prepare = (sql) => {
+          if (thirdScope.getStore() && sql.includes('FROM publisher_decisions'))
+            thirdLedgerQueries++;
+          return prepare(sql);
+        };
+        const third = thirdScope.run(true, () => run(db, read, owner));
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(seen.length, 2);
+        assert.equal(thirdLedgerQueries, 0);
+        release.resolve();
+        const [a, b, returned] = await Promise.all([leading, following, third]);
+        const [p, r] = firstRole === 'latest' ? [b, a] : [a, b];
+        assert.deepEqual(reused, [firstRole === 'latest' ? 'prune-step' : 'latest']);
+        assert.deepEqual(r, expectedRead);
+        assert.deepEqual(returned, expectedRead);
+        assert.ok(thirdLedgerQueries > 0);
+        assert.ok(p.ok, JSON.stringify(p));
+        assert.equal(
+          (await verifyHistoryCheckpointPage(p.page, prune, x.authority.pin)).remaining,
+          0,
+        );
+        assert.equal(
+          db
+            .prepare(
+              "SELECT count(*) n FROM publisher_decisions WHERE substr(submission,1,1)=X'7B'",
+            )
+            .get().n,
+          39,
+        );
+        owner.close();
+        const returning = fresh(db, path);
+        try {
+          const reply = await run(db, read, returning);
+          assert.deepEqual(reply, await independentRead(db, path));
+          assert.deepEqual(
+            (await verifyHistoryCheckpointPage(reply.page, read, x.authority.pin)).checkpoint,
+            latest,
+          );
+        } finally {
+          returning.close();
+        }
+        // A fresh verifier must detect damage on either side of the rotation, including retired rows.
+        for (const ordinal of [16, 17, 18]) {
+          const original = db
+            .prepare('SELECT submission FROM publisher_decisions WHERE ordinal=?')
+            .get(ordinal);
+          db.prepare(
+            'UPDATE publisher_decisions SET submission=zeroblob(length(submission)) WHERE ordinal=?',
+          ).run(ordinal);
+          const damaged = fresh(db, path);
+
+          try {
+            const denied = await run(db, read, damaged);
+            assert.deepEqual(denied, { ok: false, refusal: 'ledger-integrity' });
+            assert.deepEqual(await independentRead(db, path), denied);
+          } finally {
+            damaged.close();
+          }
+          db.prepare('UPDATE publisher_decisions SET submission=? WHERE ordinal=?').run(
+            original.submission,
+            ordinal,
+          );
+        }
+      } finally {
+        release.resolve();
+        owner.close();
+        db.close();
+      }
+    }
+  },
+);

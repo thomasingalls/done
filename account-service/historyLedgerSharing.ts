@@ -4,9 +4,9 @@ import { HISTORY_EXCHANGE_LIFETIME_MS } from '../account-protocol/historyExchang
 
 type Role = 'prune-step' | 'latest';
 type Wake = (admitted: boolean) => void;
-interface Group {
-  active: Set<Role>;
-  waiting: Map<Wake, Role>;
+export interface HistorySharingRequest {
+  role: Role;
+  remaining: () => number;
 }
 interface Flight {
   role: Role;
@@ -16,15 +16,16 @@ interface Flight {
 
 // Only the two competing History commands use this owner. Wait for a slot before SQLite
 // capture, so queued requests retain a signed command but no publisher rows or indexes.
-const MAX_WORKSPACES = 8;
+// The deployed 1 GiB owner has evidence for one overlapping pair at depth.
+const MAX_ACTIVE = 2;
 const MAX_WAITING = 8;
 export function createHistoryLedgerSharing() {
-  const groups = new Map<string, Group>();
+  const active = new Set<string>();
+  const queue = new Map<Wake, string>();
   const flights = new Map<object, Flight>();
-  let waiting = 0;
   let closed = false;
   function clear() {
-    for (const group of groups.values()) for (const wake of group.waiting.keys()) wake(false);
+    for (const wake of queue.keys()) wake(false);
     for (const flight of flights.values()) flight.deliver?.();
     flights.clear();
     // Running requests still own their slots and release them in finally.
@@ -32,29 +33,25 @@ export function createHistoryLedgerSharing() {
 
   return {
     clear,
+    get closed() {
+      return closed;
+    },
     close() {
       closed = true;
       clear();
     },
     async enter(workspace: string, role: Role, remaining: number): Promise<boolean> {
       if (closed || remaining <= 0) return false;
-      let group = groups.get(workspace);
-      if (!group) {
-        if (groups.size >= MAX_WORKSPACES) return false;
-        group = { active: new Set(), waiting: new Map() };
-        groups.set(workspace, group);
-      }
-      if (!group.active.has(role)) {
-        group.active.add(role);
+      const lane = workspace + ':' + role;
+      if (active.size < MAX_ACTIVE && !active.has(lane)) {
+        active.add(lane);
         return true;
       }
-      if (waiting >= MAX_WAITING) return false;
-      const queue = group.waiting;
+      if (queue.size >= MAX_WAITING) return false;
       return new Promise<boolean>((resolve) => {
         const wake: Wake = (admitted) => {
           clearTimeout(timer);
           queue.delete(wake);
-          waiting--;
           resolve(admitted);
         };
         const timer = setTimeout(
@@ -62,20 +59,18 @@ export function createHistoryLedgerSharing() {
           Math.min(remaining, HISTORY_EXCHANGE_LIFETIME_MS),
         );
         timer.unref();
-        queue.set(wake, role);
-        waiting++;
+        queue.set(wake, lane);
       });
     },
     leave(workspace: string, role: Role) {
-      const group = groups.get(workspace)!;
-      for (const [wake, next] of group.waiting) {
-        if (next === role) {
+      active.delete(workspace + ':' + role);
+      for (const [wake, next] of queue) {
+        if (!active.has(next)) {
+          active.add(next);
           wake(true);
-          return;
+          break;
         }
       }
-      group.active.delete(role);
-      if (!group.active.size) groups.delete(workspace);
     },
     // The owner stamp is unique per publisher and changes on invalidation or commit.
     // Hash both exact captures only when two requests could actually share a proof.

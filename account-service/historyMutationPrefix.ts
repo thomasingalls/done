@@ -79,6 +79,8 @@ export function createHistoryMutationPrefixes() {
     }
     const physicalDigest = digest.digest('hex');
     return {
+      contextKey: key,
+      physicalDigest,
       matched,
       remember({ count, commitment, through, previous }: VerifiedPrefix) {
         if (owner.historyLifetime !== lifetime || count !== s.rows.length) return;

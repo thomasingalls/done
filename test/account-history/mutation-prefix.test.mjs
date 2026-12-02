@@ -146,11 +146,13 @@ test('cold history slots admit one request per role and discard queued work on e
   const owner = createHistoryLedgerSharing();
   assert.ok(await owner.enter('A', 'prune-step', 1000));
   assert.ok(await owner.enter('A', 'latest', 1000));
-  assert.ok(await owner.enter('B', 'latest', 1000));
+  const unrelated = owner.enter('B', 'latest', 1000);
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const expired = owner.enter('A', 'latest', 5);
   t.mock.timers.tick(6);
   assert.equal(await expired, false);
+  owner.leave('A', 'prune-step');
+  assert.ok(await unrelated);
   const queued = Array.from({ length: 8 }, () => owner.enter('A', 'latest', 1000));
   assert.equal(await owner.enter('A', 'latest', 1000), false);
   owner.leave('A', 'latest');
@@ -159,7 +161,6 @@ test('cold history slots admit one request per role and discard queued work on e
   assert.deepEqual(await Promise.all(queued.slice(1)), Array(7).fill(false));
   assert.equal(await owner.enter('C', 'latest', 1000), false);
   owner.leave('A', 'latest');
-  owner.leave('A', 'prune-step');
   owner.leave('B', 'latest');
 });
 
@@ -217,3 +218,174 @@ test('a verification waiter releases on expiry or reset and an old proof cannot 
   await Promise.all([lead2, shared]);
   owner.close();
 });
+
+test(
+  'overlapping cold History requests keep independent refusals, cuts and commit checks',
+  { timeout: 30000 },
+  async (t) => {
+    const f = await setup(t);
+    let head;
+    for (let i = 1; i <= 39; i++) head = await f.upload(i, 'earlier');
+    const first = await f.create(null, [head]);
+    const second = await f.create(first, [await f.upload(40, 'later')]);
+    const { historyCheckpointHash } = await import('../../account-protocol/historyCheckpoint.ts');
+    const hashes = await Promise.all([first, second].map(historyCheckpointHash)),
+      pair = { previous: hashes[0], latest: hashes[1] };
+    await f.legacy(
+      await Promise.all(
+        [first, second].map(async (cp, i) => ({
+          cp,
+          admission: await f.admit(cp),
+          hash: hashes[i],
+          admitted: true,
+        })),
+      ),
+      { sequence: 2, ...pair },
+    );
+    const read = await f.makeRequest('read', 'latest'),
+      prune = await f.makeRequest('prune-step', pair);
+    const seed = new DatabaseSync(f.f.path),
+      basePath = f.authority.dir + '/cold-seed.sqlite';
+    seed.prepare('VACUUM INTO ?').run(basePath);
+    const base = new DatabaseSync(basePath);
+    t.after(() => {
+      base.close();
+      seed.close();
+    });
+    await f.upload(41, 'during proof');
+    const appended = seed.prepare('SELECT * FROM delivery_decisions WHERE ordinal=41').get();
+    const witness = seed.prepare('SELECT delivery_witness FROM promotions').get().delivery_witness;
+    const issuer = f.authority.owner.exchangeHistoryCheckpoint({
+      exchangeHistoryCheckpoint: (_r, i) => i,
+    });
+    const { AuthorizationRefused } = await import('../../account-service/authorization.ts');
+    for (const fault of [
+      'denied-read',
+      'expired-prune',
+      'bad-row',
+      'changed-row',
+      'same-connection-row',
+      'missing-witness',
+      'append',
+    ]) {
+      const path = f.authority.dir + '/shared-' + fault + '.sqlite';
+      base.prepare('VACUUM INTO ?').run(path);
+      const db = new DatabaseSync(path),
+        other = new DatabaseSync(path);
+      enableMembershipStore(db);
+      const owner = createDeliveryVerification({ db, path, signal() {} });
+      const damage = (connection = other) =>
+        connection
+          .prepare(
+            'UPDATE delivery_decisions SET submission=zeroblob(length(submission)) WHERE ordinal=7',
+          )
+          .run();
+      if (fault === 'bad-row') damage();
+      const reached = Promise.withResolvers(),
+        release = Promise.withResolvers(),
+        matched = Promise.withResolvers();
+      const original = owner.historySharing.verify.bind(owner.historySharing);
+      let waited = false,
+        consumed = 0,
+        grew = false;
+      owner.historySharing.verify = (stamp, role, identity, n, remaining, full, resume) =>
+        original(
+          stamp,
+          role,
+          () => {
+            const id = identity();
+            if (role === 'latest') matched.resolve();
+            return id;
+          },
+          n,
+          remaining,
+          async () => {
+            if (role === 'prune-step' && !waited) {
+              waited = true;
+              reached.resolve();
+              await release.promise;
+            }
+            return full();
+          },
+          (prefix) => {
+            consumed++;
+            return resume(prefix);
+          },
+        );
+      const run = (r) => {
+        let now = 1000;
+        return exchangeHistoryCheckpoint(
+          db,
+          r,
+          {
+            ...issuer,
+            authorize(connection) {
+              assert.ok(connection.isTransaction);
+              return () => {
+                if (fault === 'denied-read' && r === read)
+                  throw new AuthorizationRefused('grant-required');
+              };
+            },
+          },
+          () => now,
+          (point) => {
+            if (point === 'before-commit' && fault === 'expired-prune' && r === prune)
+              now = r.expiresAt;
+            if (point === 'after-verify' && fault === 'append' && !grew) {
+              grew = true;
+              other.exec('BEGIN IMMEDIATE');
+              other
+                .prepare('INSERT INTO delivery_decisions VALUES (?,?,?,?,?,?,?,?)')
+                .run(...Object.values(appended));
+              other.prepare('UPDATE promotions SET delivery_witness=?').run(witness);
+              other.exec('COMMIT');
+            }
+          },
+          owner,
+        ).catch((err) => {
+          if (err instanceof AuthorizationRefused) return { ok: false, refusal: err.refusal };
+          throw err;
+        });
+      };
+      let a, b;
+      try {
+        a = run(prune);
+        await Promise.race([reached.promise, a.then((v) => assert.fail(JSON.stringify(v)))]);
+        if (fault === 'changed-row') damage();
+        if (fault === 'same-connection-row') damage(db);
+        if (fault === 'missing-witness') other.exec('UPDATE promotions SET delivery_witness=NULL');
+        b = run(read);
+        await Promise.race([matched.promise, b]);
+        release.resolve();
+        const [p, r] = await Promise.all([a, b]);
+        if (['changed-row', 'same-connection-row', 'missing-witness', 'bad-row'].includes(fault)) {
+          assert.equal(consumed, 0, fault);
+          assert.equal(p.refusal, 'ledger-integrity', fault);
+          assert.equal(r.refusal, 'ledger-integrity', fault);
+        } else {
+          assert.equal(consumed, 1, fault);
+          if (fault === 'expired-prune') assert.equal(p.refusal, 'unavailable');
+          else assert.equal((await f.check(prune, p)).remaining, 0);
+          if (fault === 'denied-read') assert.equal(r.refusal, 'grant-required');
+          else {
+            const checked = await f.check(read, r);
+            assert.equal(checked.heads[0].position, grew ? 41 : 40);
+          }
+        }
+        assert.equal(
+          db
+            .prepare("SELECT count(*) n FROM delivery_decisions WHERE substr(submission,1,1)=X'7B'")
+            .get().n,
+          p.ok ? 39 : 0,
+          fault,
+        );
+      } finally {
+        release.resolve();
+        await Promise.allSettled([a, b]);
+        owner.close();
+        other.close();
+        db.close();
+      }
+    }
+  },
+);

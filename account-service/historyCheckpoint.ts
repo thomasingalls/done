@@ -1,3 +1,4 @@
+import type { HistorySharingRequest } from './historyLedgerSharing.ts';
 import type { DeliveryVerification } from './deliveryVerification.ts';
 import { sameDecisionRows } from './historyMutationPrefix.ts';
 import { LedgerIntegrityError } from './publisherTips.ts';
@@ -32,6 +33,7 @@ import {
   checkHistoryExchangeLifetime,
   parseHistoryCatalog,
   verifyHistoryCatalog,
+  type HistoryExchange,
   type HistoryCatalog,
   type HistoryCheckpointPage,
 } from '../account-protocol/historyExchange.ts';
@@ -156,6 +158,36 @@ export async function exchangeHistoryCheckpoint(
   } catch {
     return no('malformed');
   }
+  const role =
+    r.action === 'prune-step'
+      ? 'prune-step'
+      : r.action === 'read' && r.payload === 'latest'
+        ? 'latest'
+        : undefined;
+  if (!role || !reuse?.tips || reuse.historySharing.closed)
+    return exchangeParsed(db, r, issuer, now, hook, reuse);
+  if (!(await reuse.historySharing.enter(r.workspaceId, role, r.expiresAt - now())))
+    return no('unavailable');
+  try {
+    if (r.expiresAt <= now()) return no('unavailable');
+    return await exchangeParsed(db, r, issuer, now, hook, reuse, {
+      role,
+      remaining: () => r.expiresAt - now(),
+    });
+  } finally {
+    reuse.historySharing.leave(r.workspaceId, role);
+  }
+}
+
+async function exchangeParsed(
+  db: DatabaseSync,
+  r: HistoryExchange,
+  issuer: HistoryCheckpointIssuer,
+  now: () => number,
+  hook: DeliveryHook,
+  reuse?: DeliveryVerification,
+  sharing?: HistorySharingRequest,
+) {
   const requestedHash =
     r.action === 'publish'
       ? await historyCheckpointHash(r.payload)
@@ -571,8 +603,9 @@ export async function exchangeHistoryCheckpoint(
           r.action === 'publish' ||
           r.action === 'admit' ||
           r.action === 'prune' ||
-          r.action === 'prune-step'
-            ? await historyMutationCensus(s, publisherAuthority, reuse)
+          r.action === 'prune-step' ||
+          sharing
+            ? await historyMutationCensus(s, publisherAuthority, reuse, sharing)
             : r.action === 'read'
               ? await verifiedHistoryReadCensus(s, publisherAuthority, reuse)
               : await verifiedCensus(s, publisherAuthority, reuse);
