@@ -114,9 +114,20 @@ export async function retiredDeviceBundle(conflictFixture = false) {
             const accessEnd = '  });\n  const terminalAccess = scopedOwner?.bind({';
             if (source.split(accessEnd).length !== 2)
               throw Error('Missing history fixture transport');
+            // This local-conflict fixture has no session allowance. A manual command must
+            // reach the real owner's integrity check and return its specific refusal.
             source = source.replace(
               accessEnd,
-              "  }) ?? {kind:'scoped-account',pin:options.pin,fetch:(path, init)=>fetch(new URL(path, options.pin.origin), init)};\n  const terminalAccess = scopedOwner?.bind({",
+              `  }) ?? {
+    kind: 'scoped-account',
+    pin: options.pin,
+    fetch: (path, init) => fetch(new URL(path, options.pin.origin), init),
+    forManualCommand() {
+      const unexpected = () => { throw Error('Quarantined History requested network access'); };
+      return { kind: this.kind, pin: this.pin, admit: unexpected, fetch: unexpected };
+    },
+  };
+  const terminalAccess = scopedOwner?.bind({`,
             );
             source = source.replace(
               'throw historyCommandFailure(cause);',
