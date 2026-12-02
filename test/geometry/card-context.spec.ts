@@ -7,6 +7,10 @@ const DOCUMENT =
 const editor = (page: Page) => page.locator('.goals .cm-content');
 const cards = (page: Page, section = 'scheduled') =>
   page.locator(`.day-panel[data-active="true"] .card[data-section="${section}"]`);
+const scheduledContext = (page: Page, title: string) =>
+  cards(page)
+    .filter({ has: page.getByText(title, { exact: true }) })
+    .locator('.card-goals-context');
 const toggle = (page: Page) =>
   page.getByRole('checkbox', { name: 'Goals breadcrumbs on cards', exact: true });
 const sourceText = (page: Page) =>
@@ -61,11 +65,16 @@ test('Goals paths are added in every section without changing card text or taggi
   await entry.fill('Call Leila');
   await entry.press('Enter');
   await expect(entry).toHaveValue('');
-  await expect(cards(page).nth(1).locator('.card-goals-context')).toHaveCount(0);
+  const checkScheduledCards = async () => {
+    await expect(cards(page).locator('.card-surface')).toHaveText(['Call Leila', 'Measure doors']);
+    await expect(scheduledContext(page, 'Call Leila')).toHaveCount(0);
+    await expect(scheduledContext(page, 'Measure doors')).toHaveText('Home › Kitchen');
+  };
+  await checkScheduledCards();
   expect(await sourceText(page)).toBe(DOCUMENT);
   await reloadApp(page);
+  await checkScheduledCards();
   await expect(cards(page, 'next').locator('.card-goals-context')).toHaveText('Work › Launch');
-  await expect(cards(page).first().locator('.card-goals-context')).toHaveText('Home › Kitchen');
 });
 
 test('the default-on switch hides existing cards, survives reopen and keeps capturing while hidden', async ({
@@ -84,10 +93,9 @@ test('the default-on switch hides existing cards, survives reopen and keeps capt
   await expect(cards(page)).toHaveCount(2);
   await expect(page.locator('.card-goals-context')).toHaveCount(0);
   await toggle(page).check();
-  await expect(cards(page).locator('.card-goals-context')).toHaveText([
-    'Work › Launch',
-    'Home › Kitchen',
-  ]);
+  await expect(cards(page).locator('.card-surface')).toHaveText(['Measure doors', 'Call Leila']);
+  await expect(scheduledContext(page, 'Measure doors')).toHaveText('Home › Kitchen');
+  await expect(scheduledContext(page, 'Call Leila')).toHaveText('Work › Launch');
   await expect(page.getByRole('checkbox', { name: 'Gentle context', exact: true })).toBeChecked();
   expect(await page.evaluate(() => localStorage.getItem('done.ui.card-goals-context'))).toBe('1');
   expect(await page.evaluate(() => JSON.stringify(localStorage).includes('Kitchen'))).toBe(false);

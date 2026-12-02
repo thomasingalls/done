@@ -2280,7 +2280,7 @@
     {"path":"test/gentleContextIncremental.test.ts","sha256":"fb98f05ee0458f753ee321f040d581e94592a87dfb97221ffb0b30d09cbb9b38"},
     {"path":"test/gentleContextPreference.test.ts","sha256":"1f758dd41aa82f43662f47ee54a2f7edbcb9b80090f69d6762d6dc2bfab9042c"},
     {"path":"test/geometry/breadcrumbs.spec.ts","sha256":"f6016e24e1eff9d8e8f0acc8e399bfeb3726cea9a8fdee248ed37631671c8619"},
-    {"path":"test/geometry/card-context.spec.ts","sha256":"7e290de21d0ded55b693bc855a3a10a1070d7178d9b050926aa7acf5980751ef"},
+    {"path":"test/geometry/card-context.spec.ts","sha256":"30bd03a32a374e6443ead84e45ec51876c9b6561d3341e5faf1621c21db8e67a"},
     {"path":"test/geometry/card-controls.spec.ts","sha256":"48fe6da6b55598cb69a4806d4c5cd69bbde6f10f6cccbb914745052ac6840e8b"},
     {"path":"test/geometry/card-focus.spec.ts","sha256":"14a476cd38a03787b9135cb2dd91a06b5cd02b294633686e930960d6dfbc2572"},
     {"path":"test/geometry/cards.spec.ts","sha256":"dd74183cbdf36749889927f01225d602a9a162d8f978fc83d8a0701f95b0ec20"},
