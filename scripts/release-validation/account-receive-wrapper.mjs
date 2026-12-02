@@ -243,14 +243,19 @@ const frame = (wire, domain, count) => {
 // owners perform AEAD/witness/signature checks; this report oracle has no keys.
 export function reconcileReceiveEvidence(r) {
   const coverage = r['control-coverage.json'];
-  assert.match(coverage.normalError, /coverage/i);
+  const missingContent = /Inbound content coverage is missing/;
+  assert.match(coverage.normalError, missingContent);
   assert.deepEqual(coverage.omitted, ['startup fallback', 'owner reuse']);
   assert.deepEqual(
     coverage.single.map((s) => s.branch),
     ['reuse', 'fallback'],
   );
-  for (const s of coverage.single) assert.match(s.error, /coverage/i);
-  assert.equal(coverage.joint.receivedThrough, 1);
+  for (const s of coverage.single) assert.match(s.error, missingContent);
+  assert.equal(coverage.joint.intactThrough, 1);
+  assert.match(
+    coverage.joint.damagedError,
+    /LocalBaselineError: Local baseline refused: integrity(?:\n|$)/,
+  );
   const witness = r['control-witness.json'];
   assert.match(witness.normalError, /incomplete|authentication|coverage/i);
   assert.equal(witness.changed.receivedThrough, 0);

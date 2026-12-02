@@ -1148,10 +1148,16 @@ function receiveEvidence() {
     };
     return {
       'control-coverage.json': {
-        normalError: 'Error: coverage',
+        normalError: 'ContentError: Inbound content coverage is missing',
         omitted: ['startup fallback', 'owner reuse'],
-        single: ['reuse', 'fallback'].map((branch) => ({ branch, error: 'Error: coverage' })),
-        joint: { receivedThrough: 1 },
+        single: ['reuse', 'fallback'].map((branch) => ({
+          branch,
+          error: 'ContentError: Inbound content coverage is missing',
+        })),
+        joint: {
+          intactThrough: 1,
+          damagedError: 'LocalBaselineError: Local baseline refused: integrity',
+        },
       },
       'control-witness.json': {
         normalError: 'Error: incomplete witness',
@@ -1371,7 +1377,10 @@ test('160 generated receive control and unit-ledger corruptions reject ineffecti
   reconcileReceiveEvidence(r);
   const changes = [
     (r) => r['control-coverage.json'].single.pop(),
-    (r) => (r['control-coverage.json'].joint.receivedThrough = 0),
+    (r) => (r['control-coverage.json'].joint.intactThrough = 0),
+    (r) =>
+      (r['control-coverage.json'].joint.damagedError =
+        'ContentError: Inbound content coverage is missing'),
     (r) => (r['control-witness.json'].changed.receivedThrough = 1),
     (r) => (r['control-split.json'].coldError = ''),
     (r) => (r['control-stored-page.json'].normalError = ''),
