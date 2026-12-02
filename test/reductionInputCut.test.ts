@@ -49,19 +49,28 @@ afterEach(() => {
 function activity() {
   const target = new EventTarget();
   let listening = 0;
+  let deliveries = 0;
   const port = {
-    onDocument(kind: string, listener: () => void, capture?: boolean) {
-      target.addEventListener(kind, listener, capture);
+    onDocument(kind: string, listener: () => void, capture = false) {
+      const notify = () => {
+        deliveries++;
+        listener();
+      };
+      target.addEventListener(kind, notify, { capture });
       listening++;
       return () => {
-        target.removeEventListener(kind, listener, capture);
+        target.removeEventListener(kind, notify, { capture });
         listening--;
       };
     },
   };
   return {
     port,
-    report: (kind = 'keydown') => target.dispatchEvent(new Event(kind)),
+    report(kind = 'keydown') {
+      const before = deliveries;
+      target.dispatchEvent(new Event(kind));
+      return deliveries - before;
+    },
     listening: () => listening,
   };
 }
@@ -454,6 +463,7 @@ it('a cut is a skipped attempt that the scheduler retries by its own clocks, how
   stop();
   run.dispose();
   root.abort();
+  expect(a.report()).toBe(0); // A real key reaches none of the retired listeners.
 });
 
 it('phase 586, at review: writing saved by the same open owner after a cut past the reserve takes sequence numbers above the burned range, and the store still reduces and reopens', async () => {
