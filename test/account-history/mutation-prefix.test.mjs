@@ -139,3 +139,81 @@ test(
     }
   },
 );
+
+test('cold history slots admit one request per role and discard queued work on expiry or close', async (t) => {
+  const { createHistoryLedgerSharing } =
+    await import('../../account-service/historyLedgerSharing.ts');
+  const owner = createHistoryLedgerSharing();
+  assert.ok(await owner.enter('A', 'prune-step', 1000));
+  assert.ok(await owner.enter('A', 'latest', 1000));
+  assert.ok(await owner.enter('B', 'latest', 1000));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const expired = owner.enter('A', 'latest', 5);
+  t.mock.timers.tick(6);
+  assert.equal(await expired, false);
+  const queued = Array.from({ length: 8 }, () => owner.enter('A', 'latest', 1000));
+  assert.equal(await owner.enter('A', 'latest', 1000), false);
+  owner.leave('A', 'latest');
+  assert.equal(await queued[0], true);
+  owner.close();
+  assert.deepEqual(await Promise.all(queued.slice(1)), Array(7).fill(false));
+  assert.equal(await owner.enter('C', 'latest', 1000), false);
+  owner.leave('A', 'latest');
+  owner.leave('A', 'prune-step');
+  owner.leave('B', 'latest');
+});
+
+test('a verification waiter releases on expiry or reset and an old proof cannot replace a new flight', async (t) => {
+  const { createHistoryLedgerSharing } =
+    await import('../../account-service/historyLedgerSharing.ts');
+  const owner = createHistoryLedgerSharing(),
+    stamp = {},
+    identity = () => 'same';
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const gate = Promise.withResolvers();
+  const result = { complete: {}, count: 40, through: 38, commitment: 'first', previous: 'last' };
+  const full = () => gate.promise;
+  const unexpected = () => assert.fail('unexpected reuse');
+  const lead = owner.verify(stamp, 'latest', identity, 40, () => 100, full, unexpected);
+  const expiry = owner.verify(stamp, 'prune-step', identity, 40, () => 5, unexpected, unexpected);
+  t.mock.timers.tick(6);
+  await assert.rejects(expiry, /expired/);
+  const reset = owner.verify(
+    stamp,
+    'prune-step',
+    identity,
+    40,
+    () => 100,
+    () => result,
+    unexpected,
+  );
+  owner.clear();
+  assert.equal(await reset, result);
+  const next = Promise.withResolvers();
+  const lead2 = owner.verify(
+    stamp,
+    'latest',
+    identity,
+    40,
+    () => 100,
+    () => next.promise,
+    unexpected,
+  );
+  gate.resolve(result);
+  await lead;
+  const shared = owner.verify(
+    stamp,
+    'prune-step',
+    identity,
+    40,
+    () => 100,
+    unexpected,
+    (p) => {
+      assert.deepEqual(p, { count: 40, through: 38, commitment: 'second', previous: 'last' });
+      return result;
+    },
+  );
+  next.resolve({ ...result, commitment: 'second' });
+  await Promise.all([lead2, shared]);
+  owner.close();
+});
