@@ -2325,7 +2325,7 @@
     {"path":"test/history-create-lab/trace.ts","sha256":"32ba573c7dbdcbb634976240fa3c81acf3716f9bdf009ecede7ecd419c33c6e3"},
     {"path":"test/history-create-lab/vite.config.ts","sha256":"d0f1faed5dc28e44e1604c72e667e813cfdf3d26eeedbc716dbac3761e8668b3"},
     {"path":"test/historyCommandProgress.test.ts","sha256":"0d09e480dffaa2bc4a9d155b5bc6853595345890ba907b7b376bc18f67aed764"},
-    {"path":"test/historyCommandSteps.test.ts","sha256":"1ff1a8b9d087380baf987caf52c805a2b0dfcc837b33d32a7ed359c90b9fda8a"},
+    {"path":"test/historyCommandSteps.test.ts","sha256":"f1d5a7bae0e97e7c2ead4d65678241b687ac9e6616a4a1caae9304daf7d11470"},
     {"path":"test/historyFoldOracle.test.ts","sha256":"4dd84d04e162471b6fb04aa3c986ea0a1b9539c5b8f17521526f3807a6fa3f52"},
     {"path":"test/historyInstallBound.test.ts","sha256":"af987cc0ab97f0f21be0d58559b3c417df450661fb3487dce29a1dd00485f7e0"},
     {"path":"test/historyReadPacing.test.ts","sha256":"7916cbf8cb57716d009d2d2123983996c29a66a2d3cf5261f31fba010f53a3c3"},

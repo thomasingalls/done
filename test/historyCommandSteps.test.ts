@@ -70,6 +70,7 @@ const clean: (() => void)[] = [];
 afterEach(() => {
   clean.splice(0).forEach((f) => f());
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 const json = (v: unknown) => new Uint8Array(Buffer.from(JSON.stringify(v)));
 const hexOf = (v: Uint8Array) => Buffer.from(v).toString('hex');
@@ -1456,33 +1457,62 @@ it('a write that meets a staged receive handoff after an admission committed wai
   erased(a);
 });
 
-it('an admission whose reply was lost is reconciled by Resume and never becomes a new Create (findings 1 and 4)', async () => {
-  const a = await account(3),
-    s = besideSync(a);
-  a.loseReplyTo('admit');
-  const lost = await within(settled(s.run('create')), 20000, 'create');
-  expect('error' in lost && lost.error).toBeInstanceOf(HistoryTransportUnavailable);
-  // The service committed it; this device kept the exact attempt with its admission.
-  expect(a.service.sequence).toBe(1);
-  expect(a.saved()?.attempt?.admission).toBeTruthy();
-  erased(a);
-  const before = a.requests.length;
-  // Another Create refuses before anything is replayed, published or admitted.
-  const again = await within(settled(s.run('create')), 20000, 'create again');
-  expect('error' in again && again.error).toMatchObject({ code: 'history-finish-saved' });
-  expect(a.requests.slice(before)).toEqual(['read:latest', 'read:pending']);
-  // Inspection says resume, as automatic maintenance reads it; Resume reconciles the same attempt.
-  expect(await within(s.run('inspect'), 20000, 'inspect')).toMatchObject({ pending: 'resume' });
-  const at = a.requests.length;
-  expect(await within(s.run('resume'), 20000, 'resume')).toMatchObject({
-    sequence: 1,
-    pending: 'none',
-  });
-  expect(a.requests.slice(at)).toEqual(['publish']);
-  expect(a.saved()).toMatchObject({ attempt: null });
-  expect(a.service.records.size).toBe(1);
-  erased(a);
-});
+it.each([
+  { auto: '0', inspected: true, request: 'publish' },
+  { auto: '1', inspected: true, request: 'read:latest' },
+  { auto: '1', inspected: false, request: 'publish' },
+])(
+  'an admission whose reply was lost is reconciled by Resume without a new Create (auto=$auto, inspected=$inspected)',
+  async ({ auto, inspected, request }) => {
+    vi.stubEnv('VITE_ACCOUNT_HISTORY_AUTO', auto);
+    const a = await account(3),
+      s = besideSync(a);
+    a.loseReplyTo('admit');
+    const lost = await within(settled(s.run('create')), 20000, 'create');
+    expect('error' in lost && lost.error).toBeInstanceOf(HistoryTransportUnavailable);
+    const hash = a.service.latest;
+    const committed = a.service.records.get(hash)!;
+    expect(committed.admission).toBeTruthy();
+    expect(a.service.sequence).toBe(1);
+    expect(a.saved()?.attempt).toEqual(committed);
+    erased(a);
+
+    if (inspected) {
+      // Create may read the catalog, but cannot start over while the exact attempt is saved.
+      const before = a.requests.length;
+      const again = await within(settled(s.run('create')), 20000, 'create again');
+      expect('error' in again && again.error).toMatchObject({ code: 'history-finish-saved' });
+      expect(a.requests.slice(before)).toEqual(['read:latest', 'read:pending']);
+      expect(await within(s.run('inspect'), 20000, 'inspect')).toMatchObject({ pending: 'resume' });
+    }
+    const saved = structuredClone(a.saved());
+    expect(saved?.catalog?.sequence).toBe(inspected ? 1 : 0);
+    expect(saved?.attempt).toEqual(committed);
+
+    // Phase 619 permits a fresh signed latest read once the retained catalog covers this
+    // admission. Otherwise Resume republishes the saved checkpoint for its existing receipt.
+    // Losing the reconciliation reply still cannot clear the attempt in either path.
+    let at = a.requests.length;
+    a.loseReplyTo(request === 'read:latest' ? 'read' : 'publish');
+    const interrupted = await within(settled(s.run('resume')), 20000, 'interrupted resume');
+    expect('error' in interrupted && interrupted.error).toBeInstanceOf(HistoryTransportUnavailable);
+    expect(a.requests.slice(at)).toEqual([request]);
+    expect(a.saved()).toEqual(saved);
+
+    at = a.requests.length;
+    expect(await within(s.run('resume'), 20000, 'resume')).toMatchObject({
+      sequence: 1,
+      pending: 'none',
+    });
+    expect(a.requests.slice(at)).toEqual([request]);
+    // The first admission has no previous snapshot to prune.
+    expect(a.saved()).toMatchObject({ attempt: null, catalog: { sequence: 1, latest: hash } });
+    expect(a.service.sequence).toBe(1);
+    expect(a.service.latest).toBe(hash);
+    expect(a.service.records.size).toBe(1);
+    erased(a);
+  },
+);
 
 it('a publish whose reply was lost is resumed with its exact saved bytes (finding 4)', async () => {
   const a = await account(3),
