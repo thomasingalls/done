@@ -1,0 +1,142 @@
+--- a/container-arm.mjs
++++ b/container-arm.mjs
+@@ -38,0 +39,3 @@
++    ...['delivery.ts', 'historyCheckpoint.ts', 'historyMutationPrefix.ts', 'publisherTips.ts'].flatMap(name => [
++      '--mount', 'type=bind,src='+fileURLToPath(new URL('./account-service/'+name,import.meta.url))+',dst=/app/account-service/'+name+',readonly'
++    ]),
+--- a/measure.mjs
++++ b/measure.mjs
+@@ -18,2 +18,3 @@
+-const retry = process.argv[4] === 'retry';
+-if (retry) assert.ok(image);
++const retry = false;
++const control = count < 1000;
++
+@@ -107,3 +108,9 @@
+-  for (const warm of image ? [false] : [false, true]) {
+-    for (const overlap of retry ? [true] : [false, true]) {
+-      const arm = (warm ? 'warm' : 'cold') + (overlap ? '-with-latest' : '-alone');
++  const warm = false, overlap = true;
++  const cases = [['prune', 'intact'], ['latest', 'intact']];
++  if (control)
++    for (const fault of ['bad-row', 'change-row', 'change-witness', 'expire-latest', 'expire-prune'])
++      cases.push(['prune', fault]);
++  if (control) cases.push(['latest','deny-prune'],['prune','deny-latest'],['prune','clear-flight']);
++  for (const [first, fault] of cases) {
++    for (const share of [false, true]) {
++      const arm = [first, fault, share ? 'shared' : 'separate'].join('-');
+@@ -154 +161 @@
+-        overlap,
++        overlap, control, share, first, fault,
+--- a/service-arm.mjs
++++ b/service-arm.mjs
+@@ -8,2 +8,15 @@
+-import { PrivateAuthority } from '../../../../account-service/authority.ts';
+-import { AccountCore } from '../../../../account-service/core.ts';
++import { registerHooks } from 'node:module';
++import { readFileSync } from 'node:fs';
++import { basename } from 'node:path';
++// Inside Docker the four pinned test modules are mounted at their production paths.
++if (process.send) {
++  const patched = new Set(['delivery.ts','historyCheckpoint.ts','historyMutationPrefix.ts','publisherTips.ts']);
++  registerHooks({load(url, context, next) {
++    if (url.includes('/account-service/') && patched.has(basename(url)))
++      return {format:'module-typescript',shortCircuit:true,source:readFileSync(new URL('./account-service/'+basename(url),import.meta.url),'utf8')};
++    return next(url,context);
++  }});
++}
++const {PrivateAuthority} = await import('../../../../account-service/authority.ts');
++const {AccountCore} = await import('../../../../account-service/core.ts');
++const {AuthorizationRefused} = await import('../../../../account-service/authorization.ts');
+@@ -23,0 +37,51 @@
++const guardTimer = setTimeout(() => { throw Error('Probe did not settle'); }, config.control ? 12000 : 100000);
++guardTimer.unref();
++const scope = new AsyncLocalStorage();
++const counters = {};
++const firstCapture = Promise.withResolvers(), secondCapture = Promise.withResolvers(), firstRow = Promise.withResolvers();
++let entered = false, faulted = false, cleared = false;
++const named = () => scope.getStore();
++globalThis.__proof737 = {
++  share: config.share,
++  note(field) {
++    const role = named();
++    if (!role) return;
++    const c = counters[role] ??= {};
++    c[field] = (c[field] ?? 0) + 1;
++    if (field === 'rows') firstRow.resolve();
++  },
++  joined(reuse) {
++    if (config.fault === 'clear-flight' && !cleared) {
++      cleared = true;
++      this.note('clear');
++      reuse.clear();
++    }
++  },
++  async capture(reuse) {
++    if (!config.control) return;
++    if (entered) {
++      secondCapture.resolve();
++      await firstRow.promise;
++      if (!config.share) this.joined(reuse);
++      return;
++    }
++    entered = true;
++    if (['change-row','change-witness'].includes(config.fault)) {
++      const other = new DatabaseSync(path);
++      try {
++        if (config.fault === 'change-row')
++          other.prepare('UPDATE delivery_decisions SET submission=zeroblob(length(submission)) WHERE ordinal=17').run();
++        else other.exec('UPDATE promotions SET delivery_witness=NULL');
++      } finally { other.close(); }
++    }
++    firstCapture.resolve();
++    await secondCapture.promise;
++  },
++};
++if (config.fault === 'bad-row') {
++  const other = new DatabaseSync(path);
++  try { other.prepare('UPDATE delivery_decisions SET submission=zeroblob(length(submission)) WHERE ordinal=17').run(); }
++  finally { other.close(); }
++}
++
++
+@@ -25,0 +90,4 @@
++  now: () => Date.now() + (faulted && config.fault === 'expire-'+named() ? 60000 : 0),
++  hook(point, op) {
++    if (point === 'before-commit' && op === 'history-checkpoint' && config.fault === 'expire-'+named()) faulted = true;
++  },
+@@ -34 +102,16 @@
+-const exchange = (r) => owner.exchangeHistoryCheckpoint(core, r);
++const exchange = async (r) => {
++  try {
++    return await owner.exchangeHistoryCheckpoint(core, r, (db, target) => {
++      assert.ok(db.isTransaction && target.action === 'checkpoint' && target.credentialId === r.credentialId);
++      globalThis.__proof737.note('authorize');
++      return () => {
++        assert.ok(db.isTransaction);
++        globalThis.__proof737.note('finishAuthorization');
++        if (config.fault === 'deny-'+named()) throw new AuthorizationRefused('grant-required');
++      };
++    });
++  } catch (e) {
++    if (e instanceof AuthorizationRefused) return {ok:false, refusal:'authorization:'+e.refusal};
++    throw e;
++  }
++};
+@@ -49 +132 @@
+-  const scope = new AsyncLocalStorage();
++
+@@ -88,4 +171,5 @@
+-    [prune, latest] = await Promise.all([
+-      time('prune', pruneRequest),
+-      readRequest ? delay(5).then(() => time('latest', readRequest)) : undefined,
+-    ]);
++    const requests = { prune: pruneRequest, latest: readRequest };
++    const first = config.first, second = first === 'prune' ? 'latest' : 'prune';
++    const results = await Promise.all([time(first, requests[first]).finally(() => { firstRow.resolve(); firstCapture.resolve(); }),
++      (config.control ? firstCapture.promise : delay(5)).then(() => time(second, requests[second])).finally(() => secondCapture.resolve())]);
++    [prune, latest] = first === 'prune' ? results : results.reverse();
+@@ -141,0 +226 @@
++      counters,
+@@ -159,0 +245 @@
++  clearTimeout(guardTimer);
