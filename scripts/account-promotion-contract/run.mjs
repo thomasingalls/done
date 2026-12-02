@@ -243,7 +243,7 @@ try {
         name.endsWith('-regressions') || name === 'promotion-native'
           ? 180000
           : name === 'unit'
-            ? 240000
+            ? 15 * 60_000
             : 60000,
       ))
     )

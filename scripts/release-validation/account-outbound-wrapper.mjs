@@ -348,8 +348,9 @@ export function reconcileOutboundEvidence(r, sources) {
   assert.equal(gap.observerFailed, true);
   assert.equal(gap.journalOnlyBeforeRendererCrash, true);
   assert.equal(gap.replayedOutgoingCallbacks, 0);
-  assert(gap.recovery.kinds.includes('state') && !gap.recovery.kinds.includes('outbound'));
-  assert(Number.isInteger(gap.recovery.journal) && gap.recovery.journal >= 0);
+  assert.deepEqual(gap.compaction, { status: 'retained', stateSequence: null, removed: [] });
+  assert(gap.recovery.kinds.includes('update') && !gap.recovery.kinds.includes('outbound'));
+  assert.equal(gap.recovery.journal, 0);
   assert.equal(gap.recovery.fields.length, gap.recovery.kinds.length);
   assert(
     Array.isArray(gap.persistedStoresAfterCompaction) &&
