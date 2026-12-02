@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 // All calls use the same unlocked generated owner and its signed service fixture.
 export async function checkPublisherQuarantine(
   scenario,
-  { page, Y, x, generationKey, actors, send, append, readA, open, connectTransport },
+  { page, Y, x, generationKey, actors, send, append, readPeer, open, connectTransport },
 ) {
   let position = 0;
   if (scenario === 'AB' || scenario === 'BA') {
@@ -40,7 +40,7 @@ export async function checkPublisherQuarantine(
     for (const [id, text] of [
       [731, 'A'],
       [732, 'Good prefix'],
-      [731, 'B'],
+      [731, 'B-refused-tail'],
     ]) {
       const doc = new Y.Doc({ gc: false });
       try {
@@ -50,25 +50,54 @@ export async function checkPublisherQuarantine(
         doc.destroy();
       }
     }
-    const first = await readA();
-    assert.equal(first.status.observedThrough - first.status.receivedThrough, 2);
+    const savedPosition = () =>
+      page.evaluate((id) => globalThis.savedPublisherPosition(id), actors.existing);
+    const text = () => page.evaluate(() => retiredDevice.workspace.read().master);
+    const first = await readPeer(actors.existing);
+    assert.equal(first.kind, 'received');
     const next = () => page.evaluate(() => retiredDevice.receiveNext('generated-test-access'));
     const retry = await next();
     assert.equal(retry.kind, 'retry-single', JSON.stringify(retry));
     assert.equal(retry.recorded, false);
+    assert.equal(await savedPosition(), 1, 'the refused batch must not commit a partial prefix');
+
+    // A different stream advances between the batch refusal and its single-position retry.
+    await send('new', 1, () => append(' Independent peer.'));
+    assert.equal((await readPeer(actors.new)).kind, 'received');
+    await page.evaluate((id) => {
+      globalThis.fixturePublisher = id;
+    }, actors.existing);
     const prefix = await next();
     assert.equal(prefix.kind, 'received', JSON.stringify(prefix));
+    assert.equal(prefix.recorded, true);
+    assert.equal(await savedPosition(), 2);
+
     const refusal = await next();
     assert.equal(refusal.kind, 'publisher-stopped');
     assert.equal(refusal.recorded, false);
-    const state = await page.evaluate(async () => ({
-      saved: retiredDevice.workspace.read().master,
-      status: await retiredDevice.receiveStatus(),
-    }));
-    assert(state.saved.includes('Good prefix'));
-    assert.equal(prefix.status.receivedThrough, retry.status.receivedThrough + 1);
-    assert.equal(refusal.status.receivedThrough, prefix.status.receivedThrough);
-    assert.equal(state.status.receivedThrough, refusal.status.receivedThrough);
+    assert.equal(await savedPosition(), 2, 'refusal advanced the disputed publisher');
+    assert.deepEqual(await page.evaluate(() => retiredDevice.sync.status.identityConflict), {
+      refusedPublisher: actors.existing,
+    });
+    const saved = await text();
+    assert(saved.includes('Good prefix') && saved.includes('Independent peer.'));
+    assert(!saved.includes('refused-tail'));
+
+    await page.evaluate(() => MembershipActivation.closeEditor());
+    await open();
+    assert.equal(await page.evaluate(() => navigator.onLine), false);
+    assert.equal(await savedPosition(), 2, 'cold replay advanced the disputed publisher');
+    assert.equal(await text(), saved);
+
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true }),
+    );
+    const repeated = await readPeer(actors.existing);
+    assert.equal(repeated.after, 2, 'the signed retry must request the refused position again');
+    assert.equal(repeated.kind, 'publisher-stopped');
+    assert.equal(repeated.recorded, false);
+    assert.equal(await savedPosition(), 2);
+    assert.equal(await text(), saved);
     return;
   }
   if (scenario === 'unattributed') {
@@ -186,7 +215,7 @@ export async function checkPublisherQuarantine(
       doc.destroy();
       if (letter === 'A') {
         assert.equal((await x.deliveryCall(w)).kind, 'decision');
-        assert.equal((await readA()).kind, 'received');
+        assert.equal((await readPeer(actors.existing)).kind, 'received');
       } else {
         const req = await page.evaluate(async () => [...(await retiredDevice.prepareRead(0))]);
         const proof = response({
@@ -289,7 +318,7 @@ export async function checkPublisherQuarantine(
     } finally {
       doc.destroy();
     }
-    const result = await readA();
+    const result = await readPeer(actors.existing);
     assert.equal(result.recorded, value === 'A' || legacy);
     assert.equal(result.kind, value === 'A' || legacy ? 'received' : 'publisher-stopped');
   }
@@ -353,8 +382,8 @@ export async function checkPublisherQuarantine(
     await page.evaluate(() =>
       Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true }),
     );
-    const repeat = await readA();
-    assert.equal(await page.evaluate(() => globalThis.lastPeerCursor), 1);
+    const repeat = await readPeer(actors.existing);
+    assert.equal(repeat.after, 1);
     assert.equal(repeat.recorded, false);
     await assert.rejects(
       page.evaluate(() => retiredDevice.prepareRead()),

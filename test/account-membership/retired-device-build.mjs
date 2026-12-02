@@ -80,6 +80,19 @@ export async function retiredDeviceBundle(conflictFixture = false) {
               '!globalThis.legacyAdmissionFixture && await identityProof?.contradicts(',
             );
           if (conflictFixture) {
+            if (conflictFixture === 'batched') {
+              // Read one authenticated publisher cursor from the current owner, including after
+              // quarantine stops that owner from preparing another request for the publisher.
+              const marker = '  const prepareRead = async (';
+              if (source.split(marker).length !== 2) throw Error('Missing receive owner fixture');
+              source = source.replace(
+                marker,
+                `  globalThis.savedPublisherPosition = (publisher) =>
+    runCaptureTask((task, owner) => readState(task, owner, (view) =>
+      publisherState(view.inbound, base, publisher).prefix.position));
+${marker}`,
+              );
+            }
             if (conflictFixture === 'unattributed') {
               source = source.replace(
                 '    if (identityReadOnly) return;',

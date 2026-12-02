@@ -6,6 +6,7 @@ import {
   historyExchangeMessage,
   verifyHistoryCheckpointPage,
 } from '../../account-protocol/historyExchange.ts';
+import { decodeInboundRequest } from '../../account-protocol/inboundTransport.ts';
 import { decodeSubmit } from '../../account-protocol/deliveryTransport.ts';
 import { retiredDeviceBundle } from './retired-device-build.mjs';
 
@@ -159,13 +160,20 @@ export async function reducedDeviceInstall(
   };
   const depth = Number(process.env.FOLD_DEPTH || 14);
   let a = 0;
-  const readA = () =>
-    page.evaluate(async (id) => {
+  const readPeer = async (publisher) => {
+    const { request, result } = await page.evaluate(async (id) => {
       globalThis.fixturePublisher = id;
-      const req = await globalThis.retiredDevice.prepareRead();
-      globalThis.lastPeerCursor = JSON.parse(new TextDecoder().decode(req))[10];
-      return globalThis.retiredDevice.receivePage(new Uint8Array(await fixtureRead([...req])));
-    }, actors.existing);
+      const request = [...(await globalThis.retiredDevice.prepareRead())];
+      const result = await globalThis.retiredDevice.receivePage(
+        new Uint8Array(await fixtureRead(request)),
+      );
+      return { request, result };
+    }, publisher);
+    const signedRead = decodeInboundRequest(Uint8Array.from(request));
+    assert.equal(signedRead.publisher, publisher);
+    return { ...result, after: signedRead.after };
+  };
+  const readA = () => readPeer(actors.existing);
   async function grow(count) {
     const startRows = count;
     // Each signed position contributes one heads row plus one saved row per update.
@@ -244,7 +252,7 @@ export async function reducedDeviceInstall(
       actors,
       send,
       append,
-      readA,
+      readPeer,
       open,
       connectTransport,
     });
