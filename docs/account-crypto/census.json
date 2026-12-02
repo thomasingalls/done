@@ -269,11 +269,11 @@
     },
     {
       "path": "account-service/delivery.ts",
-      "sha256": "a799f8ddf66fe15207a7123d81e75cae1c80ad42fe2240d850d9670398cc2555"
+      "sha256": "b2f27dfad20c9cd4648b9462abef2269f949db608087c5ba7d1b2d82a4f9f2d7"
     },
     {
       "path": "account-service/deliveryVerification.ts",
-      "sha256": "9bbba339a3a7bf43faff4b84df3739300e5a90a6110008f88366fe37f517978f"
+      "sha256": "96a4b429cc471bbb89a4caf3f487c57e88ecc17da5b7a0687beebf42b43b6c6f"
     },
     {
       "path": "account-service/deliveryWitness.ts",
@@ -309,11 +309,15 @@
     },
     {
       "path": "account-service/historyCheckpoint.ts",
-      "sha256": "d2d084f4925a8a548650e8baa53728ef318d2d0b0dc7cdce07786dbf898e3ac4"
+      "sha256": "a9175a62d816f06819ace253b481eac8a046a0f998e95a01647d190d2bb32cd3"
+    },
+    {
+      "path": "account-service/historyLedgerSharing.ts",
+      "sha256": "1e37009a260d3770d47d8a7a059906ff360f99765f473ade25bd692fbebfd432"
     },
     {
       "path": "account-service/historyMutationPrefix.ts",
-      "sha256": "594a2dcf626fb087f60647f15d8dc53ed51a8fc5ede7b3b1f203734a94e4aaba"
+      "sha256": "83ed4eddbbe091bbf8faea8ffe6a8bb55857fe531d3c715966c97abc9b50535b"
     },
     {
       "path": "account-service/historySources.ts",
@@ -421,7 +425,7 @@
     },
     {
       "path": "account-service/publisherTips.ts",
-      "sha256": "04b38c52e79fefba9c4fb41311f9f6b8dca2cc09e5c0292d1f0deca20a0d747e"
+      "sha256": "97cbb6c5af0c7492de4cee4d2833e64907f3812495580730f1ee1c959dcb34e7"
     },
     {
       "path": "account-service/recovery.ts",
@@ -4263,7 +4267,7 @@
       "sites": [
         {
           "path": "account-service/delivery.ts",
-          "line": 783
+          "line": 784
         }
       ]
     },
