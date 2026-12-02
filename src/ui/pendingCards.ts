@@ -69,8 +69,8 @@ export function pendingCards(
     } finally {
       detach?.();
     }
-    // Closing or replacing the owner drops the in-memory drafts. A late ticket cannot
-    // change the next session or start a second command in the closed workspace.
+    // The queue survives a view change. Closing the workspace clears the head, so a late
+    // ticket cannot restore drafts or start the next command in the closed workspace.
     const current = rows[0];
     if (current?.id !== head.id) return;
     running = false;

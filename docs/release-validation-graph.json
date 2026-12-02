@@ -2871,7 +2871,7 @@
     {"path":"test/workspaceAdmission.test.ts","sha256":"da33152c87a03498d21147e399443c91eca56b09c32d88845a822b16e3a62503"},
     {"path":"test/workspaceBridge.test.ts","sha256":"b89c1c1220d2ec6553a6670c2367bc1b30890a71ce740ba9daab80d42933c106"},
     {"path":"test/workspacePreparation.test.ts","sha256":"c78e9b0724c0fc5cf3ce3747b056f30af5b87774db0c35267feda9c2d458e5e4"},
-    {"path":"test/workspaceUiStatus.test.tsx","sha256":"c7fddb6413c44a510fafe58f1528491f021e6044c2c7e619df26cc31d6d5e1a7"},
+    {"path":"test/workspaceUiStatus.test.tsx","sha256":"25496aa49e2f48d2721272c64f561f0c6559c3a849661a9680b03c4be5f1db45"},
     {"path":"test/write-session/browser.mjs","sha256":"54310c47526b19bd0f8775069ad2a8a677e39dc12151bfb14d277486e5a3168b"},
     {"path":"test/write-session/runtime.mjs","sha256":"dc976a55d97d96506d3d1b99ae9238e1b746e1d3e9b1af94a2bcafe5277c3481"},
     {"path":"test/write-session/worker.mjs","sha256":"cc7ec654ef8fe6f3a4c7b49d4a952301cab741bba68aa111b38cd04de5a0cce2"},

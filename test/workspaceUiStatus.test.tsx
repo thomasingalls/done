@@ -6,6 +6,7 @@ import {
   useWorkspaceUi,
   useWorkspaceAdmissionState,
 } from '../src/ui/workspaceUi';
+import { workspacePendingCards } from '../src/ui/pendingCards';
 import type { AdmittedWorkspace } from '../src/crdt/admittedWorkspace';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -141,12 +142,21 @@ it('isolates queue churn while warnings, availability, retry/discard and content
   expect(f.statuses.size).toBe(0);
   expect(f.content.size).toBe(0);
 });
-it('detaches replaced owners and requests persistence once, accepting a late result across revisions', async () => {
+it('detaches UI observers on replacement, keeps drafts until owner close and scopes persistence to the current view', async () => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   const a = fixture(),
     b = fixture(),
     host = document.createElement('div'),
     root = createRoot(host);
+  // Capture exactly what the pending-card queue subscribes before React attaches any observers.
+  const ownerQueue = (owner: ReturnType<typeof fixture>) => {
+    const cards = workspacePendingCards(owner.workspace);
+    const statusListeners = new Set(owner.statuses);
+    expect(statusListeners.size).toBe(1);
+    return { cards, statusListeners };
+  };
+  const queueA = ownerQueue(a);
+  const queueB = ownerQueue(b);
   let finish!: (v: boolean) => void;
   const persist = vi.fn(
     () =>
@@ -182,22 +192,38 @@ it('detaches replaced owners and requests persistence once, accepting a late res
     expect(persist).toHaveBeenCalledOnce();
     await act(async () => finish(true));
     expect(host.textContent).toBe('Persistent:active');
-    await act(async () => a.change({ state: 'blocked', pendingItems: 1 }));
+    await act(async () => {
+      queueA.cards.submit({ date: '2026-09-08', section: 'done' }, 'A’s refused draft');
+      a.change({ state: 'blocked', pendingItems: 1 });
+    });
     await act(async () => render(b.workspace));
-    expect(a.statuses.size).toBe(0);
+    expect(a.statuses).toEqual(queueA.statusListeners);
     expect(a.content.size).toBe(0);
+    expect(queueA.cards.read()).toMatchObject([
+      { text: 'A’s refused draft', refusal: expect.any(String) },
+    ]);
+    expect(queueB.cards.read()).toEqual([]);
     expect(host.querySelector('[role=status]')).toBeNull();
     expect(host.textContent).toBe('Best-effort:active');
     expect(persist).toHaveBeenCalledOnce();
     await act(async () => b.change({ revision: 1 }));
     expect(persist).toHaveBeenCalledTimes(2);
     await act(async () => render(a.workspace));
+    expect(b.statuses).toEqual(queueB.statusListeners);
+    expect(b.content.size).toBe(0);
     await act(async () => finish(true));
     expect(host.textContent).toContain('Best-effort:blocked'); // Old owner's reply is ignored.
   } finally {
     await act(async () => root.unmount());
   }
-  expect(a.statuses.size + b.statuses.size).toBe(0);
+  expect(a.statuses).toEqual(queueA.statusListeners);
+  expect(a.content.size).toBe(0);
+  b.change({ state: 'failed' });
+  expect(b.statuses.size).toBe(0);
+  expect(queueA.cards.read()).toHaveLength(1);
+  a.change({ state: 'closed' });
+  expect(queueA.cards.read()).toEqual([]);
+  expect(a.statuses.size).toBe(0);
 });
 
 it('opens disputed writing with only the retained-record notice, export and lock', async () => {
