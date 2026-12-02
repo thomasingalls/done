@@ -1,0 +1,32 @@
+{
+  "source": "bc3c6d25491fee2524225283fcca7991a1b3f2c5",
+  "tree": "81ca3ca2788bae7ab7acd4b9d4791813aa0bb9fb",
+  "tag": "done-local:history-bc3c6d25",
+  "image": "sha256:e08b839fa9dfcba69d6ff98f48a15c0d359c42b346e52c0b4799cd44ccf645ec",
+  "arm64Manifest": "sha256:268e9c9c3aad9030491fff63a08e58e1620ac2430b719f8e10dc3d4d632e7ea8",
+  "args": {
+    "build-arg:APP_BUILD_DATE": "2026-12-02",
+    "build-arg:APP_BUILD_REVISION": "bc3c6d25491fee2524225283fcca7991a1b3f2c5",
+    "build-arg:VITE_ACCOUNT_BATCH": "coordinated-2000",
+    "build-arg:VITE_ACCOUNT_HISTORY_AUTO": "1",
+    "build-arg:VITE_ACCOUNT_LEDGER": "incremental",
+    "build-arg:VITE_ACCOUNT_RANGE_RECEIVE": "1",
+    "build-arg:VITE_ACCOUNT_RETENTION_AUTO": "1",
+    "build-arg:VITE_ACCOUNT_RETENTION_RESUME": "1"
+  },
+  "embeddedTestsPassed": [
+    16,
+    10,
+    6,
+    6
+  ],
+  "initialJS": "322.4 kB of 350.0 kB budget",
+  "packagedSourceCheck": {
+    "source": "bc3c6d25491fee2524225283fcca7991a1b3f2c5",
+    "image": "sha256:e08b839fa9dfcba69d6ff98f48a15c0d359c42b346e52c0b4799cd44ccf645ec",
+    "matchedFiles": {
+      "account-service": 75,
+      "account-protocol": 46
+    }
+  }
+}
