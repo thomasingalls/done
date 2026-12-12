@@ -1,0 +1,9 @@
+# Phase 802 — Reduce repeated send work
+
+Start at 0202, without any optional runtime patches. [Phase 801](../2026-12-12-send-preparation/README.md) measured ten verified loads across preparation of a fresh envelope and signed submission. They are warm checks of a retained view, not ten full physical database scans.
+
+1. Extract the fold-due scheduling flag at the end of successful verification. Invalidate the observation when the owning view changes. Keep the byte and prefix checks, independent replay, authority, scheduler eligibility, full audit and ordinary reads. Expect unchanged load counts and the removal of one extra whole-record comparison per load. The earlier 20–23 ms per position was measured at a specific history and is not a guaranteed saving.
+2. Separately test combining the opening envelope projection and its publication check on one fresh authorized selection. Expected saving is one of the ten loads in the common path. Keep each precommit check, all durable boundaries and the raw owner. Do not pass decisions across independent queue turns. Do not change the previous windowed source selection experiment.
+3. Reuse the generated fixed four-card fixture with identical source hashes, indexes and position. Compare each step separately in both orders. Check the same simultaneous-writing workload as phase 801 with automatic history on and 40 ms propagation per direction. Run controls in reverse order in the second block. Compare time spent locally, completed uploads and both directions independently. A change that does not save work or is consistently slower at peer display needs more investigation before activation. Use the same host, no real accounts and no service logging.
+
+The two changes must remain individually testable. Keep timing probes in the lab only. No new persistence, protocol, timer or server behavior.
