@@ -110,6 +110,7 @@ export function summarizeArrival({ start, end, events, accepted, views }) {
         },
       };
     });
+    if (!rows.length) return { role, silent: true };
     const window = (from, to) => {
       const group = rows.filter((r) => from <= r.t && r.t < to);
       assert.ok(group.length);

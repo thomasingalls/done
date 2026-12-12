@@ -13,6 +13,8 @@ const origin = 'http://localhost:54611';
 const field =
   '.day-panel[data-active="true"] .collection[data-section="done"] textarea.compose-field';
 const card = '.day-panel[data-active="true"] .card:not(.pending-card) .card-surface';
+const writer = process.env.LAB_STEADY_WRITER;
+assert.ok(!writer || writer === 'A' || writer === 'B');
 const seconds = Number(process.env.LAB_STEADY_SECONDS ?? 120);
 assert.ok(Number.isInteger(seconds) && seconds >= 30 && seconds <= 600 && seconds % 30 === 0);
 
@@ -109,6 +111,7 @@ test('time both directions during sustained writing on disposable profiles', asy
       pages.map(async (page, device) => {
         const compose = page.locator(field);
         const role = device ? 'B' : 'A';
+        if (writer && writer !== role) return 0;
         let count = 0;
         while (Date.now() - start < seconds * 1000) {
           const before = Date.now();
@@ -179,6 +182,7 @@ test('time both directions during sustained writing on disposable profiles', asy
       output,
       JSON.stringify(
         {
+          writer,
           durationSeconds: seconds,
           cadenceMs: period,
           drainMs,
@@ -189,7 +193,9 @@ test('time both directions during sustained writing on disposable profiles', asy
         2,
       ) + '\n',
     );
-    for (const d of directions) {
+    for (const [device, d] of directions.entries()) {
+      if (!writer || writer === 'AB'[device]) assert.ok(d.inputs > 0);
+      else assert.equal(d.inputs, 0);
       assert.equal(d.keydowns, d.inputs);
       assert.equal(d.missingAfterDrain, 0);
     }

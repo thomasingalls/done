@@ -1,0 +1,555 @@
+{
+  "writer": "B",
+  "durationSeconds": 120,
+  "cadenceMs": 400,
+  "drainMs": 1044,
+  "directions": [
+    {
+      "inputs": 0,
+      "keydowns": 0,
+      "missingAtStop": 0,
+      "missingAfterDrain": 0,
+      "windows": [
+        {
+          "second": 0,
+          "submitted": 0,
+          "observed": 0,
+          "localObserved": 0,
+          "localP95Ms": null,
+          "p50Ms": null,
+          "p95Ms": null
+        },
+        {
+          "second": 30,
+          "submitted": 0,
+          "observed": 0,
+          "localObserved": 0,
+          "localP95Ms": null,
+          "p50Ms": null,
+          "p95Ms": null
+        },
+        {
+          "second": 60,
+          "submitted": 0,
+          "observed": 0,
+          "localObserved": 0,
+          "localP95Ms": null,
+          "p50Ms": null,
+          "p95Ms": null
+        },
+        {
+          "second": 90,
+          "submitted": 0,
+          "observed": 0,
+          "localObserved": 0,
+          "localP95Ms": null,
+          "p50Ms": null,
+          "p95Ms": null
+        }
+      ]
+    },
+    {
+      "inputs": 300,
+      "keydowns": 300,
+      "missingAtStop": 1,
+      "missingAfterDrain": 0,
+      "windows": [
+        {
+          "second": 0,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 4,
+          "p50Ms": 732,
+          "p95Ms": 1098
+        },
+        {
+          "second": 30,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 7,
+          "p50Ms": 878,
+          "p95Ms": 1477
+        },
+        {
+          "second": 60,
+          "submitted": 74,
+          "observed": 74,
+          "localObserved": 74,
+          "localP95Ms": 11,
+          "p50Ms": 882,
+          "p95Ms": 1202
+        },
+        {
+          "second": 90,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 11,
+          "p50Ms": 955,
+          "p95Ms": 1303
+        }
+      ]
+    }
+  ],
+  "arrival": [
+    {
+      "role": "A",
+      "silent": true
+    },
+    {
+      "role": "B",
+      "all": {
+        "uploads": 201,
+        "count": 300,
+        "p50": {
+          "enterToSubmit": 647,
+          "submitToCommit": 9,
+          "commitToPage": 66,
+          "pageToDurable": 57,
+          "durableToDOM": 64,
+          "total": 849,
+          "sourceSending": 538,
+          "sourceReceiving": 0,
+          "peerSending": 0,
+          "peerReceiving": 62
+        },
+        "p95": {
+          "enterToSubmit": 1008,
+          "submitToCommit": 25,
+          "commitToPage": 175,
+          "pageToDurable": 75,
+          "durableToDOM": 93,
+          "total": 1261,
+          "sourceSending": 941,
+          "sourceReceiving": 86,
+          "peerSending": 0,
+          "peerReceiving": 171
+        },
+        "slowestFivePercent": 15,
+        "slowMean": {
+          "enterToSubmit": 1122,
+          "submitToCommit": 27,
+          "commitToPage": 239,
+          "pageToDurable": 61,
+          "durableToDOM": 168,
+          "total": 1618,
+          "sourceSending": 936,
+          "sourceReceiving": 144,
+          "peerSending": 0,
+          "peerReceiving": 235
+        },
+        "productiveTurns": {
+          "send": {
+            "count": 202,
+            "median": 501,
+            "p95": 660,
+            "mean": {
+              "validateUpdates": 9,
+              "sourceParse": 13,
+              "copyRecords": 6,
+              "loadElapsed": 299,
+              "installOwned": 34,
+              "readProjection": 37,
+              "warmShapeCheck": 53,
+              "verifyCompare": 61,
+              "storageQueueWait": 34,
+              "storageOperation": 480,
+              "selectProjection": 21,
+              "opDeliveryStatus": 45,
+              "opSpoolStatus": 13,
+              "envelopeSelection": 12,
+              "opPrepareEnvelope": 180,
+              "verifyPrefix": 35,
+              "extendLedger": 8,
+              "proposalCheck": 84,
+              "opPrepareSubmission": 108,
+              "sendNetwork": 15,
+              "expectedChain": 6,
+              "opSubmit": 146,
+              "sendStep": 492,
+              "loads": 18,
+              "authorityChecks": 11,
+              "prefixLinks": 205,
+              "copiedBytes": 12161314
+            }
+          },
+          "receive": {
+            "count": 1,
+            "median": 648,
+            "p95": 648,
+            "mean": {
+              "validateUpdates": 9,
+              "sourceParse": 13,
+              "copyRecords": 2,
+              "loadElapsed": 413,
+              "receiptTurnWalk": 11,
+              "installOwned": 8,
+              "readProjection": 11,
+              "warmShapeCheck": 12,
+              "verifyCompare": 16,
+              "storageQueueWait": 306,
+              "storageOperation": 500,
+              "selectProjection": 7,
+              "verifyPrefix": 10,
+              "extendLedger": 2,
+              "loads": 7,
+              "authorityChecks": 11,
+              "prefixLinks": 117,
+              "copiedBytes": 5319728
+            }
+          }
+        }
+      },
+      "windows": [
+        {
+          "second": 0,
+          "uploads": 60,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 570,
+            "submitToCommit": 7,
+            "commitToPage": 53,
+            "pageToDurable": 49,
+            "durableToDOM": 49,
+            "total": 732,
+            "sourceSending": 469,
+            "sourceReceiving": 0,
+            "peerSending": 0,
+            "peerReceiving": 50
+          },
+          "p95": {
+            "enterToSubmit": 774,
+            "submitToCommit": 13,
+            "commitToPage": 150,
+            "pageToDurable": 70,
+            "durableToDOM": 62,
+            "total": 1098,
+            "sourceSending": 707,
+            "sourceReceiving": 123,
+            "peerSending": 0,
+            "peerReceiving": 147
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1034,
+            "submitToCommit": 63,
+            "commitToPage": 80,
+            "pageToDurable": 57,
+            "durableToDOM": 55,
+            "total": 1289,
+            "sourceSending": 700,
+            "sourceReceiving": 287,
+            "peerSending": 0,
+            "peerReceiving": 62
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 61,
+              "median": 366,
+              "p95": 471,
+              "mean": {
+                "validateUpdates": 4,
+                "sourceParse": 6,
+                "copyRecords": 4,
+                "loadElapsed": 228,
+                "installOwned": 24,
+                "readProjection": 27,
+                "warmShapeCheck": 42,
+                "verifyCompare": 48,
+                "storageQueueWait": 13,
+                "storageOperation": 368,
+                "selectProjection": 16,
+                "opDeliveryStatus": 34,
+                "opSpoolStatus": 10,
+                "envelopeSelection": 5,
+                "opPrepareEnvelope": 134,
+                "verifyPrefix": 27,
+                "extendLedger": 6,
+                "proposalCheck": 64,
+                "opPrepareSubmission": 85,
+                "sendNetwork": 13,
+                "expectedChain": 4,
+                "opSubmit": 115,
+                "sendStep": 378,
+                "loads": 17,
+                "authorityChecks": 11,
+                "prefixLinks": 133,
+                "copiedBytes": 11056365
+              }
+            },
+            "receive": {
+              "count": 1,
+              "median": 648,
+              "p95": 648,
+              "mean": {
+                "validateUpdates": 9,
+                "sourceParse": 13,
+                "copyRecords": 2,
+                "loadElapsed": 413,
+                "receiptTurnWalk": 11,
+                "installOwned": 8,
+                "readProjection": 11,
+                "warmShapeCheck": 12,
+                "verifyCompare": 16,
+                "storageQueueWait": 306,
+                "storageOperation": 500,
+                "selectProjection": 7,
+                "verifyPrefix": 10,
+                "extendLedger": 2,
+                "loads": 7,
+                "authorityChecks": 11,
+                "prefixLinks": 117,
+                "copiedBytes": 5319728
+              }
+            }
+          }
+        },
+        {
+          "second": 30,
+          "uploads": 48,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 652,
+            "submitToCommit": 12,
+            "commitToPage": 72,
+            "pageToDurable": 57,
+            "durableToDOM": 62,
+            "total": 878,
+            "sourceSending": 522,
+            "sourceReceiving": 0,
+            "peerSending": 0,
+            "peerReceiving": 65
+          },
+          "p95": {
+            "enterToSubmit": 1048,
+            "submitToCommit": 59,
+            "commitToPage": 345,
+            "pageToDurable": 77,
+            "durableToDOM": 91,
+            "total": 1477,
+            "sourceSending": 845,
+            "sourceReceiving": 206,
+            "peerSending": 0,
+            "peerReceiving": 345
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 903,
+            "submitToCommit": 64,
+            "commitToPage": 605,
+            "pageToDurable": 58,
+            "durableToDOM": 408,
+            "total": 2038,
+            "sourceSending": 629,
+            "sourceReceiving": 249,
+            "peerSending": 0,
+            "peerReceiving": 603
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 48,
+              "median": 501,
+              "p95": 687,
+              "mean": {
+                "validateUpdates": 8,
+                "sourceParse": 11,
+                "copyRecords": 6,
+                "loadElapsed": 303,
+                "installOwned": 35,
+                "readProjection": 36,
+                "warmShapeCheck": 58,
+                "verifyCompare": 61,
+                "storageQueueWait": 48,
+                "storageOperation": 496,
+                "selectProjection": 21,
+                "opDeliveryStatus": 52,
+                "opSpoolStatus": 13,
+                "envelopeSelection": 10,
+                "opPrepareEnvelope": 182,
+                "verifyPrefix": 35,
+                "extendLedger": 8,
+                "proposalCheck": 84,
+                "opPrepareSubmission": 113,
+                "sendNetwork": 20,
+                "expectedChain": 6,
+                "opSubmit": 154,
+                "sendStep": 513,
+                "loads": 18,
+                "authorityChecks": 11,
+                "prefixLinks": 188,
+                "copiedBytes": 11879843
+              }
+            },
+            "receive": {
+              "count": 0
+            }
+          }
+        },
+        {
+          "second": 60,
+          "uploads": 47,
+          "count": 74,
+          "p50": {
+            "enterToSubmit": 669,
+            "submitToCommit": 10,
+            "commitToPage": 66,
+            "pageToDurable": 57,
+            "durableToDOM": 67,
+            "total": 882,
+            "sourceSending": 545,
+            "sourceReceiving": 0,
+            "peerSending": 0,
+            "peerReceiving": 60
+          },
+          "p95": {
+            "enterToSubmit": 1008,
+            "submitToCommit": 25,
+            "commitToPage": 186,
+            "pageToDurable": 70,
+            "durableToDOM": 87,
+            "total": 1202,
+            "sourceSending": 956,
+            "sourceReceiving": 0,
+            "peerSending": 0,
+            "peerReceiving": 183
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1367,
+            "submitToCommit": 12,
+            "commitToPage": 62,
+            "pageToDurable": 54,
+            "durableToDOM": 90,
+            "total": 1585,
+            "sourceSending": 1312,
+            "sourceReceiving": 0,
+            "peerSending": 0,
+            "peerReceiving": 58
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 47,
+              "median": 515,
+              "p95": 621,
+              "mean": {
+                "validateUpdates": 12,
+                "sourceParse": 16,
+                "copyRecords": 7,
+                "loadElapsed": 329,
+                "installOwned": 35,
+                "readProjection": 40,
+                "warmShapeCheck": 53,
+                "verifyCompare": 65,
+                "storageQueueWait": 57,
+                "storageOperation": 521,
+                "selectProjection": 22,
+                "opDeliveryStatus": 51,
+                "opSpoolStatus": 14,
+                "envelopeSelection": 14,
+                "opPrepareEnvelope": 201,
+                "verifyPrefix": 38,
+                "extendLedger": 9,
+                "proposalCheck": 91,
+                "opPrepareSubmission": 113,
+                "sendNetwork": 14,
+                "expectedChain": 7,
+                "opSubmit": 153,
+                "sendStep": 532,
+                "loads": 18,
+                "authorityChecks": 11,
+                "prefixLinks": 240,
+                "copiedBytes": 12654584
+              }
+            },
+            "receive": {
+              "count": 0
+            }
+          }
+        },
+        {
+          "second": 90,
+          "uploads": 46,
+          "count": 76,
+          "p50": {
+            "enterToSubmit": 721,
+            "submitToCommit": 10,
+            "commitToPage": 70,
+            "pageToDurable": 61,
+            "durableToDOM": 76,
+            "total": 954,
+            "sourceSending": 631,
+            "sourceReceiving": 0,
+            "peerSending": 0,
+            "peerReceiving": 65
+          },
+          "p95": {
+            "enterToSubmit": 1034,
+            "submitToCommit": 23,
+            "commitToPage": 153,
+            "pageToDurable": 82,
+            "durableToDOM": 114,
+            "total": 1303,
+            "sourceSending": 975,
+            "sourceReceiving": 114,
+            "peerSending": 0,
+            "peerReceiving": 150
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1143,
+            "submitToCommit": 17,
+            "commitToPage": 79,
+            "pageToDurable": 73,
+            "durableToDOM": 85,
+            "total": 1398,
+            "sourceSending": 1017,
+            "sourceReceiving": 76,
+            "peerSending": 0,
+            "peerReceiving": 72
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 46,
+              "median": 553,
+              "p95": 669,
+              "mean": {
+                "validateUpdates": 16,
+                "sourceParse": 22,
+                "copyRecords": 7,
+                "loadElapsed": 360,
+                "installOwned": 43,
+                "readProjection": 47,
+                "warmShapeCheck": 60,
+                "verifyCompare": 73,
+                "storageQueueWait": 26,
+                "storageOperation": 569,
+                "selectProjection": 27,
+                "opDeliveryStatus": 46,
+                "opSpoolStatus": 15,
+                "envelopeSelection": 21,
+                "opPrepareEnvelope": 216,
+                "verifyPrefix": 43,
+                "extendLedger": 9,
+                "proposalCheck": 103,
+                "opPrepareSubmission": 129,
+                "sendNetwork": 15,
+                "expectedChain": 8,
+                "opSubmit": 173,
+                "sendStep": 579,
+                "loads": 18,
+                "authorityChecks": 11,
+                "prefixLinks": 282,
+                "copiedBytes": 13416290
+              }
+            },
+            "receive": {
+              "count": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
