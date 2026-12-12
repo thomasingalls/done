@@ -1,0 +1,74 @@
+[
+  {
+    "arm": "a",
+    "position": 1003,
+    "walks": [
+      {
+        "operation": "opDeliveryStatus",
+        "kept": 31244,
+        "previous": 31216,
+        "shared": 28180,
+        "protectedBuffers": 10635,
+        "views": 0,
+        "alias": 0,
+        "erased": 0,
+        "bytes": 0
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "kept": 31253,
+        "previous": 31244,
+        "shared": 28208,
+        "protectedBuffers": 10636,
+        "views": 0,
+        "alias": 0,
+        "erased": 0,
+        "bytes": 0
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "kept": 31255,
+        "previous": 31253,
+        "shared": 28215,
+        "protectedBuffers": 10637,
+        "views": 0,
+        "alias": 0,
+        "erased": 0,
+        "bytes": 0
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "kept": 31258,
+        "previous": 31255,
+        "shared": 28217,
+        "protectedBuffers": 10639,
+        "views": 0,
+        "alias": 0,
+        "erased": 0,
+        "bytes": 0
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "kept": 31264,
+        "previous": 31258,
+        "shared": 28220,
+        "protectedBuffers": 10641,
+        "views": 0,
+        "alias": 0,
+        "erased": 0,
+        "bytes": 0
+      },
+      {
+        "operation": "opSubmit",
+        "kept": 31271,
+        "previous": 31264,
+        "shared": 28226,
+        "protectedBuffers": 10643,
+        "views": 0,
+        "alias": 0,
+        "erased": 0,
+        "bytes": 0
+      }
+    ]
+  }
+]

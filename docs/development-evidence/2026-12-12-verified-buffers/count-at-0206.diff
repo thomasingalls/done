@@ -1,0 +1,40 @@
+diff --git a/test/automatic-history-lab/arrival.config.mjs b/test/automatic-history-lab/arrival.config.mjs
+index b79bf90d3..d203446ef 100644
+--- a/test/automatic-history-lab/arrival.config.mjs
++++ b/test/automatic-history-lab/arrival.config.mjs
+@@ -30,0 +31,19 @@ const probe = () => ({
++    if (process.env.LAB_FIXED_PROBE && id.endsWith('/src/crdt/verificationOwnership.ts')) {
++      const anchor = 'observe?.(retainedSeen.size, previousSeen.size);';
++      replace(anchor, anchor + `
++        if(observe && Array.isArray(retained) && Array.isArray(retained[1]) &&
++          Array.isArray(previous) && Array.isArray(previous[1])){
++          let shared = 0, bytes = 0, views = 0, alias = 0;
++          for (const o of previousSeen) {
++            if (retainedSeen.has(o)) shared++;
++            else if (o instanceof Uint8Array) {
++              views++;
++              if(protectedBuffers.has(o.buffer)) alias++;
++            }
++          }
++          for(const b of erased) bytes += b.byteLength;
++          labEvent('walk', {kept:retainedSeen.size, previous:previousSeen.size,
++            shared, protectedBuffers:protectedBuffers.size, views, alias, erased:erased.size, bytes});
++        }`);
++      return {code:runtime+code, map:null};
++    }
+diff --git a/test/automatic-history-lab/fixed-send.mjs b/test/automatic-history-lab/fixed-send.mjs
+index e8d7cecca..9f704d7f6 100644
+--- a/test/automatic-history-lab/fixed-send.mjs
++++ b/test/automatic-history-lab/fixed-send.mjs
+@@ -42 +42 @@ const summarize = (events, accepted) => {
+-  const loads = [];
++  const loads = [], walks = [];
+@@ -43,0 +44 @@ const summarize = (events, accepted) => {
++    if (kind === 'walk') walks.push({operation,...detail});
+@@ -49 +50,2 @@ const summarize = (events, accepted) => {
+-  return { batch, position, timings, loads };
++  assert.equal(walks.length, timings.prefixes);
++  return { batch, position, walks };
+@@ -154 +156 @@ export async function runFixed({ origin, field, card, openFixture }) {
+-      console.log(arm, position, record.timings.sendStep, record.timings.loads);
++      console.log(arm, position, record.walks.length);
