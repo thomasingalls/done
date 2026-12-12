@@ -68,6 +68,15 @@ between slices, so ordinary jobs can run between them. The pass captures its end
 appends cannot indefinitely move it. Each background slice also checks authenticated counter and
 shape. Full physical verification and compaction remain independent checks.
 
+On an ordinary Account owner, an interrupted independent replay remains due. Once this warm view
+has finished a rolling pass, the retry can proceed after a fresh guarded slice until the next
+physical deadline. It still checks current authority and reads all rows. A different sealed row
+or a missing row under the same authenticated counter refuses reuse and closes the owner.
+The first forced attempt at 1,024 rows or positions remains immediate. Under continued forced
+pressure, the scheduler waits at most five seconds after an eligible interruption before trying
+again. A new physical deadline or force threshold takes precedence. Reduced owners retain their
+own oracle schedule. See the [scheduling controls](development-evidence/2026-12-12-warm-audit-scheduling/829-scheduling.md).
+
 The trigger is not a hard real-time completion SLA: a frozen/suspended browser does not run timers,
 large individual records can exceed the desired task budget, and native storage can be delayed.
 Visibility return, `pageshow` and `resume` invalidate warm reuse so the next load performs a full
