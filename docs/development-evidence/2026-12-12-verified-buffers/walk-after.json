@@ -1,0 +1,56 @@
+[
+  {
+    "arm": "a",
+    "position": 1003,
+    "walks": [
+      {
+        "operation": "opDeliveryStatus",
+        "kept": 31244,
+        "previousOnly": 3036,
+        "protectedBuffers": 10635,
+        "erased": 0,
+        "bytes": 0
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "kept": 31253,
+        "previousOnly": 3036,
+        "protectedBuffers": 10636,
+        "erased": 0,
+        "bytes": 0
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "kept": 31255,
+        "previousOnly": 3038,
+        "protectedBuffers": 10637,
+        "erased": 0,
+        "bytes": 0
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "kept": 31258,
+        "previousOnly": 3038,
+        "protectedBuffers": 10639,
+        "erased": 0,
+        "bytes": 0
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "kept": 31264,
+        "previousOnly": 3038,
+        "protectedBuffers": 10641,
+        "erased": 0,
+        "bytes": 0
+      },
+      {
+        "operation": "opSubmit",
+        "kept": 31271,
+        "previousOnly": 3038,
+        "protectedBuffers": 10643,
+        "erased": 0,
+        "bytes": 0
+      }
+    ]
+  }
+]
