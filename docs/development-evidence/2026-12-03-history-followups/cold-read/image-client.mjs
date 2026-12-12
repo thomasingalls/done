@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, mkdirSync } from 'node:fs';
+import { chmodSync, mkdtempSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -11,11 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { policy } from '../../../../test/account-core/fixtures.mjs';
 import { client } from '../../../../test/account-history/client.mjs';
 
-export async function connectImage({ f, seed, clock, t, image, realNow }) {
+export async function connectImage({ f, seed, clock, t, image, realNow, counted }) {
   // Accept an existing release digest, never a floating tag or a shell command.
   assert.match(image, /^ghcr\.io\/thomasingalls\/done@sha256:[a-f0-9]{64}$/);
-  const dir = join(f.authority.dir, 'image');
-  mkdirSync(dir, { mode: 0o700 });
+  const dir = mkdtempSync(join(f.authority.dir, 'image-'));
   const a = new DatabaseSync(f.authority.path);
   try {
     a.prepare('VACUUM INTO ?').run(join(dir, 'authority.sqlite'));
@@ -27,6 +26,7 @@ export async function connectImage({ f, seed, clock, t, image, realNow }) {
   }
   const name = 'done-cold-read-' + randomUUID();
   const serverScript = fileURLToPath(new URL('./image-service.mjs', import.meta.url));
+  const counter = fileURLToPath(new URL('./row-count.mjs', import.meta.url));
   const child = spawn(
     'docker',
     [
@@ -48,9 +48,13 @@ export async function connectImage({ f, seed, clock, t, image, realNow }) {
       'type=bind,src=' + dir + ',dst=/case',
       '--mount',
       'type=bind,src=' + serverScript + ',dst=/app/cold-read.mjs,readonly',
+      ...(counted
+        ? ['--mount', 'type=bind,src=' + counter + ',dst=/app/row-count.mjs,readonly']
+        : []),
       '--entrypoint',
       'node',
       image,
+      ...(counted ? ['--import', '/app/row-count.mjs'] : []),
       '/app/cold-read.mjs',
     ],
     { stdio: ['pipe', 'pipe', 'inherit'] },

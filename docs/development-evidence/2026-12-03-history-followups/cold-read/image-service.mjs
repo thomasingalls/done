@@ -41,6 +41,7 @@ try {
   console.log(
     JSON.stringify({
       server: serverTimes,
+      rowsAuthenticated: globalThis.coldHistoryRowCount,
       peakKiB: process.resourceUsage().maxRSS,
       node: process.version,
     }),
