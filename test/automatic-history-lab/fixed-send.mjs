@@ -1,5 +1,6 @@
 // Opt-in phase 764. Disposable phase 686 fixture only. Never print identities or signing material.
 import assert from 'node:assert/strict';
+import { summarizeShapes } from './send-shape-summary.mjs';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -46,7 +47,8 @@ const summarize = (events, accepted) => {
       loads.push({ operation, selection: detail, ms: Math.round(duration * 10) / 10 });
   }
   assert.equal(loads.length, timings.loads);
-  return { batch, position, timings, loads };
+  const shapes = process.env.LAB_SEND_SHAPES === '1' ? summarizeShapes(turn) : undefined;
+  return { batch, position, timings, loads, shapes };
 };
 
 export async function runFixed({ origin, field, card, openFixture }) {
@@ -95,6 +97,15 @@ export async function runFixed({ origin, field, card, openFixture }) {
         assert.equal(accepted.length, n, 'Offline writes must stay local');
         return;
       }
+      if (process.env.LAB_SEND_SHAPE_GAP === '1') {
+        await page.waitForFunction(
+          () => window.fixedEvents.some((e) => e[1] === 'shapeGap'),
+          null,
+          { timeout: 15000 },
+        );
+        await page.locator(field).fill('Intervening storage turn');
+        await page.locator(field).press('Enter');
+      }
       await page.waitForFunction(
         () => {
           const target = window.fixedEvents.findIndex((e) => e[1] === 'batch' && e[4].length);
@@ -108,7 +119,12 @@ export async function runFixed({ origin, field, card, openFixture }) {
         null,
         { timeout: 30000 },
       );
-      return summarize(await page.evaluate(() => window.fixedEvents), accepted);
+      const sample = summarize(await page.evaluate(() => window.fixedEvents), accepted);
+      if (process.env.LAB_SEND_SHAPE_GAP === '1') {
+        assert.equal(sample.shapes.changesWithIntervening.newView, 1);
+        assert.equal(sample.shapes.sites.signing.rowDelta['0,0,0'], undefined);
+      }
+      return sample;
     } finally {
       try {
         await ctx?.close();

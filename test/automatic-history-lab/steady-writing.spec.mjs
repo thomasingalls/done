@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { summarizeShapes } from './send-shape-summary.mjs';
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -149,11 +150,13 @@ test('time both directions during sustained writing on disposable profiles', asy
       views = await read();
     }
     const drainMs = Date.now() - end;
-    let arrival;
+    let arrival, shapes;
     if (trace) {
       const events = await Promise.all(
         pages.map((page) => page.evaluate(() => window.arrivalEvents())),
       );
+      if (process.env.LAB_SEND_SHAPES === '1')
+        shapes = events.map((e) => summarizeShapes(e, start));
       arrival = summarizeArrival({ start, end, events, accepted, views, pickup });
     }
     let audits;
@@ -227,6 +230,7 @@ test('time both directions during sustained writing on disposable profiles', asy
           drainMs,
           directions,
           arrival,
+          shapes,
           ...(audits ? { audits } : {}),
         },
         null,

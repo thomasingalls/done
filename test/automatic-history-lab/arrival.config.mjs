@@ -1,5 +1,6 @@
 // Diagnostic builds for the generated steady-writing fixture only. No account data crosses the
 // probe. Extract only its reserved synthetic markers after durable receipt, before byte erasure.
+import { instrumentSendShape } from './send-shape-probe.mjs';
 import { instrumentAudit } from './audit-probe.mjs';
 import { instrumentReadback } from './readback-probe.mjs';
 import { instrumentStatus } from './status-probe.mjs';
@@ -30,6 +31,18 @@ const probe = () => ({
       if (code.split(anchor).length !== 2) throw Error('Arrival anchor drift: ' + anchor);
       code = code.replace(anchor, insert);
     };
+    if (process.env.LAB_SEND_SHAPES === '1') {
+      const before = code;
+      if (!process.env.LAB_FIXED_PROBE && process.env.LAB_AUDIT_PROBE !== '1')
+        throw Error('Shape timings require the fixed or detailed audit build');
+      instrumentSendShape(id, replace);
+      if (
+        code !== before &&
+        process.env.LAB_FIXED_PROBE &&
+        /\/(accountCapture|warmContent)\.ts$/.test(id)
+      )
+        return { code, map: null };
+    }
     if (process.env.LAB_AUDIT_PROBE === '1') {
       if (process.env.LAB_READBACK_PROBE !== '1') throw Error('Audit timing needs readback mode');
       const original = code;

@@ -841,3 +841,57 @@ it('new rolling pressure overrides separate replay scheduling', async () => {
   expect(f.owner.warmAuditDue()).toBe(true);
   expect(f.owner.ordinaryReplayWindow()).toBe(0);
 });
+
+it.each(['same view', 'reserved', 'committed'] as const)(
+  'an unchanged counter and bounds miss a distant deletion on a %s spool load',
+  async (boundary) => {
+    const f = await receiveFixture(128);
+    const inspect = () =>
+      new Promise<unknown[]>((resolve, reject) => {
+        const tx = f.db.transaction(['content', 'meta'], 'readonly');
+        const s = tx.objectStore('content');
+        const first = s.openKeyCursor();
+        const last = s.openKeyCursor(undefined, 'prev');
+        const counter = tx.objectStore('meta').get('counter');
+        tx.oncomplete = () => resolve([first.result?.key, last.result?.key, counter.result]);
+        tx.onabort = () => reject(tx.error);
+      });
+    const removeAndRead = async () => {
+      const expected = await inspect();
+      await f.mutate((s) => s.delete(117));
+      expect(await inspect()).toEqual(expected);
+      await f.owner.select(f.task, () => {
+        throw Error('A damaged view reached the caller');
+      });
+    };
+    await f.owner.load(f.task);
+    const before = await f.owner.spoolWitness(f.task);
+    if (boundary === 'same view') {
+      await expect(removeAndRead()).rejects.toThrow('shape');
+      return;
+    }
+    const bytes = new Uint8Array([5, 6]);
+    const { extendSpoolWitness } = await import('../src/crdt/spoolRecord');
+    const after = await extendSpoolWitness(before, bytes, crypto.subtle);
+    const append = f.owner.appendSpool(
+      f.task,
+      { kind: 'heads', bytes },
+      {
+        before,
+        after,
+        beforeCommit:
+          boundary === 'reserved'
+            ? removeAndRead
+            : async () => {
+                await f.owner.load(f.task);
+              },
+      },
+    );
+    if (boundary === 'reserved') await expect(append).rejects.toThrow('shape');
+    else {
+      await append;
+      await expect(removeAndRead()).rejects.toThrow('shape');
+    }
+    expect(await f.owner.spoolWitness(f.task)).toEqual(boundary === 'reserved' ? before : after);
+  },
+);
