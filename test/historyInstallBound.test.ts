@@ -264,3 +264,48 @@ it('an installed snapshot that no longer fits on re-check parks reduction as cap
   size.mockRejectedValue(Error('History checkpoint coverage differs'));
   await expect(plan()).rejects.toThrow('History checkpoint coverage differs');
 }, 120000);
+
+// A sizing probe for a possible local-only representation. No new writer or reader is enabled.
+it('round trips a compact installation candidate through the released verifier at capacity', async () => {
+  const w = await writer();
+  const s = await w.snapshot(w.largest);
+  const original = history.encodeHistoryInstall(s.event);
+  const tuple = JSON.parse(new TextDecoder().decode(original));
+  tuple[0] = 'done/history-install/v3';
+  tuple[1] = 3;
+  tuple[8].ct = Buffer.from(s.checkpoint.ct, 'hex').toString('base64');
+  const compact = new TextEncoder().encode(JSON.stringify(tuple));
+  expect(() => history.decodeHistoryInstall(compact)).toThrow();
+
+  const restore = (input: Uint8Array) => {
+    const row = JSON.parse(new TextDecoder().decode(input));
+    if (row[0] !== 'done/history-install/v3' || row[1] !== 3) throw Error('Wrong candidate');
+    const cipher = Buffer.from(row[8].ct, 'base64');
+    if (cipher.toString('base64') !== row[8].ct) throw Error('Noncanonical ciphertext');
+    row[0] = history.HISTORY_CUT_INSTALL_TAG;
+    row[1] = 2;
+    row[8].ct = cipher.toString('hex');
+    return new TextEncoder().encode(JSON.stringify(row));
+  };
+  const restored = restore(compact);
+  expect(Buffer.from(restored).equals(Buffer.from(original))).toBe(true);
+  const verified = await history.verifyHistoryInstall(w.base, restored, undefined, lifetime);
+  try {
+    expect(verified.update.length).toBe(s.plaintext);
+    const saved = original.length - compact.length;
+    expect(saved).toBe(s.checkpoint.ct.length - tuple[8].ct.length);
+    expect(saved).toBeGreaterThan(900_000);
+    // Alter validly encoded ciphertext after storage, keeping the signed manifest and admission.
+    tuple[8].ct = (tuple[8].ct[0] === 'A' ? 'B' : 'A') + tuple[8].ct.slice(1);
+    await expect(
+      history.verifyHistoryInstall(
+        w.base,
+        restore(new TextEncoder().encode(JSON.stringify(tuple))),
+        undefined,
+        lifetime,
+      ),
+    ).rejects.toThrow();
+  } finally {
+    verified.update.fill(0);
+  }
+}, 60000);

@@ -367,7 +367,8 @@ const installEventBytes = (c: HistoryCheckpoint) =>
     Number.MAX_SAFE_INTEGER,
     id(32),
     id(16),
-    c,
+    // The parsed ciphertext is lowercase ASCII hex. Each character occupies one JSON byte.
+    { ...c, ct: '' },
     parseHistoryCheckpointAdmission({
       v: 1,
       kind: 'history-checkpoint-admission',
@@ -381,7 +382,7 @@ const installEventBytes = (c: HistoryCheckpoint) =>
       decisionParent: id(32),
       signature: id(64),
     }),
-  ]).length;
+  ]).length + c.ct.length;
 /** Bytes any device's installation of this checkpoint needs, compared with HISTORY_INSTALL_LIMIT.
  * Without `updateBytes` the plaintext under the 16-byte AES-GCM tag stands in for the derived
  * update; the creator checks the update is never longer, so the ciphertext alone bounds it. */
