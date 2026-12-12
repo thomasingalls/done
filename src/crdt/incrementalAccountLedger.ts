@@ -5,6 +5,7 @@ import {
   type SpoolWitness,
   sameSpoolWitness,
 } from './contentRecord';
+import type { ActiveSend, SendRequest } from './accountDelivery';
 import { eraseVerified, sameBytes, type createVerifiedRecords } from './verifiedRecords';
 import type { ContentSelection } from './contentSelection';
 import {
@@ -301,6 +302,55 @@ export async function indexVerifiedLedger(
     witness: { ...counter.spool },
     epoch,
   };
+}
+
+// The caller obtains a new authenticated carrier lease for each operation.
+// Only detached inputs leave this callback. No new response may borrow the
+// pre-network selection, or use an incomplete state to classify a duplicate.
+export function selectActiveSend(
+  verified: Pick<ReturnType<typeof createVerifiedRecords<AccountLedgerView>>, 'select'>,
+  lease: ContentSelection,
+  request: SendRequest,
+  counter: ContentCounter | undefined,
+): ActiveSend | undefined {
+  return verified.select(lease, (view): ActiveSend | undefined => {
+    const { position, action } = request;
+    const { delivery, indexes } = view;
+    const spool = view.census.delivery.spool;
+    if (hasInboundFork(view.inbound)) throw Error('Publication halted by inbound conflict');
+    if (
+      !indexes ||
+      view.baseline ||
+      spool.origin ||
+      counter?.v !== 2 ||
+      !Number.isSafeInteger(position) ||
+      position < 1 ||
+      publicationState(delivery) !== 'ready' ||
+      position !== delivery.acceptedThrough + 1 ||
+      delivery.responses.has(position)
+    )
+      return;
+    const target = spool.positions[position - 1];
+    if (
+      !target?.wire ||
+      target.position !== position ||
+      target.retries?.length ||
+      !indexes.envelopes.has(position)
+    )
+      return;
+    if (!sameSpoolWitness(indexes.witness, counter.spool))
+      captureError('Spool ledger commitment changed');
+    const submission = delivery.submissions.get(position);
+    if (action === 'prepare')
+      return submission ? undefined : { action, position, envelope: target.wire };
+    if (!submission) return;
+    // Keep the entire walk for response verification in this first comparison.
+    // The target has no retry. Earlier terms use only envelope bytes and position.
+    const positions = spool.positions
+      .slice(0, position)
+      .map(({ position, wire }) => ({ position, ...(wire ? { wire } : {}) }));
+    return { action, position, submission, chain: { positions } };
+  });
 }
 
 type DeliveryProposal = DeliveryWindow & { witness: SpoolWitness };

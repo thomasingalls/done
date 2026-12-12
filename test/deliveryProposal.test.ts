@@ -1,8 +1,12 @@
 // @vitest-environment node
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { createPrivateKey, sign } from 'node:crypto';
 import { signSubmission } from '../account-protocol/submission';
-import { createDeliveryOperations, type DeliveryContext } from '../src/crdt/accountDelivery';
+import {
+  createDeliveryOperations,
+  type SendRequest,
+  type DeliveryContext,
+} from '../src/crdt/accountDelivery';
 import { inspectInbound } from '../src/crdt/inboundLedger';
 import { createInboundReceiptTurn } from '../src/crdt/accountInbound';
 import { withContentSelection, type ContentSelection } from '../src/crdt/contentSelection';
@@ -16,6 +20,7 @@ import {
 import {
   extendAccountLedger,
   selectDeliveryProposal,
+  selectActiveSend,
   verifyDeliveryProposal,
   type AccountLedgerView,
 } from '../src/crdt/incrementalAccountLedger';
@@ -27,6 +32,7 @@ import { sendHistory } from './sendPathFixture';
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
+  vi.unstubAllGlobals();
   for (const f of cleanups.splice(0)) f();
 });
 const task: SessionTask = {
@@ -589,5 +595,273 @@ it.each(['clean', 'authority', 'lease', 'witness', 'cancel', 'fallback'] as cons
       expect([commits, readbacks]).toEqual([0, 0]);
     }
     expect(raw).toBe(fault === 'fallback' ? 2 : 0);
+  },
+);
+
+it.each([1, 8, 35])(
+  'detaches the signing input and independently reselects the exact submission at %i',
+  async (n) => {
+    const f = await fixture(n);
+    if (f.counter.v !== 2) throw Error('wrong counter');
+    const counter = f.counter;
+    const read = (id: object, action: SendRequest['action'], active = true) =>
+      withContentSelection(
+        task,
+        id,
+        () => active,
+        (lease) =>
+          selectActiveSend(
+            f.verified,
+            lease,
+            { position: n, action },
+            { ...counter, spool: f.witness() },
+          ),
+      );
+    expect(read(f.identity, 'response')).toBeUndefined();
+    expect(() => read(f.identity, 'prepare', false)).toThrow();
+    const signing = read(f.identity, 'prepare');
+    if (signing?.action !== 'prepare') throw Error('missing signing input');
+    const wire = f.view.census.delivery.spool.positions.at(-1)!.wire!;
+    expect(signing).toEqual({ position: n, action: 'prepare', envelope: wire });
+    signing.envelope.fill(0);
+    expect(read(f.identity, 'prepare')).toMatchObject({ envelope: wire });
+    const submission = await f.submission();
+    const token = {};
+    const turn = createInboundReceiptTurn();
+    try {
+      const next = await f.extend(f.view, [f.row('submission', submission)], turn);
+      turn.complete(next.view);
+      await f.verified.verify(f.rows, token, async () => structuredClone(next.view), current);
+      expect(() => read(f.identity, 'response')).toThrow();
+      expect(read(token, 'prepare')).toBeUndefined();
+      const response = read(token, 'response');
+      if (response?.action !== 'response') throw Error('missing response input');
+      expect(response.submission).toEqual(submission);
+      expect(await expectedPosition(response.chain, n, crypto.subtle)).toEqual(
+        await expectedPosition(next.view.census.delivery.spool, n, crypto.subtle),
+      );
+      response.submission.fill(0);
+      for (const p of response.chain.positions) p.wire!.fill(0);
+      expect(f.verified.read(f.rows)).toEqual(next.view);
+    } finally {
+      turn.dispose();
+    }
+  },
+);
+
+it('declines unusual send projections and refuses a stale witness, inbound fork or expired lease', async () => {
+  const f = await fixture();
+  const check = async (
+    change: (v: AccountLedgerView) => void,
+    pos = f.position,
+    action: SendRequest['action'] = 'prepare',
+  ) => {
+    const verified = createVerifiedRecords<AccountLedgerView>({ ownResults: true });
+    const v = structuredClone(f.view);
+    change(v);
+    try {
+      await verified.verify(f.rows, f.identity, async () => v, current);
+      return withContentSelection(
+        task,
+        f.identity,
+        () => true,
+        (lease) => selectActiveSend(verified, lease, { position: pos, action }, f.counter),
+      );
+    } finally {
+      verified.clear();
+    }
+  };
+  expect(await check(current, f.position - 1)).toBeUndefined();
+  expect(await check(current, f.position + 1)).toBeUndefined();
+  for (const change of [
+    (v: AccountLedgerView) => {
+      delete v.indexes;
+    },
+    (v: AccountLedgerView) => {
+      v.baseline = {} as NonNullable<AccountLedgerView['baseline']>;
+    },
+    (v: AccountLedgerView) => {
+      v.census.delivery.spool.origin = { position: 1 } as never;
+    },
+    (v: AccountLedgerView) => {
+      v.delivery.conflict = true;
+    },
+    (v: AccountLedgerView) => {
+      v.delivery.finalThrough = f.position - 1;
+    },
+    (v: AccountLedgerView) => {
+      v.delivery.refusals.set(f.position, ZERO);
+    },
+    (v: AccountLedgerView) => {
+      v.delivery.responses.set(f.position, [f.proof(f.position)]);
+    },
+    (v: AccountLedgerView) => {
+      v.indexes!.envelopes.delete(f.position);
+    },
+    (v: AccountLedgerView) => {
+      v.census.delivery.spool.positions.at(-1)!.retries = [
+        { wire: new Uint8Array(), refusal: new Uint8Array() },
+      ];
+    },
+    (v: AccountLedgerView) => {
+      delete v.census.delivery.spool.positions.at(-1)!.wire;
+    },
+    (v: AccountLedgerView) => {
+      v.census.delivery.spool.positions.at(-1)!.position++;
+    },
+  ]) {
+    expect(await check(change)).toBeUndefined();
+    const sub = await f.submission();
+    expect(
+      await check(
+        (v) => {
+          v.delivery.submissions.set(f.position, sub.slice());
+          change(v);
+        },
+        f.position,
+        'response',
+      ),
+    ).toBeUndefined();
+  }
+  await expect(
+    check((v) => {
+      v.inbound.conflict = true;
+    }),
+  ).rejects.toThrow(/inbound conflict/);
+  await expect(
+    check((v) => {
+      v.indexes!.witness.hash = ZERO;
+    }),
+  ).rejects.toThrow(/commitment/);
+});
+
+it.each(['accepted', 'refused', 'lost', 'changed', 'authority', 'concurrent', 'damaged'] as const)(
+  'selects fresh detached state on both sides of transport (%s)',
+  async (mode) => {
+    const f = await fixture();
+    const n = f.position;
+    let view = f.view,
+      identity = f.identity;
+    const lease = <T>(fn: (l: ContentSelection) => T) =>
+      withContentSelection(task, identity, () => true, fn);
+    const counter = () => ({
+      ...f.counter,
+      v: 2 as const,
+      spool: f.witness(),
+      next_seq: f.rows.at(-1)!.seq + 2,
+    });
+    const append = async (row: OpenedRecord) => {
+      const turn = createInboundReceiptTurn();
+      try {
+        view = (await f.extend(view, [row], turn)).view;
+        turn.complete(view);
+        identity = {};
+        await f.verified.verify(f.rows, identity, async () => structuredClone(view), current);
+      } finally {
+        turn.dispose();
+      }
+    };
+    const owner = {
+      carrier: {
+        canSelect: true,
+        async spoolWitness() {
+          return f.witness();
+        },
+        async appendSpool(
+          _task: SessionTask,
+          input: Pick<OpenedRecord, 'kind' | 'bytes'>,
+          transition: { beforeCommit: (rows: { seq: number; gen: number }[]) => Promise<void> },
+        ) {
+          const at = { seq: f.rows.at(-1)!.seq + 1, gen: 1 };
+          await transition.beforeCommit([at]);
+          await append({ ...at, kind: input.kind, bytes: input.bytes.slice() });
+        },
+      },
+    } as unknown as Parameters<Parameters<DeliveryContext['run']>[0]>[1];
+    let revoke = false;
+    const actions: string[] = [],
+      checked: string[] = [],
+      detached: Uint8Array[] = [];
+    const ops = createDeliveryOperations({
+      authority: () => f.base.authority,
+      pin: () => ({ origin: 'http://127.0.0.1:12345' }) as never,
+      signer: () => f.signerPrivate,
+      publicKey: () => f.signer,
+      run: (run) => run(task, owner, f.route),
+      network: (run) => run(task),
+      assertCurrent: async () => {
+        if (revoke) throw Error('authority changed');
+      },
+      loadSelection: async (_t, _o, select) =>
+        lease((l) => f.verified.select(l, (v) => select(v.delivery))),
+      loadState: async (_t, _o, request) => {
+        const selected =
+          request && lease((l) => selectActiveSend(f.verified, l, request, counter()));
+        actions.push(selected?.action ?? 'full');
+        if (!selected)
+          return lease((l) =>
+            f.verified.select(l, (v) => ({ state: v.delivery, census: v.census.delivery })),
+          );
+        if (selected.action === 'prepare') detached.push(selected.envelope);
+        else {
+          detached.push(selected.submission, ...selected.chain.positions.map((p) => p.wire!));
+          if (mode === 'changed') selected.submission[0] = selected.submission[0]! ^ 1;
+          if (mode === 'authority') revoke = true;
+        }
+        return selected;
+      },
+      verifySelectedProposal: async (_t, _o, route, row, position, after) => {
+        const input = lease((l) =>
+          selectDeliveryProposal(f.verified, l, position, row.seq, counter(), f.memo.ownedBytes()),
+        );
+        checked.push(row.kind);
+        return verifyDeliveryProposal(
+          input!,
+          row,
+          route,
+          after,
+          f.base,
+          f.signer,
+          crypto.subtle,
+          f.reuse,
+        );
+      },
+    });
+    const prepared = await ops.prepareSubmission(n);
+    if (prepared.kind !== 'ready' || !prepared.bytes) throw Error('missing submission');
+    prepared.bytes.fill(0);
+    const decision = mode === 'refused' ? await refused(f) : f.proof(n).slice();
+    if (mode === 'damaged') decision[decision.length - 4] = decision[decision.length - 4]! ^ 1;
+    const requests: Uint8Array[] = [];
+    vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
+      requests.push((init.body as Uint8Array).slice());
+      if (mode === 'lost' && requests.length === 1) throw Error('lost');
+      if (mode === 'concurrent') await append({ ...f.row('response', decision), seq: f.seq + 1 });
+      return new Response(decision.slice(), {
+        headers: { 'Content-Type': 'application/octet-stream' },
+      });
+    });
+    const send = () => ops.submitPending('A'.repeat(43));
+    if (mode === 'lost') {
+      expect(await send()).toMatchObject({ kind: 'unknown', recorded: false });
+      expect(actions).toEqual(['prepare']);
+    }
+    const saved = ['lost', 'accepted', 'refused'].includes(mode);
+    if (mode === 'changed') await expect(send()).rejects.toThrow(/Pending submission changed/);
+    else if (mode === 'authority') await expect(send()).rejects.toThrow(/authority changed/);
+    else
+      expect(await send()).toMatchObject({
+        kind: mode === 'refused' ? 'refused' : mode === 'damaged' ? 'unknown' : 'accepted',
+        recorded: saved,
+      });
+    if (mode === 'lost') expect(requests[1]).toEqual(requests[0]);
+    expect(actions).toEqual(['prepare', mode === 'concurrent' ? 'full' : 'response']);
+    expect(checked).toEqual(saved ? ['outbound', 'heads'] : ['outbound']);
+    expect(view.delivery.responses.has(n)).toBe(saved || mode === 'concurrent');
+    expect(view.delivery.acceptedThrough).toBe(
+      ['lost', 'accepted', 'concurrent'].includes(mode) ? n : n - 1,
+    );
+    expect(detached.every((bytes) => bytes.every((b) => b === 0))).toBe(true);
+    expect(f.verified.read(f.rows)).toEqual(view);
   },
 );

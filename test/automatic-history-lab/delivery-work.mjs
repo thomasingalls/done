@@ -3,12 +3,9 @@ export function instrumentSendWork(id, replace) {
   const before = (anchor, name) => replace(anchor, `labEvent('deliveryWork','${name}'); ` + anchor);
   const after = (anchor, name) => replace(anchor, anchor + ` labEvent('deliveryWork','${name}');`);
   if (id.endsWith('/src/crdt/accountDelivery.ts')) {
-    before('const selected = await context.loadState(task, owner);', 'ownedLoad');
-    after('const selected = await context.loadState(task, owner);', 'checkCurrent');
-    before(
-      'return operation(task, owner, route, selected.census, selected.state);',
-      'checkPosition',
-    );
+    before('const selected = await context.loadState(task, owner, request);', 'ownedLoad');
+    after('const selected = await context.loadState(task, owner, request);', 'checkCurrent');
+    before('return await operation(task, owner, route, selected);', 'checkPosition');
     before('const chainAt = ledgerWorkStart();', 'expected');
     after("measureLedgerWork('expectedChain', chainAt);", 'decision');
     before(
@@ -26,10 +23,6 @@ export function instrumentSendWork(id, replace) {
     );
     after("await persist(task, owner, route, { type: 'submission', position, wire });", 'readback');
   } else if (id.endsWith('/src/crdt/accountReceive.ts')) {
-    const marker = 'census: verified.select(lease, (v) => v.census.delivery),';
-    replace(
-      marker,
-      "census: (labEvent('deliveryWork','project'), verified.select(lease, (v) => v.census.delivery)),",
-    );
+    before('if (request && !baselineReading) {', 'project');
   }
 }

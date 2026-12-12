@@ -167,6 +167,7 @@ import { createVerificationMemo } from './verificationMemo';
 import {
   extendAccountLedger,
   selectDeliveryProposal,
+  selectActiveSend,
   verifyDeliveryProposal,
   indexVerifiedLedger,
   accountLedgerLogicalRows,
@@ -3775,16 +3776,22 @@ async function openAccountReceiveOwner(
                 { memo, current: () => task.step(() => {}) },
               );
             },
-            loadState: (task, owner) =>
-              owner.carrier.select(task, (lease) => ({
-                // Separate detached copies preserve the old census/state ownership boundary.
-                census: verified.select(lease, (v) => v.census.delivery),
-                state: verified.select(lease, ({ inbound, delivery }) => {
-                  if (hasInboundFork(inbound))
-                    throw Error('Publication halted by inbound conflict');
-                  return delivery;
-                }),
-              })),
+            loadState: (task, owner, request) =>
+              owner.carrier.select(task, (lease) => {
+                if (request && !baselineReading) {
+                  const input = selectActiveSend(verified, lease, request, verifiedCounter);
+                  if (input) return input;
+                }
+                return {
+                  // Separate detached copies preserve the old census/state ownership boundary.
+                  census: verified.select(lease, (v) => v.census.delivery),
+                  state: verified.select(lease, ({ inbound, delivery }) => {
+                    if (hasInboundFork(inbound))
+                      throw Error('Publication halted by inbound conflict');
+                    return delivery;
+                  }),
+                };
+              }),
             loadSelection: (task, owner, select) =>
               selectState(task, owner, ({ inbound, delivery }) => {
                 if (hasInboundFork(inbound)) throw Error('Publication halted by inbound conflict');

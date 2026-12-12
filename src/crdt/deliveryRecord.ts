@@ -193,7 +193,15 @@ export function* inspectDeliverySteps(
   spool.events = ledger.map((r) => r.bytes);
   return { spool, entries: entries.sort((a, b) => a.record.seq - b.record.seq), ledger };
 }
-export async function expectedPosition(spool: SpoolState, position: number, subtle: SubtleCrypto) {
+export interface ExpectedSpool {
+  origin?: Pick<SpoolReplayStart, 'position' | 'link'>;
+  positions: Pick<SpoolState['positions'][number], 'position' | 'wire' | 'retries'>[];
+}
+export async function expectedPosition(
+  spool: ExpectedSpool,
+  position: number,
+  subtle: SubtleCrypto,
+) {
   let previous = spool.origin?.link ?? ZERO_REFUSAL;
   for (const p of spool.positions) {
     if (!p.wire) return null;

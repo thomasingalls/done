@@ -837,7 +837,7 @@
     },
     {
       "path": "src/crdt/accountDelivery.ts",
-      "sha256": "04b8a1634a8f05bb340bdde4b7a97604b2844c24a1425eae0e05512edbafb8d2"
+      "sha256": "0eda09689ca52cecdade23ff41b36743c0b461e2270c77a155d8695bae506c16"
     },
     {
       "path": "src/crdt/accountDriver.ts",
@@ -885,7 +885,7 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "672fb3ff297ee560fbe6c21cec365c5b4fdc7d82793483d888b117efdc3cc19a"
+      "sha256": "426b470c55ae5ea542f46e4aaac219c745dc4c58cf7795d603f1c04ff96a534b"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",
@@ -1093,7 +1093,7 @@
     },
     {
       "path": "src/crdt/deliveryRecord.ts",
-      "sha256": "ed13c90f62d556cf15f52b93c53aa3005ce1a970cb73cc5926d12989fd9d2525"
+      "sha256": "d169f039247710312860180ee18cf1054940c16357e1cc5518013e150bcb8aff"
     },
     {
       "path": "src/crdt/deviceDataRemoval.ts",
@@ -1193,7 +1193,7 @@
     },
     {
       "path": "src/crdt/incrementalAccountLedger.ts",
-      "sha256": "268b8ed1897139f89656f10ed6a01ba4f8f7b0128443bf5594efb08105deb58a"
+      "sha256": "2aeb46f3b5f97c38747f7b15cbf15e3df38d50b680d155e53c24aff7fb379b14"
     },
     {
       "path": "src/crdt/index.ts",
@@ -2323,15 +2323,15 @@
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 287
+          "line": 288
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 468
+          "line": 518
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 547
+          "line": 597
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",
@@ -2401,7 +2401,7 @@
       "sites": [
         {
           "path": "src/crdt/accountReceive.ts",
-          "line": 1171
+          "line": 1172
         }
       ]
     },
@@ -2535,15 +2535,15 @@
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 243
+          "line": 244
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 286
+          "line": 287
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 468
+          "line": 518
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",
@@ -4371,11 +4371,11 @@
       "sites": [
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 468
+          "line": 518
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 512
+          "line": 562
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",

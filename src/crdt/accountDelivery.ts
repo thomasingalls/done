@@ -41,6 +41,7 @@ import {
   encodeDeliveryEntry,
   publicationState,
   type DeliveryEntry,
+  type ExpectedSpool,
   type DeliveryState,
 } from './deliveryRecord';
 import { extendSpoolWitness } from './spoolRecord';
@@ -49,6 +50,17 @@ import { captureError, type CaptureRoute } from './sourceCapture';
 import type { SessionTask } from './writeSession';
 import type { prepareAccountCustody } from './custody';
 type Owner = ReturnType<typeof prepareAccountCustody>;
+export interface SendRequest {
+  readonly position: number;
+  readonly action: 'prepare' | 'response';
+}
+/** Only the earliest ready position without any prior response or retry.
+ * Never use a partial DeliveryState for deduplication, conflict or public status. */
+export type ActiveSend =
+  | { action: 'prepare'; position: number; envelope: Bytes }
+  | { action: 'response'; position: number; submission: Bytes; chain: ExpectedSpool };
+type FullDelivery = { census: ReturnType<typeof inspectDelivery>; state: DeliveryState };
+type DeliveryLoad = FullDelivery | ActiveSend;
 export interface DeliveryContext {
   access?: AccountAccess;
   /** Phase 552: why a submit or read got no result, for the sync notice only. */
@@ -70,10 +82,7 @@ export interface DeliveryContext {
     select: (state: Readonly<DeliveryState>) => T,
   ): Promise<T>;
   /** Detached metadata from one freshly validated carrier selection; no raw-history handoff. */
-  loadState?(
-    task: SessionTask,
-    owner: Owner,
-  ): Promise<{ census: ReturnType<typeof inspectDelivery>; state: DeliveryState }>;
+  loadState?(task: SessionTask, owner: Owner, request?: SendRequest): Promise<DeliveryLoad>;
   /** Fresh selection inside each precommit attempt. False requires raw replay. */
   verifySelectedProposal?(
     task: SessionTask,
@@ -181,30 +190,58 @@ export function createDeliveryOperations(context: DeliveryContext) {
         for (const row of records) row.bytes.fill(0);
       }
     });
-  const withState = <T>(
+  const withDelivery = <T>(
+    request: SendRequest | undefined,
     operation: (
       task: SessionTask,
       owner: Owner,
       route: CaptureRoute,
-      c: ReturnType<typeof inspectDelivery>,
-      s: DeliveryState,
+      input: DeliveryLoad,
     ) => Promise<T>,
   ) =>
     context.run(async (task, owner, route) => {
       if (owner.carrier.canSelect && context.loadState) {
-        const selected = await context.loadState(task, owner);
-        await context.assertCurrent(task);
-        return operation(task, owner, route, selected.census, selected.state);
+        const selected = await context.loadState(task, owner, request);
+        try {
+          await context.assertCurrent(task);
+          if (
+            'action' in selected &&
+            (selected.action !== request?.action || selected.position !== request.position)
+          )
+            captureError('Unexpected delivery selection');
+          return await operation(task, owner, route, selected);
+        } finally {
+          if ('action' in selected) {
+            if (selected.action === 'prepare') selected.envelope.fill(0);
+            else {
+              selected.submission.fill(0);
+              for (const p of selected.chain.positions) p.wire?.fill(0);
+            }
+          }
+        }
       }
       const records = await owner.carrier.load(task);
       try {
         const c = inspect(records, route, context.authority()),
           s = await task.wait(() => validated(records, c, route, task));
         await context.assertCurrent(task);
-        return await operation(task, owner, route, c, s);
+        return await operation(task, owner, route, { census: c, state: s });
       } finally {
         for (const r of records) r.bytes.fill(0);
       }
+    });
+  const withState = <T>(
+    operation: (
+      task: SessionTask,
+      owner: Owner,
+      route: CaptureRoute,
+      c: FullDelivery['census'],
+      s: DeliveryState,
+    ) => Promise<T>,
+  ) =>
+    withDelivery(undefined, (task, owner, route, input) => {
+      if (!('state' in input)) return captureError('Incomplete delivery selection');
+      return operation(task, owner, route, input.census, input.state);
     });
   const persist = async (
     task: SessionTask,
@@ -279,13 +316,13 @@ export function createDeliveryOperations(context: DeliveryContext) {
     task: SessionTask,
     owner: Owner,
     route: CaptureRoute,
-    c: ReturnType<typeof inspectDelivery>,
-    s: DeliveryState,
+    input: FullDelivery | Extract<ActiveSend, { action: 'response' }>,
     position: number,
     bytes: Bytes,
   ) => {
     const chainAt = ledgerWorkStart();
-    const expected = await task.wait(() => expectedPosition(c.spool, position, subtleFor(task)));
+    const spool = 'state' in input ? input.census.spool : input.chain;
+    const expected = await task.wait(() => expectedPosition(spool, position, subtleFor(task)));
     measureLedgerWork('expectedChain', chainAt);
     if (!expected) return { kind: 'unknown' as const, recorded: false };
     const evidence = await task.wait(() =>
@@ -293,10 +330,14 @@ export function createDeliveryOperations(context: DeliveryContext) {
     );
     task.step(() => {});
     if (evidence.kind === 'unknown') return { kind: 'unknown' as const, recorded: false };
-    if (s.responses.get(position)?.some((b) => hex(b) === hex(bytes)))
-      return { kind: evidence.kind, recorded: false, status: describeDelivery(s) };
-    if (s.conflict)
-      return { kind: 'blocked' as const, recorded: false, status: describeDelivery(s) };
+    // A selected response has no retained reply and no conflict by construction.
+    if ('state' in input) {
+      const s = input.state;
+      if (s.responses.get(position)?.some((b) => hex(b) === hex(bytes)))
+        return { kind: evidence.kind, recorded: false, status: describeDelivery(s) };
+      if (s.conflict)
+        return { kind: 'blocked' as const, recorded: false, status: describeDelivery(s) };
+    }
     await persist(task, owner, route, { type: 'response', position, wire: bytes });
     if (owner.carrier.canSelect && context.loadSelection) {
       const status = await context.loadSelection(task, owner, describeDelivery);
@@ -352,20 +393,27 @@ export function createDeliveryOperations(context: DeliveryContext) {
         }
         if (!answer) return { kind: 'unknown' as const, recorded: false };
         const response = answer;
-        return await withState(async (task, owner, route, c, s) => {
-          if (publicationState(s) !== 'ready')
-            return { kind: 'blocked' as const, state: publicationState(s) };
-          if (prepared.position <= s.acceptedThrough)
-            return { kind: 'accepted' as const, recorded: false };
-          const retained = s.submissions.get(prepared.position);
-          if (
-            prepared.position !== s.acceptedThrough + 1 ||
-            !retained ||
-            hex(retained) !== hex(prepared.bytes)
-          )
-            captureError('Pending submission changed during transport');
-          return record(task, owner, route, c, s, prepared.position, response);
-        });
+        return await withDelivery(
+          { action: 'response', position: prepared.position },
+          async (task, owner, route, input) => {
+            let retained: Bytes | undefined;
+            if ('state' in input) {
+              const s = input.state;
+              if (publicationState(s) !== 'ready')
+                return { kind: 'blocked' as const, state: publicationState(s) };
+              if (prepared.position <= s.acceptedThrough)
+                return { kind: 'accepted' as const, recorded: false };
+              if (prepared.position === s.acceptedThrough + 1)
+                retained = s.submissions.get(prepared.position);
+            } else {
+              if (input.action !== 'response') return captureError('Expected reply selection');
+              retained = input.submission;
+            }
+            if (!retained || hex(retained) !== hex(prepared.bytes))
+              captureError('Pending submission changed during transport');
+            return record(task, owner, route, input, prepared.position, response);
+          },
+        );
       } finally {
         prepared.bytes.fill(0);
         payload.fill(0);
@@ -412,24 +460,32 @@ export function createDeliveryOperations(context: DeliveryContext) {
         async (_task, pending) => pending,
       ),
     prepareSubmission: (position: number) =>
-      withState(async (task, owner, route, c, s) => {
+      withDelivery({ action: 'prepare', position }, async (task, owner, route, input) => {
         if (!Number.isSafeInteger(position) || position < 1)
           throw Error('Invalid submission position');
-        if (publicationState(s) !== 'ready')
-          return { kind: 'blocked' as const, state: publicationState(s) };
-        if (position <= s.acceptedThrough) return { kind: 'accepted' as const };
-        if (position !== s.acceptedThrough + 1)
-          throw Error('Resolve the earliest pending position first');
-        const found = s.submissions.get(position);
-        if (found) return { kind: 'ready' as const, position, bytes: found.slice() };
-        const p = c.spool.positions.find((p) => p.position === position);
-        const envelope = p?.wire;
+        let envelope: Bytes | undefined;
+        let closed: Bytes | undefined;
+        if ('state' in input) {
+          const s = input.state;
+          if (publicationState(s) !== 'ready')
+            return { kind: 'blocked' as const, state: publicationState(s) };
+          if (position <= s.acceptedThrough) return { kind: 'accepted' as const };
+          if (position !== s.acceptedThrough + 1)
+            throw Error('Resolve the earliest pending position first');
+          const found = s.submissions.get(position);
+          if (found) return { kind: 'ready' as const, position, bytes: found.slice() };
+          const p = input.census.spool.positions.find((p) => p.position === position);
+          envelope = p?.wire;
+          closed = p?.retries?.at(-1)?.refusal;
+        } else {
+          if (input.action !== 'prepare') return captureError('Expected signing selection');
+          envelope = input.envelope;
+        }
         if (!envelope) throw Error('Submission requires a persisted envelope');
         // A wire without a persisted submission has never been exposed by this owner.
         // Existing submissions above retain exact retry/readback under historical policy.
         assertAdmittedEnvelopeWireSize(envelope.length);
         await context.assertCurrent(task);
-        const closed = p?.retries?.at(-1)?.refusal;
         const proof = closed ? decodePositionResponse(closed) : null;
         const wire = await task.wait(() =>
           signSubmission(
@@ -490,7 +546,7 @@ export function createDeliveryOperations(context: DeliveryContext) {
             );
             await context.assertCurrent(task);
             if (!answer) return { kind: 'unknown' as const, recorded: false };
-            return record(task, owner, route, c, s, position, answer);
+            return record(task, owner, route, { census: c, state: s }, position, answer);
           }),
     readAcceptedPage: async (operatorToken: AccountAccess, after = 0, limit = 8) => {
       const { a, pin, request, query } = await withState(async (task, _owner, route, _c, s) => {
@@ -607,7 +663,7 @@ export function createDeliveryOperations(context: DeliveryContext) {
       const bytes = new Uint8Array(answer);
       try {
         return await withState((task, owner, route, c, s) =>
-          record(task, owner, route, c, s, position, bytes),
+          record(task, owner, route, { census: c, state: s }, position, bytes),
         );
       } finally {
         bytes.fill(0);
