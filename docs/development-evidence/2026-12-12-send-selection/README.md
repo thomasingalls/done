@@ -1,5 +1,7 @@
 # Phase 783 — Smaller detached inputs for an ordinary send
 
+[Verified predecessor](784-predecessor.md) · [Simultaneous writing](785-writing.md)
+
 The [overlap measurements](../2026-12-12-send-overlap/README.md) pointed to the cost of signing a submission and recording its reply while the other device is writing. Leave the scheduler and the separate phase 770 envelope candidate alone. First narrow the reads while retaining the whole reply chain walk. Then measure reusing a verified predecessor separately. Test the combined result under simultaneous writing.
 
 ## Ownership and checks
