@@ -19,6 +19,7 @@ export function instrumentPreparation(id, replace) {
       const trace = {name, steps:[], inner:[]};
       const refs = new WeakSet();
       const p = ${active} = {
+        ${process.env.LAB_READBACK_PROBE === '1' ? 'stage(){ return trace.steps.at(-1)[0]; },' : ''}
         bind(task, label){ refs.add(task); this.next(label); },
         use(task){ return refs.has(task) ? this : undefined; },
         track(records){ refs.add(records); },

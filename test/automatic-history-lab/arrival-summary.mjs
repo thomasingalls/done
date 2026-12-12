@@ -1,3 +1,4 @@
+import { summarizeReadbacks } from './readback-summary.mjs';
 import { summarizeStatus } from './status-summary.mjs';
 import { summarizePreparations } from './preparation-summary.mjs';
 import { summarizeActivity } from './receive-activity.mjs';
@@ -163,19 +164,15 @@ export function summarizeArrival({ start, end, events, accepted, views, pickup =
         ),
       };
     };
+    const timing = { events: events[device], peerEvents: events[peer], rows, commits, start };
+    const preparation =
+      process.env.LAB_PREPARATION === '1' ? summarizePreparations(timing) : undefined;
     return {
       role,
       all: window(start, Infinity),
-      ...(process.env.LAB_PREPARATION === '1'
-        ? {
-            preparation: summarizePreparations({
-              events: events[device],
-              peerEvents: events[peer],
-              rows,
-              commits,
-              start,
-            }),
-          }
+      ...(preparation ? { preparation } : {}),
+      ...(process.env.LAB_READBACK_PROBE === '1'
+        ? { readback: summarizeReadbacks({ ...timing, preparation }) }
         : {}),
       ...(process.env.LAB_RECEIVE_ACTIVITY === '1'
         ? { activity: summarizeActivity(events[peer]) }
