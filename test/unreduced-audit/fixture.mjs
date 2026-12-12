@@ -4,11 +4,43 @@ import { resolve } from 'node:path';
 import { native as base, configure } from '../account-sync/fixtures.mjs';
 export * from '../account-sync/fixtures.mjs';
 const omission = process.env.UNREDUCED_AUDIT_OMISSION;
-if (omission && omission !== 'comparison') throw Error('Unknown unreduced audit omission');
+if (omission && !['comparison', 'retry'].includes(omission))
+  throw Error('Unknown unreduced audit omission');
 let script;
 async function bundle() {
   if (script) return script;
   const hooks = [
+    ...(omission === 'retry'
+      ? [
+          [
+            '/src/crdt/accountCapture.ts',
+            'if (!completed && replayWindow() === 0) return false;',
+            'if (!completed) return false;',
+          ],
+        ]
+      : []),
+    [
+      '/src/crdt/accountCapture.ts',
+      'const completed = await owner!.carrier.auditWarm(auditTask);',
+      `const completed = await owner!.carrier.auditWarm(auditTask);
+      globalThis.unreducedAuditFixture?.events.push(completed ? 'last' : 'slice');`,
+    ],
+    [
+      '/src/crdt/accountReceive.ts',
+      'await owner.carrier.auditReference(task);',
+      `globalThis.unreducedAuditFixture?.events.push('reference');
+      await owner.carrier.auditReference(task);`,
+    ],
+    [
+      '/src/crdt/accountReceive.ts',
+      'oracle = await checkFull(auditRows, true);',
+      `if (globalThis.unreducedAuditFixture?.interruptOnce) {
+        globalThis.unreducedAuditFixture.interruptOnce = false;
+        globalThis.unreducedAuditFixture.events.push('interrupted');
+        throw new MaintenanceInterrupted();
+      }
+      oracle = await checkFull(auditRows, true);`,
+    ],
     [
       '/src/crdt/accountCapture.ts',
       '    scheduleAudit = auditScheduler.refresh;',
