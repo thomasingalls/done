@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
   createVerifiedRecords,
+  type VerificationFlag,
   eraseVerified,
   copyRecords,
   sameBytes,
@@ -15,6 +16,92 @@ const rows = (): OpenedRecord[] => [
   { kind: 'update', gen: 1, seq: 1, bytes: new Uint8Array([1, 2, 3]) },
 ];
 describe.each([false, true])('verified records owned=%s', (owned) => {
+  it('reports the verified scheduling flag on replay, exact reuse and extension only for its adopted revision', async () => {
+    type View = { due: boolean };
+    const cache = createVerifiedRecords<View>(owned ? { ownResults: true } : {});
+    const flag = (): VerificationFlag<View> => ({ select: (v) => v.due });
+    const first = flag(),
+      hit = flag(),
+      extension = flag(),
+      replacement = flag();
+    const input = rows(),
+      token = {};
+    const unexpected = async (): Promise<View> => {
+      throw Error('unexpected replay');
+    };
+    await cache.verify(
+      input,
+      token,
+      async () => ({ due: true }),
+      current,
+      undefined,
+      undefined,
+      first,
+    );
+    expect(first.read?.()).toBe(true);
+    await cache.verify(input, token, unexpected, current, undefined, undefined, hit);
+    expect(hit.read?.()).toBe(true);
+    const next = [...input, { ...rows()[0]!, seq: 2 }];
+    await cache.verify(
+      next,
+      {},
+      unexpected,
+      current,
+      async () => ({ due: true }),
+      undefined,
+      extension,
+    );
+    expect(extension.read?.()).toBe(true);
+    expect(hit.read?.()).toBe(false);
+    expect(first.read?.()).toBe(false);
+    await cache.verify(
+      input,
+      token,
+      async () => ({ due: true }),
+      current,
+      undefined,
+      undefined,
+      replacement,
+    );
+    expect(first.read?.()).toBe(false);
+    expect(replacement.read?.()).toBe(true);
+    cache.clear();
+    expect(replacement.read?.()).toBe(false);
+  });
+
+  it('refuses stale hints for changed bytes with the same token, revoked checks and a late result', async () => {
+    type View = { due: boolean };
+    const cache = createVerifiedRecords<View>(owned ? { ownResults: true } : {});
+    const flag: VerificationFlag<View> = { select: (v) => v.due };
+    const input = rows(),
+      token = {};
+    const replay = async () => ({ due: input[0]!.bytes[0] === 1 });
+    const verify = (check = replay, live = current) =>
+      cache.verify(input, token, check, live, undefined, undefined, flag);
+    await verify();
+    expect(flag.read?.()).toBe(true);
+    input[0]!.bytes[0] = 9;
+    expect(() => cache.read(input)).toThrow('No verified view');
+    await verify();
+    expect(flag.read?.()).toBe(false);
+    input[0]!.bytes[0] = 1;
+    await verify();
+    expect(flag.read?.()).toBe(true);
+    await expect(
+      verify(replay, () => {
+        throw Error('closed');
+      }),
+    ).rejects.toThrow('closed');
+    expect(flag.read).toBeUndefined();
+    await expect(
+      verify(async () => {
+        cache.clear();
+        return { due: true };
+      }),
+    ).rejects.toThrow('invalidated');
+    expect(flag.read).toBeUndefined();
+  });
+
   it('projects detached readback without copying unrelated retained history', async () => {
     const cache = createVerifiedRecords<{ status: { through: number }; history: Uint8Array }>(
       owned ? { ownResults: true } : {},

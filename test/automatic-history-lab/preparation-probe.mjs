@@ -165,9 +165,9 @@ export function instrumentPreparation(id, replace) {
     );
   } else if (id.endsWith('/src/crdt/accountReceive.ts')) {
     if (detail) {
-      const read = 'fold = verified.read(records, (v) => v.inbound.foldDue === true);';
+      const read = 'const fold = foldDue.read?.() === true;';
       before(read, 'const hintAt=performance.now();');
-      after(read, `${use}?.inner('hint',hintAt);`);
+      after(read, `${use}?.inner('flagRead',hintAt);`);
     }
     before('await authority.check(task);', 'const checkAt = performance.now();');
     after('await authority.check(task);', `${use}?.inner('authority',checkAt);`);

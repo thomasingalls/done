@@ -119,6 +119,11 @@ export function eraseVerified(value: unknown): void {
   else if (value && typeof value === 'object')
     for (const v of Object.values(value)) eraseVerified(v);
 }
+/** Per-validation scheduling observation. Never grants a lease or exposes records to a later task. */
+export interface VerificationFlag<T> {
+  select(value: Readonly<T>): boolean;
+  read?: () => boolean;
+}
 export function createVerifiedRecords<T>(
   options: {
     /** Private Account verifiers only: callbacks transfer their result and never mutate prior data. */
@@ -142,6 +147,12 @@ export function createVerifiedRecords<T>(
     retained = undefined;
     value = undefined;
     identity = undefined;
+  };
+  const reportFlag = (flag: VerificationFlag<T> | undefined) => {
+    if (!flag) return;
+    const at = revision;
+    const observed = flag.select(value!) === true;
+    flag.read = () => observed && !verifying && revision === at;
   };
   return {
     clear,
@@ -196,7 +207,9 @@ export function createVerifiedRecords<T>(
         equalPrefix: number,
       ) => Promise<T | undefined>,
       checkpoint?: CpuCheckpoint,
+      flag?: VerificationFlag<T>,
     ): Promise<void> {
+      if (flag) delete flag.read;
       // The Account storage owner serializes calls. Enforce that borrowing invariant here
       // too: a competing verification must never erase a predecessor another call uses.
       if (verifying) throw Error('Concurrent verification is not allowed');
@@ -218,7 +231,7 @@ export function createVerifiedRecords<T>(
           measureLedgerWork('verifyCompare', compared);
           current();
           if (initialRevision !== revision) throw Error('Verification view was invalidated');
-          if (equal) return;
+          if (equal) return reportFlag(flag);
         }
         const previous = value,
           before = retained;
@@ -283,6 +296,7 @@ export function createVerifiedRecords<T>(
             retained = nextRecords;
           }
           identity = token;
+          reportFlag(flag);
         } catch (e) {
           if (at === revision) clear();
           throw e;

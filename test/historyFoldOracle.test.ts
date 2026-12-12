@@ -14,7 +14,7 @@ import {
   maintenanceTask,
   warmAuditInterruptible,
 } from '../src/crdt/contentMaintenance';
-import { createVerifiedRecords } from '../src/crdt/verifiedRecords';
+import { createVerifiedRecords, type VerificationFlag } from '../src/crdt/verifiedRecords';
 import { WARM_AUDIT_MS } from '../src/crdt/warmContent';
 import type { OpenedRecord } from '../src/crdt/contentRecord';
 import type { LocalBaselineContext } from '../src/crdt/localBaselineReplay';
@@ -85,6 +85,9 @@ async function deviceAwaitingFold() {
     baseline,
   ) => {
     if (!baseline) return;
+    const flag: VerificationFlag<{ inbound: InboundState }> = {
+      select: (v) => v.inbound.foldDue === true,
+    };
     await verified.verify(
       records,
       (view ?? {}) as never,
@@ -98,8 +101,12 @@ async function deviceAwaitingFold() {
           }),
         }) as never,
       () => task.step(() => {}),
+      undefined,
+      undefined,
+      flag,
     );
-    foldDue = verified.read(records, (v) => v.inbound.foldDue === true);
+    foldDue = flag.read?.();
+    expect(foldDue).toBe(verified.read(records, (v) => v.inbound.foldDue === true));
   };
   const crypt = {
     ...cryptFor(context.identity, await keys()),

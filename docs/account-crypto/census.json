@@ -885,7 +885,7 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "426b470c55ae5ea542f46e4aaac219c745dc4c58cf7795d603f1c04ff96a534b"
+      "sha256": "8d01e5f5b1274a6c88bac56ff283c9c687f346c29d0ea24387ac7ecbb04267f4"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",
@@ -1669,7 +1669,7 @@
     },
     {
       "path": "src/crdt/verifiedRecords.ts",
-      "sha256": "246b5430c9c56b7a1af5795c57ce77b878c2d9812e75f5447dbb11f9652b3980"
+      "sha256": "64f3b7e0be34e4b2ecb5cd6325f21dd2d16e76fe6135340aae0cfaaf845e5314"
     },
     {
       "path": "src/crdt/warmAuditScheduler.ts",
@@ -2401,7 +2401,7 @@
       "sites": [
         {
           "path": "src/crdt/accountReceive.ts",
-          "line": 1172
+          "line": 1182
         }
       ]
     },

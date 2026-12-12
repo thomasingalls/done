@@ -162,7 +162,13 @@ import {
 } from '../../account-protocol/admissionHistory';
 import type { DeviceRoster } from '../account/deviceRoster';
 import { verifyInstalledSuccessor, type InstalledSuccessor } from './accountSuccessor';
-import { createVerifiedRecords, eraseVerified, copyRecords, sameBytes } from './verifiedRecords';
+import {
+  createVerifiedRecords,
+  eraseVerified,
+  copyRecords,
+  sameBytes,
+  type VerificationFlag,
+} from './verifiedRecords';
 import { createVerificationMemo } from './verificationMemo';
 import {
   extendAccountLedger,
@@ -761,15 +767,15 @@ async function openAccountReceiveOwner(
     },
     async validate(task, records, route, counter, view, baseline, localRetentionRevision) {
       ledgerHints.begin();
+      const authorityAtEntry = retentionAuthority;
+      const foldDue: VerificationFlag<AccountLedgerView> | undefined =
+        hasAutomaticLocalRetention() || hasAutomaticServiceHistory()
+          ? { select: (v) => v.inbound.foldDue === true }
+          : undefined;
       const retentionHint = (revision: number) => {
-        if (!(hasAutomaticLocalRetention() || hasAutomaticServiceHistory())) return undefined;
-        // An adopted view with an installation older builds cannot replay asks for its fold.
-        let fold = false;
-        try {
-          fold = verified.read(records, (v) => v.inbound.foldDue === true);
-        } catch {
-          /* No adopted view for these rows: no fold is reported. */
-        }
+        if (!foldDue || authorityAtEntry !== retentionAuthority) return undefined;
+        // The adopted view supplies only a scheduling bit. A superseded view cannot request a fold.
+        const fold = foldDue.read?.() === true;
         return {
           revision,
           records: records.length,
@@ -794,6 +800,9 @@ async function openAccountReceiveOwner(
               }),
             }),
             () => task.step(() => {}),
+            undefined,
+            undefined,
+            foldDue,
           );
           recordFork(baseline.ledger.inbound);
           baselineReading = true;
@@ -1148,6 +1157,7 @@ async function openAccountReceiveOwner(
               }
             : undefined,
           cpuCheckpoint(task),
+          foldDue,
         );
         validationComplete = true;
         verifiedCounter = structuredClone(counter);

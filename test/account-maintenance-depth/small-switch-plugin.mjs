@@ -263,11 +263,7 @@ export function smallSwitchPlugin(reader) {
           'await verified.verify(',
           "await timeReopenPart('adopt reduced receive ledger',()=>verified.verify(",
         );
-        reduced = replace(
-          reduced,
-          '() => task.step(() => {}),\n          );',
-          '() => task.step(() => {}),\n          ));',
-        );
+        reduced = replace(reduced, 'foldDue,\n          );', 'foldDue,\n          ));');
         return (
           "import {markSwitchPart,timeReopenPart} from '" +
           fixture +
