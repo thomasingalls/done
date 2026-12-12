@@ -116,7 +116,7 @@ export function instrumentAudit(id, replace) {
   if (id.endsWith('/src/crdt/warmAuditScheduler.ts')) {
     after('active = true;', rec + '?.start(rows, positions, continuing);');
     after('const result = await options.run(mayStart);', rec + '?.finish(result);');
-    after('} catch {', rec + "?.finish('interrupted');");
+    after('} catch (cause) {', rec + "?.finish('interrupted');");
   }
   if (id.endsWith('/src/crdt/accountCapture.ts')) {
     before(

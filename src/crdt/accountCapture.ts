@@ -388,7 +388,10 @@ export async function openAccountCaptureOwner(
     return result;
   };
   if (warmLoads) {
+    const replayWindow = () =>
+      extension?.audit?.due() ? owner!.carrier.ordinaryReplayWindow() : 0;
     auditScheduler = createWarmAuditScheduler({
+      replayWindow,
       signal: live.signal,
       due: () => owner!.carrier.warmAuditDue() || Boolean(extension?.audit?.due()),
       delay: () => Math.min(owner!.carrier.warmAuditDelay(), extension?.audit?.delay() ?? Infinity),
@@ -421,7 +424,10 @@ export async function openAccountCaptureOwner(
                 auditClock,
               );
               const completed = await owner!.carrier.auditWarm(auditTask);
-              if (!completed) return false;
+              // A foreground read may have finished the previous pass. Even on
+              // retry, check the shape, MAC and a fresh slice above, then let
+              // ordinary replay compare *every* retained row before verification.
+              if (!completed && replayWindow() === 0) return false;
               return extension?.audit ? extension.audit.run(auditTask, owner!) : true;
             },
             false,

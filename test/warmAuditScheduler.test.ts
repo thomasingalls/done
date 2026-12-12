@@ -272,3 +272,90 @@ describe('owned warm audit timer', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe('ordinary replay after a finished rolling pass', () => {
+  function interrupted(rows = 1024, positions = 0, physicalAt = 300_000) {
+    const pressure = { rows, positions };
+    const calls: number[] = [];
+    const abort = new AbortController();
+    const owner = createWarmAuditScheduler({
+      signal: abort.signal,
+      due: () => calls.length < 2,
+      delay: () => 300_000,
+      pendingRows: () => pressure.rows,
+      pendingPositions: () => pressure.positions,
+      replayWindow: () => Math.max(0, physicalAt - Date.now()),
+      async run(ready) {
+        if (!ready()) return 'deferred';
+        calls.push(Date.now());
+        if (calls.length === 1) throw new MaintenanceInterrupted();
+        pressure.rows = pressure.positions = 0;
+        return true;
+      },
+    });
+    owners.push(owner);
+    return { pressure, owner, calls, abort };
+  }
+
+  it('forces the first attempt immediately, then makes another by five seconds even during input', async () => {
+    const f = interrupted();
+    const settle = f.owner.foreground();
+    f.owner.input();
+    await advance(0);
+    for (let i = 0; i < 12; i++) {
+      await advance(400);
+      f.owner.input();
+    }
+    await advance(199);
+    expect(f.calls).toEqual([0]);
+    await advance(1);
+    expect(f.calls).toEqual([0, 5000]);
+    settle();
+  });
+
+  it('wakes on actual settlement and quiet, with a minimum interval even without input', async () => {
+    const f = interrupted();
+    await advance(999);
+    expect(f.calls).toEqual([0]);
+    f.owner.input();
+    const settle = f.owner.foreground();
+    await advance(1200);
+    expect(f.calls).toEqual([0]);
+    settle();
+    await advance(0);
+    expect(f.calls).toEqual([0, 2199]);
+  });
+
+  it.each(['rows', 'positions'] as const)(
+    'does not delay a newly forced %s attempt',
+    async (axis) => {
+      const f = interrupted(256);
+      await advance(100);
+      expect(f.calls).toEqual([0]);
+      f.owner.input();
+      f.pressure[axis] = 1024;
+      f.owner.refresh();
+      await advance(0);
+      expect(f.calls).toEqual([0, 100]);
+    },
+  );
+
+  it('does not move the independent rolling deadline', async () => {
+    const f = interrupted(0, 1024, 250);
+    f.owner.input();
+    await advance(249);
+    expect(f.calls).toEqual([0]);
+    await advance(1);
+    expect(f.calls).toEqual([0, 250]);
+  });
+
+  it('does not pace an unfinished physical pass or rearm a closed owner', async () => {
+    const scanning = interrupted(1024, 0, 0);
+    const replay = interrupted();
+    await advance(20);
+    expect(scanning.calls).toHaveLength(2);
+    replay.abort.abort();
+    await advance(6000);
+    expect(replay.calls).toEqual([0]);
+  });
+});

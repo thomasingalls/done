@@ -1810,6 +1810,17 @@ export const createContentOwner = (
     pendingWarmAuditPositions: () => baselineReuse?.pendingPositions() ?? 0,
     warmAuditDelay: () =>
       Math.min(warm?.delay() ?? WARM_AUDIT_MS, baselineReuse?.delay() ?? WARM_AUDIT_MS),
+    /** Scheduling only. A finished pass belongs to this warm view. A new physical
+     * deadline, a resume or a baseline must still take the original route. */
+    ordinaryReplayWindow: () =>
+      warm?.hasCompletedPass() &&
+      openedView &&
+      !openedView.baseline &&
+      !metadata?.active() &&
+      !forceFullRead &&
+      !resumeFullRead
+        ? warm.delay()
+        : 0,
     /** One background slice. Caller serializes slices with ordinary storage jobs. */
     async auditWarm(task: SessionTask): Promise<boolean> {
       try {

@@ -46,6 +46,7 @@ export function createWarmContent(
   for (const row of rows) addShape(row);
   let cursor = 0,
     target = length(),
+    completedPass = false,
     appended = 0,
     completedAt = performance.now();
   return {
@@ -53,6 +54,7 @@ export function createWarmContent(
       for (const row of added) addShape(row);
       appended += added.length;
     },
+    hasCompletedPass: () => completedPass,
     pendingRows: () => appended,
     due: () => appended >= WARM_AUDIT_ROWS || performance.now() - completedAt >= WARM_AUDIT_MS,
     delay: () =>
@@ -160,6 +162,7 @@ export function createWarmContent(
       task.step(() => {
         cursor = 0;
         target = length();
+        completedPass = true;
         appended = 0;
         completedAt = performance.now();
       });

@@ -283,6 +283,7 @@ it('a due oracle first extends a committed but not yet consumed suffix, then com
   while (!(await x.owner.auditWarm(task))) {
     /* finish the captured disk audit */
   }
+  expect(x.owner.ordinaryReplayWindow()).toBe(0);
   expect(x.owner.warmAuditDue()).toBe(false);
   const read = vi.spyOn(IDBObjectStore.prototype, 'getAll');
   const logical = await x.owner.loadAccount(task);

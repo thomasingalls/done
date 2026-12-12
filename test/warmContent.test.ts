@@ -804,3 +804,40 @@ it('interruption of a semantic attempt cannot consume a resume invalidation', as
   await f.owner.load(f.task);
   expect(all).not.toHaveBeenCalled();
 });
+
+it('only a completed pass on this ordinary view permits separate replay scheduling', async () => {
+  const f = await fixture();
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+  expect(f.owner.ordinaryReplayWindow()).toBe(0);
+  expect(await f.owner.auditWarm(f.task)).toBe(false);
+  await f.owner.load(f.task);
+  expect(f.owner.ordinaryReplayWindow()).toBe(0);
+  await f.owner.load(f.task); // Foreground finishes the pass.
+  expect(f.owner.ordinaryReplayWindow()).toBe(WARM_AUDIT_MS);
+  expect(await f.owner.auditWarm(f.task)).toBe(false);
+  clock.mockReturnValue(WARM_AUDIT_MS - 1);
+  expect(f.owner.ordinaryReplayWindow()).toBe(1);
+  clock.mockReturnValue(WARM_AUDIT_MS);
+  expect(f.owner.ordinaryReplayWindow()).toBe(0);
+  expect(await f.owner.auditWarm(f.task)).toBe(false);
+  expect(await f.owner.auditWarm(f.task)).toBe(true);
+  expect(f.owner.ordinaryReplayWindow()).toBeGreaterThan(0);
+  f.owner.invalidateWarm();
+  expect(f.owner.ordinaryReplayWindow()).toBe(0);
+  await f.owner.load(f.task);
+  expect(f.owner.ordinaryReplayWindow()).toBe(0);
+});
+
+it('new rolling pressure overrides separate replay scheduling', async () => {
+  const f = await fixture();
+  while (!(await f.owner.auditWarm(f.task))) {
+    // Finish this view's first physical pass.
+  }
+  expect(f.owner.ordinaryReplayWindow()).toBeGreaterThan(0);
+  await f.owner.append(
+    f.task,
+    Array.from({ length: 256 }, () => ({ kind: 'update' as const, bytes: new Uint8Array([0, 0]) })),
+  );
+  expect(f.owner.warmAuditDue()).toBe(true);
+  expect(f.owner.ordinaryReplayWindow()).toBe(0);
+});

@@ -825,7 +825,7 @@
     },
     {
       "path": "src/crdt/accountCapture.ts",
-      "sha256": "e7bc6b62199ceaa1ff2d72db65554a25879d2a31db65dd66bbab6b7a269c41ef"
+      "sha256": "5d8c24691dac0523c980232bc5e1ffab0edd6f2fdab6563779c424eeb87634e7"
     },
     {
       "path": "src/crdt/accountCardPreparation.ts",
@@ -1061,7 +1061,7 @@
     },
     {
       "path": "src/crdt/contentStore.ts",
-      "sha256": "327a9a7c2cc156050661c82417f03967ec274be8ca69335a5a660684bc859677"
+      "sha256": "d52d54558b4d02cd065615e76570323509fa29d207a658f29af3afdb9c5ba75c"
     },
     {
       "path": "src/crdt/coveredLocalJournal.ts",
@@ -1673,7 +1673,7 @@
     },
     {
       "path": "src/crdt/warmAuditScheduler.ts",
-      "sha256": "00f32596e332c09d74003f4965c0102339b174198994758e19c46793cdde8867"
+      "sha256": "734e5ea158391f8793d3746acdbbddaafcf403d869566d0fffa271252609aef7"
     },
     {
       "path": "src/crdt/warmAuditStart.ts",
@@ -1681,7 +1681,7 @@
     },
     {
       "path": "src/crdt/warmContent.ts",
-      "sha256": "70b8770aea16f8fc6bac27bf88fc3275eba8f32511889a445bec886c4eca6704"
+      "sha256": "61f7832d3e16fd2c79e1b2d145994e8e3d06327353ac597d8e1c697b7490562b"
     },
     {
       "path": "src/crdt/windowAccountHandoff.ts",
