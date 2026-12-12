@@ -1,5 +1,6 @@
 // Diagnostic builds for the generated steady-writing fixture only. No account data crosses the
 // probe. Extract only its reserved synthetic markers after durable receipt, before byte erasure.
+import { instrumentPickup } from './pickup-probe.mjs';
 import { defineConfig } from 'vite';
 import application from '../../vite.config.ts';
 
@@ -80,6 +81,10 @@ const probe = () => ({
       }
       ` + code;
     } else return;
+    if (process.env.LAB_PICKUP === '1') {
+      if (process.env.LAB_FIXED_PROBE) throw Error('Use separate pickup and fixed probes');
+      instrumentPickup(id, replace);
+    }
     return { code: runtime + code, map: null };
   },
 });

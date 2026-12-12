@@ -3,15 +3,13 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { resolve } from 'node:path';
 const totals = () =>
-  os
-    .cpus()
-    .reduce(
-      ({ all, idle }, { times: t }) => ({
-        all: all + Object.values(t).reduce((s, n) => s + n, 0),
-        idle: idle + t.idle,
-      }),
-      { all: 0, idle: 0 },
-    );
+  os.cpus().reduce(
+    ({ all, idle }, { times: t }) => ({
+      all: all + Object.values(t).reduce((s, n) => s + n, 0),
+      idle: idle + t.idle,
+    }),
+    { all: 0, idle: 0 },
+  );
 for (const key of process.argv.slice(2)) {
   const [name, dir, sec = '120', mode = ''] = key.split('/');
   const base = resolve('..', name);

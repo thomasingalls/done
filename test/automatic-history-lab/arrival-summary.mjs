@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { pickupTimeline, summarizePickup } from './pickup-summary.mjs';
 
 function turns(events) {
   let active;
@@ -52,11 +53,12 @@ const summarize = (rows) => {
 
 // Count each trusted Enter once, even when several cards share an envelope or delivery page.
 // All event times use the same host's epoch. Never persist markers or the event streams.
-export function summarizeArrival({ start, end, events, accepted, views }) {
+export function summarizeArrival({ start, end, events, accepted, views, pickup = false }) {
   const spans = events.map(turns);
   return views.map((view, device) => {
     const role = device ? 'B' : 'A';
     const peer = 1 - device;
+    const measurePickup = pickup ? pickupTimeline(events[peer]) : undefined;
     const submits = new Map(),
       commits = new Map(),
       receipts = new Map();
@@ -91,11 +93,15 @@ export function summarizeArrival({ start, end, events, accepted, views }) {
           commit <= fetched + 2 &&
           fetched <= at &&
           at <= visible + 2,
-        'Missing or out-of-order arrival observation',
+        'Missing or out-of-order arrival observation. Relative ms for ' +
+          role +
+          ' [submit, commit, fetched, durable, visible] ' +
+          JSON.stringify([submit, commit, fetched, at, visible].map((value) => value - t)),
       );
       return {
         t,
         position,
+        ...(measurePickup ? { pickup: measurePickup(commit, fetched, position) } : {}),
         times: {
           enterToSubmit: submit - t,
           submitToCommit: commit - submit,
@@ -157,6 +163,7 @@ export function summarizeArrival({ start, end, events, accepted, views }) {
     return {
       role,
       all: window(start, Infinity),
+      ...(measurePickup ? { pickup: summarizePickup(rows) } : {}),
       windows: Array.from({ length: Math.round((end - start) / 30000) }, (_, i) => ({
         second: i * 30,
         ...window(

@@ -35,6 +35,8 @@ test('time both directions during sustained writing on disposable profiles', asy
   try {
     cpSync(seed, root, { recursive: true });
     const trace = process.env.LAB_ARRIVAL === '1';
+    const pickup = process.env.LAB_PICKUP === '1';
+    if (pickup) assert.ok(trace && !writer);
     const accepted = [];
     const service = await startLabService(
       join(root, 'service'),
@@ -147,7 +149,7 @@ test('time both directions during sustained writing on disposable profiles', asy
       const events = await Promise.all(
         pages.map((page) => page.evaluate(() => window.arrivalEvents())),
       );
-      arrival = summarizeArrival({ start, end, events, accepted, views });
+      arrival = summarizeArrival({ start, end, events, accepted, views, pickup });
     }
     const directions = views.map((view, device) => {
       const samples = Object.entries(view.entered);
