@@ -2,6 +2,8 @@
 
 On the same four saved cards at position 1,003, **mean local work per send fell from 521 to 433 ms**. The precommit checks together fell from 87 to 19 ms. The record-copy counter fell from 8,820,824 to 16,506 bytes. That counter covers copyRecords only. It excludes structured clones, ephemeral parsing buffers and any work inside IndexedDB.
 
+[Simultaneous writing](768-writing.md) · [Verification controls](769-checks.md)
+
 ## Where the copies came from
 
 Both submission persistence and reply persistence reserve a sequence and seal a row. Each precommit callback freshly checked authority, loaded all opened records, copied the entire verified Account view, and speculatively extended it. Verification after durable storage ran separately. An ordinary delivery proposal changes one position. It cannot change a previous position's source, envelope or receive evidence.

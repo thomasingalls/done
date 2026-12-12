@@ -31,6 +31,7 @@
     "test/custodyRecord.test.ts",
     "test/dates.test.ts",
     "test/debtManifest.test.ts",
+    "test/deliveryProposal.test.ts",
     "test/devicePreparation.test.ts",
     "test/diagnostics.test.ts",
     "test/doneForNow.test.ts",
