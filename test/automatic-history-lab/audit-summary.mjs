@@ -16,6 +16,26 @@ const count = (rows, key) => {
   return values;
 };
 
+function timers(t) {
+  if (!t) return {};
+  const { checkpoints, triples, longest, finished, elapsed } = t;
+  const layers = ['outer', 'inner', 'maintenance'].map((k) => [k, t[k][0], ms(t[k][1])]);
+  const waiting = total(layers.map((l) => l[2]));
+  assert.ok(waiting <= elapsed + 0.1);
+  assert.ok(longest <= triples && triples <= checkpoints && layers.every((l) => l[1] >= triples));
+  return {
+    timers: {
+      checkpoints,
+      triples,
+      longest,
+      finished: !!finished,
+      elapsed: ms(elapsed),
+      waiting,
+      layers,
+    },
+  };
+}
+
 function auditTurn(row, start, end, drained) {
   const { marks, result, cause, rows, positions, continuing, input, arrival } = row;
   const times = Object.fromEntries(marks.map(([name, t]) => [name, t]));
@@ -50,6 +70,7 @@ function auditTurn(row, start, end, drained) {
   if (data.saved !== undefined)
     assert.ok(data.slice[0] <= data.saved && data.saved <= data.slice[1]);
   return {
+    ...timers(row.timers),
     at: ms(grant - start),
     released: ms(release - start),
     phase,
@@ -141,7 +162,8 @@ export function summarizeAudits(events, start, end, drained, observed) {
     reference,
     replays,
     passes,
-    unfinished: [...running.values()].map(({ marks }) => ({
+    unfinished: [...running.values()].map(({ marks, timers: raw }) => ({
+      ...timers(raw),
       at: ms(marks[1][1] - start),
       last: marks.at(-1)[0],
       lastAt: ms(marks.at(-1)[1] - start),

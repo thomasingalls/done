@@ -4,25 +4,31 @@ import { instrumentAudit } from './audit-probe.mjs';
 import { summarizeAudits } from './audit-summary.mjs';
 
 // Check the exact diagnostic injection sites without building an application.
-for (const name of [
-  'accountCapture',
-  'contentStore',
-  'accountReceive',
-  'contentMaintenance',
-  'warmAuditScheduler',
-  'warmContent',
-]) {
-  const id = '/src/crdt/' + name + '.ts';
-  let source = readFileSync(new URL('../..' + id, import.meta.url), 'utf8');
-  let edits = 0;
-  instrumentAudit(id, (from, to) => {
-    assert.equal(source.split(from).length, 2, name + ' ' + from);
-    source = source.replace(from, to);
-    edits++;
-  });
-  assert.ok(edits > 0);
+for (const share of [false, true]) {
+  for (const name of [
+    'cpuBudget',
+    'accountCapture',
+    'contentStore',
+    'accountReceive',
+    'contentMaintenance',
+    'warmAuditScheduler',
+    'warmContent',
+  ]) {
+    const id = '/src/crdt/' + name + '.ts';
+    let source = readFileSync(new URL('../..' + id, import.meta.url), 'utf8');
+    let edits = 0;
+    instrumentAudit(
+      id,
+      (from, to) => {
+        assert.equal(source.split(from).length, 2, name + ' ' + from);
+        source = source.replace(from, to);
+        edits++;
+      },
+      share,
+    );
+    assert.ok(edits > 0);
+  }
 }
-
 const turn = (marks, details = {}) => [
   marks.at(-1)[1],
   'auditTurn',
@@ -132,6 +138,25 @@ assert.equal(a.readRows, 70);
 assert.equal(b.phase, 'quiet');
 assert.equal(b.equal, 104);
 assert.equal(b.outcome, 'complete');
+const timed = structuredClone(second);
+timed[2].timers = {
+  checkpoints: 2,
+  triples: 1,
+  longest: 1,
+  outer: [2, 2],
+  inner: [1, 1],
+  maintenance: [1, 1],
+  elapsed: 5,
+};
+const measurement = check([timed]).reference[0].timers;
+assert.equal(measurement.waiting, 4);
+assert.equal(measurement.finished, false);
+assert.deepEqual(check([[133, 'auditProgress', timed[2]]]).unfinished[0].timers, measurement);
+for (const change of [{ elapsed: 3 }, { longest: 2 }, { checkpoints: 0 }, { outer: [0, 0] }]) {
+  const invalid = structuredClone(timed);
+  Object.assign(invalid[2].timers, change);
+  assert.throws(() => check([invalid]));
+}
 for (const change of [
   (r) => (r.marks[1][1] = 160),
   (r) => (r.marks[4][2] = 65),

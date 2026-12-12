@@ -1,7 +1,13 @@
 // Worker-only observation for the generated pair. The owner has one background audit
 // turn at a time. Attribute nested storage work by the exact maintenance task.
 function observeAudit(emit, clock) {
-  let turn, task;
+  let turn,
+    task,
+    outer,
+    inner,
+    timing,
+    lastYield = 0;
+  const parents = new WeakMap();
   const mark = (name, value) => {
     if (turn) turn.marks.push([name, clock(), value]);
   };
@@ -13,7 +19,13 @@ function observeAudit(emit, clock) {
     grant(pending) {
       mark('grant', pending);
     },
-    bind(current, physical, semantic, positions) {
+    link(current, parent) {
+      parents.set(current, parent);
+    },
+    bind(current, physical, semantic, positions, queued) {
+      lastYield = 0;
+      outer = queued;
+      inner = parents.get(current);
       task = current;
       mark('physical', [physical, semantic, positions]);
     },
@@ -25,6 +37,59 @@ function observeAudit(emit, clock) {
         ['authority', 'disk', 'opened', 'validate', 'verify', 'compare', 'equal'].includes(name)
       )
         emit('auditProgress', turn);
+    },
+    inspecting(current) {
+      if (current !== task) return;
+      timing = turn.timers = {
+        checkpoints: 0,
+        triples: 0,
+        longest: 0,
+        streak: 0,
+        mask: 0,
+        elapsed: 0,
+        outer: [0, 0],
+        inner: [0, 0],
+        maintenance: [0, 0],
+      };
+      turn.inspectAt = clock();
+    },
+    tick(current) {
+      if (!timing || current !== task) return;
+      if (timing.mask !== 7) timing.streak = 0;
+      timing.mask = 0;
+      timing.checkpoints++;
+    },
+    last(current) {
+      return task && (current === task || current === inner || current === outer) ? lastYield : 0;
+    },
+    pause(current, start) {
+      const slot =
+        current === task
+          ? 'maintenance'
+          : current === outer
+            ? 'outer'
+            : current === inner
+              ? 'inner'
+              : undefined;
+      if (!slot || !task) return;
+      lastYield = performance.now();
+      if (!timing) return;
+      timing[slot][0]++;
+      timing[slot][1] += lastYield - start;
+      timing.mask |= slot === 'outer' ? 1 : slot === 'inner' ? 2 : 4;
+      if (timing.mask === 7) {
+        timing.triples++;
+        timing.longest = Math.max(timing.longest, ++timing.streak);
+      }
+      timing.elapsed = clock() - turn.inspectAt;
+      if ((timing.outer[0] + timing.inner[0] + timing.maintenance[0]) % 128 === 0)
+        emit('auditProgress', turn);
+    },
+    inspected(current) {
+      if (current !== task || !timing) return;
+      timing.elapsed = clock() - turn.inspectAt;
+      timing.finished = true;
+      timing = undefined;
     },
     interrupt(suspended, local, priority) {
       if (turn && !turn.cause)
@@ -40,7 +105,7 @@ function observeAudit(emit, clock) {
     },
     release() {
       mark('release');
-      task = undefined;
+      task = outer = inner = timing = undefined;
     },
     finish(result) {
       emit('auditTurn', { ...turn, result });
@@ -53,7 +118,7 @@ function observeAudit(emit, clock) {
   };
 }
 
-export function instrumentAudit(id, replace) {
+export function instrumentAudit(id, replace, share = false) {
   const before = (anchor, insert) => replace(anchor, insert + '\n' + anchor);
   const after = (anchor, insert) => replace(anchor, anchor + '\n' + insert);
   const rec = 'globalThis.__labAudit';
@@ -83,7 +148,7 @@ export function instrumentAudit(id, replace) {
     before(
       'const completed = await owner!.carrier.auditWarm(auditTask);',
       rec +
-        '?.bind(auditTask,owner!.carrier.pendingWarmAuditRows(),extension?.audit?.pendingRows() ?? 0,extension?.audit?.pendingPositions() ?? 0);',
+        '?.bind(auditTask,owner!.carrier.pendingWarmAuditRows(),extension?.audit?.pendingRows() ?? 0,extension?.audit?.pendingPositions() ?? 0,parent);',
     );
     after(
       'const completed = await owner!.carrier.auditWarm(auditTask);',
@@ -95,7 +160,36 @@ export function instrumentAudit(id, replace) {
     );
     after('appendLocal: (bytes: Bytes) =>\n      live.write(() => {', rec + '?.input();');
   }
+  if (id.endsWith('/src/crdt/cpuBudget.ts')) {
+    // Diagnostic arm only. Keep the three original task wrappers, polling points, live
+    // guards and deadlines. Do not count one layer's completed pause as another's CPU.
+    if (share) {
+      before('): CpuCheckpoint {', '  siblingYield = () => 0,');
+      replace('if (now() - began < 8)', 'if (now() - Math.max(began,siblingYield()) < 8)');
+      replace(
+        'const checkpoint = createCpuBudget(() => parent.step(() => {}));',
+        'const checkpoint = createCpuBudget(() => parent.step(() => {}), undefined, undefined, () => ' +
+          rec +
+          '?.last(task) ?? 0);',
+      );
+    }
+    replace(
+      'if (pause) await pause;',
+      `if (pause) {
+      const t=performance.now();
+      try { await pause; } finally { ${rec}?.pause(task,t); }
+    }`,
+    );
+  }
   if (id.endsWith('/src/crdt/contentMaintenance.ts')) {
+    if (share)
+      replace(
+        'performance.now() - yieldedAt >= 8',
+        'performance.now() - Math.max(yieldedAt, ' + rec + '?.last(task) ?? 0) >= 8',
+      );
+    after('maintenanceTasks.add(task);', rec + '?.link(task,parent);');
+    const wait = 'await new Promise<void>((resolve) => setTimeout(resolve, 0));';
+    replace(wait, 'const started=performance.now(); ' + wait + rec + '?.pause(task,started);');
     const guard =
       'throw new MaintenanceInterrupted([{ suspended, shadowActivity, queuePriority }]);';
     replace(
@@ -139,6 +233,15 @@ export function instrumentAudit(id, replace) {
     before('if (crypt.validate)\n          await task.wait(() =>', step('validate'));
   }
   if (id.endsWith('/src/crdt/accountReceive.ts')) {
+    replace(
+      '? () => task.wait(() => Promise.resolve())',
+      '? () => { ' + rec + '?.tick(task); return task.wait(() => Promise.resolve()); }',
+    );
+    before('const census = checkpoint', 'if(audit) ' + rec + '?.inspecting(task);');
+    before(
+      'await verifySpoolWitness(census.delivery.spool, counter, subtle, reuse);',
+      'if(audit) ' + rec + '?.inspected(task);',
+    );
     after('if (!semanticAuditDue()) return true;', step('authority'));
     after('owner.carrier.requestReferenceRead();', step('reference'));
     after("countLedger('audits');", step('copy', ',records.length'));
