@@ -8355,6 +8355,18 @@ for (const kind of ['live', 'legacy', 'signed fork', 'signed fork without overla
     await reducedDeviceInstall(t, membershipReadingFixture, kind);
   });
 
+for (const kind of ['live', 'batched', 'AB', 'BA'])
+  test('a History write before a disputed receipt preserves refusal — ' + kind, async (t) => {
+    const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');
+    await reducedDeviceInstall(t, membershipReadingFixture, kind, { inspectBeforeDispute: true });
+  });
+
+for (const proofFault of ['before-load', 'before-check', 'before-commit'])
+  test('ordinary receipt proof lost ' + proofFault + ' never admits unchecked writing', async (t) => {
+    const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');
+    await reducedDeviceInstall(t, membershipReadingFixture, 'AB', { proofFault });
+  });
+
 test('a fresh content hint cannot widen the retry of a disputed peer range', async (t) => {
   const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');
   await reducedDeviceInstall(t, membershipReadingFixture, 'batched', { hintBeforeRead: true });

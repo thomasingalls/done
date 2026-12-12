@@ -3,10 +3,18 @@ import assert from 'node:assert/strict';
 // All calls use the same unlocked generated owner and its signed service fixture.
 export async function checkPublisherQuarantine(
   scenario,
-  { page, Y, x, generationKey, actors, send, append, readPeer, open, connectTransport },
+  { page, Y, x, generationKey, actors, send, append, readPeer, open, connectTransport, inspectBeforeDispute, proofFault },
 ) {
   let position = 0;
+  // First authenticated inspection saves this generated account's catalog.
+  // Leave the scheduler off to put that write exactly between the receipts.
+  const inspectHistory = () => page.evaluate(() =>
+    retiredDevice.devices.history({ command: 'inspect', discardTarget: undefined, observedOwn() {} }),
+  );
+  const savedPosition = (publisher = actors.existing) =>
+    page.evaluate((id) => globalThis.savedPublisherPosition(id), publisher);
   if (scenario === 'AB' || scenario === 'BA') {
+    if (inspectBeforeDispute) await connectTransport();
     const order = scenario;
     const role = (letter) => (letter === 'A' ? 'existing' : 'new');
     for (const letter of 'AB') {
@@ -18,12 +26,27 @@ export async function checkPublisherQuarantine(
         doc.destroy();
       }
     }
+    if (proofFault) {
+      await page.evaluate((phase) => {
+        if (phase === 'before-load') globalThis.dropReceiptProof();
+        else globalThis.proofFault = phase;
+      }, proofFault);
+      if (proofFault !== 'before-load') {
+        await assert.rejects(readPeer(actors.existing), /Receive authority was superseded/);
+        assert.equal(await page.evaluate(() => globalThis.proofFault), undefined);
+        await page.evaluate(() => MembershipActivation.closeEditor());
+        await open();
+        assert.equal(await savedPosition(), 0);
+      }
+    }
     for (const [i, letter] of [...order].entries()) {
+      if (i === 1 && inspectBeforeDispute) await inspectHistory();
       const outcome = await page.evaluate(async (id) => {
         globalThis.fixturePublisher = id;
         const req = await retiredDevice.prepareRead();
         return retiredDevice.receivePage(new Uint8Array(await fixtureRead([...req])));
       }, actors[role(letter)]);
+      assert.equal(outcome.recorded, i === 0);
       assert.equal(outcome.kind, i === 0 ? 'received' : 'publisher-stopped');
     }
     const evidence = await page.evaluate(() => ({
@@ -33,6 +56,15 @@ export async function checkPublisherQuarantine(
     assert(evidence.first.includes(order[0] + '-marker'));
     assert(!evidence.first.includes(order[1] + '-marker'));
     assert.deepEqual(evidence.notice, { refusedPublisher: actors[role(order[1])] });
+    if (inspectBeforeDispute) {
+      const disputed = actors[role(order[1])];
+      assert.equal(await savedPosition(disputed), 0);
+      await page.evaluate(() => MembershipActivation.closeEditor());
+      await open();
+      assert.equal(await page.evaluate(() => navigator.onLine), false);
+      assert.equal(await savedPosition(disputed), 0);
+      assert.equal(await page.evaluate(() => retiredDevice.workspace.read().master), evidence.first);
+    }
     return;
   }
   if (scenario === 'batched') {
@@ -50,12 +82,11 @@ export async function checkPublisherQuarantine(
         doc.destroy();
       }
     }
-    const savedPosition = () =>
-      page.evaluate((id) => globalThis.savedPublisherPosition(id), actors.existing);
     const text = () => page.evaluate(() => retiredDevice.workspace.read().master);
     const first = await readPeer(actors.existing);
     assert.equal(first.kind, 'received');
     const next = () => page.evaluate(() => retiredDevice.receiveNext('generated-test-access'));
+    if (inspectBeforeDispute) await inspectHistory();
     const retry = await next();
     assert.equal(retry.kind, 'retry-single', JSON.stringify(retry));
     assert.equal(retry.recorded, false);
@@ -318,6 +349,7 @@ export async function checkPublisherQuarantine(
     } finally {
       doc.destroy();
     }
+    if (inspectBeforeDispute && value === 'BX') await inspectHistory();
     const result = await readPeer(actors.existing);
     assert.equal(result.recorded, value === 'A' || legacy);
     assert.equal(result.kind, value === 'A' || legacy ? 'received' : 'publisher-stopped');
@@ -372,6 +404,7 @@ export async function checkPublisherQuarantine(
   await page.evaluate(() => MembershipActivation.closeEditor());
   await open();
   assert.equal(await page.evaluate(() => navigator.onLine), false);
+  if (inspectBeforeDispute) assert.equal(await savedPosition(), 1);
   const reopened = await inspect();
   assert(reopened.text.includes(expected + '!'), JSON.stringify(reopened));
   assert(reopened.text.includes('Third-device writing.'));

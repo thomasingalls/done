@@ -14,7 +14,7 @@ export async function reducedDeviceInstall(
   t,
   membershipReadingFixture,
   checkOrdinaryConflict = false,
-  { hintBeforeRead = false } = {},
+  { hintBeforeRead = false, inspectBeforeDispute = false, proofFault } = {},
 ) {
   const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch({ headless: true });
@@ -263,6 +263,8 @@ export async function reducedDeviceInstall(
       readPeer,
       open,
       connectTransport,
+      inspectBeforeDispute,
+      proofFault,
     });
     if (hintBeforeRead) {
       // Manual discovery, hinted range, isolated good prefix, disputed entry, cold retry.

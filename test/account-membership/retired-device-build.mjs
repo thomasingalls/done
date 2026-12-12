@@ -75,13 +75,14 @@ export async function retiredDeviceBundle(conflictFixture = false, hintBeforeRea
           if (!id.endsWith('/src/crdt/accountReceive.ts')) return;
           // Recreate a pre-quarantine admission, writing ordinary encrypted records. After
           // reopening no fixture flag changes the cold reader or its signed evidence.
-          if (conflictFixture)
-            source = source.replaceAll(
-              'await identityProof?.contradicts(',
-              '!globalThis.legacyAdmissionFixture && await identityProof?.contradicts(',
-            );
           if (conflictFixture) {
-            if (conflictFixture === 'batched') {
+            if (source.split('proof.contradicts(').length !== 2)
+              throw Error('Missing receipt admission control');
+            source = source.replace(
+              'proof.contradicts(',
+              '!globalThis.legacyAdmissionFixture && proof.contradicts(',
+            );
+            if (['batched', 'live', 'AB', 'BA'].includes(conflictFixture)) {
               // Read one authenticated publisher cursor from the current owner, including after
               // quarantine stops that owner from preparing another request for the publisher.
               const marker = '  const prepareRead = async (';
@@ -93,6 +94,21 @@ export async function retiredDeviceBundle(conflictFixture = false, hintBeforeRea
       publisherState(view.inbound, base, publisher).prefix.position));
 ${marker}`,
               );
+            }
+            if (conflictFixture === 'AB') {
+              // Drop only the proof, leaving a byte-identical verified view and valid authority.
+              for (const [site, hook] of [
+                ['let baselineReading = false;', `globalThis.dropReceiptProof = () => {
+                  if (!identityProof) throw Error('Expected a live ordinary proof');
+                  globalThis.proofFault = undefined;
+                  clearOrdinary();
+                };`],
+                ['const proof = identityProof;', "if (globalThis.proofFault === 'before-check') globalThis.dropReceiptProof();"],
+                ['identity?.check();\n                if (r.expires', "if (globalThis.proofFault === 'before-commit') globalThis.dropReceiptProof();"],
+              ]) {
+                if (source.split(site).length !== 2) throw Error('Proof fault marker: ' + site);
+                source = source.replace(site, hook + '\n' + site);
+              }
             }
             if (conflictFixture === 'unattributed') {
               source = source.replace(
@@ -109,8 +125,8 @@ ${marker}`,
             const control = process.env.IDENTITY_QUARANTINE_CONTROL;
             const omissions = {
               admission: [
-                'await identityProof?.contradicts(',
-                'false && await identityProof?.contradicts(',
+                'proof.contradicts(',
+                'false && proof.contradicts(',
               ],
               stop: ['    stoppedPublishers.add(publisher);', '    void publisher;'],
               maintenance: [

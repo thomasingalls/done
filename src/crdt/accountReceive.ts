@@ -1072,6 +1072,9 @@ async function openAccountReceiveOwner(
       };
       let validationComplete = false;
       try {
+        // A byte-identical view may outlive its ordinary proof. Rebuild from the saved
+        // prefix now, before a disputed arrival could be mistaken for legacy history.
+        if (!identityProof) verified.clear();
         await verified.verify(
           records,
           view ?? {},
@@ -2578,6 +2581,25 @@ async function openAccountReceiveOwner(
       }
     }).finally(() => bytes.fill(0));
   };
+  // Reduced owners use their separate baseline validation. Ordinary admission needs
+  // a live pre-append proof, including after a cooperative yield and up to native commit.
+  const incomingIdentity = (task: SessionTask, updates: readonly Bytes[]) => {
+    if (baselineReading) return;
+    const proof = identityProof;
+    if (!proof) throw new ReceiveAuthorityChanged();
+    const authorityAtEntry = retentionAuthority;
+    const check = () => {
+      if (identityProof !== proof || retentionAuthority !== authorityAtEntry)
+        throw new ReceiveAuthorityChanged();
+    };
+    return {
+      check,
+      conflict: proof.contradicts(
+        updates,
+        cpuCheckpoint(task) ?? (() => task.step(() => undefined)),
+      ),
+    };
+  };
   const api = Object.freeze({
     ...account,
     close: () => carrier.close(),
@@ -2694,13 +2716,11 @@ async function openAccountReceiveOwner(
               },
             };
           }
-          if (
-            result.kind === 'received' &&
-            (await identityProof?.contradicts(
-              result.updates,
-              cpuCheckpoint(task) ?? (() => task.step(() => undefined)),
-            ))
-          ) {
+          const identity =
+            result.kind === 'received' ? incomingIdentity(task, result.updates) : undefined;
+          const conflict = identity && (await identity.conflict);
+          identity?.check();
+          if (conflict) {
             task.step(() => stopPublisher(r.publisher, true));
             promote([]);
             return { kind: 'publisher-stopped' as const, recorded: false, status: describe(s) };
@@ -2720,10 +2740,12 @@ async function openAccountReceiveOwner(
               after,
               checkCommit: () => {
                 stamp.check();
+                identity?.check();
                 if (r.expires <= Date.now()) throw new ReceiveRequestExpired();
               },
               beforeCommit: async () => {
                 stamp.check();
+                identity?.check();
                 await assertCurrent(task);
                 const current = await state(task, owner, route);
                 if (JSON.stringify(describe(current)) !== JSON.stringify(describe(s)))
@@ -3005,13 +3027,10 @@ async function openAccountReceiveOwner(
             };
           }
         }
-        if (
-          updates.length &&
-          (await identityProof?.contradicts(
-            updates,
-            cpuCheckpoint(task) ?? (() => task.step(() => undefined)),
-          ))
-        ) {
+        const identity = updates.length ? incomingIdentity(task, updates) : undefined;
+        const conflict = identity && (await identity.conflict);
+        identity?.check();
+        if (conflict) {
           const isolated = results.length === 1;
           task.step(() => {
             if (isolated) stopPublisher(first.publisher, true);
@@ -3059,11 +3078,13 @@ async function openAccountReceiveOwner(
           after,
           checkCommit: () => {
             stamp.check();
+            identity?.check();
             if (verifiedRequests.some((r) => decodeInboundRequest(r).expires <= Date.now()))
               throw new ReceiveRequestExpired();
           },
           beforeCommit: async () => {
             stamp.check();
+            identity?.check();
             await assertCurrent(task);
             const current = await state(task, owner, route);
             if (JSON.stringify(describe(current)) !== JSON.stringify(describe(s)))
