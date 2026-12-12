@@ -1,0 +1,79 @@
+{
+  "durationSeconds": 120,
+  "cadenceMs": 400,
+  "drainMs": 1544,
+  "directions": [
+    {
+      "inputs": 300,
+      "keydowns": 300,
+      "missingAtStop": 2,
+      "missingAfterDrain": 0,
+      "windows": [
+        {
+          "second": 0,
+          "submitted": 75,
+          "observed": 75,
+          "p50Ms": 1136,
+          "p95Ms": 2194
+        },
+        {
+          "second": 30,
+          "submitted": 75,
+          "observed": 75,
+          "p50Ms": 1092,
+          "p95Ms": 2247
+        },
+        {
+          "second": 60,
+          "submitted": 75,
+          "observed": 75,
+          "p50Ms": 1347,
+          "p95Ms": 1962
+        },
+        {
+          "second": 90,
+          "submitted": 75,
+          "observed": 75,
+          "p50Ms": 1493,
+          "p95Ms": 2606
+        }
+      ]
+    },
+    {
+      "inputs": 300,
+      "keydowns": 300,
+      "missingAtStop": 8,
+      "missingAfterDrain": 0,
+      "windows": [
+        {
+          "second": 0,
+          "submitted": 75,
+          "observed": 75,
+          "p50Ms": 1640,
+          "p95Ms": 2848
+        },
+        {
+          "second": 30,
+          "submitted": 75,
+          "observed": 75,
+          "p50Ms": 2159,
+          "p95Ms": 3609
+        },
+        {
+          "second": 60,
+          "submitted": 75,
+          "observed": 75,
+          "p50Ms": 2187,
+          "p95Ms": 3275
+        },
+        {
+          "second": 90,
+          "submitted": 75,
+          "observed": 75,
+          "p50Ms": 2399,
+          "p95Ms": 3779
+        }
+      ]
+    }
+  ]
+}

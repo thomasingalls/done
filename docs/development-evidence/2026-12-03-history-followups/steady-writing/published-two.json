@@ -1,0 +1,95 @@
+{
+  "durationSeconds": 120,
+  "cadenceMs": 400,
+  "drainMs": 1545,
+  "directions": [
+    {
+      "inputs": 300,
+      "keydowns": 300,
+      "missingAtStop": 4,
+      "missingAfterDrain": 0,
+      "windows": [
+        {
+          "second": 0,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 17,
+          "p50Ms": 1034,
+          "p95Ms": 2126
+        },
+        {
+          "second": 30,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 29,
+          "p50Ms": 1198,
+          "p95Ms": 2088
+        },
+        {
+          "second": 60,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 46,
+          "p50Ms": 1344,
+          "p95Ms": 1924
+        },
+        {
+          "second": 90,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 60,
+          "p50Ms": 1581,
+          "p95Ms": 2563
+        }
+      ]
+    },
+    {
+      "inputs": 300,
+      "keydowns": 300,
+      "missingAtStop": 6,
+      "missingAfterDrain": 0,
+      "windows": [
+        {
+          "second": 0,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 15,
+          "p50Ms": 1707,
+          "p95Ms": 2346
+        },
+        {
+          "second": 30,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 28,
+          "p50Ms": 2084,
+          "p95Ms": 4111
+        },
+        {
+          "second": 60,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 45,
+          "p50Ms": 2256,
+          "p95Ms": 3291
+        },
+        {
+          "second": 90,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 57,
+          "p50Ms": 2395,
+          "p95Ms": 3467
+        }
+      ]
+    }
+  ]
+}
