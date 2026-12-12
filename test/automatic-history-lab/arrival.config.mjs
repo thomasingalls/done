@@ -1,5 +1,6 @@
 // Diagnostic builds for the generated steady-writing fixture only. No account data crosses the
 // probe. Extract only its reserved synthetic markers after durable receipt, before byte erasure.
+import { instrumentReceiveActivity } from './receive-activity-probe.mjs';
 import { instrumentPickup } from './pickup-probe.mjs';
 import { defineConfig } from 'vite';
 import application from '../../vite.config.ts';
@@ -25,6 +26,10 @@ const probe = () => ({
       if (code.split(anchor).length !== 2) throw Error('Arrival anchor drift: ' + anchor);
       code = code.replace(anchor, insert);
     };
+    if (process.env.LAB_RECEIVE_ACTIVITY === '1') {
+      if (process.env.LAB_PICKUP !== '1') throw Error('Read activity requires pickup mode');
+      if (instrumentReceiveActivity(id, replace)) return { code, map: null };
+    }
     if (process.env.LAB_FIXED_PROBE && id.endsWith('/src/crdt/accountEnvelopePreparation.ts')) {
       const anchor = 'assertAdmittedEnvelope({ ...networkRoute(route), seq: number }, body);';
       // Compare only in memory on a disposable fixture. No hashes in the timing output.

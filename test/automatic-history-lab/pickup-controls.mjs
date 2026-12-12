@@ -1,3 +1,4 @@
+import { summarizeActivity } from './receive-activity.mjs';
 import assert from 'node:assert/strict';
 import { pickupTimeline, summarizePickup, summarizePeerWork } from './pickup-summary.mjs';
 
@@ -232,5 +233,108 @@ assert.throws(
   () => pickupTimeline([...detail, [8.5, 'deliveryWork', 'checkPosition']])(8, 35, 3),
   assert.AssertionError,
 );
+
+{
+  // Worker shapes only. The quiet peer enters verification later, without
+  // a second fetch. Two fetch attempts in the same group remain two calls.
+  const activity = (start, source, result, overrides = {}) => [
+    start + 5,
+    'receiveActivity',
+    {
+      start,
+      source,
+      results: result,
+      self: null,
+      pending: false,
+      prepared: 1,
+      singles: 1,
+      batches: 0,
+      planned: 0,
+      returned: 0,
+      stored: 0,
+      decisions: 0,
+      ...overrides,
+    },
+  ];
+  const empty = [['empty', 0]];
+  const events = [
+    [0, 'selection'],
+    [1, 'transport'],
+    activity(0, 'peer', empty),
+    [6, 'start', 'send'],
+    [7, 'content'],
+    [10, 'selection'],
+    [11, 'transport'],
+    activity(10, 'self', empty, {
+      self: 'recent',
+      singles: 0,
+      batches: 1,
+      planned: 1,
+      returned: 1,
+      stored: 1,
+    }),
+    [20, 'selection'],
+    activity(20, 'quiet', [['received', 1]], { singles: 0, prepared: 0 }),
+    [30, 'selection'],
+    [31, 'transport'],
+    activity(30, 'self', [['received', 1]], { self: 'pending', pending: true, decisions: 1 }),
+    [40, 'selection'],
+    [41, 'transport'],
+    activity(
+      40,
+      'peer',
+      [
+        ['received', 3],
+        ['empty', 0],
+      ],
+      { singles: 2, prepared: 2 },
+    ),
+    [50, 'selection'],
+    [51, 'transport'],
+    activity(50, 'peer', [], { singles: 2 }),
+    [60, 'selection'],
+    [61, 'transport'],
+    activity(60, 'self', empty, { self: 'due' }),
+    [70, 'selection'],
+    [71, 'transport'],
+    activity(70, 'peer', empty),
+    [80, 'selection'],
+    [81, 'transport'],
+    [82, 'content'],
+    activity(80, 'self', empty, { self: 'fresh' }),
+    [90, 'selection'],
+    [91, 'transport'],
+  ];
+  const m = summarizeActivity(events);
+  assert.deepEqual(m.unpaired, { selected: 1, transport: 1 });
+  assert.equal(m.sources.peer.empty, 2);
+  assert.equal(m.sources.peer.other, 1);
+  assert.equal(m.sources.peer.progress, 1);
+  assert.equal(m.sources.peer.positions, 3);
+  assert.equal(m.sources.peer.singles, 6);
+  assert.equal(m.sources.quiet.progress, 1);
+  assert.equal(m.sources.quiet.singles, 0);
+  assert.equal(m.sources.self.batches, 1);
+  assert.equal(m.reasons.pending.decisions, 1);
+  assert.equal(m.reasons.due.empty, 1);
+  assert.equal(m.following.peer, 2);
+  assert.equal(m.probesUsed.progress, 1);
+  assert.deepEqual(m.freshAfterEmpty, { noHint: 1, hint: 1, sendBetween: 1, single: 1, batch: 1 });
+  assert.equal(m.solo.ms, 5);
+  assert.equal(m.paired.ms, 5);
+  assert.throws(() => summarizeActivity([]));
+  assert.throws(() =>
+    summarizeActivity([[1, 'selection'], activity(0, 'self', empty, { self: 'pending' })]),
+  );
+  assert.throws(() => summarizeActivity([[1, 'selection'], activity(0, 'tail', empty)]));
+  assert.throws(() =>
+    summarizeActivity([
+      [1, 'selection'],
+      [2, 'selection'],
+      activity(0, 'peer', empty),
+      activity(1, 'peer', empty),
+    ]),
+  );
+}
 
 console.log('Pickup timing controls passed');

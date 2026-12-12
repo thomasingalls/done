@@ -1,3 +1,4 @@
+import { summarizeActivity } from './receive-activity.mjs';
 import assert from 'node:assert/strict';
 import { pickupTimeline, summarizePickup, summarizePeerWork } from './pickup-summary.mjs';
 
@@ -163,6 +164,9 @@ export function summarizeArrival({ start, end, events, accepted, views, pickup =
     return {
       role,
       all: window(start, Infinity),
+      ...(process.env.LAB_RECEIVE_ACTIVITY === '1'
+        ? { activity: summarizeActivity(events[peer]) }
+        : {}),
       ...(measurePickup
         ? { pickup: summarizePickup(rows), peerWork: summarizePeerWork(rows, events[peer]) }
         : {}),
