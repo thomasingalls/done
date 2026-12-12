@@ -1,0 +1,18 @@
+# Phase 819 · Where does interrupted audit work go?
+
+[Phase 818](../2026-12-12-history-proof-repair/README.md) found 28 incomplete semantic attempts on the repaired owner. Its 731 ms only counted time inside the full verifier. The drain ended when cards arrived. It therefore could not distinguish a problem with audit completion from a short observation period.
+
+## Read first
+
+- [Warm content](../../../src/crdt/warmContent.ts) checks at most 16 rows per slice with a 128 KiB budget except for a first large row. Only a successful slice advances the cursor. Ordinary loads and background work share it. A completed pass resets that cursor. The physical finish line stays fixed while appends continue.
+- [The capture owner](../../../src/crdt/accountCapture.ts) runs a separate background job per turn. The [start rule](../../../src/crdt/warmAuditStart.ts) normally waits for one quiet second and foreground settlement. At 1,024 pending rows or positions a turn may start even under pressure. This gives no permission to finish. [Interruption guards](../../../src/crdt/contentMaintenance.ts) still check for input or lifecycle changes and queued foreground work.
+- [The receive owner](../../../src/crdt/accountReceive.ts) independently requests a full read after physical completion when a semantic audit is due. It compares with an independently reconstructed ledger. At interruption the ordinary view can remain adopted, but the independent candidate is discarded. Other full verifications can reset pressure.
+
+## Questions and method
+
+1. Measure the path to semantic verification, including scheduler starts, actual queue occupancy, cursor advances, first interrupting guard, physical rereads, saved-view validation, copies, full replay, comparison and release. Separate time queued from time occupying the queue. Distinguish the foreground request that arrives during a hold from a key actually waiting. Measure work before and after the replay timer independently.
+2. Count physical passes and saved slices between semantic attempts. Check whether a repeated attempt can start without another completed pass. Distinguish interruption at the first guard from work lost later. Count physical full reads and rows returned even if the inner verifier never starts. Observe whether a queued foreground job, new local writing or a lifecycle event interrupted each attempt.
+3. Start with two repeats of the [phase 818](../2026-12-12-history-proof-repair/README.md) repaired configuration. Keep the 120 s typing period, two generated desktop Chromium profiles, one card per 400 ms on each, maintenance enabled and simulated 40 ms per direction. Capture arrival at drain as before. Leave both open for another 45 s with no input. Record the first successful reference equality check after pressure and any repeated calls during quiet. Censor unfinished work explicitly. No forced success, disabling sync, changed clock or reduced validation.
+4. If neither quiet period shows success on a device with outstanding work, investigate the concrete blocking event before proposing a repair. If the attempts mainly fail early, look for a scheduling change which preserves the deadline, front-of-queue check and every integrity check. If substantial work is repeatedly lost, identify the smallest safe boundary to reuse and how a concurrent append affects that boundary. No runtime change in this investigation.
+
+Record only aggregate timings, counts and categories. Do not retain content, identities, request bodies or absolute event times. Size and contention in this generated pair do not establish phone timing.
