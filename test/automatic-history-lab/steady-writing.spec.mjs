@@ -8,6 +8,7 @@ import { startAccountGateway } from '../../scripts/lib/account-gateway.mjs';
 import { openFixture } from '../history-create-lab/open';
 import { delayService } from './arrival-delay.mjs';
 import { startLabService } from './service.mjs';
+import { summarizeAudits } from './audit-summary.mjs';
 import { summarizeArrival } from './arrival-summary.mjs';
 
 const origin = 'http://localhost:54611';
@@ -155,6 +156,26 @@ test('time both directions during sustained writing on disposable profiles', asy
       );
       arrival = summarizeArrival({ start, end, events, accepted, views, pickup });
     }
+    let audits;
+    if (process.env.LAB_AUDIT_PROBE === '1') {
+      assert.ok(process.env.LAB_READBACK_PROBE === '1' && pickup);
+      const quiet = Number(process.env.LAB_AUDIT_QUIET_MS ?? 45000);
+      assert.ok(Number.isInteger(quiet) && quiet >= 1000 && quiet <= 60000);
+      const drained = end + drainMs;
+      await delay(quiet);
+      audits = await Promise.all(
+        pages.map(async (page) => {
+          const events = await page.evaluate(() =>
+            window
+              .arrivalEvents()
+              .filter(([, k]) =>
+                ['auditTurn', 'auditPass', 'auditProgress', 'semanticReplay'].includes(k),
+              ),
+          );
+          return summarizeAudits(events, start, end, drained, Date.now());
+        }),
+      );
+    }
     const directions = views.map((view, device) => {
       const samples = Object.entries(view.entered);
       const windows = Array.from({ length: seconds / 30 }, (_, i) => i * 30).map((second) => {
@@ -206,6 +227,7 @@ test('time both directions during sustained writing on disposable profiles', asy
           drainMs,
           directions,
           arrival,
+          ...(audits ? { audits } : {}),
         },
         null,
         2,
