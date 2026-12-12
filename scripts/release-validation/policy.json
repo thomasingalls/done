@@ -320,6 +320,9 @@
     ],
     "test/automatic-history-lab/release-cycle.spec.mjs": [
       "test/automatic-history-lab/release.config.mjs"
+    ],
+    "test/automatic-history-lab/steady-writing.spec.mjs": [
+      "test/automatic-history-lab/steady.config.mjs"
     ]
   },
   "vectorGenerators": {

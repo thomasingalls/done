@@ -18,6 +18,8 @@ The agents' reports behind these items are kept in
 
 ### History snapshots and pruning
 
+The [2026-12-03 follow-up results](development-evidence/2026-12-03-history-followups/README.md) cover capacity, resuming shared replay, joining and preserving a returning device's writing, identity disputes, and remaining performance work. The bounded first-join writer is opt-in. The compact and chunked installation designs remain investigations.
+
 - **HIST-INSTALL-LIMIT — a workspace above about 1.33 MiB of document state cannot have a service
   snapshot.** *decision.* A device installs a snapshot as one 4 MiB batch that holds the derived
   update and an install event carrying the same snapshot again as hex ciphertext (phase 544;

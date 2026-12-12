@@ -81,7 +81,7 @@
     },
     {
       "path": "account-protocol/historyCheckpoint.ts",
-      "sha256": "3caf7e63b1a4abf2b4c58facc5c083995d68660bd5f7724daf54ac88897c9eb0"
+      "sha256": "8fc1c5ed40b83479907de93e413b2d0ed32cbb5503c39b79a5becb584eb675ae"
     },
     {
       "path": "account-protocol/historyExchange.ts",
@@ -2073,7 +2073,7 @@
     },
     {
       "path": "src/ui/LocalHistoryMaintenance.tsx",
-      "sha256": "61658248b64d8b9deb0e3d74098be7f71ba20cf236ddf78782518eeaa9177150"
+      "sha256": "f7989dd7df74495364d2e51c87c9450cecab6df2e725f4953efe37adbd71e1de"
     },
     {
       "path": "src/ui/LocalRecovery.tsx",
@@ -2081,7 +2081,7 @@
     },
     {
       "path": "src/ui/Menu.tsx",
-      "sha256": "579a3d262b59e0987d8077c20b02e2d1d29b3f811a24bb62de54cdf5ed85013c"
+      "sha256": "4ec030338226cf1e13d358487eecae0094053146bd970b0c5acb43d7447f90f9"
     },
     {
       "path": "src/ui/MenuSection.tsx",
@@ -2109,7 +2109,7 @@
     },
     {
       "path": "src/ui/SyncNotice.tsx",
-      "sha256": "f22e44add957137902582f87b4835165e03ca00adc7a0fbf5e4e57ee305f897d"
+      "sha256": "26add4b4caf6e3fbf306e592d85a247b9a6186ef3d0fea9ad0a0455eb118baa4"
     },
     {
       "path": "src/ui/UnfiledPanel.tsx",
@@ -2173,7 +2173,7 @@
     },
     {
       "path": "src/ui/pendingCards.ts",
-      "sha256": "a2916666c6f3edc7c91fe02feacaf1c15aa4d605e67f196f5b12b21970b1ba3b"
+      "sha256": "f58e3c79be10c057cca7362db8a21b17e74f8a35b4b9805471453050635fe6c9"
     },
     {
       "path": "src/ui/pendingDeviceWorker.ts",
