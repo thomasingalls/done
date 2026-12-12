@@ -316,3 +316,95 @@ it('withholds the whole page when the owner retires during its final decrypt', a
   ).rejects.toThrow('retired final decrypt');
   expect(calls).toBe(8);
 });
+
+it('resumes a captured replay document and link through a fresh signed suffix, but an expired page cannot stand in for the save', async () => {
+  const rows = history(137);
+  const target = rows.at(-1)!;
+  const replay = async (
+    doc: InstanceType<typeof Y.Doc>,
+    start: number,
+    stop: number,
+    link: string,
+  ) => {
+    const current = context();
+    current.prefix = { position: start, link, observedThrough: target.position };
+    let pages = 0;
+    while (current.prefix.position < stop) {
+      const after = current.prefix.position;
+      const group = rows.slice(after, Math.min(after + 8, stop));
+      const p = frame(group, { through: target.position });
+      const result = await verifyHistoryPage(current, p.request, p.page, target, live);
+      for (const update of result.updates) {
+        Y.applyUpdate(doc, update);
+        update.fill(0);
+      }
+      current.prefix = {
+        position: result.position,
+        link: result.link,
+        observedThrough: result.through,
+      };
+      pages++;
+    }
+    return { pages, prefix: current.prefix };
+  };
+  const full = new Y.Doc({ gc: false });
+  const first = new Y.Doc({ gc: false });
+  const reopened = new Y.Doc({ gc: false });
+  try {
+    for (const doc of [full, first]) Y.applyUpdate(doc, sources().baseline);
+    expect((await replay(full, 0, 137, ZERO)).pages).toBe(18);
+    const saved = await replay(first, 0, 128, ZERO);
+    expect(saved.pages).toBe(16);
+    const bytes = Y.encodeStateAsUpdate(first);
+    Y.applyUpdate(reopened, bytes);
+    bytes.fill(0);
+    const result = await replay(reopened, saved.prefix.position, 137, saved.prefix.link);
+    expect(result.pages).toBe(2);
+    expect(result.prefix.link).toBe(target.link);
+    expect(
+      Buffer.from(Y.encodeStateAsUpdate(reopened)).equals(Buffer.from(Y.encodeStateAsUpdate(full))),
+    ).toBe(true);
+    await expect(replay(reopened, 128, 137, ZERO)).rejects.toThrow();
+    const p = frame(rows.slice(0, 8), { through: 137 });
+    await expect(
+      verifyHistoryPage(context(), p.request, p.page, target, {
+        assertCurrent() {},
+        now: () => Number.MAX_SAFE_INTEGER,
+      }),
+    ).rejects.toThrow();
+  } finally {
+    first.destroy();
+    full.destroy();
+    reopened.destroy();
+  }
+});
+
+it('carries pending inserts and deletions through a private replay image until their prefix arrives', () => {
+  const writer = new Y.Doc({ gc: false });
+  const partial = new Y.Doc({ gc: false });
+  const reopened = new Y.Doc({ gc: false });
+  try {
+    const updates: Uint8Array[] = [];
+    writer.on('update', (u: Uint8Array) => updates.push(u.slice()));
+    const text = writer.getText('master');
+    text.insert(0, 'ab');
+    text.insert(2, 'c');
+    text.delete(0, 1);
+    Y.applyUpdate(partial, updates[1]!);
+    Y.applyUpdate(partial, updates[2]!);
+    expect(partial.store.pendingStructs).not.toBeNull();
+    expect(partial.store.pendingDs).not.toBeNull();
+    Y.applyUpdate(reopened, Y.encodeStateAsUpdate(partial));
+    expect(reopened.store.pendingStructs).not.toBeNull();
+    expect(reopened.store.pendingDs).not.toBeNull();
+    Y.applyUpdate(reopened, updates[0]!);
+    expect(reopened.store.pendingStructs).toBeNull();
+    expect(reopened.store.pendingDs).toBeNull();
+    expect(reopened.getText('master').toString()).toBe('bc');
+    expect(Y.encodeStateAsUpdate(reopened)).toEqual(Y.encodeStateAsUpdate(writer));
+  } finally {
+    reopened.destroy();
+    partial.destroy();
+    writer.destroy();
+  }
+});
