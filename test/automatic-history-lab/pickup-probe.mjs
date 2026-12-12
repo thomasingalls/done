@@ -1,6 +1,9 @@
+import { instrumentSendWork } from './delivery-work.mjs';
+
 // Extra boundaries for disposable steady-writing Workers. Observe the existing
 // decision and original fetch. Never call a gate, read storage or decode a message.
 export function instrumentPickup(id, replace) {
+  if (process.env.LAB_SEND_DETAIL === '1') instrumentSendWork(id, replace);
   const before = (anchor, code) => replace(anchor, code + ' ' + anchor);
   const after = (anchor, code) => replace(anchor, anchor + ' ' + code);
   if (id.endsWith('/src/crdt/accountSyncDriver.ts')) {

@@ -22,7 +22,7 @@ export function pickupTimeline(events) {
     if (kind === 'start') {
       assert.equal(lane, undefined);
       assert.equal(grant?.chosen, x);
-      lane = { ...grant, name: x, start: at, index: passes.length, operations: [] };
+      lane = { ...grant, name: x, start: at, index: passes.length, operations: [], details: [] };
       passes.push(lane);
       change(at, x === 'send' ? 'sendOther' : 'receiveOther');
       grant = undefined;
@@ -40,6 +40,7 @@ export function pickupTimeline(events) {
       change(at, typeof x === 'number' ? 'armed' : x, { due: at + Number(x) });
     if (!lane) continue; // An open turn at listener attachment is unknown.
     if (lane.name === 'send') {
+      if (kind === 'deliveryWork') lane.details.push([at, x]);
       if (kind === 'operation') {
         lane.operations.push([at, x]);
         change(at, x);

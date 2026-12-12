@@ -185,4 +185,52 @@ assert.throws(
   () => summarizePickup([row({ ...one, sendInFlight: 19 }, 50, 20, 6)]),
   assert.AssertionError,
 );
+// The same send begins before the incoming position is accepted. Moving
+// acceptance into its response chain must exclude everything done earlier.
+const deliverySteps = (from, names) => names.map((name, i) => [from + i, 'deliveryWork', name]);
+const load = ['ownedLoad', 'project', 'checkCurrent', 'checkPosition'];
+const save = ['witness', 'append', 'beforeCommit', 'proposal', 'commit', 'readback'];
+const detail = [
+  [1, 'grant', 'send', false],
+  [1, 'start', 'send'],
+  [2, 'operation', 'opPrepareEnvelope'],
+  [3, 'operation', 'opPrepareSubmission'],
+  ...deliverySteps(4, [...load, ...save]),
+  [14, 'operation', 'opSubmit'],
+  [15, 'operation', 'sendNetwork'],
+  [16, 'operation', 'recordReply'],
+  ...deliverySteps(17, [...load, 'expected', 'decision', ...save]),
+  [29, 'operation', 'opDeliveryStatus'],
+  [30, 'end', 'send', 'progress'],
+  [31, 'grant', 'receive', true],
+  [31, 'start', 'receive'],
+  [32, 'prepare'],
+  [33, 'selection', 'peer', false, 2, 0, 4],
+  [34, 'transport'],
+  [35, 'page'],
+];
+const clip = pickupTimeline(detail);
+const observed = clip(7.5, 35, 3);
+assert.equal(observed.flight.delivery.submission.checkPosition, 0.5);
+assert.equal(observed.flight.delivery.submission.ownedLoad, 0);
+assert.equal(observed.flight.delivery.record.ownedLoad, 1);
+assert.equal(observed.flight.delivery.record.readback, 1);
+const late = clip(21.75, 35, 4);
+assert.equal(late.flight.delivery.record.expected, 0.25);
+assert.equal(late.flight.delivery.record.project, 0);
+assert.equal(late.flight.delivery.submission.commit, 0);
+assert.equal(
+  summarizePickup([row(observed, 50, 22.5, 4), row(late, 42, 8.25, 4)]).all.inFlight.delivery.record
+    .expected,
+  0.6,
+);
+assert.throws(
+  () => pickupTimeline(detail.filter((e) => e[2] !== 'expected'))(8, 35, 3),
+  assert.AssertionError,
+);
+assert.throws(
+  () => pickupTimeline([...detail, [8.5, 'deliveryWork', 'checkPosition']])(8, 35, 3),
+  assert.AssertionError,
+);
+
 console.log('Pickup timing controls passed');

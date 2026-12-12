@@ -59,6 +59,7 @@ export function inFlightSend(send, next, commit, fetched, signal) {
   const envelope = suffix(envelopeDone);
   const submission = suffix(submissionDone);
   return {
+    delivery: deliveryBreakdown(send, from, ms),
     grant: send.at,
     ms,
     post,
@@ -117,6 +118,7 @@ export function summarizeFlight(rows) {
     }),
   );
   return {
+    ...meanParts(flights, meanAll),
     cards: flights.length,
     sends: distinct(flights),
     positions: new Set(rows.filter((r) => r.flight).map((r) => r.position)).size,
@@ -137,4 +139,61 @@ export function summarizeFlight(rows) {
     afterSignalMean: perStage((k) => meanAll((f) => f.post[k])),
     opportunities,
   };
+}
+
+// The generated fresh-send probe must cover the normal success sequence.
+// Refuse to assign a missing or unexpected marker to a convenient neighbour.
+const load = ['ownedLoad', 'project', 'checkCurrent', 'checkPosition'];
+const save = ['witness', 'append', 'beforeCommit', 'proposal', 'commit', 'readback'];
+const labels = {
+  submission: [...load, ...save],
+  record: [...load, 'expected', 'decision', ...save],
+};
+function deliveryBreakdown(send, from, ms) {
+  if (!send.details.length) return;
+  const detail = {};
+  let i = 0;
+  for (const [stage, start, end] of [
+    ['submission', 'opPrepareSubmission', 'opSubmit'],
+    ['record', 'recordReply', 'opDeliveryStatus'],
+  ]) {
+    const index = send.operations.findIndex(([, name]) => name === start);
+    assert.ok(
+      index >= 0 && send.operations[index + 1]?.[1] === end,
+      'Missing completed delivery operation',
+    );
+    const events = [[send.operations[index][0], 'enter']];
+    for (const label of labels[stage]) {
+      const marker = send.details[i++];
+      assert.equal(marker?.[1], label, 'Inconsistent delivery observation at ' + label);
+      events.push(marker);
+    }
+    const parts = {};
+    for (const [j, [at, name]] of events.entries()) {
+      const stop = events[j + 1]?.[0] ?? send.operations[index + 1][0];
+      assert.ok(at <= stop, 'Reversed delivery markers');
+      parts[name] = Math.max(0, stop - Math.max(from, at));
+    }
+    agrees(sum(Object.values(parts)), ms[stage]);
+    detail[stage] = parts;
+  }
+  assert.equal(i, send.details.length);
+  return detail;
+}
+
+function meanParts(flights, meanAll) {
+  if (!flights.some((f) => f.delivery)) return {};
+  const delivery = {};
+  for (const [name, keys] of Object.entries(labels)) {
+    delivery[name] = Object.fromEntries(
+      ['enter', ...keys].map((key) => [
+        key,
+        meanAll((f) => {
+          assert.ok(f.delivery || !f.ms[name], 'Missing delivery work');
+          return f.delivery?.[name][key] ?? 0;
+        }),
+      ]),
+    );
+  }
+  return { delivery };
 }
