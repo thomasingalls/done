@@ -1,0 +1,477 @@
+[
+  {
+    "arm": "a",
+    "position": 1003,
+    "timings": {
+      "startupPreflightCensus": 0,
+      "startupRecheckCensus": 0,
+      "physicalRead": 0,
+      "validateUpdates": 16.2,
+      "sourceParse": 23,
+      "copyRecords": 0.1,
+      "loadElapsed": 213.9,
+      "startupCustodyAndLedger": 0,
+      "receiptTurnWalk": 0,
+      "installOwned": 56.7,
+      "warmShapeCheck": 59.7,
+      "verifyCompare": 29.7,
+      "storageQueueWait": 0.5,
+      "storageOperation": 316.4,
+      "readProjection": 0,
+      "selectProjection": 10.3,
+      "verifyPrefix": 18.5,
+      "extendLedger": 11.3,
+      "opDeliveryStatus": 30.2,
+      "opSpoolStatus": 8.6,
+      "envelopeSelection": 22.2,
+      "opPrepareEnvelope": 202.9,
+      "proposalCheck": 15.9,
+      "opPrepareSubmission": 67.1,
+      "sendNetwork": 681.4,
+      "expectedChain": 0.1,
+      "opSubmit": 738.6,
+      "sendStep": 1379.7,
+      "loads": 18,
+      "warm": 18,
+      "selected": 18,
+      "rowsAudited": 288,
+      "compares": 11,
+      "prefixes": 7,
+      "authorityChecks": 11,
+      "prefixLinks": 3,
+      "copiedBytes": 18579
+    },
+    "loads": [
+      {
+        "operation": "opDeliveryStatus",
+        "selection": true,
+        "ms": 22.8
+      },
+      {
+        "operation": "opSpoolStatus",
+        "selection": true,
+        "ms": 8.4
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 11.5
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 5.8
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 6.1
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 18.6
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 6
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 15.9
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 19.3
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 7.4
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 18.4
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 7.6
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 19.4
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 8.2
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 7.4
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 6.6
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 17.3
+      },
+      {
+        "operation": "opDeliveryStatus",
+        "selection": true,
+        "ms": 7.2
+      }
+    ],
+    "shapes": {
+      "pairs": 1,
+      "sites": {
+        "sources": {
+          "n": 1,
+          "shape": {
+            "mean": 3.4,
+            "p95": 3.4
+          },
+          "countIntervals": {
+            "mean": 2.5,
+            "p95": 2.5
+          },
+          "loaded": {
+            "mean": 11.5,
+            "p95": 11.5
+          },
+          "gap": {
+            "mean": 0,
+            "p95": 0
+          },
+          "change": {
+            "first": 1
+          },
+          "rowDelta": {
+            "0,0,0": 1
+          },
+          "authority": {
+            "0": 1
+          },
+          "rollingRows": {
+            "16": 1
+          }
+        },
+        "publication": {
+          "n": 1,
+          "shape": {
+            "mean": 3,
+            "p95": 3
+          },
+          "countIntervals": {
+            "mean": 2.4,
+            "p95": 2.4
+          },
+          "loaded": {
+            "mean": 5.8,
+            "p95": 5.8
+          },
+          "gap": {
+            "mean": 4.8,
+            "p95": 4.8
+          },
+          "change": {
+            "same": 1
+          },
+          "rowDelta": {
+            "0,0,0": 1
+          },
+          "authority": {
+            "1": 1
+          },
+          "rollingRows": {
+            "16": 1
+          }
+        },
+        "allocation": {
+          "n": 1,
+          "shape": {
+            "mean": 3.1,
+            "p95": 3.1
+          },
+          "countIntervals": {
+            "mean": 2.6,
+            "p95": 2.6
+          },
+          "loaded": {
+            "mean": 6.1,
+            "p95": 6.1
+          },
+          "gap": {
+            "mean": 30.6,
+            "p95": 30.6
+          },
+          "change": {
+            "newCounter": 1
+          },
+          "rowDelta": {
+            "0,0,0": 1
+          },
+          "authority": {
+            "1": 1
+          },
+          "rollingRows": {
+            "16": 1
+          }
+        },
+        "allocationReadback": {
+          "n": 1,
+          "shape": {
+            "mean": 3,
+            "p95": 3
+          },
+          "countIntervals": {
+            "mean": 2.6,
+            "p95": 2.6
+          },
+          "loaded": {
+            "mean": 18.6,
+            "p95": 18.6
+          },
+          "gap": {
+            "mean": 2.1,
+            "p95": 2.1
+          },
+          "change": {
+            "newView": 1
+          },
+          "rowDelta": {
+            "0,1,0": 1
+          },
+          "authority": {
+            "0": 1
+          },
+          "rollingRows": {
+            "16": 1
+          }
+        },
+        "grant": {
+          "n": 1,
+          "shape": {
+            "mean": 3,
+            "p95": 3
+          },
+          "countIntervals": {
+            "mean": 2.3,
+            "p95": 2.3
+          },
+          "loaded": {
+            "mean": 6,
+            "p95": 6
+          },
+          "gap": {
+            "mean": 4.7,
+            "p95": 4.7
+          },
+          "change": {
+            "newCounter": 1
+          },
+          "rowDelta": {
+            "0,0,0": 1
+          },
+          "authority": {
+            "1": 1
+          },
+          "rollingRows": {
+            "16": 1
+          }
+        },
+        "envelope": {
+          "n": 1,
+          "shape": {
+            "mean": 3.2,
+            "p95": 3.2
+          },
+          "countIntervals": {
+            "mean": 2.6,
+            "p95": 2.6
+          },
+          "loaded": {
+            "mean": 15.9,
+            "p95": 15.9
+          },
+          "gap": {
+            "mean": 7.4,
+            "p95": 7.4
+          },
+          "change": {
+            "newView": 1
+          },
+          "rowDelta": {
+            "0,1,0": 1
+          },
+          "authority": {
+            "1": 1
+          },
+          "rollingRows": {
+            "16": 1
+          }
+        },
+        "envelopeReadback": {
+          "n": 1,
+          "shape": {
+            "mean": 3.3,
+            "p95": 3.3
+          },
+          "countIntervals": {
+            "mean": 2.6,
+            "p95": 2.6
+          },
+          "loaded": {
+            "mean": 19.3,
+            "p95": 19.3
+          },
+          "gap": {
+            "mean": 2.4,
+            "p95": 2.4
+          },
+          "change": {
+            "newView": 1
+          },
+          "rowDelta": {
+            "0,0,1": 1
+          },
+          "authority": {
+            "0": 1
+          },
+          "rollingRows": {
+            "16": 1
+          }
+        },
+        "signing": {
+          "n": 1,
+          "shape": {
+            "mean": 3.8,
+            "p95": 3.8
+          },
+          "countIntervals": {
+            "mean": 2.6,
+            "p95": 2.6
+          },
+          "loaded": {
+            "mean": 18.4,
+            "p95": 18.4
+          },
+          "gap": {
+            "mean": 332.8,
+            "p95": 332.8
+          },
+          "change": {
+            "newView": 1
+          },
+          "rowDelta": {
+            "2,0,1": 1
+          },
+          "authority": {
+            "0": 1
+          },
+          "rollingRows": {
+            "16": 1
+          }
+        },
+        "proposal": {
+          "n": 1,
+          "shape": {
+            "mean": 3.2,
+            "p95": 3.2
+          },
+          "countIntervals": {
+            "mean": 2.6,
+            "p95": 2.6
+          },
+          "loaded": {
+            "mean": 7.6,
+            "p95": 7.6
+          },
+          "gap": {
+            "mean": 12.8,
+            "p95": 12.8
+          },
+          "change": {
+            "newCounter": 1
+          },
+          "rowDelta": {
+            "0,0,0": 1
+          },
+          "authority": {
+            "3": 1
+          },
+          "rollingRows": {
+            "16": 1
+          }
+        },
+        "submissionReadback": {
+          "n": 1,
+          "shape": {
+            "mean": 3.7,
+            "p95": 3.7
+          },
+          "countIntervals": {
+            "mean": 2.7,
+            "p95": 2.7
+          },
+          "loaded": {
+            "mean": 19.5,
+            "p95": 19.5
+          },
+          "gap": {
+            "mean": 8.2,
+            "p95": 8.2
+          },
+          "change": {
+            "newView": 1
+          },
+          "rowDelta": {
+            "0,0,1": 1
+          },
+          "authority": {
+            "0": 1
+          },
+          "rollingRows": {
+            "16": 1
+          }
+        }
+      },
+      "total": {
+        "mean": 32.7,
+        "p95": 32.7
+      },
+      "calls": {
+        "mean": 128.7,
+        "p95": 128.7
+      },
+      "first": [
+        1109,
+        3108,
+        3008
+      ],
+      "last": [
+        1109,
+        3108,
+        3008
+      ],
+      "intervening": {
+        "1": 1
+      },
+      "changesWithIntervening": {
+        "newView": 1
+      },
+      "changesWithoutIntervening": {}
+    }
+  }
+]
