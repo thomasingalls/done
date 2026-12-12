@@ -1,0 +1,362 @@
+{
+  "series": {
+    "base": {
+      "pass": 4,
+      "fail": 0,
+      "observations": {}
+    },
+    "submission": {
+      "pass": 2,
+      "fail": 0,
+      "observations": {
+        "false": {
+          "before": true,
+          "after": true,
+          "ready": "ready",
+          "restored": true,
+          "trace": [
+            "readback"
+          ]
+        },
+        "true": {
+          "before": true,
+          "after": false,
+          "ready": "ready",
+          "restored": true,
+          "trace": [
+            "refresh",
+            "readback",
+            "full"
+          ]
+        }
+      }
+    },
+    "receive": {
+      "pass": 0,
+      "fail": 4,
+      "observations": {
+        "live": {
+          "before": true,
+          "after": false,
+          "restored": true,
+          "trace": [
+            "refresh",
+            "full"
+          ],
+          "result": "received",
+          "recorded": true,
+          "live": {
+            "position": 2,
+            "notice": "saved",
+            "partial": true,
+            "offline": false
+          },
+          "cold": {
+            "position": 2,
+            "notice": "saved",
+            "partial": true,
+            "offline": true
+          }
+        },
+        "batched": {
+          "before": true,
+          "after": false,
+          "restored": true,
+          "trace": [
+            "refresh",
+            "full"
+          ],
+          "result": "received",
+          "recorded": true,
+          "live": {
+            "position": 3,
+            "notice": "saved",
+            "partial": false,
+            "offline": false
+          },
+          "cold": {
+            "position": 3,
+            "notice": "saved",
+            "partial": false,
+            "offline": true
+          }
+        },
+        "AB": {
+          "before": true,
+          "after": false,
+          "restored": true,
+          "trace": [
+            "refresh",
+            "full"
+          ],
+          "result": "received",
+          "recorded": true,
+          "live": {
+            "position": 1,
+            "notice": "saved",
+            "partial": false,
+            "offline": false
+          },
+          "cold": {
+            "position": 1,
+            "notice": "saved",
+            "partial": false,
+            "offline": true
+          }
+        },
+        "BA": {
+          "before": true,
+          "after": false,
+          "restored": true,
+          "trace": [
+            "refresh",
+            "full"
+          ],
+          "result": "received",
+          "recorded": true,
+          "live": {
+            "position": 1,
+            "notice": "saved",
+            "partial": false,
+            "offline": false
+          },
+          "cold": {
+            "position": 1,
+            "notice": "saved",
+            "partial": false,
+            "offline": true
+          }
+        }
+      }
+    },
+    "unchanged": {
+      "pass": 4,
+      "fail": 0,
+      "observations": {
+        "live": {
+          "before": true,
+          "after": true,
+          "restored": true,
+          "trace": [],
+          "result": "publisher-stopped",
+          "recorded": false,
+          "live": {
+            "position": 1,
+            "notice": "refused",
+            "partial": false,
+            "offline": false
+          }
+        },
+        "batched": {
+          "before": true,
+          "after": true,
+          "restored": true,
+          "trace": [],
+          "result": "retry-single",
+          "recorded": false,
+          "live": {
+            "position": 1,
+            "notice": "other",
+            "partial": false,
+            "offline": false
+          }
+        },
+        "AB": {
+          "before": true,
+          "after": true,
+          "restored": true,
+          "trace": [],
+          "result": "publisher-stopped",
+          "recorded": false,
+          "live": {
+            "position": 0,
+            "notice": "refused",
+            "partial": false,
+            "offline": false
+          }
+        },
+        "BA": {
+          "before": true,
+          "after": true,
+          "restored": true,
+          "trace": [],
+          "result": "publisher-stopped",
+          "recorded": false,
+          "live": {
+            "position": 0,
+            "notice": "refused",
+            "partial": false,
+            "offline": false
+          }
+        }
+      }
+    }
+  },
+  "bc3c6d25": {
+    "base": {
+      "pass": 4,
+      "fail": 0,
+      "observations": {}
+    },
+    "receive": {
+      "pass": 0,
+      "fail": 4,
+      "observations": {
+        "live": {
+          "before": true,
+          "after": false,
+          "restored": true,
+          "trace": [
+            "refresh",
+            "full"
+          ],
+          "result": "received",
+          "recorded": true,
+          "live": {
+            "position": 2,
+            "notice": "saved",
+            "partial": true,
+            "offline": false
+          },
+          "cold": {
+            "position": 2,
+            "notice": "saved",
+            "partial": true,
+            "offline": true
+          }
+        },
+        "batched": {
+          "before": true,
+          "after": false,
+          "restored": true,
+          "trace": [
+            "refresh",
+            "full"
+          ],
+          "result": "received",
+          "recorded": true,
+          "live": {
+            "position": 3,
+            "notice": "saved",
+            "partial": false,
+            "offline": false
+          },
+          "cold": {
+            "position": 3,
+            "notice": "saved",
+            "partial": false,
+            "offline": true
+          }
+        },
+        "AB": {
+          "before": true,
+          "after": false,
+          "restored": true,
+          "trace": [
+            "refresh",
+            "full"
+          ],
+          "result": "received",
+          "recorded": true,
+          "live": {
+            "position": 1,
+            "notice": "saved",
+            "partial": false,
+            "offline": false
+          },
+          "cold": {
+            "position": 1,
+            "notice": "saved",
+            "partial": false,
+            "offline": true
+          }
+        },
+        "BA": {
+          "before": true,
+          "after": false,
+          "restored": true,
+          "trace": [
+            "refresh",
+            "full"
+          ],
+          "result": "received",
+          "recorded": true,
+          "live": {
+            "position": 1,
+            "notice": "saved",
+            "partial": false,
+            "offline": false
+          },
+          "cold": {
+            "position": 1,
+            "notice": "saved",
+            "partial": false,
+            "offline": true
+          }
+        }
+      }
+    },
+    "unchanged": {
+      "pass": 4,
+      "fail": 0,
+      "observations": {
+        "live": {
+          "before": true,
+          "after": true,
+          "restored": true,
+          "trace": [],
+          "result": "publisher-stopped",
+          "recorded": false,
+          "live": {
+            "position": 1,
+            "notice": "refused",
+            "partial": false,
+            "offline": false
+          }
+        },
+        "batched": {
+          "before": true,
+          "after": true,
+          "restored": true,
+          "trace": [],
+          "result": "retry-single",
+          "recorded": false,
+          "live": {
+            "position": 1,
+            "notice": "other",
+            "partial": false,
+            "offline": false
+          }
+        },
+        "AB": {
+          "before": true,
+          "after": true,
+          "restored": true,
+          "trace": [],
+          "result": "publisher-stopped",
+          "recorded": false,
+          "live": {
+            "position": 0,
+            "notice": "refused",
+            "partial": false,
+            "offline": false
+          }
+        },
+        "BA": {
+          "before": true,
+          "after": true,
+          "restored": true,
+          "trace": [],
+          "result": "publisher-stopped",
+          "recorded": false,
+          "live": {
+            "position": 0,
+            "notice": "refused",
+            "partial": false,
+            "offline": false
+          }
+        }
+      }
+    }
+  }
+}

@@ -2,6 +2,8 @@
 
 **One of 1,432 submission readbacks took 1,141.4 ms. Its full ledger replay took 1,118.9 ms.** The other 1,431 took at most 30.5 ms. The outlier loaded an already open view. It made no full physical read. One long replay can land in different operations depending on when the device saves history progress.
 
+**[Follow-up — the same invalidation can let a newly disputed edit reach storage](815-boundary.md)**
+
 [Plan](812-plan.md) · [Method and verification boundaries](813-method.md) · [Recheck the aggregates](check-readbacks.mjs)
 
 ## Why it happens
