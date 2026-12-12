@@ -807,6 +807,7 @@ it.each(['accepted', 'refused', 'lost', 'changed', 'authority', 'concurrent', 'd
         turn.dispose();
       }
     };
+    const reservations: string[] = [];
     const owner = {
       carrier: {
         canSelect: true,
@@ -818,6 +819,7 @@ it.each(['accepted', 'refused', 'lost', 'changed', 'authority', 'concurrent', 'd
           input: Pick<OpenedRecord, 'kind' | 'bytes'>,
           transition: { beforeCommit: (rows: { seq: number; gen: number }[]) => Promise<void> },
         ) {
+          reservations.push(input.kind);
           const at = { seq: f.rows.at(-1)!.seq + 1, gen: 1 };
           await transition.beforeCommit([at]);
           await append({ ...at, kind: input.kind, bytes: input.bytes.slice() });
@@ -902,6 +904,8 @@ it.each(['accepted', 'refused', 'lost', 'changed', 'authority', 'concurrent', 'd
       });
     if (mode === 'lost') expect(requests[1]).toEqual(requests[0]);
     expect(actions).toEqual(['prepare', mode === 'concurrent' ? 'full' : 'response']);
+    // A changed authority must stop before reserving, even if a later commit check would refuse.
+    expect(reservations).toEqual(saved ? ['outbound', 'heads'] : ['outbound']);
     expect(checked).toEqual(saved ? ['outbound', 'heads'] : ['outbound']);
     expect(view.delivery.responses.has(n)).toBe(saved || mode === 'concurrent');
     expect(view.delivery.acceptedThrough).toBe(

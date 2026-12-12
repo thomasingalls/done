@@ -26,7 +26,7 @@ import {
 const inventory = () =>
   buildInventory(process.cwd(), JSON.parse(readFileSync('scripts/release-validation/policy.json')));
 
-test('reviewed Vitest and Node selections preserve the 3194-case file denominator and separate wrapper obligations', () => {
+test('reviewed Vitest and Node selections preserve the 3205-case file denominator and separate wrapper obligations', () => {
   const p = generalTestPolicy(process.cwd()),
     m = compileManifest(process.cwd(), inventory());
   assert.equal(p.vitest.length, 125);
@@ -35,7 +35,7 @@ test('reviewed Vitest and Node selections preserve the 3194-case file denominato
   assert.equal(general.length, 310);
   assert.equal(
     general.reduce((n, s) => n + s.expect.cases.length, 0),
-    3194,
+    3205,
   );
   assert.equal(selectStages(m, 'vitest-reviewed').length, 144);
   assert.equal(
