@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { inFlightSend, summarizeFlight } from './send-overlap.mjs';
 
 // Each page ends at the *same* Worker observation carried by the durable event.
 // Workers can use different BroadcastChannel objects, so order by their clocks.
@@ -21,7 +22,7 @@ export function pickupTimeline(events) {
     if (kind === 'start') {
       assert.equal(lane, undefined);
       assert.equal(grant?.chosen, x);
-      lane = { ...grant, name: x, start: at };
+      lane = { ...grant, name: x, start: at, index: passes.length, operations: [] };
       passes.push(lane);
       change(at, x === 'send' ? 'sendOther' : 'receiveOther');
       grant = undefined;
@@ -39,7 +40,10 @@ export function pickupTimeline(events) {
       change(at, typeof x === 'number' ? 'armed' : x, { due: at + Number(x) });
     if (!lane) continue; // An open turn at listener attachment is unknown.
     if (lane.name === 'send') {
-      if (kind === 'operation') change(at, x);
+      if (kind === 'operation') {
+        lane.operations.push([at, x]);
+        change(at, x);
+      }
       continue;
     }
     if (kind === 'discovery' && state.stage === 'authority') change(at, 'discovery');
@@ -144,6 +148,21 @@ export function pickupTimeline(events) {
       const prev = active[active.indexOf(p) - 1];
       return prev?.result === 'progress' && shortSet.has(prev.lastPage);
     });
+    assert.ok(started.length <= 1);
+    const flight =
+      started[0] &&
+      inFlightSend(started[0], passes[started[0].index + 1], from, fetched, firstSignal);
+    // Attribute each subsequent tie to at most one immediately preceding receive.
+    // Include a preceding receive even if its grant predates the card's acceptance.
+    const ties = { yielded: 0, progress: 0, other: 0 };
+    for (const p of simultaneous) {
+      const prev = passes[p.index - 1];
+      const cause =
+        prev?.name === 'receive' && ['progress', 'yielded'].includes(prev.result)
+          ? prev.result
+          : 'other';
+      ties[cause] += interval(p);
+    }
     const counters = {
       signal: onSignal,
       signalDuringSend:
@@ -187,6 +206,8 @@ export function pickupTimeline(events) {
       send,
       receive,
       counters,
+      flight,
+      ties,
       signalDelay: onSignal ? firstSignal - from : undefined,
       bothDueAfterSignalMs: hinted.reduce((n, p) => n + interval(p), 0),
       bothDueAfterProgressMs: postProgress.reduce((n, p) => n + interval(p), 0),
@@ -215,6 +236,8 @@ function stats(rows) {
     positions: new Set(rows.map((r) => r.position)).size,
     pages: new Set(rows.map((r) => r.fetched)).size,
     elapsed: summary(rows.map((r) => r.elapsed)),
+    inFlight: summarizeFlight(rows),
+    tieMeans: meanByKey(['yielded', 'progress', 'other'], (r, k) => r.ties[k]),
     nextSignalMs: signals.length ? summary(signals) : null,
     stageMean: meanByKey(stages, (r, k) => r.ms[k] ?? 0),
     otherMeans: meanByKey(

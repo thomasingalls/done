@@ -111,4 +111,78 @@ assert.deepEqual(
     displayP95: 42,
   },
 );
+assert.equal(first.flight.atCommit, 'envelope');
+assert.equal(first.flight.atSignal, 'envelope');
+assert.equal(first.flight.afterSignal, 5);
+assert.equal(first.flight.ms.network, 4);
+assert.equal(first.flight.nextReceives, true);
+assert.equal(first.flight.carried, false);
+assert.equal(first.flight.either, 0); // No evidence of either durable boundary.
+assert.equal(first.ties.yielded, 2);
+assert.equal(second.ties.progress, 10);
+assert.equal(second.flight, undefined);
+assert.equal(summary.all.inFlight.wait, 3); // Per card, including a zero.
+assert.equal(summary.all.inFlight.waitWhenHit, 6);
+
+const withSend = (hint, tied = false) =>
+  pickupTimeline([
+    [0, 'grant', 'send', tied],
+    [1, 'start', 'send'],
+    [2, 'operation', 'opDeliveryStatus'],
+    [4, 'operation', 'opSpoolStatus'],
+    [5, 'operation', 'opPrepareEnvelope'],
+    [15, 'operation', 'opPrepareSubmission'],
+    [20, 'operation', 'opSubmit'],
+    [21, 'operation', 'sendNetwork'],
+    [22, 'operation', 'recordReply'],
+    [26, 'operation', 'opDeliveryStatus'],
+    [28, 'end', 'send', 'progress'],
+    [29, 'grant', 'receive', true],
+    [29, 'start', 'receive'],
+    [30, 'prepare'],
+    [31, 'selection', 'peer', false, 2, 0, 4],
+    [32, 'transport'],
+    [35, 'collected'],
+    [35, 'page'],
+    [42, 'end', 'receive', 'progress'],
+    [hint, 'content'],
+  ]);
+const shared = withSend(9);
+const one = shared(8, 35, 3);
+assert.equal(one.flight.remaining, 20);
+assert.equal(one.flight.ms.envelope, 7);
+assert.equal(one.flight.post.envelope, 6);
+assert.equal(one.flight.ms.finalStatus, 2);
+assert.equal(one.flight.envelope, 13);
+assert.equal(one.flight.submission, 8);
+assert.equal(one.flight.either, 13);
+assert.equal(one.flight.carried, true);
+assert.equal(withSend(15)(8, 35, 3).flight.either, 8);
+assert.equal(withSend(20)(8, 35, 3).flight.either, 0);
+assert.equal(withSend(28)(8, 35, 3).flight.signalled, false);
+const tied = withSend(9, true)(8, 35, 3);
+assert.equal(tied.flight.either, 0);
+assert.equal(tied.flight.allEither, 13);
+assert.equal(tied.flight.allSubmission, 8);
+assert.equal(tied.flight.allEnvelope, 13);
+assert.equal(tied.ties.other, 0);
+assert.equal(withSend(9)(21, 35, 3).flight.allEither, 0);
+assert.equal(shared(10, 35, 3).flight.either, 0); // The only hint predates this commit.
+assert.equal(shared(0, 35, 3).flight, undefined); // Equal grant belongs to the later class.
+const group = summarizePickup([row(one, 50, 20, 6), row(shared(8, 35, 4), 55, 20, 6)]).all.inFlight;
+assert.equal(group.positions, 2);
+assert.equal(group.sends, 1);
+assert.deepEqual(group.opportunities.either, {
+  cards: 2,
+  sends: 1,
+  carried: 2,
+  perCard: 13,
+  p95WhenHit: 13,
+  followCount: 1,
+  followP95: 13,
+});
+assert.throws(
+  () => summarizePickup([row({ ...one, sendInFlight: 19 }, 50, 20, 6)]),
+  assert.AssertionError,
+);
 console.log('Pickup timing controls passed');
