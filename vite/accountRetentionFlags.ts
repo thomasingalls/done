@@ -46,6 +46,9 @@ export function accountPreparationFlags(environment: Readonly<Record<string, str
   return {
     'import.meta.env.VITE_ACCOUNT_RETENTION_RESUME': JSON.stringify(resume),
     'import.meta.env.VITE_ACCOUNT_HISTORY_AUTO': JSON.stringify(service),
+    'import.meta.env.VITE_ACCOUNT_JOIN_HANDOFF': JSON.stringify(
+      binary('VITE_ACCOUNT_JOIN_HANDOFF'),
+    ),
   };
 }
 

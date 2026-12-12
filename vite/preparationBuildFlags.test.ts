@@ -4,7 +4,11 @@ import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 const docker = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8');
 it('forwards explicit default-off resume and service switches through the build stage only', () => {
   const stage = docker.split('FROM dependencies AS build\n')[1]!.split('\nFROM ')[0]!;
-  for (const flag of ['VITE_ACCOUNT_RETENTION_RESUME', 'VITE_ACCOUNT_HISTORY_AUTO']) {
+  for (const flag of [
+    'VITE_ACCOUNT_RETENTION_RESUME',
+    'VITE_ACCOUNT_HISTORY_AUTO',
+    'VITE_ACCOUNT_JOIN_HANDOFF',
+  ]) {
     expect(stage).toContain('ARG ' + flag + '=0');
     expect(stage).toContain('ENV ' + flag + '=${' + flag + '}');
     expect(docker.split(' AS runtime\n')[1]).not.toContain('ENV ' + flag);
@@ -25,6 +29,7 @@ it('default local automation and resume never imply service automation', () => {
   expect(decode(accountPreparationFlags({}))).toEqual({
     'import.meta.env.VITE_ACCOUNT_RETENTION_RESUME': '0',
     'import.meta.env.VITE_ACCOUNT_HISTORY_AUTO': '0',
+    'import.meta.env.VITE_ACCOUNT_JOIN_HANDOFF': '0',
   });
   for (const env of [
     { VITE_ACCOUNT_RETENTION_AUTO: '1' },
@@ -53,7 +58,11 @@ it('refuses contradictory resume gates at build time, retaining independent manu
   }
 });
 it('rejects nonbinary new switches and captures the supplied settings by value', () => {
-  for (const key of ['VITE_ACCOUNT_RETENTION_RESUME', 'VITE_ACCOUNT_HISTORY_AUTO'])
+  for (const key of [
+    'VITE_ACCOUNT_RETENTION_RESUME',
+    'VITE_ACCOUNT_HISTORY_AUTO',
+    'VITE_ACCOUNT_JOIN_HANDOFF',
+  ])
     for (const value of ['true', ' 1', '2', '-1'])
       expect(() => accountPreparationFlags({ [key]: value })).toThrow('must be 0 or 1');
   const env = {
@@ -112,4 +121,13 @@ it('the compiled production probe actually enables resume and keeps service auto
   expect(sandbox.Probe!.preparationVerifierIdentity()).toBe(id);
   expect(sandbox.Probe!.hasAutomaticLocalRetention()).toBe(true);
   expect(sandbox.Probe!.hasAutomaticServiceHistory()).toBe(false);
+});
+
+it('selects the partial join writer independently of automatic history', () => {
+  const name = 'import.meta.env.VITE_ACCOUNT_JOIN_HANDOFF';
+  expect(accountPreparationFlags({ VITE_ACCOUNT_HISTORY_AUTO: '1' })[name]).toBe('"0"');
+  expect(accountPreparationFlags({ VITE_ACCOUNT_JOIN_HANDOFF: '1' })[name]).toBe('"1"');
+  expect(() => accountPreparationFlags({ VITE_ACCOUNT_JOIN_HANDOFF: 'true' })).toThrow(
+    'VITE_ACCOUNT_JOIN_HANDOFF',
+  );
 });

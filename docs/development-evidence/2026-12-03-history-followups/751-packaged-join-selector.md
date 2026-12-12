@@ -1,0 +1,7 @@
+# Phase 751. Select the bounded first-join writer in the application image
+
+The released bc3c6d25 application reads the authenticated first-open marker. Its Docker build previously did not declare the selector for the bounded writer. The build stage now accepts VITE_ACCOUNT_JOIN_HANDOFF=0 or 1. Its default is 0, including with automatic History on. The service runtime has no such setting. Invalid settings fail the Vite build. The content reader still requires a verified history anchor before it can hand off.
+
+The flag, worker handoff and signed 4,098-position prefix suites passed 15 checks in 5.78 seconds (`HANDOFF_DEEP_HISTORY=1 node_modules/.bin/vitest run vite/preparationBuildFlags.test.ts test/joinedHandoffVerifiedPrefix.test.ts test/workerAccountHandoff.test.ts`). The deep fixture reopens a 32-position prefix, rejects a substituted link and checks the exact final document. This run exercised the verifier and Vite configuration. It did not enroll production devices.
+
+For a writer rollout keep the deployed bc3c6d25 package available by immutable digest, build the candidate with the selector enabled, and interrupt a genuine first join under that package. Reopen that same unfinished store offline under the actual rollback package, confirm that no editor appears prematurely, reconnect to the signed target and check a subsequent offline edit. Phase 701 showed why dc6003f2 is too old for this purpose. No default, image pin or production account was changed.
