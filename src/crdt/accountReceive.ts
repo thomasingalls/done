@@ -167,6 +167,8 @@ import { createVerifiedRecords, eraseVerified, copyRecords, sameBytes } from './
 import { createVerificationMemo } from './verificationMemo';
 import {
   extendAccountLedger,
+  selectDeliveryProposal,
+  verifyDeliveryProposal,
   indexVerifiedLedger,
   accountLedgerLogicalRows,
   sameAccountLedger,
@@ -3753,6 +3755,30 @@ async function openAccountReceiveOwner(
         }),
       ...(incremental
         ? {
+            verifySelectedProposal: async (task, owner, route, row, position, after) => {
+              if (baselineReading) return false;
+              const proposal = await owner.carrier.select(task, (lease) =>
+                selectDeliveryProposal(
+                  verified,
+                  lease,
+                  position,
+                  row.seq,
+                  verifiedCounter,
+                  memo.ownedBytes(),
+                ),
+              );
+              if (!proposal) return false;
+              return verifyDeliveryProposal(
+                proposal,
+                row,
+                route,
+                after,
+                base,
+                publicKey,
+                subtleFor(task),
+                { memo, current: () => task.step(() => {}) },
+              );
+            },
             loadState: (task, owner) =>
               owner.carrier.select(task, (lease) => ({
                 // Separate detached copies preserve the old census/state ownership boundary.

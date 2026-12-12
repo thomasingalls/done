@@ -146,11 +146,16 @@ export function createVerifiedRecords<T>(
   return {
     clear,
     /** Only a live carrier lease over the exact completely validated view can select by identity. */
-    select<R>(lease: ContentSelection, project: (value: Readonly<T>) => R): R {
+    select<R>(
+      lease: ContentSelection,
+      project: (value: Readonly<T>, boundary: { length: number; lastSeq: number }) => R,
+    ): R {
       if (!retained || identity !== selectionIdentity(lease))
         throw Error('No verified view for this selection');
       const at = ledgerWorkStart();
-      const result = structuredClone(project(value!));
+      const result = structuredClone(
+        project(value!, { length: retained.length, lastSeq: retained.at(-1)?.seq ?? 0 }),
+      );
       measureLedgerWork('selectProjection', at);
       selectionIdentity(lease);
       return result;

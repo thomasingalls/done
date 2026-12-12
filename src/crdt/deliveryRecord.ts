@@ -217,6 +217,18 @@ export async function expectedPosition(spool: SpoolState, position: number, subt
   }
   return null;
 }
+type DeliveryContinuation = {
+  state: DeliveryState;
+  spool: SpoolState;
+  envelopes: Map<number, number>;
+  expected: Map<
+    number,
+    NonNullable<Awaited<ReturnType<typeof expectedPosition>>> & { next: string }
+  >;
+};
+type ReplaySpool = Pick<SpoolState, 'positions'> & {
+  origin?: Pick<SpoolReplayStart, 'position' | 'link'>;
+};
 export async function verifyDelivery(
   c: DeliveryCensus,
   r: CaptureRoute,
@@ -224,22 +236,68 @@ export async function verifyDelivery(
   publicKey: CryptoKey,
   subtle: SubtleCrypto,
   reuse?: { memo: VerificationMemo; current(): void },
-  continuation?: {
-    state: DeliveryState;
-    spool: SpoolState;
-    envelopes: Map<number, number>;
-    expected: Map<
-      number,
-      NonNullable<Awaited<ReturnType<typeof expectedPosition>>> & { next: string }
-    >;
-  },
+  continuation?: DeliveryContinuation,
+): Promise<DeliveryState> {
+  return replayDelivery(c, r, a, publicKey, subtle, reuse, continuation);
+}
+
+/** A detached view of the next active attempt only. The predecessor supplies the
+ * acceptance link. Replay still computes the subject and authenticates the proposed wire. */
+export interface DeliveryWindow {
+  position: SpoolState['positions'][number];
+  previous: string;
+  envelopeSeq: number;
+  state: DeliveryState;
+}
+export async function verifyDeliveryWindow(
+  window: DeliveryWindow,
+  event: DeliveryCensus['entries'][number],
+  r: CaptureRoute,
+  a: DecisionAuthority,
+  publicKey: CryptoKey,
+  subtle: SubtleCrypto,
+  reuse: { memo: VerificationMemo; current(): void },
+): Promise<void> {
+  if (
+    event.entry.position !== window.position.position ||
+    event.entry.position !== window.state.acceptedThrough + 1
+  )
+    captureError('Delivery window changed');
+  const spool = {
+    origin: { position: window.state.acceptedThrough, link: window.previous },
+    positions: [window.position],
+  };
+  await replayDelivery(
+    { spool, ledger: [event.record], entries: [event] },
+    r,
+    a,
+    publicKey,
+    subtle,
+    reuse,
+    {
+      state: window.state,
+      spool,
+      envelopes: new Map([[event.entry.position, window.envelopeSeq]]),
+      expected: new Map(),
+    },
+  );
+}
+
+async function replayDelivery(
+  c: Pick<DeliveryCensus, 'ledger' | 'entries'> & { spool: ReplaySpool },
+  r: CaptureRoute,
+  a: DecisionAuthority,
+  publicKey: CryptoKey,
+  subtle: SubtleCrypto,
+  reuse?: { memo: VerificationMemo; current(): void },
+  continuation?: Omit<DeliveryContinuation, 'spool'> & { spool: Pick<SpoolState, 'positions'> },
 ): Promise<DeliveryState> {
   countLedgerWork('deliveryVerifications');
   const state = continuation?.state ?? emptyDelivery(),
     entries = new Map(c.entries.map((e) => [e.record.seq, e])),
     envelopes = continuation?.envelopes ?? new Map<number, number>();
   // Replay each attempt at its own point in the append-only ledger, not using its final successor.
-  const active: SpoolState = {
+  const active: ReplaySpool = {
     ...c.spool,
     positions: c.spool.positions.map((p, i) =>
       continuation?.spool.positions[i]

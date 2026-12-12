@@ -5,7 +5,8 @@ import {
   type SpoolWitness,
   sameSpoolWitness,
 } from './contentRecord';
-import { sameBytes } from './verifiedRecords';
+import { eraseVerified, sameBytes, type createVerifiedRecords } from './verifiedRecords';
+import type { ContentSelection } from './contentSelection';
 import {
   captureError,
   decodeSourceCapsule,
@@ -25,11 +26,15 @@ import {
 import {
   decodeDeliveryEntry,
   verifyDelivery,
+  verifyDeliveryWindow,
+  type DeliveryWindow,
+  publicationState,
   expectedPosition,
   type DeliveryState,
 } from './deliveryRecord';
 import {
   captureInboundLedgerRecord,
+  hasInboundFork,
   inboundEntryExtent,
   type InboundState,
   type inspectInbound,
@@ -101,7 +106,7 @@ export type AccountRecordOwnership = 'shared' | 'cloned';
  * the physical rows, the raw record bytes or the indexed sources with a bound. */
 export function accountLedgerLogicalRows(
   view: AccountLedgerView,
-  records: readonly OpenedRecord[],
+  records: Pick<readonly OpenedRecord[], 'length'>,
   proofBytes = 0,
   recordOwnership: AccountRecordOwnership = 'shared',
 ): number {
@@ -296,6 +301,104 @@ export async function indexVerifiedLedger(
     witness: { ...counter.spool },
     epoch,
   };
+}
+
+type DeliveryProposal = DeliveryWindow & { witness: SpoolWitness };
+/** Synchronous selector for the fresh, fully validated carrier lease. Only the next
+ * ordinary position is eligible. All other shapes continue through record replay. */
+export function selectDeliveryProposal(
+  verified: Pick<ReturnType<typeof createVerifiedRecords<AccountLedgerView>>, 'select'>,
+  lease: ContentSelection,
+  position: number,
+  seq: number,
+  counter: ContentCounter | undefined,
+  proofBytes: number,
+): DeliveryProposal | undefined {
+  return verified.select(lease, (view, boundary) => {
+    const { indexes, delivery, census } = view;
+    const spool = census.delivery.spool;
+    if (
+      !indexes ||
+      view.baseline ||
+      spool.origin ||
+      counter?.v !== 2 ||
+      position !== delivery.acceptedThrough + 1 ||
+      publicationState(delivery) !== 'ready' ||
+      hasInboundFork(view.inbound) ||
+      !(seq > boundary.lastSeq)
+    )
+      return;
+    const target = spool.positions[position - 1];
+    const envelopeSeq = indexes.envelopes.get(position);
+    const previous = position === 1 ? ZERO_REFUSAL : indexes.expected.get(position - 1)?.next;
+    if (
+      !target?.wire ||
+      target.position !== position ||
+      target.retries?.length ||
+      envelopeSeq === undefined ||
+      previous === undefined ||
+      delivery.responses.has(position)
+    )
+      return;
+    accountLedgerLogicalRows(view, { length: boundary.length + 1 }, proofBytes);
+    if (!sameSpoolWitness(indexes.witness, counter.spool))
+      captureError('Spool ledger commitment changed');
+    // No refusal or prior response is possible in this window. A duplicate
+    // submission must still be rejected. Leave unrelated submission bytes behind.
+    const prior = delivery.submissions.get(position);
+    return {
+      position: target,
+      previous,
+      envelopeSeq,
+      witness: indexes.witness,
+      state: {
+        ...delivery,
+        submissions: prior ? new Map([[position, prior]]) : new Map(),
+        responses: new Map(),
+      },
+    };
+  });
+}
+
+/** Consume only a detached projection. No candidate is installed or carried
+ * across reservations. A conflict still requires the complete reference path. */
+export async function verifyDeliveryProposal(
+  proposal: DeliveryProposal,
+  row: OpenedRecord,
+  route: CaptureRoute,
+  after: SpoolWitness,
+  base: InboundContext,
+  signer: CryptoKey,
+  subtle: SubtleCrypto,
+  reuse: { memo: VerificationMemo; current(): void },
+): Promise<boolean> {
+  let entry: ReturnType<typeof decodeDeliveryEntry> | undefined;
+  try {
+    reuse.current();
+    inboundReceiptByteWork(row.bytes, base);
+    entry = decodeDeliveryEntry(row.bytes, route, base.authority);
+    const epoch = fields(row)[5] as number;
+    if (route.history && epoch !== route.epoch)
+      captureError('Account ledger crosses installed authority');
+    if (row.kind !== (entry.type === 'submission' ? 'outbound' : 'heads'))
+      captureError('Delivery record misplaced');
+    const witness = await extendSpoolWitness(proposal.witness, row.bytes, subtle);
+    if (!sameSpoolWitness(witness, after)) captureError('Spool ledger commitment changed');
+    await verifyDeliveryWindow(
+      proposal,
+      { record: row, entry, epoch },
+      route,
+      base.authority,
+      signer,
+      subtle,
+      reuse,
+    );
+    reuse.current();
+    return !proposal.state.conflict;
+  } finally {
+    eraseVerified(proposal);
+    entry?.wire.fill(0);
+  }
 }
 
 /** Profiling wrapper only (phase 554); the continuation itself is unchanged below. */

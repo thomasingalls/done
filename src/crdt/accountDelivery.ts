@@ -74,6 +74,15 @@ export interface DeliveryContext {
     task: SessionTask,
     owner: Owner,
   ): Promise<{ census: ReturnType<typeof inspectDelivery>; state: DeliveryState }>;
+  /** Fresh selection inside each precommit attempt. False requires raw replay. */
+  verifySelectedProposal?(
+    task: SessionTask,
+    owner: Owner,
+    route: CaptureRoute,
+    row: OpenedRecord,
+    position: number,
+    after: import('./contentRecord').SpoolWitness,
+  ): Promise<boolean>;
   /** Private speculative check. A successful proposal never installs a durable cached view. */
   verifyProposed?(
     records: readonly OpenedRecord[],
@@ -219,31 +228,42 @@ export function createDeliveryOperations(context: DeliveryContext) {
           beforeCommit: async (sealed) => {
             await context.assertCurrent(task);
             const proposalAt = ledgerWorkStart();
-            const rows = await owner.carrier.load(task);
+            let rows: OpenedRecord[] | undefined;
             try {
-              // Validate the transition against a fresh census at its actual reserved sequence.
-              const proposed = [
-                ...rows,
-                {
-                  kind: entry.type === 'submission' ? ('outbound' as const) : ('heads' as const),
-                  bytes,
-                  seq: sealed[0]!.seq,
-                  gen: sealed[0]!.gen,
-                },
-              ];
-              if (!(await context.verifyProposed?.(rows, proposed, route, task, after)))
-                await task.wait(() =>
-                  verifyDelivery(
-                    inspect(proposed, route, context.authority()),
-                    route,
-                    context.authority(),
-                    context.publicKey(),
-                    subtleFor(task),
-                    context.reuse?.(task),
-                  ),
-                );
+              const row: OpenedRecord = {
+                kind: entry.type === 'submission' ? 'outbound' : 'heads',
+                bytes,
+                seq: sealed[0]!.seq,
+                gen: sealed[0]!.gen,
+              };
+              const checked =
+                entry.type !== 'retry' &&
+                owner.carrier.canSelect &&
+                (await context.verifySelectedProposal?.(
+                  task,
+                  owner,
+                  route,
+                  row,
+                  entry.position,
+                  after,
+                ));
+              if (!checked) {
+                rows = await owner.carrier.load(task);
+                const proposed = [...rows, row];
+                if (!(await context.verifyProposed?.(rows, proposed, route, task, after)))
+                  await task.wait(() =>
+                    verifyDelivery(
+                      inspect(proposed, route, context.authority()),
+                      route,
+                      context.authority(),
+                      context.publicKey(),
+                      subtleFor(task),
+                      context.reuse?.(task),
+                    ),
+                  );
+              }
             } finally {
-              for (const r of rows) r.bytes.fill(0);
+              if (rows) for (const r of rows) r.bytes.fill(0);
               measureLedgerWork('proposalCheck', proposalAt);
             }
             if (!sameSpoolWitness(before, await owner.carrier.spoolWitness(task)))
