@@ -5,7 +5,7 @@ import { verifyHistoryPage, verifyInboundPage } from '../src/crdt/accountInbound
 import { Y } from '../src/crdt/yjs';
 import { INBOUND_ENVELOPE_LIMIT } from '../src/crdt/inboundRecord';
 import { decodeInboundRecord } from '../src/crdt/inboundRecord';
-import { A, entry, packet, sources, ZERO, type FixtureEntry } from './account-inbound/fixtures';
+import { A, B, entry, packet, sources, ZERO, type FixtureEntry } from './account-inbound/fixtures';
 import { context, json, live, reframe } from './account-inbound-codecs/oracle';
 const key = (byte: string) =>
   createPrivateKey({
@@ -406,5 +406,48 @@ it('carries pending inserts and deletions through a private replay image until t
     reopened.destroy();
     partial.destroy();
     writer.destroy();
+  }
+});
+
+it('verifies a second publisher editing and carrying structs authored by the first', async () => {
+  const author = new Y.Doc({ gc: false });
+  const peer = new Y.Doc({ gc: false });
+  const receiver = new Y.Doc({ gc: false });
+  try {
+    author.clientID = 411;
+    author.getText('master').insert(0, 'abc');
+    const original = Y.encodeStateAsUpdate(author);
+    Y.applyUpdate(peer, original);
+    peer.clientID = 412;
+    peer.getText('master').delete(1, 1);
+    peer.getText('master').insert(1, 'X');
+    const merged = Y.encodeStateAsUpdate(peer);
+    const decoded = Y.decodeUpdate(merged);
+    expect(new Set(decoded.structs.map((item) => item.id.client))).toEqual(new Set([411, 412]));
+    expect(decoded.ds.clients.get(411)).toHaveLength(1);
+    for (const [publisher, update] of [
+      [A, original],
+      [B, merged],
+    ] as const) {
+      const row = entry({ publisher, updates: [Uint8Array.from(update)] }, 1, ZERO);
+      const wire = packet(row);
+      const checked = await verifyHistoryPage(
+        context(publisher),
+        wire.request,
+        wire.page,
+        row,
+        live,
+      );
+      for (const accepted of checked.updates) {
+        Y.applyUpdate(receiver, accepted);
+        accepted.fill(0);
+      }
+    }
+    expect(receiver.getText('master').toString()).toBe('aXc');
+    expect(Y.encodeStateAsUpdate(receiver)).toEqual(merged);
+  } finally {
+    author.destroy();
+    peer.destroy();
+    receiver.destroy();
   }
 });
