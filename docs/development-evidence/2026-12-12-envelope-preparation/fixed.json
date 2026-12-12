@@ -1,0 +1,522 @@
+[
+  {
+    "arm": "a",
+    "position": 1003,
+    "timings": {
+      "startupPreflightCensus": 0,
+      "startupRecheckCensus": 0,
+      "physicalRead": 0,
+      "validateUpdates": 16.2,
+      "sourceParse": 23.8,
+      "copyRecords": 0,
+      "loadElapsed": 259.7,
+      "startupCustodyAndLedger": 0,
+      "receiptTurnWalk": 0,
+      "installOwned": 46.8,
+      "readProjection": 0.1,
+      "warmShapeCheck": 56.6,
+      "verifyCompare": 30.6,
+      "storageQueueWait": 0.1,
+      "storageOperation": 383.8,
+      "selectProjection": 42.5,
+      "verifyPrefix": 17,
+      "extendLedger": 10.2,
+      "opDeliveryStatus": 34,
+      "opSpoolStatus": 11,
+      "envelopeSelection": 23.3,
+      "opPrepareEnvelope": 219.8,
+      "proposalCheck": 19.1,
+      "opPrepareSubmission": 72.6,
+      "sendNetwork": 798.4,
+      "expectedChain": 22.5,
+      "opSubmit": 902.3,
+      "sendStep": 1239.9,
+      "loads": 17,
+      "warm": 17,
+      "selected": 17,
+      "rowsAudited": 272,
+      "compares": 11,
+      "prefixes": 6,
+      "authorityChecks": 11,
+      "prefixLinks": 1005,
+      "copiedBytes": 16506
+    },
+    "loads": [
+      {
+        "operation": "opDeliveryStatus",
+        "selection": true,
+        "ms": 24
+      },
+      {
+        "operation": "opSpoolStatus",
+        "selection": true,
+        "ms": 10.7
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 12.6
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 8.8
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 8.9
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 21.2
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 9
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 17.9
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 20.9
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 26.9
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 9.3
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 19.3
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 9.4
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 24.4
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 8.5
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 18.2
+      },
+      {
+        "operation": "opDeliveryStatus",
+        "selection": true,
+        "ms": 9.7
+      }
+    ]
+  },
+  {
+    "arm": "b",
+    "position": 1003,
+    "timings": {
+      "startupPreflightCensus": 0,
+      "startupRecheckCensus": 0,
+      "physicalRead": 0,
+      "validateUpdates": 1.6,
+      "sourceParse": 2.4,
+      "copyRecords": 0.1,
+      "loadElapsed": 246,
+      "startupCustodyAndLedger": 0,
+      "receiptTurnWalk": 0,
+      "installOwned": 46.9,
+      "readProjection": 0,
+      "warmShapeCheck": 55.3,
+      "verifyCompare": 29.3,
+      "storageQueueWait": 0.3,
+      "storageOperation": 341.4,
+      "selectProjection": 33.7,
+      "verifyPrefix": 15.4,
+      "extendLedger": 10.1,
+      "opDeliveryStatus": 32.6,
+      "opSpoolStatus": 10.9,
+      "envelopeSelection": 0.4,
+      "opPrepareEnvelope": 177,
+      "proposalCheck": 19.9,
+      "opPrepareSubmission": 67.6,
+      "sendNetwork": 642,
+      "expectedChain": 24.4,
+      "opSubmit": 741.4,
+      "sendStep": 1029.7,
+      "loads": 17,
+      "warm": 17,
+      "selected": 17,
+      "rowsAudited": 272,
+      "compares": 11,
+      "prefixes": 6,
+      "authorityChecks": 11,
+      "prefixLinks": 1005,
+      "copiedBytes": 16506
+    },
+    "loads": [
+      {
+        "operation": "opDeliveryStatus",
+        "selection": true,
+        "ms": 22.8
+      },
+      {
+        "operation": "opSpoolStatus",
+        "selection": true,
+        "ms": 10.7
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 10.5
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 8.2
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 8.3
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 19.1
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 7.9
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 18.2
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 18.8
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 24.2
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 10.1
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 18.2
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 8.8
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 23.3
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 8.5
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 19
+      },
+      {
+        "operation": "opDeliveryStatus",
+        "selection": true,
+        "ms": 9.4
+      }
+    ]
+  },
+  {
+    "arm": "b",
+    "position": 1003,
+    "timings": {
+      "startupPreflightCensus": 0,
+      "startupRecheckCensus": 0,
+      "physicalRead": 0,
+      "validateUpdates": 1.4,
+      "sourceParse": 1.8,
+      "copyRecords": 0.1,
+      "loadElapsed": 242,
+      "startupCustodyAndLedger": 0,
+      "receiptTurnWalk": 0,
+      "installOwned": 45.4,
+      "readProjection": 0.4,
+      "warmShapeCheck": 56.6,
+      "verifyCompare": 28.5,
+      "storageQueueWait": 0.2,
+      "storageOperation": 337.2,
+      "selectProjection": 31.9,
+      "verifyPrefix": 15.4,
+      "extendLedger": 9.4,
+      "opDeliveryStatus": 33,
+      "opSpoolStatus": 10.9,
+      "envelopeSelection": 0.4,
+      "opPrepareEnvelope": 171.1,
+      "proposalCheck": 19,
+      "opPrepareSubmission": 62.1,
+      "sendNetwork": 644.9,
+      "expectedChain": 25.9,
+      "opSubmit": 749.9,
+      "sendStep": 1027.2,
+      "loads": 17,
+      "warm": 17,
+      "selected": 17,
+      "rowsAudited": 272,
+      "compares": 11,
+      "prefixes": 6,
+      "authorityChecks": 11,
+      "prefixLinks": 1005,
+      "copiedBytes": 16506
+    },
+    "loads": [
+      {
+        "operation": "opDeliveryStatus",
+        "selection": true,
+        "ms": 23.5
+      },
+      {
+        "operation": "opSpoolStatus",
+        "selection": true,
+        "ms": 10.7
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 9.7
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 8.6
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 8.4
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 18.3
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 7.7
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 17.9
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 18.8
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 22.1
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 8.8
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 17.5
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 9.8
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 23.9
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 8.9
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 18.2
+      },
+      {
+        "operation": "opDeliveryStatus",
+        "selection": true,
+        "ms": 9.2
+      }
+    ]
+  },
+  {
+    "arm": "a",
+    "position": 1003,
+    "timings": {
+      "startupPreflightCensus": 0,
+      "startupRecheckCensus": 0,
+      "physicalRead": 0,
+      "validateUpdates": 18.5,
+      "sourceParse": 25.1,
+      "copyRecords": 0.2,
+      "loadElapsed": 263.3,
+      "startupCustodyAndLedger": 0,
+      "receiptTurnWalk": 0,
+      "installOwned": 48.5,
+      "readProjection": 0.1,
+      "warmShapeCheck": 57.7,
+      "verifyCompare": 30.3,
+      "storageQueueWait": 0,
+      "storageOperation": 382.5,
+      "selectProjection": 41.1,
+      "verifyPrefix": 15.7,
+      "extendLedger": 10.1,
+      "opDeliveryStatus": 37.2,
+      "opSpoolStatus": 12.2,
+      "envelopeSelection": 24.7,
+      "opPrepareEnvelope": 210.4,
+      "proposalCheck": 19.5,
+      "opPrepareSubmission": 65.1,
+      "sendNetwork": 707.7,
+      "expectedChain": 21.6,
+      "opSubmit": 812.8,
+      "sendStep": 1138.1,
+      "loads": 17,
+      "warm": 17,
+      "selected": 17,
+      "rowsAudited": 272,
+      "compares": 11,
+      "prefixes": 6,
+      "authorityChecks": 11,
+      "prefixLinks": 1005,
+      "copiedBytes": 16506
+    },
+    "loads": [
+      {
+        "operation": "opDeliveryStatus",
+        "selection": true,
+        "ms": 27.7
+      },
+      {
+        "operation": "opSpoolStatus",
+        "selection": true,
+        "ms": 12.1
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 14.5
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 9.2
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 7.9
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 21
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 7.9
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 17.9
+      },
+      {
+        "operation": "opPrepareEnvelope",
+        "selection": true,
+        "ms": 20.9
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 23.2
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 9.3
+      },
+      {
+        "operation": "opPrepareSubmission",
+        "selection": true,
+        "ms": 18.3
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 9.1
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 27
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 9.1
+      },
+      {
+        "operation": "opSubmit",
+        "selection": true,
+        "ms": 18.9
+      },
+      {
+        "operation": "opDeliveryStatus",
+        "selection": true,
+        "ms": 9.3
+      }
+    ]
+  }
+]
