@@ -351,6 +351,7 @@ export const Menu = ({
             sync={sync}
             {...(networkLogin ? { login: networkLogin } : {})}
             details
+            writingExport={<WorkspaceExport workspace={workspace} />}
           />
         )}
         {devices?.detached ? (

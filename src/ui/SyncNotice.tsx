@@ -1,7 +1,7 @@
 import { receiveHaltMessage } from '../account/receiveHaltMessage';
 export { receiveHaltMessage } from '../account/receiveHaltMessage';
 import { identityConflictNotice, type DeviceNoticeNames } from '../account/coverageIdentityNotice';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { SyncLane, SyncLaneStatus, SyncRuntime } from '../crdt/accountSyncDriver';
 import type { NetworkLoginView } from '../crdt/accountSessionBridge';
 import { LOGIN_PROBLEM_MESSAGES } from './NetworkLoginNotice';
@@ -29,11 +29,13 @@ export function SyncNotice({
   login,
   names,
   details = false,
+  writingExport,
 }: {
   sync: SyncRuntime;
   login?: NetworkLoginView;
   names?: DeviceNoticeNames;
   details?: boolean;
+  writingExport?: ReactNode;
 }) {
   const status = useSyncExternalStore(sync.onStatus, () => sync.status);
   const loginStatus = useSyncExternalStore(
@@ -132,6 +134,20 @@ export function SyncNotice({
           </div>
         );
       })}
+      {details &&
+        writingExport &&
+        (status.receive.reason === 'history-key-unavailable' ||
+          status.receive.reason === 'history-unverified' ||
+          (status.receive.reason === 'inbound-size' &&
+            status.receive.detail?.cause === 'history-snapshot')) && (
+          <div>
+            <p className="menu-note">
+              Save a Markdown copy of the writing already saved on this device. Copy any input still
+              waiting to save separately.
+            </p>
+            {writingExport}
+          </div>
+        )}
       {signInRequired && (
         <p className="menu-note">
           Sync needs an account passkey check. Your writing remains available offline.

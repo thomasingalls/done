@@ -215,13 +215,15 @@ it('names a receive halt caused by a history snapshot too large to install, with
   expect(receiveHaltMessage(plain)).toBeUndefined();
   expect(receiveHaltMessage({ ...status.receive, reason: 'response-too-large' })).toBeUndefined();
   const retry = vi.fn();
+  const exportWriting = vi.fn();
+  const writingExport = <button onClick={exportWriting}>Export markdown</button>;
   const sync: SyncRuntime = { status, retry, onStatus: () => () => {} };
   try {
     await act(async () =>
       root.render(
         <>
-          <SyncNotice sync={sync} />
-          <SyncNotice sync={sync} details />
+          <SyncNotice sync={sync} writingExport={writingExport} />
+          <SyncNotice sync={sync} details writingExport={writingExport} />
         </>,
       ),
     );
