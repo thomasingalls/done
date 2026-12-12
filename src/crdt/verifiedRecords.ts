@@ -53,28 +53,45 @@ export const sameRecords = (a: readonly OpenedRecord[], b: readonly OpenedRecord
     const s = b[i]!;
     return r.kind === s.kind && r.gen === s.gen && r.seq === s.seq && sameBytes(r.bytes, s.bytes);
   });
-/** Private owner inputs are held on its serialized storage queue for this entire comparison. */
-export async function sameRecordsCooperatively(
+const scanBytes = 65536;
+const scanRows = 64;
+/** Owner inputs stay private on the serialized queue. Compare every row, polling the
+ * CPU budget after at most 64 KiB or 64 rows. Larger rows still yield within a row. */
+async function commonPrefixCooperatively(
   a: readonly OpenedRecord[],
   b: readonly OpenedRecord[],
   checkpoint: CpuCheckpoint,
-): Promise<boolean> {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
+): Promise<number> {
+  const limit = Math.min(a.length, b.length);
+  let rows = 0,
+    bytes = 0;
+  for (let i = 0; i < limit; i++) {
     const left = a[i]!,
       right = b[i]!;
+    const size = left.bytes.length;
+    const large = size > scanBytes / 2;
+    if (rows && (large || rows === scanRows || bytes + size > scanBytes)) {
+      const pause = checkpoint();
+      if (pause) await pause;
+      rows = bytes = 0;
+    }
     if (
       left.kind !== right.kind ||
       left.seq !== right.seq ||
       left.gen !== right.gen ||
-      left.bytes.length !== right.bytes.length
+      size !== right.bytes.length
     )
-      return false;
-    if (!left.bytes.length) left.bytes.subarray(0, 0);
+      return i;
+    if (!large) {
+      if (!sameBytes(left.bytes, right.bytes)) return i;
+      rows++;
+      bytes += size;
+      continue;
+    }
     if (left.bytes !== right.bytes) {
-      for (let at = 0; at < left.bytes.length; at += 65536) {
-        const end = Math.min(at + 65536, left.bytes.length);
-        if (!sameByteSpan(left.bytes, right.bytes, at, end)) return false;
+      for (let at = 0; at < size; at += scanBytes) {
+        const end = Math.min(at + scanBytes, size);
+        if (!sameByteSpan(left.bytes, right.bytes, at, end)) return i;
         const pause = checkpoint();
         if (pause) await pause;
       }
@@ -82,7 +99,18 @@ export async function sameRecordsCooperatively(
     const pause = checkpoint();
     if (pause) await pause;
   }
-  return true;
+  if (rows) {
+    const pause = checkpoint();
+    if (pause) await pause;
+  }
+  return limit;
+}
+export async function sameRecordsCooperatively(
+  a: readonly OpenedRecord[],
+  b: readonly OpenedRecord[],
+  checkpoint: CpuCheckpoint,
+): Promise<boolean> {
+  return a.length === b.length && (await commonPrefixCooperatively(a, b, checkpoint)) === a.length;
 }
 /** Only detached plain verification data enters here: no keys, tasks or application objects. */
 export function eraseVerified(value: unknown): void {
@@ -194,21 +222,22 @@ export function createVerifiedRecords<T>(
         const at = ++revision;
         let prefix = 0;
         const prefixed = ledgerWorkStart();
-        if ((ownResults || options.trackPrefix) && before)
-          while (prefix < Math.min(before.length, records.length)) {
-            const a = before[prefix]!,
-              b = records[prefix]!;
-            if (
-              a.kind !== b.kind ||
-              a.gen !== b.gen ||
-              a.seq !== b.seq ||
-              !(checkpoint
-                ? await sameRecordsCooperatively([a], [b], checkpoint)
-                : sameBytes(a.bytes, b.bytes))
-            )
-              break;
-            prefix++;
-          }
+        if ((ownResults || options.trackPrefix) && before) {
+          if (checkpoint) prefix = await commonPrefixCooperatively(before, records, checkpoint);
+          else
+            while (prefix < Math.min(before.length, records.length)) {
+              const a = before[prefix]!,
+                b = records[prefix]!;
+              if (
+                a.kind !== b.kind ||
+                a.gen !== b.gen ||
+                a.seq !== b.seq ||
+                !sameBytes(a.bytes, b.bytes)
+              )
+                break;
+              prefix++;
+            }
+        }
         if (ownResults && before) {
           countLedgerWork('verifyPrefixes');
           measureLedgerWork('verifyPrefix', prefixed);

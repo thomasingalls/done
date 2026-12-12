@@ -267,6 +267,129 @@ describe('exact comparison span boundaries', () => {
         expect(await sameRecordsCooperatively(input, [changed], () => undefined)).toBe(false);
     }
   });
+  it('checks the CPU budget by bounded runs of rows and bytes, including an appended prefix', async () => {
+    for (const [size, checkpoints] of [
+      [3, 3],
+      [2048, 5],
+      [22000, 65],
+    ] as const) {
+      const input: OpenedRecord[] = Array.from({ length: 129 }, (_, i) => ({
+        kind: 'update',
+        gen: 1,
+        seq: i + 1,
+        bytes: new Uint8Array(size).fill(i),
+      }));
+      let pauses = 0;
+      const checkpoint = async () => {
+        pauses++;
+      };
+      expect(await sameRecordsCooperatively(input, copyRecords(input), checkpoint)).toBe(true);
+      expect(pauses).toBe(checkpoints);
+      const cache = createVerifiedRecords<number>({ ownResults: true });
+      await cache.verify(input, 'base', async () => 0, current);
+      pauses = 0;
+      const appended = [...input, { ...input[0]!, seq: 130 }];
+      await cache.verify(
+        appended,
+        'append',
+        async (_, prefix) => prefix,
+        current,
+        undefined,
+        checkpoint,
+      );
+      expect(cache.read(appended)).toBe(input.length);
+      expect(pauses).toBe(checkpoints);
+      cache.clear();
+    }
+  });
+  it('shares only the initial exact rows when a middle row changes, even with the same token', async () => {
+    const input: OpenedRecord[] = Array.from({ length: 130 }, (_, i) => ({
+      kind: 'update',
+      gen: 1,
+      seq: i + 1,
+      bytes: new Uint8Array(259).fill(i),
+    }));
+    for (const index of [0, 63, 64, 129]) {
+      const original = input[index]!;
+      const modified = original.bytes.slice();
+      modified[258]! ^= 1;
+      for (const change of [
+        { kind: 'outbound' as const },
+        { gen: 2 },
+        { seq: 500 },
+        { bytes: modified },
+        { bytes: modified.subarray(1) },
+      ]) {
+        const cache = createVerifiedRecords<number>({ ownResults: true });
+        await cache.verify(input, 'same', async () => -1, current);
+        const changed = copyRecords(input);
+        changed[index] = { ...original, ...change };
+        expect(sameRecords(input, changed)).toBe(false);
+        await cache.verify(
+          changed,
+          'same',
+          async (_, prefix) => prefix,
+          current,
+          undefined,
+          async () => {},
+        );
+        expect(cache.read(changed)).toBe(index);
+        cache.clear();
+      }
+    }
+  });
+  it('rejects invalidation during a short-row prefix scan before extension', async () => {
+    const input = Array.from({ length: 130 }, () => rows()[0]!);
+    const cache = createVerifiedRecords<number>({ ownResults: true });
+    await cache.verify(input, 'old', async () => 1, current);
+    let extended = false;
+    await expect(
+      cache.verify(
+        [...input, ...rows()],
+        'next',
+        async () => 2,
+        current,
+        async () => {
+          extended = true;
+          return 2;
+        },
+        async () => {
+          cache.clear();
+        },
+      ),
+    ).rejects.toThrow(/invalidated/);
+    expect(extended).toBe(false);
+    expect(() => cache.read(input)).toThrow();
+  });
+  it.each([false, true])(
+    'rechecks the current owner after the last pause (append=%s)',
+    async (append) => {
+      const cache = createVerifiedRecords<number>({ ownResults: true });
+      const input = rows();
+      await cache.verify(input, 'base', async () => 1, current);
+      let active = true;
+      const requireCurrent = () => {
+        if (!active) throw Error('superseded owner');
+      };
+      await expect(
+        cache.verify(
+          append ? [...input, { ...input[0]!, seq: 2 }] : input,
+          append ? 'changed' : 'base',
+          async () => {
+            throw Error('unexpected full verification');
+          },
+          requireCurrent,
+          async () => {
+            throw Error('unexpected extension');
+          },
+          async () => {
+            active = false;
+          },
+        ),
+      ).rejects.toThrow('superseded owner');
+      cache.clear();
+    },
+  );
   it('preserves empty, self and detached-left behavior', async () => {
     const bytes = view(259, 0).bytes;
     expect(sameBytes(bytes, bytes)).toBe(true);

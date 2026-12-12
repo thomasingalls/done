@@ -1669,7 +1669,7 @@
     },
     {
       "path": "src/crdt/verifiedRecords.ts",
-      "sha256": "2bcb0d4d1254f87ef71d2027e01948fe57f86cad505c0d791c4a67e32f637988"
+      "sha256": "0f95b131a5b268b8830841b17709351fa0f69a91056f0ad4ddeb47ee2190dc48"
     },
     {
       "path": "src/crdt/warmAuditScheduler.ts",

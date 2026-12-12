@@ -5,12 +5,16 @@ import { resolve, join } from 'node:path';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
+// The same revision check also guards prefix reuse before extension. Only remove
+// the post-verification guard here, once the pause in observe() has completed.
+const afterVerification =
+  'result ??= await check(candidate, prefix);\n          current();\n          ';
 const faults = {
   abort: ['verifiedRecords.ts', 'if (at === revision) clear();', 'void at;'],
   late: [
     'verifiedRecords.ts',
-    "if (at !== revision) throw Error('Verification view was invalidated');",
-    'void at;',
+    afterVerification + "if (at !== revision) throw Error('Verification view was invalidated');",
+    afterVerification + 'void at;',
   ],
   prefix: ['incrementalAccountLedger.ts', ' || !sameBytes(a.bytes, b.bytes)', ''],
 };
