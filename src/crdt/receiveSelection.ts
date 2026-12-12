@@ -125,7 +125,11 @@ export function createReceiveSelection(now: () => number = Date.now, quietBudget
   // Opaque single-use tokens. Replacing the map fences pre-hint completions without aborting I/O.
   let attempts = new WeakMap<object, QuietReceiveBasis & { at: number }>();
   let lastQuietClock: number | undefined;
+  // A workspace notification carries no publisher or position. Coalesce hints
+  // until one fresh primary peer read can use the existing range verifier.
+  let pendingContent = false;
   const invalidateQuiet = () => {
+    pendingContent = false;
     quiet.clear();
     attempts = new WeakMap();
   };
@@ -137,6 +141,8 @@ export function createReceiveSelection(now: () => number = Date.now, quietBudget
   let next = 0;
   let streak = 0;
   let previous: string | undefined;
+  const capacity = (publisher: string) =>
+    previous === publisher ? RECEIVE_GROUP_LIMIT - streak : RECEIVE_GROUP_LIMIT;
   let productive = false;
   let checkedOwn: { publisher: string; at: number } | undefined;
   const prefetchDue = (context: object, publisher: string, cursor: InboundReadCursor) => {
@@ -217,8 +223,30 @@ export function createReceiveSelection(now: () => number = Date.now, quietBudget
       productive = false;
       checkedOwn = undefined;
     },
-    capacity(publisher: string) {
-      return previous === publisher ? RECEIVE_GROUP_LIMIT - streak : RECEIVE_GROUP_LIMIT;
+    capacity,
+    contentHint() {
+      invalidateQuiet();
+      pendingContent = true;
+    },
+    planRead(
+      publisher: string,
+      backlog: number,
+      { grouped, range, fresh }: { grouped: boolean; range: boolean; fresh: boolean },
+    ) {
+      if (!grouped) return { count: 1, widths: [1] };
+      const remaining = capacity(publisher);
+      const count = Math.min(remaining, Math.max(1, backlog));
+      const widths = receivePageWidths(range, count, backlog);
+      if (range && fresh && pendingContent) {
+        // Consume before signing. A newer notification during I/O belongs to
+        // the next read. Never predict a second cursor beyond the observed tip.
+        pendingContent = false;
+        if (count < RECEIVE_READ_WIDTH) {
+          const width = Math.min(remaining, RECEIVE_READ_WIDTH);
+          return { count: width, widths: [width] };
+        }
+      }
+      return { count, widths };
     },
     next(
       publishers: readonly string[],

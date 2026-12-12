@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { pickupTimeline, summarizePickup } from './pickup-summary.mjs';
+import { pickupTimeline, summarizePickup, summarizePeerWork } from './pickup-summary.mjs';
 
 function turns(events) {
   let active;
@@ -163,7 +163,9 @@ export function summarizeArrival({ start, end, events, accepted, views, pickup =
     return {
       role,
       all: window(start, Infinity),
-      ...(measurePickup ? { pickup: summarizePickup(rows) } : {}),
+      ...(measurePickup
+        ? { pickup: summarizePickup(rows), peerWork: summarizePeerWork(rows, events[peer]) }
+        : {}),
       windows: Array.from({ length: Math.round((end - start) / 30000) }, (_, i) => ({
         second: i * 30,
         ...window(

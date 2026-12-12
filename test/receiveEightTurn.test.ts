@@ -104,3 +104,76 @@ it('queue framing accepts eight exact original boundaries and refuses the ninth'
   expect(() => packReceivePages([...pages, new Uint8Array([9])])).toThrow();
   expect(() => unpackReceivePages(new Uint8Array([...packed, 0, 0, 0, 1, 9]))).toThrow();
 });
+
+it('uses one notification for one fresh primary peer range, leaving ordinary plans alone', () => {
+  const s = createReceiveSelection();
+  const next = () => s.planRead('peer', 0, { grouped: true, range: true, fresh: true });
+  expect(next()).toEqual({ count: 1, widths: [1] });
+  s.contentHint();
+  s.contentHint();
+  // Self, non-range and retained/caller-prepared work do not take the hint.
+  expect(s.planRead('self', 5, { grouped: false, range: false, fresh: true })).toEqual({
+    count: 1,
+    widths: [1],
+  });
+  expect(s.planRead('peer', 2, { grouped: true, range: false, fresh: true })).toEqual({
+    count: 2,
+    widths: [1, 1],
+  });
+  expect(s.planRead('peer', 1, { grouped: true, range: true, fresh: false })).toEqual({
+    count: 1,
+    widths: [1],
+  });
+  expect(next()).toEqual({ count: 4, widths: [4] });
+  expect(next()).toEqual({ count: 1, widths: [1] });
+  s.contentHint();
+  s.invalidateQuiet();
+  expect(next().widths).toEqual([1]);
+  s.contentHint();
+  for (const invalid of [-1, 0.5, NaN, Infinity])
+    expect(() =>
+      s.planRead('peer', invalid, { grouped: true, range: true, fresh: true }),
+    ).toThrow();
+  s.reset();
+  expect(next().widths).toEqual([1]);
+});
+
+it('bounds a hinted read by remaining credit and never adds another request beyond known history', () => {
+  const ids = ['a', 'b', 'c'];
+  for (let used = 0; used < 8; used++)
+    for (let backlog = 0; backlog <= 10; backlog++) {
+      const s = createReceiveSelection();
+      if (used) s.completed(ids, 'a', true, false, used);
+      s.contentHint();
+      const plan = s.planRead('a', backlog, { grouped: true, range: true, fresh: true });
+      const expected = Math.min(8 - used, Math.max(4, backlog));
+      expect(plan.count).toBe(expected);
+      expect(plan.widths).toEqual(expected > 4 ? [4, expected - 4] : [expected]);
+      expect(s.capacity('a')).toBe(8 - used);
+      expect(s.planRead('a', 0, { grouped: true, range: true, fresh: true }).widths).toEqual([1]);
+      if (expected === 8 - used) {
+        s.completed(ids, 'a', true, false, expected);
+        expect(s.next(ids)).toBe('b');
+      }
+    }
+});
+
+it('does not let repeated hints or short replies reset a hot publisher’s eight-position turn', () => {
+  const s = createReceiveSelection();
+  const ids = ['hot', 'quiet', 'third'];
+  for (let turn = 0; turn < 6; turn++) {
+    for (let n = 0; n < 8; n++) {
+      s.contentHint();
+      expect(s.next(ids)).toBe('hot');
+      const plan = s.planRead('hot', 0, { grouped: true, range: true, fresh: true });
+      expect(plan.widths).toEqual([Math.min(4, 8 - n)]);
+      s.completed(ids, 'hot', true, false, 1);
+    }
+    for (const id of ['quiet', 'third']) {
+      s.contentHint();
+      expect(s.next(ids)).toBe(id);
+      expect(s.planRead(id, 0, { grouped: true, range: true, fresh: true }).widths).toEqual([4]);
+      s.completed(ids, id, false, false, 0);
+    }
+  }
+});

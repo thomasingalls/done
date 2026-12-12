@@ -33,8 +33,8 @@ export function instrumentPickup(id, replace) {
       'const { request, page, requests, pages, oversized, quiet } = await fetchPage(operatorToken);',
       "labEvent('prepare');",
     );
-    after(
-      'const widths = receivePageWidths(peerRange, count, s.prefix.observedThrough - cursor);',
+    before(
+      'let offset = 0;',
       "if(grouped) labEvent('selection',publisher===base.publisher.id?'self':'peer',pendingSelf,cursor,s.prefix.observedThrough-cursor,quietHit||previous?null:widths.reduce((sum,n)=>sum+n,0));",
     );
     before('const collected = await receivePages(', "labEvent('transport');");

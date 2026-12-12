@@ -251,3 +251,41 @@ export function summarizePickup(rows) {
     slowArrival: stats(by((r) => r.times.total).map(get)),
   };
 }
+
+// Post-drain only. A primary range may be batched with other requests or
+// retried by transport. These counts do not measure service calls or CPU.
+export function summarizePeerWork(rows, events) {
+  const quantile = (q, field) => {
+    const values = rows
+      .map(
+        ({ times: t }) =>
+          t.commitToPage + t.pageToDurable + (field === 'display' ? t.durableToDOM : 0),
+      )
+      .sort((a, b) => a - b);
+    return Math.round(values[Math.ceil(q * values.length) - 1]);
+  };
+  const widths = Array(9).fill(0);
+  let self = 0,
+    cached = 0,
+    transports = 0;
+  for (const [, kind, role, , , , width] of events) {
+    if (kind === 'transport') transports++;
+    if (kind !== 'selection') continue;
+    if (role === 'self') self++;
+    else if (width === null) cached++;
+    else {
+      assert.ok(role === 'peer' && Number.isInteger(width) && width > 0 && width < widths.length);
+      widths[width]++;
+    }
+  }
+  return {
+    self,
+    cached,
+    transports,
+    widths,
+    durableP50: quantile(0.5, 'durable'),
+    durableP95: quantile(0.95, 'durable'),
+    displayP50: quantile(0.5, 'display'),
+    displayP95: quantile(0.95, 'display'),
+  };
+}

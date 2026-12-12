@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { pickupTimeline, summarizePickup } from './pickup-summary.mjs';
+import { pickupTimeline, summarizePickup, summarizePeerWork } from './pickup-summary.mjs';
 
 // A commit during a send. The next receive checks itself and yields,
 // another send wins a tie, then the target page arrives from the peer.
@@ -92,4 +92,23 @@ assert.throws(() => measure(3, 40, 7), assert.AssertionError);
 assert.throws(() => measure(3, 23, 6), assert.AssertionError);
 assert.throws(() => measure(3, 41, 6), assert.AssertionError);
 assert.equal(measure(40.5, 40, 6).counters.clockClamped, true);
+assert.deepEqual(
+  summarizePeerWork(
+    [
+      { times: { commitToPage: 10, pageToDurable: 20, durableToDOM: 2 } },
+      { times: { commitToPage: 5, pageToDurable: 7, durableToDOM: 30 } },
+    ],
+    events,
+  ),
+  {
+    self: 1,
+    cached: 1,
+    transports: 2,
+    widths: [0, 1, 0, 0, 0, 0, 0, 0, 0],
+    durableP50: 12,
+    durableP95: 30,
+    displayP50: 32,
+    displayP95: 42,
+  },
+);
 console.log('Pickup timing controls passed');

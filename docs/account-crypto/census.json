@@ -885,7 +885,7 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "c13979960e5849775b163a257bb43504406d7cf4843083e793c0927f4cef3b3d"
+      "sha256": "672fb3ff297ee560fbe6c21cec365c5b4fdc7d82793483d888b117efdc3cc19a"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",
@@ -1517,7 +1517,7 @@
     },
     {
       "path": "src/crdt/receiveSelection.ts",
-      "sha256": "8020cb868ab8bbd579a557f27cdd084c16a0241a5a4ef06baa6a6608232fe72f"
+      "sha256": "0ae1bd86a9cc05d8c39383453b68e7e8c46f87e5da37bc86a91839cb33f189cb"
     },
     {
       "path": "src/crdt/recoveryOwner.worker.ts",
@@ -2401,7 +2401,7 @@
       "sites": [
         {
           "path": "src/crdt/accountReceive.ts",
-          "line": 1172
+          "line": 1171
         }
       ]
     },

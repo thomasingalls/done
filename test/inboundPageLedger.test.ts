@@ -1,5 +1,7 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
+import { createReceiveSelection } from '../src/crdt/receiveSelection';
+import { prepareInboundPage } from '../src/crdt/accountInbound';
 import {
   inspectInbound,
   verifyInboundLedger,
@@ -173,4 +175,93 @@ it('binary views use the full reference until their logical-work and owned-byte 
     crypto.subtle,
   );
   expect(indexes).toBeUndefined();
+});
+
+it('a hinted four-position read verifies empty and short replies without granting its unused width', async () => {
+  const f = pageFixture(undefined, 4);
+  const scope = c();
+  const planner = createReceiveSelection();
+  const ids = [A, 'peer'];
+  planner.contentHint();
+  const plan = planner.planRead(A, 0, { grouped: true, range: true, fresh: true });
+  expect(plan.widths).toEqual([4]);
+  for (const length of [0, 1, 2, 3, 4]) {
+    const wire = reframe(f.record, {
+      page(p) {
+        p[3] = p[4] = length;
+        p[5] = (p[5] as unknown[]).slice(0, length);
+      },
+    });
+    const output = await prepareInboundPage(scope, wire.request, wire.page, live, plan.count);
+    try {
+      if (length === 0) {
+        expect(output).toEqual([{ kind: 'empty', position: 0, through: 0 }]);
+        continue;
+      }
+      expect(output.map((x) => x.position)).toEqual(Array.from({ length }, (_, i) => i + 1));
+      const first = output[0]!;
+      if (first.kind !== 'received') throw Error('missing receipt');
+      const extent = decodeInboundPageRecord(first.record);
+      expect(extent.request).toEqual(wire.request);
+      expect(extent.page).toEqual(wire.page);
+      const rows = [
+        row(sources().baseline, 1, 'state'),
+        row(f.entries[0]!.updates[0]!, 2, 'update'),
+        row(first.record, 3, 'heads'),
+      ];
+      const reopened = await verifyInboundLedger(inspectInbound(rows, route, c()), rows, c(), aged);
+      expect(reopened.prefix).toEqual({
+        position: length,
+        link: f.entries[length - 1]!.link,
+        observedThrough: length,
+      });
+      expect(reopened.retained.size).toBe(length);
+      planner.reset();
+      planner.completed(ids, A, true, false, output.length);
+      expect(planner.capacity(A)).toBe(8 - length);
+    } finally {
+      for (const item of output) {
+        if ('record' in item) item.record.fill(0);
+        if (item.kind === 'received') for (const u of item.updates) u.fill(0);
+      }
+    }
+  }
+  const short = reframe(f.record, {
+    page(p) {
+      p[3] = p[4] = 1;
+      p[5] = (p[5] as unknown[]).slice(0, 1);
+    },
+  });
+  const rollback = c();
+  rollback.prefix = { ...rollback.prefix, observedThrough: 2 };
+  await expect(
+    prepareInboundPage(rollback, short.request, short.page, live, plan.count),
+  ).rejects.toThrow('prefix');
+  await expect(
+    prepareInboundPage(scope, short.request, short.page, aged, plan.count),
+  ).rejects.toThrow('expired');
+  const more = reframe(f.record, {
+    request(r) {
+      r[11] = 3;
+    },
+  });
+  await expect(
+    prepareInboundPage(scope, more.request, more.page, live, plan.count),
+  ).rejects.toThrow();
+  const damaged = reframe(f.record, {
+    page(p) {
+      const pairs = p[5] as unknown[][];
+      pairs[3]![1] = pairs[0]![1];
+    },
+  });
+  await expect(
+    prepareInboundPage(scope, damaged.request, damaged.page, live, plan.count),
+  ).rejects.toThrow();
+  expect(
+    await prepareInboundPage(scope, short.request, short.page, live, plan.count, {
+      bytes: 1,
+      records: 1,
+    }),
+  ).toHaveLength(0);
+  expect(scope.prefix.position).toBe(0);
 });

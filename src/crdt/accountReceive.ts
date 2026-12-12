@@ -80,7 +80,6 @@ import {
 import {
   createReceiveSelection,
   receiveRangeWriterEnabled,
-  receivePageWidths,
   hasPeerBacklog,
   unresolvedSelfSubmission,
 } from './receiveSelection';
@@ -1766,16 +1765,10 @@ async function openAccountReceiveOwner(
       expires: Date.now() + 30000,
       signature: '00'.repeat(64),
     };
-    const count =
+    const canGroup =
       grouped &&
       !singlePositionReads.has(publisher) &&
-      (!composed || publisher !== base.publisher.id)
-        ? Math.min(
-            RECEIVE_GROUP_LIMIT,
-            receiveSelection.capacity(publisher),
-            Math.max(1, s.prefix.observedThrough - cursor),
-          )
-        : 1;
+      (!composed || publisher !== base.publisher.id);
     let quiet = captureReadScheduling(publisher, s);
     const requests: Bytes[] = [];
     const probes: { request: Bytes; capture: object }[] = [];
@@ -1785,17 +1778,20 @@ async function openAccountReceiveOwner(
           ? quietOriginals?.take(base.authority, publisher, s)
           : undefined;
       const peerRange =
-        rangeWrites &&
-        !singlePositionReads.has(publisher) &&
-        grouped &&
-        composed &&
-        publisher !== base.publisher.id &&
-        receivePages.entryLimit(publisher) > 1;
+        rangeWrites && canGroup && composed && receivePages.entryLimit(publisher) > 1;
       const previous =
         !quietHit && peerRange && cached
           ? rangeTail?.take(base.authority, publisher, cursor)
           : undefined;
-      const widths = receivePageWidths(peerRange, count, s.prefix.observedThrough - cursor);
+      const { count, widths } = receiveSelection.planRead(
+        publisher,
+        s.prefix.observedThrough - cursor,
+        {
+          grouped: canGroup,
+          range: peerRange,
+          fresh: !!cached && !quietHit && !previous,
+        },
+      );
       let offset = 0;
       if (quietHit) {
         rangeTail?.drop(publisher);
@@ -4091,7 +4087,7 @@ async function openAccountReceiveOwner(
     preparedPromotion,
     invalidateQuietReads: invalidateReadScheduling,
     receiveContentHint: () => {
-      receiveSelection.invalidateQuiet();
+      receiveSelection.contentHint();
       receiveRepair.contentHint();
       quietOriginals?.drop();
     },
