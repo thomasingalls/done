@@ -1,0 +1,79 @@
+// Diagnostic builds for the generated steady-writing fixture only. No account data crosses the
+// probe. Extract only its reserved synthetic markers after durable receipt, before byte erasure.
+import { defineConfig } from 'vite';
+import application from '../../vite.config.ts';
+
+const runtime = String.raw`
+const labClock = () => performance.timeOrigin + performance.now();
+const labChannel = new BroadcastChannel('generated-steady-writing');
+function labEvent(...args) { labChannel.postMessage([labClock(), ...args]); }
+function labDurable(results, fetched) {
+  const at = labClock();
+  for (const result of results) {
+    if (result.kind !== 'received') continue;
+    const ids = result.updates.flatMap(b => new TextDecoder().decode(b).match(/Timing [AB] [0-9]+/g) ?? []);
+    if (ids.length) labChannel.postMessage([at, 'durable', result.position, ids, fetched]);
+  }
+}
+`;
+const probe = () => ({
+  name: 'arrival-timing',
+  enforce: 'pre',
+  transform(code, id) {
+    const replace = (anchor, insert) => {
+      if (code.split(anchor).length !== 2) throw Error('Arrival anchor drift: ' + anchor);
+      code = code.replace(anchor, insert);
+    };
+    if (id.endsWith('/src/crdt/accountReceive.ts')) {
+      const fetch =
+        'const { request, page, requests, pages, oversized, quiet } = await fetchPage(operatorToken);';
+      // Each owner serializes receiveNext, including reads served from its authenticated tail.
+      replace(fetch, fetch + ' labFetched = labClock();');
+      for (const [spaces, group] of [
+        [10, '[result]'],
+        [8, 'results'],
+      ]) {
+        const bound =
+          'committed = true;\n' +
+          ' '.repeat(spaces) +
+          'const saved = await state(task, owner, route);';
+        replace(bound, 'labDurable(' + group + ', labFetched); ' + bound);
+      }
+      code = 'let labFetched;\n' + code;
+    } else if (id.endsWith('/src/crdt/accountDelivery.ts')) {
+      const anchor = 'const payload = encodeSubmit(context.authority().workspace, prepared.bytes);';
+      replace(anchor, anchor + " labEvent('submit', prepared.position);");
+    } else if (id.endsWith('/src/crdt/accountSyncDriver.ts')) {
+      const end = "const position =\n          'acceptedThrough' in result";
+      replace('last = name;', "last = name; labEvent('start', name, labCosts());");
+      replace(end, "labEvent('end', name, result.kind, labCosts()); " + end);
+      code =
+        `
+      function labCosts() {
+        if (!globalThis.__doneLedgerMetrics) return;
+        const {work, costs} = globalThis.__doneLedgerMetrics();
+        return {
+          ...Object.fromEntries(Object.entries(costs).map(([key,row]) => [key, row.totalMs])),
+          loads: work.loads,
+          authorityChecks: work.authorityChecks,
+          prefixLinks: work.deliveryPrefixLinks,
+          copiedBytes: work.recordCopyBytes,
+        };
+      }
+      ` + code;
+    } else return;
+    return { code: runtime + code, map: null };
+  },
+});
+export default defineConfig(async (env) => {
+  const base = await (typeof application === 'function' ? application(env) : application);
+  const original = base.worker?.plugins;
+  return {
+    ...base,
+
+    worker: {
+      ...base.worker,
+      plugins: () => [...(typeof original === 'function' ? original() : []), probe()],
+    },
+  };
+});

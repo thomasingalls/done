@@ -3,8 +3,10 @@ import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 
 /** Start the same API as the packaged development service, on the copied lab database. */
-export async function startLabService(directory, origin, port) {
-  const child = spawn(process.execPath, ['scripts/serve-account-service.mjs'], {
+export async function startLabService(directory, origin, port, accepted) {
+  const args = ['scripts/serve-account-service.mjs'];
+  if (accepted) args.unshift('--import', new URL('./arrival-service.mjs', import.meta.url).href);
+  const child = spawn(process.execPath, args, {
     env: {
       ...process.env,
       ACCOUNT_SETUP_STATE: directory,
@@ -14,8 +16,9 @@ export async function startLabService(directory, origin, port) {
       ACCOUNT_NETWORK_SESSIONS: '1',
       ACCOUNT_MEMBERSHIP_CONTINUATION: '1',
     },
-    stdio: ['ignore', 'pipe', 'inherit'],
+    stdio: accepted ? ['ignore', 'pipe', 'inherit', 'ipc'] : ['ignore', 'pipe', 'inherit'],
   });
+  if (accepted) child.on('message', accepted);
   const lines = createInterface({ input: child.stdout });
   const exited = once(child, 'close');
   const stop = () => child.kill('SIGTERM');

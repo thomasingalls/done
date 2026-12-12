@@ -7,6 +7,7 @@ import { chromium, test } from '@playwright/test';
 import { startAccountGateway } from '../../scripts/lib/account-gateway.mjs';
 import { openFixture } from '../history-create-lab/open';
 import { startLabService } from './service.mjs';
+import { summarizeArrival } from './arrival-summary.mjs';
 
 const origin = 'http://localhost:54611';
 const field =
@@ -22,10 +23,18 @@ test('time both directions during sustained writing on disposable profiles', asy
   const packaged = process.env.LAB_BUILD;
   assert.ok(seed && output && packaged);
   const root = mkdtempSync(join(tmpdir(), 'done-steady-writing-'));
-  const cleanup = [];
+  const cleanup = [],
+    failures = [];
   try {
     cpSync(seed, root, { recursive: true });
-    const service = await startLabService(join(root, 'service'), origin, 54624);
+    const trace = process.env.LAB_ARRIVAL === '1';
+    const accepted = [];
+    const service = await startLabService(
+      join(root, 'service'),
+      origin,
+      54624,
+      trace ? (event) => accepted.push(event) : undefined,
+    );
     cleanup.push(() => service.close());
     const gateway = await startAccountGateway({
       origin,
@@ -85,6 +94,13 @@ test('time both directions during sustained writing on disposable profiles', asy
         },
         { card, field },
       );
+      if (trace)
+        await page.evaluate(() => {
+          const channel = new BroadcastChannel('generated-steady-writing');
+          const events = [];
+          channel.onmessage = ({ data }) => events.push(data);
+          window.arrivalEvents = () => events;
+        });
       pages.push(page);
     }
     const start = Date.now(),
@@ -116,6 +132,14 @@ test('time both directions during sustained writing on disposable profiles', asy
     while (missing(views).some(Boolean) && Date.now() - end < 60_000) {
       await delay(500);
       views = await read();
+    }
+    const drainMs = Date.now() - end;
+    let arrival;
+    if (trace) {
+      const events = await Promise.all(
+        pages.map((page) => page.evaluate(() => window.arrivalEvents())),
+      );
+      arrival = summarizeArrival({ start, end, events, accepted, views });
     }
     const directions = views.map((view, device) => {
       const samples = Object.entries(view.entered);
@@ -154,7 +178,13 @@ test('time both directions during sustained writing on disposable profiles', asy
     writeFileSync(
       output,
       JSON.stringify(
-        { durationSeconds: seconds, cadenceMs: period, drainMs: Date.now() - end, directions },
+        {
+          durationSeconds: seconds,
+          cadenceMs: period,
+          drainMs,
+          directions,
+          arrival,
+        },
         null,
         2,
       ) + '\n',
@@ -163,19 +193,21 @@ test('time both directions during sustained writing on disposable profiles', asy
       assert.equal(d.keydowns, d.inputs);
       assert.equal(d.missingAfterDrain, 0);
     }
-  } finally {
+  } catch (error) {
+    failures.push(error);
+  }
+  for (const close of cleanup.reverse()) {
     try {
-      const failures = [];
-      for (const close of cleanup.reverse()) {
-        try {
-          await close();
-        } catch (error) {
-          failures.push(error);
-        }
-      }
-      if (failures.length) throw new AggregateError(failures, 'Disposable lab cleanup failed');
-    } finally {
-      rmSync(root, { recursive: true, force: true });
+      await close();
+    } catch (error) {
+      failures.push(error);
     }
   }
+  try {
+    rmSync(root, { recursive: true, force: true });
+  } catch (error) {
+    failures.push(error);
+  }
+  if (failures.length === 1) throw failures[0];
+  if (failures.length) throw new AggregateError(failures, 'Steady writing or cleanup failed');
 });

@@ -1,0 +1,1653 @@
+{
+  "durationSeconds": 360,
+  "cadenceMs": 400,
+  "drainMs": 4463,
+  "directions": [
+    {
+      "inputs": 898,
+      "keydowns": 898,
+      "missingAtStop": 12,
+      "missingAfterDrain": 0,
+      "windows": [
+        {
+          "second": 0,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 32,
+          "p50Ms": 1149,
+          "p95Ms": 2747
+        },
+        {
+          "second": 30,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 38,
+          "p50Ms": 1672,
+          "p95Ms": 3062
+        },
+        {
+          "second": 60,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 62,
+          "p50Ms": 1581,
+          "p95Ms": 2561
+        },
+        {
+          "second": 90,
+          "submitted": 74,
+          "observed": 74,
+          "localObserved": 74,
+          "localP95Ms": 62,
+          "p50Ms": 1790,
+          "p95Ms": 3549
+        },
+        {
+          "second": 120,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 74,
+          "p50Ms": 2275,
+          "p95Ms": 3117
+        },
+        {
+          "second": 150,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 96,
+          "p50Ms": 2419,
+          "p95Ms": 3933
+        },
+        {
+          "second": 180,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 123,
+          "p50Ms": 5520,
+          "p95Ms": 8319
+        },
+        {
+          "second": 210,
+          "submitted": 74,
+          "observed": 74,
+          "localObserved": 74,
+          "localP95Ms": 129,
+          "p50Ms": 3802,
+          "p95Ms": 6072
+        },
+        {
+          "second": 240,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 148,
+          "p50Ms": 3242,
+          "p95Ms": 4108
+        },
+        {
+          "second": 270,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 160,
+          "p50Ms": 7026,
+          "p95Ms": 17578
+        },
+        {
+          "second": 300,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 180,
+          "p50Ms": 5621,
+          "p95Ms": 8735
+        },
+        {
+          "second": 330,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 177,
+          "p50Ms": 4599,
+          "p95Ms": 6252
+        }
+      ]
+    },
+    {
+      "inputs": 898,
+      "keydowns": 898,
+      "missingAtStop": 12,
+      "missingAfterDrain": 0,
+      "windows": [
+        {
+          "second": 0,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 17,
+          "p50Ms": 2047,
+          "p95Ms": 2915
+        },
+        {
+          "second": 30,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 35,
+          "p50Ms": 2730,
+          "p95Ms": 4596
+        },
+        {
+          "second": 60,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 63,
+          "p50Ms": 2617,
+          "p95Ms": 3761
+        },
+        {
+          "second": 90,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 68,
+          "p50Ms": 2860,
+          "p95Ms": 5119
+        },
+        {
+          "second": 120,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 118,
+          "p50Ms": 3509,
+          "p95Ms": 5106
+        },
+        {
+          "second": 150,
+          "submitted": 74,
+          "observed": 74,
+          "localObserved": 74,
+          "localP95Ms": 135,
+          "p50Ms": 4002,
+          "p95Ms": 6452
+        },
+        {
+          "second": 180,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 165,
+          "p50Ms": 8393,
+          "p95Ms": 12904
+        },
+        {
+          "second": 210,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 140,
+          "p50Ms": 4901,
+          "p95Ms": 7037
+        },
+        {
+          "second": 240,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 144,
+          "p50Ms": 4931,
+          "p95Ms": 6827
+        },
+        {
+          "second": 270,
+          "submitted": 74,
+          "observed": 74,
+          "localObserved": 74,
+          "localP95Ms": 162,
+          "p50Ms": 6263,
+          "p95Ms": 11687
+        },
+        {
+          "second": 300,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 188,
+          "p50Ms": 5106,
+          "p95Ms": 7468
+        },
+        {
+          "second": 330,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 189,
+          "p50Ms": 5659,
+          "p95Ms": 10952
+        }
+      ]
+    }
+  ],
+  "arrival": [
+    {
+      "role": "A",
+      "all": {
+        "uploads": 247,
+        "count": 898,
+        "p50": {
+          "enterToSubmit": 1429,
+          "submitToCommit": 9,
+          "commitToPage": 1004,
+          "pageToDurable": 71,
+          "durableToDOM": 178,
+          "total": 2816,
+          "sourceSending": 1080,
+          "sourceReceiving": 320,
+          "peerSending": 763,
+          "peerReceiving": 190
+        },
+        "p95": {
+          "enterToSubmit": 3456,
+          "submitToCommit": 28,
+          "commitToPage": 4790,
+          "pageToDurable": 164,
+          "durableToDOM": 294,
+          "total": 8206,
+          "sourceSending": 2333,
+          "sourceReceiving": 1093,
+          "peerSending": 3286,
+          "peerReceiving": 1476
+        },
+        "slowestFivePercent": 45,
+        "slowMean": {
+          "enterToSubmit": 3212,
+          "submitToCommit": 18,
+          "commitToPage": 9877,
+          "pageToDurable": 95,
+          "durableToDOM": 235,
+          "total": 13436,
+          "sourceSending": 1770,
+          "sourceReceiving": 1440,
+          "peerSending": 6300,
+          "peerReceiving": 3558
+        },
+        "productiveTurns": {
+          "send": {
+            "count": 251,
+            "median": 906,
+            "p95": 1761
+          },
+          "receive": {
+            "count": 217,
+            "median": 342,
+            "p95": 901
+          }
+        }
+      },
+      "windows": [
+        {
+          "second": 0,
+          "uploads": 33,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 865,
+            "submitToCommit": 6,
+            "commitToPage": 265,
+            "pageToDurable": 44,
+            "durableToDOM": 42,
+            "total": 1149,
+            "sourceSending": 644,
+            "sourceReceiving": 199,
+            "peerSending": 199,
+            "peerReceiving": 44
+          },
+          "p95": {
+            "enterToSubmit": 2503,
+            "submitToCommit": 11,
+            "commitToPage": 501,
+            "pageToDurable": 54,
+            "durableToDOM": 59,
+            "total": 2747,
+            "sourceSending": 2002,
+            "sourceReceiving": 499,
+            "peerSending": 401,
+            "peerReceiving": 154
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 2833,
+            "submitToCommit": 6,
+            "commitToPage": 228,
+            "pageToDurable": 43,
+            "durableToDOM": 40,
+            "total": 3149,
+            "sourceSending": 2238,
+            "sourceReceiving": 593,
+            "peerSending": 183,
+            "peerReceiving": 44
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 37,
+              "median": 580,
+              "p95": 745
+            },
+            "receive": {
+              "count": 34,
+              "median": 211,
+              "p95": 311
+            }
+          }
+        },
+        {
+          "second": 30,
+          "uploads": 29,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 994,
+            "submitToCommit": 10,
+            "commitToPage": 469,
+            "pageToDurable": 52,
+            "durableToDOM": 71,
+            "total": 1672,
+            "sourceSending": 747,
+            "sourceReceiving": 211,
+            "peerSending": 332,
+            "peerReceiving": 129
+          },
+          "p95": {
+            "enterToSubmit": 2259,
+            "submitToCommit": 26,
+            "commitToPage": 1397,
+            "pageToDurable": 92,
+            "durableToDOM": 102,
+            "total": 3062,
+            "sourceSending": 1984,
+            "sourceReceiving": 449,
+            "peerSending": 1194,
+            "peerReceiving": 355
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 2016,
+            "submitToCommit": 7,
+            "commitToPage": 1244,
+            "pageToDurable": 44,
+            "durableToDOM": 71,
+            "total": 3382,
+            "sourceSending": 1692,
+            "sourceReceiving": 323,
+            "peerSending": 1059,
+            "peerReceiving": 183
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 28,
+              "median": 780,
+              "p95": 1178
+            },
+            "receive": {
+              "count": 24,
+              "median": 234,
+              "p95": 449
+            }
+          }
+        },
+        {
+          "second": 60,
+          "uploads": 31,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 986,
+            "submitToCommit": 8,
+            "commitToPage": 418,
+            "pageToDurable": 50,
+            "durableToDOM": 79,
+            "total": 1581,
+            "sourceSending": 701,
+            "sourceReceiving": 212,
+            "peerSending": 278,
+            "peerReceiving": 117
+          },
+          "p95": {
+            "enterToSubmit": 1647,
+            "submitToCommit": 22,
+            "commitToPage": 1402,
+            "pageToDurable": 103,
+            "durableToDOM": 109,
+            "total": 2561,
+            "sourceSending": 1286,
+            "sourceReceiving": 482,
+            "peerSending": 1203,
+            "peerReceiving": 509
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1711,
+            "submitToCommit": 17,
+            "commitToPage": 978,
+            "pageToDurable": 55,
+            "durableToDOM": 88,
+            "total": 2848,
+            "sourceSending": 1298,
+            "sourceReceiving": 409,
+            "peerSending": 790,
+            "peerReceiving": 186
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 30,
+              "median": 716,
+              "p95": 969
+            },
+            "receive": {
+              "count": 25,
+              "median": 259,
+              "p95": 482
+            }
+          }
+        },
+        {
+          "second": 90,
+          "uploads": 29,
+          "count": 74,
+          "p50": {
+            "enterToSubmit": 1028,
+            "submitToCommit": 9,
+            "commitToPage": 423,
+            "pageToDurable": 59,
+            "durableToDOM": 95,
+            "total": 1790,
+            "sourceSending": 779,
+            "sourceReceiving": 230,
+            "peerSending": 374,
+            "peerReceiving": 76
+          },
+          "p95": {
+            "enterToSubmit": 2043,
+            "submitToCommit": 110,
+            "commitToPage": 1493,
+            "pageToDurable": 98,
+            "durableToDOM": 163,
+            "total": 3549,
+            "sourceSending": 1647,
+            "sourceReceiving": 394,
+            "peerSending": 1113,
+            "peerReceiving": 378
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1978,
+            "submitToCommit": 13,
+            "commitToPage": 1620,
+            "pageToDurable": 59,
+            "durableToDOM": 134,
+            "total": 3804,
+            "sourceSending": 1680,
+            "sourceReceiving": 297,
+            "peerSending": 1338,
+            "peerReceiving": 281
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 28,
+              "median": 749,
+              "p95": 1321
+            },
+            "receive": {
+              "count": 23,
+              "median": 297,
+              "p95": 394
+            }
+          }
+        },
+        {
+          "second": 120,
+          "uploads": 25,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 1245,
+            "submitToCommit": 10,
+            "commitToPage": 811,
+            "pageToDurable": 62,
+            "durableToDOM": 124,
+            "total": 2275,
+            "sourceSending": 920,
+            "sourceReceiving": 275,
+            "peerSending": 699,
+            "peerReceiving": 159
+          },
+          "p95": {
+            "enterToSubmit": 1880,
+            "submitToCommit": 18,
+            "commitToPage": 1417,
+            "pageToDurable": 101,
+            "durableToDOM": 167,
+            "total": 3117,
+            "sourceSending": 1531,
+            "sourceReceiving": 433,
+            "peerSending": 1100,
+            "peerReceiving": 450
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1712,
+            "submitToCommit": 12,
+            "commitToPage": 1286,
+            "pageToDurable": 73,
+            "durableToDOM": 120,
+            "total": 3202,
+            "sourceSending": 1358,
+            "sourceReceiving": 352,
+            "peerSending": 960,
+            "peerReceiving": 324
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 24,
+              "median": 918,
+              "p95": 1111
+            },
+            "receive": {
+              "count": 21,
+              "median": 321,
+              "p95": 433
+            }
+          }
+        },
+        {
+          "second": 150,
+          "uploads": 22,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 1379,
+            "submitToCommit": 10,
+            "commitToPage": 694,
+            "pageToDurable": 67,
+            "durableToDOM": 141,
+            "total": 2419,
+            "sourceSending": 1014,
+            "sourceReceiving": 355,
+            "peerSending": 615,
+            "peerReceiving": 91
+          },
+          "p95": {
+            "enterToSubmit": 2494,
+            "submitToCommit": 36,
+            "commitToPage": 1742,
+            "pageToDurable": 101,
+            "durableToDOM": 262,
+            "total": 3933,
+            "sourceSending": 1942,
+            "sourceReceiving": 692,
+            "peerSending": 1448,
+            "peerReceiving": 359
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 2334,
+            "submitToCommit": 14,
+            "commitToPage": 1567,
+            "pageToDurable": 72,
+            "durableToDOM": 183,
+            "total": 4171,
+            "sourceSending": 1770,
+            "sourceReceiving": 564,
+            "peerSending": 1314,
+            "peerReceiving": 253
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 21,
+              "median": 1042,
+              "p95": 1348
+            },
+            "receive": {
+              "count": 18,
+              "median": 368,
+              "p95": 692
+            }
+          }
+        },
+        {
+          "second": 180,
+          "uploads": 11,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 2733,
+            "submitToCommit": 17,
+            "commitToPage": 1236,
+            "pageToDurable": 115,
+            "durableToDOM": 215,
+            "total": 5520,
+            "sourceSending": 2053,
+            "sourceReceiving": 693,
+            "peerSending": 1166,
+            "peerReceiving": 190
+          },
+          "p95": {
+            "enterToSubmit": 5843,
+            "submitToCommit": 209,
+            "commitToPage": 4790,
+            "pageToDurable": 163,
+            "durableToDOM": 279,
+            "total": 8319,
+            "sourceSending": 5076,
+            "sourceReceiving": 2069,
+            "peerSending": 3286,
+            "peerReceiving": 1476
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 5211,
+            "submitToCommit": 17,
+            "commitToPage": 3049,
+            "pageToDurable": 134,
+            "durableToDOM": 271,
+            "total": 8681,
+            "sourceSending": 4297,
+            "sourceReceiving": 889,
+            "peerSending": 2460,
+            "peerReceiving": 520
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 10,
+              "median": 1749,
+              "p95": 5595
+            },
+            "receive": {
+              "count": 8,
+              "median": 604,
+              "p95": 2069
+            }
+          }
+        },
+        {
+          "second": 210,
+          "uploads": 17,
+          "count": 74,
+          "p50": {
+            "enterToSubmit": 1743,
+            "submitToCommit": 12,
+            "commitToPage": 1430,
+            "pageToDurable": 77,
+            "durableToDOM": 196,
+            "total": 3802,
+            "sourceSending": 1302,
+            "sourceReceiving": 431,
+            "peerSending": 1041,
+            "peerReceiving": 449
+          },
+          "p95": {
+            "enterToSubmit": 2686,
+            "submitToCommit": 32,
+            "commitToPage": 3871,
+            "pageToDurable": 164,
+            "durableToDOM": 413,
+            "total": 6072,
+            "sourceSending": 2138,
+            "sourceReceiving": 815,
+            "peerSending": 2869,
+            "peerReceiving": 1067
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 2328,
+            "submitToCommit": 16,
+            "commitToPage": 3547,
+            "pageToDurable": 115,
+            "durableToDOM": 182,
+            "total": 6189,
+            "sourceSending": 1791,
+            "sourceReceiving": 537,
+            "peerSending": 2644,
+            "peerReceiving": 902
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 16,
+              "median": 1262,
+              "p95": 1817
+            },
+            "receive": {
+              "count": 13,
+              "median": 491,
+              "p95": 901
+            }
+          }
+        },
+        {
+          "second": 240,
+          "uploads": 18,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 1786,
+            "submitToCommit": 8,
+            "commitToPage": 1038,
+            "pageToDurable": 78,
+            "durableToDOM": 200,
+            "total": 3242,
+            "sourceSending": 1346,
+            "sourceReceiving": 482,
+            "peerSending": 881,
+            "peerReceiving": 282
+          },
+          "p95": {
+            "enterToSubmit": 3013,
+            "submitToCommit": 77,
+            "commitToPage": 1939,
+            "pageToDurable": 159,
+            "durableToDOM": 395,
+            "total": 4108,
+            "sourceSending": 2360,
+            "sourceReceiving": 924,
+            "peerSending": 1652,
+            "peerReceiving": 630
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 2783,
+            "submitToCommit": 42,
+            "commitToPage": 1109,
+            "pageToDurable": 136,
+            "durableToDOM": 253,
+            "total": 4323,
+            "sourceSending": 2125,
+            "sourceReceiving": 655,
+            "peerSending": 965,
+            "peerReceiving": 143
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 17,
+              "median": 1184,
+              "p95": 1876
+            },
+            "receive": {
+              "count": 15,
+              "median": 526,
+              "p95": 924
+            }
+          }
+        },
+        {
+          "second": 270,
+          "uploads": 13,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 2138,
+            "submitToCommit": 8,
+            "commitToPage": 4637,
+            "pageToDurable": 85,
+            "durableToDOM": 223,
+            "total": 7026,
+            "sourceSending": 1281,
+            "sourceReceiving": 552,
+            "peerSending": 3161,
+            "peerReceiving": 1476
+          },
+          "p95": {
+            "enterToSubmit": 6283,
+            "submitToCommit": 87,
+            "commitToPage": 15322,
+            "pageToDurable": 174,
+            "durableToDOM": 341,
+            "total": 17578,
+            "sourceSending": 2327,
+            "sourceReceiving": 5076,
+            "peerSending": 9702,
+            "peerReceiving": 5724
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 2269,
+            "submitToCommit": 47,
+            "commitToPage": 15215,
+            "pageToDurable": 82,
+            "durableToDOM": 243,
+            "total": 17856,
+            "sourceSending": 1837,
+            "sourceReceiving": 431,
+            "peerSending": 9647,
+            "peerReceiving": 5543
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 13,
+              "median": 1464,
+              "p95": 1681
+            },
+            "receive": {
+              "count": 11,
+              "median": 561,
+              "p95": 5170
+            }
+          }
+        },
+        {
+          "second": 300,
+          "uploads": 15,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 2034,
+            "submitToCommit": 9,
+            "commitToPage": 3013,
+            "pageToDurable": 84,
+            "durableToDOM": 226,
+            "total": 5621,
+            "sourceSending": 1353,
+            "sourceReceiving": 535,
+            "peerSending": 2370,
+            "peerReceiving": 905
+          },
+          "p95": {
+            "enterToSubmit": 3185,
+            "submitToCommit": 15,
+            "commitToPage": 6089,
+            "pageToDurable": 194,
+            "durableToDOM": 414,
+            "total": 8735,
+            "sourceSending": 2275,
+            "sourceReceiving": 1547,
+            "peerSending": 4211,
+            "peerReceiving": 1875
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 2310,
+            "submitToCommit": 12,
+            "commitToPage": 6724,
+            "pageToDurable": 80,
+            "durableToDOM": 213,
+            "total": 9338,
+            "sourceSending": 1469,
+            "sourceReceiving": 839,
+            "peerSending": 4519,
+            "peerReceiving": 2201
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 13,
+              "median": 1425,
+              "p95": 1764
+            },
+            "receive": {
+              "count": 12,
+              "median": 714,
+              "p95": 1621
+            }
+          }
+        },
+        {
+          "second": 330,
+          "uploads": 14,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 2047,
+            "submitToCommit": 9,
+            "commitToPage": 1841,
+            "pageToDurable": 85,
+            "durableToDOM": 239,
+            "total": 4599,
+            "sourceSending": 1343,
+            "sourceReceiving": 579,
+            "peerSending": 1341,
+            "peerReceiving": 470
+          },
+          "p95": {
+            "enterToSubmit": 4701,
+            "submitToCommit": 28,
+            "commitToPage": 2888,
+            "pageToDurable": 419,
+            "durableToDOM": 364,
+            "total": 6252,
+            "sourceSending": 2333,
+            "sourceReceiving": 3932,
+            "peerSending": 2606,
+            "peerReceiving": 1065
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 5298,
+            "submitToCommit": 28,
+            "commitToPage": 1219,
+            "pageToDurable": 77,
+            "durableToDOM": 226,
+            "total": 6848,
+            "sourceSending": 1351,
+            "sourceReceiving": 3946,
+            "peerSending": 983,
+            "peerReceiving": 236
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 14,
+              "median": 1503,
+              "p95": 1818
+            },
+            "receive": {
+              "count": 13,
+              "median": 579,
+              "p95": 1093
+            }
+          }
+        }
+      ]
+    },
+    {
+      "role": "B",
+      "all": {
+        "uploads": 310,
+        "count": 898,
+        "p50": {
+          "enterToSubmit": 1133,
+          "submitToCommit": 9,
+          "commitToPage": 2410,
+          "pageToDurable": 79,
+          "durableToDOM": 180,
+          "total": 4091,
+          "sourceSending": 881,
+          "sourceReceiving": 292,
+          "peerSending": 1747,
+          "peerReceiving": 587
+        },
+        "p95": {
+          "enterToSubmit": 3253,
+          "submitToCommit": 32,
+          "commitToPage": 6639,
+          "pageToDurable": 160,
+          "durableToDOM": 307,
+          "total": 9754,
+          "sourceSending": 2387,
+          "sourceReceiving": 986,
+          "peerSending": 3960,
+          "peerReceiving": 1816
+        },
+        "slowestFivePercent": 45,
+        "slowMean": {
+          "enterToSubmit": 3309,
+          "submitToCommit": 152,
+          "commitToPage": 7268,
+          "pageToDurable": 135,
+          "durableToDOM": 272,
+          "total": 11135,
+          "sourceSending": 2482,
+          "sourceReceiving": 817,
+          "peerSending": 4553,
+          "peerReceiving": 2697
+        },
+        "productiveTurns": {
+          "send": {
+            "count": 314,
+            "median": 647,
+            "p95": 1515
+          },
+          "receive": {
+            "count": 247,
+            "median": 300,
+            "p95": 837
+          }
+        }
+      },
+      "windows": [
+        {
+          "second": 0,
+          "uploads": 44,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 610,
+            "submitToCommit": 6,
+            "commitToPage": 1274,
+            "pageToDurable": 49,
+            "durableToDOM": 69,
+            "total": 2047,
+            "sourceSending": 378,
+            "sourceReceiving": 155,
+            "peerSending": 984,
+            "peerReceiving": 275
+          },
+          "p95": {
+            "enterToSubmit": 1425,
+            "submitToCommit": 14,
+            "commitToPage": 2067,
+            "pageToDurable": 93,
+            "durableToDOM": 93,
+            "total": 2915,
+            "sourceSending": 918,
+            "sourceReceiving": 656,
+            "peerSending": 1621,
+            "peerReceiving": 543
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1584,
+            "submitToCommit": 6,
+            "commitToPage": 1707,
+            "pageToDurable": 47,
+            "durableToDOM": 66,
+            "total": 3410,
+            "sourceSending": 1005,
+            "sourceReceiving": 499,
+            "peerSending": 1352,
+            "peerReceiving": 354
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 48,
+              "median": 365,
+              "p95": 506
+            },
+            "receive": {
+              "count": 37,
+              "median": 145,
+              "p95": 291
+            }
+          }
+        },
+        {
+          "second": 30,
+          "uploads": 42,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 659,
+            "submitToCommit": 12,
+            "commitToPage": 1778,
+            "pageToDurable": 60,
+            "durableToDOM": 76,
+            "total": 2730,
+            "sourceSending": 471,
+            "sourceReceiving": 167,
+            "peerSending": 1467,
+            "peerReceiving": 393
+          },
+          "p95": {
+            "enterToSubmit": 1028,
+            "submitToCommit": 28,
+            "commitToPage": 4025,
+            "pageToDurable": 92,
+            "durableToDOM": 137,
+            "total": 4596,
+            "sourceSending": 816,
+            "sourceReceiving": 377,
+            "peerSending": 3233,
+            "peerReceiving": 790
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 587,
+            "submitToCommit": 20,
+            "commitToPage": 4120,
+            "pageToDurable": 71,
+            "durableToDOM": 78,
+            "total": 4877,
+            "sourceSending": 460,
+            "sourceReceiving": 126,
+            "peerSending": 3316,
+            "peerReceiving": 802
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 41,
+              "median": 520,
+              "p95": 629
+            },
+            "receive": {
+              "count": 28,
+              "median": 199,
+              "p95": 289
+            }
+          }
+        },
+        {
+          "second": 60,
+          "uploads": 39,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 741,
+            "submitToCommit": 8,
+            "commitToPage": 1631,
+            "pageToDurable": 53,
+            "durableToDOM": 87,
+            "total": 2617,
+            "sourceSending": 494,
+            "sourceReceiving": 179,
+            "peerSending": 1235,
+            "peerReceiving": 376
+          },
+          "p95": {
+            "enterToSubmit": 1375,
+            "submitToCommit": 38,
+            "commitToPage": 2633,
+            "pageToDurable": 105,
+            "durableToDOM": 145,
+            "total": 3761,
+            "sourceSending": 979,
+            "sourceReceiving": 568,
+            "peerSending": 2249,
+            "peerReceiving": 628
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1156,
+            "submitToCommit": 17,
+            "commitToPage": 2669,
+            "pageToDurable": 69,
+            "durableToDOM": 108,
+            "total": 4018,
+            "sourceSending": 828,
+            "sourceReceiving": 326,
+            "peerSending": 2054,
+            "peerReceiving": 611
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 38,
+              "median": 481,
+              "p95": 907
+            },
+            "receive": {
+              "count": 29,
+              "median": 202,
+              "p95": 742
+            }
+          }
+        },
+        {
+          "second": 90,
+          "uploads": 38,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 772,
+            "submitToCommit": 7,
+            "commitToPage": 1963,
+            "pageToDurable": 58,
+            "durableToDOM": 109,
+            "total": 2860,
+            "sourceSending": 541,
+            "sourceReceiving": 190,
+            "peerSending": 1434,
+            "peerReceiving": 391
+          },
+          "p95": {
+            "enterToSubmit": 1367,
+            "submitToCommit": 40,
+            "commitToPage": 3617,
+            "pageToDurable": 85,
+            "durableToDOM": 169,
+            "total": 5119,
+            "sourceSending": 988,
+            "sourceReceiving": 353,
+            "peerSending": 2943,
+            "peerReceiving": 756
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1194,
+            "submitToCommit": 21,
+            "commitToPage": 4073,
+            "pageToDurable": 76,
+            "durableToDOM": 140,
+            "total": 5505,
+            "sourceSending": 821,
+            "sourceReceiving": 372,
+            "peerSending": 3289,
+            "peerReceiving": 781
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 37,
+              "median": 532,
+              "p95": 822
+            },
+            "receive": {
+              "count": 28,
+              "median": 232,
+              "p95": 354
+            }
+          }
+        },
+        {
+          "second": 120,
+          "uploads": 29,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 1015,
+            "submitToCommit": 10,
+            "commitToPage": 2252,
+            "pageToDurable": 61,
+            "durableToDOM": 132,
+            "total": 3509,
+            "sourceSending": 711,
+            "sourceReceiving": 264,
+            "peerSending": 1722,
+            "peerReceiving": 499
+          },
+          "p95": {
+            "enterToSubmit": 1662,
+            "submitToCommit": 18,
+            "commitToPage": 3704,
+            "pageToDurable": 85,
+            "durableToDOM": 162,
+            "total": 5106,
+            "sourceSending": 1271,
+            "sourceReceiving": 444,
+            "peerSending": 2701,
+            "peerReceiving": 785
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1373,
+            "submitToCommit": 8,
+            "commitToPage": 3656,
+            "pageToDurable": 82,
+            "durableToDOM": 153,
+            "total": 5273,
+            "sourceSending": 1011,
+            "sourceReceiving": 360,
+            "peerSending": 2806,
+            "peerReceiving": 846
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 30,
+              "median": 716,
+              "p95": 940
+            },
+            "receive": {
+              "count": 24,
+              "median": 316,
+              "p95": 444
+            }
+          }
+        },
+        {
+          "second": 150,
+          "uploads": 25,
+          "count": 74,
+          "p50": {
+            "enterToSubmit": 1079,
+            "submitToCommit": 10,
+            "commitToPage": 2727,
+            "pageToDurable": 79,
+            "durableToDOM": 166,
+            "total": 4002,
+            "sourceSending": 793,
+            "sourceReceiving": 300,
+            "peerSending": 2048,
+            "peerReceiving": 580
+          },
+          "p95": {
+            "enterToSubmit": 1856,
+            "submitToCommit": 36,
+            "commitToPage": 4201,
+            "pageToDurable": 120,
+            "durableToDOM": 255,
+            "total": 6452,
+            "sourceSending": 1391,
+            "sourceReceiving": 531,
+            "peerSending": 3117,
+            "peerReceiving": 1493
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1436,
+            "submitToCommit": 271,
+            "commitToPage": 4989,
+            "pageToDurable": 89,
+            "durableToDOM": 248,
+            "total": 7034,
+            "sourceSending": 1172,
+            "sourceReceiving": 264,
+            "peerSending": 3499,
+            "peerReceiving": 1488
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 25,
+              "median": 802,
+              "p95": 1110
+            },
+            "receive": {
+              "count": 21,
+              "median": 361,
+              "p95": 531
+            }
+          }
+        },
+        {
+          "second": 180,
+          "uploads": 17,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 1748,
+            "submitToCommit": 16,
+            "commitToPage": 6546,
+            "pageToDurable": 84,
+            "durableToDOM": 230,
+            "total": 8393,
+            "sourceSending": 1291,
+            "sourceReceiving": 381,
+            "peerSending": 3960,
+            "peerReceiving": 1059
+          },
+          "p95": {
+            "enterToSubmit": 3511,
+            "submitToCommit": 1598,
+            "commitToPage": 10121,
+            "pageToDurable": 210,
+            "durableToDOM": 339,
+            "total": 12904,
+            "sourceSending": 2722,
+            "sourceReceiving": 829,
+            "peerSending": 7679,
+            "peerReceiving": 2556
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1314,
+            "submitToCommit": 1598,
+            "commitToPage": 10121,
+            "pageToDurable": 158,
+            "durableToDOM": 308,
+            "total": 13499,
+            "sourceSending": 1159,
+            "sourceReceiving": 153,
+            "peerSending": 7679,
+            "peerReceiving": 2378
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 16,
+              "median": 1211,
+              "p95": 2584
+            },
+            "receive": {
+              "count": 10,
+              "median": 482,
+              "p95": 829
+            }
+          }
+        },
+        {
+          "second": 210,
+          "uploads": 17,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 1686,
+            "submitToCommit": 13,
+            "commitToPage": 3058,
+            "pageToDurable": 94,
+            "durableToDOM": 197,
+            "total": 4901,
+            "sourceSending": 1201,
+            "sourceReceiving": 402,
+            "peerSending": 2161,
+            "peerReceiving": 811
+          },
+          "p95": {
+            "enterToSubmit": 3534,
+            "submitToCommit": 58,
+            "commitToPage": 4556,
+            "pageToDurable": 203,
+            "durableToDOM": 341,
+            "total": 7037,
+            "sourceSending": 2890,
+            "sourceReceiving": 986,
+            "peerSending": 3462,
+            "peerReceiving": 1335
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 2494,
+            "submitToCommit": 35,
+            "commitToPage": 4498,
+            "pageToDurable": 143,
+            "durableToDOM": 220,
+            "total": 7390,
+            "sourceSending": 1660,
+            "sourceReceiving": 833,
+            "peerSending": 3281,
+            "peerReceiving": 1211
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 16,
+              "median": 1041,
+              "p95": 2733
+            },
+            "receive": {
+              "count": 15,
+              "median": 641,
+              "p95": 1297
+            }
+          }
+        },
+        {
+          "second": 240,
+          "uploads": 21,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 1432,
+            "submitToCommit": 8,
+            "commitToPage": 3472,
+            "pageToDurable": 87,
+            "durableToDOM": 203,
+            "total": 4931,
+            "sourceSending": 1034,
+            "sourceReceiving": 376,
+            "peerSending": 2573,
+            "peerReceiving": 815
+          },
+          "p95": {
+            "enterToSubmit": 2292,
+            "submitToCommit": 43,
+            "commitToPage": 5369,
+            "pageToDurable": 225,
+            "durableToDOM": 271,
+            "total": 6827,
+            "sourceSending": 1827,
+            "sourceReceiving": 693,
+            "peerSending": 3687,
+            "peerReceiving": 1676
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1688,
+            "submitToCommit": 9,
+            "commitToPage": 5369,
+            "pageToDurable": 89,
+            "durableToDOM": 271,
+            "total": 7426,
+            "sourceSending": 1256,
+            "sourceReceiving": 430,
+            "peerSending": 3687,
+            "peerReceiving": 1676
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 20,
+              "median": 1045,
+              "p95": 1324
+            },
+            "receive": {
+              "count": 17,
+              "median": 480,
+              "p95": 725
+            }
+          }
+        },
+        {
+          "second": 270,
+          "uploads": 11,
+          "count": 74,
+          "p50": {
+            "enterToSubmit": 2760,
+            "submitToCommit": 9,
+            "commitToPage": 2882,
+            "pageToDurable": 94,
+            "durableToDOM": 239,
+            "total": 6263,
+            "sourceSending": 1870,
+            "sourceReceiving": 666,
+            "peerSending": 1839,
+            "peerReceiving": 605
+          },
+          "p95": {
+            "enterToSubmit": 9543,
+            "submitToCommit": 21,
+            "commitToPage": 6291,
+            "pageToDurable": 159,
+            "durableToDOM": 306,
+            "total": 11687,
+            "sourceSending": 5693,
+            "sourceReceiving": 3850,
+            "peerSending": 3525,
+            "peerReceiving": 4679
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 6937,
+            "submitToCommit": 12,
+            "commitToPage": 4850,
+            "pageToDurable": 115,
+            "durableToDOM": 289,
+            "total": 12203,
+            "sourceSending": 5125,
+            "sourceReceiving": 1783,
+            "peerSending": 1316,
+            "peerReceiving": 3533
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 11,
+              "median": 1465,
+              "p95": 6198
+            },
+            "receive": {
+              "count": 10,
+              "median": 550,
+              "p95": 3850
+            }
+          }
+        },
+        {
+          "second": 300,
+          "uploads": 16,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 1849,
+            "submitToCommit": 9,
+            "commitToPage": 2502,
+            "pageToDurable": 102,
+            "durableToDOM": 285,
+            "total": 5106,
+            "sourceSending": 1173,
+            "sourceReceiving": 482,
+            "peerSending": 1545,
+            "peerReceiving": 1008
+          },
+          "p95": {
+            "enterToSubmit": 2807,
+            "submitToCommit": 25,
+            "commitToPage": 4789,
+            "pageToDurable": 202,
+            "durableToDOM": 352,
+            "total": 7468,
+            "sourceSending": 2068,
+            "sourceReceiving": 1204,
+            "peerSending": 3436,
+            "peerReceiving": 1519
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 2584,
+            "submitToCommit": 9,
+            "commitToPage": 4640,
+            "pageToDurable": 88,
+            "durableToDOM": 300,
+            "total": 7620,
+            "sourceSending": 1751,
+            "sourceReceiving": 832,
+            "peerSending": 3243,
+            "peerReceiving": 1395
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 15,
+              "median": 1266,
+              "p95": 1510
+            },
+            "receive": {
+              "count": 12,
+              "median": 600,
+              "p95": 979
+            }
+          }
+        },
+        {
+          "second": 330,
+          "uploads": 17,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 1781,
+            "submitToCommit": 9,
+            "commitToPage": 3768,
+            "pageToDurable": 126,
+            "durableToDOM": 265,
+            "total": 5659,
+            "sourceSending": 1206,
+            "sourceReceiving": 466,
+            "peerSending": 2508,
+            "peerReceiving": 1051
+          },
+          "p95": {
+            "enterToSubmit": 3013,
+            "submitToCommit": 89,
+            "commitToPage": 9057,
+            "pageToDurable": 210,
+            "durableToDOM": 307,
+            "total": 10952,
+            "sourceSending": 2050,
+            "sourceReceiving": 1166,
+            "peerSending": 4059,
+            "peerReceiving": 4997
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1977,
+            "submitToCommit": 5,
+            "commitToPage": 9057,
+            "pageToDurable": 210,
+            "durableToDOM": 307,
+            "total": 11556,
+            "sourceSending": 1455,
+            "sourceReceiving": 520,
+            "peerSending": 4059,
+            "peerReceiving": 4997
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 17,
+              "median": 1285,
+              "p95": 2770
+            },
+            "receive": {
+              "count": 16,
+              "median": 533,
+              "p95": 1437
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
