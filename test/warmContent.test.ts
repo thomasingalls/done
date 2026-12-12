@@ -757,3 +757,50 @@ it('generated reservation/abort/erasure histories agree with full cold reads', a
     { seed: 20261012, numRuns: 20 },
   );
 });
+
+it.each(['replacement', 'deletion'])(
+  'independent audit refuses same-counter interior %s before semantic adoption',
+  async (damage) => {
+    const f = await fixture();
+    // Same store, sequence and generation, and even a valid seal. No counter change.
+    const row = await f.crypt.seal(
+      f.task,
+      { v: 1, kind: 'update', seq: 31, gen: 1 },
+      new Uint8Array([9]),
+    );
+    await f.mutate((s) => (damage === 'replacement' ? s.put(row, 31) : s.delete(31)));
+    const validate = vi.fn();
+    f.crypt.validate = validate;
+    await expect(f.owner.auditReference(f.task)).rejects.toMatchObject({ code: 'repair-required' });
+    expect(validate).not.toHaveBeenCalled();
+  },
+);
+it('independent audit authenticates a fresh counter, tolerates a real counter advance and leaves no foreground read request', async () => {
+  const f = await fixture();
+  const other = createContentOwner(f.scope, 1, f.crypt);
+  cleanups.push(() => other.dispose());
+  await other.initialize(f.task);
+  await other.append(f.task, [{ kind: 'update', bytes: new Uint8Array([9]) }]);
+  const all = vi.spyOn(IDBObjectStore.prototype, 'getAll');
+  await f.owner.auditReference(f.task);
+  expect(all).toHaveBeenCalledTimes(3);
+  all.mockClear();
+  expect(await f.owner.load(f.task)).toHaveLength(41);
+  expect(all).not.toHaveBeenCalled();
+  f.crypt.verify = async () => false;
+  await expect(f.owner.auditReference(f.task)).rejects.toThrow('authentication');
+});
+it('interruption of a semantic attempt cannot consume a resume invalidation', async () => {
+  const f = await fixture();
+  const all = vi.spyOn(IDBObjectStore.prototype, 'getAll');
+  const validate = vi.fn().mockRejectedValueOnce(new MaintenanceInterrupted());
+  f.crypt.validate = validate;
+  f.owner.invalidateWarm();
+  await expect(f.owner.auditReference(f.task)).rejects.toBeInstanceOf(MaintenanceInterrupted);
+  all.mockClear();
+  await f.owner.load(f.task);
+  expect(all).toHaveBeenCalledTimes(3);
+  all.mockClear();
+  await f.owner.load(f.task);
+  expect(all).not.toHaveBeenCalled();
+});

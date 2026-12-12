@@ -106,7 +106,10 @@ export function instrumentStatus(id, replace) {
     after("measureLedgerWork('warmShapeCheck', at);", mark('counter'));
     before('await warm.audit(db!, task);\n          if (baselineReuse)', mark('audit'));
     before('// Only the opted-in private validator borrows retained input.', mark('validate'));
-    before("const allowExactBaselineReuse = !forceFullRead && readback !== 'full';", mark('full'));
+    before(
+      "const allowExactBaselineReuse = !forceFullRead && (!readback || readback === 'fold');",
+      mark('full'),
+    );
   }
   return false;
 }

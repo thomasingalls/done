@@ -245,9 +245,8 @@ it('an interrupted maintenance reference read does not move onto the next foregr
   const x = await fixture();
   await x.owner.loadAccount(task);
   // The ledger's semantic audit asks this way; a cancelled audit stays due on its own schedule.
-  x.owner.requestReferenceRead();
   x.auth.mockRejectedValueOnce(new MaintenanceInterrupted());
-  await expect(x.owner.loadAccount(task)).rejects.toBeInstanceOf(MaintenanceInterrupted);
+  await expect(x.owner.auditReference(task)).rejects.toBeInstanceOf(MaintenanceInterrupted);
   const read = vi.spyOn(IDBObjectStore.prototype, 'getAll');
   await x.owner.loadAccount(task);
   expect(read).not.toHaveBeenCalled();

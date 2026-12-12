@@ -96,6 +96,7 @@ import type {
   LocalBaselineContext,
 } from './localBaselineReplay';
 
+type Readback = 'fold' | 'full' | 'reference';
 export interface ContentCrypto {
   /** Non-deleting experiment: logical reads require an authenticated journal era. */
   readBaseline?: true;
@@ -400,8 +401,9 @@ export const createContentOwner = (
     task: SessionTask,
     snapshot: DiskState,
     allowExactBaselineReuse = false,
-    foldReadback = false,
+    readback?: Readback,
   ): Promise<OpenedRecord[]> => {
+    const foldReadback = readback === 'fold';
     const counter = snapshot.counter;
     const opened: OpenedRecord[] = [],
       seen = new Set<number>(),
@@ -429,12 +431,16 @@ export const createContentOwner = (
         sealed.push(r);
       }
       sealed.sort((a, b) => a.seq - b.seq);
+      const sameCounter =
+        crypt.reuseOpened && openedView && equalCounter(scope, counter, openedView.counter);
       const reuse =
-        crypt.reuseOpened &&
-        openedView &&
-        equalCounter(scope, counter, openedView.counter) &&
-        sealed.length === openedView.sealed.length &&
+        sameCounter &&
+        sealed.length === openedView!.sealed.length &&
         sealed.every((r, i) => equalStoredRecord(r, openedView!.sealed[i]!));
+      // A reference attempt must not rebuild over a missing or changed retained row
+      // that the rolling pass would refuse, even if the replacement has a valid seal.
+      if (readback === 'reference' && warm && !openedView?.baseline && sameCounter && !reuse)
+        corrupt('Warm content audit mismatch.');
       const reusedView = reuse ? openedView : undefined;
       // One push per row: spreading every row as call arguments throws past the engine's limit.
       if (reuse) for (const row of copyRecords(openedView!.opened)) opened.push(row);
@@ -625,13 +631,13 @@ export const createContentOwner = (
   function load(
     task: SessionTask,
     select?: undefined,
-    readback?: 'fold' | 'full',
+    readback?: Readback,
   ): Promise<OpenedRecord[]>;
   function load<T>(task: SessionTask, select: (lease: ContentSelection) => T): Promise<T>;
   async function load<T>(
     task: SessionTask,
     select?: (lease: ContentSelection) => T,
-    readback?: 'fold' | 'full',
+    readback?: Readback,
   ): Promise<OpenedRecord[] | T> {
     if (select && !canSelect) throw Error('Content selection requires the private Account owner');
     const selected = () => {
@@ -718,18 +724,13 @@ export const createContentOwner = (
           }
         }
       }
-      const allowExactBaselineReuse = !forceFullRead && readback !== 'full';
+      const allowExactBaselineReuse = !forceFullRead && (!readback || readback === 'fold');
       forceFullRead = false;
       const at = ledgerWorkStart();
       const snapshot = await read(task, true);
       measureLedgerWork('physicalRead', at);
       countLedgerWork('loadedRows', snapshot.rows.length);
-      const result = await openSnapshot(
-        task,
-        snapshot,
-        allowExactBaselineReuse,
-        readback === 'fold',
-      );
+      const result = await openSnapshot(task, snapshot, allowExactBaselineReuse, readback);
       // This full read completed. It settles a return to the app unless another arrived meanwhile.
       if (!forceFullRead) resumeFullRead = false;
       if (ledgerProfiling)
@@ -1790,10 +1791,10 @@ export const createContentOwner = (
       forceFullRead = true;
       resumeFullRead = true;
     },
-    /** Maintenance reference check only: the next load replays in full. An interrupted attempt
-     * does not move onto foreground loads; the audit that asked stays due and retries. */
-    requestReferenceRead() {
-      forceFullRead = true;
+    /** Request a fresh reference read for this maintenance task only. A page resume
+     * still requires a completed full read, even if this attempt is interrupted. */
+    async auditReference(task: SessionTask) {
+      eraseVerified(await load(task, undefined, 'reference'));
     },
     hasReducedHistory: () => metadata?.reduced() === true,
     /** True only between a completed oracle replay and its recording (phase 549). */

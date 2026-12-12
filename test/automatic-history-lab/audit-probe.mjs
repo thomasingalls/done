@@ -238,7 +238,7 @@ export function instrumentAudit(id, replace) {
       'if(audit) ' + rec + '?.inspected(task);',
     );
     after('if (!semanticAuditDue()) return true;', step('authority'));
-    after('owner.carrier.requestReferenceRead();', step('reference'));
+    before('await owner.carrier.auditReference(task);', step('reference'));
     after("countLedger('audits');", step('copy', ',records.length'));
     before('oracle = await checkFull(auditRows, true);', step('verify'));
     after('oracle = await checkFull(auditRows, true);', step('compare'));

@@ -584,9 +584,7 @@ async function openAccountReceiveOwner(
         if (!semanticAuditDue()) return true;
         await assertCurrent(task);
         auditDue = true;
-        owner.carrier.requestReferenceRead();
-        const records = await owner.carrier.load(task);
-        eraseVerified(records);
+        await owner.carrier.auditReference(task);
         return !auditDue;
       },
     },

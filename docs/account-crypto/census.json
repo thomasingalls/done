@@ -885,7 +885,7 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "2a6ecee9faaef10cf34e4f581ad0b5e4313893a535d263c2fb6384696344ef7a"
+      "sha256": "b41f6aa6d13874d583330fab81c01b251ccd65fcb232b91605be3b5d7105e177"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",
@@ -1061,7 +1061,7 @@
     },
     {
       "path": "src/crdt/contentStore.ts",
-      "sha256": "3af044ba4e93cd6720ddaa9e272008bc68c6ad9a20b15d1429627cffe3b2179d"
+      "sha256": "327a9a7c2cc156050661c82417f03967ec274be8ca69335a5a660684bc859677"
     },
     {
       "path": "src/crdt/coveredLocalJournal.ts",
@@ -2401,7 +2401,7 @@
       "sites": [
         {
           "path": "src/crdt/accountReceive.ts",
-          "line": 1188
+          "line": 1186
         }
       ]
     },
