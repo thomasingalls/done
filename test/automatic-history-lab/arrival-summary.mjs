@@ -1,3 +1,4 @@
+import { summarizeStatus } from './status-summary.mjs';
 import { summarizePreparations } from './preparation-summary.mjs';
 import { summarizeActivity } from './receive-activity.mjs';
 import assert from 'node:assert/strict';
@@ -178,6 +179,9 @@ export function summarizeArrival({ start, end, events, accepted, views, pickup =
         : {}),
       ...(process.env.LAB_RECEIVE_ACTIVITY === '1'
         ? { activity: summarizeActivity(events[peer]) }
+        : {}),
+      ...(process.env.LAB_STATUS_PROBE === '1'
+        ? { status: summarizeStatus(events[peer], rows) }
         : {}),
       ...(measurePickup
         ? { pickup: summarizePickup(rows), peerWork: summarizePeerWork(rows, events[peer]) }

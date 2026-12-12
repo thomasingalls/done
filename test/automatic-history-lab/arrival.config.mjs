@@ -1,5 +1,6 @@
 // Diagnostic builds for the generated steady-writing fixture only. No account data crosses the
 // probe. Extract only its reserved synthetic markers after durable receipt, before byte erasure.
+import { instrumentStatus } from './status-probe.mjs';
 import { instrumentPreparation } from './preparation-probe.mjs';
 import { instrumentReceiveActivity } from './receive-activity-probe.mjs';
 import { instrumentPickup } from './pickup-probe.mjs';
@@ -27,6 +28,11 @@ const probe = () => ({
       if (code.split(anchor).length !== 2) throw Error('Arrival anchor drift: ' + anchor);
       code = code.replace(anchor, insert);
     };
+    if (process.env.LAB_STATUS_PROBE === '1') {
+      if (process.env.LAB_PICKUP !== '1' || process.env.LAB_PREPARATION !== '1')
+        throw Error('Status timing needs the pickup and preparation harness');
+      if (instrumentStatus(id, replace)) return { code: runtime + code, map: null };
+    }
     const preparation = process.env.LAB_PREPARATION === '1';
     if (preparation && process.env.LAB_PICKUP !== '1')
       throw Error('Preparation timing requires pickup mode');
