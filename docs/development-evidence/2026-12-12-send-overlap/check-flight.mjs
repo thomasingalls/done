@@ -54,10 +54,12 @@ function check(group, pilot) {
   }
 }
 let total = 0;
-for (const name of ['pilotflight', 'flight1', 'flight2']) {
+const detail = process.argv.includes('--detail');
+const runs = detail ? ['pilotdetail', 'detail1', 'detail2'] : ['pilotflight', 'flight1', 'flight2'];
+for (const name of runs) {
   const run = read(name),
     host = read(name + '-host');
-  const pilot = name === 'pilotflight';
+  const pilot = name.startsWith('pilot');
   assert.equal(run.cadenceMs, 400);
   assert.equal(run.durationSeconds, pilot ? 30 : 120);
   assert.ok(host.busyPct > 0 && host.busyPct <= 100);
@@ -72,7 +74,22 @@ for (const name of ['pilotflight', 'flight1', 'flight2']) {
     assert.equal(row.all.uploads, row.pickup.all.positions);
     for (const key of ['slowPickup', 'slowArrival'])
       assert.equal(row.pickup[key].count, row.all.slowestFivePercent);
-    for (const group of Object.values(row.pickup)) check(group, pilot);
+    for (const group of Object.values(row.pickup)) {
+      check(group, name === 'pilotflight');
+      if (detail) {
+        const f = group.inFlight;
+        if (!f.cards) continue;
+        for (const [stage, length] of [
+          ['record', 13],
+          ['submission', 11],
+        ]) {
+          const values = f.delivery[stage];
+          assert.equal(Object.keys(values).length, length);
+          assert.ok(Object.values(values).every((v) => Number.isFinite(v) && v >= 0));
+          equals(sum(values), f.stageMean[stage], length);
+        }
+      }
+    }
     if (!pilot) total += d.inputs;
     const f = row.pickup.all.inFlight;
     console.log(
