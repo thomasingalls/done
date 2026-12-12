@@ -16,6 +16,7 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
     mode !== 'cut' &&
     mode !== 'gate' &&
     mode !== 'live' &&
+    mode !== 'rollback' &&
     mode !== 'late-read' &&
     mode !== 'park' &&
     mode !== 'resume-park'
@@ -60,7 +61,24 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
   try {
     const postCheckpointCard = 'New card after the joining snapshot';
     let acceptedAfterCheckpoint = 0;
-    if (mode !== 'released' && mode !== 'resume-park') {
+    if (mode === 'rollback') {
+      // The final seeded position contains the known master-text update (provision.ts).
+      // A new local card and an unrelated accepted upload can otherwise race.
+      const seeded = JSON.parse(readFileSync(join(seed, 'result.json'), 'utf8'));
+      expect(seeded.certified && seeded.published).toBe(true);
+      expect(seeded.gap).toBe(4098);
+      acceptedAfterCheckpoint = seeded.head;
+      const db = new DatabaseSync(join(root, 'service', 'account.sqlite'), { readOnly: true });
+      try {
+        expect(
+          db
+            .prepare("SELECT max(position) AS n FROM delivery_decisions WHERE kind='accepted'")
+            .get()!.n,
+        ).toBe(seeded.head);
+      } finally {
+        db.close();
+      }
+    } else if (mode !== 'released' && mode !== 'resume-park') {
       const sender = JSON.parse(readFileSync(join(root, 'seed.json'), 'utf8')).actors.find(
         (a: { role: string }) => a.role === 'A',
       );
@@ -90,6 +108,7 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
         await writer.close();
       }
     }
+    let committedPrefix: number | undefined;
     let ctx = await profile();
     try {
       let parkedReads = 0;
@@ -170,7 +189,8 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
       let laterReadFailed = false;
       if (mode === 'late-read') {
         p.on('console', (msg) => {
-          if (msg.text() === 'Fixture later receive failed before publication') laterReadFailed = true;
+          if (msg.text() === 'Fixture later receive failed before publication')
+            laterReadFailed = true;
         });
       }
       const button = p.getByRole('button', { name: 'Open your writing', exact: true });
@@ -186,6 +206,18 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
           timeout: 10000,
         });
         return;
+      }
+      if (mode === 'rollback') {
+        // Close like a person at an observed partial position. The candidate runs without a fault hook.
+        const progress = p.getByRole('status').filter({ hasText: 'changes checked' });
+        await expect(progress).toBeVisible({ timeout: 120000 });
+        const text = await progress.innerText();
+        const match = /(\d+) of (\d+) changes checked/.exec(text);
+        if (!match) throw Error('Expected authenticated initial join progress');
+        committedPrefix = Number(match[1]);
+        expect(Number(match[2])).toBe(acceptedAfterCheckpoint);
+        expect(committedPrefix).toBeGreaterThan(0);
+        expect(committedPrefix).toBeLessThan(acceptedAfterCheckpoint);
       }
       if (mode === 'live') {
         const started = Date.now();
@@ -296,13 +328,15 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
         );
         return;
       }
-      const reason =
-        mode === 'released'
-          ? 'More writing remains to load. Check again to continue.'
-          : 'Fixture cut after durable joined install';
-      await expect(p.getByText(reason, { exact: false })).toBeVisible({ timeout: 120000 });
-      expect(await p.locator('.shell').isVisible()).toBe(false);
-      writeFileSync(join(root, 'result.json'), JSON.stringify({ mode, reason }));
+      if (mode !== 'rollback') {
+        const reason =
+          mode === 'released'
+            ? 'More writing remains to load. Check again to continue.'
+            : 'Fixture cut after durable joined install';
+        await expect(p.getByText(reason, { exact: false })).toBeVisible({ timeout: 120000 });
+        expect(await p.locator('.shell').isVisible()).toBe(false);
+        writeFileSync(join(root, 'result.json'), JSON.stringify({ mode, reason }));
+      }
     } finally {
       await ctx.close();
     }
@@ -329,7 +363,7 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
     ctx = await profile();
     try {
       const p = await enter(ctx, true);
-      if (mode === 'gate') {
+      if (mode === 'gate' || mode === 'rollback') {
         await expect(p.getByRole('heading', { name: 'Loading your writing' })).toBeVisible();
         await expect(p.getByRole('status').filter({ hasText: 'changes checked' })).toContainText(
           'of ' + acceptedAfterCheckpoint,
@@ -343,21 +377,43 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
           join(root, 'result.json'),
           JSON.stringify({ mode, acceptedAfterCheckpoint, offline }),
         );
-        if (process.env['LAB_JOIN_OFFLINE_ONLY']) return;
+        if (mode === 'rollback') {
+          const recovered = Number(/(\d+) of/.exec(offline)?.[1]);
+          expect(recovered).toBeGreaterThanOrEqual(committedPrefix!);
+          expect(recovered).toBeLessThan(acceptedAfterCheckpoint);
+        }
+        if (process.env['LAB_JOIN_OFFLINE_ONLY'] && mode !== 'rollback') return;
+        const checkEnd = async (page: typeof p) => {
+          if (mode === 'rollback') {
+            await expect(page.locator('.goals .cm-content')).toContainText(
+              'End of directly provisioned joining history',
+              { timeout: 150000 },
+            );
+          } else {
+            await expect(page.locator('.card').filter({ hasText: postCheckpointCard })).toBeVisible(
+              { timeout: 150000 },
+            );
+          }
+        };
         await ctx.setOffline(false);
-        await expect(p.locator('.card').filter({ hasText: postCheckpointCard })).toBeVisible({
-          timeout: 150000,
-        });
+        await checkEnd(p);
         await ctx.close();
         ctx = await profile();
         const reopened = await enter(ctx, true);
-        await expect(
-          reopened.locator('.card').filter({ hasText: postCheckpointCard }),
-        ).toBeVisible();
+        await checkEnd(reopened);
         await add(reopened, 'Completed join opens offline');
         await expect(
           reopened.locator('.card').filter({ hasText: 'Completed join opens offline' }),
         ).toBeVisible();
+        if (mode === 'rollback') {
+          await ctx.close();
+          ctx = await profile();
+          const saved = await enter(ctx, true);
+          await expect(
+            saved.locator('.card').filter({ hasText: 'Completed join opens offline' }),
+          ).toHaveCount(1);
+          await checkEnd(saved);
+        }
         writeFileSync(
           join(root, 'result.json'),
           JSON.stringify({
@@ -366,6 +422,7 @@ test('observe an initial Open from an exact certified fixture and a cold reader 
             offline,
             received: true,
             offlineEditor: true,
+            committedPrefix,
           }),
         );
         return;
