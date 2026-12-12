@@ -14,6 +14,7 @@ export async function reducedDeviceInstall(
   t,
   membershipReadingFixture,
   checkOrdinaryConflict = false,
+  { hintBeforeRead = false } = {},
 ) {
   const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch({ headless: true });
@@ -26,7 +27,7 @@ export async function reducedDeviceInstall(
     }),
   );
   await page.goto('http://localhost:4999/');
-  await page.evaluate(await retiredDeviceBundle(checkOrdinaryConflict));
+  await page.evaluate(await retiredDeviceBundle(checkOrdinaryConflict, hintBeforeRead));
   assert.equal(await page.evaluate(() => MembershipActivation.fakeStorage()), true);
   const signing = generateKeyPairSync('ed25519'),
     wrapping = generateKeyPairSync('x25519');
@@ -73,7 +74,12 @@ export async function reducedDeviceInstall(
   await page.exposeFunction('fixtureHistory', (body) =>
     x.authority.owner.exchangeHistoryCheckpoint(x.f.core, body),
   );
+  let primaryWidths;
   await page.exposeFunction('fixtureRead', async (bytes) => {
+    if (primaryWidths) {
+      const r = decodeInboundRequest(new Uint8Array(bytes));
+      if (r.publisher === x.context.existing.id) primaryWidths.push([r.after, r.limit]);
+    }
     const result = await x.authority.owner.readInbound(x.f.core, new Uint8Array(bytes));
     assert.equal(result.kind, 'decision');
     return [...result.bytes];
@@ -244,7 +250,9 @@ export async function reducedDeviceInstall(
   }
   if (checkOrdinaryConflict) {
     const { checkPublisherQuarantine } = await import('./identity-quarantine.mjs');
-    return checkPublisherQuarantine(checkOrdinaryConflict, {
+    // Activation reads before the generated conflicting history exists. Observe only this scenario.
+    if (hintBeforeRead) primaryWidths = [];
+    const checked = await checkPublisherQuarantine(checkOrdinaryConflict, {
       page,
       Y,
       x,
@@ -256,6 +264,17 @@ export async function reducedDeviceInstall(
       open,
       connectTransport,
     });
+    if (hintBeforeRead) {
+      // Manual discovery, hinted range, isolated good prefix, disputed entry, cold retry.
+      assert.deepEqual(primaryWidths, [
+        [0, 1],
+        [1, 4],
+        [1, 1],
+        [2, 1],
+        [2, 1],
+      ]);
+    }
+    return checked;
   }
   if (process.env.ORDINARY_PEER_ROWS) {
     const n = Number(process.env.ORDINARY_PEER_ROWS);

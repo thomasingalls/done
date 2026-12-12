@@ -8355,6 +8355,11 @@ for (const kind of ['live', 'legacy', 'signed fork', 'signed fork without overla
     await reducedDeviceInstall(t, membershipReadingFixture, kind);
   });
 
+test('a fresh content hint cannot widen the retry of a disputed peer range', async (t) => {
+  const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');
+  await reducedDeviceInstall(t, membershipReadingFixture, 'batched', { hintBeforeRead: true });
+});
+
 test(
   'cold prune and latest share a joined publisher across key rotation, then serve a returning reader',
   { timeout: 30000 },

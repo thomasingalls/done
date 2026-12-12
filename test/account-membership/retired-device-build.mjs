@@ -6,7 +6,7 @@ import { build } from 'vite';
 import { foldReadbackPlugin } from '../fold-readback/plugin.mjs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-export async function retiredDeviceBundle(conflictFixture = false) {
+export async function retiredDeviceBundle(conflictFixture = false, hintBeforeRead = false) {
   const built = await build({
     configFile: false,
     logLevel: 'error',
@@ -18,6 +18,7 @@ export async function retiredDeviceBundle(conflictFixture = false) {
         ACCOUNT_RETENTION: '1',
         ACCOUNT_RETENTION_AUTO: '1',
         ACCOUNT_HISTORY_AUTO: '0',
+        ...(hintBeforeRead ? { ACCOUNT_RANGE_RECEIVE: '1' } : {}),
       }).map(([key, value]) => ['import.meta.env.VITE_' + key, JSON.stringify(value)]),
     ),
     plugins: [
@@ -253,6 +254,12 @@ ${marker}`,
                   ';}finally{globalThis.markFoldJob=false;}})()',
               ]);
             }
+          }
+          if (hintBeforeRead) {
+            // The fixture manually drives receiveNext. Deliver the same owner hint that
+            // the content notification handler supplies, even during single-entry isolation.
+            const start = 'const receiveNext = (operatorToken: AccountAccess) => {';
+            edits.push([start, start + '\n      receiveContentHint();']);
           }
           if (process.env.FOLD_MEASURE)
             edits.push([
