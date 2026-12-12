@@ -1,5 +1,7 @@
 # Phase 764. Fixed history, fixed outgoing cards
 
+[Exact scan repair and fixed comparison](765-scan.md) · [Simultaneous writing and verification](766-writing.md)
+
 Two fresh reopens of the same offline A profile sent the same four source references at position 1,003 in the same order. Their observed send steps were 1,214 and 1,180 ms. The transport wait was 638 and 632 ms, including first use of a fresh service process. **Local work was 576 and 548 ms** after subtracting that interval. [Per-load observations](initial.json).
 
 | Per accepted send | Run 1 | Run 2 |
