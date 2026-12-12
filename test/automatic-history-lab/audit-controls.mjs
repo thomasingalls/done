@@ -163,6 +163,55 @@ for (const change of [
   assert.throws(() => check([broken]));
 }
 assert.throws(() => check([[116, 'auditPass', { ...pass[2], rows: 63 }]]));
+const scan = turn([
+  ['start', 100],
+  ['grant', 101, false],
+  ['physical', 101, [50, 1025, 60]],
+  ['shape', 102, [50, false, false]],
+  ['metaEnd', 103],
+  ['contentCount', 105],
+  ['contentEnd', 106],
+  ['headsCount', 107],
+  ['headsEnd', 108],
+  ['outboundCount', 110],
+  ['outboundEnd', 111],
+  ['mac', 112],
+  ['checked', 113],
+  ['slice', 114, [16, 60]],
+  ['saved', 116, 32],
+  ['physicalEnd', 117, false],
+  ['release', 118],
+]);
+const stop = turn(
+  [
+    ['start', 121],
+    ['grant', 122, true],
+    ['physical', 122, [257, 1027, 61]],
+    ['shape', 123, [257, true, false]],
+    ['metaEnd', 125],
+    ['release', 129],
+  ],
+  { cause: 'queue', result: 'interrupted' },
+);
+const measured = check([scan, stop]).slices.writing.scan;
+assert.deepEqual(measured.all, { jobs: 2, hold: 24, shape: 16, mac: 1, batch: 2, other: 5 });
+assert.equal(measured.advanced.jobs, 1);
+assert.deepEqual(measured.noAdvance, measured.alreadyPending);
+assert.equal(measured.due.hold, 7);
+assert.equal(measured.semanticOnly.hold, 17);
+assert.equal(measured.stages.metaEnd.total, 6);
+assert.deepEqual(measured.pressureMax, [257, 1027, 61]);
+for (const [i, name] of [
+  [4, 'headsEnd'],
+  [5, 'mac'],
+]) {
+  const bad = structuredClone(scan);
+  bad[2].marks[i][0] = name;
+  assert.throws(() => check([bad]));
+}
+const missed = structuredClone(stop);
+missed[2].marks[3][2][1] = false;
+assert.throws(() => check([missed]));
 console.log(
   'Verified audit anchors, pressure, cursor progress, interruption, queue overlap, completion and censored attempts',
 );

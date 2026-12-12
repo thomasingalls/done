@@ -1,0 +1,12 @@
+# Phase 826 · Which part of the background work repeats?
+
+The [current owner](../../../src/crdt/accountCapture.ts) takes the maximum physical and semantic pressure for scheduling. A background turn first calls [auditWarm](../../../src/crdt/contentStore.ts), even when only [semantic verification](../../../src/crdt/accountReceive.ts) is outstanding. Ordinary loads also advance the [rolling cursor](../../../src/crdt/warmContent.ts). When an ordinary load reaches its endpoint, it resets the cursor without making an independent background attempt.
+
+## Distinguish the causes before changing scheduling
+
+- How many physical-only jobs start with the actual rolling check due (256 rows or five minutes)? How many are forced only by the semantic counter at 1,024? Separate the carrier's combined pressure from the rolling counter itself. Count jobs that already have a pending foreground request at grant. Observe which guard actually interrupts.
+- Divide queue occupancy into the counter and store-shape transaction, counter authentication, the bounded row check and the remainder. Include interrupted attempts up to their actual release, separating attempts with no cursor advance. Identify which part of the shape transaction dominates by timing delivery of the queued request callbacks in order. Intervals include dispatch and event-loop delay. They do not measure CPU time or prove the internal complexity of IndexedDB.
+- For each complete pass, note who reached the end and the number of rows saved by foreground and background turns. Identify the first forced attempt, the subsequent physical passes while replay stays outstanding, and how much the target grows between passes in the same view. A repeated row is an extra byte check, not an assurance the disk copy could never change. Avoid extrapolating across view replacement.
+- Observe two generated profiles with 120 seconds of writing and 45 seconds after drain at 40 ms per direction. Compare with the production repair on the same pair. Keep the independent full check, the pressure policy, every rolling check and all interruption rules intact. Do not retain content, identities, or wall clock timestamps.
+
+The [operator decision](../../decisions.md#2026-10-12--exclusive-account-warm-load-verification-window) and [original contract](../../account-warm-ledger-loads.md) still require every warm load's guard and rolling read, forced progress under activity, and full verification on acquisition and resume. No scheduling change is proposed as safe on the strength of counts alone.

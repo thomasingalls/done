@@ -171,11 +171,21 @@ export function instrumentAudit(id, replace) {
     );
   }
   if (id.endsWith('/src/crdt/warmContent.ts')) {
-    before('let cursor = 0,', 'let labPass;');
+    before('export function createWarmContent(', 'let labViews = 0;');
+    before('let cursor = 0,', 'let labPass; const labView = ++labViews;');
+    // Callbacks on this transaction run in request order. Attribute the interval to
+    // the next delivered callback, not to an inferred native execution time.
+    before('let shapeMatches = true;', 'const labScan = ' + rec + '?.background(task);');
+    for (const [anchor, label] of [
+      ["if (count.result !== 1) corrupt('Warm content metadata changed.');", "'metaEnd'"],
+      ['if (count.result !== expected.count) shapeMatches = false;', "name+'Count'"],
+      ['if (last.result?.key !== expected.last) shapeMatches = false;', "name+'End'"],
+    ])
+      after(anchor, 'if(labScan) ' + rec + '?.step(task,' + label + ');');
     after(
       'const start = cursor;',
       `
-      if (!labPass) labPass = { slices: 0, rows: 0, backgroundRows: 0, attempts: 0, bytes: 0 };
+      if (!labPass) labPass = { view: labView, slices: 0, rows: 0, backgroundRows: 0, attempts: 0, bytes: 0 };
       labPass.attempts++;
       ${step('slice', ', [start,target]')}`,
     );
@@ -194,6 +204,18 @@ export function instrumentAudit(id, replace) {
     );
   }
   if (id.endsWith('/src/crdt/contentStore.ts')) {
+    // Unique to auditWarm. Observe the rolling deadline separately from the owner's
+    // combined pressure. Nested foreground reads do not enter this arm.
+    const check = 'const checked = await warm.check(db!, task);';
+    const mac = 'await verify(task, counterPayload(scope, checked.counter), checked.counter.mac);';
+    replace(
+      check + '\n        ' + mac,
+      step('shape', ', [warm.pendingRows(),warm.due(),!!baselineReuse]') +
+        check +
+        step('mac') +
+        mac +
+        step('checked'),
+    );
     const snapshot = 'const snapshot = await read(task, true);';
     replace(
       snapshot + "\n      measureLedgerWork('physicalRead', at);",

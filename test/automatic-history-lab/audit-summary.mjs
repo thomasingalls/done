@@ -86,6 +86,9 @@ function auditTurn(row, start, end, drained) {
     ...(arrival ? { foreground: arrival[1], overlap: ms(release - arrival[0]) } : {}),
     ...(input ? { inputOverlap: ms(release - input) } : {}),
     ...(data.physical ? { pressure: data.physical } : {}),
+    ...(data.shape
+      ? { scan: { appended: data.shape[0], due: data.shape[1], reduced: data.shape[2] } }
+      : {}),
     ...(data.slice ? { cursor: data.slice[0], target: data.slice[1] } : {}),
     ...(data.saved !== undefined ? { advanced: data.saved - data.slice[0] } : {}),
     ...(data.opened !== undefined ? { readRows: data.opened } : {}),
@@ -95,9 +98,70 @@ function auditTurn(row, start, end, drained) {
   };
 }
 
+// Time through each next successful callback, or through release on interruption.
+// The combined ledger trigger and the physical row/time trigger have different resets.
+const shapeStages = [
+  'shape',
+  'metaEnd',
+  'contentCount',
+  'contentEnd',
+  'headsCount',
+  'headsEnd',
+  'outboundCount',
+  'outboundEnd',
+];
+function scanCosts(rows) {
+  const sums = (keys) => total(rows.flatMap((r) => keys.map((k) => r.durations[k] ?? 0)));
+  const shape = sums(shapeStages);
+  const mac = sums(['mac']);
+  const batch = sums(['slice']);
+  const hold = total(rows.map((r) => r.hold));
+  const other = ms(hold - shape - mac - batch);
+  assert.ok(other >= -0.01);
+  return { jobs: rows.length, hold, shape, mac, batch, other };
+}
+
+function scans(rows) {
+  const checked = rows.filter((r) => r.scan);
+  if (!checked.length) return {};
+  for (const r of checked) {
+    const stages = Object.keys(r.durations).filter((k) => shapeStages.includes(k));
+    // The metadata end marker covers the ordinary counter inventory only.
+    if (!r.scan.reduced) assert.deepEqual(stages, shapeStages.slice(0, stages.length));
+    if (r.durations.mac !== undefined) assert.ok(r.durations.outboundEnd !== undefined);
+    assert.ok(r.scan.appended < 256 || r.scan.due);
+  }
+  const semanticOnly = checked.filter(
+    (r) => !r.scan.due && r.pressure[0] < 1024 && (r.pressure[1] >= 1024 || r.pressure[2] >= 1024),
+  );
+  return {
+    scan: {
+      first: checked[0].at,
+      last: checked.at(-1).at,
+      all: scanCosts(checked),
+      stages: Object.fromEntries(
+        shapeStages.map((k) => [
+          k,
+          stats(checked.flatMap((r) => (r.durations[k] === undefined ? [] : [r.durations[k]]))),
+        ]),
+      ),
+      advanced: scanCosts(checked.filter((r) => r.advanced !== undefined)),
+      noAdvance: scanCosts(checked.filter((r) => r.advanced === undefined)),
+      alreadyPending: scanCosts(checked.filter((r) => r.pending)),
+      due: scanCosts(checked.filter((r) => r.scan.due)),
+      semanticOnly: scanCosts(semanticOnly),
+      reduced: checked.filter((r) => r.scan.reduced).length,
+      pressureMax: [0, 1, 2].map((i) => checked.reduce((m, r) => Math.max(m, r.pressure[i]), 0)),
+      appendedMax: checked.reduce((m, r) => Math.max(m, r.scan.appended), 0),
+      parts: count(checked, (r) => r.last),
+    },
+  };
+}
+
 function group(rows) {
   const advanced = rows.filter((r) => r.advanced !== undefined);
   return {
+    ...scans(rows),
     holds: stats(rows.map((r) => r.hold)),
     queue: stats(rows.map((r) => r.durations.start)),
     outcomes: count(rows, (r) => r.outcome),
