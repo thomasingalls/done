@@ -24,7 +24,20 @@ const probe = () => ({
       if (code.split(anchor).length !== 2) throw Error('Arrival anchor drift: ' + anchor);
       code = code.replace(anchor, insert);
     };
-    if (id.endsWith('/src/crdt/accountReceive.ts')) {
+    if (process.env.LAB_FIXED_PROBE && id.endsWith('/src/crdt/accountEnvelopePreparation.ts')) {
+      const anchor = 'assertAdmittedEnvelope({ ...networkRoute(route), seq: number }, body);';
+      // Compare only in memory on a disposable fixture. No hashes in the timing output.
+      replace(
+        anchor,
+        anchor +
+          " labEvent('batch',number,selected.map(s=>[s.hash,s.index]),body.updates.flatMap(b=>new TextDecoder().decode(b).match(/Timing [AB] [0-9]+/g)??[]));",
+      );
+    } else if (process.env.LAB_FIXED_PROBE && id.endsWith('/src/crdt/contentStore.ts')) {
+      const observed = "countLedgerWork('loads');";
+      replace(observed, observed + ' const labStart = performance.now();');
+      const ended = "measureLedgerWork('loadElapsed', began);";
+      replace(ended, ended + " labEvent('load', !!select, performance.now()-labStart);");
+    } else if (id.endsWith('/src/crdt/accountReceive.ts')) {
       const fetch =
         'const { request, page, requests, pages, oversized, quiet } = await fetchPage(operatorToken);';
       // Each owner serializes receiveNext, including reads served from its authenticated tail.
@@ -44,6 +57,10 @@ const probe = () => ({
       const anchor = 'const payload = encodeSubmit(context.authority().workspace, prepared.bytes);';
       replace(anchor, anchor + " labEvent('submit', prepared.position);");
     } else if (id.endsWith('/src/crdt/accountSyncDriver.ts')) {
+      if (process.env.LAB_FIXED_PROBE) {
+        const timer = 'return run().finally(() => measureLedgerWork(name, at));';
+        replace(timer, "labEvent('operation',name); " + timer);
+      }
       const end = "const position =\n          'acceptedThrough' in result";
       replace('last = name;', "last = name; labEvent('start', name, labCosts());");
       replace(end, "labEvent('end', name, result.kind, labCosts()); " + end);
@@ -54,7 +71,8 @@ const probe = () => ({
         const {work, costs} = globalThis.__doneLedgerMetrics();
         return {
           ...Object.fromEntries(Object.entries(costs).map(([key,row]) => [key, row.totalMs])),
-          loads: work.loads,
+          loads: work.loads, warm:work.warmLoads,selected:work.selectedLoads,
+          rowsAudited:work.warmAuditRows,compares:work.verifyCompares, prefixes:work.verifyPrefixes,
           authorityChecks: work.authorityChecks,
           prefixLinks: work.deliveryPrefixLinks,
           copiedBytes: work.recordCopyBytes,

@@ -19,6 +19,11 @@ const seconds = Number(process.env.LAB_STEADY_SECONDS ?? 120);
 assert.ok(Number.isInteger(seconds) && seconds >= 30 && seconds <= 600 && seconds % 30 === 0);
 
 test('time both directions during sustained writing on disposable profiles', async () => {
+  if (process.env.LAB_FIXED_ROOT) {
+    test.setTimeout(800000);
+    const { runFixed } = await import('./fixed-send.mjs');
+    return runFixed({ origin, field, card, openFixture });
+  }
   test.setTimeout((seconds + 120) * 1000);
   const seed = process.env.LAB_SNAPSHOT;
   const output = process.env.LAB_OUT;
