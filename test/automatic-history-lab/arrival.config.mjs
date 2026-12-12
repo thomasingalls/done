@@ -1,5 +1,6 @@
 // Diagnostic builds for the generated steady-writing fixture only. No account data crosses the
 // probe. Extract only its reserved synthetic markers after durable receipt, before byte erasure.
+import { instrumentPreparation } from './preparation-probe.mjs';
 import { instrumentReceiveActivity } from './receive-activity-probe.mjs';
 import { instrumentPickup } from './pickup-probe.mjs';
 import { defineConfig } from 'vite';
@@ -26,6 +27,16 @@ const probe = () => ({
       if (code.split(anchor).length !== 2) throw Error('Arrival anchor drift: ' + anchor);
       code = code.replace(anchor, insert);
     };
+    const preparation = process.env.LAB_PREPARATION === '1';
+    if (
+      preparation &&
+      (id.endsWith('/src/crdt/accountEnvelopePreparation.ts') ||
+        id.endsWith('/src/crdt/verifiedRecords.ts') ||
+        id.endsWith('/src/crdt/contentStore.ts'))
+    ) {
+      instrumentPreparation(id, replace);
+      return { code, map: null };
+    }
     if (process.env.LAB_RECEIVE_ACTIVITY === '1') {
       if (process.env.LAB_PICKUP !== '1') throw Error('Read activity requires pickup mode');
       if (instrumentReceiveActivity(id, replace)) return { code, map: null };
@@ -89,6 +100,7 @@ const probe = () => ({
     if (process.env.LAB_PICKUP === '1') {
       if (process.env.LAB_FIXED_PROBE) throw Error('Use separate pickup and fixed probes');
       instrumentPickup(id, replace);
+      if (preparation) instrumentPreparation(id, replace);
     }
     return { code: runtime + code, map: null };
   },

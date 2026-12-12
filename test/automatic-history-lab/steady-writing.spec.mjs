@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, test } from '@playwright/test';
 import { startAccountGateway } from '../../scripts/lib/account-gateway.mjs';
 import { openFixture } from '../history-create-lab/open';
+import { delayService } from './arrival-delay.mjs';
 import { startLabService } from './service.mjs';
 import { summarizeArrival } from './arrival-summary.mjs';
 
@@ -45,10 +46,13 @@ test('time both directions during sustained writing on disposable profiles', asy
       trace ? (event) => accepted.push(event) : undefined,
     );
     cleanup.push(() => service.close());
+    const delayMs = Number(process.env.LAB_ONE_WAY_MS ?? 0);
+    const relay = delayMs === 0 ? undefined : await delayService(54624, delayMs);
+    if (relay) cleanup.push(() => relay.close());
     const gateway = await startAccountGateway({
       origin,
       port: 54611,
-      servicePort: 54624,
+      servicePort: relay?.port ?? 54624,
       packaged,
     });
     cleanup.push(() => gateway.close());
@@ -182,6 +186,12 @@ test('time both directions during sustained writing on disposable profiles', asy
         keydowns: samples.length,
         missingAtStop: atStop[device],
         missingAfterDrain: missing(views)[device],
+        ...(process.env.LAB_RECEIVE_ACTIVITY === '1'
+          ? {
+              localAfterDrain: samples.filter(([id]) => id in view.visible).length,
+              afterWindow: samples.filter(([, at]) => at >= start + seconds * 1000).length,
+            }
+          : {}),
         windows,
       };
     });
@@ -192,6 +202,7 @@ test('time both directions during sustained writing on disposable profiles', asy
           writer,
           durationSeconds: seconds,
           cadenceMs: period,
+          ...(relay ? { propagation: relay.timings() } : {}),
           drainMs,
           directions,
           arrival,
