@@ -233,12 +233,41 @@ it('names a receive halt caused by a history snapshot too large to install, with
     );
     expect(host.querySelector('.sync-details')?.textContent).toContain(named);
     expect(host.textContent).toContain('receive:inbound-size');
+    const exportButton = () =>
+      [...host.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Export markdown',
+      );
+    expect(host.querySelector('.sync-notice')?.textContent).not.toContain('Export markdown');
+    expect(host.querySelector('.sync-details')?.textContent).toContain('Export markdown');
+    await act(async () => exportButton()!.click());
+    expect(exportWriting).toHaveBeenCalledTimes(1);
+    expect(retry).not.toHaveBeenCalled();
     await act(async () => host.querySelector('button')!.click());
     expect(retry).toHaveBeenCalledExactlyOnceWith('receive');
+
+    // Confirm each supported diagnosis can preserve the local writing while offline.
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    for (const [reason, available] of [
+      ['history-key-unavailable', true],
+      ['history-unverified', true],
+      ['inbound-size', false], // No evidence that this size refusal came from a snapshot.
+      ['network-unavailable', false],
+      ['history-waiting', false],
+    ] as const) {
+      const current = { ...sync, status: { ...status, receive: { ...plain, reason } } };
+      await act(async () =>
+        root.render(<SyncNotice sync={current} details writingExport={writingExport} />),
+      );
+      expect(Boolean(exportButton()), reason).toBe(available);
+      if (available) await act(async () => exportButton()!.click());
+    }
+    expect(exportWriting).toHaveBeenCalledTimes(3);
+    expect(retry).toHaveBeenCalledTimes(1);
   } finally {
     await act(async () => root.unmount());
     host.remove();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   }
 });
 it('names an unverified history snapshot, says what resolves it, and offers no ineffective retry', async () => {
