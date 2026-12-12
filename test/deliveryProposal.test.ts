@@ -637,6 +637,11 @@ it.each([1, 8, 35])(
       const response = read(token, 'response');
       if (response?.action !== 'response') throw Error('missing response input');
       expect(response.submission).toEqual(submission);
+      expect(response.chain.positions).toEqual([{ position: n, wire }]);
+      expect(response.chain.origin).toEqual({
+        position: n - 1,
+        link: next.view.inbound.prefix.link,
+      });
       expect(await expectedPosition(response.chain, n, crypto.subtle)).toEqual(
         await expectedPosition(next.view.census.delivery.spool, n, crypto.subtle),
       );
@@ -723,6 +728,47 @@ it('declines unusual send projections and refuses a stale witness, inbound fork 
       ),
     ).toBeUndefined();
   }
+  const n = f.position;
+  const sub = await f.submission();
+  const reply = (change: (v: AccountLedgerView) => void) =>
+    check(
+      (v) => {
+        v.delivery.submissions.set(n, sub.slice());
+        change(v);
+      },
+      n,
+      'response',
+    );
+  expect(await reply((v) => v.indexes!.expected.delete(n - 1))).toBeUndefined();
+  expect(
+    await reply((v) => {
+      v.indexes!.expected.get(n - 1)!.position--;
+    }),
+  ).toBeUndefined();
+  expect(
+    await reply((v) => {
+      v.indexes!.expected.get(n - 1)!.next = ZERO;
+    }),
+  ).toBeUndefined();
+  expect(
+    await reply((v) => {
+      v.inbound.prefix.position--;
+    }),
+  ).toBeUndefined();
+  expect(
+    await reply((v) => {
+      v.inbound.prefix.link = ZERO;
+    }),
+  ).toBeUndefined();
+  // No cached subject for n is needed or trusted. An index can contain this
+  // entry from verification of the signed submission itself.
+  const selected = await reply((v) => {
+    v.indexes!.expected.set(n, { ...v.indexes!.expected.get(n - 1)!, position: n, digest: ZERO });
+  });
+  if (selected?.action !== 'response') throw Error('missing projected reply');
+  expect(await expectedPosition(selected.chain, n, crypto.subtle)).toEqual(
+    await expectedPosition(f.view.census.delivery.spool, n, crypto.subtle),
+  );
   await expect(
     check((v) => {
       v.inbound.conflict = true;

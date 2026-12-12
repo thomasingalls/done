@@ -344,12 +344,29 @@ export function selectActiveSend(
     if (action === 'prepare')
       return submission ? undefined : { action, position, envelope: target.wire };
     if (!submission) return;
-    // Keep the entire walk for response verification in this first comparison.
-    // The target has no retry. Earlier terms use only envelope bytes and position.
-    const positions = spool.positions
-      .slice(0, position)
-      .map(({ position, wire }) => ({ position, ...(wire ? { wire } : {}) }));
-    return { action, position, submission, chain: { positions } };
+    // The verified self cursor comes from signed decisions. Reuse the indexed
+    // predecessor only when these two views agree at exactly the accepted tip.
+    // The current subject is still decoded from its wire, never from the index.
+    const prior = position - 1;
+    const predecessor = indexes.expected.get(prior);
+    const previous = prior === 0 ? ZERO_REFUSAL : predecessor?.next;
+    const { prefix } = view.inbound;
+    if (
+      (prior > 0 && predecessor?.position !== prior) ||
+      previous === undefined ||
+      prefix.position !== prior ||
+      prefix.link !== previous
+    )
+      return;
+    return {
+      action,
+      position,
+      submission,
+      chain: {
+        origin: { position: prior, link: previous },
+        positions: [{ position, wire: target.wire }],
+      },
+    };
   });
 }
 

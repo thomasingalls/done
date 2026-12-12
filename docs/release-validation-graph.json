@@ -2253,7 +2253,7 @@
     {"path":"test/custodyRecord.test.ts","sha256":"0934d3d1c28deac5fb97ac0eeb4ceb4afbae79279e65a6e96f44b363e24ef2a2"},
     {"path":"test/dates.test.ts","sha256":"88323988b212467f27a7441a27e19cabca31b2fb0e03794b1a99e491730ea1c5"},
     {"path":"test/debtManifest.test.ts","sha256":"8b297531c11d6db12161685d9785bfa924d3ccfbcd6a30e1f7e3d22f37349b63"},
-    {"path":"test/deliveryProposal.test.ts","sha256":"0f1c5087b1aa6cf1bb38b1b33c8913650982a3d06629a9448e92c221ed88a9b4"},
+    {"path":"test/deliveryProposal.test.ts","sha256":"dc2ce5da412d503cdb19f7b1b557f71c1a803eb5f6fc517b57ffe93fea5288ab"},
     {"path":"test/device-enrollment/flow.spec.ts","sha256":"54dc06459d43a1a223fe35f0c73b7e1b62a6761448d8dbaf660d13dda5830ba0"},
     {"path":"test/device-enrollment/helpers.ts","sha256":"78ec52dd123458f3c2ce75b29fd14ed990145cfbbe82d701b3c39510b6f3d071"},
     {"path":"test/deviceDataRemovalRegression.test.ts","sha256":"9a96a3c36d5b3d3d06c04b59fffce9caef0cb551d40e2a9c8725702d5c177899"},

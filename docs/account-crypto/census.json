@@ -1193,7 +1193,7 @@
     },
     {
       "path": "src/crdt/incrementalAccountLedger.ts",
-      "sha256": "2aeb46f3b5f97c38747f7b15cbf15e3df38d50b680d155e53c24aff7fb379b14"
+      "sha256": "cb944c6984a9a0007c175ea9c55185dc520a2e988ff3df87934d1a8032d51dc0"
     },
     {
       "path": "src/crdt/index.ts",
@@ -2327,11 +2327,11 @@
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 518
+          "line": 535
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 597
+          "line": 614
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",
@@ -2543,7 +2543,7 @@
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 518
+          "line": 535
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",
@@ -4371,11 +4371,11 @@
       "sites": [
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 518
+          "line": 535
         },
         {
           "path": "src/crdt/incrementalAccountLedger.ts",
-          "line": 562
+          "line": 579
         },
         {
           "path": "src/crdt/localRetentionPlan.ts",
