@@ -2,6 +2,7 @@
 // Worker. Bind shared storage hooks to the precise task in that lane. Send one
 // trace per preparation to the test page and retain aggregates only.
 export function instrumentPreparation(id, replace) {
+  const detail = process.env.LAB_PREPARATION_DETAIL === '1';
   const active = 'globalThis.__labPrep';
   const before = (anchor, insert) => replace(anchor, insert + ' ' + anchor);
   const after = (anchor, insert) => replace(anchor, anchor + ' ' + insert);
@@ -128,7 +129,25 @@ export function instrumentPreparation(id, replace) {
       'return counter;\n  };\n  // Crypto cannot await',
       `${use}?.inner('counter',counterAt);`,
     );
+  } else if (detail && id.endsWith('/src/crdt/verificationOwnership.ts')) {
+    before(
+      'const protectedBuffers = new Set<ArrayBufferLike>(),',
+      `const prepOwnership = ${active}?.use(retained?.[1]); const protectAt=performance.now();`,
+    );
+    before(
+      'const erased = new Set<ArrayBufferLike>();',
+      "prepOwnership?.inner('protect',protectAt); const retireAt=performance.now();",
+    );
+    before(
+      'observe?.(retainedSeen.size, previousSeen.size);',
+      "prepOwnership?.inner('retire',retireAt);",
+    );
   } else if (id.endsWith('/src/crdt/verifiedRecords.ts')) {
+    if (detail)
+      before(
+        'eraseUnretained([value, retained], [result, candidate],',
+        'prepVerify?.track(candidate);',
+      );
     before('const initialRevision = revision;', `const prepVerify = ${active}?.use(records);`);
     for (const [site, at] of [
       ['verifyCompare', 'compared'],
@@ -145,6 +164,11 @@ export function instrumentPreparation(id, replace) {
       "if(result !== undefined) prepVerify?.inner('extended',extensionAt);",
     );
   } else if (id.endsWith('/src/crdt/accountReceive.ts')) {
+    if (detail) {
+      const read = 'fold = verified.read(records, (v) => v.inbound.foldDue === true);';
+      before(read, 'const hintAt=performance.now();');
+      after(read, `${use}?.inner('hint',hintAt);`);
+    }
     before('await authority.check(task);', 'const checkAt = performance.now();');
     after('await authority.check(task);', `${use}?.inner('authority',checkAt);`);
   }

@@ -28,10 +28,14 @@ const probe = () => ({
       code = code.replace(anchor, insert);
     };
     const preparation = process.env.LAB_PREPARATION === '1';
+    if (preparation && process.env.LAB_PICKUP !== '1')
+      throw Error('Preparation timing requires pickup mode');
     if (
       preparation &&
       (id.endsWith('/src/crdt/accountEnvelopePreparation.ts') ||
         id.endsWith('/src/crdt/verifiedRecords.ts') ||
+        (process.env.LAB_PREPARATION_DETAIL === '1' &&
+          id.endsWith('/src/crdt/verificationOwnership.ts')) ||
         id.endsWith('/src/crdt/contentStore.ts'))
     ) {
       instrumentPreparation(id, replace);
