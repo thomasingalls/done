@@ -1,6 +1,12 @@
 // @vitest-environment node
-import { expect, it } from 'vitest';
-import { createCpuBudget } from '../src/crdt/cpuBudget';
+import { expect, it, vi } from 'vitest';
+import { budgetedTask, createCpuBudget } from '../src/crdt/cpuBudget';
+import {
+  maintenanceTask,
+  warmAuditInterruptible,
+  MaintenanceInterrupted,
+} from '../src/crdt/contentMaintenance';
+import type { SessionTask } from '../src/crdt/writeSession';
 import { createVerifiedRecords, sameRecordsCooperatively } from '../src/crdt/verifiedRecords';
 import type { OpenedRecord } from '../src/crdt/contentRecord';
 const row = (size = 200000): OpenedRecord => ({
@@ -73,4 +79,60 @@ it('invalidation during a yielded exact match cannot install or return a stale v
   ).rejects.toThrow('invalidated');
   expect(view.matches(records)).toBe(false);
   expect(records[0]!.bytes[0]).toBe(7);
+});
+
+it('shares a completed pause only inside the same audit turn, including across nested waits', async () => {
+  // Wake after 4 ms. Two sibling waits would spend the entire next budget.
+  let now = 0,
+    pauses = 0,
+    pending = false;
+  const signal = new AbortController().signal;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  vi.stubGlobal('setTimeout', (wake: () => void) => {
+    pauses++;
+    now += 4;
+    queueMicrotask(wake);
+  });
+  const base: SessionTask = {
+    signal,
+    step: (f) => f(),
+    wait: async (f) => f(),
+  };
+  const make = () => {
+    const clock = { yieldedAt: performance.now() };
+    const outer = budgetedTask(base, clock);
+    const guard = warmAuditInterruptible(
+      outer,
+      { recordingOracle: () => false },
+      {
+        suspended: () => false,
+        inputSince: () => false,
+        foregroundPending: () => pending,
+      },
+    );
+    return maintenanceTask(budgetedTask(guard, clock), signal, clock);
+  };
+  try {
+    const first = make(),
+      second = make(),
+      independent = budgetedTask(base);
+    const work = async () => true;
+    now = 8;
+    for (let i = 0; i < 100; i++) await first.wait(work);
+    expect(pauses).toBe(1);
+    await second.wait(work);
+    expect(pauses).toBe(2);
+    await independent.wait(work);
+    expect(pauses).toBe(3);
+    await first.wait(work);
+    expect(pauses).toBe(4);
+    // A recent yield never exempts a checkpoint from checking queue priority.
+    pending = true;
+    const effect = vi.fn(work);
+    await expect(first.wait(effect)).rejects.toBeInstanceOf(MaintenanceInterrupted);
+    expect(effect).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
 });

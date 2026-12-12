@@ -33,7 +33,7 @@ const probe = () => ({
     if (process.env.LAB_AUDIT_PROBE === '1') {
       if (process.env.LAB_READBACK_PROBE !== '1') throw Error('Audit timing needs readback mode');
       const original = code;
-      instrumentAudit(id, replace, process.env.LAB_AUDIT_SHARED_CLOCK === '1');
+      instrumentAudit(id, replace);
       if (original !== code && !/\/(accountCapture|accountReceive|contentStore)\.ts$/.test(id))
         return { code, map: null };
     }

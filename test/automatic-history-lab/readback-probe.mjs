@@ -5,16 +5,9 @@ export function instrumentReadback(id, replace) {
   const after = (anchor, insert) => replace(anchor, anchor + '\n' + insert);
   if (id.endsWith('/src/crdt/accountCapture.ts')) {
     // The status probe supplies labKind. Carry it on the actual wrapped task.
-    replace(
-      `return await operation(
-            extension?.version === 9 && import.meta.env?.['VITE_ACCOUNT_CPU_YIELD'] !== '0'
-              ? budgetedTask(activity.wrap(task))
-              : activity.wrap(task),
-          );`,
-      `const wrapped = extension?.version === 9 && import.meta.env?.['VITE_ACCOUNT_CPU_YIELD'] !== '0'
-            ? budgetedTask(activity.wrap(task)) : activity.wrap(task);
-       (globalThis.__labKinds ??= new WeakMap()).set(wrapped, labKind);
-       return await operation(wrapped);`,
+    before(
+      'return await operation(wrapped, auditClock);',
+      '(globalThis.__labKinds ??= new WeakMap()).set(wrapped, labKind);',
     );
   }
   if (id.endsWith('/src/crdt/contentStore.ts')) {

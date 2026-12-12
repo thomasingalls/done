@@ -4,30 +4,24 @@ import { instrumentAudit } from './audit-probe.mjs';
 import { summarizeAudits } from './audit-summary.mjs';
 
 // Check the exact diagnostic injection sites without building an application.
-for (const share of [false, true]) {
-  for (const name of [
-    'cpuBudget',
-    'accountCapture',
-    'contentStore',
-    'accountReceive',
-    'contentMaintenance',
-    'warmAuditScheduler',
-    'warmContent',
-  ]) {
-    const id = '/src/crdt/' + name + '.ts';
-    let source = readFileSync(new URL('../..' + id, import.meta.url), 'utf8');
-    let edits = 0;
-    instrumentAudit(
-      id,
-      (from, to) => {
-        assert.equal(source.split(from).length, 2, name + ' ' + from);
-        source = source.replace(from, to);
-        edits++;
-      },
-      share,
-    );
-    assert.ok(edits > 0);
-  }
+for (const name of [
+  'cpuBudget',
+  'accountCapture',
+  'contentStore',
+  'accountReceive',
+  'contentMaintenance',
+  'warmAuditScheduler',
+  'warmContent',
+]) {
+  const id = '/src/crdt/' + name + '.ts';
+  let source = readFileSync(new URL('../..' + id, import.meta.url), 'utf8');
+  let edits = 0;
+  instrumentAudit(id, (from, to) => {
+    assert.equal(source.split(from).length, 2, name + ' ' + from);
+    source = source.replace(from, to);
+    edits++;
+  });
+  assert.ok(edits > 0);
 }
 const turn = (marks, details = {}) => [
   marks.at(-1)[1],

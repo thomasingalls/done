@@ -1,12 +1,7 @@
 // Worker-only observation for the generated pair. The owner has one background audit
 // turn at a time. Attribute nested storage work by the exact maintenance task.
 function observeAudit(emit, clock) {
-  let turn,
-    task,
-    outer,
-    inner,
-    timing,
-    lastYield = 0;
+  let turn, task, outer, inner, timing;
   const parents = new WeakMap();
   const mark = (name, value) => {
     if (turn) turn.marks.push([name, clock(), value]);
@@ -23,7 +18,6 @@ function observeAudit(emit, clock) {
       parents.set(current, parent);
     },
     bind(current, physical, semantic, positions, queued) {
-      lastYield = 0;
       outer = queued;
       inner = parents.get(current);
       task = current;
@@ -59,9 +53,6 @@ function observeAudit(emit, clock) {
       timing.mask = 0;
       timing.checkpoints++;
     },
-    last(current) {
-      return task && (current === task || current === inner || current === outer) ? lastYield : 0;
-    },
     pause(current, start) {
       const slot =
         current === task
@@ -72,10 +63,9 @@ function observeAudit(emit, clock) {
               ? 'inner'
               : undefined;
       if (!slot || !task) return;
-      lastYield = performance.now();
       if (!timing) return;
       timing[slot][0]++;
-      timing[slot][1] += lastYield - start;
+      timing[slot][1] += performance.now() - start;
       timing.mask |= slot === 'outer' ? 1 : slot === 'inner' ? 2 : 4;
       if (timing.mask === 7) {
         timing.triples++;
@@ -118,7 +108,7 @@ function observeAudit(emit, clock) {
   };
 }
 
-export function instrumentAudit(id, replace, share = false) {
+export function instrumentAudit(id, replace) {
   const before = (anchor, insert) => replace(anchor, insert + '\n' + anchor);
   const after = (anchor, insert) => replace(anchor, anchor + '\n' + insert);
   const rec = 'globalThis.__labAudit';
@@ -161,18 +151,6 @@ export function instrumentAudit(id, replace, share = false) {
     after('appendLocal: (bytes: Bytes) =>\n      live.write(() => {', rec + '?.input();');
   }
   if (id.endsWith('/src/crdt/cpuBudget.ts')) {
-    // Diagnostic arm only. Keep the three original task wrappers, polling points, live
-    // guards and deadlines. Do not count one layer's completed pause as another's CPU.
-    if (share) {
-      before('): CpuCheckpoint {', '  siblingYield = () => 0,');
-      replace('if (now() - began < 8)', 'if (now() - Math.max(began,siblingYield()) < 8)');
-      replace(
-        'const checkpoint = createCpuBudget(() => parent.step(() => {}));',
-        'const checkpoint = createCpuBudget(() => parent.step(() => {}), undefined, undefined, () => ' +
-          rec +
-          '?.last(task) ?? 0);',
-      );
-    }
     replace(
       'if (pause) await pause;',
       `if (pause) {
@@ -182,11 +160,6 @@ export function instrumentAudit(id, replace, share = false) {
     );
   }
   if (id.endsWith('/src/crdt/contentMaintenance.ts')) {
-    if (share)
-      replace(
-        'performance.now() - yieldedAt >= 8',
-        'performance.now() - Math.max(yieldedAt, ' + rec + '?.last(task) ?? 0) >= 8',
-      );
     after('maintenanceTasks.add(task);', rec + '?.link(task,parent);');
     const wait = 'await new Promise<void>((resolve) => setTimeout(resolve, 0));';
     replace(wait, 'const started=performance.now(); ' + wait + rec + '?.pause(task,started);');

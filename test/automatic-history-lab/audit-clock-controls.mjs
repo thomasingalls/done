@@ -6,12 +6,11 @@ import { registerHooks } from 'node:module';
 import { instrumentAudit } from './audit-probe.mjs';
 
 const observer = new URL('./audit-probe.mjs?control', import.meta.url);
-const fixture = new Map();
-for (const name of ['cpuBudget', 'contentMaintenance'])
-  for (const share of [false, true]) {
-    const url = new URL('../../src/crdt/' + name + '.ts?shared=' + share, import.meta.url);
-    fixture.set(url.href, share);
-  }
+const fixture = new Set();
+for (const name of ['cpuBudget', 'contentMaintenance']) {
+  const url = new URL('../../src/crdt/' + name + '.ts', import.meta.url);
+  fixture.add(url.href);
+}
 const hook = registerHooks({
   load(url, context, next) {
     if (!fixture.has(url) && url !== observer.href) return next(url, context);
@@ -19,14 +18,10 @@ const hook = registerHooks({
     const js = url === observer.href;
     if (js) source += '\nexport {observeAudit};';
     else
-      instrumentAudit(
-        new URL(url).pathname,
-        (a, b) => {
-          assert.equal(source.split(a).length, 2);
-          source = source.replace(a, b);
-        },
-        fixture.get(url),
-      );
+      instrumentAudit(new URL(url).pathname, (a, b) => {
+        assert.equal(source.split(a).length, 2);
+        source = source.replace(a, b);
+      });
     return {
       format: js ? 'module' : 'module-typescript',
       shortCircuit: true,
@@ -51,10 +46,9 @@ globalThis.__auditClock = {
 try {
   const { observeAudit } = await import(observer.href);
   for (const shared of [false, true]) {
-    const { budgetedTask } = await import('../../src/crdt/cpuBudget.ts?shared=' + shared);
-    const { maintenanceTask, warmAuditInterruptible, MaintenanceInterrupted } = await import(
-      '../../src/crdt/contentMaintenance.ts?shared=' + shared
-    );
+    const { budgetedTask } = await import('../../src/crdt/cpuBudget.ts');
+    const { maintenanceTask, warmAuditInterruptible, MaintenanceInterrupted } =
+      await import('../../src/crdt/contentMaintenance.ts');
     function setup(cost) {
       timerCost = cost;
       time = timers = 0;
@@ -66,11 +60,15 @@ try {
         (kind, data) => events.push([kind, structuredClone(data)]),
         () => time,
       ));
-      const outer = budgetedTask({
-        signal: signal.signal,
-        step: (fn) => fn(),
-        wait: async (fn) => fn(),
-      });
+      const clock = shared ? { yieldedAt: time } : undefined;
+      const outer = budgetedTask(
+        {
+          signal: signal.signal,
+          step: (fn) => fn(),
+          wait: async (fn) => fn(),
+        },
+        clock,
+      );
       const guard = warmAuditInterruptible(
         outer,
         { recordingOracle: () => false },
@@ -80,7 +78,7 @@ try {
           foregroundPending: () => flags.queue,
         },
       );
-      const task = maintenanceTask(budgetedTask(guard), signal.signal);
+      const task = maintenanceTask(budgetedTask(guard, clock), signal.signal, clock);
       probe.start(1024, 0, false);
       probe.grant(false);
       probe.bind(task, 0, 1024, 0, outer);

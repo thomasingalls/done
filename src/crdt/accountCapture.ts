@@ -4,7 +4,7 @@ import { eraseVerified } from './verifiedRecords';
 import type { AccountBaselineRead } from './localBaselineShadow';
 import type { ContentCrypto } from './contentStore';
 import { createFinalApplyGate, type ImmediateReceiveAttempt } from './finalApplyGate';
-import { budgetedTask } from './cpuBudget';
+import { budgetedTask, type CpuYieldClock } from './cpuBudget';
 import {
   maintenanceTask,
   MaintenanceInterrupted,
@@ -341,7 +341,7 @@ export async function openAccountCaptureOwner(
   let scheduleAudit = () => {};
   let auditScheduler: ReturnType<typeof createWarmAuditScheduler> | undefined;
   const run = <T>(
-    operation: (task: SessionTask) => Promise<T>,
+    operation: (task: SessionTask, auditClock?: CpuYieldClock) => Promise<T>,
     preparation = false,
     kind: 'foreground' | 'warm-audit' = 'foreground',
   ): Promise<T> => {
@@ -357,11 +357,14 @@ export async function openAccountCaptureOwner(
         measureLedgerWork('storageQueueWait', enqueued);
         const began = ledgerWorkStart();
         try {
-          return await operation(
+          // Start only at queue grant. The turn owns one clock across all three wrappers,
+          // while each checkpoint still tests its own cancellation and authority guards.
+          const auditClock = kind === 'warm-audit' ? { yieldedAt: performance.now() } : undefined;
+          const wrapped =
             extension?.version === 9 && import.meta.env?.['VITE_ACCOUNT_CPU_YIELD'] !== '0'
-              ? budgetedTask(activity.wrap(task))
-              : activity.wrap(task),
-          );
+              ? budgetedTask(activity.wrap(task), auditClock)
+              : activity.wrap(task);
+          return await operation(wrapped, auditClock);
         } finally {
           measureLedgerWork('storageOperation', began);
           scheduleAudit();
@@ -400,7 +403,7 @@ export async function openAccountCaptureOwner(
         // Each slice is a separate queue job. Appends cannot move this audit's captured finish line.
         maintenanceTurns.run(() =>
           run<WarmAuditOutcome>(
-            async (parent) => {
+            async (parent, auditClock) => {
               if (!mayStart()) return 'deferred' as const;
               // Reduced baselines also have a full semantic oracle. Input still journals
               // synchronously, invalidating this discretionary pass before its next effect.
@@ -412,9 +415,10 @@ export async function openAccountCaptureOwner(
               });
               const auditTask = maintenanceTask(
                 import.meta.env?.['VITE_ACCOUNT_CPU_YIELD'] !== '0'
-                  ? budgetedTask(interruptible)
+                  ? budgetedTask(interruptible, auditClock)
                   : interruptible,
                 parent.signal,
+                auditClock,
               );
               const completed = await owner!.carrier.auditWarm(auditTask);
               if (!completed) return false;

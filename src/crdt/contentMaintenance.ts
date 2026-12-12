@@ -1,3 +1,4 @@
+import type { CpuYieldClock } from './cpuBudget';
 import type { SessionTask } from './writeSession';
 
 export const RETENTION_STAGES = [
@@ -178,9 +179,13 @@ export function warmAuditInterruptible(
 /** Keep the writer lifetime and native settlement ownership. Cancellation prevents the next
  * effect; it does not release admission while an earlier transaction or crypto job is in flight.
  * Yield only before starting async work, never inside an active IDB transaction callback. */
-export function maintenanceTask(parent: SessionTask, interrupt?: AbortSignal): SessionTask {
+export function maintenanceTask(
+  parent: SessionTask,
+  interrupt?: AbortSignal,
+  shared?: CpuYieldClock,
+): SessionTask {
   if (!interrupt) return parent;
-  let yieldedAt = performance.now();
+  const clock = shared ?? { yieldedAt: performance.now() };
   const check = () => {
     if (interrupt.aborted) throw new MaintenanceInterrupted();
   };
@@ -193,9 +198,9 @@ export function maintenanceTask(parent: SessionTask, interrupt?: AbortSignal): S
     wait(start) {
       return parent.wait(async () => {
         parent.step(check);
-        if (performance.now() - yieldedAt >= 8) {
+        if (performance.now() - clock.yieldedAt >= 8) {
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
-          yieldedAt = performance.now();
+          clock.yieldedAt = performance.now();
           parent.step(check);
         }
         // Return owned outputs to their existing cleanup scopes even if input arrives while
