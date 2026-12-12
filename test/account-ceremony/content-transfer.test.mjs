@@ -8367,6 +8367,18 @@ for (const proofFault of ['before-load', 'before-check', 'before-commit'])
     await reducedDeviceInstall(t, membershipReadingFixture, 'AB', { proofFault });
   });
 
+for (const mode of ['published', 'interrupted'])
+  test('History-only refresh retains the ordinary proof through submission — ' + mode, async (t) => {
+    const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');
+    await reducedDeviceInstall(t, membershipReadingFixture, 'history-' + mode);
+  });
+
+for (const mode of ['invalidated', 'changed'])
+  test('History-only refresh cannot reuse evidence when authority is ' + mode, async (t) => {
+    const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');
+    await reducedDeviceInstall(t, membershipReadingFixture, 'history-' + mode);
+  });
+
 test('a fresh content hint cannot widen the retry of a disputed peer range', async (t) => {
   const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');
   await reducedDeviceInstall(t, membershipReadingFixture, 'batched', { hintBeforeRead: true });

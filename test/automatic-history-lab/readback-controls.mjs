@@ -37,6 +37,9 @@ function replay(job, reason, a, complete) {
 }
 const events = [
   [1, 'proofCleared', 'history', true],
+  [2, 'historyRefresh', true, true],
+  [3, 'historyRefresh', true, false],
+  [4, 'historyRefresh', false, false],
   replay('submissionReadback', 'no-proof', 20, true),
   read(10, 180),
   replay('warm-audit', 'audit', 190, false),
@@ -72,6 +75,7 @@ assert.equal(result.withoutReplay.max, 10);
 assert.equal(result.physical, 1);
 assert.deepEqual(result.atMax.replay, ['no-proof']);
 assert.equal(result.resets.historyWithProof, 1);
+assert.deepEqual(result.historyRefreshes, { total: 3, withProof: 2, retained: 1 });
 assert.equal(result.replays[0].stages.inbound, 15);
 assert.equal(result.peerReplay[0].slowMean, 95);
 assert.equal(result.peerReplay[1].slowMean, 7.5);
@@ -96,7 +100,7 @@ for (const alter of [
   (m) => m.splice(-2, 1),
 ]) {
   const broken = structuredClone(events);
-  alter(broken[1][2].marks);
+  alter(broken.find(([, kind]) => kind === 'semanticReplay')[2].marks);
   assert.throws(() => check({ events: broken }));
 }
 console.log(

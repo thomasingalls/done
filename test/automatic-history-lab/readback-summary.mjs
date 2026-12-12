@@ -123,6 +123,7 @@ export function summarizeReadbacks({ events, peerEvents, rows, commits, start, p
     assert.equal(distributionMs.p95, preparation.submission.ms[tag].p95);
   }
   const inWindow = all.filter((r) => r.a >= start);
+  const refreshes = events.filter(([t, kind]) => t >= start && kind === 'historyRefresh');
   const resets = events.filter(([t, kind]) => t >= start && kind === 'proofCleared');
   const worst = [...own].sort((a, b) => duration(b) - duration(a))[0];
   const routine = own.filter((r) => !r.replay.length);
@@ -142,6 +143,11 @@ export function summarizeReadbacks({ events, peerEvents, rows, commits, start, p
           },
         }
       : {}),
+    historyRefreshes: {
+      total: refreshes.length,
+      withProof: refreshes.filter(([, , had]) => had).length,
+      retained: refreshes.filter(([, , , kept]) => kept).length,
+    },
     resets: {
       total: resets.length,
       history: resets.filter(([, , cause]) => cause === 'history').length,

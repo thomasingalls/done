@@ -26,6 +26,15 @@ export async function retiredDeviceBundle(conflictFixture = false, hintBeforeRea
         name: 'observe-real-retired-install',
         enforce: 'pre',
         transform(source, id) {
+          if (conflictFixture === 'history-interrupted' && id.endsWith('/src/account/approvalVault.ts')) {
+            const reserve = 'await commit({ ...record(), seal_reserved: record().seal_reserved + 1 }, check);';
+            if (source.split(reserve).length !== 2) throw Error('Missing History reservation');
+            return source.replace(reserve, reserve + `
+              if (channel === 'history' && globalThis.interruptProgress) {
+                globalThis.interruptProgress = false;
+                throw Error('Interrupted after durable reservation');
+              }`);
+          }
           if (conflictFixture === 'unattributed' && id.endsWith('/src/crdt/contentStore.ts')) {
             const marker = 'async enableSpool(task: SessionTask) {';
             if (source.split(marker).length !== 2) throw Error('Missing writer activation marker');
@@ -94,6 +103,34 @@ export async function retiredDeviceBundle(conflictFixture = false, hintBeforeRea
       publisherState(view.inbound, base, publisher).prefix.position));
 ${marker}`,
               );
+            }
+            if (typeof conflictFixture === 'string' && conflictFixture.startsWith('history-')) {
+              // Exercise lifetime loss and an unexpected record difference after authentication.
+              const current = 'const record = current.record;';
+              if (source.split(current).length !== 2) throw Error('Missing History custody read');
+              if (conflictFixture === 'history-invalidated')
+                source = source.replace(current, current + ' invalidateAuthority(true);');
+              if (conflictFixture === 'history-changed')
+                source = source.replace(current, 'const record = { ...current.record, active_rotation: "e".repeat(64) };');
+              // Observe owner-local identities without exporting the proof or the custody record.
+              for (const [site, hook] of [
+                ['let checkedRows = 0;', `
+                  let full = 0, refreshed = 0;
+                  globalThis.ownerRetired = () => handoff;
+                  globalThis.observeHistory = () => {
+                    const old = identityProof, stamp = retentionAuthority, checks = full, writes = refreshed;
+                    if (!old) throw Error('Missing initial ordinary proof');
+                    return () => ({
+                      retained: identityProof === old, invalidated: stamp !== retentionAuthority,
+                      replays: full - checks, refreshes: refreshed - writes,
+                    });
+                  };`],
+                ["countLedger('full');", ' if (!audit) full++;'],
+                ['expectedRecord = record;', ' refreshed++;'],
+              ]) {
+                if (source.split(site).length !== 2) throw Error('History observation: ' + site);
+                source = source.replace(site, site + hook);
+              }
             }
             if (conflictFixture === 'AB') {
               // Drop only the proof, leaving a byte-identical verified view and valid authority.

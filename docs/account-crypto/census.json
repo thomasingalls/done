@@ -885,7 +885,7 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "efa13cd0b5f77bc7f88a6b0b4c6406ffea452e7ebb7cad68540405fd5c0f9fdb"
+      "sha256": "2a6ecee9faaef10cf34e4f581ad0b5e4313893a535d263c2fb6384696344ef7a"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",
@@ -2401,7 +2401,7 @@
       "sites": [
         {
           "path": "src/crdt/accountReceive.ts",
-          "line": 1185
+          "line": 1188
         }
       ]
     },

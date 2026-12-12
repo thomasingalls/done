@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 // All calls use the same unlocked generated owner and its signed service fixture.
 export async function checkPublisherQuarantine(
   scenario,
-  { page, Y, x, generationKey, actors, send, append, readPeer, open, connectTransport, inspectBeforeDispute, proofFault },
+  {
+    page, Y, x, generationKey, actors, send, append, readPeer, open, connectTransport,
+    inspectBeforeDispute, proofFault,
+  },
 ) {
   let position = 0;
   // First authenticated inspection saves this generated account's catalog.
@@ -13,6 +16,55 @@ export async function checkPublisherQuarantine(
   );
   const savedPosition = (publisher = actors.existing) =>
     page.evaluate((id) => globalThis.savedPublisherPosition(id), publisher);
+  if (scenario === 'history-changed') {
+    await connectTransport();
+    await assert.rejects(inspectHistory());
+    assert.equal(await page.evaluate(() => globalThis.ownerRetired()), true);
+    return;
+  }
+  if (typeof scenario === 'string' && scenario.startsWith('history-')) {
+    await connectTransport();
+    const interrupted = scenario === 'history-interrupted';
+    const result = await page.evaluate(async (interrupt) => {
+      const d = retiredDevice,
+        w = d.workspace;
+      await w.text({ kind: 'master' }).input(
+        { name: 'insert', text: 'generated local' },
+        { ranges: [{ anchor: 0, head: 0 }], main: 0 },
+      ).accepted;
+      await w.whenDurable();
+      const p = await d.outbound.prepareNextEnvelope();
+      p.bytes.fill(0);
+      const observe = globalThis.observeHistory();
+      globalThis.interruptProgress = interrupt;
+      let refused = false;
+      try {
+        await d.devices.history({ command: 'inspect', discardTarget: undefined, observedOwn() {} });
+      } catch {
+        refused = true;
+      }
+      const refreshed = observe();
+      const sub = await d.outbound.prepareSubmission(p.position);
+      sub.bytes?.fill(0);
+      return {
+        refused,
+        armed: globalThis.interruptProgress,
+        ready: sub.kind,
+        refreshed,
+        saved: observe(),
+      };
+    }, interrupted);
+    const invalidated = scenario === 'history-invalidated';
+    const refreshed = { retained: !invalidated, invalidated: true, replays: 0, refreshes: 1 };
+    assert.deepEqual(result, {
+      refused: interrupted,
+      armed: false,
+      ready: 'ready',
+      refreshed,
+      saved: { ...refreshed, replays: invalidated ? 1 : 0 },
+    });
+    return;
+  }
   if (scenario === 'AB' || scenario === 'BA') {
     if (inspectBeforeDispute) await connectTransport();
     const order = scenario;

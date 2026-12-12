@@ -551,14 +551,17 @@ async function openAccountReceiveOwner(
   // Initialization can invalidate before the capture owner has finished constructing.
   let invalidateFinalPermission = () => {};
   let retentionAuthority = {};
-  const invalidateAuthority = (checkedTransition = false) => {
-    clearOrdinary();
+  const invalidateCustodyPermissions = (checkedTransition: boolean) => {
     ledgerHints.withdraw();
     retentionAuthority = {};
     if (checkedTransition) baselineShadow?.authorityChanged();
     else baselineShadow?.invalidate();
     invalidateFinalPermission();
     authority.invalidate();
+  };
+  const invalidateAuthority = (checkedTransition = false) => {
+    clearOrdinary();
+    invalidateCustodyPermissions(checkedTransition);
   };
   const extension: CaptureExtension = {
     version: 9,
@@ -1302,8 +1305,11 @@ async function openAccountReceiveOwner(
       ) {
         throw Error('Account custody changed during history maintenance');
       }
+      // Only this authenticated history-only transition leaves the ordinary content
+      // proof intact. The proof still belongs to the same verified rows. Never restore
+      // one cleared during the read, or carry any permission across the custody write.
       expectedRecord = record;
-      invalidateAuthority(true);
+      invalidateCustodyPermissions(true);
       expectedPayload = joined
         ? joinedPayload((current as Awaited<ReturnType<typeof readJoinedAccount>>).marker!)
         : promotionPayload((current as Awaited<ReturnType<typeof readPromotion>>).marker!);

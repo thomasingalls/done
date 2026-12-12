@@ -52,15 +52,18 @@ export function instrumentReadback(id, replace) {
   after('const clearOrdinary = () => {', "resetBy = 'cleared'; exactHits = 0;");
   replace(
     'const invalidateAuthority = (checkedTransition = false) => {\n    clearOrdinary();',
-    `const invalidateAuthority = (checkedTransition = false, cause = 'authority') => {
+    `const invalidateAuthority = (checkedTransition = false) => {
       const hadProof = !!identityProof;
       clearOrdinary();
-      resetBy = cause;
-      labEvent('proofCleared', cause, hadProof);`,
+      resetBy = 'authority';
+      labEvent('proofCleared', 'authority', hadProof);`,
   );
   replace(
-    'expectedRecord = record;\n      invalidateAuthority(true);',
-    "expectedRecord = record;\n      invalidateAuthority(true, 'history');",
+    'expectedRecord = record;\n      invalidateCustodyPermissions(true);',
+    `const labPriorProof = identityProof;
+      expectedRecord = record;
+      invalidateCustodyPermissions(true);
+      labEvent('historyRefresh', !!labPriorProof, !!labPriorProof && identityProof === labPriorProof);`,
   );
   before(
     'const checkFull = async (',
