@@ -1,0 +1,5360 @@
+{
+  "durationSeconds": 120,
+  "cadenceMs": 400,
+  "propagation": {
+    "oneWayMs": 40,
+    "outgoing": {
+      "n": 947,
+      "meanMs": 41.195038529039145,
+      "minMs": 39.28279199999815,
+      "maxMs": 48.833582999999635
+    },
+    "incoming": {
+      "n": 1322,
+      "meanMs": 40.933794885022564,
+      "minMs": 39.043333000008715,
+      "maxMs": 47.43599999998696
+    }
+  },
+  "drainMs": 1042,
+  "directions": [
+    {
+      "inputs": 300,
+      "keydowns": 300,
+      "missingAtStop": 3,
+      "missingAfterDrain": 0,
+      "localAfterDrain": 300,
+      "afterWindow": 0,
+      "windows": [
+        {
+          "second": 0,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 16,
+          "p50Ms": 962,
+          "p95Ms": 2902
+        },
+        {
+          "second": 30,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 28,
+          "p50Ms": 1098,
+          "p95Ms": 2071
+        },
+        {
+          "second": 60,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 40,
+          "p50Ms": 1073,
+          "p95Ms": 1968
+        },
+        {
+          "second": 90,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 54,
+          "p50Ms": 1123,
+          "p95Ms": 1615
+        }
+      ]
+    },
+    {
+      "inputs": 300,
+      "keydowns": 300,
+      "missingAtStop": 2,
+      "missingAfterDrain": 0,
+      "localAfterDrain": 300,
+      "afterWindow": 0,
+      "windows": [
+        {
+          "second": 0,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 15,
+          "p50Ms": 967,
+          "p95Ms": 1833
+        },
+        {
+          "second": 30,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 27,
+          "p50Ms": 1031,
+          "p95Ms": 1690
+        },
+        {
+          "second": 60,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 42,
+          "p50Ms": 1100,
+          "p95Ms": 1674
+        },
+        {
+          "second": 90,
+          "submitted": 75,
+          "observed": 75,
+          "localObserved": 75,
+          "localP95Ms": 55,
+          "p50Ms": 1168,
+          "p95Ms": 2012
+        }
+      ]
+    }
+  ],
+  "arrival": [
+    {
+      "role": "A",
+      "all": {
+        "uploads": 159,
+        "count": 300,
+        "p50": {
+          "enterToSubmit": 604,
+          "submitToCommit": 47,
+          "commitToPage": 291,
+          "pageToDurable": 33,
+          "durableToDOM": 51,
+          "total": 1070,
+          "sourceSending": 319,
+          "sourceReceiving": 231,
+          "peerSending": 153,
+          "peerReceiving": 166
+        },
+        "p95": {
+          "enterToSubmit": 970,
+          "submitToCommit": 52,
+          "commitToPage": 915,
+          "pageToDurable": 54,
+          "durableToDOM": 85,
+          "total": 1990,
+          "sourceSending": 661,
+          "sourceReceiving": 469,
+          "peerSending": 586,
+          "peerReceiving": 398
+        },
+        "slowestFivePercent": 15,
+        "slowMean": {
+          "enterToSubmit": 1615,
+          "submitToCommit": 48,
+          "commitToPage": 757,
+          "pageToDurable": 40,
+          "durableToDOM": 48,
+          "total": 2508,
+          "sourceSending": 968,
+          "sourceReceiving": 630,
+          "peerSending": 352,
+          "peerReceiving": 404
+        },
+        "productiveTurns": {
+          "send": {
+            "count": 162,
+            "median": 419,
+            "p95": 511,
+            "mean": {
+              "validateUpdates": 21,
+              "sourceParse": 29,
+              "loadElapsed": 246,
+              "installOwned": 55,
+              "warmShapeCheck": 73,
+              "verifyCompare": 46,
+              "storageQueueWait": 11,
+              "storageOperation": 337,
+              "selectProjection": 10,
+              "opDeliveryStatus": 24,
+              "opSpoolStatus": 11,
+              "envelopeSelection": 28,
+              "opPrepareEnvelope": 188,
+              "verifyPrefix": 23,
+              "extendLedger": 8,
+              "proposalCheck": 18,
+              "opPrepareSubmission": 56,
+              "sendNetwork": 91,
+              "opSubmit": 153,
+              "sendStep": 432,
+              "loads": 18,
+              "warm": 18,
+              "selected": 18,
+              "rowsAudited": 288,
+              "compares": 12,
+              "prefixes": 6,
+              "authorityChecks": 11,
+              "prefixLinks": 10,
+              "copiedBytes": 8240
+            }
+          },
+          "receive": {
+            "count": 152,
+            "median": 249,
+            "p95": 395,
+            "mean": {
+              "loadElapsed": 103,
+              "receiptTurnWalk": 9,
+              "installOwned": 15,
+              "warmShapeCheck": 27,
+              "verifyCompare": 20,
+              "storageQueueWait": 9,
+              "storageOperation": 147,
+              "selectProjection": 7,
+              "verifyPrefix": 6,
+              "extendLedger": 2,
+              "loads": 7,
+              "warm": 7,
+              "selected": 7,
+              "rowsAudited": 108,
+              "compares": 5,
+              "prefixes": 2,
+              "authorityChecks": 9,
+              "copiedBytes": 7504
+            }
+          }
+        }
+      },
+      "preparation": {
+        "accepted": 162,
+        "envelope": {
+          "n": 162,
+          "ms": {
+            "total": {
+              "mean": 188.05,
+              "p95": 253
+            },
+            "durable": {
+              "mean": 16.66,
+              "p95": 43.4
+            },
+            "queue": {
+              "mean": 0.2,
+              "p95": 0.1
+            },
+            "initialView": {
+              "mean": 25.55,
+              "p95": 36.4
+            },
+            "initialCheck": {
+              "mean": 12.22,
+              "p95": 16.9
+            },
+            "selection": {
+              "mean": 27.81,
+              "p95": 34.1
+            },
+            "originals": {
+              "mean": 0.11,
+              "p95": 0.2
+            },
+            "allocation": {
+              "mean": 0.01,
+              "p95": 0.1
+            },
+            "witness": {
+              "mean": 3.87,
+              "p95": 5.9
+            },
+            "reserveCounter": {
+              "mean": 1.98,
+              "p95": 2.7
+            },
+            "reserveSign": {
+              "mean": 0.05,
+              "p95": 0.2
+            },
+            "reserveWrite": {
+              "mean": 4.83,
+              "p95": 9.1
+            },
+            "localSeal": {
+              "mean": 0.16,
+              "p95": 0.3
+            },
+            "publication": {
+              "mean": 41.99,
+              "p95": 53.2
+            },
+            "commitCounter": {
+              "mean": 2.94,
+              "p95": 4.8
+            },
+            "commitSign": {
+              "mean": 0.05,
+              "p95": 0.1
+            },
+            "commitWrite": {
+              "mean": 5.03,
+              "p95": 9
+            },
+            "allocationReadback": {
+              "mean": 21.9,
+              "p95": 26
+            },
+            "grant": {
+              "mean": 0.02,
+              "p95": 0.1
+            },
+            "networkSeal": {
+              "mean": 0.22,
+              "p95": 0.3
+            },
+            "envelope": {
+              "mean": 0.04,
+              "p95": 0.1
+            },
+            "envelopeReadback": {
+              "mean": 22.36,
+              "p95": 28.1
+            },
+            "returnWire": {
+              "mean": 0.04,
+              "p95": 0.1
+            }
+          },
+          "calls": {
+            "durable": {
+              "mean": 1,
+              "p95": 1
+            },
+            "queue": {
+              "mean": 1,
+              "p95": 1
+            },
+            "initialView": {
+              "mean": 1,
+              "p95": 1
+            },
+            "initialCheck": {
+              "mean": 1,
+              "p95": 1
+            },
+            "selection": {
+              "mean": 1,
+              "p95": 1
+            },
+            "originals": {
+              "mean": 1,
+              "p95": 1
+            },
+            "allocation": {
+              "mean": 1,
+              "p95": 1
+            },
+            "witness": {
+              "mean": 3,
+              "p95": 3
+            },
+            "reserveCounter": {
+              "mean": 3,
+              "p95": 3
+            },
+            "reserveSign": {
+              "mean": 3,
+              "p95": 3
+            },
+            "reserveWrite": {
+              "mean": 3,
+              "p95": 3
+            },
+            "localSeal": {
+              "mean": 3,
+              "p95": 3
+            },
+            "publication": {
+              "mean": 3,
+              "p95": 3
+            },
+            "commitCounter": {
+              "mean": 3,
+              "p95": 3
+            },
+            "commitSign": {
+              "mean": 3,
+              "p95": 3
+            },
+            "commitWrite": {
+              "mean": 3,
+              "p95": 3
+            },
+            "allocationReadback": {
+              "mean": 1,
+              "p95": 1
+            },
+            "grant": {
+              "mean": 1,
+              "p95": 1
+            },
+            "networkSeal": {
+              "mean": 1,
+              "p95": 1
+            },
+            "envelope": {
+              "mean": 1,
+              "p95": 1
+            },
+            "envelopeReadback": {
+              "mean": 1,
+              "p95": 1
+            },
+            "returnWire": {
+              "mean": 1,
+              "p95": 1
+            }
+          },
+          "nested": {
+            "shape": {
+              "mean": 27.66,
+              "p95": 36.1
+            },
+            "audit": {
+              "mean": 4.59,
+              "p95": 5.9
+            },
+            "verifyCompare": {
+              "mean": 11.98,
+              "p95": 16
+            },
+            "flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "validate": {
+              "mean": 74.26,
+              "p95": 92.4
+            },
+            "project": {
+              "mean": 7.81,
+              "p95": 9.9
+            },
+            "load": {
+              "mean": 114.91,
+              "p95": 142.3
+            },
+            "authority": {
+              "mean": 9,
+              "p95": 18.4
+            },
+            "counter": {
+              "mean": 8.68,
+              "p95": 12.7
+            },
+            "verifyPrefix": {
+              "mean": 14.54,
+              "p95": 18.2
+            },
+            "extended": {
+              "mean": 12.42,
+              "p95": 19.4
+            },
+            "protect": {
+              "mean": 17.82,
+              "p95": 21.5
+            },
+            "retire": {
+              "mean": 16.9,
+              "p95": 20
+            },
+            "installOwned": {
+              "mean": 34.76,
+              "p95": 41.3
+            }
+          },
+          "counts": {
+            "shape": {
+              "mean": 7,
+              "p95": 7
+            },
+            "audit": {
+              "mean": 7,
+              "p95": 7
+            },
+            "verifyCompare": {
+              "mean": 3.16,
+              "p95": 4
+            },
+            "flagRead": {
+              "mean": 7,
+              "p95": 7
+            },
+            "validate": {
+              "mean": 7,
+              "p95": 7
+            },
+            "project": {
+              "mean": 7,
+              "p95": 7
+            },
+            "load": {
+              "mean": 7,
+              "p95": 7
+            },
+            "authority": {
+              "mean": 4,
+              "p95": 4
+            },
+            "counter": {
+              "mean": 9,
+              "p95": 9
+            },
+            "verifyPrefix": {
+              "mean": 3.84,
+              "p95": 4
+            },
+            "extended": {
+              "mean": 3.84,
+              "p95": 4
+            },
+            "protect": {
+              "mean": 3.84,
+              "p95": 4
+            },
+            "retire": {
+              "mean": 3.84,
+              "p95": 4
+            },
+            "installOwned": {
+              "mean": 3.84,
+              "p95": 4
+            }
+          },
+          "detail": {
+            "initialView_shape": {
+              "mean": 4.03,
+              "p95": 5.6
+            },
+            "initialView_audit": {
+              "mean": 0.64,
+              "p95": 1
+            },
+            "initialView_verifyCompare": {
+              "mean": 0.64,
+              "p95": 4.2
+            },
+            "initialView_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "initialView_validate": {
+              "mean": 18.17,
+              "p95": 27.8
+            },
+            "initialView_project": {
+              "mean": 2.62,
+              "p95": 3.4
+            },
+            "initialView_load": {
+              "mean": 25.54,
+              "p95": 36.4
+            },
+            "initialCheck_authority": {
+              "mean": 2.98,
+              "p95": 5
+            },
+            "initialCheck_shape": {
+              "mean": 4.36,
+              "p95": 6.7
+            },
+            "initialCheck_audit": {
+              "mean": 0.87,
+              "p95": 1.1
+            },
+            "initialCheck_verifyCompare": {
+              "mean": 3.81,
+              "p95": 4.6
+            },
+            "initialCheck_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "initialCheck_validate": {
+              "mean": 3.87,
+              "p95": 4.7
+            },
+            "initialCheck_project": {
+              "mean": 0.01,
+              "p95": 0.1
+            },
+            "initialCheck_load": {
+              "mean": 9.23,
+              "p95": 13
+            },
+            "witness_counter": {
+              "mean": 3.77,
+              "p95": 5.9
+            },
+            "reserveCounter_counter": {
+              "mean": 1.98,
+              "p95": 2.7
+            },
+            "publication_authority": {
+              "mean": 6.02,
+              "p95": 12
+            },
+            "publication_shape": {
+              "mean": 11.5,
+              "p95": 14.6
+            },
+            "publication_audit": {
+              "mean": 1.82,
+              "p95": 2.4
+            },
+            "publication_verifyCompare": {
+              "mean": 7.53,
+              "p95": 9.1
+            },
+            "publication_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "publication_validate": {
+              "mean": 22.32,
+              "p95": 26.4
+            },
+            "publication_project": {
+              "mean": 0.04,
+              "p95": 0.1
+            },
+            "publication_load": {
+              "mean": 35.92,
+              "p95": 42.9
+            },
+            "commitCounter_counter": {
+              "mean": 2.93,
+              "p95": 4.8
+            },
+            "allocationReadback_shape": {
+              "mean": 3.81,
+              "p95": 5
+            },
+            "allocationReadback_audit": {
+              "mean": 0.62,
+              "p95": 0.9
+            },
+            "allocationReadback_verifyPrefix": {
+              "mean": 3.75,
+              "p95": 4.6
+            },
+            "allocationReadback_extended": {
+              "mean": 2,
+              "p95": 2.6
+            },
+            "allocationReadback_protect": {
+              "mean": 4.58,
+              "p95": 5.4
+            },
+            "allocationReadback_retire": {
+              "mean": 4.39,
+              "p95": 5.1
+            },
+            "allocationReadback_installOwned": {
+              "mean": 8.99,
+              "p95": 10.5
+            },
+            "allocationReadback_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "allocationReadback_validate": {
+              "mean": 14.84,
+              "p95": 17.6
+            },
+            "allocationReadback_project": {
+              "mean": 2.54,
+              "p95": 3.1
+            },
+            "allocationReadback_load": {
+              "mean": 21.89,
+              "p95": 25.9
+            },
+            "publication_verifyPrefix": {
+              "mean": 3.78,
+              "p95": 4.5
+            },
+            "publication_extended": {
+              "mean": 1.71,
+              "p95": 2.1
+            },
+            "publication_protect": {
+              "mean": 4.63,
+              "p95": 5.4
+            },
+            "publication_retire": {
+              "mean": 4.43,
+              "p95": 5.2
+            },
+            "publication_installOwned": {
+              "mean": 9.07,
+              "p95": 10.5
+            },
+            "envelopeReadback_shape": {
+              "mean": 3.95,
+              "p95": 5.4
+            },
+            "envelopeReadback_audit": {
+              "mean": 0.63,
+              "p95": 1
+            },
+            "envelopeReadback_verifyPrefix": {
+              "mean": 3.78,
+              "p95": 4.6
+            },
+            "envelopeReadback_extended": {
+              "mean": 2.17,
+              "p95": 2.6
+            },
+            "envelopeReadback_protect": {
+              "mean": 4.63,
+              "p95": 5.4
+            },
+            "envelopeReadback_retire": {
+              "mean": 4.39,
+              "p95": 5.1
+            },
+            "envelopeReadback_installOwned": {
+              "mean": 9.04,
+              "p95": 10.5
+            },
+            "envelopeReadback_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "envelopeReadback_validate": {
+              "mean": 15.07,
+              "p95": 17.5
+            },
+            "envelopeReadback_project": {
+              "mean": 2.6,
+              "p95": 3.3
+            },
+            "envelopeReadback_load": {
+              "mean": 22.33,
+              "p95": 28.1
+            },
+            "initialView_verifyPrefix": {
+              "mean": 3.23,
+              "p95": 4.6
+            },
+            "initialView_extended": {
+              "mean": 6.54,
+              "p95": 12.6
+            },
+            "initialView_protect": {
+              "mean": 3.98,
+              "p95": 5.3
+            },
+            "initialView_retire": {
+              "mean": 3.68,
+              "p95": 5.2
+            },
+            "initialView_installOwned": {
+              "mean": 7.67,
+              "p95": 10.5
+            }
+          }
+        },
+        "submission": {
+          "n": 162,
+          "ms": {
+            "total": {
+              "mean": 55.81,
+              "p95": 61.6
+            },
+            "queue": {
+              "mean": 0.34,
+              "p95": 0.1
+            },
+            "envelopeLoad": {
+              "mean": 9.11,
+              "p95": 11.7
+            },
+            "postLoadCheck": {
+              "mean": 2.17,
+              "p95": 2.8
+            },
+            "eligibility": {
+              "mean": 0.01,
+              "p95": 0.1
+            },
+            "preSignCheck": {
+              "mean": 1.62,
+              "p95": 2.2
+            },
+            "signature": {
+              "mean": 0.2,
+              "p95": 0.3
+            },
+            "witness": {
+              "mean": 0.74,
+              "p95": 1.1
+            },
+            "reserveCounter": {
+              "mean": 0.47,
+              "p95": 0.8
+            },
+            "reserveSign": {
+              "mean": 0.01,
+              "p95": 0.1
+            },
+            "reserveWrite": {
+              "mean": 1.36,
+              "p95": 2.2
+            },
+            "localSeal": {
+              "mean": 0.06,
+              "p95": 0.2
+            },
+            "publication": {
+              "mean": 0.01,
+              "p95": 0.1
+            },
+            "commitAuthority": {
+              "mean": 1.63,
+              "p95": 2.5
+            },
+            "proposal": {
+              "mean": 8.92,
+              "p95": 10.8
+            },
+            "recheckWitness": {
+              "mean": 0.86,
+              "p95": 1.3
+            },
+            "commitCounter": {
+              "mean": 0.6,
+              "p95": 1
+            },
+            "commitSign": {
+              "mean": 0.01,
+              "p95": 0.1
+            },
+            "commitWrite": {
+              "mean": 1.56,
+              "p95": 2.5
+            },
+            "submissionReadback": {
+              "mean": 26.1,
+              "p95": 22.6
+            },
+            "returnSubmission": {
+              "mean": 0.02,
+              "p95": 0.1
+            }
+          },
+          "calls": {
+            "queue": {
+              "mean": 1,
+              "p95": 1
+            },
+            "envelopeLoad": {
+              "mean": 1,
+              "p95": 1
+            },
+            "postLoadCheck": {
+              "mean": 1,
+              "p95": 1
+            },
+            "eligibility": {
+              "mean": 1,
+              "p95": 1
+            },
+            "preSignCheck": {
+              "mean": 1,
+              "p95": 1
+            },
+            "signature": {
+              "mean": 1,
+              "p95": 1
+            },
+            "witness": {
+              "mean": 1,
+              "p95": 1
+            },
+            "reserveCounter": {
+              "mean": 1,
+              "p95": 1
+            },
+            "reserveSign": {
+              "mean": 1,
+              "p95": 1
+            },
+            "reserveWrite": {
+              "mean": 1,
+              "p95": 1
+            },
+            "localSeal": {
+              "mean": 1,
+              "p95": 1
+            },
+            "publication": {
+              "mean": 1,
+              "p95": 1
+            },
+            "commitAuthority": {
+              "mean": 1,
+              "p95": 1
+            },
+            "proposal": {
+              "mean": 1,
+              "p95": 1
+            },
+            "recheckWitness": {
+              "mean": 1,
+              "p95": 1
+            },
+            "commitCounter": {
+              "mean": 1,
+              "p95": 1
+            },
+            "commitSign": {
+              "mean": 1,
+              "p95": 1
+            },
+            "commitWrite": {
+              "mean": 1,
+              "p95": 1
+            },
+            "submissionReadback": {
+              "mean": 1,
+              "p95": 1
+            },
+            "returnSubmission": {
+              "mean": 1,
+              "p95": 1
+            }
+          },
+          "nested": {
+            "shape": {
+              "mean": 11.99,
+              "p95": 15.8
+            },
+            "audit": {
+              "mean": 2,
+              "p95": 2.7
+            },
+            "verifyCompare": {
+              "mean": 7.61,
+              "p95": 9.2
+            },
+            "flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "validate": {
+              "mean": 29.29,
+              "p95": 26.1
+            },
+            "project": {
+              "mean": 0.09,
+              "p95": 0.2
+            },
+            "load": {
+              "mean": 43.61,
+              "p95": 47.1
+            },
+            "authority": {
+              "mean": 5.41,
+              "p95": 7.5
+            },
+            "counter": {
+              "mean": 2.58,
+              "p95": 3.9
+            },
+            "verifyPrefix": {
+              "mean": 3.76,
+              "p95": 4.6
+            },
+            "extended": {
+              "mean": 1.84,
+              "p95": 2.2
+            },
+            "protect": {
+              "mean": 4.6,
+              "p95": 5.4
+            },
+            "retire": {
+              "mean": 4.42,
+              "p95": 5.2
+            },
+            "installOwned": {
+              "mean": 9.02,
+              "p95": 10.5
+            }
+          },
+          "counts": {
+            "shape": {
+              "mean": 3,
+              "p95": 3
+            },
+            "audit": {
+              "mean": 3,
+              "p95": 3
+            },
+            "verifyCompare": {
+              "mean": 2,
+              "p95": 2
+            },
+            "flagRead": {
+              "mean": 3,
+              "p95": 3
+            },
+            "validate": {
+              "mean": 3,
+              "p95": 3
+            },
+            "project": {
+              "mean": 3,
+              "p95": 3
+            },
+            "load": {
+              "mean": 3,
+              "p95": 3
+            },
+            "authority": {
+              "mean": 3,
+              "p95": 3
+            },
+            "counter": {
+              "mean": 4,
+              "p95": 4
+            },
+            "verifyPrefix": {
+              "mean": 1,
+              "p95": 1
+            },
+            "extended": {
+              "mean": 0.99,
+              "p95": 1
+            },
+            "protect": {
+              "mean": 1,
+              "p95": 1
+            },
+            "retire": {
+              "mean": 1,
+              "p95": 1
+            },
+            "installOwned": {
+              "mean": 1,
+              "p95": 1
+            }
+          },
+          "detail": {
+            "envelopeLoad_shape": {
+              "mean": 4.34,
+              "p95": 6.1
+            },
+            "envelopeLoad_audit": {
+              "mean": 0.8,
+              "p95": 1
+            },
+            "envelopeLoad_verifyCompare": {
+              "mean": 3.81,
+              "p95": 4.7
+            },
+            "envelopeLoad_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "envelopeLoad_validate": {
+              "mean": 3.87,
+              "p95": 4.7
+            },
+            "envelopeLoad_project": {
+              "mean": 0.03,
+              "p95": 0.1
+            },
+            "envelopeLoad_load": {
+              "mean": 9.11,
+              "p95": 11.7
+            },
+            "postLoadCheck_authority": {
+              "mean": 2.17,
+              "p95": 2.8
+            },
+            "preSignCheck_authority": {
+              "mean": 1.62,
+              "p95": 2.2
+            },
+            "witness_counter": {
+              "mean": 0.67,
+              "p95": 1.1
+            },
+            "reserveCounter_counter": {
+              "mean": 0.47,
+              "p95": 0.8
+            },
+            "commitAuthority_authority": {
+              "mean": 1.62,
+              "p95": 2.5
+            },
+            "proposal_shape": {
+              "mean": 3.84,
+              "p95": 5.1
+            },
+            "proposal_audit": {
+              "mean": 0.59,
+              "p95": 0.9
+            },
+            "proposal_verifyCompare": {
+              "mean": 3.8,
+              "p95": 4.7
+            },
+            "proposal_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "proposal_validate": {
+              "mean": 3.85,
+              "p95": 4.7
+            },
+            "proposal_project": {
+              "mean": 0.05,
+              "p95": 0.1
+            },
+            "proposal_load": {
+              "mean": 8.4,
+              "p95": 10.3
+            },
+            "recheckWitness_counter": {
+              "mean": 0.85,
+              "p95": 1.2
+            },
+            "commitCounter_counter": {
+              "mean": 0.6,
+              "p95": 1
+            },
+            "submissionReadback_shape": {
+              "mean": 3.81,
+              "p95": 5.2
+            },
+            "submissionReadback_audit": {
+              "mean": 0.61,
+              "p95": 1
+            },
+            "submissionReadback_verifyPrefix": {
+              "mean": 3.76,
+              "p95": 4.6
+            },
+            "submissionReadback_extended": {
+              "mean": 1.84,
+              "p95": 2.2
+            },
+            "submissionReadback_protect": {
+              "mean": 4.6,
+              "p95": 5.4
+            },
+            "submissionReadback_retire": {
+              "mean": 4.42,
+              "p95": 5.2
+            },
+            "submissionReadback_installOwned": {
+              "mean": 9.02,
+              "p95": 10.5
+            },
+            "submissionReadback_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "submissionReadback_validate": {
+              "mean": 21.57,
+              "p95": 17.1
+            },
+            "submissionReadback_project": {
+              "mean": 0.02,
+              "p95": 0.1
+            },
+            "submissionReadback_load": {
+              "mean": 26.1,
+              "p95": 22.6
+            }
+          }
+        },
+        "other": {
+          "n": 1,
+          "ms": {
+            "total": {
+              "mean": 66.9,
+              "p95": 66.9
+            },
+            "durable": {
+              "mean": 4.6,
+              "p95": 4.6
+            },
+            "queue": {
+              "mean": 1.8,
+              "p95": 1.8
+            },
+            "initialView": {
+              "mean": 12.2,
+              "p95": 12.2
+            },
+            "initialCheck": {
+              "mean": 12.6,
+              "p95": 12.6
+            },
+            "selection": {
+              "mean": 35.7,
+              "p95": 35.7
+            },
+            "originals": {
+              "mean": 0,
+              "p95": 0
+            }
+          },
+          "calls": {
+            "durable": {
+              "mean": 1,
+              "p95": 1
+            },
+            "queue": {
+              "mean": 1,
+              "p95": 1
+            },
+            "initialView": {
+              "mean": 1,
+              "p95": 1
+            },
+            "initialCheck": {
+              "mean": 1,
+              "p95": 1
+            },
+            "selection": {
+              "mean": 1,
+              "p95": 1
+            },
+            "originals": {
+              "mean": 1,
+              "p95": 1
+            }
+          },
+          "nested": {
+            "shape": {
+              "mean": 8.5,
+              "p95": 8.5
+            },
+            "audit": {
+              "mean": 1.4,
+              "p95": 1.4
+            },
+            "verifyCompare": {
+              "mean": 9.2,
+              "p95": 9.2
+            },
+            "flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "validate": {
+              "mean": 9.3,
+              "p95": 9.3
+            },
+            "project": {
+              "mean": 2.9,
+              "p95": 2.9
+            },
+            "load": {
+              "mean": 22.3,
+              "p95": 22.3
+            },
+            "authority": {
+              "mean": 2.5,
+              "p95": 2.5
+            }
+          },
+          "counts": {
+            "shape": {
+              "mean": 2,
+              "p95": 2
+            },
+            "audit": {
+              "mean": 2,
+              "p95": 2
+            },
+            "verifyCompare": {
+              "mean": 2,
+              "p95": 2
+            },
+            "flagRead": {
+              "mean": 2,
+              "p95": 2
+            },
+            "validate": {
+              "mean": 2,
+              "p95": 2
+            },
+            "project": {
+              "mean": 2,
+              "p95": 2
+            },
+            "load": {
+              "mean": 2,
+              "p95": 2
+            },
+            "authority": {
+              "mean": 1,
+              "p95": 1
+            }
+          },
+          "detail": {
+            "initialView_shape": {
+              "mean": 3.8,
+              "p95": 3.8
+            },
+            "initialView_audit": {
+              "mean": 0.7,
+              "p95": 0.7
+            },
+            "initialView_verifyCompare": {
+              "mean": 4.6,
+              "p95": 4.6
+            },
+            "initialView_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "initialView_validate": {
+              "mean": 4.7,
+              "p95": 4.7
+            },
+            "initialView_project": {
+              "mean": 2.9,
+              "p95": 2.9
+            },
+            "initialView_load": {
+              "mean": 12.2,
+              "p95": 12.2
+            },
+            "initialCheck_authority": {
+              "mean": 2.5,
+              "p95": 2.5
+            },
+            "initialCheck_shape": {
+              "mean": 4.7,
+              "p95": 4.7
+            },
+            "initialCheck_audit": {
+              "mean": 0.7,
+              "p95": 0.7
+            },
+            "initialCheck_verifyCompare": {
+              "mean": 4.6,
+              "p95": 4.6
+            },
+            "initialCheck_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "initialCheck_validate": {
+              "mean": 4.6,
+              "p95": 4.6
+            },
+            "initialCheck_project": {
+              "mean": 0,
+              "p95": 0
+            },
+            "initialCheck_load": {
+              "mean": 10.1,
+              "p95": 10.1
+            }
+          }
+        },
+        "slowCount": 15,
+        "beforeSubmit": {
+          "envelope.durable": 24.64,
+          "envelope": 318.23,
+          "envelope.initialView": 34.25,
+          "envelope.initialCheck": 17.08,
+          "envelope.selection": 46.6,
+          "envelope.witness": 9.52,
+          "envelope.reserveCounter": 3.37,
+          "envelope.reserveWrite": 8.09,
+          "envelope.publication": 78.53,
+          "envelope.commitCounter": 4.73,
+          "envelope.commitWrite": 8.44,
+          "envelope.allocationReadback": 37.91,
+          "envelope.localSeal": 0.27,
+          "envelope.networkSeal": 0.45,
+          "envelope.envelopeReadback": 39.75,
+          "envelope.returnWire": 0.03,
+          "submission.envelopeLoad": 15.47,
+          "submission": 366.65,
+          "submission.postLoadCheck": 4.79,
+          "submission.preSignCheck": 3.37,
+          "submission.signature": 0.39,
+          "submission.witness": 1.34,
+          "submission.reserveCounter": 0.83,
+          "submission.reserveWrite": 2.41,
+          "submission.localSeal": 0.17,
+          "submission.commitAuthority": 2.77,
+          "submission.proposal": 16.44,
+          "submission.recheckWitness": 1.49,
+          "submission.commitCounter": 1.07,
+          "submission.commitWrite": 2.68,
+          "submission.submissionReadback": 306.47,
+          "envelope.queue": 4.05,
+          "submission.queue": 6.83,
+          "submission.reserveSign": 0.04,
+          "envelope.grant": 0.06,
+          "envelope.commitSign": 0.11,
+          "envelope.originals": 0.17,
+          "envelope.allocation": 0.05,
+          "envelope.envelope": 0.09,
+          "submission.returnSubmission": 0.05,
+          "submission.commitSign": 0.04,
+          "envelope.reserveSign": 0.05,
+          "submission.eligibility": 0.01,
+          "submission.publication": 0.01
+        },
+        "duringPickup": {
+          "envelope.durable": 7.31,
+          "envelope": 107.26,
+          "envelope.initialView": 11.32,
+          "envelope.initialCheck": 8.83,
+          "envelope.selection": 6.7,
+          "envelope.witness": 2.85,
+          "envelope.reserveCounter": 1.72,
+          "envelope.reserveWrite": 4.39,
+          "envelope.publication": 30.84,
+          "envelope.commitCounter": 2.65,
+          "envelope.commitWrite": 4.48,
+          "envelope.allocationReadback": 13.09,
+          "envelope.networkSeal": 0.28,
+          "envelope.envelope": 0.06,
+          "envelope.localSeal": 0.15,
+          "envelope.envelopeReadback": 12.4,
+          "submission.envelopeLoad": 6.82,
+          "submission": 40.77,
+          "submission.postLoadCheck": 2.95,
+          "submission.preSignCheck": 2.39,
+          "submission.signature": 0.22,
+          "submission.witness": 0.81,
+          "submission.reserveCounter": 0.49,
+          "submission.reserveSign": 0.07,
+          "submission.reserveWrite": 1.55,
+          "submission.publication": 0.03,
+          "submission.commitAuthority": 2.37,
+          "submission.proposal": 7.11,
+          "submission.recheckWitness": 0.83,
+          "submission.commitCounter": 0.57,
+          "submission.commitWrite": 1.77,
+          "submission.submissionReadback": 12.65,
+          "submission.returnSubmission": 0.06,
+          "envelope.originals": 0.07,
+          "envelope.commitSign": 0.04,
+          "envelope.grant": 0.01,
+          "envelope.reserveSign": 0.03,
+          "submission.queue": 0.03,
+          "submission.localSeal": 0.05,
+          "envelope.allocation": 0.02,
+          "envelope.returnWire": 0.02,
+          "submission.commitSign": 0.01
+        }
+      },
+      "activity": {
+        "sources": {
+          "self": {
+            "turns": 77,
+            "progress": 0,
+            "empty": 77,
+            "other": 0,
+            "positions": 0,
+            "ms": 9504,
+            "singles": 35,
+            "batches": 42,
+            "primary": 77,
+            "probes": 42,
+            "returned": 42,
+            "stored": 39,
+            "decisions": 0
+          },
+          "peer": {
+            "turns": 195,
+            "progress": 119,
+            "empty": 76,
+            "other": 0,
+            "positions": 134,
+            "ms": 32822,
+            "singles": 195,
+            "batches": 0,
+            "primary": 195,
+            "probes": 0,
+            "returned": 0,
+            "stored": 0,
+            "decisions": 0
+          },
+          "quiet": {
+            "turns": 28,
+            "progress": 28,
+            "empty": 0,
+            "other": 0,
+            "positions": 28,
+            "ms": 3081,
+            "singles": 0,
+            "batches": 0,
+            "primary": 0,
+            "probes": 0,
+            "returned": 0,
+            "stored": 0,
+            "decisions": 0
+          },
+          "tail": {
+            "turns": 0,
+            "progress": 0,
+            "empty": 0,
+            "other": 0,
+            "positions": 0,
+            "ms": 0,
+            "singles": 0,
+            "batches": 0,
+            "primary": 0,
+            "probes": 0,
+            "returned": 0,
+            "stored": 0,
+            "decisions": 0
+          },
+          "none": {
+            "turns": 0,
+            "progress": 0,
+            "empty": 0,
+            "other": 0,
+            "positions": 0,
+            "ms": 0,
+            "singles": 0,
+            "batches": 0,
+            "primary": 0,
+            "probes": 0,
+            "returned": 0,
+            "stored": 0,
+            "decisions": 0
+          }
+        },
+        "reasons": {
+          "pending": {
+            "turns": 0,
+            "progress": 0,
+            "empty": 0,
+            "other": 0,
+            "positions": 0,
+            "ms": 0,
+            "singles": 0,
+            "batches": 0,
+            "primary": 0,
+            "probes": 0,
+            "returned": 0,
+            "stored": 0,
+            "decisions": 0
+          },
+          "first": {
+            "turns": 1,
+            "progress": 0,
+            "empty": 1,
+            "other": 0,
+            "positions": 0,
+            "ms": 134,
+            "singles": 0,
+            "batches": 1,
+            "primary": 1,
+            "probes": 1,
+            "returned": 1,
+            "stored": 0,
+            "decisions": 0
+          },
+          "rollback": {
+            "turns": 0,
+            "progress": 0,
+            "empty": 0,
+            "other": 0,
+            "positions": 0,
+            "ms": 0,
+            "singles": 0,
+            "batches": 0,
+            "primary": 0,
+            "probes": 0,
+            "returned": 0,
+            "stored": 0,
+            "decisions": 0
+          },
+          "due": {
+            "turns": 0,
+            "progress": 0,
+            "empty": 0,
+            "other": 0,
+            "positions": 0,
+            "ms": 0,
+            "singles": 0,
+            "batches": 0,
+            "primary": 0,
+            "probes": 0,
+            "returned": 0,
+            "stored": 0,
+            "decisions": 0
+          },
+          "recent": {
+            "turns": 13,
+            "progress": 0,
+            "empty": 13,
+            "other": 0,
+            "positions": 0,
+            "ms": 1578,
+            "singles": 11,
+            "batches": 2,
+            "primary": 13,
+            "probes": 2,
+            "returned": 2,
+            "stored": 1,
+            "decisions": 0
+          },
+          "fresh": {
+            "turns": 63,
+            "progress": 0,
+            "empty": 63,
+            "other": 0,
+            "positions": 0,
+            "ms": 7793,
+            "singles": 24,
+            "batches": 39,
+            "primary": 63,
+            "probes": 39,
+            "returned": 39,
+            "stored": 38,
+            "decisions": 0
+          }
+        },
+        "following": {
+          "peer": 76,
+          "quiet": 0,
+          "tail": 0,
+          "other": 0,
+          "sendBetween": 50,
+          "contentBetween": 53
+        },
+        "afterSelf": {
+          "quiet": 28,
+          "tail": 0,
+          "peer": 48,
+          "other": 0
+        },
+        "unpaired": {
+          "selected": 0,
+          "transport": 0
+        },
+        "solo": {
+          "turns": 35,
+          "progress": 0,
+          "empty": 35,
+          "other": 0,
+          "positions": 0,
+          "ms": 4219,
+          "singles": 35,
+          "batches": 0,
+          "primary": 35,
+          "probes": 0,
+          "returned": 0,
+          "stored": 0,
+          "decisions": 0
+        },
+        "paired": {
+          "turns": 41,
+          "progress": 0,
+          "empty": 41,
+          "other": 0,
+          "positions": 0,
+          "ms": 5152,
+          "singles": 0,
+          "batches": 41,
+          "primary": 41,
+          "probes": 41,
+          "returned": 41,
+          "stored": 39,
+          "decisions": 0
+        },
+        "probesUsed": {
+          "immediate": 28,
+          "progress": 28,
+          "empty": 0,
+          "positions": 28
+        },
+        "freshAfterEmpty": {
+          "noHint": 45,
+          "hint": 31,
+          "sendBetween": 50,
+          "single": 35,
+          "batch": 41
+        }
+      },
+      "pickup": {
+        "all": {
+          "count": 300,
+          "positions": 159,
+          "pages": 146,
+          "elapsed": {
+            "mean": 385.1,
+            "p50": 291.3,
+            "p95": 914.7
+          },
+          "inFlight": {
+            "cards": 159,
+            "sends": 87,
+            "positions": 87,
+            "tied": 141,
+            "signalled": 123,
+            "nextReceives": 159,
+            "carried": 103,
+            "wait": 79.2,
+            "waitWhenHit": 149.4,
+            "p95WhenHit": 321.4,
+            "afterSignal": 58.3,
+            "tiedSends": 78,
+            "noSignalWait": 2.4,
+            "tiedWait": 66.4,
+            "atCommit": {
+              "other": 0,
+              "delivery": 7,
+              "spool": 5,
+              "envelope": 46,
+              "submission": 18,
+              "dispatch": 2,
+              "network": 50,
+              "record": 24,
+              "finalStatus": 7
+            },
+            "atSignal": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 39,
+              "submission": 8,
+              "dispatch": 11,
+              "network": 47,
+              "record": 10,
+              "finalStatus": 8
+            },
+            "stageMean": {
+              "other": 0,
+              "delivery": 0.2,
+              "spool": 0.2,
+              "envelope": 15.1,
+              "submission": 8.5,
+              "dispatch": 2.9,
+              "network": 31.4,
+              "record": 17.1,
+              "finalStatus": 3.7
+            },
+            "afterSignalMean": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 8.5,
+              "submission": 5.9,
+              "dispatch": 2,
+              "network": 25,
+              "record": 14.1,
+              "finalStatus": 2.9
+            },
+            "opportunities": {
+              "envelope": {
+                "cards": 9,
+                "sends": 4,
+                "carried": 9,
+                "perCard": 5.4,
+                "p95WhenHit": 194.2,
+                "followCount": 4,
+                "followP95": 242.9
+              },
+              "submission": {
+                "cards": 9,
+                "sends": 4,
+                "carried": 9,
+                "perCard": 4.3,
+                "p95WhenHit": 150.8,
+                "followCount": 4,
+                "followP95": 242.9
+              },
+              "either": {
+                "cards": 9,
+                "sends": 4,
+                "carried": 9,
+                "perCard": 5.4,
+                "p95WhenHit": 194.2,
+                "followCount": 4,
+                "followP95": 242.9
+              },
+              "allEnvelope": {
+                "cards": 39,
+                "sends": 20,
+                "carried": 23,
+                "perCard": 24.3,
+                "p95WhenHit": 206.5,
+                "followCount": 20,
+                "followP95": 329.7
+              },
+              "allSubmission": {
+                "cards": 47,
+                "sends": 24,
+                "carried": 29,
+                "perCard": 22.8,
+                "p95WhenHit": 153.5,
+                "followCount": 24,
+                "followP95": 329.7
+              },
+              "allEither": {
+                "cards": 47,
+                "sends": 24,
+                "carried": 29,
+                "perCard": 28,
+                "p95WhenHit": 203.8,
+                "followCount": 24,
+                "followP95": 329.7
+              }
+            }
+          },
+          "tieMeans": {
+            "yielded": 26.6,
+            "progress": 8.7,
+            "other": 67.4
+          },
+          "nextSignalMs": {
+            "mean": 44.8,
+            "p50": 44,
+            "p95": 51.6
+          },
+          "stageMean": {
+            "authority": 0,
+            "discovery": 16.8,
+            "dueGap": 0.4,
+            "history": 15.6,
+            "opDeliveryStatus": 9.5,
+            "opPrepareEnvelope": 55.2,
+            "opPrepareSubmission": 21.4,
+            "opSpoolStatus": 2.7,
+            "opSubmit": 6.8,
+            "priorAfterDurable": 2.2,
+            "priorFetch": 1.5,
+            "priorProcess": 3.3,
+            "receiveOther": 0,
+            "recordReply": 29.4,
+            "self": 56.8,
+            "sendNetwork": 62.9,
+            "sendOther": 0,
+            "sweep": 12.2,
+            "targetPrepare": 9.3,
+            "targetReturn": 0,
+            "targetSign": 2.7,
+            "targetTransport": 75.6,
+            "unarmed": 0.2,
+            "waitingDeadline": 0.7
+          },
+          "otherMeans": {
+            "send": 188,
+            "receive": 195.9,
+            "beforeTarget": 297.5,
+            "sendInFlight": 79.2,
+            "bothDueMs": 102.7,
+            "bothDueAfterSignalMs": 84,
+            "bothDueAfterProgressMs": 8.7,
+            "bothDueAfterNarrowMs": 0
+          },
+          "cards": {
+            "signal": 300,
+            "signalDuringSend": 145,
+            "signalDuringReceive": 139,
+            "inSend": 159,
+            "inReceive": 137,
+            "sentAfter": 90,
+            "bothDue": 84,
+            "bothDueAfterSignal": 74,
+            "bothDueAfterProgress": 8,
+            "sendWithoutDue": 6,
+            "multipleSends": 39,
+            "multipleTies": 15,
+            "yielded": 24,
+            "earlierProgress": 16,
+            "readSelf": 131,
+            "selfPending": 0,
+            "earlierPeer": 16,
+            "pastWidth": 0,
+            "narrowAfterSignal": 0,
+            "beyondTip": 0,
+            "narrowWithinFour": 0,
+            "bothDueAfterNarrow": 0,
+            "targetKnown": 0,
+            "targetCached": 52,
+            "targetOne": 25,
+            "retry": 0,
+            "clockClamped": 0
+          }
+        },
+        "slowPickup": {
+          "count": 15,
+          "positions": 8,
+          "pages": 8,
+          "elapsed": {
+            "mean": 1123.2,
+            "p50": 1050,
+            "p95": 1492.6
+          },
+          "inFlight": {
+            "cards": 4,
+            "sends": 2,
+            "positions": 2,
+            "tied": 4,
+            "signalled": 4,
+            "nextReceives": 4,
+            "carried": 0,
+            "wait": 75.2,
+            "waitWhenHit": 282.1,
+            "p95WhenHit": 320.6,
+            "afterSignal": 63.2,
+            "tiedSends": 2,
+            "noSignalWait": 0,
+            "tiedWait": 75.2,
+            "atCommit": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 4,
+              "submission": 0,
+              "dispatch": 0,
+              "network": 0,
+              "record": 0,
+              "finalStatus": 0
+            },
+            "atSignal": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 2,
+              "submission": 0,
+              "dispatch": 2,
+              "network": 0,
+              "record": 0,
+              "finalStatus": 0
+            },
+            "stageMean": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 18.8,
+              "submission": 9.4,
+              "dispatch": 3.2,
+              "network": 26.6,
+              "record": 15.4,
+              "finalStatus": 1.9
+            },
+            "afterSignalMean": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 12.4,
+              "submission": 4.8,
+              "dispatch": 2.2,
+              "network": 26.6,
+              "record": 15.4,
+              "finalStatus": 1.9
+            },
+            "opportunities": {
+              "envelope": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "submission": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "either": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "allEnvelope": {
+                "cards": 2,
+                "sends": 1,
+                "carried": 0,
+                "perCard": 24.2,
+                "p95WhenHit": 181.8,
+                "followCount": 1,
+                "followP95": 281.2
+              },
+              "allSubmission": {
+                "cards": 2,
+                "sends": 1,
+                "carried": 0,
+                "perCard": 19.5,
+                "p95WhenHit": 146,
+                "followCount": 1,
+                "followP95": 281.2
+              },
+              "allEither": {
+                "cards": 2,
+                "sends": 1,
+                "carried": 0,
+                "perCard": 24.2,
+                "p95WhenHit": 181.8,
+                "followCount": 1,
+                "followP95": 281.2
+              }
+            }
+          },
+          "tieMeans": {
+            "yielded": 246.1,
+            "progress": 0,
+            "other": 320.2
+          },
+          "nextSignalMs": {
+            "mean": 44.7,
+            "p50": 44.6,
+            "p95": 46.6
+          },
+          "stageMean": {
+            "authority": 0,
+            "discovery": 34.8,
+            "dueGap": 1.7,
+            "history": 73.7,
+            "opDeliveryStatus": 30.9,
+            "opPrepareEnvelope": 232.9,
+            "opPrepareSubmission": 77.8,
+            "opSpoolStatus": 12.5,
+            "opSubmit": 23.5,
+            "priorFetch": 15.5,
+            "priorProcess": 17.4,
+            "receiveOther": 0,
+            "recordReply": 78.2,
+            "self": 221.2,
+            "sendNetwork": 185.5,
+            "sendOther": 0.1,
+            "sweep": 22.3,
+            "targetPrepare": 10.7,
+            "targetReturn": 0.1,
+            "targetSign": 3.4,
+            "targetTransport": 80.3,
+            "unarmed": 0.5,
+            "waitingDeadline": 0
+          },
+          "otherMeans": {
+            "send": 641.5,
+            "receive": 479.5,
+            "beforeTarget": 1028.7,
+            "sendInFlight": 75.2,
+            "bothDueMs": 566.3,
+            "bothDueAfterSignalMs": 465.4,
+            "bothDueAfterProgressMs": 0,
+            "bothDueAfterNarrowMs": 0
+          },
+          "cards": {
+            "signal": 15,
+            "signalDuringSend": 8,
+            "signalDuringReceive": 7,
+            "inSend": 4,
+            "inReceive": 11,
+            "sentAfter": 15,
+            "bothDue": 15,
+            "bothDueAfterSignal": 15,
+            "bothDueAfterProgress": 0,
+            "sendWithoutDue": 0,
+            "multipleSends": 15,
+            "multipleTies": 11,
+            "yielded": 11,
+            "earlierProgress": 0,
+            "readSelf": 15,
+            "selfPending": 0,
+            "earlierPeer": 7,
+            "pastWidth": 0,
+            "narrowAfterSignal": 0,
+            "beyondTip": 0,
+            "narrowWithinFour": 0,
+            "bothDueAfterNarrow": 0,
+            "targetKnown": 0,
+            "targetCached": 2,
+            "targetOne": 0,
+            "retry": 0,
+            "clockClamped": 0
+          }
+        },
+        "slowArrival": {
+          "count": 15,
+          "positions": 8,
+          "pages": 8,
+          "elapsed": {
+            "mean": 757.2,
+            "p50": 701.1,
+            "p95": 1492.6
+          },
+          "inFlight": {
+            "cards": 4,
+            "sends": 3,
+            "positions": 3,
+            "tied": 2,
+            "signalled": 3,
+            "nextReceives": 4,
+            "carried": 2,
+            "wait": 35.1,
+            "waitWhenHit": 131.7,
+            "p95WhenHit": 243.7,
+            "afterSignal": 26.2,
+            "tiedSends": 2,
+            "noSignalWait": 0.1,
+            "tiedWait": 16.3,
+            "atCommit": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 1,
+              "submission": 0,
+              "dispatch": 2,
+              "network": 0,
+              "record": 0,
+              "finalStatus": 1
+            },
+            "atSignal": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 0,
+              "submission": 0,
+              "dispatch": 1,
+              "network": 2,
+              "record": 0,
+              "finalStatus": 0
+            },
+            "stageMean": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 0.1,
+              "submission": 2.3,
+              "dispatch": 1.5,
+              "network": 19.4,
+              "record": 10.3,
+              "finalStatus": 1.4
+            },
+            "afterSignalMean": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 0,
+              "submission": 0,
+              "dispatch": 0.3,
+              "network": 14.2,
+              "record": 10.3,
+              "finalStatus": 1.4
+            },
+            "opportunities": {
+              "envelope": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "submission": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "either": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "allEnvelope": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "allSubmission": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "allEither": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              }
+            }
+          },
+          "tieMeans": {
+            "yielded": 87.1,
+            "progress": 0,
+            "other": 229.8
+          },
+          "nextSignalMs": {
+            "mean": 44,
+            "p50": 44.3,
+            "p95": 46.3
+          },
+          "stageMean": {
+            "authority": 0,
+            "discovery": 77.7,
+            "dueGap": 0.9,
+            "history": 41.8,
+            "opDeliveryStatus": 25.3,
+            "opPrepareEnvelope": 107.3,
+            "opPrepareSubmission": 40.8,
+            "opSpoolStatus": 6.7,
+            "opSubmit": 13.6,
+            "priorFetch": 4.9,
+            "priorProcess": 5.6,
+            "receiveOther": 0,
+            "recordReply": 45.6,
+            "self": 151.1,
+            "sendNetwork": 112.6,
+            "sendOther": 0,
+            "sweep": 15.4,
+            "targetPrepare": 9.9,
+            "targetReturn": 0.1,
+            "targetSign": 3.2,
+            "targetTransport": 94.3,
+            "unarmed": 0.3,
+            "waitingDeadline": 0
+          },
+          "otherMeans": {
+            "send": 352,
+            "receive": 404,
+            "beforeTarget": 649.8,
+            "sendInFlight": 35.1,
+            "bothDueMs": 316.9,
+            "bothDueAfterSignalMs": 291.2,
+            "bothDueAfterProgressMs": 0,
+            "bothDueAfterNarrowMs": 0
+          },
+          "cards": {
+            "signal": 15,
+            "signalDuringSend": 4,
+            "signalDuringReceive": 9,
+            "inSend": 4,
+            "inReceive": 11,
+            "sentAfter": 11,
+            "bothDue": 11,
+            "bothDueAfterSignal": 11,
+            "bothDueAfterProgress": 0,
+            "sendWithoutDue": 0,
+            "multipleSends": 6,
+            "multipleTies": 4,
+            "yielded": 4,
+            "earlierProgress": 0,
+            "readSelf": 13,
+            "selfPending": 0,
+            "earlierPeer": 3,
+            "pastWidth": 0,
+            "narrowAfterSignal": 0,
+            "beyondTip": 0,
+            "narrowWithinFour": 0,
+            "bothDueAfterNarrow": 0,
+            "targetKnown": 0,
+            "targetCached": 0,
+            "targetOne": 0,
+            "retry": 0,
+            "clockClamped": 0
+          }
+        }
+      },
+      "peerWork": {
+        "self": 77,
+        "cached": 28,
+        "transports": 272,
+        "widths": [
+          0,
+          63,
+          1,
+          2,
+          129,
+          0,
+          0,
+          0,
+          0
+        ],
+        "durableP50": 325,
+        "durableP95": 951,
+        "displayP50": 392,
+        "displayP95": 998
+      },
+      "windows": [
+        {
+          "second": 0,
+          "uploads": 41,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 591,
+            "submitToCommit": 47,
+            "commitToPage": 281,
+            "pageToDurable": 33,
+            "durableToDOM": 33,
+            "total": 962,
+            "sourceSending": 274,
+            "sourceReceiving": 230,
+            "peerSending": 97,
+            "peerReceiving": 203
+          },
+          "p95": {
+            "enterToSubmit": 1861,
+            "submitToCommit": 51,
+            "commitToPage": 915,
+            "pageToDurable": 45,
+            "durableToDOM": 45,
+            "total": 2902,
+            "sourceSending": 941,
+            "sourceReceiving": 1099,
+            "peerSending": 527,
+            "peerReceiving": 398
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 2367,
+            "submitToCommit": 49,
+            "commitToPage": 760,
+            "pageToDurable": 35,
+            "durableToDOM": 31,
+            "total": 3242,
+            "sourceSending": 1059,
+            "sourceReceiving": 1246,
+            "peerSending": 357,
+            "peerReceiving": 402
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 43,
+              "median": 377,
+              "p95": 416,
+              "mean": {
+                "validateUpdates": 17,
+                "sourceParse": 23,
+                "loadElapsed": 202,
+                "installOwned": 48,
+                "warmShapeCheck": 62,
+                "verifyCompare": 38,
+                "storageQueueWait": 4,
+                "storageOperation": 285,
+                "selectProjection": 9,
+                "opDeliveryStatus": 21,
+                "opSpoolStatus": 9,
+                "envelopeSelection": 24,
+                "opPrepareEnvelope": 158,
+                "verifyPrefix": 19,
+                "extendLedger": 7,
+                "proposalCheck": 15,
+                "opPrepareSubmission": 43,
+                "sendNetwork": 91,
+                "opSubmit": 146,
+                "sendStep": 377,
+                "loads": 18,
+                "warm": 18,
+                "selected": 18,
+                "rowsAudited": 286,
+                "compares": 12,
+                "prefixes": 6,
+                "authorityChecks": 11,
+                "prefixLinks": 3,
+                "copiedBytes": 7886
+              }
+            },
+            "receive": {
+              "count": 40,
+              "median": 199,
+              "p95": 347,
+              "mean": {
+                "loadElapsed": 79,
+                "receiptTurnWalk": 8,
+                "installOwned": 12,
+                "warmShapeCheck": 22,
+                "verifyCompare": 16,
+                "storageQueueWait": 5,
+                "storageOperation": 114,
+                "selectProjection": 6,
+                "verifyPrefix": 5,
+                "extendLedger": 2,
+                "loads": 7,
+                "warm": 7,
+                "selected": 7,
+                "rowsAudited": 104,
+                "compares": 5,
+                "prefixes": 1,
+                "authorityChecks": 9,
+                "copiedBytes": 7075
+              }
+            }
+          }
+        },
+        {
+          "second": 30,
+          "uploads": 40,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 604,
+            "submitToCommit": 47,
+            "commitToPage": 425,
+            "pageToDurable": 32,
+            "durableToDOM": 47,
+            "total": 1098,
+            "sourceSending": 287,
+            "sourceReceiving": 224,
+            "peerSending": 276,
+            "peerReceiving": 169
+          },
+          "p95": {
+            "enterToSubmit": 1628,
+            "submitToCommit": 52,
+            "commitToPage": 783,
+            "pageToDurable": 50,
+            "durableToDOM": 57,
+            "total": 2071,
+            "sourceSending": 1259,
+            "sourceReceiving": 513,
+            "peerSending": 586,
+            "peerReceiving": 350
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1668,
+            "submitToCommit": 47,
+            "commitToPage": 515,
+            "pageToDurable": 45,
+            "durableToDOM": 50,
+            "total": 2325,
+            "sourceSending": 1271,
+            "sourceReceiving": 396,
+            "peerSending": 174,
+            "peerReceiving": 338
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 39,
+              "median": 408,
+              "p95": 486,
+              "mean": {
+                "validateUpdates": 21,
+                "sourceParse": 30,
+                "loadElapsed": 259,
+                "installOwned": 55,
+                "warmShapeCheck": 69,
+                "verifyCompare": 44,
+                "storageQueueWait": 32,
+                "storageOperation": 351,
+                "selectProjection": 10,
+                "opDeliveryStatus": 20,
+                "opSpoolStatus": 11,
+                "envelopeSelection": 26,
+                "opPrepareEnvelope": 181,
+                "verifyPrefix": 22,
+                "extendLedger": 8,
+                "proposalCheck": 17,
+                "opPrepareSubmission": 79,
+                "sendNetwork": 91,
+                "opSubmit": 153,
+                "sendStep": 445,
+                "loads": 18,
+                "warm": 18,
+                "selected": 18,
+                "rowsAudited": 289,
+                "compares": 12,
+                "prefixes": 6,
+                "authorityChecks": 11,
+                "prefixLinks": 33,
+                "copiedBytes": 8422
+              }
+            },
+            "receive": {
+              "count": 41,
+              "median": 231,
+              "p95": 387,
+              "mean": {
+                "loadElapsed": 100,
+                "receiptTurnWalk": 9,
+                "installOwned": 15,
+                "warmShapeCheck": 26,
+                "verifyCompare": 19,
+                "storageQueueWait": 8,
+                "storageOperation": 144,
+                "selectProjection": 7,
+                "verifyPrefix": 6,
+                "extendLedger": 2,
+                "loads": 7,
+                "warm": 7,
+                "selected": 7,
+                "rowsAudited": 110,
+                "compares": 5,
+                "prefixes": 2,
+                "authorityChecks": 10,
+                "copiedBytes": 7289
+              }
+            }
+          }
+        },
+        {
+          "second": 60,
+          "uploads": 41,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 612,
+            "submitToCommit": 47,
+            "commitToPage": 267,
+            "pageToDurable": 32,
+            "durableToDOM": 62,
+            "total": 1073,
+            "sourceSending": 319,
+            "sourceReceiving": 233,
+            "peerSending": 111,
+            "peerReceiving": 133
+          },
+          "p95": {
+            "enterToSubmit": 941,
+            "submitToCommit": 51,
+            "commitToPage": 1050,
+            "pageToDurable": 58,
+            "durableToDOM": 79,
+            "total": 1968,
+            "sourceSending": 661,
+            "sourceReceiving": 411,
+            "peerSending": 698,
+            "peerReceiving": 510
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 853,
+            "submitToCommit": 47,
+            "commitToPage": 1094,
+            "pageToDurable": 38,
+            "durableToDOM": 70,
+            "total": 2103,
+            "sourceSending": 500,
+            "sourceReceiving": 353,
+            "peerSending": 582,
+            "peerReceiving": 511
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 40,
+              "median": 429,
+              "p95": 500,
+              "mean": {
+                "validateUpdates": 21,
+                "sourceParse": 30,
+                "loadElapsed": 251,
+                "installOwned": 56,
+                "warmShapeCheck": 77,
+                "verifyCompare": 48,
+                "storageQueueWait": 8,
+                "storageOperation": 343,
+                "selectProjection": 11,
+                "opDeliveryStatus": 28,
+                "opSpoolStatus": 11,
+                "envelopeSelection": 30,
+                "opPrepareEnvelope": 197,
+                "verifyPrefix": 24,
+                "extendLedger": 8,
+                "proposalCheck": 19,
+                "opPrepareSubmission": 50,
+                "sendNetwork": 91,
+                "opSubmit": 153,
+                "sendStep": 438,
+                "loads": 18,
+                "warm": 18,
+                "selected": 18,
+                "rowsAudited": 289,
+                "compares": 12,
+                "prefixes": 6,
+                "authorityChecks": 11,
+                "prefixLinks": 3,
+                "copiedBytes": 8300
+              }
+            },
+            "receive": {
+              "count": 36,
+              "median": 259,
+              "p95": 397,
+              "mean": {
+                "loadElapsed": 111,
+                "receiptTurnWalk": 9,
+                "installOwned": 16,
+                "warmShapeCheck": 29,
+                "verifyCompare": 21,
+                "storageQueueWait": 10,
+                "storageOperation": 158,
+                "selectProjection": 7,
+                "verifyPrefix": 7,
+                "extendLedger": 2,
+                "loads": 7,
+                "warm": 7,
+                "selected": 7,
+                "rowsAudited": 108,
+                "compares": 5,
+                "prefixes": 2,
+                "authorityChecks": 9,
+                "copiedBytes": 7428
+              }
+            }
+          }
+        },
+        {
+          "second": 90,
+          "uploads": 40,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 656,
+            "submitToCommit": 47,
+            "commitToPage": 334,
+            "pageToDurable": 35,
+            "durableToDOM": 73,
+            "total": 1123,
+            "sourceSending": 379,
+            "sourceReceiving": 240,
+            "peerSending": 157,
+            "peerReceiving": 158
+          },
+          "p95": {
+            "enterToSubmit": 955,
+            "submitToCommit": 59,
+            "commitToPage": 715,
+            "pageToDurable": 57,
+            "durableToDOM": 99,
+            "total": 1615,
+            "sourceSending": 646,
+            "sourceReceiving": 411,
+            "peerSending": 456,
+            "peerReceiving": 290
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 690,
+            "submitToCommit": 47,
+            "commitToPage": 954,
+            "pageToDurable": 34,
+            "durableToDOM": 75,
+            "total": 1800,
+            "sourceSending": 477,
+            "sourceReceiving": 213,
+            "peerSending": 571,
+            "peerReceiving": 382
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 40,
+              "median": 461,
+              "p95": 537,
+              "mean": {
+                "validateUpdates": 23,
+                "sourceParse": 32,
+                "loadElapsed": 276,
+                "installOwned": 61,
+                "warmShapeCheck": 84,
+                "verifyCompare": 53,
+                "storageQueueWait": 3,
+                "storageOperation": 371,
+                "selectProjection": 11,
+                "opDeliveryStatus": 26,
+                "opSpoolStatus": 13,
+                "envelopeSelection": 32,
+                "opPrepareEnvelope": 219,
+                "verifyPrefix": 27,
+                "extendLedger": 9,
+                "proposalCheck": 20,
+                "opPrepareSubmission": 53,
+                "sendNetwork": 92,
+                "opSubmit": 160,
+                "sendStep": 471,
+                "loads": 18,
+                "warm": 18,
+                "selected": 18,
+                "rowsAudited": 289,
+                "compares": 12,
+                "prefixes": 6,
+                "authorityChecks": 11,
+                "prefixLinks": 3,
+                "copiedBytes": 8384
+              }
+            },
+            "receive": {
+              "count": 35,
+              "median": 285,
+              "p95": 411,
+              "mean": {
+                "loadElapsed": 126,
+                "receiptTurnWalk": 9,
+                "installOwned": 18,
+                "warmShapeCheck": 32,
+                "verifyCompare": 23,
+                "storageQueueWait": 14,
+                "storageOperation": 178,
+                "selectProjection": 8,
+                "verifyPrefix": 8,
+                "extendLedger": 2,
+                "loads": 7,
+                "warm": 7,
+                "selected": 7,
+                "rowsAudited": 111,
+                "compares": 5,
+                "prefixes": 2,
+                "authorityChecks": 9,
+                "copiedBytes": 8323
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "role": "B",
+      "all": {
+        "uploads": 186,
+        "count": 300,
+        "p50": {
+          "enterToSubmit": 509,
+          "submitToCommit": 47,
+          "commitToPage": 369,
+          "pageToDurable": 36,
+          "durableToDOM": 67,
+          "total": 1049,
+          "sourceSending": 212,
+          "sourceReceiving": 195,
+          "peerSending": 204,
+          "peerReceiving": 159
+        },
+        "p95": {
+          "enterToSubmit": 777,
+          "submitToCommit": 52,
+          "commitToPage": 1072,
+          "pageToDurable": 64,
+          "durableToDOM": 100,
+          "total": 1852,
+          "sourceSending": 490,
+          "sourceReceiving": 448,
+          "peerSending": 698,
+          "peerReceiving": 418
+        },
+        "slowestFivePercent": 15,
+        "slowMean": {
+          "enterToSubmit": 731,
+          "submitToCommit": 48,
+          "commitToPage": 1227,
+          "pageToDurable": 38,
+          "durableToDOM": 72,
+          "total": 2116,
+          "sourceSending": 330,
+          "sourceReceiving": 287,
+          "peerSending": 801,
+          "peerReceiving": 425
+        },
+        "productiveTurns": {
+          "send": {
+            "count": 189,
+            "median": 321,
+            "p95": 384,
+            "mean": {
+              "validateUpdates": 7,
+              "sourceParse": 9,
+              "loadElapsed": 158,
+              "installOwned": 27,
+              "warmShapeCheck": 40,
+              "verifyCompare": 41,
+              "storageQueueWait": 2,
+              "storageOperation": 228,
+              "selectProjection": 3,
+              "opDeliveryStatus": 17,
+              "opSpoolStatus": 7,
+              "envelopeSelection": 9,
+              "opPrepareEnvelope": 121,
+              "verifyPrefix": 20,
+              "extendLedger": 4,
+              "proposalCheck": 13,
+              "opPrepareSubmission": 38,
+              "sendNetwork": 92,
+              "opSubmit": 140,
+              "sendStep": 323,
+              "loads": 18,
+              "warm": 18,
+              "selected": 18,
+              "rowsAudited": 284,
+              "compares": 12,
+              "prefixes": 6,
+              "authorityChecks": 11,
+              "prefixLinks": 3,
+              "copiedBytes": 7393
+            }
+          },
+          "receive": {
+            "count": 147,
+            "median": 212,
+            "p95": 355,
+            "mean": {
+              "loadElapsed": 74,
+              "receiptTurnWalk": 5,
+              "installOwned": 7,
+              "warmShapeCheck": 15,
+              "verifyCompare": 18,
+              "storageQueueWait": 5,
+              "storageOperation": 122,
+              "selectProjection": 7,
+              "verifyPrefix": 5,
+              "extendLedger": 1,
+              "loads": 7,
+              "warm": 7,
+              "selected": 7,
+              "rowsAudited": 105,
+              "compares": 5,
+              "prefixes": 1,
+              "authorityChecks": 9,
+              "copiedBytes": 7472
+            }
+          }
+        }
+      },
+      "preparation": {
+        "accepted": 189,
+        "envelope": {
+          "n": 189,
+          "ms": {
+            "total": {
+              "mean": 120.74,
+              "p95": 160.5
+            },
+            "durable": {
+              "mean": 11.9,
+              "p95": 34.9
+            },
+            "queue": {
+              "mean": 0.02,
+              "p95": 0.1
+            },
+            "initialView": {
+              "mean": 15.43,
+              "p95": 26.8
+            },
+            "initialCheck": {
+              "mean": 10.02,
+              "p95": 14.2
+            },
+            "selection": {
+              "mean": 8.56,
+              "p95": 15.1
+            },
+            "originals": {
+              "mean": 0.12,
+              "p95": 0.2
+            },
+            "allocation": {
+              "mean": 0.01,
+              "p95": 0.1
+            },
+            "witness": {
+              "mean": 2.88,
+              "p95": 4.8
+            },
+            "reserveCounter": {
+              "mean": 1.8,
+              "p95": 2.4
+            },
+            "reserveSign": {
+              "mean": 0.04,
+              "p95": 0.1
+            },
+            "reserveWrite": {
+              "mean": 4.48,
+              "p95": 6.4
+            },
+            "localSeal": {
+              "mean": 0.17,
+              "p95": 0.3
+            },
+            "publication": {
+              "mean": 31.23,
+              "p95": 38.4
+            },
+            "commitCounter": {
+              "mean": 2.94,
+              "p95": 5.4
+            },
+            "commitSign": {
+              "mean": 0.06,
+              "p95": 0.2
+            },
+            "commitWrite": {
+              "mean": 4.77,
+              "p95": 7.9
+            },
+            "allocationReadback": {
+              "mean": 12.95,
+              "p95": 16.3
+            },
+            "grant": {
+              "mean": 0.01,
+              "p95": 0.1
+            },
+            "networkSeal": {
+              "mean": 0.22,
+              "p95": 0.3
+            },
+            "envelope": {
+              "mean": 0.05,
+              "p95": 0.1
+            },
+            "envelopeReadback": {
+              "mean": 13.06,
+              "p95": 16.8
+            },
+            "returnWire": {
+              "mean": 0.03,
+              "p95": 0.1
+            }
+          },
+          "calls": {
+            "durable": {
+              "mean": 1,
+              "p95": 1
+            },
+            "queue": {
+              "mean": 1,
+              "p95": 1
+            },
+            "initialView": {
+              "mean": 1,
+              "p95": 1
+            },
+            "initialCheck": {
+              "mean": 1,
+              "p95": 1
+            },
+            "selection": {
+              "mean": 1,
+              "p95": 1
+            },
+            "originals": {
+              "mean": 1,
+              "p95": 1
+            },
+            "allocation": {
+              "mean": 1,
+              "p95": 1
+            },
+            "witness": {
+              "mean": 3,
+              "p95": 3
+            },
+            "reserveCounter": {
+              "mean": 3,
+              "p95": 3
+            },
+            "reserveSign": {
+              "mean": 3,
+              "p95": 3
+            },
+            "reserveWrite": {
+              "mean": 3,
+              "p95": 3
+            },
+            "localSeal": {
+              "mean": 3,
+              "p95": 3
+            },
+            "publication": {
+              "mean": 3,
+              "p95": 3
+            },
+            "commitCounter": {
+              "mean": 3,
+              "p95": 3
+            },
+            "commitSign": {
+              "mean": 3,
+              "p95": 3
+            },
+            "commitWrite": {
+              "mean": 3,
+              "p95": 3
+            },
+            "allocationReadback": {
+              "mean": 1,
+              "p95": 1
+            },
+            "grant": {
+              "mean": 1,
+              "p95": 1
+            },
+            "networkSeal": {
+              "mean": 1,
+              "p95": 1
+            },
+            "envelope": {
+              "mean": 1,
+              "p95": 1
+            },
+            "envelopeReadback": {
+              "mean": 1,
+              "p95": 1
+            },
+            "returnWire": {
+              "mean": 1,
+              "p95": 1
+            }
+          },
+          "nested": {
+            "shape": {
+              "mean": 15.49,
+              "p95": 20.3
+            },
+            "audit": {
+              "mean": 4.32,
+              "p95": 6.4
+            },
+            "verifyCompare": {
+              "mean": 11.5,
+              "p95": 16.6
+            },
+            "flagRead": {
+              "mean": 0.01,
+              "p95": 0.1
+            },
+            "validate": {
+              "mean": 50.69,
+              "p95": 70.5
+            },
+            "project": {
+              "mean": 1.89,
+              "p95": 3
+            },
+            "load": {
+              "mean": 72.86,
+              "p95": 95.8
+            },
+            "authority": {
+              "mean": 9.74,
+              "p95": 13.4
+            },
+            "counter": {
+              "mean": 7.49,
+              "p95": 11.7
+            },
+            "verifyPrefix": {
+              "mean": 12.84,
+              "p95": 17
+            },
+            "extended": {
+              "mean": 8.88,
+              "p95": 17.4
+            },
+            "protect": {
+              "mean": 9.03,
+              "p95": 12.1
+            },
+            "retire": {
+              "mean": 7.88,
+              "p95": 11
+            },
+            "installOwned": {
+              "mean": 16.94,
+              "p95": 23
+            }
+          },
+          "counts": {
+            "shape": {
+              "mean": 7,
+              "p95": 7
+            },
+            "audit": {
+              "mean": 7,
+              "p95": 7
+            },
+            "verifyCompare": {
+              "mean": 3.32,
+              "p95": 4
+            },
+            "flagRead": {
+              "mean": 7,
+              "p95": 7
+            },
+            "validate": {
+              "mean": 7,
+              "p95": 7
+            },
+            "project": {
+              "mean": 7,
+              "p95": 7
+            },
+            "load": {
+              "mean": 7,
+              "p95": 7
+            },
+            "authority": {
+              "mean": 4,
+              "p95": 4
+            },
+            "counter": {
+              "mean": 9,
+              "p95": 9
+            },
+            "verifyPrefix": {
+              "mean": 3.68,
+              "p95": 4
+            },
+            "extended": {
+              "mean": 3.68,
+              "p95": 4
+            },
+            "protect": {
+              "mean": 3.68,
+              "p95": 4
+            },
+            "retire": {
+              "mean": 3.68,
+              "p95": 4
+            },
+            "installOwned": {
+              "mean": 3.68,
+              "p95": 4
+            }
+          },
+          "detail": {
+            "initialView_shape": {
+              "mean": 2.23,
+              "p95": 2.9
+            },
+            "initialView_audit": {
+              "mean": 0.63,
+              "p95": 1
+            },
+            "initialView_verifyCompare": {
+              "mean": 1.07,
+              "p95": 4.1
+            },
+            "initialView_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "initialView_validate": {
+              "mean": 11.89,
+              "p95": 22.7
+            },
+            "initialView_project": {
+              "mean": 0.61,
+              "p95": 1
+            },
+            "initialView_load": {
+              "mean": 15.43,
+              "p95": 26.8
+            },
+            "initialCheck_authority": {
+              "mean": 3.22,
+              "p95": 5.1
+            },
+            "initialCheck_shape": {
+              "mean": 2.45,
+              "p95": 3.5
+            },
+            "initialCheck_audit": {
+              "mean": 0.67,
+              "p95": 1.2
+            },
+            "initialCheck_verifyCompare": {
+              "mean": 3.51,
+              "p95": 4.4
+            },
+            "initialCheck_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "initialCheck_validate": {
+              "mean": 3.57,
+              "p95": 4.5
+            },
+            "initialCheck_project": {
+              "mean": 0.01,
+              "p95": 0.1
+            },
+            "initialCheck_load": {
+              "mean": 6.79,
+              "p95": 9.5
+            },
+            "witness_counter": {
+              "mean": 2.77,
+              "p95": 4.6
+            },
+            "reserveCounter_counter": {
+              "mean": 1.79,
+              "p95": 2.4
+            },
+            "publication_authority": {
+              "mean": 6.52,
+              "p95": 9
+            },
+            "publication_shape": {
+              "mean": 6.45,
+              "p95": 8.4
+            },
+            "publication_audit": {
+              "mean": 1.76,
+              "p95": 2.7
+            },
+            "publication_verifyCompare": {
+              "mean": 6.92,
+              "p95": 8.6
+            },
+            "publication_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "publication_validate": {
+              "mean": 16.21,
+              "p95": 20.2
+            },
+            "publication_project": {
+              "mean": 0.04,
+              "p95": 0.1
+            },
+            "publication_load": {
+              "mean": 24.66,
+              "p95": 30.8
+            },
+            "commitCounter_counter": {
+              "mean": 2.93,
+              "p95": 5.4
+            },
+            "allocationReadback_shape": {
+              "mean": 2.19,
+              "p95": 2.8
+            },
+            "allocationReadback_audit": {
+              "mean": 0.62,
+              "p95": 0.9
+            },
+            "allocationReadback_verifyPrefix": {
+              "mean": 3.47,
+              "p95": 4.3
+            },
+            "allocationReadback_extended": {
+              "mean": 1.27,
+              "p95": 1.7
+            },
+            "allocationReadback_protect": {
+              "mean": 2.44,
+              "p95": 3.1
+            },
+            "allocationReadback_retire": {
+              "mean": 2.16,
+              "p95": 2.9
+            },
+            "allocationReadback_installOwned": {
+              "mean": 4.6,
+              "p95": 5.8
+            },
+            "allocationReadback_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "allocationReadback_validate": {
+              "mean": 9.44,
+              "p95": 11.9
+            },
+            "allocationReadback_project": {
+              "mean": 0.61,
+              "p95": 1
+            },
+            "allocationReadback_load": {
+              "mean": 12.94,
+              "p95": 16.3
+            },
+            "publication_verifyPrefix": {
+              "mean": 3.48,
+              "p95": 4.3
+            },
+            "publication_extended": {
+              "mean": 1.05,
+              "p95": 1.4
+            },
+            "publication_protect": {
+              "mean": 2.45,
+              "p95": 3
+            },
+            "publication_retire": {
+              "mean": 2.11,
+              "p95": 2.8
+            },
+            "publication_installOwned": {
+              "mean": 4.57,
+              "p95": 5.9
+            },
+            "envelopeReadback_shape": {
+              "mean": 2.16,
+              "p95": 2.8
+            },
+            "envelopeReadback_audit": {
+              "mean": 0.64,
+              "p95": 0.9
+            },
+            "envelopeReadback_verifyPrefix": {
+              "mean": 3.48,
+              "p95": 4.4
+            },
+            "envelopeReadback_extended": {
+              "mean": 1.49,
+              "p95": 2
+            },
+            "envelopeReadback_protect": {
+              "mean": 2.4,
+              "p95": 3
+            },
+            "envelopeReadback_retire": {
+              "mean": 2.11,
+              "p95": 2.9
+            },
+            "envelopeReadback_installOwned": {
+              "mean": 4.52,
+              "p95": 5.7
+            },
+            "envelopeReadback_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "envelopeReadback_validate": {
+              "mean": 9.58,
+              "p95": 12
+            },
+            "envelopeReadback_project": {
+              "mean": 0.61,
+              "p95": 1
+            },
+            "envelopeReadback_load": {
+              "mean": 13.05,
+              "p95": 16.8
+            },
+            "initialView_verifyPrefix": {
+              "mean": 2.42,
+              "p95": 4.3
+            },
+            "initialView_extended": {
+              "mean": 5.07,
+              "p95": 12.5
+            },
+            "initialView_protect": {
+              "mean": 1.74,
+              "p95": 3.2
+            },
+            "initialView_retire": {
+              "mean": 1.5,
+              "p95": 2.8
+            },
+            "initialView_installOwned": {
+              "mean": 3.25,
+              "p95": 5.9
+            }
+          }
+        },
+        "submission": {
+          "n": 189,
+          "ms": {
+            "total": {
+              "mean": 37.91,
+              "p95": 49.6
+            },
+            "queue": {
+              "mean": 0.03,
+              "p95": 0.1
+            },
+            "envelopeLoad": {
+              "mean": 6.64,
+              "p95": 8.4
+            },
+            "postLoadCheck": {
+              "mean": 2.66,
+              "p95": 3.6
+            },
+            "eligibility": {
+              "mean": 0.01,
+              "p95": 0.1
+            },
+            "preSignCheck": {
+              "mean": 1.94,
+              "p95": 2.8
+            },
+            "signature": {
+              "mean": 0.2,
+              "p95": 0.3
+            },
+            "witness": {
+              "mean": 0.72,
+              "p95": 1.1
+            },
+            "reserveCounter": {
+              "mean": 0.49,
+              "p95": 0.8
+            },
+            "reserveSign": {
+              "mean": 0.02,
+              "p95": 0.1
+            },
+            "reserveWrite": {
+              "mean": 1.33,
+              "p95": 1.9
+            },
+            "localSeal": {
+              "mean": 0.06,
+              "p95": 0.2
+            },
+            "publication": {
+              "mean": 0,
+              "p95": 0
+            },
+            "commitAuthority": {
+              "mean": 1.95,
+              "p95": 2.9
+            },
+            "proposal": {
+              "mean": 6.75,
+              "p95": 8.2
+            },
+            "recheckWitness": {
+              "mean": 0.87,
+              "p95": 1.1
+            },
+            "commitCounter": {
+              "mean": 0.57,
+              "p95": 0.9
+            },
+            "commitSign": {
+              "mean": 0.01,
+              "p95": 0.1
+            },
+            "commitWrite": {
+              "mean": 1.59,
+              "p95": 2.2
+            },
+            "submissionReadback": {
+              "mean": 12.06,
+              "p95": 15.4
+            },
+            "returnSubmission": {
+              "mean": 0.03,
+              "p95": 0.1
+            }
+          },
+          "calls": {
+            "queue": {
+              "mean": 1,
+              "p95": 1
+            },
+            "envelopeLoad": {
+              "mean": 1,
+              "p95": 1
+            },
+            "postLoadCheck": {
+              "mean": 1,
+              "p95": 1
+            },
+            "eligibility": {
+              "mean": 1,
+              "p95": 1
+            },
+            "preSignCheck": {
+              "mean": 1,
+              "p95": 1
+            },
+            "signature": {
+              "mean": 1,
+              "p95": 1
+            },
+            "witness": {
+              "mean": 1,
+              "p95": 1
+            },
+            "reserveCounter": {
+              "mean": 1,
+              "p95": 1
+            },
+            "reserveSign": {
+              "mean": 1,
+              "p95": 1
+            },
+            "reserveWrite": {
+              "mean": 1,
+              "p95": 1
+            },
+            "localSeal": {
+              "mean": 1,
+              "p95": 1
+            },
+            "publication": {
+              "mean": 1,
+              "p95": 1
+            },
+            "commitAuthority": {
+              "mean": 1,
+              "p95": 1
+            },
+            "proposal": {
+              "mean": 1,
+              "p95": 1
+            },
+            "recheckWitness": {
+              "mean": 1,
+              "p95": 1
+            },
+            "commitCounter": {
+              "mean": 1,
+              "p95": 1
+            },
+            "commitSign": {
+              "mean": 1,
+              "p95": 1
+            },
+            "commitWrite": {
+              "mean": 1,
+              "p95": 1
+            },
+            "submissionReadback": {
+              "mean": 1,
+              "p95": 1
+            },
+            "returnSubmission": {
+              "mean": 1,
+              "p95": 1
+            }
+          },
+          "nested": {
+            "shape": {
+              "mean": 6.55,
+              "p95": 8.6
+            },
+            "audit": {
+              "mean": 1.81,
+              "p95": 2.5
+            },
+            "verifyCompare": {
+              "mean": 6.88,
+              "p95": 8.5
+            },
+            "flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "validate": {
+              "mean": 16.25,
+              "p95": 20.6
+            },
+            "project": {
+              "mean": 0.12,
+              "p95": 0.2
+            },
+            "load": {
+              "mean": 24.93,
+              "p95": 31.4
+            },
+            "authority": {
+              "mean": 6.53,
+              "p95": 9.7
+            },
+            "counter": {
+              "mean": 2.56,
+              "p95": 3.8
+            },
+            "verifyPrefix": {
+              "mean": 3.44,
+              "p95": 4.3
+            },
+            "extended": {
+              "mean": 1.17,
+              "p95": 1.6
+            },
+            "protect": {
+              "mean": 2.43,
+              "p95": 3.1
+            },
+            "retire": {
+              "mean": 2.12,
+              "p95": 2.9
+            },
+            "installOwned": {
+              "mean": 4.56,
+              "p95": 6
+            }
+          },
+          "counts": {
+            "shape": {
+              "mean": 3,
+              "p95": 3
+            },
+            "audit": {
+              "mean": 3,
+              "p95": 3
+            },
+            "verifyCompare": {
+              "mean": 2,
+              "p95": 2
+            },
+            "flagRead": {
+              "mean": 3,
+              "p95": 3
+            },
+            "validate": {
+              "mean": 3,
+              "p95": 3
+            },
+            "project": {
+              "mean": 3,
+              "p95": 3
+            },
+            "load": {
+              "mean": 3,
+              "p95": 3
+            },
+            "authority": {
+              "mean": 3,
+              "p95": 3
+            },
+            "counter": {
+              "mean": 4,
+              "p95": 4
+            },
+            "verifyPrefix": {
+              "mean": 1,
+              "p95": 1
+            },
+            "extended": {
+              "mean": 1,
+              "p95": 1
+            },
+            "protect": {
+              "mean": 1,
+              "p95": 1
+            },
+            "retire": {
+              "mean": 1,
+              "p95": 1
+            },
+            "installOwned": {
+              "mean": 1,
+              "p95": 1
+            }
+          },
+          "detail": {
+            "envelopeLoad_shape": {
+              "mean": 2.35,
+              "p95": 3
+            },
+            "envelopeLoad_audit": {
+              "mean": 0.7,
+              "p95": 0.9
+            },
+            "envelopeLoad_verifyCompare": {
+              "mean": 3.43,
+              "p95": 4.3
+            },
+            "envelopeLoad_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "envelopeLoad_validate": {
+              "mean": 3.5,
+              "p95": 4.4
+            },
+            "envelopeLoad_project": {
+              "mean": 0.02,
+              "p95": 0.1
+            },
+            "envelopeLoad_load": {
+              "mean": 6.64,
+              "p95": 8.4
+            },
+            "postLoadCheck_authority": {
+              "mean": 2.65,
+              "p95": 3.5
+            },
+            "preSignCheck_authority": {
+              "mean": 1.94,
+              "p95": 2.8
+            },
+            "witness_counter": {
+              "mean": 0.64,
+              "p95": 1
+            },
+            "reserveCounter_counter": {
+              "mean": 0.49,
+              "p95": 0.8
+            },
+            "commitAuthority_authority": {
+              "mean": 1.94,
+              "p95": 2.9
+            },
+            "proposal_shape": {
+              "mean": 2.07,
+              "p95": 2.7
+            },
+            "proposal_audit": {
+              "mean": 0.52,
+              "p95": 0.8
+            },
+            "proposal_verifyCompare": {
+              "mean": 3.45,
+              "p95": 4.3
+            },
+            "proposal_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "proposal_validate": {
+              "mean": 3.5,
+              "p95": 4.3
+            },
+            "proposal_project": {
+              "mean": 0.08,
+              "p95": 0.2
+            },
+            "proposal_load": {
+              "mean": 6.24,
+              "p95": 7.7
+            },
+            "recheckWitness_counter": {
+              "mean": 0.86,
+              "p95": 1.1
+            },
+            "commitCounter_counter": {
+              "mean": 0.57,
+              "p95": 0.9
+            },
+            "submissionReadback_shape": {
+              "mean": 2.13,
+              "p95": 2.9
+            },
+            "submissionReadback_audit": {
+              "mean": 0.59,
+              "p95": 1
+            },
+            "submissionReadback_verifyPrefix": {
+              "mean": 3.44,
+              "p95": 4.3
+            },
+            "submissionReadback_extended": {
+              "mean": 1.17,
+              "p95": 1.6
+            },
+            "submissionReadback_protect": {
+              "mean": 2.43,
+              "p95": 3.1
+            },
+            "submissionReadback_retire": {
+              "mean": 2.12,
+              "p95": 2.9
+            },
+            "submissionReadback_installOwned": {
+              "mean": 4.56,
+              "p95": 6
+            },
+            "submissionReadback_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "submissionReadback_validate": {
+              "mean": 9.25,
+              "p95": 12
+            },
+            "submissionReadback_project": {
+              "mean": 0.01,
+              "p95": 0.1
+            },
+            "submissionReadback_load": {
+              "mean": 12.05,
+              "p95": 15.4
+            }
+          }
+        },
+        "other": {
+          "n": 2,
+          "ms": {
+            "total": {
+              "mean": 36.85,
+              "p95": 56.9
+            },
+            "durable": {
+              "mean": 1.35,
+              "p95": 1.4
+            },
+            "queue": {
+              "mean": 0,
+              "p95": 0
+            },
+            "initialView": {
+              "mean": 7.3,
+              "p95": 9.3
+            },
+            "initialCheck": {
+              "mean": 19.75,
+              "p95": 32.1
+            },
+            "selection": {
+              "mean": 8.45,
+              "p95": 14.2
+            },
+            "originals": {
+              "mean": 0,
+              "p95": 0
+            }
+          },
+          "calls": {
+            "durable": {
+              "mean": 1,
+              "p95": 1
+            },
+            "queue": {
+              "mean": 1,
+              "p95": 1
+            },
+            "initialView": {
+              "mean": 1,
+              "p95": 1
+            },
+            "initialCheck": {
+              "mean": 1,
+              "p95": 1
+            },
+            "selection": {
+              "mean": 1,
+              "p95": 1
+            },
+            "originals": {
+              "mean": 1,
+              "p95": 1
+            }
+          },
+          "nested": {
+            "shape": {
+              "mean": 4.9,
+              "p95": 6.5
+            },
+            "audit": {
+              "mean": 4,
+              "p95": 7
+            },
+            "verifyCompare": {
+              "mean": 6.95,
+              "p95": 8.7
+            },
+            "flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "validate": {
+              "mean": 7.25,
+              "p95": 9.3
+            },
+            "project": {
+              "mean": 0.7,
+              "p95": 1.1
+            },
+            "load": {
+              "mean": 17.05,
+              "p95": 24.1
+            },
+            "authority": {
+              "mean": 9.95,
+              "p95": 17.3
+            }
+          },
+          "counts": {
+            "shape": {
+              "mean": 2,
+              "p95": 2
+            },
+            "audit": {
+              "mean": 2,
+              "p95": 2
+            },
+            "verifyCompare": {
+              "mean": 2,
+              "p95": 2
+            },
+            "flagRead": {
+              "mean": 2,
+              "p95": 2
+            },
+            "validate": {
+              "mean": 2,
+              "p95": 2
+            },
+            "project": {
+              "mean": 2,
+              "p95": 2
+            },
+            "load": {
+              "mean": 2,
+              "p95": 2
+            },
+            "authority": {
+              "mean": 1,
+              "p95": 1
+            }
+          },
+          "detail": {
+            "initialView_shape": {
+              "mean": 2.3,
+              "p95": 3
+            },
+            "initialView_audit": {
+              "mean": 0.7,
+              "p95": 0.7
+            },
+            "initialView_verifyCompare": {
+              "mean": 3.5,
+              "p95": 4.4
+            },
+            "initialView_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "initialView_validate": {
+              "mean": 3.5,
+              "p95": 4.4
+            },
+            "initialView_project": {
+              "mean": 0.7,
+              "p95": 1.1
+            },
+            "initialView_load": {
+              "mean": 7.3,
+              "p95": 9.3
+            },
+            "initialCheck_authority": {
+              "mean": 9.95,
+              "p95": 17.3
+            },
+            "initialCheck_shape": {
+              "mean": 2.6,
+              "p95": 3.5
+            },
+            "initialCheck_audit": {
+              "mean": 3.3,
+              "p95": 6.3
+            },
+            "initialCheck_verifyCompare": {
+              "mean": 3.45,
+              "p95": 4.3
+            },
+            "initialCheck_flagRead": {
+              "mean": 0,
+              "p95": 0
+            },
+            "initialCheck_validate": {
+              "mean": 3.75,
+              "p95": 4.9
+            },
+            "initialCheck_project": {
+              "mean": 0,
+              "p95": 0
+            },
+            "initialCheck_load": {
+              "mean": 9.75,
+              "p95": 14.8
+            }
+          }
+        },
+        "slowCount": 15,
+        "beforeSubmit": {
+          "envelope.durable": 13.04,
+          "envelope": 161.84,
+          "envelope.initialView": 17.29,
+          "envelope.initialCheck": 12.85,
+          "envelope.selection": 11.01,
+          "envelope.witness": 3.75,
+          "envelope.reserveCounter": 3.02,
+          "envelope.reserveWrite": 8.67,
+          "envelope.localSeal": 0.25,
+          "envelope.publication": 43.77,
+          "envelope.commitCounter": 4.78,
+          "envelope.commitWrite": 6.42,
+          "envelope.allocationReadback": 18.25,
+          "envelope.commitSign": 0.09,
+          "envelope.networkSeal": 0.31,
+          "envelope.envelope": 0.07,
+          "envelope.reserveSign": 0.05,
+          "envelope.envelopeReadback": 17.96,
+          "submission.envelopeLoad": 9.21,
+          "submission": 54.23,
+          "submission.postLoadCheck": 3.54,
+          "submission.preSignCheck": 2.54,
+          "submission.signature": 0.25,
+          "submission.witness": 0.96,
+          "submission.reserveCounter": 0.57,
+          "submission.reserveWrite": 1.63,
+          "submission.localSeal": 0.09,
+          "submission.commitAuthority": 3.31,
+          "submission.proposal": 9.55,
+          "submission.recheckWitness": 1.13,
+          "submission.commitCounter": 0.81,
+          "submission.commitWrite": 2.13,
+          "submission.submissionReadback": 18.33,
+          "envelope.originals": 0.16,
+          "envelope.grant": 0.02,
+          "submission.queue": 0.04,
+          "submission.eligibility": 0.02,
+          "submission.reserveSign": 0.03,
+          "submission.publication": 0.02,
+          "submission.returnSubmission": 0.06,
+          "envelope.queue": 0.02,
+          "envelope.allocation": 0.01,
+          "envelope.returnWire": 0.03
+        },
+        "duringPickup": {
+          "envelope.envelopeReadback": 29.5,
+          "envelope": 226.17,
+          "submission.queue": 6.79,
+          "submission": 266.92,
+          "submission.envelopeLoad": 12.45,
+          "submission.postLoadCheck": 3.46,
+          "submission.preSignCheck": 2.39,
+          "submission.signature": 0.31,
+          "submission.witness": 0.93,
+          "submission.reserveCounter": 0.58,
+          "submission.reserveWrite": 1.87,
+          "submission.localSeal": 0.09,
+          "submission.commitAuthority": 2.21,
+          "submission.proposal": 13.15,
+          "submission.recheckWitness": 1.22,
+          "submission.commitCounter": 0.93,
+          "submission.commitSign": 0.03,
+          "submission.commitWrite": 2.24,
+          "submission.submissionReadback": 218.16,
+          "envelope.durable": 13.89,
+          "envelope.initialView": 24.89,
+          "envelope.initialCheck": 11.93,
+          "envelope.selection": 32.51,
+          "envelope.originals": 0.15,
+          "envelope.witness": 5.63,
+          "envelope.reserveCounter": 3.77,
+          "envelope.reserveSign": 0.04,
+          "envelope.reserveWrite": 5.91,
+          "envelope.publication": 59.16,
+          "envelope.commitCounter": 3.24,
+          "envelope.commitWrite": 6.04,
+          "envelope.allocationReadback": 28.81,
+          "envelope.grant": 0.03,
+          "envelope.localSeal": 0.19,
+          "envelope.networkSeal": 0.29,
+          "envelope.commitSign": 0.08,
+          "envelope.returnWire": 0.05,
+          "submission.returnSubmission": 0.05,
+          "envelope.queue": 0.02,
+          "submission.reserveSign": 0.03,
+          "submission.eligibility": 0.01,
+          "envelope.allocation": 0.01,
+          "envelope.envelope": 0.04
+        }
+      },
+      "activity": {
+        "sources": {
+          "self": {
+            "turns": 35,
+            "progress": 0,
+            "empty": 35,
+            "other": 0,
+            "positions": 0,
+            "ms": 4451,
+            "singles": 7,
+            "batches": 28,
+            "primary": 35,
+            "probes": 28,
+            "returned": 28,
+            "stored": 24,
+            "decisions": 0
+          },
+          "peer": {
+            "turns": 172,
+            "progress": 143,
+            "empty": 29,
+            "other": 0,
+            "positions": 180,
+            "ms": 34373,
+            "singles": 172,
+            "batches": 0,
+            "primary": 172,
+            "probes": 0,
+            "returned": 0,
+            "stored": 0,
+            "decisions": 0
+          },
+          "quiet": {
+            "turns": 9,
+            "progress": 9,
+            "empty": 0,
+            "other": 0,
+            "positions": 9,
+            "ms": 915,
+            "singles": 0,
+            "batches": 0,
+            "primary": 0,
+            "probes": 0,
+            "returned": 0,
+            "stored": 0,
+            "decisions": 0
+          },
+          "tail": {
+            "turns": 0,
+            "progress": 0,
+            "empty": 0,
+            "other": 0,
+            "positions": 0,
+            "ms": 0,
+            "singles": 0,
+            "batches": 0,
+            "primary": 0,
+            "probes": 0,
+            "returned": 0,
+            "stored": 0,
+            "decisions": 0
+          },
+          "none": {
+            "turns": 0,
+            "progress": 0,
+            "empty": 0,
+            "other": 0,
+            "positions": 0,
+            "ms": 0,
+            "singles": 0,
+            "batches": 0,
+            "primary": 0,
+            "probes": 0,
+            "returned": 0,
+            "stored": 0,
+            "decisions": 0
+          }
+        },
+        "reasons": {
+          "pending": {
+            "turns": 0,
+            "progress": 0,
+            "empty": 0,
+            "other": 0,
+            "positions": 0,
+            "ms": 0,
+            "singles": 0,
+            "batches": 0,
+            "primary": 0,
+            "probes": 0,
+            "returned": 0,
+            "stored": 0,
+            "decisions": 0
+          },
+          "first": {
+            "turns": 1,
+            "progress": 0,
+            "empty": 1,
+            "other": 0,
+            "positions": 0,
+            "ms": 132,
+            "singles": 1,
+            "batches": 0,
+            "primary": 1,
+            "probes": 0,
+            "returned": 0,
+            "stored": 0,
+            "decisions": 0
+          },
+          "rollback": {
+            "turns": 0,
+            "progress": 0,
+            "empty": 0,
+            "other": 0,
+            "positions": 0,
+            "ms": 0,
+            "singles": 0,
+            "batches": 0,
+            "primary": 0,
+            "probes": 0,
+            "returned": 0,
+            "stored": 0,
+            "decisions": 0
+          },
+          "due": {
+            "turns": 11,
+            "progress": 0,
+            "empty": 11,
+            "other": 0,
+            "positions": 0,
+            "ms": 1443,
+            "singles": 3,
+            "batches": 8,
+            "primary": 11,
+            "probes": 8,
+            "returned": 8,
+            "stored": 7,
+            "decisions": 0
+          },
+          "recent": {
+            "turns": 1,
+            "progress": 0,
+            "empty": 1,
+            "other": 0,
+            "positions": 0,
+            "ms": 121,
+            "singles": 0,
+            "batches": 1,
+            "primary": 1,
+            "probes": 1,
+            "returned": 1,
+            "stored": 1,
+            "decisions": 0
+          },
+          "fresh": {
+            "turns": 22,
+            "progress": 0,
+            "empty": 22,
+            "other": 0,
+            "positions": 0,
+            "ms": 2755,
+            "singles": 3,
+            "batches": 19,
+            "primary": 22,
+            "probes": 19,
+            "returned": 19,
+            "stored": 16,
+            "decisions": 0
+          }
+        },
+        "following": {
+          "peer": 23,
+          "quiet": 0,
+          "tail": 0,
+          "other": 0,
+          "sendBetween": 19,
+          "contentBetween": 21
+        },
+        "afterSelf": {
+          "quiet": 9,
+          "tail": 0,
+          "peer": 26,
+          "other": 0
+        },
+        "unpaired": {
+          "selected": 1,
+          "transport": 1
+        },
+        "solo": {
+          "turns": 3,
+          "progress": 0,
+          "empty": 3,
+          "other": 0,
+          "positions": 0,
+          "ms": 358,
+          "singles": 3,
+          "batches": 0,
+          "primary": 3,
+          "probes": 0,
+          "returned": 0,
+          "stored": 0,
+          "decisions": 0
+        },
+        "paired": {
+          "turns": 20,
+          "progress": 0,
+          "empty": 20,
+          "other": 0,
+          "positions": 0,
+          "ms": 2518,
+          "singles": 0,
+          "batches": 20,
+          "primary": 20,
+          "probes": 20,
+          "returned": 20,
+          "stored": 17,
+          "decisions": 0
+        },
+        "probesUsed": {
+          "immediate": 9,
+          "progress": 9,
+          "empty": 0,
+          "positions": 9
+        },
+        "freshAfterEmpty": {
+          "noHint": 6,
+          "hint": 17,
+          "sendBetween": 19,
+          "single": 3,
+          "batch": 20
+        }
+      },
+      "pickup": {
+        "all": {
+          "count": 300,
+          "positions": 186,
+          "pages": 149,
+          "elapsed": {
+            "mean": 453.4,
+            "p50": 369.4,
+            "p95": 1072.1
+          },
+          "inFlight": {
+            "cards": 191,
+            "sends": 117,
+            "positions": 120,
+            "tied": 188,
+            "signalled": 169,
+            "nextReceives": 191,
+            "carried": 151,
+            "wait": 127,
+            "waitWhenHit": 199.4,
+            "p95WhenHit": 364.1,
+            "afterSignal": 99.3,
+            "tiedSends": 116,
+            "noSignalWait": 1.4,
+            "tiedWait": 125,
+            "atCommit": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 67,
+              "submission": 47,
+              "dispatch": 7,
+              "network": 45,
+              "record": 18,
+              "finalStatus": 7
+            },
+            "atSignal": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 37,
+              "submission": 30,
+              "dispatch": 20,
+              "network": 56,
+              "record": 23,
+              "finalStatus": 3
+            },
+            "stageMean": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 16.4,
+              "submission": 25.6,
+              "dispatch": 6.1,
+              "network": 43.9,
+              "record": 28.4,
+              "finalStatus": 6.6
+            },
+            "afterSignalMean": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 7.3,
+              "submission": 18.9,
+              "dispatch": 4.4,
+              "network": 36.7,
+              "record": 26,
+              "finalStatus": 6
+            },
+            "opportunities": {
+              "envelope": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "submission": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "either": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "allEnvelope": {
+                "cards": 37,
+                "sends": 26,
+                "carried": 28,
+                "perCard": 26.2,
+                "p95WhenHit": 243.5,
+                "followCount": 26,
+                "followP95": 350
+              },
+              "allSubmission": {
+                "cards": 67,
+                "sends": 43,
+                "carried": 57,
+                "perCard": 37.3,
+                "p95WhenHit": 240.7,
+                "followCount": 43,
+                "followP95": 375.2
+              },
+              "allEither": {
+                "cards": 67,
+                "sends": 43,
+                "carried": 57,
+                "perCard": 43.4,
+                "p95WhenHit": 240.7,
+                "followCount": 43,
+                "followP95": 375.2
+              }
+            }
+          },
+          "tieMeans": {
+            "yielded": 28.7,
+            "progress": 64.8,
+            "other": 38.6
+          },
+          "nextSignalMs": {
+            "mean": 46.2,
+            "p50": 44.3,
+            "p95": 57.6
+          },
+          "stageMean": {
+            "authority": 0,
+            "discovery": 16.1,
+            "dueGap": 0.3,
+            "history": 19.9,
+            "opDeliveryStatus": 14.3,
+            "opPrepareEnvelope": 74.8,
+            "opPrepareSubmission": 41,
+            "opSpoolStatus": 3.2,
+            "opSubmit": 10.1,
+            "priorAfterDurable": 11.1,
+            "priorFetch": 1.3,
+            "priorProcess": 3.5,
+            "receiveOther": 0,
+            "recordReply": 43.5,
+            "self": 27.8,
+            "sendNetwork": 72.2,
+            "sendOther": 0,
+            "sweep": 13.8,
+            "targetPrepare": 11.2,
+            "targetReturn": 0,
+            "targetSign": 2.1,
+            "targetTransport": 86.2,
+            "unarmed": 0.2,
+            "waitingDeadline": 0.6
+          },
+          "otherMeans": {
+            "send": 259.1,
+            "receive": 193.3,
+            "beforeTarget": 353.9,
+            "sendInFlight": 127,
+            "bothDueMs": 132.1,
+            "bothDueAfterSignalMs": 103.4,
+            "bothDueAfterProgressMs": 66.3,
+            "bothDueAfterNarrowMs": 1.4
+          },
+          "cards": {
+            "signal": 300,
+            "signalDuringSend": 190,
+            "signalDuringReceive": 103,
+            "inSend": 191,
+            "inReceive": 105,
+            "sentAfter": 86,
+            "bothDue": 86,
+            "bothDueAfterSignal": 69,
+            "bothDueAfterProgress": 44,
+            "sendWithoutDue": 0,
+            "multipleSends": 29,
+            "multipleTies": 7,
+            "yielded": 20,
+            "earlierProgress": 55,
+            "readSelf": 65,
+            "selfPending": 0,
+            "earlierPeer": 18,
+            "pastWidth": 1,
+            "narrowAfterSignal": 0,
+            "beyondTip": 1,
+            "narrowWithinFour": 1,
+            "bothDueAfterNarrow": 1,
+            "targetKnown": 2,
+            "targetCached": 16,
+            "targetOne": 34,
+            "retry": 0,
+            "clockClamped": 0
+          }
+        },
+        "slowPickup": {
+          "count": 15,
+          "positions": 10,
+          "pages": 9,
+          "elapsed": {
+            "mean": 1329.7,
+            "p50": 1273.4,
+            "p95": 1863.7
+          },
+          "inFlight": {
+            "cards": 10,
+            "sends": 6,
+            "positions": 7,
+            "tied": 10,
+            "signalled": 10,
+            "nextReceives": 10,
+            "carried": 3,
+            "wait": 391.1,
+            "waitWhenHit": 586.6,
+            "p95WhenHit": 1459.8,
+            "afterSignal": 348.6,
+            "tiedSends": 6,
+            "noSignalWait": 0,
+            "tiedWait": 391.1,
+            "atCommit": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 7,
+              "submission": 1,
+              "dispatch": 2,
+              "network": 0,
+              "record": 0,
+              "finalStatus": 0
+            },
+            "atSignal": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 5,
+              "submission": 3,
+              "dispatch": 0,
+              "network": 2,
+              "record": 0,
+              "finalStatus": 0
+            },
+            "stageMean": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 43.2,
+              "submission": 221.2,
+              "dispatch": 24.8,
+              "network": 61.6,
+              "record": 33.9,
+              "finalStatus": 6.3
+            },
+            "afterSignalMean": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 26.1,
+              "submission": 201.7,
+              "dispatch": 24.1,
+              "network": 56.5,
+              "record": 33.9,
+              "finalStatus": 6.3
+            },
+            "opportunities": {
+              "envelope": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "submission": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "either": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "allEnvelope": {
+                "cards": 5,
+                "sends": 4,
+                "carried": 0,
+                "perCard": 76.5,
+                "p95WhenHit": 252.5,
+                "followCount": 4,
+                "followP95": 308.7
+              },
+              "allSubmission": {
+                "cards": 8,
+                "sends": 5,
+                "carried": 3,
+                "perCard": 106.6,
+                "p95WhenHit": 240.7,
+                "followCount": 5,
+                "followP95": 512.5
+              },
+              "allEither": {
+                "cards": 8,
+                "sends": 5,
+                "carried": 3,
+                "perCard": 124.6,
+                "p95WhenHit": 252.5,
+                "followCount": 5,
+                "followP95": 512.5
+              }
+            }
+          },
+          "tieMeans": {
+            "yielded": 229.9,
+            "progress": 32,
+            "other": 211.4
+          },
+          "nextSignalMs": {
+            "mean": 57.3,
+            "p50": 44.6,
+            "p95": 210.3
+          },
+          "stageMean": {
+            "authority": 0.1,
+            "discovery": 96.3,
+            "dueGap": 1,
+            "history": 78.6,
+            "opDeliveryStatus": 30.1,
+            "opPrepareEnvelope": 251,
+            "opPrepareSubmission": 276.1,
+            "opSpoolStatus": 12.3,
+            "opSubmit": 39.4,
+            "priorAfterDurable": 9.3,
+            "priorFetch": 9.3,
+            "priorProcess": 13.9,
+            "receiveOther": 0,
+            "recordReply": 90.6,
+            "self": 120.4,
+            "sendNetwork": 164.8,
+            "sendOther": 0,
+            "sweep": 23.9,
+            "targetPrepare": 16.6,
+            "targetReturn": 0,
+            "targetSign": 2.2,
+            "targetTransport": 93.4,
+            "unarmed": 0.4,
+            "waitingDeadline": 0
+          },
+          "otherMeans": {
+            "send": 864.4,
+            "receive": 464,
+            "beforeTarget": 1217.5,
+            "sendInFlight": 391.1,
+            "bothDueMs": 473.3,
+            "bothDueAfterSignalMs": 427.1,
+            "bothDueAfterProgressMs": 62.5,
+            "bothDueAfterNarrowMs": 0
+          },
+          "cards": {
+            "signal": 15,
+            "signalDuringSend": 12,
+            "signalDuringReceive": 3,
+            "inSend": 10,
+            "inReceive": 5,
+            "sentAfter": 12,
+            "bothDue": 12,
+            "bothDueAfterSignal": 12,
+            "bothDueAfterProgress": 1,
+            "sendWithoutDue": 0,
+            "multipleSends": 12,
+            "multipleTies": 5,
+            "yielded": 8,
+            "earlierProgress": 1,
+            "readSelf": 12,
+            "selfPending": 0,
+            "earlierPeer": 5,
+            "pastWidth": 0,
+            "narrowAfterSignal": 0,
+            "beyondTip": 0,
+            "narrowWithinFour": 0,
+            "bothDueAfterNarrow": 0,
+            "targetKnown": 1,
+            "targetCached": 0,
+            "targetOne": 0,
+            "retry": 0,
+            "clockClamped": 0
+          }
+        },
+        "slowArrival": {
+          "count": 15,
+          "positions": 13,
+          "pages": 11,
+          "elapsed": {
+            "mean": 1226.6,
+            "p50": 1233,
+            "p95": 1863.7
+          },
+          "inFlight": {
+            "cards": 10,
+            "sends": 8,
+            "positions": 9,
+            "tied": 10,
+            "signalled": 10,
+            "nextReceives": 10,
+            "carried": 3,
+            "wait": 373.6,
+            "waitWhenHit": 560.4,
+            "p95WhenHit": 1459.8,
+            "afterSignal": 331.1,
+            "tiedSends": 8,
+            "noSignalWait": 0,
+            "tiedWait": 373.6,
+            "atCommit": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 6,
+              "submission": 2,
+              "dispatch": 1,
+              "network": 1,
+              "record": 0,
+              "finalStatus": 0
+            },
+            "atSignal": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 4,
+              "submission": 3,
+              "dispatch": 1,
+              "network": 1,
+              "record": 1,
+              "finalStatus": 0
+            },
+            "stageMean": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 33.1,
+              "submission": 218.8,
+              "dispatch": 23.6,
+              "network": 57.9,
+              "record": 33.8,
+              "finalStatus": 6.6
+            },
+            "afterSignalMean": {
+              "other": 0,
+              "delivery": 0,
+              "spool": 0,
+              "envelope": 19,
+              "submission": 196.9,
+              "dispatch": 22.5,
+              "network": 53.1,
+              "record": 33.1,
+              "finalStatus": 6.6
+            },
+            "opportunities": {
+              "envelope": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "submission": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "either": {
+                "cards": 0,
+                "sends": 0,
+                "carried": 0,
+                "perCard": 0,
+                "p95WhenHit": null,
+                "followCount": 0,
+                "followP95": null
+              },
+              "allEnvelope": {
+                "cards": 4,
+                "sends": 4,
+                "carried": 0,
+                "perCard": 59.1,
+                "p95WhenHit": 240.8,
+                "followCount": 4,
+                "followP95": 308.7
+              },
+              "allSubmission": {
+                "cards": 7,
+                "sends": 5,
+                "carried": 3,
+                "perCard": 94,
+                "p95WhenHit": 240.7,
+                "followCount": 5,
+                "followP95": 512.5
+              },
+              "allEither": {
+                "cards": 7,
+                "sends": 5,
+                "carried": 3,
+                "perCard": 107.2,
+                "p95WhenHit": 240.8,
+                "followCount": 5,
+                "followP95": 512.5
+              }
+            }
+          },
+          "tieMeans": {
+            "yielded": 234.5,
+            "progress": 87.4,
+            "other": 105.5
+          },
+          "nextSignalMs": {
+            "mean": 57.4,
+            "p50": 44.3,
+            "p95": 210.3
+          },
+          "stageMean": {
+            "authority": 0.1,
+            "discovery": 89.6,
+            "dueGap": 0.7,
+            "history": 74.8,
+            "opDeliveryStatus": 27.9,
+            "opPrepareEnvelope": 226.3,
+            "opPrepareSubmission": 267,
+            "opSpoolStatus": 10.9,
+            "opSubmit": 36.8,
+            "priorAfterDurable": 9.3,
+            "priorFetch": 6.7,
+            "priorProcess": 10.9,
+            "receiveOther": 0,
+            "recordReply": 83,
+            "self": 101.4,
+            "sendNetwork": 149,
+            "sendOther": 0,
+            "sweep": 21.7,
+            "targetPrepare": 13.9,
+            "targetReturn": 0.1,
+            "targetSign": 2.1,
+            "targetTransport": 94,
+            "unarmed": 0.3,
+            "waitingDeadline": 0
+          },
+          "otherMeans": {
+            "send": 801,
+            "receive": 424.6,
+            "beforeTarget": 1116.5,
+            "sendInFlight": 373.6,
+            "bothDueMs": 427.3,
+            "bothDueAfterSignalMs": 348.8,
+            "bothDueAfterProgressMs": 117.9,
+            "bothDueAfterNarrowMs": 0
+          },
+          "cards": {
+            "signal": 15,
+            "signalDuringSend": 13,
+            "signalDuringReceive": 2,
+            "inSend": 10,
+            "inReceive": 5,
+            "sentAfter": 12,
+            "bothDue": 12,
+            "bothDueAfterSignal": 10,
+            "bothDueAfterProgress": 3,
+            "sendWithoutDue": 0,
+            "multipleSends": 10,
+            "multipleTies": 3,
+            "yielded": 8,
+            "earlierProgress": 3,
+            "readSelf": 10,
+            "selfPending": 0,
+            "earlierPeer": 3,
+            "pastWidth": 0,
+            "narrowAfterSignal": 0,
+            "beyondTip": 0,
+            "narrowWithinFour": 0,
+            "bothDueAfterNarrow": 0,
+            "targetKnown": 1,
+            "targetCached": 0,
+            "targetOne": 0,
+            "retry": 0,
+            "clockClamped": 0
+          }
+        }
+      },
+      "peerWork": {
+        "self": 36,
+        "cached": 9,
+        "transports": 208,
+        "widths": [
+          0,
+          42,
+          14,
+          16,
+          100,
+          0,
+          0,
+          0,
+          0
+        ],
+        "durableP50": 404,
+        "durableP95": 1116,
+        "displayP50": 479,
+        "displayP95": 1195
+      },
+      "windows": [
+        {
+          "second": 0,
+          "uploads": 48,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 503,
+            "submitToCommit": 47,
+            "commitToPage": 349,
+            "pageToDurable": 32,
+            "durableToDOM": 45,
+            "total": 967,
+            "sourceSending": 172,
+            "sourceReceiving": 194,
+            "peerSending": 189,
+            "peerReceiving": 159
+          },
+          "p95": {
+            "enterToSubmit": 933,
+            "submitToCommit": 52,
+            "commitToPage": 1059,
+            "pageToDurable": 57,
+            "durableToDOM": 59,
+            "total": 1833,
+            "sourceSending": 438,
+            "sourceReceiving": 448,
+            "peerSending": 698,
+            "peerReceiving": 367
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 1080,
+            "submitToCommit": 47,
+            "commitToPage": 878,
+            "pageToDurable": 39,
+            "durableToDOM": 51,
+            "total": 2095,
+            "sourceSending": 400,
+            "sourceReceiving": 293,
+            "peerSending": 575,
+            "peerReceiving": 301
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 50,
+              "median": 279,
+              "p95": 324,
+              "mean": {
+                "validateUpdates": 4,
+                "sourceParse": 5,
+                "loadElapsed": 126,
+                "installOwned": 20,
+                "warmShapeCheck": 34,
+                "verifyCompare": 34,
+                "storageQueueWait": 1,
+                "storageOperation": 188,
+                "selectProjection": 2,
+                "opDeliveryStatus": 13,
+                "opSpoolStatus": 6,
+                "envelopeSelection": 4,
+                "opPrepareEnvelope": 96,
+                "verifyPrefix": 16,
+                "extendLedger": 4,
+                "proposalCheck": 11,
+                "opPrepareSubmission": 34,
+                "sendNetwork": 92,
+                "opSubmit": 133,
+                "sendStep": 282,
+                "loads": 18,
+                "warm": 18,
+                "selected": 18,
+                "rowsAudited": 281,
+                "compares": 12,
+                "prefixes": 6,
+                "authorityChecks": 11,
+                "prefixLinks": 3,
+                "copiedBytes": 6894
+              }
+            },
+            "receive": {
+              "count": 38,
+              "median": 191,
+              "p95": 323,
+              "mean": {
+                "loadElapsed": 59,
+                "receiptTurnWalk": 4,
+                "installOwned": 5,
+                "warmShapeCheck": 13,
+                "verifyCompare": 14,
+                "storageQueueWait": 2,
+                "storageOperation": 99,
+                "selectProjection": 6,
+                "verifyPrefix": 4,
+                "extendLedger": 1,
+                "loads": 7,
+                "warm": 7,
+                "selected": 7,
+                "rowsAudited": 106,
+                "compares": 5,
+                "prefixes": 2,
+                "authorityChecks": 9,
+                "copiedBytes": 7440
+              }
+            }
+          }
+        },
+        {
+          "second": 30,
+          "uploads": 49,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 500,
+            "submitToCommit": 47,
+            "commitToPage": 385,
+            "pageToDurable": 36,
+            "durableToDOM": 58,
+            "total": 1031,
+            "sourceSending": 188,
+            "sourceReceiving": 147,
+            "peerSending": 221,
+            "peerReceiving": 219
+          },
+          "p95": {
+            "enterToSubmit": 734,
+            "submitToCommit": 50,
+            "commitToPage": 910,
+            "pageToDurable": 64,
+            "durableToDOM": 86,
+            "total": 1690,
+            "sourceSending": 466,
+            "sourceReceiving": 477,
+            "peerSending": 538,
+            "peerReceiving": 404
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 651,
+            "submitToCommit": 47,
+            "commitToPage": 1325,
+            "pageToDurable": 40,
+            "durableToDOM": 71,
+            "total": 2134,
+            "sourceSending": 244,
+            "sourceReceiving": 364,
+            "peerSending": 993,
+            "peerReceiving": 332
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 48,
+              "median": 313,
+              "p95": 356,
+              "mean": {
+                "validateUpdates": 5,
+                "sourceParse": 8,
+                "loadElapsed": 150,
+                "installOwned": 26,
+                "warmShapeCheck": 40,
+                "verifyCompare": 39,
+                "storageQueueWait": 2,
+                "storageOperation": 223,
+                "selectProjection": 2,
+                "opDeliveryStatus": 16,
+                "opSpoolStatus": 7,
+                "envelopeSelection": 7,
+                "opPrepareEnvelope": 115,
+                "verifyPrefix": 19,
+                "extendLedger": 4,
+                "proposalCheck": 13,
+                "opPrepareSubmission": 37,
+                "sendNetwork": 94,
+                "opSubmit": 142,
+                "sendStep": 316,
+                "loads": 18,
+                "warm": 18,
+                "selected": 18,
+                "rowsAudited": 284,
+                "compares": 12,
+                "prefixes": 6,
+                "authorityChecks": 11,
+                "prefixLinks": 3,
+                "copiedBytes": 7318
+              }
+            },
+            "receive": {
+              "count": 36,
+              "median": 200,
+              "p95": 342,
+              "mean": {
+                "loadElapsed": 67,
+                "receiptTurnWalk": 5,
+                "installOwned": 6,
+                "warmShapeCheck": 15,
+                "verifyCompare": 17,
+                "storageQueueWait": 3,
+                "storageOperation": 112,
+                "selectProjection": 7,
+                "verifyPrefix": 4,
+                "extendLedger": 1,
+                "loads": 6,
+                "warm": 6,
+                "selected": 6,
+                "rowsAudited": 103,
+                "compares": 5,
+                "prefixes": 1,
+                "authorityChecks": 10,
+                "copiedBytes": 6866
+              }
+            }
+          }
+        },
+        {
+          "second": 60,
+          "uploads": 47,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 508,
+            "submitToCommit": 47,
+            "commitToPage": 377,
+            "pageToDurable": 36,
+            "durableToDOM": 70,
+            "total": 1100,
+            "sourceSending": 210,
+            "sourceReceiving": 200,
+            "peerSending": 207,
+            "peerReceiving": 141
+          },
+          "p95": {
+            "enterToSubmit": 764,
+            "submitToCommit": 51,
+            "commitToPage": 1083,
+            "pageToDurable": 59,
+            "durableToDOM": 98,
+            "total": 1674,
+            "sourceSending": 463,
+            "sourceReceiving": 474,
+            "peerSending": 524,
+            "peerReceiving": 379
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 615,
+            "submitToCommit": 48,
+            "commitToPage": 1067,
+            "pageToDurable": 40,
+            "durableToDOM": 71,
+            "total": 1840,
+            "sourceSending": 234,
+            "sourceReceiving": 380,
+            "peerSending": 660,
+            "peerReceiving": 406
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 46,
+              "median": 333,
+              "p95": 369,
+              "mean": {
+                "validateUpdates": 8,
+                "sourceParse": 11,
+                "loadElapsed": 167,
+                "installOwned": 29,
+                "warmShapeCheck": 41,
+                "verifyCompare": 44,
+                "storageQueueWait": 2,
+                "storageOperation": 238,
+                "selectProjection": 3,
+                "opDeliveryStatus": 18,
+                "opSpoolStatus": 8,
+                "envelopeSelection": 10,
+                "opPrepareEnvelope": 128,
+                "verifyPrefix": 22,
+                "extendLedger": 5,
+                "proposalCheck": 14,
+                "opPrepareSubmission": 39,
+                "sendNetwork": 92,
+                "opSubmit": 140,
+                "sendStep": 333,
+                "loads": 18,
+                "warm": 18,
+                "selected": 18,
+                "rowsAudited": 286,
+                "compares": 12,
+                "prefixes": 6,
+                "authorityChecks": 11,
+                "prefixLinks": 3,
+                "copiedBytes": 7680
+              }
+            },
+            "receive": {
+              "count": 33,
+              "median": 221,
+              "p95": 276,
+              "mean": {
+                "loadElapsed": 77,
+                "receiptTurnWalk": 5,
+                "installOwned": 7,
+                "warmShapeCheck": 15,
+                "verifyCompare": 19,
+                "storageQueueWait": 6,
+                "storageOperation": 126,
+                "selectProjection": 8,
+                "verifyPrefix": 5,
+                "extendLedger": 1,
+                "loads": 6,
+                "warm": 6,
+                "selected": 6,
+                "rowsAudited": 102,
+                "compares": 5,
+                "prefixes": 1,
+                "authorityChecks": 9,
+                "copiedBytes": 7771
+              }
+            }
+          }
+        },
+        {
+          "second": 90,
+          "uploads": 45,
+          "count": 75,
+          "p50": {
+            "enterToSubmit": 554,
+            "submitToCommit": 47,
+            "commitToPage": 377,
+            "pageToDurable": 37,
+            "durableToDOM": 88,
+            "total": 1168,
+            "sourceSending": 250,
+            "sourceReceiving": 242,
+            "peerSending": 241,
+            "peerReceiving": 126
+          },
+          "p95": {
+            "enterToSubmit": 823,
+            "submitToCommit": 55,
+            "commitToPage": 1301,
+            "pageToDurable": 64,
+            "durableToDOM": 105,
+            "total": 2012,
+            "sourceSending": 539,
+            "sourceReceiving": 409,
+            "peerSending": 840,
+            "peerReceiving": 460
+          },
+          "slowestFivePercent": 4,
+          "slowMean": {
+            "enterToSubmit": 684,
+            "submitToCommit": 50,
+            "commitToPage": 1330,
+            "pageToDurable": 37,
+            "durableToDOM": 85,
+            "total": 2186,
+            "sourceSending": 381,
+            "sourceReceiving": 303,
+            "peerSending": 819,
+            "peerReceiving": 510
+          },
+          "productiveTurns": {
+            "send": {
+              "count": 45,
+              "median": 362,
+              "p95": 403,
+              "mean": {
+                "validateUpdates": 10,
+                "sourceParse": 14,
+                "loadElapsed": 191,
+                "installOwned": 33,
+                "warmShapeCheck": 46,
+                "verifyCompare": 50,
+                "storageQueueWait": 3,
+                "storageOperation": 268,
+                "selectProjection": 4,
+                "opDeliveryStatus": 22,
+                "opSpoolStatus": 8,
+                "envelopeSelection": 14,
+                "opPrepareEnvelope": 148,
+                "verifyPrefix": 25,
+                "extendLedger": 5,
+                "proposalCheck": 15,
+                "opPrepareSubmission": 42,
+                "sendNetwork": 92,
+                "opSubmit": 146,
+                "sendStep": 366,
+                "loads": 18,
+                "warm": 18,
+                "selected": 18,
+                "rowsAudited": 287,
+                "compares": 12,
+                "prefixes": 6,
+                "authorityChecks": 11,
+                "prefixLinks": 3,
+                "copiedBytes": 7737
+              }
+            },
+            "receive": {
+              "count": 40,
+              "median": 241,
+              "p95": 397,
+              "mean": {
+                "loadElapsed": 94,
+                "receiptTurnWalk": 5,
+                "installOwned": 9,
+                "warmShapeCheck": 18,
+                "verifyCompare": 22,
+                "storageQueueWait": 8,
+                "storageOperation": 150,
+                "selectProjection": 8,
+                "verifyPrefix": 7,
+                "extendLedger": 1,
+                "loads": 7,
+                "warm": 7,
+                "selected": 7,
+                "rowsAudited": 108,
+                "compares": 5,
+                "prefixes": 2,
+                "authorityChecks": 9,
+                "copiedBytes": 7802
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
