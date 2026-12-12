@@ -17,13 +17,16 @@ function visitBytes(value: unknown, visit: (bytes: Uint8Array) => void, seen = n
 export function eraseUnretained(
   previous: unknown,
   retained?: unknown,
-  /** Profiling observer only (phase 554): objects each traversal visited. */
+  /** Profiling observer only (phase 554): distinct retained and previous-only objects. */
   observe?: (retainedObjects: number, previousObjects: number) => void,
 ): void {
   const protectedBuffers = new Set<ArrayBufferLike>(),
-    retainedSeen = new Set<object>(),
-    previousSeen = new Set<object>();
-  visitBytes(retained, (bytes) => protectedBuffers.add(bytes.buffer), retainedSeen);
+    seen = new Set<object>();
+  // These private graphs cannot change during this synchronous call. Once the retained
+  // walk finishes, every byte reachable through a shared object is already protected.
+  // Distinct views can still alias a retained backing buffer, even on an old-only path.
+  visitBytes(retained, (bytes) => protectedBuffers.add(bytes.buffer), seen);
+  const retainedCount = seen.size;
   const erased = new Set<ArrayBufferLike>();
   visitBytes(
     previous,
@@ -32,9 +35,9 @@ export function eraseUnretained(
       erased.add(bytes.buffer);
       new Uint8Array(bytes.buffer).fill(0);
     },
-    previousSeen,
+    seen,
   );
-  observe?.(retainedSeen.size, previousSeen.size);
+  observe?.(retainedCount, seen.size - retainedCount);
 }
 
 /** Count retained buffer capacity, including subview backing storage, once per owned graph.

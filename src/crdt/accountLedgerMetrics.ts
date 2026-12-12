@@ -137,7 +137,7 @@ export const countLedgerWork = (name: keyof typeof work, count = 1) => {
   if (ledgerProfiling) work[name] = (work[name] ?? 0) + count;
 };
 export const ledgerWorkStart = () => (ledgerProfiling ? performance.now() : 0);
-/** One traversal of a whole retained graph, by site; objects is the traversal's own seen count. */
+/** Objects first visited in this traversal. Adoption counts shared objects on the retained side only. */
 export const countGraphWalk = (
   site: 'indexUsageWalks' | 'receiptTurnWalks' | 'adoptionEraseWalks',
   objects: number,

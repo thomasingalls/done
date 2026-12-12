@@ -140,7 +140,7 @@ export function instrumentPreparation(id, replace) {
       "prepOwnership?.inner('protect',protectAt); const retireAt=performance.now();",
     );
     before(
-      'observe?.(retainedSeen.size, previousSeen.size);',
+      'observe?.(retainedCount, seen.size - retainedCount);',
       "prepOwnership?.inner('retire',retireAt);",
     );
   } else if (id.endsWith('/src/crdt/verifiedRecords.ts')) {

@@ -857,7 +857,7 @@
     },
     {
       "path": "src/crdt/accountLedgerMetrics.ts",
-      "sha256": "aa7346dc5dee69bf1ca28c5f8dd169ea74162063a32ce4ebc2436287fc56fc7a"
+      "sha256": "af89e97d71e326386348c710da08c9dd3753f6474fe590e3c6ce994adfd8e867"
     },
     {
       "path": "src/crdt/accountLedgerMode.ts",
@@ -1665,7 +1665,7 @@
     },
     {
       "path": "src/crdt/verificationOwnership.ts",
-      "sha256": "355bfdc13213993727562ed3f871722143867f5d10e8d1db815da7f161b38eb3"
+      "sha256": "2854bc5f426444ac6cbbd0e01f552a2b33c23153c6babef368d7b830372ce375"
     },
     {
       "path": "src/crdt/verifiedRecords.ts",

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
+import { eraseUnretained } from '../src/crdt/verificationOwnership';
 import { createVerifiedRecords } from '../src/crdt/verifiedRecords';
 import type { OpenedRecord } from '../src/crdt/contentRecord';
 const row = (seq: number, bytes = new Uint8Array([seq])): OpenedRecord => ({
@@ -147,5 +148,62 @@ it('generated replacement, append and borrowed-prefix results agree with the det
       }
     }),
     { seed: 121026, numRuns: 40 },
+  );
+});
+
+it('walks a shared subtree once while retiring previous-only branches and respecting byte aliases', () => {
+  const dropped = Uint8Array.of(1, 2, 3, 4),
+    kept = Uint8Array.of(5, 6, 7, 8),
+    shared = new Map<object, unknown>(),
+    part = kept.subarray(2);
+  // Observe actual enumeration independently of the profiling counts, as in sendPathWalks.
+  let visits = 0;
+  const repeated = {
+    get bytes() {
+      visits++;
+      return part;
+    },
+  };
+  shared.set(repeated, new Set([shared]));
+  const next = [shared, shared];
+  const old = {
+    alias: kept.subarray(0, 1),
+    shared,
+    drop: new Map([[dropped.subarray(2), new Set([dropped.subarray(0, 1)])]]),
+  };
+  const observations: number[][] = [];
+  eraseUnretained(old, next, (...counts) => observations.push(counts));
+  expect([...kept]).toEqual([5, 6, 7, 8]);
+  expect([...dropped]).toEqual([0, 0, 0, 0]);
+  // New array, map, map key, bytes and set. Old record, alias, map, key, set and value.
+  expect(visits).toBe(1);
+  expect(observations).toEqual([[5, 6]]);
+  eraseUnretained(next);
+  expect(visits).toBe(2);
+  expect([...kept]).toEqual([0, 0, 0, 0]);
+});
+
+it('matches independent backing-buffer reachability for generated overlapping graphs', () => {
+  const indexes = fc.array(fc.integer({ min: 0, max: 11 }), { maxLength: 18 });
+  fc.assert(
+    fc.property(indexes, indexes, indexes, (oldIds, newIds, aliasIds) => {
+      const storage = Array.from({ length: 12 }, (_, i) => Uint8Array.of(i + 1, 42, 99));
+      const leaves = storage.map((b) => ({ part: b.subarray(1, 2) }));
+      const previous = oldIds.map((i) => leaves[i]!);
+      const retained = {
+        group: new Set(newIds.map((i) => leaves[i]!)),
+        other: new Map(aliasIds.map((i) => [storage[i]!.subarray(2), i])),
+      };
+      const expected = storage.map((b, i) =>
+        oldIds.includes(i) && !newIds.includes(i) && !aliasIds.includes(i) ? [0, 0, 0] : [...b],
+      );
+      eraseUnretained(previous, retained);
+      expect(storage.map((b) => [...b])).toEqual(expected);
+      eraseUnretained(retained);
+      storage.forEach((b, i) => {
+        if (newIds.includes(i) || aliasIds.includes(i)) expect([...b]).toEqual([0, 0, 0]);
+      });
+    }),
+    { seed: 1212807, numRuns: 200 },
   );
 });
