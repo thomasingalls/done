@@ -1,0 +1,24 @@
+either {"inputs":20,"states":3070,"edges":5354,"terminals":207,"coverage":["AP","PA","commit without readback","fork after accepted","late remote","lost and displayed peer","overlap","remote despite fork","retire before apply","undisplayed at retirement"]}
+aggregate progress {"error":"wrong R disposition","input":{"S":"ack","R":"empty"},"trace":"S.prepare S.issue S.return R.prepare S.commit S.readback R.issue R.return R.commit R.readback"}
+late report {"error":"stale published count","input":{"S":"ack","R":"page"},"trace":"S.prepare S.issue S.return S.commit S.readback R.prepare R.issue R.return R.commit R.readback S.finish"}
+credit lost reply {"error":"unanswered position decided","input":{"S":"lost","R":"page"},"trace":"S.prepare S.issue S.return S.commit"}
+publish before readback {"error":"stale published count","input":{"S":"ack","R":"page"},"trace":"S.prepare S.issue S.return S.commit"}
+late readback {"error":"readback beyond owner lifetime","input":{"S":"ack","R":"page"},"trace":"S.prepare S.issue S.return S.commit retire S.readback"}
+reuse prepared witness {"error":"evidence differs from ordered replay","input":{"S":"ack","R":"page"},"trace":"S.prepare S.issue S.return R.prepare S.commit S.readback R.issue R.return R.commit"}
+no dispatch check {"error":"dispatch after invalidation","input":{"S":"ack","R":"page"},"trace":"S.prepare retire S.issue"}
+no owner recheck {"error":"decision after invalidation","input":{"S":"ack","R":"page"},"trace":"S.prepare S.issue retire S.return S.commit"}
+no final application check {"error":"publication without live, durable handoff","input":{"S":"ack","R":"page"},"trace":"R.prepare R.issue R.return R.commit R.readback retire R.finish"}
+quiet at settlement {"error":"quiet with unpublished receipt","input":{"S":"ack","R":"page"},"trace":"S.prepare S.issue S.return S.commit S.readback R.prepare R.issue R.return R.commit R.readback"}
+release early {"error":"release with outstanding slot","input":{"S":"ack","R":"page"},"trace":"S.prepare S.issue retire release"}
+peer-first {"inputs":20,"states":2242,"edges":3650,"terminals":181,"coverage":["AP","PA","commit without readback","fork after accepted","late remote","lost and displayed peer","overlap","remote despite fork","retire before apply","undisplayed at retirement"]}
+aggregate progress {"error":"wrong R disposition","input":{"S":"ack","R":"empty"},"trace":"R.prepare R.issue S.prepare S.issue S.return S.commit S.readback R.return R.commit R.readback"}
+late report {"error":"stale published count","input":{"S":"ack","R":"page"},"trace":"R.prepare R.issue S.prepare S.issue S.return S.commit S.readback R.return R.commit R.readback S.finish"}
+credit lost reply {"error":"unanswered position decided","input":{"S":"lost","R":"page"},"trace":"R.prepare R.issue S.prepare S.issue S.return S.commit"}
+publish before readback {"error":"stale published count","input":{"S":"ack","R":"page"},"trace":"R.prepare R.issue R.return R.commit"}
+late readback {"error":"readback beyond owner lifetime","input":{"S":"ack","R":"page"},"trace":"R.prepare R.issue R.return R.commit retire R.readback"}
+reuse prepared witness {"error":"evidence differs from ordered replay","input":{"S":"ack","R":"page"},"trace":"R.prepare R.issue S.prepare S.issue S.return S.commit S.readback R.return R.commit"}
+no dispatch check {"error":"dispatch after invalidation","input":{"S":"ack","R":"page"},"trace":"R.prepare retire R.issue"}
+no owner recheck {"error":"decision after invalidation","input":{"S":"ack","R":"page"},"trace":"R.prepare R.issue retire R.return R.commit"}
+no final application check {"error":"publication without live, durable handoff","input":{"S":"ack","R":"page"},"trace":"R.prepare R.issue R.return R.commit R.readback retire R.finish"}
+quiet at settlement {"error":"quiet with unpublished receipt","input":{"S":"ack","R":"page"},"trace":"R.prepare R.issue S.prepare S.issue S.return S.commit S.readback R.return R.commit R.readback"}
+release early {"error":"release with outstanding slot","input":{"S":"ack","R":"page"},"trace":"R.prepare R.issue retire release"}
