@@ -1,3 +1,4 @@
+import { summarizeCardTurns } from './card-turn-summary.mjs';
 import { summarizeReadbacks } from './readback-summary.mjs';
 import { summarizeStatus } from './status-summary.mjs';
 import { summarizePreparations } from './preparation-summary.mjs';
@@ -57,7 +58,15 @@ const summarize = (rows) => {
 
 // Count each trusted Enter once, even when several cards share an envelope or delivery page.
 // All event times use the same host's epoch. Never persist markers or the event streams.
-export function summarizeArrival({ start, end, events, accepted, views, pickup = false }) {
+export function summarizeArrival({
+  start,
+  end,
+  events,
+  accepted,
+  views,
+  pickup = false,
+  schedules,
+}) {
   const spans = events.map(turns);
   return views.map((view, device) => {
     const role = device ? 'B' : 'A';
@@ -103,6 +112,7 @@ export function summarizeArrival({ start, end, events, accepted, views, pickup =
           JSON.stringify([submit, commit, fetched, at, visible].map((value) => value - t)),
       );
       return {
+        ...(schedules ? { card: { id, submit, commit, fetched } } : {}),
         t,
         position,
         ...(measurePickup ? { pickup: measurePickup(commit, fetched, position) } : {}),
@@ -170,6 +180,17 @@ export function summarizeArrival({ start, end, events, accepted, views, pickup =
     return {
       role,
       all: window(start, Infinity),
+      ...(schedules
+        ? {
+            cardTurns: summarizeCardTurns(
+              rows,
+              schedules[device],
+              schedules[peer],
+              events[device],
+              events[peer],
+            ),
+          }
+        : {}),
       ...(preparation ? { preparation } : {}),
       ...(process.env.LAB_READBACK_PROBE === '1'
         ? { readback: summarizeReadbacks({ ...timing, preparation }) }

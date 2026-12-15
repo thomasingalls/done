@@ -1,3 +1,4 @@
+import { instrumentTurns, windowTurnProbe } from './card-turn-probe.mjs';
 // Diagnostic builds for the generated steady-writing fixture only. No account data crosses the
 // probe. Extract only its reserved synthetic markers after durable receipt, before byte erasure.
 import { instrumentSendShape } from './send-shape-probe.mjs';
@@ -23,6 +24,7 @@ function labDurable(results, fetched) {
   }
 }
 `;
+const turns = process.env.LAB_CARD_TURNS === '1';
 const probe = () => ({
   name: 'arrival-timing',
   enforce: 'pre',
@@ -31,6 +33,13 @@ const probe = () => ({
       if (code.split(anchor).length !== 2) throw Error('Arrival anchor drift: ' + anchor);
       code = code.replace(anchor, insert);
     };
+    if (turns) {
+      const hooks = instrumentTurns(id, replace);
+      if (hooks) {
+        code = hooks + code;
+        if (id.endsWith('/src/crdt/workspaceBridge.ts')) return { code, map: null };
+      }
+    }
     if (process.env.LAB_SEND_SHAPES === '1') {
       const before = code;
       if (!process.env.LAB_FIXED_PROBE && process.env.LAB_AUDIT_PROBE !== '1')
@@ -146,6 +155,7 @@ export default defineConfig(async (env) => {
   const original = base.worker?.plugins;
   return {
     ...base,
+    ...(turns ? { plugins: [...(base.plugins ?? []), windowTurnProbe()] } : {}),
 
     worker: {
       ...base.worker,

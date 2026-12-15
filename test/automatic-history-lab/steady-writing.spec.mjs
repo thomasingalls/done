@@ -1,3 +1,4 @@
+import { observeCardTurns } from './card-turn-probe.mjs';
 import assert from 'node:assert/strict';
 import { summarizeShapes } from './send-shape-summary.mjs';
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -40,6 +41,8 @@ test('time both directions during sustained writing on disposable profiles', asy
     const trace = process.env.LAB_ARRIVAL === '1';
     const pickup = process.env.LAB_PICKUP === '1';
     if (pickup) assert.ok(trace && !writer);
+    const measureTurns = process.env.LAB_CARD_TURNS === '1';
+    if (measureTurns) assert.ok(pickup && !writer);
     const accepted = [];
     const service = await startLabService(
       join(root, 'service'),
@@ -65,6 +68,7 @@ test('time both directions during sustained writing on disposable profiles', asy
         headless: true,
       });
       cleanup.push(() => ctx.close());
+      if (measureTurns) await ctx.addInitScript(observeCardTurns);
       const page = await openFixture(ctx, root, role);
       await page.evaluate(
         ({ card, field }) => {
@@ -157,7 +161,10 @@ test('time both directions during sustained writing on disposable profiles', asy
       );
       if (process.env.LAB_SEND_SHAPES === '1')
         shapes = events.map((e) => summarizeShapes(e, start));
-      arrival = summarizeArrival({ start, end, events, accepted, views, pickup });
+      const schedules = measureTurns
+        ? await Promise.all(pages.map((page) => page.evaluate(() => window.__labSnapshotTurns())))
+        : undefined;
+      arrival = summarizeArrival({ start, end, events, accepted, views, pickup, schedules });
     }
     let audits;
     if (process.env.LAB_AUDIT_PROBE === '1') {
