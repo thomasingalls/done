@@ -1,0 +1,448 @@
+✅ No violation (explored 79 states)
+✅ No liveness violation (checked 1 properties, explored 237 product states)
+❌ Violation: liveness_failure (violates: service)
+  Stem:
+    State 0:
+      inbound = readDue
+      lastSend = true
+      lastStoredSend = true
+      outbound = sendDue
+      paired = false
+    State 1:
+      inbound = fetching
+      lastSend = false
+      lastStoredSend = true
+      outbound = sendDue
+      paired = false
+    State 2:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = requested
+      paired = true
+    State 3:
+      inbound = received
+      lastSend = true
+      lastStoredSend = true
+      outbound = requested
+      paired = true
+    State 4:
+      inbound = staged
+      lastSend = true
+      lastStoredSend = false
+      outbound = requested
+      paired = true
+    State 5:
+      inbound = registered
+      lastSend = true
+      lastStoredSend = false
+      outbound = requested
+      paired = true
+    State 6:
+      inbound = queued
+      lastSend = true
+      lastStoredSend = false
+      outbound = requested
+      paired = true
+    State 7:
+      inbound = finishing
+      lastSend = true
+      lastStoredSend = false
+      outbound = requested
+      paired = true
+    State 8:
+      inbound = applied
+      lastSend = true
+      lastStoredSend = false
+      outbound = requested
+      paired = true
+    State 9:
+      inbound = readDue
+      lastSend = true
+      lastStoredSend = false
+      outbound = requested
+      paired = true
+    State 10:
+      inbound = fetching
+      lastSend = false
+      lastStoredSend = false
+      outbound = requested
+      paired = false
+  Loop (repeats):
+    State 0:
+      inbound = fetching
+      lastSend = false
+      lastStoredSend = false
+      outbound = requested
+      paired = false
+    State 1:
+      inbound = received
+      lastSend = false
+      lastStoredSend = false
+      outbound = requested
+      paired = false
+    State 2:
+      inbound = staged
+      lastSend = false
+      lastStoredSend = false
+      outbound = requested
+      paired = false
+    State 3:
+      inbound = registered
+      lastSend = false
+      lastStoredSend = false
+      outbound = requested
+      paired = false
+    State 4:
+      inbound = queued
+      lastSend = false
+      lastStoredSend = false
+      outbound = requested
+      paired = false
+    State 5:
+      inbound = finishing
+      lastSend = false
+      lastStoredSend = false
+      outbound = requested
+      paired = false
+    State 6:
+      inbound = applied
+      lastSend = false
+      lastStoredSend = false
+      outbound = requested
+      paired = false
+    State 7:
+      inbound = readDue
+      lastSend = false
+      lastStoredSend = false
+      outbound = requested
+      paired = false
+✅ No liveness violation (checked 1 properties, explored 510 product states)
+✅ No liveness violation (checked 1 properties, explored 225 product states)
+❌ Violation: liveness_failure (violates: service)
+  Stem:
+    State 0:
+      inbound = readDue
+      lastSend = true
+      lastStoredSend = true
+      outbound = sendDue
+      paired = false
+    State 1:
+      inbound = fetching
+      lastSend = false
+      lastStoredSend = true
+      outbound = sendDue
+      paired = false
+    State 2:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = requested
+      paired = true
+    State 3:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = flushing
+      paired = true
+    State 4:
+      inbound = received
+      lastSend = true
+      lastStoredSend = true
+      outbound = flushing
+      paired = true
+    State 5:
+      inbound = staged
+      lastSend = true
+      lastStoredSend = false
+      outbound = flushing
+      paired = true
+    State 6:
+      inbound = registered
+      lastSend = true
+      lastStoredSend = false
+      outbound = flushing
+      paired = true
+    State 7:
+      inbound = queued
+      lastSend = true
+      lastStoredSend = false
+      outbound = flushing
+      paired = true
+  Loop (repeats):
+    State 0:
+      inbound = queued
+      lastSend = true
+      lastStoredSend = false
+      outbound = flushing
+      paired = true
+❌ Violation: liveness_failure (violates: neverOverlap)
+  Stem:
+    State 0:
+      inbound = readDue
+      lastSend = true
+      lastStoredSend = true
+      outbound = sendDue
+      paired = false
+    State 1:
+      inbound = fetching
+      lastSend = false
+      lastStoredSend = true
+      outbound = sendDue
+      paired = false
+    State 2:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = requested
+      paired = true
+    State 3:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = flushing
+      paired = true
+    State 4:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = prepared
+      paired = true
+    State 5:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = submitting
+      paired = true
+    State 6:
+      inbound = received
+      lastSend = true
+      lastStoredSend = true
+      outbound = submitting
+      paired = true
+  Loop (repeats):
+    State 0:
+      inbound = received
+      lastSend = true
+      lastStoredSend = true
+      outbound = submitting
+      paired = true
+    State 1:
+      inbound = received
+      lastSend = true
+      lastStoredSend = true
+      outbound = returned
+      paired = true
+    State 2:
+      inbound = staged
+      lastSend = true
+      lastStoredSend = false
+      outbound = returned
+      paired = true
+    State 3:
+      inbound = registered
+      lastSend = true
+      lastStoredSend = false
+      outbound = returned
+      paired = true
+    State 4:
+      inbound = queued
+      lastSend = true
+      lastStoredSend = false
+      outbound = returned
+      paired = true
+    State 5:
+      inbound = finishing
+      lastSend = true
+      lastStoredSend = false
+      outbound = returned
+      paired = true
+    State 6:
+      inbound = applied
+      lastSend = true
+      lastStoredSend = false
+      outbound = returned
+      paired = true
+    State 7:
+      inbound = readDue
+      lastSend = true
+      lastStoredSend = false
+      outbound = returned
+      paired = true
+    State 8:
+      inbound = readDue
+      lastSend = true
+      lastStoredSend = true
+      outbound = sendDue
+      paired = true
+    State 9:
+      inbound = fetching
+      lastSend = false
+      lastStoredSend = true
+      outbound = sendDue
+      paired = false
+    State 10:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = requested
+      paired = true
+    State 11:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = flushing
+      paired = true
+    State 12:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = prepared
+      paired = true
+    State 13:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = submitting
+      paired = true
+❌ Violation: liveness_failure (violates: neverBothQueued)
+  Stem:
+    State 0:
+      inbound = readDue
+      lastSend = true
+      lastStoredSend = true
+      outbound = sendDue
+      paired = false
+    State 1:
+      inbound = fetching
+      lastSend = false
+      lastStoredSend = true
+      outbound = sendDue
+      paired = false
+    State 2:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = requested
+      paired = true
+    State 3:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = flushing
+      paired = true
+    State 4:
+      inbound = received
+      lastSend = true
+      lastStoredSend = true
+      outbound = flushing
+      paired = true
+    State 5:
+      inbound = staged
+      lastSend = true
+      lastStoredSend = false
+      outbound = flushing
+      paired = true
+    State 6:
+      inbound = registered
+      lastSend = true
+      lastStoredSend = false
+      outbound = flushing
+      paired = true
+    State 7:
+      inbound = queued
+      lastSend = true
+      lastStoredSend = false
+      outbound = flushing
+      paired = true
+    State 8:
+      inbound = queued
+      lastSend = true
+      lastStoredSend = true
+      outbound = prepared
+      paired = true
+  Loop (repeats):
+    State 0:
+      inbound = queued
+      lastSend = true
+      lastStoredSend = true
+      outbound = prepared
+      paired = true
+    State 1:
+      inbound = finishing
+      lastSend = true
+      lastStoredSend = true
+      outbound = prepared
+      paired = true
+    State 2:
+      inbound = applied
+      lastSend = true
+      lastStoredSend = true
+      outbound = prepared
+      paired = true
+    State 3:
+      inbound = readDue
+      lastSend = true
+      lastStoredSend = true
+      outbound = prepared
+      paired = true
+    State 4:
+      inbound = readDue
+      lastSend = true
+      lastStoredSend = true
+      outbound = submitting
+      paired = true
+    State 5:
+      inbound = readDue
+      lastSend = true
+      lastStoredSend = true
+      outbound = returned
+      paired = true
+    State 6:
+      inbound = readDue
+      lastSend = true
+      lastStoredSend = true
+      outbound = sendDue
+      paired = true
+    State 7:
+      inbound = fetching
+      lastSend = false
+      lastStoredSend = true
+      outbound = sendDue
+      paired = false
+    State 8:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = requested
+      paired = true
+    State 9:
+      inbound = fetching
+      lastSend = true
+      lastStoredSend = true
+      outbound = flushing
+      paired = true
+    State 10:
+      inbound = received
+      lastSend = true
+      lastStoredSend = true
+      outbound = flushing
+      paired = true
+    State 11:
+      inbound = staged
+      lastSend = true
+      lastStoredSend = false
+      outbound = flushing
+      paired = true
+    State 12:
+      inbound = staged
+      lastSend = true
+      lastStoredSend = true
+      outbound = prepared
+      paired = true
+    State 13:
+      inbound = registered
+      lastSend = true
+      lastStoredSend = true
+      outbound = prepared
+      paired = true
