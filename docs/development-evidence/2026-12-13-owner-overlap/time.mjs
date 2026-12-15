@@ -1,0 +1,14 @@
+import os from 'node:os';
+import {spawnSync} from 'node:child_process';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const output=process.env.LAB_OUT;
+assert.ok(output && !fs.existsSync(output));
+const sample=()=>os.cpus().reduce(([idle,all],{times})=>[idle+times.idle,all+Object.values(times).reduce((a,b)=>a+b,0)],[0,0]);
+const at=performance.now(),[i,t]=sample(),before=os.loadavg()[0];
+const r=spawnSync('./node_modules/.bin/playwright',['test','--config','test/overlap-scratch/steady.config.mjs'],{stdio:'inherit',timeout:285000});
+const [j,u]=sample();
+if(r.status!==0)process.exit(1);
+const host={cores:os.cpus().length,elapsedMs:Math.round(performance.now()-at),busyPct:+(100*(1-(j-i)/(u-t))).toFixed(2),load1:[before,os.loadavg()[0]].map(n=>+n.toFixed(2))};
+fs.writeFileSync(output+'.host',JSON.stringify(host)+'\n');
+console.log(host);
