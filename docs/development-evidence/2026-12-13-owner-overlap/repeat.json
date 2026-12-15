@@ -1,0 +1,333 @@
+{
+  "ms": 120256,
+  "drain": 1548,
+  "host": {
+    "cores": 10,
+    "elapsedMs": 180940,
+    "busyPct": 67.16,
+    "load1": [
+      11.92,
+      12.07
+    ]
+  },
+  "sides": [
+    {
+      "role": "A",
+      "cards": 300,
+      "accepted": 160,
+      "p50": 1104,
+      "p95": 1802,
+      "sendReady": {
+        "mean": 147.19,
+        "p50": 139.6,
+        "p95": 343.2,
+        "max": 513.3
+      },
+      "receiveReady": {
+        "mean": 181.2,
+        "p50": 127.2,
+        "p95": 551.4,
+        "max": 763.6
+      },
+      "cardsBehindTieAfterHint": 61,
+      "afterSignalTie": {
+        "mean": 73.12,
+        "p50": 0,
+        "p95": 380.5,
+        "max": 568
+      },
+      "receiveTieWait": {
+        "mean": 175.59,
+        "p50": 102.3,
+        "p95": 551.1,
+        "max": 763.4
+      },
+      "replay": 1,
+      "sources": {
+        "peer": 149,
+        "self": 28,
+        "quiet": 10
+      },
+      "counts": {
+        "peer": 149,
+        "simple": 149,
+        "anyDue": 103,
+        "stable": 103,
+        "budget": 103,
+        "clear": 103,
+        "free": 103,
+        "nextSend": 102,
+        "productive": 102,
+        "fits": 0
+      },
+      "observations": {
+        "usefulPage": 90,
+        "reachesEnvelope": 90,
+        "straddles": 99,
+        "straddlesCapture": 85,
+        "queuedAtEligibility": 31,
+        "busyDuring": 35,
+        "dueByDispatch": 31
+      },
+      "peak": {
+        "active": 2,
+        "submitBytes": 4048,
+        "inboundReservation": 1057833,
+        "pairedSerialized": 1065977
+      },
+      "ms": {
+        "behindReceive": {
+          "n": 184,
+          "sum": 28330.4,
+          "p50": 159.5,
+          "p95": 355.7,
+          "max": 512.1
+        },
+        "sendTie": {
+          "n": 155,
+          "sum": 69193,
+          "p50": 435.1,
+          "p95": 541.6,
+          "max": 591.5
+        },
+        "allDue": {
+          "n": 103,
+          "sum": 6920.9,
+          "p50": 69.4,
+          "p95": 97.6,
+          "max": 173.8
+        },
+        "queueDelay": {
+          "n": 103,
+          "sum": 256.8,
+          "p50": 0,
+          "p95": 14.1,
+          "max": 19.5
+        },
+        "remaining": {
+          "n": 103,
+          "sum": 6664.1,
+          "p50": 69.4,
+          "p95": 97.6,
+          "max": 172
+        },
+        "prelude": {
+          "n": 102,
+          "sum": 29839.7,
+          "p50": 284.2,
+          "p95": 370.3,
+          "max": 431.6
+        },
+        "productiveWindow": {
+          "n": 102,
+          "sum": 6573.2,
+          "p50": 68.7,
+          "p95": 97.6,
+          "max": 172
+        },
+        "preparationOverlap": {
+          "n": 102,
+          "sum": 6573.2,
+          "p50": 68.7,
+          "p95": 97.6,
+          "max": 172
+        },
+        "beforeEnvelope": {
+          "n": 102,
+          "sum": 2377.6,
+          "p50": 21,
+          "p95": 48.7,
+          "max": 85.6
+        },
+        "envelope": {
+          "n": 102,
+          "sum": 20208.9,
+          "p50": 195.3,
+          "p95": 259.2,
+          "max": 276.9
+        },
+        "afterEnvelope": {
+          "n": 102,
+          "sum": 7253.2,
+          "p50": 66.4,
+          "p95": 108.9,
+          "max": 159.7
+        },
+        "beforeOnlyCredit": {
+          "n": 102,
+          "sum": 2274.3,
+          "p50": 20.8,
+          "p95": 48.7,
+          "max": 85.6
+        },
+        "residualOwner": {
+          "n": 99,
+          "sum": 10429.3,
+          "p50": 117.8,
+          "p95": 195,
+          "max": 241.1
+        }
+      }
+    },
+    {
+      "role": "B",
+      "cards": 300,
+      "accepted": 172,
+      "p50": 1111,
+      "p95": 2002,
+      "sendReady": {
+        "mean": 124.16,
+        "p50": 108.3,
+        "p95": 314.7,
+        "max": 899.3
+      },
+      "receiveReady": {
+        "mean": 279.94,
+        "p50": 245,
+        "p95": 693.8,
+        "max": 1117.7
+      },
+      "cardsBehindTieAfterHint": 65,
+      "afterSignalTie": {
+        "mean": 116.55,
+        "p50": 0,
+        "p95": 531.4,
+        "max": 1117.2
+      },
+      "receiveTieWait": {
+        "mean": 279.64,
+        "p50": 244.9,
+        "p95": 693.4,
+        "max": 1117.2
+      },
+      "replay": 1,
+      "sources": {
+        "self": 58,
+        "quiet": 23,
+        "peer": 181
+      },
+      "counts": {
+        "peer": 181,
+        "simple": 181,
+        "anyDue": 116,
+        "stable": 109,
+        "budget": 109,
+        "clear": 106,
+        "free": 104,
+        "nextSend": 103,
+        "productive": 103,
+        "fits": 0
+      },
+      "observations": {
+        "usefulPage": 72,
+        "reachesEnvelope": 90,
+        "straddles": 99,
+        "straddlesCapture": 93,
+        "queuedAtEligibility": 40,
+        "busyDuring": 42,
+        "deadlineChanged": 7,
+        "dueByDispatch": 27,
+        "otherActivity": 3
+      },
+      "peak": {
+        "active": 2,
+        "submitBytes": 4802,
+        "inboundReservation": 1057834,
+        "pairedSerialized": 1065218
+      },
+      "ms": {
+        "sendTie": {
+          "n": 163,
+          "sum": 58808.3,
+          "p50": 359.7,
+          "p95": 449.8,
+          "max": 548.4
+        },
+        "behindReceive": {
+          "n": 243,
+          "sum": 26235.9,
+          "p50": 104.1,
+          "p95": 297.2,
+          "max": 408
+        },
+        "allDue": {
+          "n": 116,
+          "sum": 7114.8,
+          "p50": 66.9,
+          "p95": 96.9,
+          "max": 143
+        },
+        "queueDelay": {
+          "n": 106,
+          "sum": 327.4,
+          "p50": 0,
+          "p95": 12.9,
+          "max": 17.1
+        },
+        "remaining": {
+          "n": 104,
+          "sum": 6279.8,
+          "p50": 66.7,
+          "p95": 93.8,
+          "max": 99.3
+        },
+        "prelude": {
+          "n": 103,
+          "sum": 22295.4,
+          "p50": 214.3,
+          "p95": 293,
+          "max": 352.3
+        },
+        "productiveWindow": {
+          "n": 103,
+          "sum": 6186.8,
+          "p50": 66.7,
+          "p95": 93.8,
+          "max": 99.3
+        },
+        "preparationOverlap": {
+          "n": 103,
+          "sum": 6186.8,
+          "p50": 66.7,
+          "p95": 93.8,
+          "max": 99.3
+        },
+        "beforeEnvelope": {
+          "n": 103,
+          "sum": 1889.4,
+          "p50": 15.4,
+          "p95": 34.4,
+          "max": 89.6
+        },
+        "envelope": {
+          "n": 103,
+          "sum": 14397.2,
+          "p50": 133.8,
+          "p95": 195.2,
+          "max": 271.6
+        },
+        "afterEnvelope": {
+          "n": 103,
+          "sum": 6008.8,
+          "p50": 56.8,
+          "p95": 78.6,
+          "max": 93.8
+        },
+        "beforeOnlyCredit": {
+          "n": 103,
+          "sum": 1764.9,
+          "p50": 15.3,
+          "p95": 34.4,
+          "max": 81
+        },
+        "residualOwner": {
+          "n": 99,
+          "sum": 6930.1,
+          "p50": 70.7,
+          "p95": 143.2,
+          "max": 198
+        }
+      }
+    }
+  ]
+}
