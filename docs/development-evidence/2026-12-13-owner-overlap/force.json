@@ -1,0 +1,35 @@
+{
+  "flushFirst": [
+    "armed",
+    "ready",
+    "flushing",
+    "registered",
+    "head-flush",
+    "flushed",
+    "durable",
+    "apply"
+  ],
+  "pageFirst": [
+    "registered",
+    "attached",
+    "head-none",
+    "apply",
+    "durable"
+  ],
+  "closeBeforeApply": [
+    "registered"
+  ],
+  "rowCounts": {
+    "content": 1108,
+    "heads": 1310,
+    "outbound": 306
+  },
+  "retained": true,
+  "onceOffline": 4,
+  "closeBeforeRecord": [
+    "losing",
+    "reply"
+  ],
+  "newAcceptances": 2,
+  "oncePerDevice": 6
+}
