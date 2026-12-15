@@ -1,0 +1,629 @@
+== Attribution ==
+✅ No violation (explored 29 states)
+✅ No violation (explored 35 states)
+❌ Violation: safety_failure (violates: peerOnly)
+  State 0 (via init):
+    own = 4
+    peer = 6
+    startOwn = 0
+    startPeer = 0
+    reading = false
+    outcome = waiting
+    report = waiting
+  State 1 (via beginPeer):
+    own = 4
+    peer = 6
+    startOwn = 4
+    startPeer = 6
+    reading = true
+    outcome = waiting
+    report = waiting
+  State 2 (via ownReceipt):
+    own = 5
+    peer = 6
+    startOwn = 4
+    startPeer = 6
+    reading = true
+    outcome = waiting
+    report = waiting
+  State 3 (via settlePeer(r=unknown)):
+    own = 5
+    peer = 6
+    startOwn = 4
+    startPeer = 6
+    reading = true
+    outcome = unknown
+    report = waiting
+  State 4 (via classify):
+    own = 5
+    peer = 6
+    startOwn = 4
+    startPeer = 6
+    reading = false
+    outcome = unknown
+    report = progress
+Attribution passed in 19.54 s
+== Barrier ==
+✅ Satisfying trace found
+  Instantiation:
+    BarrierState = BarrierState_IndT
+    PageState = PageState_IndT
+  Theory:
+    blanket = false
+    requeue = false
+  State 0 (via init):
+    barrier = unissued
+    page = inFlight
+  State 1 (via requestDurability):
+    barrier = requested
+    page = inFlight
+  State 2 (via enqueueFlush):
+    barrier = flushing
+    page = inFlight
+  State 3 (via commitAndReadBack):
+    barrier = flushing
+    page = staged
+  State 4 (via registerPage):
+    barrier = flushing
+    page = registered
+  State 5 (via enqueuePage):
+    barrier = flushing
+    page = queued
+  State 6 (via grantFlushStorage):
+    barrier = durable
+    page = queued
+  State 7 (via takePageHead):
+    barrier = durable
+    page = finishing
+✅ Satisfying trace found
+  Instantiation:
+    BarrierState = BarrierState_IndT
+    PageState = PageState_IndT
+  Theory:
+    blanket = false
+    requeue = false
+  State 0 (via init):
+    barrier = unissued
+    page = inFlight
+  State 1 (via requestDurability):
+    barrier = requested
+    page = inFlight
+  State 2 (via commitAndReadBack):
+    barrier = requested
+    page = staged
+  State 3 (via registerPage):
+    barrier = requested
+    page = registered
+  State 4 (via enqueuePage):
+    barrier = requested
+    page = queued
+  State 5 (via takePageHead):
+    barrier = requested
+    page = finishing
+  State 6 (via nestedApply):
+    barrier = requested
+    page = applied
+  State 7 (via acknowledge):
+    barrier = requested
+    page = acknowledged
+  State 8 (via enqueueFlush):
+    barrier = flushing
+    page = acknowledged
+Initialization must establish the invariant:
+  doesNotThrow ... ✅
+  priorFlush ... ✅
+The following set of actions must preserve the invariant and successfully terminate:
+  continueSend
+    doesNotThrow ... ✅
+    priorFlush ... ✅
+  registerPage
+    doesNotThrow ... ✅
+    priorFlush ... ✅
+  takePageHead
+    doesNotThrow ... ✅
+    priorFlush ... ✅
+  enqueuePage
+    doesNotThrow ... ✅
+    priorFlush ... ✅
+  grantFlushStorage
+    doesNotThrow ... ✅
+    priorFlush ... ✅
+  requestDurability
+    doesNotThrow ... ✅
+    priorFlush ... ✅
+  commitAndReadBack
+    doesNotThrow ... ✅
+    priorFlush ... ✅
+  enqueueFlush
+    doesNotThrow ... ✅
+    priorFlush ... ✅
+  nestedApply
+    doesNotThrow ... ✅
+    priorFlush ... ✅
+  acknowledge
+    doesNotThrow ... ✅
+    priorFlush ... ✅
+'Barrier.takePageHead_priorFlush' depends on axioms: [propext, Classical.choice, Quot.sound]
+✅ No violation (explored 33 states)
+❌ Violation: deadlock
+  Theory:
+    blanket = true
+    requeue = false
+  State 0 (via init):
+    barrier = unissued
+    page = inFlight
+  State 1 (via requestDurability):
+    barrier = requested
+    page = inFlight
+  State 2 (via enqueueFlush):
+    barrier = flushing
+    page = inFlight
+  State 3 (via commitAndReadBack):
+    barrier = flushing
+    page = staged
+  State 4 (via registerPage):
+    barrier = flushing
+    page = registered
+  State 5 (via enqueuePage):
+    barrier = flushing
+    page = queued
+❌ Violation: deadlock
+  Theory:
+    blanket = false
+    requeue = true
+  State 0 (via init):
+    barrier = unissued
+    page = inFlight
+  State 1 (via commitAndReadBack):
+    barrier = unissued
+    page = staged
+  State 2 (via registerPage):
+    barrier = unissued
+    page = registered
+  State 3 (via enqueuePage):
+    barrier = unissued
+    page = queued
+  State 4 (via takePageHead):
+    barrier = unissued
+    page = finishing
+Barrier passed in 11.09 s
+== Turns ==
+✅ No liveness violation (checked 1 properties, explored 63 product states)
+❌ Violation: liveness_failure (violates: bothTurns)
+  Stem:
+    State 0:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = false
+    State 1:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = true
+    State 2:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 3:
+      active = vacant
+      available = true
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 4:
+      active = upload
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+  Loop (repeats):
+    State 0:
+      active = upload
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+    State 1:
+      active = vacant
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+    State 2:
+      active = vacant
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = true
+    State 3:
+      active = vacant
+      available = true
+      lastGrant = upload
+      readDue = true
+      sendDue = true
+❌ Violation: liveness_failure (violates: bothTurns)
+  Stem:
+    State 0:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = false
+    State 1:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = true
+    State 2:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 3:
+      active = vacant
+      available = true
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 4:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = true
+      sendDue = true
+  Loop (repeats):
+    State 0:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 1:
+      active = vacant
+      available = true
+      lastGrant = download
+      readDue = true
+      sendDue = true
+✅ No liveness violation (checked 1 properties, explored 79 product states)
+❌ Violation: liveness_failure (violates: bothTurns)
+  Stem:
+    State 0:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = false
+    State 1:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = true
+    State 2:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 3:
+      active = vacant
+      available = true
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 4:
+      active = upload
+      available = false
+      lastGrant = upload
+      readDue = false
+      sendDue = false
+  Loop (repeats):
+    State 0:
+      active = upload
+      available = false
+      lastGrant = upload
+      readDue = false
+      sendDue = false
+    State 1:
+      active = vacant
+      available = false
+      lastGrant = upload
+      readDue = false
+      sendDue = false
+    State 2:
+      active = vacant
+      available = false
+      lastGrant = upload
+      readDue = false
+      sendDue = true
+    State 3:
+      active = vacant
+      available = true
+      lastGrant = upload
+      readDue = false
+      sendDue = true
+❌ Violation: liveness_failure (violates: withoutOffer)
+  Stem:
+    State 0:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = false
+    State 1:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = true
+    State 2:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 3:
+      active = vacant
+      available = true
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 4:
+      active = upload
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+    State 5:
+      active = vacant
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+    State 6:
+      active = vacant
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = true
+    State 7:
+      active = vacant
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = true
+  Loop (repeats):
+    State 0:
+      active = vacant
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = true
+❌ Violation: liveness_failure (violates: withoutDispatch)
+  Stem:
+    State 0:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = false
+    State 1:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = true
+    State 2:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 3:
+      active = vacant
+      available = true
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 4:
+      active = upload
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+    State 5:
+      active = vacant
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+    State 6:
+      active = vacant
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = true
+    State 7:
+      active = vacant
+      available = true
+      lastGrant = upload
+      readDue = true
+      sendDue = true
+    State 8:
+      active = vacant
+      available = true
+      lastGrant = upload
+      readDue = true
+      sendDue = true
+  Loop (repeats):
+    State 0:
+      active = vacant
+      available = true
+      lastGrant = upload
+      readDue = true
+      sendDue = true
+❌ Violation: liveness_failure (violates: withoutSettlement)
+  Stem:
+    State 0:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = false
+    State 1:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = true
+    State 2:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 3:
+      active = vacant
+      available = true
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 4:
+      active = upload
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+    State 5:
+      active = upload
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+  Loop (repeats):
+    State 0:
+      active = upload
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+❌ Violation: liveness_failure (violates: noBusyRun)
+  Stem:
+    State 0:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = false
+  Loop (repeats):
+    State 0:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = false
+    State 1:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = true
+    State 2:
+      active = vacant
+      available = true
+      lastGrant = download
+      readDue = false
+      sendDue = true
+    State 3:
+      active = vacant
+      available = true
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 4:
+      active = upload
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+    State 5:
+      active = vacant
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+    State 6:
+      active = vacant
+      available = true
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+    State 7:
+      active = download
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = false
+    State 8:
+      active = download
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = true
+    State 9:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = true
+    State 10:
+      active = vacant
+      available = false
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 11:
+      active = vacant
+      available = true
+      lastGrant = download
+      readDue = true
+      sendDue = true
+    State 12:
+      active = upload
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+    State 13:
+      active = vacant
+      available = false
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+    State 14:
+      active = vacant
+      available = true
+      lastGrant = upload
+      readDue = true
+      sendDue = false
+    State 15:
+      active = download
+      available = false
+      lastGrant = download
+      readDue = false
+      sendDue = false
+Turns passed in 9.99 s
+== Refinement ==
+'Projection.wrongCredit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Projection.fromRelation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Projection.initial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Projection.forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+Refinement passed in 4.95 s
+Total 45.57 s. Largest reported child RSS 2070.9 MiB.
