@@ -34,7 +34,7 @@ The reduction does not match it. That decision allows no local reduction, trim o
 
 ## Limits
 
-The history command that ran during the hold was an inspection. We did not try to create, admit or prune a snapshot from a held device. Own uploads were driven by hand, without the scheduler.
+The history command that ran during the hold was an inspection. We did not try to create, admit or prune a snapshot from a held device. [Phase 883](883-existing-rules.md) does, with the existing block switched on. Own uploads were driven by hand, without the scheduler.
 
 ## Reproduce
 

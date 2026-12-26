@@ -1,8 +1,8 @@
 # Scope and lifetime of the receive hold
 
-**A hold can protect the person's writing across reopening and when the deletion arrives first, without a new format, if the device reads complete evidence before it admits anything.** Remembering the hold is not what makes it safe. A review found gaps in the first version. Restored copies and newly added devices are now covered. Identical typing is covered only before it is uploaded, and one claim was withdrawn. The present snapshot process can still destroy the evidence, and that should be fixed whatever is decided about the hold.
+**A hold can protect the person's writing across reopening and when the deletion arrives first, without a new format, if the device reads complete evidence before it admits anything.** Remembering the hold is not what makes it safe. A review found gaps in the first version. Restored copies and newly added devices are now covered. Identical typing is covered only before it is uploaded, and one claim was withdrawn. Typing in progress is covered too. The present snapshot process can still destroy the evidence, and that should be fixed whatever is decided about the hold.
 
-26 December 2026 · branch `codex/encrypted-crdt-convergence` · base `ccfbf1e91606d0e09a4a14627c70394b977bc228` · patches 0272–0280 · [review](review-2026-12-26.md). Test only. No production code, stored format, message or policy changed. Collisions are forced and give no estimate of frequency.
+26 December 2026 · branch `codex/encrypted-crdt-convergence` · base `ccfbf1e91606d0e09a4a14627c70394b977bc228` · patches 0272–0284 · [review](review-2026-12-26.md). Test only. No production code, stored format, message or policy changed. Collisions are forced and give no estimate of frequency.
 
 | Question | Answer |
 | --- | --- |
@@ -13,15 +13,18 @@
 | [875 · Can the scope be computed?](875-computed-scope.md) | Yes. No damage in 4,000 generated collisions, against 1,785 when only the contradictory publisher stops. |
 | [876 · What about a restored copy?](876-restored-copies.md) | The first version lost its writing. Reading the device's own stream fixes that. Identical text typed twice is caught only if one side was never uploaded. |
 | [877 · What about a newly added device?](877-handoffs.md) | Reading the handoff closes the gap, shown with a real fourth device. |
-| [878 · When does the proof apply?](878-premise.md) | When every source of writing is in the evidence. Recovery handoffs, removed devices and older keys are untested. A snapshot does **not** settle what an offline edit meant. |
-| [879 · Can the evidence disappear?](879-lost-evidence.md) | Yes. A snapshot can silently keep one side and pruning removes the other. Locally reduced devices do not notice a contradictory upload at all. |
+| [878 · When does the proof apply?](878-premise.md) | When every source of writing is in the evidence. Recovery handoffs and older keys are untested. Removed devices stay listed ([883](883-existing-rules.md)). A snapshot does **not** settle what an offline edit meant. |
+| [879 · Can the evidence disappear?](879-lost-evidence.md) | Yes. A snapshot can silently keep one side and pruning removes the other. Locally reduced devices do not notice a contradictory upload when it arrives. |
+| [881 · What do the History commands do?](881-commands.md) | They run over a contradiction on a reduced device, or after reopening. **The device that did notice can end up read-only.** A small check in one shared function prevents it in the test. |
+| [882 · What about work under way?](882-in-flight.md) | Uploads and prunes are safe. Typing was lost, and taking a new writer identifier in time fixes it without a lock. |
+| [883 · Does it fit the existing rules?](883-existing-rules.md) | Yes, if the signed reply keeps coming while the block is on. The signed-fork rule still wins. Recovery chooses a side silently and must not be made to refuse. |
 
 ## Worth doing regardless
 
-Both are gaps against the November 30 decision, need no format change, and do not depend on adopting the reading-order rule.
+Both are gaps against the November 30 decision, need no format change, and do not depend on adopting the reading-order rule. Both are in the [product backlog](../../../product-backlog.md).
 
-1. **Refuse to create or verify a snapshot over contradictory originals.** It is the last moment when all of them can be read.
-2. **Check incoming uploads on locally reduced devices**, as unreduced ones already do.
+1. **Refuse to create or verify a snapshot over contradictory originals.** It is the last moment when all of them can be read. The candidate check passed the 210 existing history tests it was run with. Do not apply it to account recovery, which has to go on and report the conflict.
+2. **Check incoming uploads on locally reduced devices**, as unreduced ones already do. Until then such a device finds out only at its next reduction, and nothing blocks its snapshots.
 
 ## Requirements for any hold
 
@@ -29,8 +32,9 @@ Both are gaps against the November 30 decision, need no format change, and do no
 2. **Three answers.** Contradiction, waiting for something this candidate supplies, and waiting for something nobody has supplied each need their own handling.
 3. **Protect what was never offered.** Another device cannot have meant it, however similar its own looks.
 4. **Narrow and computed.** Hold what depends on the dispute. Only starting text is safe to call settled.
-5. **Engage the existing block.** The hold must show in sync status and stop local reduction, as decided on November 30. The signed-fork rule keeps precedence.
+5. **Engage the existing block.** The hold must show in sync status and stop local reduction and snapshot work, as decided on November 30. Keep reading the signed reply meanwhile, or healthy devices are cut off too. The signed-fork rule keeps precedence and stops the hold's own requests.
 6. **Recompute, never assume.** Every new owner and every change to local writing needs a fresh comparison.
+7. **Change writer, save, then compare.** If the evidence names an identifier this session could still create, take a new one before saving and comparing. Typing then never has to wait.
 
 ## What this gives the format decision
 
@@ -49,11 +53,12 @@ The first two came out of the review. The second is the strongest argument so fa
 
 ## Next
 
-1. **Finish sending and maintenance.** Uploads in flight when a hold begins, the History command on a reduced device that holds both claims, what its next reduction does with them, and removed or recovered devices.
-2. **Then measure.** One signed reply per delivery against asking every stream a second time, at the usual history depths, beside the size of an explicit reference. If neither reading order is affordable, that settles the question in favour of the reference.
+**Measure the alternatives.** One signed reply per delivery against asking every stream a second time, at the usual history depths, beside the size of an explicit reference. If neither reading order is affordable, that settles the question in favour of the reference.
+
+Still open, and smaller: a dedicated Worker owner, recovery handoffs as evidence, adding a device over a contradiction, and a reader that has been through a removal.
 
 The wider writer identifier is independent of all of this and remains worthwhile.
 
 ## Evidence
 
-Twenty-one Chromium cases with generated credentials, signed service decisions and fake IndexedDB, two frame experiments and two proof files passed on the final files. Controls that are meant to lose writing did. Cases call the receive step directly and choose the publisher order. The full test suite was not run, since no application or test-suite file changed.
+Twenty-nine Chromium cases with generated credentials, signed service decisions and fake IndexedDB, one recovery case in Node, two frame experiments and two proof files passed. Controls that are meant to lose writing did. Cases call the receive step directly and choose the publisher order. The full test suite was not run, since no application or test-suite file changed.

@@ -1,0 +1,11 @@
+after removal: the signed reply still lists the removed stream at position 1
+recovery: read both uploads, kept one of the two letters, committed without a notice
+✔ recovery over a contradiction (1734.805666ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2224.002125

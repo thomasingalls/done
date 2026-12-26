@@ -1,0 +1,16 @@
+ordinary no block:                 notice false, reduction ran and create ran, healthy writing arrives
+ordinary block as it is:           notice true, reduction refused and create refused, healthy writing STOPS
+ordinary block, reply still read:  notice true, reduction refused and create refused, healthy writing arrives
+reduced  no block:                 notice false, reduction ran and create ran, healthy writing arrives
+reduced  block as it is:           notice true, reduction refused and create refused, healthy writing STOPS
+reduced  block, reply still read:  notice true, reduction refused and create refused, healthy writing arrives
+a snapshot over both letters is admitted elsewhere: healthy writing STOPS again
+✔ creation across cuts (11298.553292ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11929.955709

@@ -16,7 +16,7 @@
 | Another life of the same device | Its own stream | [876](876-restored-copies.md) |
 | Handoff to a new device | Listed in the signed reply | [877](877-handoffs.md) |
 | Handoff from lost-device recovery | Listed in the signed reply | Not tested |
-| A removed device's stream | Its final position is in the reply | Not tested |
+| A removed device's stream | Its final position is in the reply | Listed after a real removal ([883](883-existing-rules.md)). Reading it on a surviving device not tested |
 | Writing under an earlier key | Needs the older key kept | Not tested |
 | Import of older local data | Assumed to become its own typing | Not examined |
 | Its own typing, sent in order | Its stream | By reading: uploads take the next unsent originals in order ([accountEnvelopePreparation.ts](../../../../src/crdt/accountEnvelopePreparation.ts), line 60) |

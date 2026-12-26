@@ -603,6 +603,10 @@ production. Pruning the log does not shrink the document; see compaction below.
   longer reached it. On reopening it installed their snapshot, and when that had kept the other letter the
   workspace opened read-only from then on. The candidate refused Create and Verify in a test build, passed
   the 210 history tests it was run with, and added about 40 ms of document work at 4,096 positions on one Mac.
+  *[Phase 883](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/883-existing-rules.md):* account
+  recovery replays the same way (`src/crdt/recoverySource.ts`) and also kept one letter without a notice.
+  Refusing there would shut a person out after losing every device. Recovery should go on, keep the losing
+  original readable and say so, which needs its own design. By reading, adding a device replays the same way.
 - **REDUCED-INCOMING-IDENTITY — a device that has reduced its local history accepts a conflicting upload without noticing.**
   Found 2026-12-26 in the same [phase 879](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/879-lost-evidence.md),
   on the development branch, with a forced collision. An unreduced device refused the upload, stopped that
