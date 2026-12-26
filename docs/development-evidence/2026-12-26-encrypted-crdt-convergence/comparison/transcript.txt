@@ -1,0 +1,1629 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Veil d618dab314bf67d96f78e1ef226e9b2eb45f9080
+
+== Address ==
+'Address.necessary' does not depend on any axioms
+'Address.sufficient' depends on axioms: [propext]
+'Address.legacy' does not depend on any axioms
+'Address.clone' does not depend on any axioms
+'Address.separateDevices' does not depend on any axioms
+'Address.exactOrigin' does not depend on any axioms
+Address passed in 1.66 s
+
+== Admission ==
+❌ Violation: safety_failure (violates: correctTarget)
+  Theory:
+    policy = legacy
+    change = intact
+  State 0 (via init):
+    history = unstarted
+    intended = blank
+    reference = bare
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 1 (via author(whereFrom=differentDevice, target=letterA)):
+    history = differentDevice
+    intended = letterA
+    reference = bare
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 2 (via arriveB):
+    history = differentDevice
+    intended = letterA
+    reference = bare
+    seenA = false
+    seenB = true
+    chosen = letterB
+    screen = letterB
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 3 (via receiveDelete):
+    history = differentDevice
+    intended = letterA
+    reference = bare
+    seenA = false
+    seenB = true
+    chosen = letterB
+    screen = letterB
+    work = queued
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 4 (via decideDelete):
+    history = differentDevice
+    intended = letterA
+    reference = bare
+    seenA = false
+    seenB = true
+    chosen = letterB
+    screen = blank
+    work = applied
+    repeated = false
+    affected = letterB
+    applications = 1
+    localB = noBranch
+❌ Violation: safety_failure (violates: correctTarget)
+  Theory:
+    policy = ranges
+    change = intact
+  State 0 (via init):
+    history = unstarted
+    intended = blank
+    reference = bare
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 1 (via author(whereFrom=restored, target=letterB)):
+    history = restored
+    intended = letterB
+    reference = holder
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = saved
+  State 2 (via arriveA):
+    history = restored
+    intended = letterB
+    reference = holder
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = letterA
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = saved
+  State 3 (via receiveDelete):
+    history = restored
+    intended = letterB
+    reference = holder
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = letterA
+    work = queued
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = saved
+  State 4 (via decideDelete):
+    history = restored
+    intended = letterB
+    reference = holder
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = blank
+    work = applied
+    repeated = false
+    affected = letterA
+    applications = 1
+    localB = saved
+✅ No violation (explored 83 states)
+✅ No liveness violation (checked 1 properties, explored 101 product states)
+❌ Violation: liveness_failure (violates: commonCreation)
+  Stem:
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = unstarted
+      intended = blank
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 1:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 2:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = letterB
+      seenA = false
+      seenB = true
+      work = undelivered
+    State 3:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = undelivered
+    State 4:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = queued
+    State 5:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = true
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = queued
+    State 6:
+      affected = letterB
+      applications = 1
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = true
+      screen = blank
+      seenA = true
+      seenB = true
+      work = applied
+  Loop (repeats):
+    State 0:
+      affected = letterB
+      applications = 1
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = true
+      screen = blank
+      seenA = true
+      seenB = true
+      work = applied
+❌ Violation: liveness_failure (violates: validDelete)
+  Stem:
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = unstarted
+      intended = blank
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 1:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 2:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = letterB
+      seenA = false
+      seenB = true
+      work = undelivered
+    State 3:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = undelivered
+    State 4:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = queued
+    State 5:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = true
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = queued
+    State 6:
+      affected = letterB
+      applications = 1
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = true
+      screen = blank
+      seenA = true
+      seenB = true
+      work = applied
+    State 7:
+      affected = letterB
+      applications = 1
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = true
+      screen = blank
+      seenA = true
+      seenB = true
+      work = applied
+  Loop (repeats):
+    State 0:
+      affected = letterB
+      applications = 1
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = bare
+      repeated = true
+      screen = blank
+      seenA = true
+      seenB = true
+      work = applied
+✅ No liveness violation (checked 4 properties, explored 360 product states)
+✅ No liveness violation (checked 5 properties, explored 463 product states)
+✅ No violation (explored 97 states)
+❌ Violation: liveness_failure (violates: commonCreation)
+  Stem:
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = unstarted
+      intended = blank
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 1:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 2:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = letterB
+      seenA = false
+      seenB = true
+      work = undelivered
+    State 3:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = undelivered
+    State 4:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = queued
+    State 5:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = queued
+    State 6:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = disputed
+  Loop (repeats):
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = disputed
+❌ Violation: liveness_failure (violates: validDelete)
+  Stem:
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = unstarted
+      intended = blank
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 1:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 2:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = letterB
+      seenA = false
+      seenB = true
+      work = undelivered
+    State 3:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = undelivered
+    State 4:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = queued
+    State 5:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = queued
+    State 6:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = disputed
+    State 7:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = disputed
+  Loop (repeats):
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = differentDevice
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = disputed
+❌ Violation: liveness_failure (violates: commonCreation)
+  Stem:
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = unstarted
+      intended = blank
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 1:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = restored
+      intended = letterA
+      localB = saved
+      reference = exactA
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 2:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = restored
+      intended = letterA
+      localB = saved
+      reference = exactA
+      repeated = false
+      screen = letterB
+      seenA = false
+      seenB = true
+      work = undelivered
+    State 3:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = restored
+      intended = letterA
+      localB = saved
+      reference = exactA
+      repeated = false
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = undelivered
+    State 4:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = restored
+      intended = letterA
+      localB = saved
+      reference = exactA
+      repeated = false
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = queued
+    State 5:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = restored
+      intended = letterA
+      localB = saved
+      reference = exactA
+      repeated = true
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = queued
+    State 6:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = restored
+      intended = letterA
+      localB = saved
+      reference = exactA
+      repeated = true
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = disputed
+    State 7:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = restored
+      intended = letterA
+      localB = protectedCopy
+      reference = exactA
+      repeated = true
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = disputed
+  Loop (repeats):
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = letterB
+      history = restored
+      intended = letterA
+      localB = protectedCopy
+      reference = exactA
+      repeated = true
+      screen = letterB
+      seenA = true
+      seenB = true
+      work = disputed
+❌ Violation: safety_failure (violates: correctTarget)
+  Theory:
+    policy = precise
+    change = ignoreBasis
+  State 0 (via init):
+    history = unstarted
+    intended = blank
+    reference = bare
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 1 (via author(whereFrom=differentDevice, target=letterB)):
+    history = differentDevice
+    intended = letterB
+    reference = exactB
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 2 (via arriveA):
+    history = differentDevice
+    intended = letterB
+    reference = exactB
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = letterA
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 3 (via receiveDelete):
+    history = differentDevice
+    intended = letterB
+    reference = exactB
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = letterA
+    work = queued
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 4 (via decideDelete):
+    history = differentDevice
+    intended = letterB
+    reference = exactB
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = blank
+    work = applied
+    repeated = false
+    affected = letterA
+    applications = 1
+    localB = noBranch
+❌ Violation: safety_failure (violates: correctTarget)
+  Theory:
+    policy = precise
+    change = falseBasis
+  State 0 (via init):
+    history = unstarted
+    intended = blank
+    reference = bare
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 1 (via author(whereFrom=differentDevice, target=letterB)):
+    history = differentDevice
+    intended = letterB
+    reference = exactA
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 2 (via arriveA):
+    history = differentDevice
+    intended = letterB
+    reference = exactA
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = letterA
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 3 (via receiveDelete):
+    history = differentDevice
+    intended = letterB
+    reference = exactA
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = letterA
+    work = queued
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 4 (via decideDelete):
+    history = differentDevice
+    intended = letterB
+    reference = exactA
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = blank
+    work = applied
+    repeated = false
+    affected = letterA
+    applications = 1
+    localB = noBranch
+❌ Violation: safety_failure (violates: onceOnly)
+  Theory:
+    policy = precise
+    change = duplicateApply
+  State 0 (via init):
+    history = unstarted
+    intended = blank
+    reference = bare
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 1 (via author(whereFrom=ordinary, target=letterA)):
+    history = ordinary
+    intended = letterA
+    reference = exactA
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 2 (via arriveA):
+    history = ordinary
+    intended = letterA
+    reference = exactA
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = letterA
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 3 (via receiveDelete):
+    history = ordinary
+    intended = letterA
+    reference = exactA
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = letterA
+    work = queued
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 4 (via decideDelete):
+    history = ordinary
+    intended = letterA
+    reference = exactA
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = blank
+    work = applied
+    repeated = false
+    affected = letterA
+    applications = 1
+    localB = noBranch
+  State 5 (via duplicateDelete):
+    history = ordinary
+    intended = letterA
+    reference = exactA
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = blank
+    work = queued
+    repeated = true
+    affected = letterA
+    applications = 1
+    localB = noBranch
+  State 6 (via decideDelete):
+    history = ordinary
+    intended = letterA
+    reference = exactA
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = blank
+    work = applied
+    repeated = true
+    affected = letterA
+    applications = 2
+    localB = noBranch
+❌ Violation: safety_failure (violates: keepLocal)
+  Theory:
+    policy = precise
+    change = eraseLocal
+  State 0 (via init):
+    history = unstarted
+    intended = blank
+    reference = bare
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 1 (via author(whereFrom=restored, target=letterA)):
+    history = restored
+    intended = letterA
+    reference = exactA
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = saved
+  State 2 (via arriveA):
+    history = restored
+    intended = letterA
+    reference = exactA
+    seenA = true
+    seenB = false
+    chosen = letterA
+    screen = letterA
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = saved
+  State 3 (via arriveB):
+    history = restored
+    intended = letterA
+    reference = exactA
+    seenA = true
+    seenB = true
+    chosen = letterA
+    screen = letterA
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = saved
+  State 4 (via reconcile):
+    history = restored
+    intended = letterA
+    reference = exactA
+    seenA = true
+    seenB = true
+    chosen = letterA
+    screen = letterA
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = lost
+❌ Violation: safety_failure (violates: waitForEvidence)
+  Theory:
+    policy = precise
+    change = dropPending
+  State 0 (via init):
+    history = unstarted
+    intended = blank
+    reference = bare
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 1 (via author(whereFrom=ordinary, target=letterA)):
+    history = ordinary
+    intended = letterA
+    reference = exactA
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = undelivered
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+  State 2 (via receiveDelete):
+    history = ordinary
+    intended = letterA
+    reference = exactA
+    seenA = false
+    seenB = false
+    chosen = blank
+    screen = blank
+    work = disputed
+    repeated = false
+    affected = blank
+    applications = 0
+    localB = noBranch
+❌ Violation: liveness_failure (violates: validDelete)
+  Stem:
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = unstarted
+      intended = blank
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 1:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 2:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = disputed
+    State 3:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = disputed
+    State 4:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = disputed
+    State 5:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = disputed
+  Loop (repeats):
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = disputed
+✅ No violation (explored 61 states)
+❌ Violation: liveness_failure (violates: validDelete)
+  Stem:
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = unstarted
+      intended = blank
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 1:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 2:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = undelivered
+    State 3:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = queued
+    State 4:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = queued
+    State 5:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = queued
+  Loop (repeats):
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = queued
+❌ Violation: liveness_failure (violates: withoutTurn)
+  Stem:
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = unstarted
+      intended = blank
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 1:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 2:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = undelivered
+    State 3:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = queued
+    State 4:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = queued
+    State 5:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = queued
+  Loop (repeats):
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = queued
+❌ Violation: liveness_failure (violates: noGoodDelete)
+  Stem:
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = unstarted
+      intended = blank
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 1:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 2:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = undelivered
+    State 3:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = false
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = queued
+    State 4:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = queued
+    State 5:
+      affected = letterA
+      applications = 1
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = blank
+      seenA = true
+      seenB = false
+      work = applied
+    State 6:
+      affected = letterA
+      applications = 1
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = blank
+      seenA = true
+      seenB = false
+      work = applied
+  Loop (repeats):
+    State 0:
+      affected = letterA
+      applications = 1
+      chosen = letterA
+      history = ordinary
+      intended = letterA
+      localB = noBranch
+      reference = exactA
+      repeated = true
+      screen = blank
+      seenA = true
+      seenB = false
+      work = applied
+❌ Violation: liveness_failure (violates: noPreservedDispute)
+  Stem:
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = unstarted
+      intended = blank
+      localB = noBranch
+      reference = bare
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 1:
+      affected = blank
+      applications = 0
+      chosen = blank
+      history = restored
+      intended = letterB
+      localB = saved
+      reference = exactB
+      repeated = false
+      screen = blank
+      seenA = false
+      seenB = false
+      work = undelivered
+    State 2:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = restored
+      intended = letterB
+      localB = saved
+      reference = exactB
+      repeated = false
+      screen = letterA
+      seenA = true
+      seenB = false
+      work = undelivered
+    State 3:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = restored
+      intended = letterB
+      localB = saved
+      reference = exactB
+      repeated = false
+      screen = letterA
+      seenA = true
+      seenB = true
+      work = undelivered
+    State 4:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = restored
+      intended = letterB
+      localB = saved
+      reference = exactB
+      repeated = false
+      screen = letterA
+      seenA = true
+      seenB = true
+      work = queued
+    State 5:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = restored
+      intended = letterB
+      localB = saved
+      reference = exactB
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = true
+      work = queued
+    State 6:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = restored
+      intended = letterB
+      localB = saved
+      reference = exactB
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = true
+      work = disputed
+    State 7:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = restored
+      intended = letterB
+      localB = protectedCopy
+      reference = exactB
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = true
+      work = disputed
+    State 8:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = restored
+      intended = letterB
+      localB = protectedCopy
+      reference = exactB
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = true
+      work = disputed
+  Loop (repeats):
+    State 0:
+      affected = blank
+      applications = 0
+      chosen = letterA
+      history = restored
+      intended = letterB
+      localB = protectedCopy
+      reference = exactB
+      repeated = true
+      screen = letterA
+      seenA = true
+      seenB = true
+      work = disputed
+checked legacy/intact correctTarget reference=bare intended=letterA affected=letterB
+checked ranges/intact correctTarget history=restored reference=holder intended=letterB affected=letterA
+checked precise/intact safe 83
+checked legacy/intact live ordinaryDelete
+checked legacy/intact commonCreation chosen=letterB seenA=true
+checked legacy/intact validDelete intended=letterA affected=letterB
+checked ranges/intact live commonCreation validDelete ordinaryDelete outsideRestore
+checked precise/intact live commonCreation validDelete ordinaryDelete wrongBranchSettles settledForm
+checked precise/noGrant safe 97
+checked precise/noGrant commonCreation history=differentDevice chosen=letterB
+checked precise/noGrant validDelete intended=letterA reference=exactA chosen=letterB work=disputed
+checked precise/noPrefix commonCreation history=restored chosen=letterB
+checked precise/ignoreBasis correctTarget reference=exactB intended=letterB affected=letterA
+checked precise/falseBasis correctTarget reference=exactA intended=letterB affected=letterA
+checked precise/duplicateApply onceOnly applications=2 repeated=true
+checked precise/eraseLocal keepLocal history=restored localB=lost
+checked precise/dropPending waitForEvidence chosen=blank work=disputed
+checked precise/dropPending validDelete chosen=letterA work=disputed
+checked precise/holdForever safe 61
+checked precise/holdForever validDelete chosen=letterA work=queued
+checked precise/intact withoutTurn seenA=true work=queued
+checked precise/intact noGoodDelete history=ordinary repeated=true applications=1 affected=letterA
+checked precise/intact noPreservedDispute history=restored work=disputed localB=protectedCopy screen=letterA
+Admission passed in 26.63 s
+
+== Agreement ==
+'Agreement.consistentAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Agreement.noSubstitution' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Agreement.agree' depends on axioms: [propext, Classical.choice, Quot.sound]
+Agreement passed in 3.91 s
+Total 32.22 s. Largest reported child RSS 2252.1 MiB.
