@@ -1,8 +1,8 @@
 # Scope and lifetime of the receive hold
 
-**A hold can protect the person's writing across reopening and when the deletion arrives first, without a new format, if the device reads complete evidence before it admits anything.** Remembering the hold is not what makes it safe. A review found gaps in the first version. Restored copies and newly added devices are now covered. Identical typing is covered only before it is uploaded, and one claim was withdrawn. Typing in progress is covered too. The present snapshot process can still destroy the evidence, and that should be fixed whatever is decided about the hold.
+**A hold can protect the person's writing across reopening and when the deletion arrives first, without a new format, if the device reads complete evidence before it admits anything.** Remembering the hold is not what makes it safe. A review found gaps in the first version. Restored copies and newly added devices are now covered. Identical typing is covered only before it is uploaded, and one claim was withdrawn. Typing in progress is covered too. The snapshot process could destroy the evidence. That is now fixed in the app, whatever is decided about the hold.
 
-26 December 2026 · branch `codex/encrypted-crdt-convergence` · base `ccfbf1e91606d0e09a4a14627c70394b977bc228` · patches 0272–0284 · [review](review-2026-12-26.md). Test only. No production code, stored format, message or policy changed. Collisions are forced and give no estimate of frequency.
+26 December 2026 · branch `codex/encrypted-crdt-convergence` · base `ccfbf1e91606d0e09a4a14627c70394b977bc228` · patches 0272–0286 · [review](review-2026-12-26.md). Test only, except [phase 884](884-snapshot-check.md), which changes the app. No stored format, message or policy changed. Collisions are forced and give no estimate of frequency.
 
 | Question | Answer |
 | --- | --- |
@@ -18,13 +18,15 @@
 | [881 · What do the History commands do?](881-commands.md) | They run over a contradiction on a reduced device, or after reopening. **The device that did notice can end up read-only.** A small check in one shared function prevents it in the test. |
 | [882 · What about work under way?](882-in-flight.md) | Uploads and prunes are safe. Typing was lost, and taking a new writer identifier in time fixes it without a lock. |
 | [883 · Does it fit the existing rules?](883-existing-rules.md) | Yes, if the signed reply keeps coming while the block is on. The signed-fork rule still wins. Recovery chooses a side silently and must not be made to refuse. |
+| [884 · Refuse contradictory snapshots](884-snapshot-check.md) | **Built.** Creating and verifying refuse. Adding a device does not. |
+| [885 · What do the alternatives cost?](885-cost.md) | Reading order needs no extra request for a device that is up to date. After an absence it shows nothing until everything is read. An explicit reference is a few bytes. |
 
 ## Worth doing regardless
 
-Both are gaps against the November 30 decision, need no format change, and do not depend on adopting the reading-order rule. Both are in the [product backlog](../../../product-backlog.md).
+Both were gaps against the November 30 decision, and neither needs a format change or the reading-order rule. Both are in the [product backlog](../../../product-backlog.md).
 
-1. **Refuse to create or verify a snapshot over contradictory originals.** It is the last moment when all of them can be read. The candidate check passed the 210 existing history tests it was run with. Do not apply it to account recovery, which has to go on and report the conflict.
-2. **Check incoming uploads on locally reduced devices**, as unreduced ones already do. Until then such a device finds out only at its next reduction, and nothing blocks its snapshots.
+1. **Done in [phase 884](884-snapshot-check.md):** refuse to create or verify a snapshot over contradictory originals.
+2. **Open:** check incoming uploads on locally reduced devices, as unreduced ones already do. Until then such a device finds out only at its next reduction.
 
 ## Requirements for any hold
 
@@ -53,7 +55,7 @@ The first two came out of the review. The second is the strongest argument so fa
 
 ## Next
 
-**Measure the alternatives.** One signed reply per delivery against asking every stream a second time, at the usual history depths, beside the size of an explicit reference. If neither reading order is affordable, that settles the question in favour of the reference.
+The reviewer's four steps are finished. What is left is a choice: adopt a hold with reading order, take the explicit reference, or neither. [Phase 885](885-cost.md) has the costs.
 
 Still open, and smaller: a dedicated Worker owner, recovery handoffs as evidence, adding a device over a contradiction, and a reader that has been through a removal.
 
@@ -61,4 +63,4 @@ The wider writer identifier is independent of all of this and remains worthwhile
 
 ## Evidence
 
-Twenty-nine Chromium cases with generated credentials, signed service decisions and fake IndexedDB, one recovery case in Node, two frame experiments and two proof files passed. Controls that are meant to lose writing did. Cases call the receive step directly and choose the publisher order. The full test suite was not run, since no application or test-suite file changed.
+Twenty-nine Chromium cases with generated credentials, signed service decisions and fake IndexedDB, one recovery case in Node, two frame experiments and two proof files passed. Controls that are meant to lose writing did. Cases call the receive step directly and choose the publisher order. The suites run for the change to the app are listed in [phase 884](884-snapshot-check.md).

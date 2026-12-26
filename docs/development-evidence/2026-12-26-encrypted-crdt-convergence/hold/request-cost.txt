@@ -1,0 +1,21 @@
+  512 hinted stream only          5.0 ms worst    7.1 ms sent   0.5 KiB received   1.6 KiB
+  512 signed catalog reply       12.8 ms worst   13.5 ms sent   0.6 KiB received   1.5 KiB
+  512 one batch, hinted first    12.2 ms worst   15.1 ms sent   1.6 KiB received   2.1 KiB
+      device checks the catalog reply in 0.5 ms
+      256 uploads after being away: 8 requests, 269 ms of service time, the first after 36 ms, 360.8 KiB
+      after a service restart: hinted stream only 318 ms. signed catalog reply 145 ms. one batch, hinted first 313 ms, 1 of 3 answered
+ 8192 hinted stream only          5.3 ms worst    6.2 ms sent   0.5 KiB received   1.6 KiB
+ 8192 signed catalog reply       13.7 ms worst   15.5 ms sent   0.6 KiB received   1.5 KiB
+ 8192 one batch, hinted first    12.5 ms worst   17.0 ms sent   1.6 KiB received   2.1 KiB
+      device checks the catalog reply in 0.5 ms
+      1024 uploads after being away: 32 requests, 1320 ms of service time, the first after 35 ms, 1449.6 KiB
+      after a service restart: hinted stream only 3884 ms. signed catalog reply 1382 ms. one batch, hinted first 3852 ms, 1 of 3 answered
+✔ cost of evidence (52410.162917ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 53084.5425
