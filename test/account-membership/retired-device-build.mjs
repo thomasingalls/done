@@ -91,6 +91,13 @@ export async function retiredDeviceBundle(conflictFixture = false, hintBeforeRea
               'proof.contradicts(',
               '!globalThis.legacyAdmissionFixture && proof.contradicts(',
             );
+            // Phase 888: the same for a store that was reduced first.
+            const touches = 'if (!reduced.touches(updates)) return false;';
+            if (source.split(touches).length !== 2) throw Error('Missing reduced admission control');
+            source = source.replace(
+              touches,
+              'if (globalThis.legacyAdmissionFixture) return false;\n' + touches,
+            );
             if (['batched', 'live', 'AB', 'BA'].includes(conflictFixture)) {
               // Read one authenticated publisher cursor from the current owner, including after
               // quarantine stops that owner from preparing another request for the publisher.

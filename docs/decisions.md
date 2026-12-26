@@ -9752,3 +9752,14 @@ Choices made while building, for the operator to correct:
 3. The progress text reuses “reading uploads to verify the snapshot”. No new wording was written.
 
 [Phase 887](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/887-before-pruning.md).
+
+### 2026-12-26 — Compare incoming uploads on a reduced device
+
+Part of the same answer as the previous entry. The November 30 rulings for a contradictory stream now also hold on a device that has reduced its local history: it refuses the upload, stops that stream and shows the approved notice, while editing, sending and other devices continue. No stored format, message or service behavior changes.
+
+Choices made while building, for the operator to correct:
+
+1. A contradiction that was already saved is found by the next local reduction. It then shows the approved sentence and stops snapshot work. The November 30 ruling that an unattributable contradiction opens read-only is **not** applied to a reduced device yet.
+2. Other devices' snapshots may still be installed in that case, so that healthy writing keeps arriving.
+
+[Phase 888](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/888-reduced-device.md).

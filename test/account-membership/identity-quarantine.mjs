@@ -5,7 +5,7 @@ export async function checkPublisherQuarantine(
   scenario,
   {
     page, Y, x, generationKey, actors, send, append, readPeer, open, connectTransport,
-    inspectBeforeDispute, proofFault,
+    inspectBeforeDispute, reduceFirst: reduced, proofFault,
   },
 ) {
   let position = 0;
@@ -16,6 +16,27 @@ export async function checkPublisherQuarantine(
   );
   const savedPosition = (publisher = actors.existing) =>
     page.evaluate((id) => globalThis.savedPublisherPosition(id), publisher);
+  // Phase 888: give up the saved originals first, as automatic reduction does. From then on this
+  // device has only its snapshot and the rows saved since.
+  let revision = 0;
+  const reduceFirst = async () => {
+    if (!reduced) return;
+    revision = await page.evaluate(async () => {
+      for (let i = 0; i < 16; i++) {
+        // A reduction waits for this device's own uploads.
+        while (navigator.onLine && (await drainOne()).kind === 'progress');
+        const r = await retiredDevice.removeLocalHistory(0);
+        if (r.kind === 'removed') return r.revision;
+        if (
+          !['activity-or-journal', 'already-preparing', 'ineligible'].includes(r.reason) &&
+          !['checkpoint-saved', 'preparation-saved'].includes(r.kind)
+        )
+          throw Error('Reduction withheld ' + JSON.stringify(r));
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
+      throw Error('Reduction did not settle');
+    });
+  };
   if (scenario === 'history-changed') {
     await connectTransport();
     await assert.rejects(inspectHistory());
@@ -93,6 +114,7 @@ export async function checkPublisherQuarantine(
     }
     for (const [i, letter] of [...order].entries()) {
       if (i === 1 && inspectBeforeDispute) await inspectHistory();
+      if (i === 1) await reduceFirst();
       const outcome = await page.evaluate(async (id) => {
         globalThis.fixturePublisher = id;
         const req = await retiredDevice.prepareRead();
@@ -137,6 +159,7 @@ export async function checkPublisherQuarantine(
     const text = () => page.evaluate(() => retiredDevice.workspace.read().master);
     const first = await readPeer(actors.existing);
     assert.equal(first.kind, 'received');
+    await reduceFirst();
     const next = () => page.evaluate(() => retiredDevice.receiveNext('generated-test-access'));
     if (inspectBeforeDispute) await inspectHistory();
     const retry = await next();
@@ -405,6 +428,18 @@ export async function checkPublisherQuarantine(
     const result = await readPeer(actors.existing);
     assert.equal(result.recorded, value === 'A' || legacy);
     assert.equal(result.kind, value === 'A' || legacy ? 'received' : 'publisher-stopped');
+    if (value === 'A') await reduceFirst();
+  }
+  const reducing = () =>
+    assert.rejects(
+      page.evaluate((r) => retiredDevice.removeLocalHistory(r), revision),
+      /coverage-identity-conflict/,
+    );
+  // A reduced device cannot say who brought which saved edit. It finds out when it next reduces.
+  const unnamed = legacy && reduced;
+  if (unnamed) {
+    assert.equal((await inspect()).notice, undefined);
+    await reducing();
   }
   const before = await inspect();
   const expected = legacy ? 'AX' : 'A';
@@ -422,10 +457,7 @@ export async function checkPublisherQuarantine(
       'coverage-identity-conflict',
     );
   }
-  await assert.rejects(
-    page.evaluate(() => retiredDevice.removeLocalHistory(0)),
-    /coverage-identity-conflict/,
-  );
+  await reducing();
   await send('new', 1, () => append(' Third-device writing.'));
   await page.evaluate(
     async ({ stopped, healthy }) => {
@@ -439,7 +471,7 @@ export async function checkPublisherQuarantine(
       }
       throw Error('Starved the third device');
     },
-    { stopped: actors.existing, healthy: actors.new },
+    { stopped: unnamed ? undefined : actors.existing, healthy: actors.new },
   );
   assert((await inspect()).text.includes('Third-device writing.'));
   // Flush and submit through the device's own real outbound owner.
@@ -460,7 +492,7 @@ export async function checkPublisherQuarantine(
   const reopened = await inspect();
   assert(reopened.text.includes(expected + '!'), JSON.stringify(reopened));
   assert(reopened.text.includes('Third-device writing.'));
-  assert.equal(reopened.notice, legacy ? true : undefined);
+  assert.equal(reopened.notice, legacy && !reduced ? true : undefined);
   assert.equal(await page.evaluate(() => globalThis.identityPending()), false);
   if (!legacy) {
     // After an offline reopen there is no durable copy of the refused position.

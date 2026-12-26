@@ -3,6 +3,7 @@
 import { registerHooks } from 'node:module';
 import assert from 'node:assert/strict';
 import '../precommit/sweep-load.mjs';
+import './unchecked-load.mjs';
 const role = process.env.CUT_CASE;
 const bundle = new URL(
   '../../../../test/account-membership/retired-device-build.mjs',

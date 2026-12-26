@@ -7,6 +7,7 @@ import {
   type IdentityClaim,
 } from '../src/crdt/identityCoverage';
 import { replayIdentity } from '../src/crdt/replayIdentity';
+import { contradictsSaved, reducedIdentity } from '../src/crdt/reducedIdentity';
 import { CoverageIdentityConflict } from '../src/crdt/localBaselineError';
 
 const docs: Y.Doc[] = [];
@@ -157,10 +158,46 @@ function draw(seed: number) {
   return [start, ...all];
 }
 
-describe('contradictions during a cold replay', () => {
-  const insert = (writer: number, seen: Uint8Array[], at: number, value: string) =>
-    edit(writer, seen, (d) => text(d).insert(at, value));
+const insert = (writer: number, seen: Uint8Array[], at: number, value: string) =>
+  edit(writer, seen, (d) => text(d).insert(at, value));
+/** Originals that all claim the same identifier: letters, emoji that share a half, a map, a word,
+ * and each of them deleted, half deleted, or dropped by a document that forgets. */
+function awkward() {
+  const make = (s: string) => insert(73, [start], 0, s),
+    cut = (u: Uint8Array, at: number) => edit(74, [start, u], (d) => text(d).delete(at, 1));
+  const word = make('Ab'),
+    child = edit(73, [start], (d) => {
+      const m = new Y.Map();
+      m.set('text', 'x');
+      d.getMap('cards').set('k', m);
+    });
+  const live = [
+    make('A'),
+    make('C'),
+    word,
+    make('😀'),
+    make('😁'),
+    insert(73, [start], 3, 'A'),
+    child,
+  ];
+  const frames = [
+    ...live,
+    Y.diffUpdate(word, Y.encodeStateVector(open(start, make('A')))),
+    ...[word, live[3]!].flatMap((u) => [0, 1].map((at) => cut(u, at))),
+    ...live.slice(0, 6).flatMap((u) => {
+      const del = edit(75, [start, u], (d) => {
+        const now = text(d).toString();
+        text(d).delete(now.startsWith('abc') ? 3 : 0, now.length - 6);
+      });
+      return [Y.mergeUpdates([u, del]), Y.diffUpdate(collected(start, u, del), sv)];
+    }),
+    Y.mergeUpdates([live[3]!, cut(live[3]!, 0)]),
+    Y.diffUpdate(Y.encodeStateAsUpdate(open(start, live[3]!, cut(live[3]!, 0))), sv),
+  ];
+  return frames;
+}
 
+describe('contradictions during a cold replay', () => {
   it('refuses different writing or placement under one identifier, in either order', () => {
     const a = insert(73, [start], 0, 'A'),
       c = insert(73, [start], 0, 'C'),
@@ -271,37 +308,7 @@ describe('contradictions during a cold replay', () => {
   });
   // DEPTH=4 widens this to every sequence of four, 456,976.
   it('agrees with the definition for every short sequence at one identifier', () => {
-    const make = (s: string) => insert(73, [start], 0, s),
-      cut = (u: Uint8Array, at: number) => edit(74, [start, u], (d) => text(d).delete(at, 1));
-    const word = make('Ab'),
-      child = edit(73, [start], (d) => {
-        const m = new Y.Map();
-        m.set('text', 'x');
-        d.getMap('cards').set('k', m);
-      });
-    const live = [
-      make('A'),
-      make('C'),
-      word,
-      make('😀'),
-      make('😁'),
-      insert(73, [start], 3, 'A'),
-      child,
-    ];
-    const frames = [
-      ...live,
-      Y.diffUpdate(word, Y.encodeStateVector(open(start, make('A')))),
-      ...[word, live[3]!].flatMap((u) => [0, 1].map((at) => cut(u, at))),
-      ...live.slice(0, 6).flatMap((u) => {
-        const del = edit(75, [start, u], (d) => {
-          const now = text(d).toString();
-          text(d).delete(now.startsWith('abc') ? 3 : 0, now.length - 6);
-        });
-        return [Y.mergeUpdates([u, del]), Y.diffUpdate(collected(start, u, del), sv)];
-      }),
-      Y.mergeUpdates([live[3]!, cut(live[3]!, 0)]),
-      Y.diffUpdate(Y.encodeStateAsUpdate(open(start, live[3]!, cut(live[3]!, 0))), sv),
-    ];
+    const frames = awkward();
     const pairs = frames.map((a) => frames.map((b) => reference([a, b]) === 1));
     const depth = Number(process.env['DEPTH'] ?? 3),
       seen = { refused: 0, clean: 0, differ: [] as number[][] };
@@ -355,5 +362,119 @@ describe('contradictions during a cold replay', () => {
     expect(seen.differ).toEqual([]);
     for (const kind of ['refused', 'clean', 'waited'] as const)
       expect(seen[kind]).toBeGreaterThan(50);
+  });
+});
+
+describe('an upload that reaches a reduced store (phase 888)', () => {
+  type Rows = {
+    seq: number;
+    kind: 'state' | 'update' | 'outbound';
+    bytes: Uint8Array<ArrayBuffer>;
+  }[];
+  const anchor = { revision: 1, hash: 'ab'.repeat(32) };
+  const rowsOf = (state: Uint8Array | undefined, updates: readonly Uint8Array[]): Rows => [
+    ...(state ? [{ seq: 0, kind: 'state' as const, bytes: state.slice() }] : []),
+    ...updates.flatMap(
+      (u, i): Rows => [
+        { seq: 10 + 2 * i, kind: 'update', bytes: u.slice() },
+        // A receipt or source capsule. Its bytes are not an update.
+        { seq: 11 + 2 * i, kind: 'outbound', bytes: Uint8Array.of(7, 7, 7) },
+      ],
+    ),
+  ];
+  /** What receiving does. Also says whether the saved rows had to be read again. */
+  const check = async (rows: Rows, page: readonly Uint8Array[]) => {
+    const saved = reducedIdentity(anchor);
+    // Rows arrive over time. Reading them again changes nothing.
+    for (let n = 1; n <= rows.length; n++) saved.append(rows.slice(0, n));
+    const touched = saved.touches(page);
+    const conflict = await contradictsSaved(rows, page, () => undefined);
+    // The shortcut must never let through what the comparison refuses.
+    if (conflict) expect(touched).toBe(true);
+    return { touched, conflict: touched && conflict };
+  };
+  const conflicts = (a: Uint8Array, b: Uint8Array) => reference([a, b]) === 1;
+  const defined = (frames: readonly Uint8Array[], page: readonly Uint8Array[]) =>
+    page.some((u, i) => [...frames, ...page.slice(0, i)].some((earlier) => conflicts(earlier, u)));
+
+  it('lets ordinary new writing through without reading anything again', async () => {
+    const saved = open(start, insert(73, [start], 0, 'A')),
+      rows = rowsOf(Y.encodeStateAsUpdate(saved), [insert(74, [start], 0, 'B')]);
+    const next = insert(75, [start], 0, 'C');
+    expect(await check(rows, [next])).toEqual({ touched: false, conflict: false });
+    // The same writing by another route is read again, and is no contradiction.
+    expect(await check(rows, [insert(73, [start], 0, 'A')])).toEqual({
+      touched: true,
+      conflict: false,
+    });
+    for (const letter of [insert(73, [start], 0, 'C'), insert(74, [start], 0, 'C')])
+      expect(await check(rows, [next, letter])).toEqual({ touched: true, conflict: true });
+    // Two uploads in one page can also disagree with each other only.
+    expect(await check(rows, [next, insert(75, [start], 0, 'D')])).toEqual({
+      touched: true,
+      conflict: true,
+    });
+  });
+  it('starts over when another reduction replaces the snapshot', () => {
+    const saved = reducedIdentity(anchor);
+    expect(saved.follows({ ...anchor })).toBe(true);
+    expect(saved.follows({ ...anchor, revision: 2 })).toBe(false);
+    expect(saved.follows({ ...anchor, hash: 'cd'.repeat(32) })).toBe(false);
+  });
+  it('is not confused by saved writing that already disagrees', async () => {
+    const [a, c, d] = ['A', 'C', 'D'].map((s) => insert(73, [start], 0, s)) as [
+      Uint8Array,
+      Uint8Array,
+      Uint8Array,
+    ];
+    const rows = rowsOf(Y.encodeStateAsUpdate(open(start, a)), [c]);
+    expect((await check(rows, [insert(74, [start], 0, 'x')])).conflict).toBe(false);
+    for (const u of [a, c, d]) expect((await check(rows, [u])).conflict).toBe(true);
+  });
+  it('agrees with the definition for every pair of saved originals and an awkward third', async () => {
+    const frames = awkward(),
+      pairs = frames.map((a) => frames.map((b) => conflicts(a, b)));
+    const seen = { refused: 0, clean: 0, differ: [] as number[][] };
+    for (const [i, a] of frames.entries())
+      for (const [j, b] of frames.entries()) {
+        const rows = rowsOf(undefined, [a, b]);
+        for (const [k, c] of frames.entries()) {
+          const { conflict } = await check(rows, [c]);
+          if (conflict !== (pairs[i]![k]! || pairs[j]![k]!)) seen.differ.push([i, j, k]);
+          if (conflict) seen.refused++;
+          else seen.clean++;
+        }
+      }
+    expect(seen.differ).toEqual([]);
+    expect(Math.min(seen.refused, seen.clean)).toBeGreaterThan(500);
+  });
+  it('agrees with the definition on random histories', async () => {
+    const seen = { refused: 0, clean: 0, untouched: 0, differ: [] as unknown[] };
+    const from = Number(process.env['FROM'] ?? 0);
+    for (let seed = from + 1; seed <= from + Number(process.env['SEEDS'] ?? 400); seed++) {
+      const updates = history(seed);
+      if (!updates || updates.length < 6) continue;
+      // The snapshot covers about half, some rows follow it, and a page of up to three arrives.
+      const doc = open(),
+        half = 2 + (seed % (updates.length - 4)),
+        page = updates.slice(half + 2, half + 3 + (seed % 3));
+      try {
+        for (const u of updates.slice(0, half)) Y.applyUpdate(doc, u);
+      } catch {
+        continue; // Yjs failed on a contradiction. No such store exists.
+      }
+      if (hasPendingUpdates(doc) || !page.length) continue;
+      const state = Y.encodeStateAsUpdate(doc),
+        later = updates.slice(half, half + 2);
+      const { touched, conflict } = await check(rowsOf(state, later), page);
+      if (conflict !== defined([state, ...later], page)) seen.differ.push([seed, conflict]);
+      if (conflict) seen.refused++;
+      else seen.clean++;
+      if (!touched) seen.untouched++;
+    }
+    if (process.env['SEEDS']) process.stderr.write(JSON.stringify(seen) + '\n');
+    expect(seen.differ).toEqual([]);
+    for (const kind of ['refused', 'clean', 'untouched'] as const)
+      expect(seen[kind]).toBeGreaterThan(20);
   });
 });

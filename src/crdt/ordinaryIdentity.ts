@@ -38,7 +38,7 @@ function insertClaim(group: Entry[], claim: IdentityClaim) {
   for (let i = at + 1; i < group.length && group[i]!.end < end; i++) group[i]!.end = end;
 }
 // Disjoint half-open ranges. Recording a new adjacent interval has constant storage cost.
-class Ranges {
+export class Ranges {
   readonly list: Range[] = [];
   add(start: number, end: number) {
     const a = this.list;
@@ -55,6 +55,12 @@ class Ranges {
     const i = lowerBound(this.list.length, (i) => this.list[i]!.clock + this.list[i]!.len <= start);
     const r = this.list[i];
     return !!r && r.clock <= start && end <= r.clock + r.len;
+  }
+  /** Whether any of [start, end) is here. */
+  meets(start: number, end: number) {
+    const i = lowerBound(this.list.length, (i) => this.list[i]!.clock + this.list[i]!.len <= start);
+    const r = this.list[i];
+    return !!r && r.clock < end;
   }
 }
 function ranges(map: Map<number, Ranges>, client: number) {

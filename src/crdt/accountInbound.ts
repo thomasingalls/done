@@ -358,27 +358,32 @@ async function linkInboundEntry(
     envelope.seq !== position
   )
     fail('scope');
-  const subject = {
-    workspace: a.workspace,
-    credential: c.publisher.id,
-    position,
-    epoch: envelope.epoch,
-    digest: hex(envelope.digest),
+  const subject = (wire: Bytes) => {
+    const v = decodeNetworkEnvelope(wire);
+    return {
+      workspace: a.workspace,
+      credential: c.publisher.id,
+      position,
+      epoch: v.epoch,
+      digest: hex(v.digest),
+      parent: ZERO_REFUSAL,
+    };
   };
-  const claimed = () => {
-    const r = decodeSelectedPositionResponse(entry.proof);
-    const same =
-      r.kind === 'accepted' &&
-      samePosition({ ...subject, ...r.head }, subject) &&
-      sameSubject({ ...subject, ...r.leaf }, subject);
-    return same ? r : fail('unverified');
+  const decision = (wire: Bytes, own: ReturnType<typeof subject>) => {
+    if (previous === undefined) {
+      const r = decodeSelectedPositionResponse(wire);
+      return r.kind === 'accepted' &&
+        samePosition({ ...own, ...r.head }, own) &&
+        sameSubject({ ...own, ...r.leaf }, own)
+        ? r
+        : fail('unverified');
+    }
+    const expected = { ...own, previous };
+    return c.history
+      ? verifyHistoryDecision(wire, expected, a, c.history, subtle)
+      : verifyPositionResponse(wire, expected, a, subtle);
   };
-  const expected = previous !== undefined && { ...subject, parent: ZERO_REFUSAL, previous };
-  const proof = !expected
-    ? claimed()
-    : await (c.history
-        ? verifyHistoryDecision(entry.proof, expected, a, c.history, subtle)
-        : verifyPositionResponse(entry.proof, expected, a, subtle));
+  const proof = await decision(entry.proof, subject(entry.envelope));
   guard();
   if (proof.kind !== 'accepted') fail(retained ? 'prefix' : 'unverified');
   if (proof.head.final) fail(retained ? 'prefix' : 'unsupported');
@@ -388,7 +393,7 @@ async function openInboundEntry(
   c: InboundContext,
   entry: { envelope: Bytes; proof: Bytes },
   position: number,
-  previous: string | undefined,
+  previous: string,
   subtle: SubtleCrypto,
   guard: () => void,
   retained = false,

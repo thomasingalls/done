@@ -6,3 +6,4 @@ export {
 } from '../../../../src/crdt/identityCoverage.ts';
 export { ordinaryIdentity } from '../../../../src/crdt/ordinaryIdentity.ts';
 export { replayIdentity } from '../../../../src/crdt/replayIdentity.ts';
+export { contradictsSaved, reducedIdentity } from '../../../../src/crdt/reducedIdentity.ts';

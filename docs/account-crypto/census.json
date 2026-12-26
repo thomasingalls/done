@@ -849,7 +849,7 @@
     },
     {
       "path": "src/crdt/accountInbound.ts",
-      "sha256": "54ac1af30ae3bf330b4236bfcbf31824c07508b482d9347544c2220b0f5eb927"
+      "sha256": "00299ed6a0f8ccc1bb6adb5d1657db4f1619e51d6e8401e2f780ec5f587c45f8"
     },
     {
       "path": "src/crdt/accountJournal.ts",
@@ -885,7 +885,7 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "0bb68c26720d80b03bb85ee5ac359eeaabf8cb7bbdac918a2d48d5b78d64011a"
+      "sha256": "0b60c320e3033279a7a3a9cb680127b4e7374dadaac087482c5a365b0fbcccf1"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",
@@ -1417,7 +1417,7 @@
     },
     {
       "path": "src/crdt/ordinaryIdentity.ts",
-      "sha256": "2ea05520754f56a579c461e4636f2f26de6939b463034bb90f1df25db9389ebd"
+      "sha256": "a167452aedc55887dc4a0b008085a0748ab29ff5fc139814ddb64d8fe8ed0678"
     },
     {
       "path": "src/crdt/ownedCredentialPrompt.ts",
@@ -1540,6 +1540,10 @@
       "sha256": "2692cd540bbf6afde2f8430502d73c8aeaae0f50ea9624dd4fbc3df5c1bf0ca7"
     },
     {
+      "path": "src/crdt/reducedIdentity.ts",
+      "sha256": "2d8ca7eb88eeb1fd66df3d219372d74e219b8275f1a2421940374e346f90f4d9"
+    },
+    {
       "path": "src/crdt/reductionInputCut.ts",
       "sha256": "237ba086856f8b9c7d3fc5ea4f9a65992c02f7e489814e2a59baff4ee301ae6b"
     },
@@ -1557,7 +1561,7 @@
     },
     {
       "path": "src/crdt/replayIdentity.ts",
-      "sha256": "094f3971bc66966355588cbb8a9f35c897f4bcad7457bce7f494e976c0552e9a"
+      "sha256": "48b53d6617127f7231e5539d687ed9e7980e582dba12aeae06d9a8c2f613114b"
     },
     {
       "path": "src/crdt/replayObservations.ts",
@@ -2413,7 +2417,7 @@
       "sites": [
         {
           "path": "src/crdt/accountReceive.ts",
-          "line": 1186
+          "line": 1204
         }
       ]
     },

@@ -1,0 +1,3 @@
+ordinary publisher-stopped at 0, the other device at 1, B!_.
+reduced publisher-stopped at 0, the other device at 1, B!_.
+✔ creation across cuts (6013.17475ms)

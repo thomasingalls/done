@@ -14,7 +14,7 @@ export async function reducedDeviceInstall(
   t,
   membershipReadingFixture,
   checkOrdinaryConflict = false,
-  { hintBeforeRead = false, inspectBeforeDispute = false, proofFault, admitNext } = {},
+  { hintBeforeRead = false, inspectBeforeDispute = false, reduceFirst = false, proofFault, admitNext } = {},
 ) {
   const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch({ headless: true });
@@ -294,6 +294,7 @@ export async function reducedDeviceInstall(
       open,
       connectTransport,
       inspectBeforeDispute,
+      reduceFirst,
       proofFault,
     });
     if (hintBeforeRead) {

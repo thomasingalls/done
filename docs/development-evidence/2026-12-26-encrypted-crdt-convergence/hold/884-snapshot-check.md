@@ -65,7 +65,7 @@ Four entries in the authority map's list of source lines were already out of dat
 - Service history cannot get shorter while the contradiction remains. There is still no repair.
 - A snapshot admitted earlier keeps whatever it hides.
 - A difference the content cannot settle is not refused, as decided for phase 599.
-- Locally reduced devices still accept a contradictory upload without noticing. That is the other backlog entry.
+- Locally reduced devices still accepted a contradictory upload without noticing. That was the other backlog entry, repaired in [888](888-reduced-device.md).
 - Not released. Not run on a phone or in the packaged app.
 
 ## Reproduce

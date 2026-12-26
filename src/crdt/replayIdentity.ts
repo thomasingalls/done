@@ -83,12 +83,13 @@ function keep(list: Held[], part: Part) {
   while (next < list.length && list[next]!.through < part.to) list[next++]!.through = part.to;
 }
 
-/** Call with each original before applying it. Throws on a proved contradiction with `doc` as it
- * is now, or with any earlier original. A difference the content cannot settle is not one, as
- * elsewhere (phase 599). */
-export function replayIdentity(doc: YDoc) {
+/** Every distinct claim made so far. Adding an original says whether it contradicts an earlier one.
+ * Both are kept, so later originals are compared with each. A difference the content cannot settle
+ * is not a contradiction, as elsewhere (phase 599). */
+export function identityClaims() {
   const held = new Map<number, Held[]>();
-  const check = (bytes: Uint8Array) => {
+  return (bytes: Uint8Array): boolean => {
+    let contradicts = false;
     // Decoded values can share the caller's buffer, which is wiped after use.
     const { structs, ds } = Y.decodeUpdate(bytes.slice());
     const deletions = Y.mergeDeleteSets([ds]).clients;
@@ -117,12 +118,21 @@ export function replayIdentity(doc: YDoc) {
           }
           const repeated = [{ clock: from, len: to - from }];
           fresh = fresh.flatMap((r) => outside(repeated, r.clock, r.clock + r.len));
-        } else if (compare(known, next, from, to, true) === 'coverage-identity-conflict')
-          throw new CoverageIdentityConflict();
+        } else
+          contradicts ||= compare(known, next, from, to, true) === 'coverage-identity-conflict';
       }
       for (const { clock: from, len } of fresh)
         keep(list, { struct, from, to: from + len, deleted: inside(deleted, from, from + len) });
     }
+    return contradicts;
+  };
+}
+/** Call with each original before applying it. Throws on a proved contradiction with `doc` as it
+ * is now, or with any earlier original. */
+export function replayIdentity(doc: YDoc) {
+  const contradicts = identityClaims();
+  const check = (bytes: Uint8Array) => {
+    if (contradicts(bytes)) throw new CoverageIdentityConflict();
   };
   check(Y.encodeStateAsUpdate(doc));
   return check;

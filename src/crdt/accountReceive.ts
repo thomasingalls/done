@@ -1,6 +1,7 @@
 import { initialJoinWait, type InitialJoinTarget } from './initialJoin';
 import { CoverageIdentityConflict, LocalBaselineError } from './localBaselineError';
 import { ordinaryIdentity } from './ordinaryIdentity';
+import { contradictsSaved, reducedIdentity } from './reducedIdentity';
 import { replayObservations } from './replayObservations';
 import { compareOrdinaryCoverage } from './identityCoverage';
 import { receiveOriginalsFit, type ReceiveOriginalsUsage } from './receiveOriginalsBudget';
@@ -46,7 +47,7 @@ import { createRetentionReads } from './retentionReads';
 import { RetiredHistoryRequired, type RetiredCut } from './retainedHistory';
 import type { PreparedReceiveFinish } from './admissionQueue';
 import type { createLocalBaselineShadow, BaselineShadowResult } from './localBaselineShadow';
-import { createCpuBudget, cpuCheckpoint } from './cpuBudget';
+import { createCpuBudget, cpuCheckpoint, type CpuCheckpoint } from './cpuBudget';
 import { createAuthorityAuthentication } from './accountAuthority';
 import {
   authenticateJoinedAccountRows,
@@ -353,7 +354,7 @@ async function openAccountReceiveOwner(
     publishIdentityStatus?.();
   };
   const checkHistoryPermission = () => {
-    if (identityReadOnly || stoppedPublishers.size || hasSignedFork())
+    if (identityReadOnly || savedConflict || stoppedPublishers.size || hasSignedFork())
       throw new CoverageIdentityConflict();
   };
   let initialJoinTarget: InitialJoinTarget | undefined;
@@ -367,6 +368,17 @@ async function openAccountReceiveOwner(
     ordinaryStatus = undefined;
   };
   let baselineReading = false;
+  /** Phase 888: the same for a reduced store, which has only its snapshot and later rows. */
+  let reducedProof: ReturnType<typeof reducedIdentity> | undefined;
+  /** Phase 888: a local reduction proved that two saved edits disagree. No publisher is known to
+   * have brought either, so none is stopped. Snapshot work waits, and the notice is shown. */
+  let savedConflict = false;
+  const noteSavedConflict = () => {
+    if (savedConflict) return;
+    savedConflict = true;
+    retireIdentityMaintenance?.();
+    publishIdentityStatus?.();
+  };
   let verifiedCounter: import('./contentRecord').ContentCounter | undefined;
   // Scheduling hints from the last adopted view: retention growth and the full-check path.
   const ledgerHints = createLedgerHints();
@@ -561,6 +573,7 @@ async function openAccountReceiveOwner(
   };
   const invalidateAuthority = (checkedTransition = false) => {
     clearOrdinary();
+    reducedProof = undefined;
     invalidateCustodyPermissions(checkedTransition);
   };
   const extension: CaptureExtension = {
@@ -806,6 +819,9 @@ async function openAccountReceiveOwner(
             foldDue,
           );
           recordFork(baseline.ledger.inbound);
+          if (!reducedProof?.follows(baseline.anchor))
+            reducedProof = reducedIdentity(baseline.anchor);
+          reducedProof.append(baseline.records);
           baselineReading = true;
           verifiedCounter = structuredClone(counter);
           // A reduced view never pays the zero-origin reference check on the next change.
@@ -829,6 +845,7 @@ async function openAccountReceiveOwner(
           return;
         } catch (cause) {
           ledgerHints.abandon();
+          reducedProof = undefined;
           baselineReading = false;
           verifiedCounter = undefined;
           verified.clear();
@@ -837,6 +854,7 @@ async function openAccountReceiveOwner(
           throw cause;
         }
       }
+      reducedProof = undefined;
       baselineReading = false;
       // Whether the view this call adopts kept its continuation indexes. Undefined: no ledger
       // check ran (byte-equal view), or reference mode, where every check is full by choice.
@@ -2587,24 +2605,49 @@ async function openAccountReceiveOwner(
       }
     }).finally(() => bytes.fill(0));
   };
-  // Reduced owners use their separate baseline validation. Ordinary admission needs
-  // a live pre-append proof, including after a cooperative yield and up to native commit.
-  const incomingIdentity = (task: SessionTask, updates: readonly Bytes[]) => {
-    if (baselineReading) return;
+  /** What admission compares an incoming original with, and proof that it is still the same. */
+  const incomingCheck = <T>(proof: T, current: () => T, conflict: Promise<boolean>) => {
+    const authorityAtEntry = retentionAuthority;
+    return {
+      check: () => {
+        if (current() !== proof || retentionAuthority !== authorityAtEntry)
+          throw new ReceiveAuthorityChanged();
+      },
+      conflict,
+    };
+  };
+  /** Phase 888: a reduced owner has only its snapshot and the rows saved since. */
+  const incomingToReduced = (
+    saved: () => Promise<{ records: OpenedRecord[] }>,
+    updates: readonly Bytes[],
+    step: CpuCheckpoint,
+  ) => {
+    const reduced = reducedProof;
+    if (!reduced) throw new ReceiveAuthorityChanged();
+    const compare = async () => {
+      if (!reduced.touches(updates)) return false;
+      const { records } = await saved();
+      try {
+        return await contradictsSaved(records, updates, step);
+      } finally {
+        for (const row of records) row.bytes.fill(0);
+      }
+    };
+    return incomingCheck(reduced, () => reducedProof, compare());
+  };
+  // Admission needs a live pre-append proof, including after a cooperative yield and up to native
+  // commit. An ordinary owner compares with every original it saved.
+  const incomingIdentity = (
+    task: SessionTask,
+    updates: readonly Bytes[],
+    owner: { carrier: { loadAccount(task: SessionTask): Promise<{ records: OpenedRecord[] }> } },
+  ) => {
+    const step = cpuCheckpoint(task) ?? (() => task.step(() => undefined));
+    if (baselineReading)
+      return incomingToReduced(() => owner.carrier.loadAccount(task), updates, step);
     const proof = identityProof;
     if (!proof) throw new ReceiveAuthorityChanged();
-    const authorityAtEntry = retentionAuthority;
-    const check = () => {
-      if (identityProof !== proof || retentionAuthority !== authorityAtEntry)
-        throw new ReceiveAuthorityChanged();
-    };
-    return {
-      check,
-      conflict: proof.contradicts(
-        updates,
-        cpuCheckpoint(task) ?? (() => task.step(() => undefined)),
-      ),
-    };
+    return incomingCheck(proof, () => identityProof, proof.contradicts(updates, step));
   };
   const api = Object.freeze({
     ...account,
@@ -2723,7 +2766,7 @@ async function openAccountReceiveOwner(
             };
           }
           const identity =
-            result.kind === 'received' ? incomingIdentity(task, result.updates) : undefined;
+            result.kind === 'received' ? incomingIdentity(task, result.updates, owner) : undefined;
           const conflict = identity && (await identity.conflict);
           identity?.check();
           if (conflict) {
@@ -3033,7 +3076,7 @@ async function openAccountReceiveOwner(
             };
           }
         }
-        const identity = updates.length ? incomingIdentity(task, updates) : undefined;
+        const identity = updates.length ? incomingIdentity(task, updates, owner) : undefined;
         const conflict = identity && (await identity.conflict);
         identity?.check();
         if (conflict) {
@@ -4226,10 +4269,11 @@ async function openAccountReceiveOwner(
     },
     hasSignedFork,
     isIdentityReadOnly: () => identityReadOnly,
+    noteSavedConflict,
     identityConflict: (): import('./accountSyncDriver').IdentityConflictStatus | undefined =>
       hasSignedFork()
         ? 'signed-fork'
-        : (latestRefusal ?? (stoppedPublishers.size ? true : undefined)),
+        : (latestRefusal ?? (stoppedPublishers.size || savedConflict ? true : undefined)),
     onIdentityStatus(listener: () => void) {
       publishIdentityStatus = listener;
       return () => {
@@ -4772,6 +4816,8 @@ async function composeReceivingWorkspace<W extends AccountWorkspacePort>(
                               return cause instanceof MaintenanceInterrupted
                                 ? localRetentionInterrupted(cause)
                                 : { kind: 'skipped' as const, reason: 'activity-or-journal' };
+                            if (cause instanceof CoverageIdentityConflict)
+                              nativeOwner.noteSavedConflict();
                             throw cause;
                           } finally {
                             removingLocalHistory = false;

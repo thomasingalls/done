@@ -615,7 +615,12 @@ production. Pruning the log does not shrink the document; see compaction below.
   recovery replays the same way (`src/crdt/recoverySource.ts`) and also kept one letter without a notice.
   Refusing there would shut a person out after losing every device. Recovery should go on, keep the losing
   original readable and say so, which needs its own design. By reading, adding a device replays the same way.
-- **REDUCED-INCOMING-IDENTITY — a device that has reduced its local history accepts a conflicting upload without noticing.**
+- **REDUCED-INCOMING-IDENTITY — repaired for incoming uploads in [phase 888](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/888-reduced-device.md), not released. Open: whether a reduced device with a contradiction already saved should open read-only.**
+  A reduced device now refuses the upload, stops that stream and shows the approved notice. A contradiction
+  saved before the update is still found only by the next reduction, which now shows the approved sentence
+  and stops snapshot work. The 2026-11-30 ruling opens unattributable contradictions read-only. That is not
+  applied here, because it would take editing away from devices that have it. The earlier finding follows.
+  *Before the repair:* a device that has reduced its local history accepted a conflicting upload without noticing.
   Found 2026-12-26 in the same [phase 879](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/879-lost-evidence.md),
   on the development branch, with a forced collision. An unreduced device refused the upload, stopped that
   publisher and showed the notice. A reduced one saved it, moved past it and showed nothing.
