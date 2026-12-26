@@ -1,0 +1,17 @@
+ordinary73 never offered handoffs not read: progress !_ 0/0/1 disputed none
+ordinary73 never offered handoffs read: trial-hold B!_ 0/0/0 disputed 73:0
+ordinary74 never offered handoffs read: trial-current B!_ 0/0/0 disputed none
+reduced73 never offered handoffs not read: progress !_ 0/0/1 disputed none
+reduced73 never offered handoffs read: trial-hold B!_ 0/0/0 disputed 73:0
+reduced74 never offered handoffs read: trial-current B!_ 0/0/0 disputed none
+ordinary different identifiers, A uploaded later: wait ends at 1/0/1 with B!_
+reduced different identifiers, A uploaded later: wait ends at 1/0/1 with B!_
+✔ creation across cuts (13347.597625ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13856.404125
