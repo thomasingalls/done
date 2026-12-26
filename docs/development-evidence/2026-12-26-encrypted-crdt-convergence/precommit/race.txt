@@ -1,0 +1,31 @@
+ordinary fenced never 73 checked {"installed":true,"decisions":[]} {"match":true,"final":"installed"} true true _.
+ordinary fenced prepared 73 checked {"installed":false,"decisions":[]} {"before":"B!_","match":false,"final":"trial-stale"} false false B!_
+fresh retry coverage-identity-conflict snapshot - B! and export preserved
+ordinary fenced queued 73 checked {"installed":false,"decisions":[]} {"before":"B!_","match":false,"final":"trial-stale"} false false B!_
+fresh retry coverage-identity-conflict snapshot - B! and export preserved
+ordinary fenced prepared 74 checked {"installed":false,"decisions":[]} {"before":"B!_","match":false,"final":"trial-stale"} false false B!_
+fresh retry covered snapshot 2 B! and export preserved
+ordinary unfenced prepared 73 checked {"installed":true,"decisions":["installed"]} {"before":"B!_"} true true !_.
+control cold false !_.
+ordinary fenced queued 73 removed "Error: page.evaluate: AdmissionError: Admission closed before this input completed." {"before":"B!_","match":false} true false closed
+control cold true !_.
+reduced fenced never 73 checked {"installed":true,"decisions":[]} {"match":true,"final":"installed"} true true _.
+reduced fenced prepared 73 checked {"installed":false,"decisions":[]} {"before":"B!_","match":false,"final":"trial-stale"} false false B!_
+fresh retry coverage-identity-conflict snapshot - B! and export preserved
+reduced fenced queued 73 checked {"installed":false,"decisions":[]} {"before":"B!_","match":false,"final":"trial-stale"} false false B!_
+fresh retry coverage-identity-conflict snapshot - B! and export preserved
+reduced fenced prepared 74 checked {"installed":false,"decisions":[]} {"before":"B!_","match":false,"final":"trial-stale"} false false B!_
+fresh retry covered snapshot 2 B! and export preserved
+reduced unfenced prepared 73 checked {"installed":true,"decisions":["installed"]} {"before":"B!_"} true true !_.
+control cold false !_.
+reduced fenced queued 73 removed {"installed":true,"decisions":[]} {"before":"B!_","match":false,"final":"installed"} true true !_.
+control cold false !_.
+✔ creation across cuts (8168.143541ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8624.714125
