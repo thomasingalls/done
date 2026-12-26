@@ -1,0 +1,13 @@
+ordinary one signed cut: nothing beyond it admitted, next turn holds B!_ at 0/0
+ordinary cut assembled per stream: deletion admitted, !_ at 1/2
+reduced one signed cut: nothing beyond it admitted, next turn holds B!_ at 2/2
+reduced cut assembled per stream: deletion admitted, !_ at 3/4
+✔ creation across cuts (6212.479917ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6710.701125

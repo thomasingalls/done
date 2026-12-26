@@ -1,0 +1,7 @@
+Lean (version 4.34.0, arm64-apple-darwin24.6.0, commit 293d5d0c0c3f3dded4688b3ccd6a33939ac5102b, Release)
+'Cut.closed' depends on axioms: [propext]
+'Cut.oneCut' depends on axioms: [propext]
+'Cut.sameCreation' depends on axioms: [propext]
+'Cut.honestPair' depends on axioms: [propext]
+'Cut.piecemeal' depends on axioms: [propext]
+'Cut.outside' depends on axioms: [propext]

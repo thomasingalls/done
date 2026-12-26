@@ -8,7 +8,8 @@ import { kinds, setup, publish } from './setup.mjs';
 
 // Counterfactual authorized service view. Use a copy of the generated
 // service taken before admission, never an edited catalog or mock signature.
-export async function check(env) {
+export const check = (env) => absent(env);
+export async function absent(env, rule) {
   const { t, page, x, source, send, Y, connectTransport } = env;
   const d = device(env),
     text = source.getText('master'),
@@ -91,7 +92,19 @@ export async function check(env) {
       assert.equal(catalogs, start);
       await online(page, false);
       await r.cold(kept, before);
-      await r.arm();
+      await r.arm(rule);
+      if (rule) {
+        assert.equal((await r.step()).kind, 'trial-hold');
+        assert.equal(catalogs, start + 1);
+        assert.deepEqual(await page.evaluate(() => trial.seen.disputed), ['73:0']);
+        await r.cold(kept, before);
+        await page.evaluate(() => {
+          globalThis.priorView = false;
+        });
+        console.log(kind, 'earlier catalog 0, signed cut read in full: held, B!_ at 0/0');
+        await d.close();
+        continue;
+      }
       assert.equal((await r.step()).kind, 'progress');
       assert.equal(catalogs, start + 1);
       assert.deepEqual(await r.stats(), { calls: ['catalog'], checks: [], sweeps: 1 });
@@ -113,7 +126,7 @@ export async function check(env) {
       await d.close();
     }
     assert.equal(catalogs, 2);
-    assert.equal(reads, 2);
+    assert.equal(reads, rule ? 4 : 2);
   } finally {
     earlier.close();
   }

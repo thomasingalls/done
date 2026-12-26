@@ -1,0 +1,17 @@
+ordinary A absent from the service, B never offered: held, B!_ at 0/0
+ordinary same without the never-offered rule: !_ at 0/1
+ordinary distinct writer, A absent: waits at 0/0 with nothing pending in the document
+reduced A absent from the service, B never offered: held, B!_ at 0/0
+reduced same without the never-offered rule: !_ at 0/1
+reduced distinct writer, A absent: waits at 0/0 with nothing pending in the document
+ordinary A arrives: the wait ends at 1/1 with B!_, the dispute stays held
+reduced A arrives: the wait ends at 1/1 with B!_, the dispute stays held
+✔ creation across cuts (8529.742958ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9016.076459

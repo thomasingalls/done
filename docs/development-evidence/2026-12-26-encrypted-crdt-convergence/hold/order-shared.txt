@@ -1,0 +1,14 @@
+own positions accepted 2 allocated 2
+uploaded copy  genuine deletion of B: progress !_ disputed []
+copy restored from before the upload  genuine deletion of B: progress !_ disputed []
+copy restored from before the upload ignoring its own accepted position genuine deletion of B: trial-hold B!_ disputed [ '73:0' ]
+A absent from the service, C already offered: not detected, C lost at 0/2
+✔ creation across cuts (7752.459917ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8246.979333
