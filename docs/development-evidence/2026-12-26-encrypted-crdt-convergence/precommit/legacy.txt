@@ -1,0 +1,12 @@
+legacy ordinary readOnly true sync false cold text and export already lack B
+legacy reduced readOnly false sync true cold text and export already lack B
+older conflict observed before considering snapshot 3. No new commit. Snapshot 2 and positions retained.
+✔ creation across cuts (4703.685042ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5170.979042

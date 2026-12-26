@@ -1,0 +1,15 @@
+ordinary 74 covered snapshot 2 peer 2 saved 6 originals 5 cold master.md exact
+ordinary 75 coverage-identity-conflict snapshot 1 peer 1 saved 6 originals 5 cold master.md exact
+carried 74 covered snapshot 2 peer 2 saved 1 originals 9 cold master.md exact
+carried 75 coverage-identity-conflict snapshot 1 peer 1 saved 1 originals 9 cold master.md exact
+suffix 74 covered snapshot 2 peer 2 saved 2 originals 8 cold master.md exact
+suffix 75 coverage-identity-conflict snapshot 1 peer 1 saved 2 originals 8 cold master.md exact
+✔ creation across cuts (6408.354375ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6869.175208
