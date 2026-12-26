@@ -1,0 +1,20 @@
+Unforced pair: distinct writer numbers = true
+4/4 branches: capture catalog stable across drain, restored parent, and offline reopen
+Repeated writer: A vs B differ; insert-after and deletion frames match; distinct writer distinguishes both
+Recreate A at same slot: equal original bytes, distinct local capture IDs
+Offline shadow: 32 ordered checks on real captures: 8 exact matches, 12 conflicting bases, 12 absent targets.
+Restore after A: same retained capture ID; deleting A again creates a fresh command
+Restore after signing: exact retry recovered the acceptance, duplicate recorded zero additional times.
+Restore after sealing and before submission signing: regenerated the exact submission, recovered acceptance through 1.
+Earlier restore (same capture): service returned first receipt, owner blocked publication, retained response and text on reopen, accepted through 0.
+Earlier restore (different text): service returned first receipt, owner blocked publication, retained response and text on reopen, accepted through 0.
+Earlier restore (same text, fresh capture): service returned first receipt, owner blocked publication, retained response and text on reopen, accepted through 0.
+✔ offline creation and restored captures (6929.917792ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7523.091667
