@@ -1,0 +1,6 @@
+// One realm, so the decoder and the oracle share Yjs constructors.
+export { Y, hasPendingUpdates } from '../../../../src/crdt/yjs.ts';
+export {
+  decodeIdentityFrame as decode,
+  identityOverlap as overlap,
+} from '../../../../src/crdt/identityCoverage.ts';
