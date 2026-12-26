@@ -44,9 +44,9 @@ The rule above treats both sides of a dispute alike. That gives a faulty device 
 | Both sides treated alike | 14,796 of 38,013 | 0 |
 | Starting text counts as settled | **38,013 of 38,013** | 0 |
 
-If every honest device began with that text, honest edits can only mean the original, so only the faulty stream has to stop. That matches the November 30 decision. An admitted snapshot could settle identifiers in the same way.
+If every honest device began with that text, honest edits can only mean the original, so only the faulty stream has to stop. That matches the November 30 decision. **An admitted snapshot does not settle identifiers this way.** An earlier version of this record said it could. [Phase 878](878-premise.md) has the counterexample.
 
-This distinction was tested on generated histories only. In the application the device has to know which of its writing came from the common starting point or an admitted snapshot. A local reduction merges its own unsent writing with them, so that boundary may not survive one. **A faulty device can still make others wait** on recent writing no snapshot covers yet.
+This distinction was tested on generated histories only. In the application the device has to know which of its writing came from the common starting point. A local reduction merges later writing with it, so that boundary may not survive one. **A faulty device can still make others wait** on anything written after that starting point.
 
 ## What a computed hold does not do
 

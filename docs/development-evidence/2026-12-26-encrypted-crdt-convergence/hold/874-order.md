@@ -1,6 +1,6 @@
 # Phase 874 · Read what the author could have seen, then decide
 
-**Reading in the right order caught the deletion-first case before anything was applied, with the messages and formats the service has today.** It relies on the service being complete. One known path breaks that, and it has to be closed before a rule like this could ship.
+**Reading in the right order caught the deletion-first case before anything was applied, with the messages and formats the service has today.** It relies on the evidence being complete. Two gaps in this first version were found and closed in phases [876](876-restored-copies.md) and [877](877-handoffs.md). [Phase 879](879-lost-evidence.md) shows a third, where the evidence itself is gone.
 
 26 December 2026 · patch 0275 · test only · [rule](order-load.mjs) · [comparison](weigh.mjs) · [cases](order.mjs) · [proof](Cut.lean) · [proof output](cut.txt).
 
@@ -32,10 +32,10 @@ Ordinary and reduced stores agreed in every row where both were run.
 | `A` never reached the service, `B` never offered | `!_` at 0/1 | Held by step 4 |
 | `A` never reached the service, different identifiers | Not run. In [phase 873](873-deletion-first.md) an unread `A` left the deletion waiting inside Yjs | Waits outside the document, continues by itself once `A` arrives |
 | `B` uploaded and genuinely deleted by another device | | Deleted, as it should be |
-| Same, on a copy restored from before that upload | | Deleted. Its own position in the reply shows the upload |
-| **`A` never reached the service, letter already uploaded** | | **Not detected. Letter lost** |
+| Same, on a copy restored from before that upload | | Deleted. Its own stream shows the upload ([876](876-restored-copies.md)) |
+| **`A` in no evidence at all, letter already uploaded** | | **Not detected. Letter lost** |
 
-Two controls show which parts matter. Collecting positions one stream at a time loses the letter, so the positions must come from one reply. Ignoring the device's own accepted position on a restored copy holds a genuine deletion, which is a false alarm and not damage.
+Two controls show which parts matter. Collecting positions one stream at a time loses the letter, so the positions must come from one reply. Ignoring the device's own stream on a restored copy holds a genuine deletion, which is a false alarm and not damage.
 
 ## What the proof adds
 
@@ -43,11 +43,11 @@ Two controls show which parts matter. Collecting positions one stream at a time 
 
 This is the condition [phase 863](../offline/README.md) left open for using the existing identifiers as references: each must have one meaning across the relevant histories. A receiver can establish that for a complete signed cut. It could not from the update alone.
 
-The premise is explicit. An honest author refers only to the common starting point, uploads accepted earlier, or its own upload. The proof says nothing about the TypeScript.
+The premise is explicit. An honest author refers only to the common starting point, uploads accepted earlier, or its own upload. [Phase 878](878-premise.md) says which facts about the application provide it, and why the comparison establishes equal content and not the same creation. The proof says nothing about the TypeScript.
 
 ## Where the premise fails
 
-- **Adding a device.** The handoff [still includes the source device's own unsent writing](../../../account-history-management.md). The new device can see and delete `A` before any stream carries it. That is the last row above. The handoff itself is stored by the service and listed in the same signed reply, with an existing request to fetch it. Comparing listed handoffs should close this. **It was not built or tested.** Until then, a new device's stream could also wait a long time for writing whose author never comes back.
+- **Adding a device.** The handoff [still includes the source device's own unsent writing](../../../account-history-management.md). The new device can see and delete `A` before any stream carries it. The handoff is stored by the service and listed in the same signed reply. [Phase 877](877-handoffs.md) reads it and closes this case.
 - **A dishonest or incomplete service.** It can sign a reply that leaves out `A`. Earlier phases already assume a service that does not show different histories.
 - **A dishonest author.** It can name anything it is allowed to edit. This keeps its edit from being misread, not from being made.
 

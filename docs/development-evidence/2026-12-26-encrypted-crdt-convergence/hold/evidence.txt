@@ -1,0 +1,7 @@
+Lean (version 4.34.0, arm64-apple-darwin24.6.0, commit 293d5d0c0c3f3dded4688b3ccd6a33939ac5102b, Release)
+'Evidence.honest' depends on axioms: [propext]
+'Evidence.ownStream' depends on axioms: [propext, Quot.sound]
+'Evidence.sameLook' depends on axioms: [propext]
+'Evidence.neverOffered' depends on axioms: [propext]
+'Evidence.settled' does not depend on any axioms
+'Evidence.snapshotDoesNotSettle' depends on axioms: [propext, Quot.sound]

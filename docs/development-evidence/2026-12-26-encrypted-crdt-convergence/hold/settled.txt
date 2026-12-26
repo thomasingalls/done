@@ -1,0 +1,4 @@
+deleting A after the snapshot and deleting C before it: identical bytes
+intended result, with C at its own identifier: Aabc
+snapshot treated as settled: healthy deletion admitted, A lost, abc
+only starting text settled: disputed 73:0 held,  Aabc
