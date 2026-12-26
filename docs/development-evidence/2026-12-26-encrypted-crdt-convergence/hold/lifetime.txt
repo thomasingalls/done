@@ -1,0 +1,23 @@
+ordinary same normal trial-hold trial-hold catalog/latest sweeps 0 positions 0/0
+ordinary delay normal trial-hold trial-hold catalog/latest sweeps 0 positions 0/0
+ordinary catalog normal unknown trial-hold catalog/catalog/latest sweeps 0 positions 0/0
+ordinary latest normal unknown progress catalog/latest sweeps 1 positions 0/1
+ordinary latest rearmed unknown trial-hold catalog/latest/catalog/latest sweeps 0 positions 0/0
+ordinary expired normal unknown trial-hold catalog/latest/catalog/latest sweeps 0 positions 0/0
+reduced same normal trial-hold trial-hold catalog/latest sweeps 0 positions 0/0
+reduced delay normal trial-hold trial-hold catalog/latest sweeps 0 positions 0/0
+reduced catalog normal unknown trial-hold catalog/catalog/latest sweeps 0 positions 0/0
+reduced latest normal unknown progress catalog/latest sweeps 1 positions 0/1
+reduced latest rearmed unknown trial-hold catalog/latest/catalog/latest sweeps 0 positions 0/0
+reduced expired normal unknown trial-hold catalog/latest/catalog/latest sweeps 0 positions 0/0
+ordinary snapshot 4 after second prune: rediscovered, cold text/export exact, positions 0/0
+reduced snapshot 4 after second prune: rediscovered, cold text/export exact, positions 0/0
+✔ creation across cuts (23448.812459ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 24010.008167

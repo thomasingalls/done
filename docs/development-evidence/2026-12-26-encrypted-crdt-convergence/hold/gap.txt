@@ -1,0 +1,12 @@
+Initial empty turn yielded positions 0/0
+With snapshot 1 and later deletion progress within 434 ms from first turn { calls: [ 'catalog' ], sweeps: 2, checks: [] }
+ordinary cached catalog lost B at 0/1. Fresh catalog held B! at 0/0.
+✔ creation across cuts (6428.85075ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6971.777791

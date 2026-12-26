@@ -1,0 +1,11 @@
+ordinary held on snapshot 1, offline reopen exact. With earlier catalog 0, cold ! at 0/1. Restoring snapshot 1 held too late.
+reduced held on snapshot 1, offline reopen exact. With earlier catalog 0, cold ! at 0/1. Restoring snapshot 1 held too late.
+✔ creation across cuts (7500.419708ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8070.457583
