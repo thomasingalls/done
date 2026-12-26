@@ -1,0 +1,7 @@
+handoff made without any notice. The fourth device is given B!_
+it deletes the first letter it sees and has !_
+the producer had A_
+the producer, given that deletion: _
+the author of B!, given that deletion: !_
+the producer still holds A, unsent: "A"
+✔ creation across cuts (4629.908167ms)

@@ -1,9 +1,12 @@
- 4096 streams in order  none                   1107 ms    1.9 MiB held
- 4096 streams in order  every original kept    1885 ms    9.9 MiB held
- 4096 streams in order  ranges only             941 ms    0.0 MiB held
- 4096 after a handoff   none                     34 ms    0.0 MiB held
- 4096 after a handoff   every original kept     113 ms   12.8 MiB held
- 4096 after a handoff   ranges only              57 ms    0.0 MiB held
-35000 after a handoff   none                    464 ms   11.4 MiB held
-35000 after a handoff   every original kept    1328 ms  107.4 MiB held
-35000 after a handoff   ranges only             631 ms    0.1 MiB held
+ 4096 streams in order typing scattered none           928 ms    0.1 MiB for the comparison,    0.0 MiB for the document
+ 4096 streams in order typing scattered prototype     1865 ms    9.7 MiB for the comparison,    1.9 MiB for the document
+ 4096 streams in order typing scattered this change    914 ms    1.9 MiB for the comparison,    1.7 MiB for the document
+ 4096 after a handoff  typing scattered none            33 ms    0.0 MiB for the comparison,    1.4 MiB for the document
+ 4096 after a handoff  typing scattered prototype      115 ms   12.6 MiB for the comparison,    1.7 MiB for the document
+ 4096 after a handoff  typing scattered this change     52 ms    1.9 MiB for the comparison,    1.6 MiB for the document
+35000 after a handoff  typing in runs   none           405 ms    0.0 MiB for the comparison,    5.2 MiB for the document
+35000 after a handoff  typing in runs   prototype     1172 ms   84.7 MiB for the comparison,    5.8 MiB for the document
+35000 after a handoff  typing in runs   this change    490 ms    7.0 MiB for the comparison,    5.7 MiB for the document
+35000 after a handoff  typing scattered none           405 ms    0.0 MiB for the comparison,   10.0 MiB for the document
+35000 after a handoff  typing scattered prototype     1147 ms   98.2 MiB for the comparison,   10.2 MiB for the document
+35000 after a handoff  typing scattered this change    508 ms   13.7 MiB for the comparison,   10.1 MiB for the document

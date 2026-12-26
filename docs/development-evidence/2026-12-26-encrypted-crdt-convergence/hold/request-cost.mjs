@@ -132,7 +132,8 @@ test('cost of evidence', { timeout: 110000 }, async (t) => {
         kb(s.down),
       );
     console.log('      device checks the catalog reply in', median(checked).toFixed(1), 'ms');
-    // A device that was away. Under the rule it shows nothing until all of this is read.
+    // A device that was away, with one busy stream. Under the rule every OTHER stream has to be read
+    // before the first page is shown, not the rest of this one (phase 886).
     const missed = Math.min(1024, depth / 2),
       end = accepted(a.id);
     let from = end - missed,

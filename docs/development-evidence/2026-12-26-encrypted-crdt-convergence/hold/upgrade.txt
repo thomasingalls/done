@@ -1,0 +1,6 @@
+1. saved proposal, then updated: resume done, sequence 0, pending waiting. An updated peer refuses it
+2. saved admission, then updated: resume done, sequence 1, pending none
+3. updated create and verify: done, sequence 2, pending none. Prune done, sequence 2, pending none
+   originals at the service 4 then 1
+   the snapshot kept A and ! only
+✔ creation across cuts (10056.154291ms)

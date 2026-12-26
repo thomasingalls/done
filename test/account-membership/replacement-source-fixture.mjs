@@ -22,6 +22,7 @@ export async function sourceFixture({
   pending = false,
   pendingTarget = false,
   contradiction = false,
+  frames,
   client: suppliedClient,
 } = {}) {
   const client = suppliedClient ?? (await import('./replacement-checkpoint-client.mjs')).client;
@@ -134,14 +135,17 @@ export async function sourceFixture({
       proof = response({ kind: 'accepted', head: accepted, leaf: { epoch, digest } });
     return { publisher, position, envelope, proof, link: accepted.link };
   };
+  // `frames` replaces what the two devices accepted, in the order a replay reads them.
+  const publishers = [x.f.context.existing.id, x.f.context.candidate.id];
+  const inOrder = [...publishers].sort((a, b) => a.localeCompare(b));
+  const [first, second] = publishers.map((id, i) =>
+    frames
+      ? frames[inOrder.indexOf(id)]
+      : client.Y.encodeStateAsUpdate([survivor, removed][i], before),
+  );
   const entries = [
-    entry(
-      x.f.context.existing.id,
-      x.f.keys.existing,
-      client.Y.encodeStateAsUpdate(survivor, before),
-      1,
-    ),
-    entry(x.f.context.candidate.id, x.f.keys.new, client.Y.encodeStateAsUpdate(removed, before), 2),
+    entry(publishers[0], x.f.keys.existing, first, 1),
+    entry(publishers[1], x.f.keys.new, second, 2),
   ];
   const cutoff = entries
     .map((e) => ({

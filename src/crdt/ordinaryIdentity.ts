@@ -20,7 +20,7 @@ type Evidence = {
 };
 type Pair = { a: IdentityClaim; b: IdentityClaim; from: number; to: number };
 type Entry = { claim: IdentityClaim; end: number };
-function lowerBound(n: number, before: (i: number) => boolean) {
+export function lowerBound(n: number, before: (i: number) => boolean) {
   let low = 0,
     high = n;
   while (low < high) {
@@ -38,7 +38,7 @@ function insertClaim(group: Entry[], claim: IdentityClaim) {
   for (let i = at + 1; i < group.length && group[i]!.end < end; i++) group[i]!.end = end;
 }
 // Disjoint half-open ranges. Recording a new adjacent interval has constant storage cost.
-export class Ranges {
+class Ranges {
   readonly list: Range[] = [];
   add(start: number, end: number) {
     const a = this.list;

@@ -1,0 +1,4 @@
+'Cut.ownStreamThroughPage' depends on axioms: [propext]
+'Cut.batchHonest' depends on axioms: [propext]
+'Cut.batchFirst' does not depend on any axioms
+'Cut.batchSecond' depends on axioms: [propext]

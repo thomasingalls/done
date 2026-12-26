@@ -32,7 +32,7 @@ An upload was accepted and its reply was lost, so the device could not tell. It 
 
 | Step | Result |
 | --- | --- |
-| Admit the genuine deletion of `E` while the outcome is unknown | Admitted. A prepared upload counts as offered |
+| Admit the genuine deletion of `E` while the outcome is unknown | Admitted. The service has the upload. Since [886](886-review.md) the rule asks for the device's own signed position instead of counting every prepared upload as offered |
 | Disputed stream | Held at 0 |
 | Send again | The service returns its earlier answer to the same bytes. Sending recovers without the receive step |
 | Reopen | Still held, `B!_` |

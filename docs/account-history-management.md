@@ -62,15 +62,19 @@ the backlog). See the [phase 571 record](./development-evidence/2026-11-27-post-
 
 2026-12-26 follow-up (phase 884; not released): creating and verifying a snapshot now refuse an
 accepted history in which two originals describe different writing under one Yjs identifier. The
-cold replay both share (`readHistorySource`) compares each original with what it already holds
-before applying it. Until now it kept the one it met first, so the two devices agreed, and pruning
+cold replay both share (`readHistorySource`) compares each original with its own copy of every
+earlier distinct claim before applying it (rewritten in phase 886, because the rebuilt document can
+hold less than it was given). Until now it kept the one it met first, so the two devices agreed, and pruning
 then removed the only evidence. The refusal has its own code (`history-identity-conflict`) and uses
 the approved contradiction sentence. Automatic history stops for the session and shows it.
 Difference the retained content cannot settle is not a contradiction. The add-a-device handoff
 replays the same way and opts out (`acceptContradictions`): it replaces nothing at the service, and
 a refusal would keep a person from adding a device. A device without this change still proposes and
-verifies as before, so where creating and verifying are done by two devices, one updated device is
-enough to stop a snapshot. A snapshot admitted earlier keeps whatever it hides. See the
+verifies as before, so where creating and verifying are done by two devices, one updated device that
+replays the originals is enough to stop a new snapshot. **An update does not cover earlier work:** a
+saved proposal or signed admission is resumed without a replay, a replay starts from the latest
+snapshot and never reads what it covers, and pruning compares nothing, so updated devices can still
+remove the last originals under an older snapshot. See the [phase 886 record](./development-evidence/2026-12-26-encrypted-crdt-convergence/hold/886-review.md) and the
 [phase 884 record](./development-evidence/2026-12-26-encrypted-crdt-convergence/hold/884-snapshot-check.md).
 
 2026-10-09. Bounded product implementation, with unsigned intermediate commits authorized.

@@ -1,0 +1,5 @@
+ordinary whole stream read:           trial-hold B!_
+ordinary one page of this stream read: progress B!_.
+reduced whole stream read:           trial-hold B!_
+reduced one page of this stream read: progress B!_.
+✔ creation across cuts (4878.529333ms)

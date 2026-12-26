@@ -1413,7 +1413,7 @@
     },
     {
       "path": "src/crdt/ordinaryIdentity.ts",
-      "sha256": "fc26f8c02dfbf1f9982812651927e9f47c9365c80e8b245171104fbe93c38282"
+      "sha256": "2ea05520754f56a579c461e4636f2f26de6939b463034bb90f1df25db9389ebd"
     },
     {
       "path": "src/crdt/ownedCredentialPrompt.ts",
@@ -1549,7 +1549,7 @@
     },
     {
       "path": "src/crdt/replayIdentity.ts",
-      "sha256": "d4e10dfd8f26e4ec8a6a3c4f6f1efeebfe577e19b82734156646256fe889597f"
+      "sha256": "094f3971bc66966355588cbb8a9f35c897f4bcad7457bce7f494e976c0552e9a"
     },
     {
       "path": "src/crdt/replayObservations.ts",

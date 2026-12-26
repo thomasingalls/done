@@ -26,6 +26,7 @@ A copy that was behind its own stream refused to adopt the new membership at all
 
 ## Limits
 
+- **The uploaded case is simplified.** `B!` was uploaded before the fourth device joined, but the handoff was built from the starting document and not from the accepted history. [Phase 886](886-review.md) runs the app's own handoff with both letters. The new device then gets `B!` and never sees `A`.
 - The reader began from the very first handoff, so that one was assumed known and not fetched. A general rule needs to know which handoffs its own starting point includes.
 - The handoff made by lost-device recovery is listed the same way. It was not built or read here.
 - Every handoff was fetched and opened on every turn. One read per new handoff should be enough.

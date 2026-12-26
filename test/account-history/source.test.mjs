@@ -41,6 +41,7 @@ async function fixture(t, options = {}) {
   privateDoc
     .getText('master')
     .insert(privateDoc.getText('master').length, 'handoff-only writing\n');
+  if (options.handoffFrame) c.Y.applyUpdate(privateDoc, options.handoffFrame);
   t.after(() => privateDoc.destroy());
   const handoff = await c.createContentCheckpoint(
     privateDoc,
@@ -260,6 +261,37 @@ test('two different edits under one identifier refuse a replay, except for addin
     } finally {
       doc.destroy();
     }
+  }
+});
+test('a contradiction with writing that the rebuilt document no longer shows still refuses a replay (phase 886)', async (t) => {
+  const { Y } = c;
+  const edit = (writer, seen, act) => {
+    const doc = new Y.Doc({ gc: false });
+    for (const u of seen) Y.applyUpdate(doc, u);
+    doc.clientID = writer;
+    const before = Y.encodeStateVector(doc);
+    act(doc.getText('master'));
+    const made = Y.encodeStateAsUpdate(doc, before),
+      state = Y.encodeStateAsUpdate(doc);
+    doc.destroy();
+    return { made, state };
+  };
+  const make = (s) => edit(73, [], (text) => text.insert(0, s)).made;
+  const cut = (u) => edit(74, [u], (text) => text.delete(0, 1));
+  const [a, b] = ['A', 'C'].map(make),
+    [x, y] = ['😀', '😁'].map(make);
+  for (const [name, refused, handoffFrame, ...frames] of [
+    ['two deleted letters, then the first alive', true, cut(a).state, cut(b).state, a],
+    ['two deleted letters, then the second alive', true, cut(a).state, cut(b).state, b],
+    ['half an emoji deleted, then another emoji', true, x, cut(x).made, y],
+    ['half an emoji deleted, then the same emoji', false, x, cut(x).made, x],
+    ['two deleted letters alone', false, cut(a).state, cut(b).state, cut(a).state],
+  ]) {
+    const { input } = await fixture(t, { handoffFrame, frames });
+    const replay = c.readHistorySource(input);
+    if (refused)
+      await assert.rejects(replay, (cause) => cause instanceof c.CoverageIdentityConflict, name);
+    else (await replay).destroy();
   }
 });
 test('missing prefixes, false cuts, unresolved dependencies and missing keys never produce a source', async (t) => {

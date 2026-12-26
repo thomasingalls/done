@@ -581,7 +581,18 @@ production. Pruning the log does not shrink the document; see compaction below.
   - **Prevention.** Decide how to bind newly authored writer identifiers to a device at acceptance. Specify what the receiver can verify, what the service could verify while content remains encrypted, how copied historical structs are distinguished from new claims, how existing undeclared identifiers remain readable, and the CPU, storage and wire cost per update.
   - **Repair.** Specify how a device can safely resume editing after an unattributable contradiction. Until then its previously shown writing opens read-only and can be exported. Specify the evidence for identifying and removing a device at fault, and the behavior when that evidence is insufficient. Settle the disputed edit consistently across devices, account for later honest writing on the stopped stream, and preserve and export local-only edits before changing their dependencies. Include the case where later writing depends on a disputed edit (the legacy AX! case). Design a durable authenticated, reader-fenced local evidence record for future refusals, including offline reopening and service pruning while the service holds the only remaining copy. Define how a new or recovering device replays disputed history and how snapshot creation, verification and pruning avoid choosing a side silently.
   - The operator keeps this plan on the backlog independently of enabling automatic history (2026-11-30).
-- **HIST-SNAPSHOT-IDENTITY — repaired for creating and verifying snapshots in [phase 884](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/884-snapshot-check.md), not released. Recovery and adding a device remain open.** The earlier finding follows.
+- **HIST-SNAPSHOT-IDENTITY — repaired for creating and verifying new snapshots ([phase 884](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/884-snapshot-check.md), corrected in [phase 886](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/886-review.md)), not released. Open: pruning over a snapshot an older build made, recovery and adding a device.**
+  *Open, found by the second review and reproduced in phase 886:* updated devices that build on an older
+  snapshot create, verify and prune without reading the originals it covers, and both originals are then
+  gone. A saved proposal or signed admission from before the update is also resumed without a check.
+  *Candidate:* before pruning, read the uploads about to be removed and compare them with the snapshot that
+  replaces them. Pruning is the only step that cannot be undone, so one check there covers all three. No
+  stored format changes. *Before building:* measure the extra read, decide when a session that has just
+  compared the same uploads may skip it, and say what automatic history shows. *Not covered:* originals
+  pruned already, and an older build that prunes by itself.
+  *Adding a device, phase 886:* with accepted `B!` and the producer's own unsent `A` at one identifier, the
+  handoff drops `A` without a notice, and the new device deleting that `B` also deletes the producer's `A`.
+  The earlier finding follows.
   A service snapshot can cover two conflicting edits, keep one and let pruning erase the other.
   Found 2026-12-26 in [phase 879](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/879-lost-evidence.md),
   on the development branch, with a forced identifier collision. The Repair entry above already asks how

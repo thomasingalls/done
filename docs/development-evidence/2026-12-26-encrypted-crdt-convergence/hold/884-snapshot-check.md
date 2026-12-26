@@ -2,6 +2,8 @@
 
 **Creating and verifying a service snapshot now refuse a history that contradicts itself.** This is a product change. Until now both kept one edit silently, and pruning then removed the only evidence ([879](879-lost-evidence.md), [881](881-commands.md)).
 
+> **Corrected in [phase 886](886-review.md).** A review found contradictions this version missed, and the comparison was rewritten. The memory figures below were wrong. Snapshots made before the update are not covered.
+
 26 December 2026 · patch 0285 · [comparison](../../../../src/crdt/replayIdentity.ts) · [replay](../../../../src/crdt/historySource.ts) · [contract](../../../account-history-management.md) · [decision](../../../decisions.md).
 
 ## What changes
@@ -17,7 +19,7 @@
 
 Adding a device uses the same replay function. The prototype in phase 881 would have refused there too, and kept a person from adding a device over one disputed edit. The replay now refuses unless its caller says otherwise, and adding a device is the only caller that does.
 
-No stored format, message or service behaviour changes. If two devices make and verify snapshots, updating one of them is enough.
+No stored format, message or service behaviour changes. If two devices make and verify a **new** snapshot, updating one of them is enough, provided that device replays the originals itself. It does not when it resumes work an older build saved, or starts from a snapshot an older build made ([886](886-review.md)).
 
 ## Why not the prototype
 
@@ -29,11 +31,11 @@ The prototype reused the index that keeps every original. That is too much memor
 | Prototype | 113 ms, 13 MiB held | 1,328 ms, **107 MiB held** |
 | This change | 57 ms, under 1 MiB | 631 ms, under 1 MiB |
 
-[Measurement](replay-cost.mjs) · [output](replay-cost.txt). These histories start with a handoff that overlaps every later upload, which is the most work for the comparison. The document being rebuilt already holds every item, so the new code remembers only ranges of clocks and compares content where an upload overlaps an earlier one.
+**The memory column is unreliable**, because every case shared one process. [Corrected measurement](replay-cost.txt). These histories start with a handoff that overlaps every later upload, which is the most work for the comparison. The document being rebuilt already holds every item, so this version remembered only ranges of clocks and compared content where an upload overlapped an earlier one. That is what made it miss cases.
 
 ## A mistake the random test caught
 
-The first version excused an edit that the document showed as deleted. But the deletion can have been meant for the **other** edit, which is the very damage to prevent. In 36,000 random histories one showed it. The comparison now remembers which clocks some original left live, whatever arrived later. 48,000 histories then agreed with comparing every pair of originals directly. The case is a named test.
+The first version excused an edit that the document showed as deleted. But the deletion can have been meant for the **other** edit, which is the very damage to prevent. In 36,000 random histories one showed it. The comparison now remembers which clocks some original left live, whatever arrived later. 48,000 histories then agreed with comparing every pair of originals directly. The case is a named test. That search was still too narrow.
 
 Yjs itself can fail partway through an update when a contradiction's second half has not been read yet. The replay then fails and nothing is published, with the general sentence instead of this one.
 

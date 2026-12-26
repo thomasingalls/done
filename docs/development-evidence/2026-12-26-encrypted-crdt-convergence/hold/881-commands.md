@@ -50,7 +50,7 @@ Creating and verifying share one function, [`readHistorySource`](../../../../src
 | The existing history tests that use this function's bundle | 210 of 210 pass ([output](refuse-suite.txt)) |
 | Added document work at 4,096 positions | About 40 ms on top of 15 ms. Memory was not measured, and turned out to rule it out ([884](884-snapshot-check.md)) |
 
-One updated device is enough to stop a snapshot, because creating and verifying are normally done by different devices. An account with one device does both itself.
+One updated device is enough to stop a new snapshot, because creating and verifying are normally done by different devices. Work saved by an older build, and snapshots it made, are not covered ([886](886-review.md)). An account with one device does both itself.
 
 ## Limits
 

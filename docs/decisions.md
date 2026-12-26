@@ -9735,4 +9735,4 @@ Choices made while building, for the operator to correct:
 2. Adding a device is not refused. Its handoff keeps one edit silently, as before. Account recovery is unchanged for the same reason. Reporting the conflict in those two places is a separate design in the backlog.
 3. Automatic history stops for the session. The next opening tries again and replays again, because nothing about the refusal is saved.
 
-[Phase 884](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/884-snapshot-check.md).
+[Phase 884](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/884-snapshot-check.md). Corrected in [phase 886](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/886-review.md): the first version missed some contradictions, and snapshots from before the update are not covered.

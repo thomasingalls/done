@@ -118,10 +118,16 @@ ${site}`,
                 (spool.origin?.consumed ?? []).map((s) => s.id + ':' + s.index),
               );
               const first = spool.origin?.position ?? 0;
+              // What reached the service by this signed reply. Nobody whose upload lies inside the
+              // reply can have read anything later, prepared or sent.
+              const reached = cut.heads.find((h) => h.credentialId === base.publisher.id);
               spool.positions.forEach((p, i) => {
                 const position = p.position ?? first + i + 1;
-                if (position <= v.delivery.acceptedThrough || v.delivery.submissions.has(position))
-                  for (const s of positionSources(p)) offered.add(s.id + ':' + s.index);
+                const sent =
+                  globalThis.trial.prepared === 'offered'
+                    ? position <= v.delivery.acceptedThrough || v.delivery.submissions.has(position)
+                    : position <= (reached?.position ?? 0);
+                if (sent) for (const s of positionSources(p)) offered.add(s.id + ':' + s.index);
               });
               const own = [];
               for (const [id, bytes] of spool.sources) {
@@ -172,7 +178,11 @@ ${site}`,
                   observedThrough: covered.position,
                 }
               : { ...prefix };
-          while (from.position < head.position) {
+          // `prefix` reads one page of the stream being considered and all of every other one.
+          const single =
+            globalThis.trial.prefix && head.credentialId === globalThis.fixturePublisher;
+          const began = from.position;
+          while (from.position < head.position && !(single && from.position > began)) {
             const r = {
               serviceId: base.service.id,
               origin: base.service.origin,

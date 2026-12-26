@@ -71,7 +71,16 @@ function reference(updates: readonly Uint8Array[]) {
   return -1;
 }
 const text = (doc: Y.Doc) => doc.getText('master');
+/** The same state from a document that drops deleted writing. */
+function collected(...updates: Uint8Array[]) {
+  const doc = new Y.Doc();
+  docs.push(doc);
+  for (const u of updates) Y.applyUpdate(doc, u);
+  return Y.encodeStateAsUpdate(doc);
+}
 const start = edit(1, [], (d) => text(d).insert(0, 'abcdef'));
+const sv = Y.encodeStateVectorFromUpdate(start);
+const empty = new Y.Doc({ gc: false });
 
 /** Three devices edit and exchange updates at random. Some sessions reuse another's writer. Yjs
  * can also fail on a device that met a contradiction. Such a history is drawn again. */
@@ -123,18 +132,29 @@ function draw(seed: number) {
           const card = new Y.Map();
           card.set('text', new Y.Text(letter));
           me.doc.getMap('cards').set('c' + pick(3), card);
-        } else if (kind === 2) t.insert(at, '😀');
+        } else if (kind === 2) t.insert(at, pick(2) ? '😀' : '😁');
         else if (kind < 5 && t.length) t.delete(Math.min(at, t.length - 1), 1);
         else t.insert(at, letter.repeat(1 + pick(3)));
       }
     });
     me.doc.off('update', note);
   }
-  // A replay takes the starting text, then perhaps a handoff, then one stream after another.
-  const handoff = pick(3) ? [] : [Y.encodeStateAsUpdate(devices[pick(3)]!.doc)];
+  // A replay takes the starting text, then any handoffs, then one stream after another. A handoff
+  // can come from a document that no longer holds what was deleted. A quarter arrive in any order.
+  const handoffs = devices
+    .filter(() => pick(3) === 0)
+    .map(({ doc }) => {
+      const state = Y.encodeStateAsUpdate(doc);
+      return pick(3) ? state : collected(state);
+    });
   const streams = devices.map((d) => d.sent);
-  const repeat = pick(4) ? [] : streams[pick(3)]!.slice(-1);
-  return [start, ...handoff, ...streams.flat(), ...repeat];
+  const all = [...handoffs, ...streams.flat(), ...streams[pick(3)]!.slice(-1)];
+  if (pick(4) === 0)
+    for (let i = all.length - 1; i > 0; i--) {
+      const j = pick(i + 1);
+      [all[i], all[j]] = [all[j]!, all[i]!];
+    }
+  return [start, ...all];
 }
 
 describe('contradictions during a cold replay', () => {
@@ -196,7 +216,119 @@ describe('contradictions during a cold replay', () => {
     const aGone = Y.mergeUpdates([a, edit(76, [start, a], (d) => text(d).delete(0, 1))]);
     expect(refusedAt([start, aGone, typedAndDeleted])).toBe(-1);
   });
-  // SEEDS and FROM widen the search. 48,000 histories agreed when this was written.
+  it('remembers what Yjs replaced, whatever it kept (phase 886)', () => {
+    const make = (s: string) => insert(73, [], 0, s),
+      first = (u: Uint8Array) => edit(74, [u], (d) => text(d).delete(0, 1)),
+      gone = (u: Uint8Array) => Y.encodeStateAsUpdate(open(u, first(u)));
+    const a = make('A'),
+      c = make('C'),
+      x = make('😀'),
+      y = make('😁');
+    // The kept letter is not the one the third original contradicts.
+    expect(refusedAt([gone(a), gone(c), a])).toBe(2);
+    expect(refusedAt([gone(a), gone(c), c])).toBe(2);
+    expect(refusedAt([gone(a), gone(c)])).toBe(-1);
+    // Deleting half an emoji replaces both halves in the document.
+    expect(refusedAt([x, first(x), y])).toBe(2);
+    expect(refusedAt([x, first(x), x])).toBe(-1);
+    // What was already lost cannot contradict anything. What follows it still can.
+    expect(refusedAt([gone(x), x, y])).toBe(2);
+    expect(refusedAt([collected(a, first(a)), a, c])).toBe(2);
+    // The same when the first of them is the snapshot a replay starts from.
+    const check = replayIdentity(open(gone(a)));
+    check(gone(c));
+    expect(() => check(a)).toThrow(CoverageIdentityConflict);
+  });
+  it('does not depend on the caller keeping its bytes', () => {
+    const value = { in: Uint8Array.of(1, 2, 3) } as unknown as string,
+      bytes = edit(73, [start], (d) => d.getMap('cards').set('k', value)),
+      wiped = bytes.slice(),
+      check = replayIdentity(open(start));
+    check(wiped);
+    wiped.fill(0);
+    expect(() => check(bytes)).not.toThrow();
+  });
+  it('compares with the document the replay starts from', () => {
+    const a = insert(73, [start], 0, 'A'),
+      c = insert(73, [start], 0, 'C');
+    expect(() => replayIdentity(open(start, a))(a)).not.toThrow();
+    expect(() => replayIdentity(open(start, a))(c)).toThrow(CoverageIdentityConflict);
+  });
+  it('finds a long claim that starts before a shorter one', () => {
+    const word = (value: string, keep: boolean) =>
+      edit(73, [start], (d) => {
+        text(d).insert(0, value);
+        if (!keep) text(d).delete(0, value.length);
+      });
+    const from = (u: Uint8Array, clock: number) =>
+      Y.diffUpdate(u, Y.encodeStateVector(new Map([[73, clock]])));
+    const updates = [from(word('ABCDEF', false), 5), word('abcdefgh', false)];
+    const last = from(word('abcdefgX', true), 7);
+    const check = replayIdentity(empty);
+    for (const u of updates) check(u);
+    expect(reference([...updates, last])).toBe(2);
+    expect(() => check(last)).toThrow(CoverageIdentityConflict);
+  });
+  // DEPTH=4 widens this to every sequence of four, 456,976.
+  it('agrees with the definition for every short sequence at one identifier', () => {
+    const make = (s: string) => insert(73, [start], 0, s),
+      cut = (u: Uint8Array, at: number) => edit(74, [start, u], (d) => text(d).delete(at, 1));
+    const word = make('Ab'),
+      child = edit(73, [start], (d) => {
+        const m = new Y.Map();
+        m.set('text', 'x');
+        d.getMap('cards').set('k', m);
+      });
+    const live = [
+      make('A'),
+      make('C'),
+      word,
+      make('😀'),
+      make('😁'),
+      insert(73, [start], 3, 'A'),
+      child,
+    ];
+    const frames = [
+      ...live,
+      Y.diffUpdate(word, Y.encodeStateVector(open(start, make('A')))),
+      ...[word, live[3]!].flatMap((u) => [0, 1].map((at) => cut(u, at))),
+      ...live.slice(0, 6).flatMap((u) => {
+        const del = edit(75, [start, u], (d) => {
+          const now = text(d).toString();
+          text(d).delete(now.startsWith('abc') ? 3 : 0, now.length - 6);
+        });
+        return [Y.mergeUpdates([u, del]), Y.diffUpdate(collected(start, u, del), sv)];
+      }),
+      Y.mergeUpdates([live[3]!, cut(live[3]!, 0)]),
+      Y.diffUpdate(Y.encodeStateAsUpdate(open(start, live[3]!, cut(live[3]!, 0))), sv),
+    ];
+    const pairs = frames.map((a) => frames.map((b) => reference([a, b]) === 1));
+    const depth = Number(process.env['DEPTH'] ?? 3),
+      seen = { refused: 0, clean: 0, differ: [] as number[][] };
+    for (let n = 0; n < frames.length ** depth; n++) {
+      const at = Array.from({ length: depth }, (_, i) => Math.floor(n / frames.length ** i));
+      const sequence = at.map((v) => v % frames.length);
+      const theirs = sequence.findIndex((b, i) => sequence.slice(0, i).some((a) => pairs[a]![b]!));
+      const check = replayIdentity(empty);
+      const mine = sequence.findIndex((v) => {
+        try {
+          check(frames[v]!);
+          return false;
+        } catch (cause) {
+          if (cause instanceof CoverageIdentityConflict) return true;
+          throw cause;
+        }
+      });
+      if (mine !== theirs) seen.differ.push(sequence);
+      if (mine < 0) seen.clean++;
+      else seen.refused++;
+    }
+    if (process.env['DEPTH']) process.stderr.write(JSON.stringify(seen) + '\n');
+    expect(seen.differ).toEqual([]);
+    expect(seen.clean).toBeGreaterThan(500);
+    expect(seen.refused).toBeGreaterThan(500);
+  });
+  // SEEDS and FROM widen the search.
   it('agrees with comparing every pair of originals on random histories', () => {
     const seen = { refused: 0, clean: 0, waited: 0, failed: 0, differ: [] as unknown[] };
     const from = Number(process.env['FROM'] ?? 0);
