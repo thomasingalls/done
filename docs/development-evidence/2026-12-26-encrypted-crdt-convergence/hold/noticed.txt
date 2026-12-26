@@ -1,0 +1,11 @@
+ordinary publisher-stopped position 0 text B!_ conflict shown true after reopening false read-only false
+reduced received position 1 text B!_ conflict shown false after reopening false read-only false
+✔ creation across cuts (5670.999166ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6079.0215

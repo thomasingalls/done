@@ -1,0 +1,13 @@
+before any snapshot: both originals readable, disputed, held
+snapshot 1: produced and admitted without a refusal, keeping one of the two letters
+snapshot 2, then prune: neither original can be read any more
+new reader, full rule: no dispute left to find, the surviving letter was deleted
+✔ creation across cuts (6656.656458ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7168.782167
