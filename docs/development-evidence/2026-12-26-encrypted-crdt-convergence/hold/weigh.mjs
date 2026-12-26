@@ -5,10 +5,14 @@
 const key = (client, clock) => client + ':' + clock;
 
 /** kept: raw frames this device already holds. incoming: [{ publisher, position, updates }],
- * complete up to one service cut. hidden: ids that exist only in this device's own writing and
- * were never offered to the service. settled: ids that every honest device started from. A later
+ * complete up to one service cut. Two marks describe evidence that is compared and never admitted
+ * here. `reference`: a device handoff or this device's own stream. `own`: written under this
+ * device's credential. hidden: ids in this device's own writing that it has not offered. One found
+ * identically in evidence marked `own` was offered after all, by an earlier life of this copy.
+ * settled: ids that every honest device had before it could read anything else. A later
  * contradictory claim to one of those cannot change what honest edits mean by it, so only its
- * own stream stops. omit: remove one rule, for negative controls only.
+ * own stream stops. An admitted snapshot does NOT meet that condition. See settled.mjs.
+ * omit: remove one rule, for negative controls only.
  * Returns the disputed ids and, per publisher, the last position that may be admitted. */
 export function weigh(lib, kept, incoming, { hidden = new Set(), settled = new Set(), omit } = {}) {
   const { Y, decode, overlap } = lib;
@@ -28,9 +32,9 @@ export function weigh(lib, kept, incoming, { hidden = new Set(), settled = new S
     return frame;
   };
   for (const bytes of kept) read(bytes);
-  const updates = incoming.flatMap(({ publisher, position, updates }) =>
+  const updates = incoming.flatMap(({ publisher, position, updates, own, reference }) =>
     updates.map((bytes) => {
-      const update = { publisher, position, held: undefined };
+      const update = { publisher, position, own, reference, held: undefined };
       update.frame = read(bytes, update);
       return update;
     }),
@@ -76,11 +80,16 @@ export function weigh(lib, kept, incoming, { hidden = new Set(), settled = new S
         for (const { clock, len } of ranges)
           for (let i = 0; i < len; i++) update.refs.push(['delete', key(client, clock + i)]);
   }
-  // 3. Nobody else can have seen a hidden id, so an update that names one means something else.
+  // 3. Nobody else can have seen a hidden id. Another device that names or creates one means
+  // something else, even if its creation looks exactly the same.
   if (omit !== 'hidden')
-    for (const update of updates)
-      for (const [, id] of update.refs)
-        if (hidden.has(id) && !claims.get(id)?.some((c) => c.update)) disputed.add(id);
+    for (const update of updates) {
+      if (update.own) continue;
+      for (const id of [...update.made.map((m) => m.id), ...update.refs.map(([, ref]) => ref)])
+        if (hidden.has(id) && !claims.get(id)?.some((c) => c.update?.own)) disputed.add(id);
+    }
+  const supplied = (id) =>
+    local.has(id) || claims.get(id)?.some((c) => !c.update.reference && !c.update.held);
   // 4. Follow the consequences to a fixed point. Publisher order is part of the signed protocol:
   // nothing after a held position can be admitted.
   const blocked = new Set(disputed);
@@ -93,7 +102,7 @@ export function weigh(lib, kept, incoming, { hidden = new Set(), settled = new S
       }
     };
     const hold = (update, reason) => {
-      if (!update.held) {
+      if (!update.held && !update.reference) {
         update.held = reason;
         changed = true;
       }
@@ -106,7 +115,9 @@ export function weigh(lib, kept, incoming, { hidden = new Set(), settled = new S
       if (update.made.some(({ id }) => blocked.has(id))) hold(update, 'claims');
       const ref = update.refs.find(([, id]) => blocked.has(id));
       if (ref) hold(update, ref[0]);
-      if (update.refs.some(([, id]) => !claims.has(id))) hold(update, 'unresolved');
+      // A handoff can show what an update means. Only an admissible update can supply it.
+      if (update.refs.some(([, id]) => (omit === 'supply' ? !claims.has(id) : !supplied(id))))
+        hold(update, 'unresolved');
       if (
         updates.some(
           (u) => u.publisher === update.publisher && u.position < update.position && u.held,
@@ -120,15 +131,10 @@ export function weigh(lib, kept, incoming, { hidden = new Set(), settled = new S
       )
         hold(update, 'position');
     }
-    if (omit !== 'absent')
-      for (const update of updates)
-        if (update.held)
-          for (const { id } of update.made)
-            if (!local.has(id) && claims.get(id).every((c) => c.update.held)) block(id);
   }
   const ceilings = {};
-  for (const { publisher, position } of incoming)
-    ceilings[publisher] = Math.max(ceilings[publisher] ?? 0, position);
+  for (const { publisher, position, reference } of incoming)
+    if (!reference) ceilings[publisher] = Math.max(ceilings[publisher] ?? 0, position);
   for (const { publisher, position, held } of updates)
     if (held) ceilings[publisher] = Math.min(ceilings[publisher], position - 1);
   return {

@@ -1,0 +1,13 @@
+private comparing content only progress _ disputed none
+private full rule trial-hold B!_ disputed 73:0,73:1
+private-reduced full rule trial-hold B!_ disputed 73:0,73:1
+uploaded full rule progress _ disputed none
+✔ creation across cuts (5111.156708ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5496.52675

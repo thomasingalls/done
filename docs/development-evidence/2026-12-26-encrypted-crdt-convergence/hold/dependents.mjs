@@ -3,28 +3,9 @@
 // that edit, so every peer update is byte-identical in both runs and any visible difference
 // after admission is damage caused by the shared identifier.
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
-import { build } from 'vite';
 import { weigh } from './weigh.mjs';
+import { lib, idsOf } from './lib.mjs';
 
-const bundle = await build({
-  configFile: false,
-  logLevel: 'error',
-  build: {
-    write: false,
-    minify: false,
-    target: 'esnext',
-    lib: {
-      entry: fileURLToPath(new URL('./weigh-bindings.mjs', import.meta.url)),
-      formats: ['es'],
-    },
-    rolldownOptions: { output: { codeSplitting: false } },
-  },
-});
-const { output } = Array.isArray(bundle) ? bundle[0] : bundle;
-const lib = await import(
-  'data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64')
-);
 const { Y, hasPendingUpdates } = lib;
 const seeds = Number(process.env.SEEDS ?? 4000);
 const random = (seed) => () => {
@@ -34,7 +15,8 @@ const random = (seed) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-function history(seed) {
+// `identical` makes both devices type the same text at the same place, byte for byte.
+function history(seed, identical = false) {
   const next = random(seed),
     pick = (n) => Math.floor(next() * n);
   // Unique content keeps two independent creations distinguishable. Identical ones are not.
@@ -100,12 +82,19 @@ function history(seed) {
   run(pick(4));
   // The receiver stops reading here, then types. Another device starts writer 73 as well.
   const known = ledger.length;
-  const both = pick(2) ? 'card' : 'insert';
+  const both = pick(2) && !identical ? 'card' : 'insert';
   const author = peers[0];
   const length = 1 + pick(3);
   catchUp(author, ledger.length);
   author.doc.clientID = 73;
-  for (let i = 0; i < length; i++) publish(author, i ? kinds[pick(kinds.length)] : both);
+  let same;
+  if (identical) {
+    same = { at: pick(author.doc.getText('master').length + 1), text: letters(length) };
+    const updates = edit(author.doc, () => author.doc.getText('master').insert(same.at, same.text));
+    ledger.push({ publisher: author.writer, position: ++author.n, updates });
+  }
+  for (let i = identical ? 1 : 0; i < length; i++)
+    publish(author, i ? kinds[pick(kinds.length)] : both);
   author.doc.clientID = author.writer;
   if (pick(4)) catchUp(peers[1], ledger.length);
   run(4 + pick(8));
@@ -118,7 +107,8 @@ function history(seed) {
     const doc = open(writer, held);
     const at = Math.floor(again() * (doc.getText('master').length + 1));
     const kept = edit(doc, () => {
-      if (both === 'card' && again() < 0.7) {
+      if (same) doc.getText('master').insert(same.at, same.text);
+      else if (both === 'card' && again() < 0.7) {
         const card = new Y.Map();
         const text = new Y.Text();
         text.insert(0, 'LOCAL');
@@ -127,17 +117,18 @@ function history(seed) {
       } else doc.getText('master').insert(at, 'XYZ'.slice(0, 1 + Math.floor(again() * 3)));
     });
     doc.clientID = 104;
+    if (same && writer === 73) assert.deepEqual(kept[0], ledger[known].updates[0]);
     kept.push(...edit(doc, () => doc.getText('master').insert(at, '!')));
     ({ glyph, cards } = save);
-    return { doc, kept: [start, ...held, ...kept] };
+    return { doc, kept: [start, ...held, ...kept], own: kept };
   };
-  return { local, incoming: ledger.slice(known), start };
+  return { local, incoming: ledger.slice(known), start, same };
 }
 const view = (doc) =>
   JSON.stringify([doc.getText('master').toString(), doc.getMap('cards').toJSON()]);
 
-function check(seed, { omit, all, blind, publisher } = {}) {
-  const { local, incoming } = history(seed);
+function check(seed, { omit, all, blind, publisher, identical, hidden } = {}) {
+  const { local, incoming, same } = history(seed, identical);
   const real = local(73),
     twin = local(74);
   assert.equal(view(real.doc), view(twin.doc));
@@ -147,7 +138,12 @@ function check(seed, { omit, all, blind, publisher } = {}) {
         ({ updates }) => !lib.decode(updates[0]).structs.some((s) => s.id.client === 73),
       )
     : incoming;
-  const verdict = weigh(lib, real.kept, evidence, { omit });
+  // In these histories the local edit was never offered, which the device knows.
+  const unoffered = new Set(real.own.flatMap((b) => [...idsOf(b)]));
+  const verdict = weigh(lib, real.kept, evidence, {
+    omit,
+    ...(hidden ? { hidden: unoffered } : {}),
+  });
   // `publisher` stops only a stream that itself makes a contradictory claim, as decided on
   // November 30. Healthy streams continue.
   const stopped = new Map();
@@ -177,6 +173,14 @@ function check(seed, { omit, all, blind, publisher } = {}) {
   return {
     damaged: view(real.doc) !== view(twin.doc),
     pending,
+    // The twin still shows what this person typed and this copy shows none or only part of it.
+    lost:
+      !!same &&
+      [...same.text].some(
+        (c) =>
+          twin.doc.getText('master').toString().includes(c) &&
+          !real.doc.getText('master').toString().includes(c),
+      ),
     admitted: allowed.length,
     offered: incoming.length,
     disputed: verdict.disputed.length,
@@ -184,12 +188,21 @@ function check(seed, { omit, all, blind, publisher } = {}) {
   };
 }
 function sweep(options) {
-  const total = { damaged: 0, pending: 0, either: 0, admitted: 0, offered: 0, undisputed: 0 };
+  const total = {
+    damaged: 0,
+    lost: 0,
+    pending: 0,
+    either: 0,
+    admitted: 0,
+    offered: 0,
+    undisputed: 0,
+  };
   const reasons = {};
   for (let seed = 1; seed <= seeds; seed++) {
     const r = check(seed, options);
     total.damaged += Number(r.damaged);
     total.pending += Number(r.pending);
+    total.lost += Number(r.lost);
     total.either += Number(r.damaged || r.pending);
     total.admitted += r.admitted;
     total.offered += r.offered;
@@ -208,9 +221,7 @@ function forged(seed, rule) {
   other.getText('master').insert(0, 'forged');
   const claim = Y.encodeStateAsUpdate(other);
   const all = [{ publisher: 999, position: 1, updates: [claim] }, ...incoming];
-  const settled = new Set();
-  for (const s of lib.decode(start).structs)
-    for (let i = 0; i < s.length; i++) settled.add(s.id.client + ':' + (s.id.clock + i));
+  const settled = idsOf(start);
   const { ceilings } = weigh(lib, kept, all, rule === 'settled' ? { settled } : {});
   const doc = new Y.Doc({ gc: false }),
     clean = new Y.Doc({ gc: false });
@@ -250,7 +261,7 @@ console.log('held because', scoped.reasons, 'histories without a dispute', scope
 assert.equal(scoped.damaged, 0);
 assert.equal(scoped.pending, 0);
 assert(scoped.admitted > 0);
-for (const omit of ['delete', 'origin', 'right', 'parent', 'continuation', 'absent']) {
+for (const omit of ['delete', 'origin', 'right', 'parent', 'continuation', 'supply']) {
   const r = sweep({ omit });
   show('without ' + omit, r);
   assert(r.either > 0, omit + ' made no difference');
@@ -269,3 +280,23 @@ for (const rule of ['symmetric', 'settled']) {
   if (rule === 'settled') assert.equal(total.admitted, total.offered);
   else assert(total.admitted < total.offered);
 }
+// Both devices type exactly the same text at the same identifier. Content alone cannot show it.
+const alike = sweep({ identical: true });
+console.log(
+  'identical text, compared by content: typed text lost',
+  alike.lost,
+  'disputes',
+  seeds - alike.undisputed,
+);
+assert(alike.lost > 0);
+assert.equal(alike.undisputed, seeds);
+const never = sweep({ identical: true, hidden: true });
+console.log(
+  'identical text, never offered: typed text lost',
+  never.lost,
+  'damaged',
+  never.damaged,
+  'admitted',
+  never.admitted + '/' + never.offered,
+);
+assert.equal(never.lost + never.damaged + never.pending, 0);

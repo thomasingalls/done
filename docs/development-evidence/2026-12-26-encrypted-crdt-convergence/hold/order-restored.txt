@@ -1,0 +1,15 @@
+the copy that wrote C: genuine deletion applied, ?_
+restored copy, first version of the rule: deletion of C removed B, !_
+restored-reduced copy, own stream read as evidence: held, B!_ at 0/0, same after reopening
+restored copy, own stream read as evidence: held, B!_ at 0/0, same after reopening
+then it tries to upload: signed fork kept, nothing accepted, B!_ still shown
+restored copy with other writing: waits at 0/0, D_ untouched, nothing pending
+✔ creation across cuts (6801.36025ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7182.671125

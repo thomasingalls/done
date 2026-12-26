@@ -2,13 +2,15 @@ Histories 4000
 no hold                  damaged  4000 pending     0 admitted 38013/38013
 stop its publisher only  damaged  1785 pending  3047 admitted 20067/38013
 computed hold            damaged     0 pending     0 admitted 10101/38013
-held because { claims: 14151, order: 12366, delete: 1395 } histories without a dispute 0
+held because { claims: 12796, order: 9817, unresolved: 4079, delete: 1220 } histories without a dispute 0
 without delete           damaged   223 pending   472 admitted 10945/38013
 without origin           damaged   209 pending   450 admitted 10965/38013
 without right            damaged   271 pending   442 admitted 10953/38013
 without parent           damaged   930 pending  1696 admitted 14712/38013
 without continuation     damaged   485 pending   492 admitted 11200/38013
-without absent           damaged     0 pending   941 admitted 12209/38013
+without supply           damaged     0 pending   941 admitted 12209/38013
 evidence misses A        damaged  3881 pending   143 admitted 32883/38013
 forged base, symmetric   damaged     0 pending     0 admitted 14796/38013
 forged base, settled     damaged     0 pending     0 admitted 38013/38013
+identical text, compared by content: typed text lost 687 disputes 0
+identical text, never offered: typed text lost 0 damaged 0 admitted 11875/38124

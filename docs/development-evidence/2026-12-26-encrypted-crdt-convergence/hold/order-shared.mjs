@@ -43,7 +43,7 @@ export async function check(env) {
   for (const [name, options, kind, expected] of [
     ['shared', {}, 'progress', '!'],
     ['stale', {}, 'progress', '!'],
-    ['stale', { ignoreOwnHead: true }, 'trial-hold', 'B!'],
+    ['stale', { ownStream: false, ignoreOwnHead: true }, 'trial-hold', 'B!'],
   ]) {
     await d.restore(name, 92);
     await r.arm({ rule: 'whole', ...options });
@@ -54,7 +54,7 @@ export async function check(env) {
     position(await r.cut(), 0, Number(kind === 'progress'));
     console.log(
       name === 'shared' ? 'uploaded copy' : 'copy restored from before the upload',
-      options.ignoreOwnHead ? 'ignoring its own accepted position' : '',
+      options.ignoreOwnHead ? 'ignoring its own stream' : '',
       'genuine deletion of B:',
       kind,
       expected + '_',

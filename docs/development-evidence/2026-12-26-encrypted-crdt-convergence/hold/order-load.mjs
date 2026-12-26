@@ -105,12 +105,17 @@ function rule(source, id) {
                 eraseCapsule(capsule);
               }
             }
+            // Read this device's own stream too. A copy restored from a backup shares it with the
+            // copy that kept writing, and the position alone does not say what was uploaded.
             return {
               own,
               accepted: v.delivery.acceptedThrough,
               installed: v.inbound.installedHistory?.hash,
               peers: cut.heads
-                .filter((h) => h.credentialId !== base.publisher.id)
+                .filter(
+                  (h) =>
+                    h.credentialId !== base.publisher.id || globalThis.trial.ownStream !== false,
+                )
                 .map((h) => ({
                   head: h,
                   prefix: { ...publisherState(v.inbound, base, h.credentialId).prefix },
@@ -185,6 +190,7 @@ function rule(source, id) {
               publisher: head.credentialId,
               position: v.position,
               updates: v.updates.map((b) => b.slice()),
+              ...(head.credentialId === base.publisher.id ? { own: true, reference: true } : {}),
             });
             Object.assign(from, {
               position: v.position,
@@ -193,11 +199,76 @@ function rule(source, id) {
             });
           }
         }
-        const ownHead = cut.heads.find((h) => h.credentialId === base.publisher.id);
+        // Writing can reach a new device through its handoff before any stream carries it. The same
+        // signed reply lists every handoff. Open each with the application's own reader.
         const { Y } = await network.wait(() => import('./yjs'));
+        if (globalThis.trial.handoffs !== false) {
+          const { openReplacementCheckpoint } = await network.wait(
+            () => import('./replacementCheckpoint'),
+          );
+          const { historyMembershipAt } = await network.wait(
+            () => import('../../account-protocol/admissionHistory'),
+          );
+          for (const ref of cut.sources) {
+            // This fixture's reader began from the original handoff, so it holds that one already.
+            if (ref.kind === 'original') continue;
+            if (ref.kind !== 'replacement') throw Error('Unexpected generated handoff');
+            const request = await runCaptureTask(async (task) => {
+              await assertCurrent(task);
+              const r = parseHistoryExchange({
+                v: 1,
+                kind: 'history-checkpoint-request',
+                workspaceId: base.authority.workspace,
+                lineageId: base.authority.lineage,
+                epoch: base.authority.tip,
+                head: base.authority.head,
+                credentialId: base.reader.id,
+                nonce: hex(random(32)),
+                expiresAt: Date.now() + HISTORY_EXCHANGE_REQUEST_LIFETIME_MS,
+                action: 'source',
+                payload: ref.head,
+                signature: '00'.repeat(64),
+              });
+              const message = await historyExchangeMessage(r);
+              r.signature = hex(
+                new Uint8Array(
+                  await task.wait(() => subtleFor(task).sign('Ed25519', signer, message)),
+                ),
+              );
+              return r;
+            });
+            const exchange = createHistoryTransport(
+              checkpointAuthority(base),
+              access,
+              network.signal,
+            );
+            const page = await network.wait(() => exchange(request));
+            if (page.source.ref.hash !== ref.hash) throw Error('Handoff changed');
+            const doc = await openReplacementCheckpoint(
+              page.source.checkpoint,
+              base.generationKey,
+              historyMembershipAt(base.history, ref.epoch),
+            );
+            const { producer } = page.source.checkpoint.manifest;
+            incoming.push({
+              publisher: 'handoff ' + ref.epoch,
+              position: 1,
+              updates: [new Uint8Array(Y.encodeStateAsUpdate(doc))],
+              reference: true,
+              own: producer === base.publisher.id,
+            });
+            doc.destroy();
+          }
+        }
+        const ownHead = cut.heads.find((h) => h.credentialId === base.publisher.id);
         const hidden = [];
-        // A restored copy may not know its own later uploads. The same cut reveals them.
-        if ((ownHead?.position ?? 0) <= local.accepted || globalThis.trial.ignoreOwnHead)
+        // Controls only. The first version of this rule dropped the protection for all local
+        // writing whenever its own accepted position was ahead of what it knew.
+        const relaxed =
+          globalThis.trial.ownStream === false &&
+          !globalThis.trial.ignoreOwnHead &&
+          (ownHead?.position ?? 0) > local.accepted;
+        if (!relaxed)
           for (const bytes of local.own)
             for (const s of Y.decodeUpdate(bytes).structs)
               for (let i = 0; i < s.length; i++) hidden.push(s.id.client + ':' + (s.id.clock + i));

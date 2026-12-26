@@ -1,6 +1,6 @@
 ordinary pruned A, failed snapshot read: waited, then admitted S only. B!_S at 0/1, same after cold reopen
 reduced pruned A, failed snapshot read: waited, then admitted S only. B!_S at 0/1, same after cold reopen
-✔ creation across cuts (7974.504333ms)
+✔ creation across cuts (8697.44125ms)
 ℹ tests 1
 ℹ suites 0
 ℹ pass 1
@@ -8,4 +8,4 @@ reduced pruned A, failed snapshot read: waited, then admitted S only. B!_S at 0/
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 8398.697458
+ℹ duration_ms 9225.46

@@ -1,6 +1,6 @@
 ordinary earlier catalog 0, signed cut read in full: held, B!_ at 0/0
 reduced earlier catalog 0, signed cut read in full: held, B!_ at 0/0
-✔ creation across cuts (6673.278958ms)
+✔ creation across cuts (7507.049125ms)
 ℹ tests 1
 ℹ suites 0
 ℹ pass 1
@@ -8,4 +8,4 @@ reduced earlier catalog 0, signed cut read in full: held, B!_ at 0/0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 7147.994625
+ℹ duration_ms 7989.588875
