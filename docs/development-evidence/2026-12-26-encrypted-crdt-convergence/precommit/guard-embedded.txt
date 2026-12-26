@@ -1,0 +1,19 @@
+ordinary | collision | first | coverage-identity-conflict | index true | saved 6 | originals 5 | peer 0/0 | unchanged disk, cold B! and export
+ordinary | collision | retry | coverage-identity-conflict | index true | saved 6 | originals 5 | peer 0/0 | unchanged disk, cold B! and export
+ordinary | observed | first | covered | index false | saved 6 | originals 5 | peer 2/0 | installed, cold text and export exact
+ordinary | recreated | first | covered | index false | saved 6 | originals 5 | peer 2/0 | installed, cold text and export exact
+ordinary | distinct | first | covered | index false | saved 6 | originals 5 | peer 2/0 | installed, cold text and export exact
+reduced | collision | first | coverage-identity-conflict | index - | saved 1 | originals 10 | peer 0/0 | unchanged disk, cold B! and export
+reduced | collision | retry | coverage-identity-conflict | index - | saved 1 | originals 10 | peer 0/0 | unchanged disk, cold B! and export
+reduced | observed | first | covered | index - | saved 1 | originals 9 | peer 2/0 | installed, cold text and export exact
+reduced | recreated | first | covered | index - | saved 1 | originals 10 | peer 2/0 | installed, cold text and export exact
+reduced | distinct | first | covered | index - | saved 1 | originals 10 | peer 2/0 | installed, cold text and export exact
+✔ creation across cuts (7346.1785ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7792.766333
