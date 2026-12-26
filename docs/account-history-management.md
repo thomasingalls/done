@@ -73,8 +73,13 @@ a refusal would keep a person from adding a device. A device without this change
 verifies as before, so where creating and verifying are done by two devices, one updated device that
 replays the originals is enough to stop a new snapshot. **An update does not cover earlier work:** a
 saved proposal or signed admission is resumed without a replay, a replay starts from the latest
-snapshot and never reads what it covers, and pruning compares nothing, so updated devices can still
-remove the last originals under an older snapshot. See the [phase 886 record](./development-evidence/2026-12-26-encrypted-crdt-convergence/hold/886-review.md) and the
+snapshot and never reads what it covers. So a prune looks for itself (phase 887): right before it is
+sent, by hand or automatically, the device reads every upload it would remove and every later one the
+latest snapshot covers, and compares them with each other and with that snapshot. A contradiction
+refuses with the same code and sends nothing. A lost read is retried like the prune. Each pair of
+snapshots is compared once while the owner stays open. Uploads under a generation key the device never
+had are linked and passed over. The service, its messages and stored progress are unchanged. See the
+[phase 887 record](./development-evidence/2026-12-26-encrypted-crdt-convergence/hold/887-before-pruning.md), the [phase 886 record](./development-evidence/2026-12-26-encrypted-crdt-convergence/hold/886-review.md) and the
 [phase 884 record](./development-evidence/2026-12-26-encrypted-crdt-convergence/hold/884-snapshot-check.md).
 
 2026-10-09. Bounded product implementation, with unsigned intermediate commits authorized.

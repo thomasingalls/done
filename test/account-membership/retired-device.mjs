@@ -75,12 +75,14 @@ export async function reducedDeviceInstall(
     x.authority.owner.exchangeHistoryCheckpoint(x.f.core, body),
   );
   let primaryWidths;
-  await page.exposeFunction('fixtureRead', async (bytes) => {
+  await page.exposeFunction('fixtureRead', async (bytes, allowPruned = false) => {
     if (primaryWidths) {
       const r = decodeInboundRequest(new Uint8Array(bytes));
       if (r.publisher === x.context.existing.id) primaryWidths.push([r.after, r.limit]);
     }
     const result = await x.authority.owner.readInbound(x.f.core, new Uint8Array(bytes));
+    // What the real route answers for uploads that were pruned (phase 887).
+    if (allowPruned && result.reason === 'unavailable') return result.reason;
     assert.equal(result.kind, 'decision');
     return [...result.bytes];
   });
@@ -238,9 +240,16 @@ export async function reducedDeviceInstall(
             headers: { 'Content-Type': 'application/octet-stream' },
           });
         }
-        if (individualFallback && path === '/account/delivery/read-v2-batch') return new Response(null, { status: 404 });
+        if (individualFallback && path === '/account/delivery/read-v2-batch')
+          return new Response(null, { status: 404 });
         if (path === '/account/delivery/read-v2') {
-          return new Response(new Uint8Array(await fixtureRead([...init.body])), {
+          const reply = await fixtureRead([...init.body], true);
+          if (reply === 'unavailable')
+            return new Response(JSON.stringify({ v: 1, kind: 'unknown', reason: reply }), {
+              status: 409,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          return new Response(new Uint8Array(reply), {
             headers: { 'Content-Type': 'application/octet-stream' },
           });
         }
@@ -251,8 +260,22 @@ export async function reducedDeviceInstall(
   if (checkOrdinaryConflict === 'snapshot') {
     const { checkSnapshotContradiction } = await import('./snapshot-contradiction.mjs');
     return checkSnapshotContradiction({
-      t, page, x, f, c, Y, source, actors, send, request, prv, open, connectTransport, pending,
-      authorityForHistory, admitNext,
+      t,
+      page,
+      x,
+      f,
+      c,
+      Y,
+      source,
+      actors,
+      send,
+      request,
+      prv,
+      open,
+      connectTransport,
+      pending,
+      authorityForHistory,
+      admitNext,
     });
   }
   if (checkOrdinaryConflict) {
@@ -402,17 +425,21 @@ export async function reducedDeviceInstall(
       await page.evaluate(async () => {
         const w = globalThis.retiredDevice.workspace;
         const at = w.read().master.length;
-        await w.text({kind:'master'}).input({name:'insert',text:'Own suffix.'},
-          {ranges:[{anchor:at,head:at}],main:0}).accepted;
+        await w
+          .text({ kind: 'master' })
+          .input(
+            { name: 'insert', text: 'Own suffix.' },
+            { ranges: [{ anchor: at, head: at }], main: 0 },
+          ).accepted;
         await w.whenDurable();
-        for (let i=0; i<12; i++) {
-          const step=await globalThis.drainOne();
+        for (let i = 0; i < 12; i++) {
+          const step = await globalThis.drainOne();
           if (step.kind === 'idle') return;
           if (step.kind !== 'progress') throw Error('Invalid own-suffix fixture');
         }
         throw Error('Unsettled own-suffix fixture');
       });
-      await new Promise(resolve => setTimeout(resolve, 400));
+      await new Promise((resolve) => setTimeout(resolve, 400));
     }
     if (process.env.FOLD_FAULT) {
       const refused = await page.evaluate(async () => {
@@ -447,8 +474,8 @@ export async function reducedDeviceInstall(
     if (process.env.FOLD_READBACK === 'suffix') {
       row.incrementalInstalls = await page.evaluate(() => globalThis.foldExtensionCount ?? 0);
       if (process.env.FOLD_FORCE_DECLINE) {
-        row.fullRetries = await page.evaluate(()=>globalThis.foldFallbacks ?? 0);
-        assert.equal(row.fullRetries,1);
+        row.fullRetries = await page.evaluate(() => globalThis.foldFallbacks ?? 0);
+        assert.equal(row.fullRetries, 1);
       }
       if (process.env.FOLD_COMPARE) {
         row.matchedFull = await page.evaluate(() => globalThis.foldCompared ?? 0);

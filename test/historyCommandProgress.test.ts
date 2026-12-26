@@ -44,8 +44,9 @@ it('names the steps of each command, for an account with one device and with sev
     'verify/several': ['check', 'verify', 'record'],
     'resume/one': ['send-saved', 'verify', 'record'],
     'resume/several': ['send-saved'],
-    'prune/one': ['check', 'prune'],
-    'prune/several': ['check', 'prune'],
+    // Phase 887: a prune first reads what it would remove.
+    'prune/one': ['check', 'verify', 'prune'],
+    'prune/several': ['check', 'verify', 'prune'],
     'discard/one': ['check', 'discard'],
     'discard/several': ['check', 'discard'],
     'inspect/one': ['check'],
@@ -555,4 +556,33 @@ it('tells its listeners at most four times a second however fast the replay goes
   await vi.advanceTimersByTimeAsync(10 * HISTORY_COMMAND_PUBLISH_MS);
   expect(told).toHaveLength(before);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it('phase 887: a prune counts the uploads it compares, and one that needs no comparison goes straight on', () => {
+  const read = (action: string): HistoryCommandEvent => ({ kind: 'exchange', action });
+  const replay = (completed: number): HistoryCommandEvent => ({
+    kind: 'replay',
+    progress: { stage: 'history', completed, total: 24 },
+  });
+  const { after } = feed('prune', 2, [
+    [0, { kind: 'begin', devices: 2 }],
+    [1, read('read')],
+    [2, { kind: 'compare' }],
+    [3, replay(0)],
+    [4, replay(8)],
+    [5, read('prune-step')],
+  ]);
+  expect(after.map((f) => [f.activity, f.step, f.checked, f.total])).toEqual([
+    ['check', 1, undefined, undefined],
+    ['verify', 2, undefined, undefined],
+    ['verify', 2, 0, 24],
+    ['verify', 2, 8, 24],
+    ['prune', 3, undefined, undefined],
+  ]);
+  const known = feed('prune', 2, [
+    [0, { kind: 'begin', devices: 2 }],
+    [1, read('read')],
+    [2, read('prune')],
+  ]).after.at(-1)!;
+  expect([known.activity, known.step, known.steps]).toEqual(['prune', 3, 3]);
 });

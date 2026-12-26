@@ -9735,4 +9735,20 @@ Choices made while building, for the operator to correct:
 2. Adding a device is not refused. Its handoff keeps one edit silently, as before. Account recovery is unchanged for the same reason. Reporting the conflict in those two places is a separate design in the backlog.
 3. Automatic history stops for the session. The next opening tries again and replays again, because nothing about the refusal is saved.
 
-[Phase 884](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/884-snapshot-check.md). Corrected in [phase 886](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/886-review.md): the first version missed some contradictions, and snapshots from before the update are not covered.
+[Phase 884](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/884-snapshot-check.md). Corrected in [phase 886](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/886-review.md): the first version missed some contradictions, and snapshots from before the update were not covered.
+
+### 2026-12-26 — Compare what a prune removes before it is sent
+
+Shown that two updated devices can still prune both sides of a contradiction when they build on a snapshot an older build made, and asked whether to build a check before pruning first and then the reduced-device check, the operator answered:
+
+> yes, build the pruning check first, then the reduced-device check
+
+A device compares the uploads that a prune would remove before it sends the prune, whichever build made the snapshots. No stored format, message or service behavior changes.
+
+Choices made while building, for the operator to correct:
+
+1. Uploads under a key that the device never had are passed over, so that an account with only such devices can still prune.
+2. The later uploads that the latest snapshot covers are read too. That doubles the reading and guards one rare case.
+3. The progress text reuses “reading uploads to verify the snapshot”. No new wording was written.
+
+[Phase 887](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/887-before-pruning.md).

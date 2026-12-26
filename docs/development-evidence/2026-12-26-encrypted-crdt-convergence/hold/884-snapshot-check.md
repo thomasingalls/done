@@ -2,7 +2,7 @@
 
 **Creating and verifying a service snapshot now refuse a history that contradicts itself.** This is a product change. Until now both kept one edit silently, and pruning then removed the only evidence ([879](879-lost-evidence.md), [881](881-commands.md)).
 
-> **Corrected in [phase 886](886-review.md).** A review found contradictions this version missed, and the comparison was rewritten. The memory figures below were wrong. Snapshots made before the update are not covered.
+> **Corrected in [phase 886](886-review.md).** A review found contradictions this version missed, and the comparison was rewritten. The memory figures below were wrong. Snapshots made before the update are covered by [phase 887](887-before-pruning.md).
 
 26 December 2026 · patch 0285 · [comparison](../../../../src/crdt/replayIdentity.ts) · [replay](../../../../src/crdt/historySource.ts) · [contract](../../../account-history-management.md) · [decision](../../../decisions.md).
 

@@ -438,10 +438,12 @@ export async function devices(t, count = 2, { http = false } = {}) {
       after = null,
       prepareFault = null,
       admitFault = null,
+      compareFault = null,
       // Phase 571: this device as the released build (dc6003f2d) behaves, frozen in test code.
       releaseLocal = null,
       releaseVerifier = false;
     const sent = [],
+      compared = [],
       refusals = [],
       signer = async (bytes) => signed(role.key, bytes),
       remote = network?.connect(membership, role.id, signer);
@@ -493,6 +495,11 @@ export async function devices(t, count = 2, { http = false } = {}) {
           signer,
         );
       },
+      // Phase 887: what the comparison itself does is in pruned-originals.test.mjs.
+      async beforePrune(latest, previous) {
+        compared.push([latest.manifest.sequence, previous.manifest.sequence]);
+        if (compareFault) throw compareFault;
+      },
     };
     const io = {
       signal: new AbortController().signal,
@@ -529,6 +536,8 @@ export async function devices(t, count = 2, { http = false } = {}) {
       id: role.id,
       name: role.name,
       sent,
+      /** Phase 887: the pair of sequences each prune was asked to compare first. */
+      compared,
       refusals,
       run: (command) => c.runHistoryMaintenance(owner, command, io),
       retainAdmissionForPrune() {
@@ -557,6 +566,9 @@ export async function devices(t, count = 2, { http = false } = {}) {
       },
       failAdmit(error) {
         admitFault = error;
+      },
+      failCompare(error) {
+        compareFault = error;
       },
       /** Prepare as the released producer did: the account's accepted writing merged with `local`,
        * this device's own document (phase 571). `null` returns to this build's producer. */
@@ -600,6 +612,13 @@ export async function devices(t, count = 2, { http = false } = {}) {
     x,
     p,
     membership,
+    /** The verified membership timeline of all devices, and the proofs it was read from. */
+    history,
+    proofs: {
+      successor: x.successor,
+      certification: x.certification,
+      continuations: third?.continuations ?? [],
+    },
     /** The writing every device's replay stands for (this fixture's accepted replay), and its key. */
     doc,
     generationKey,

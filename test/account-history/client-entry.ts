@@ -36,6 +36,8 @@ export {
 export * from '../../src/account/syncRefusal';
 export { SYNC_REFUSAL_MESSAGES, syncRefusalMessage } from '../../src/ui/syncRefusalMessages';
 export { readHistorySource } from '../../src/crdt/historySource';
+export { comparePrunedOriginals } from '../../src/crdt/prunedOriginals';
+export { runHistoryCommand } from '../../src/crdt/historyCommand';
 export { CoverageIdentityConflict } from '../../src/crdt/localBaselineError';
 export * from '../../src/account/historyReplayBound';
 export { createContentCheckpoint } from '../../src/crdt/contentCheckpoint';

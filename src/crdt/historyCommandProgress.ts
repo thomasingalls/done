@@ -20,7 +20,8 @@ import { SESSION_ALLOWANCE } from '../account/requestPacing';
  *   building it;
  * - `send`: the pending read, saving the snapshot and publishing it;
  * - `verify`: the baseline read and the replay that verifies a snapshot, and signing the
- *   verification;
+ *   verification; for Prune, reading the uploads the two snapshots cover and comparing them
+ *   (phase 887);
  * - `record`: saving the verification and sending it (admit);
  * - `send-saved`: publishing a snapshot saved earlier (Resume);
  * - `discard`: cancelling an unfinished snapshot on the service;
@@ -66,7 +67,7 @@ export function historyCommandPlan(
     case 'resume':
       return devices === 'one' ? ['send-saved', 'verify', 'record'] : ['send-saved'];
     case 'prune':
-      return ['check', 'prune'];
+      return ['check', 'verify', 'prune'];
     case 'discard':
       return ['check', 'discard'];
     case 'inspect':
@@ -97,6 +98,7 @@ function exchangeActivity(action: string): HistoryCommandActivity | undefined {
     case 'discard':
       return 'discard';
     case 'prune':
+    case 'prune-step':
       return 'prune';
     case 'admit':
       return 'record';
@@ -109,7 +111,8 @@ function exchangeActivity(action: string): HistoryCommandActivity | undefined {
  * is the opened membership's device count); `exchange` before each history exchange is handed to
  * the transport (each attempt), with its action; `answered` when an exchange or a replay read has
  * its reply; `replay` for each report of the replay's own progress hook; `prepare`/`prepared` and
- * `admit`/`admitted` around making and verifying a snapshot; `save` as a progress save begins;
+ * `admit`/`admitted` around making and verifying a snapshot, and `compare` before
+ * comparing the uploads a prune would remove; `save` as a progress save begins;
  * `waiting` when a paced request begins (or after a refusal, begins again) to wait for the
  * session's allowance, and `sending` when its attempt starts; `end` when the command ends, however
  * it ends. */
@@ -124,6 +127,7 @@ export type HistoryCommandEvent =
         | 'prepared'
         | 'admit'
         | 'admitted'
+        | 'compare'
         | 'save'
         | 'waiting'
         | 'sending'
@@ -253,6 +257,9 @@ export function trackHistoryCommand(
         return;
       case 'admitted':
         phase = 'admitted';
+        return;
+      case 'compare':
+        enter('verify', at);
         return;
       case 'replay': {
         const p = event.progress;

@@ -6,9 +6,10 @@
  * Since phase 575 each step is its own queued storage task (historyBesideSync.ts), and a progress
  * load is answered from what the command last read or wrote while the owner's custody is unchanged. */
 import { readHistorySource } from './historySource';
+import { comparePrunedOriginals } from './prunedOriginals';
 import { createHistoryCheckpoint, admitHistoryCheckpoint } from './historyCheckpoint';
 import { hasAutomaticServiceHistory } from '../account/automaticHistoryMaintenance';
-import { createHistoryTransport } from '../account/historyHttp';
+import { createHistoryTransport, HistoryTransportUnavailable } from '../account/historyHttp';
 import {
   privateDeliveryPost,
   recordPrivateTransportDiagnostic,
@@ -72,6 +73,10 @@ export interface HistoryCommandSteps<Task> {
    * (historyCommandProgress.ts). It is called synchronously and never awaited; whatever it throws
    * or returns is dropped. Nothing the command sends, saves or waits for depends on it. */
   observe?: HistoryCommandObserver;
+  /** Optional (phase 887): the owner's memory, until it closes, of the pair of snapshots whose
+   * uploads it last compared before a prune. What the pair covers never changes, so the slices of
+   * one prune are compared once. Without it every slice is compared. */
+  compared?: { pair?: string };
 }
 
 /** Phase 579: calls the observer for presentation only. A throw is dropped, a returned promise is
@@ -303,7 +308,7 @@ export async function runHistoryCommand<Task>(
           return reply;
         }
       : transport;
-    const read = async (request: Uint8Array<ArrayBuffer>) => {
+    const fetchPage = async (request: Uint8Array<ArrayBuffer>, expected?: Diagnostic['code']) => {
       let seen: Diagnostic['code'] | undefined;
       const page = await privateDeliveryPost(
         p.pin,
@@ -314,17 +319,19 @@ export async function runHistoryCommand<Task>(
         steps.signal,
         (d) => {
           seen = d.code;
-          recordPrivateTransportDiagnostic(d);
+          if (d.code !== expected) recordPrivateTransportDiagnostic(d);
         },
         true,
       );
       guard();
-      if (!page)
-        throw new HistoryRefusal(
-          readFailure(seen),
-          'Accepted writing is unavailable. Retry history maintenance when connected.',
-        );
-      note?.({ kind: 'answered' });
+      if (page || (expected && seen === expected)) note?.({ kind: 'answered' });
+      return { page, seen };
+    };
+    const unavailable =
+      'Accepted writing is unavailable. Retry history maintenance when connected.';
+    const read = async (request: Uint8Array<ArrayBuffer>) => {
+      const { page, seen } = await fetchPage(request);
+      if (!page) throw new HistoryRefusal(readFailure(seen), unavailable);
       return page;
     };
     // A proposal alone never establishes the baseline: independently retrieve its admission.
@@ -490,6 +497,36 @@ export async function runHistoryCommand<Task>(
             accepted.destroy();
             note?.({ kind: 'admitted' });
           }
+        },
+        beforePrune: async (latest, before) => {
+          const pair =
+            (await historyCheckpointHash(latest)) + (await historyCheckpointHash(before));
+          if (steps.compared?.pair === pair) return;
+          note?.({ kind: 'compare' });
+          await comparePrunedOriginals({
+            history: timeline.history,
+            authorityAt,
+            reader: {
+              id: source.producer,
+              publicKey: p.certificate.members.find((m) => m.id === source.producer)!.sPub,
+            },
+            keys: source.keys,
+            latest,
+            previous: before,
+            lifetime: { assertCurrent: guard },
+            sign,
+            // Uploads that earlier prunes removed are expected here. A lost connection is retried
+            // like the prune itself, which used to be the only request this command sent.
+            read: async (request) => {
+              const { page, seen } = await fetchPage(request, 'unavailable');
+              if (page) return page;
+              if (seen === 'unavailable') return undefined;
+              throw new HistoryTransportUnavailable(unavailable, { code: readFailure(seen) });
+            },
+            ...(request ? { request } : {}),
+            ...(note ? { progress: (progress) => note({ kind: 'replay', progress }) } : {}),
+          });
+          if (steps.compared) steps.compared.pair = pair;
         },
       },
       command,

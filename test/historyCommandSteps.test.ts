@@ -1819,7 +1819,9 @@ it('captures the staged join handoff, releases at its apply and refuses an unack
   const s = besideSync(await account(1));
   s.stage();
   let published = false;
-  const target = s.coordination.whenHandoffsSettled(s.session.signal).then(() => { published = true; });
+  const target = s.coordination.whenHandoffsSettled(s.session.signal).then(() => {
+    published = true;
+  });
   await Promise.resolve();
   expect(published).toBe(false);
   s.apply();
@@ -2721,7 +2723,7 @@ it('phase 579: the owner hands every history command, the page’s and the autom
     ),
     end = owner.indexOf('remove: (target: string) =>', start);
   expect(owner.slice(start, end)).toMatch(
-    /steps = \{\s+\.\.\.steps,\s+observe: historyProgress\.observer\(\s*typeof command === 'string' \? command : command\.command,?\s*\),?\s*\};\s+return runNativeHistoryMaintenance\(\s+steps,/,
+    /steps = \{\s+\.\.\.steps,\s+compared: comparedHistory,\s+observe: historyProgress\.observer\(\s*typeof command === 'string' \? command : command\.command,?\s*\),?\s*\};\s+return runNativeHistoryMaintenance\(\s+steps,/,
   );
   // Its view is on the devices the session bridge publishes, and the bridge watches it.
   expect(owner).toMatch(/historyCommand: historyProgress\.view,/);

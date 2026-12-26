@@ -3,6 +3,7 @@
 import { registerHooks } from 'node:module';
 import assert from 'node:assert/strict';
 import './refuse-load.mjs';
+import './unpruned-load.mjs';
 function before(source, id) {
   if (!id.endsWith('/src/crdt/historySource.ts')) return source;
   const site = 'input.acceptContradictions ? undefined : replayIdentity(doc)';

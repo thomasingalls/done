@@ -33,6 +33,7 @@ async function client(t, options) {
       admits++;
       return f.admit(cp);
     },
+    async beforePrune() {},
   };
   const io = {
     signal: signal.signal,

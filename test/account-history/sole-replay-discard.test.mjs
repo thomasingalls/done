@@ -55,6 +55,7 @@ async function legacyProposal(t) {
       credentialId: f.credential,
       sign: f.signer,
       prepare: assert.fail,
+      beforePrune: assert.fail,
       authorityAt: async () => f.membership,
       admit:
         attempt ??

@@ -113,6 +113,9 @@ export interface HistoryMaintenanceOwner {
   /** Independent cold replay; never sign merely because the producer or service signed. The
    * proposal must equal that replay (phase 571). */
   admit(checkpoint: HistoryCheckpoint): Promise<HistoryCheckpointAdmission>;
+  /** Called with the two admitted snapshots right before a prune is sent, for every slice. Compare
+   * the uploads it would remove, and throw to send nothing (phase 887). */
+  beforePrune(latest: HistoryCheckpoint, previous: HistoryCheckpoint): Promise<void>;
 }
 export interface HistoryMaintenanceIO {
   /** Keep this owner’s signed admission for the gated automatic prune after a manual Verify. */
@@ -247,6 +250,7 @@ export async function runHistoryMaintenance(
       sign: input.sign.bind(input),
       prepare: input.prepare.bind(input),
       admit: input.admit.bind(input),
+      beforePrune: input.beforePrune.bind(input),
     },
     guard = () => io.signal.throwIfAborted();
   guard();
@@ -693,6 +697,10 @@ export async function runHistoryMaintenance(
         canDiscard: false,
         tooLarge,
       };
+    // Nothing brings an upload back once this is sent, so whoever made these snapshots, and with
+    // whatever build, this device compares the uploads itself first (phase 887).
+    await owner.beforePrune(latestPair.checkpoint, previous.checkpoint);
+    guard();
     const page = await exchange(automatic ? 'prune-step' : 'prune', {
       latest: latestPair.catalog.latest,
       previous: latestPair.catalog.previous,

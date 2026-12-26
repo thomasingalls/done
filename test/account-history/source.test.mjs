@@ -294,6 +294,47 @@ test('a contradiction with writing that the rebuilt document no longer shows sti
     else (await replay).destroy();
   }
 });
+test('before a prune, uploads under a key this device never had are passed over, not refused (phase 887)', async (t) => {
+  const { f, input, authority, counts } = await fixture(t, { contradiction: true });
+  const { history } = await c.verifyMembershipChain(f.proofs, input.base),
+    doc = await c.readHistorySource({ ...input, acceptContradictions: true });
+  t.after(() => doc.destroy());
+  const make = (previous) =>
+    c.createHistoryCheckpoint(
+      doc,
+      f.key2,
+      authority,
+      input.producer,
+      input.heads,
+      previous,
+      input.sign,
+      input.sources,
+    );
+  const previous = await make(null),
+    latest = await make(previous);
+  const compare = (keys) =>
+    c.comparePrunedOriginals({
+      history,
+      authorityAt: async () => authority,
+      reader: {
+        id: input.producer,
+        publicKey: c
+          .membershipState(authority)
+          .certificate.members.find(({ id }) => id === input.producer).sPub,
+      },
+      keys,
+      latest,
+      previous,
+      lifetime: input.lifetime,
+      sign: input.sign,
+      read: input.read,
+    });
+  await assert.rejects(compare(input.keys), (cause) => cause instanceof c.CoverageIdentityConflict);
+  // Both uploads were made before the key changed. The later key opens only the snapshot.
+  const before = counts().requests;
+  await compare(new Map([[2, f.key2]]));
+  assert(counts().requests >= before + 4, 'both streams are still read and linked');
+});
 test('missing prefixes, false cuts, unresolved dependencies and missing keys never produce a source', async (t) => {
   for (const mode of ['missing', 'wrong-cut', 'pending', 'missing-key']) {
     const x = await fixture(t, { wrongCut: mode === 'wrong-cut', pending: mode === 'pending' });

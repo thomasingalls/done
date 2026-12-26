@@ -1,6 +1,6 @@
 # Phase 886 · Second review: two missed contradictions, and what an update leaves behind
 
-**The review was right. The check from phase 884 missed real contradictions, and now does not.** It also showed that updating is not enough: two updated devices can still prune the only evidence, if they build on a snapshot an older build made. That is not fixed.
+**The review was right. The check from phase 884 missed real contradictions, and now does not.** It also showed that updating is not enough: two updated devices could still prune the only evidence, if they built on a snapshot an older build made. That is fixed in [phase 887](887-before-pruning.md).
 
 26 December 2026 · patch 0287 · [review](review-0277-0286.md) · changes the app: [comparison](../../../../src/crdt/replayIdentity.ts) · [its tests](../../../../test/replayIdentity.test.ts) · [replay test](../../../../test/account-history/source.test.mjs).
 
@@ -50,7 +50,7 @@ The real History commands, with one switch standing for the update. Both contrad
 
 [Case](upgrade.mjs) · [output](upgrade.txt). A replay starts from the latest snapshot, so it never reads what that snapshot covers, and pruning compares nothing. Whether a prune runs in one step or in slices makes no difference by reading, since neither looks. An account whose originals are already pruned cannot be helped.
 
-**Candidate, not built:** before pruning, read the uploads about to be removed and compare them with the snapshot that replaces them. Pruning is the only step that cannot be undone, so one check there covers all three rows. It costs reading that stretch once more, unless the same session has just compared it. An older build can still prune without it.
+**Built since in [phase 887](887-before-pruning.md):** before pruning, read the uploads about to be removed and compare them with the snapshot that replaces them. Pruning is the only step that cannot be undone, so one check there covers all three rows. It costs reading that stretch once more, unless the same session has just compared it. An older build can still prune without it.
 
 ## The other points
 

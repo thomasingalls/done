@@ -1,0 +1,3 @@
+updated create and verify: done, sequence 2, pending none
+prune: refused coverage-identity-conflict, and again after reopening. Originals 4 then 4
+✔ creation across cuts (8823.001292ms)

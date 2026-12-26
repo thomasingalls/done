@@ -1,6 +1,6 @@
 /** Cold, independently authenticated checkpoint source. No local install, publication or deletion. */
 import { verifyCheckpointTimeline } from '../../account-protocol/checkpointTimeline';
-import { historyMembership, historyPublisher } from '../../account-protocol/admissionHistory';
+import { historyMembership } from '../../account-protocol/admissionHistory';
 import { membershipState } from '../../account-protocol/membership';
 import { verifyReceipt, same } from '../../account-protocol/admission';
 import { verifyBindingProof, type BindingProof } from '../../account-protocol/slot';
@@ -23,10 +23,6 @@ import {
   verifyHistoryCheckpointPage,
   type HistoryExchange,
 } from '../../account-protocol/historyExchange';
-import {
-  encodeInboundRequest,
-  inboundRequestMessage,
-} from '../../account-protocol/inboundTransport';
 import { openContentCheckpoint } from './contentCheckpoint';
 import { openReplacementCheckpoint } from './replacementCheckpoint';
 import {
@@ -37,15 +33,15 @@ import {
 } from '../../account-protocol/replacementCheckpoint';
 import { openRecoveryReading, type RecoveryReading } from './recoveryReading';
 import { openHistoryCheckpoint } from './historyCheckpoint';
-import { verifyHistoryPage, type InboundContext, type InboundLifetime } from './accountInbound';
-import { READ_COUNT_LIMIT } from '../../account-protocol/deliveryTransport';
+import type { InboundContext, InboundLifetime } from './accountInbound';
+import { historyStreams } from './historyStream';
 import { reportEnrollmentProgress, type HistoryReplayProgress } from '../lib/enrollmentProgress';
 import { fields, hkdf, hex, random, type Bytes } from './custodyCrypto';
 import { unhex } from '../../account-protocol/recovery';
 import { Y, genesisCoverage, genesisCoverageParts, hasPendingUpdates, type YDoc } from './yjs';
 import { replayIdentity } from './replayIdentity';
 import { actors } from './promotionGenesis';
-import { HISTORY_REPLAY_EVENTS, historyReplayTurns } from '../account/historyReplayBound';
+import { HISTORY_REPLAY_EVENTS } from '../account/historyReplayBound';
 import { historyReplaySender } from '../account/historyRequestLifetime';
 import { HistoryAccountMoved } from '../account/historyFailure';
 export { HISTORY_REPLAY_EVENTS };
@@ -425,107 +421,44 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
     );
     // A display count must not round a sum of individually safe authenticated positions.
     const total = Number.isSafeInteger(remaining) ? remaining : null;
-    const turns = historyReplayTurns(guard);
     let checkedEvents = 0;
     progress({ stage: 'history', completed: 0, total });
-    for (const cut of cuts) {
-      const before = baselineHeads.find((h) => h.credentialId === cut.credentialId) ?? {
-        position: 0,
-        link: '00'.repeat(32),
-      };
-      if (before.position === cut.position) continue;
-      const publisher = historyPublisher(history, cut.credentialId);
-      const context: InboundContext = {
-        baseline: { kind: baselineKind, id },
-        service: { id: p.pin.serviceId, origin: p.pin.origin },
-        authority: publisher.current,
-        history: publisher,
-        creatingCredential: publisher.credential,
-        reader: { id: producer, publicKey: member.sPub, active: true },
-        publisher: {
-          id: publisher.credential,
-          publicKey: publisher.signingKey,
-          principal: publisher.principal,
-          system: true,
-          active: true,
+    const streams = historyStreams({
+      history,
+      baseline: { kind: baselineKind, id },
+      reader: { id: producer, publicKey: member.sPub },
+      keys,
+      lifetime,
+      sign,
+      send: sendReplay,
+    });
+    const accepted = doc;
+    for (const cut of cuts)
+      await streams.read(
+        cut,
+        baselineHeads.find((h) => h.credentialId === cut.credentialId) ?? {
+          position: 0,
+          link: '00'.repeat(32),
         },
-        generation: p.generation,
-        generationKey: keys.get(p.generation)!,
-        retainedGenerationKeys: new Map([...keys].filter(([g]) => g < p.generation)),
-        prefix: { position: before.position, link: before.link, observedThrough: before.position },
-      };
-      while (context.prefix.position < cut.position) {
-        guard();
-        const limit = Math.min(
-          READ_COUNT_LIMIT,
-          cut.position - context.prefix.position,
-          turns.remaining,
-        );
-        const after = context.prefix.position;
-        let request: Bytes | undefined,
-          pages: readonly Bytes[] = [],
-          result: Awaited<ReturnType<typeof verifyHistoryPage>> | undefined;
-        try {
-          // Phase 578: built and signed inside the attempt, so a wait for the allowance comes before
-          // signing, and a request refused for capacity is signed afresh.
-          ({ request, pages } = await sendReplay(
-            async (expires) => {
-              const body = {
-                serviceId: p.pin.serviceId,
-                origin: p.pin.origin,
-                workspace: p.workspaceId,
-                reader: producer,
-                publisher: publisher.credential,
-                lineage: p.lineageId,
-                head: p.head,
-                epoch: p.epoch,
-                after,
-                limit,
-                nonce: hex(random(32)),
-                expires,
-                signature: '00'.repeat(64),
-              };
-              body.signature = await sign(inboundRequestMessage(body));
-              return body;
-            },
-            async (body) => {
-              const request = encodeInboundRequest(body);
-              try {
-                guard();
-                // A byte-limited page can be shorter than its requested entry count. Its verified
-                // next position determines the next request; never speculate a fixed stride.
-                return {
-                  request,
-                  pages: readBatch ? await readBatch([request]) : [await read(request)],
-                };
-              } catch (cause) {
-                request.fill(0);
-                throw cause;
-              }
-            },
-          ));
-          guard();
-          if (pages.length !== 1) throw Error('Unexpected history read pages');
-          result = await verifyHistoryPage(context, request, pages[0]!, cut, lifetime);
-          for (const bytes of result.updates) {
+        async (request) => {
+          if (!readBatch) return read(request);
+          const pages = await readBatch([request]);
+          if (pages.length === 1) return pages[0]!;
+          for (const page of pages) page.fill(0);
+          throw Error('Unexpected history read pages');
+        },
+        (updates) => {
+          for (const bytes of updates) {
             addBytes(bytes.length);
             compare?.(bytes);
-            Y.applyUpdate(doc, bytes);
+            Y.applyUpdate(accepted, bytes);
           }
-          context.prefix = {
-            position: result.position,
-            link: result.link,
-            observedThrough: result.through,
-          };
-          checkedEvents += result.count;
+        },
+        (count) => {
+          checkedEvents += count;
           progress({ stage: 'history', completed: checkedEvents, total });
-        } finally {
-          for (const bytes of [...(request ? [request] : []), ...pages, ...(result?.updates ?? [])])
-            bytes.fill(0);
-        }
-        await turns.accepted(context.prefix.position - after);
-      }
-    }
+        },
+      );
     guard();
     if (hasPendingUpdates(doc)) throw Error('Accepted history has unresolved dependencies');
     actors(doc, p.principalId, producer);

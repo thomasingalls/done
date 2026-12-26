@@ -1335,6 +1335,8 @@ async function openAccountReceiveOwner(
   // text only. The page's commands and the automatic scheduler's come through the same entry.
   retireIdentityMaintenance = () => historyTurns.retire();
   const historyProgress = createHistoryCommandProgress(carrier.signal);
+  /** Phase 887: which pair of snapshots this owner has already compared before a prune. */
+  const comparedHistory: { pair?: string } = {};
   const checkLocalBaseline: (() => Promise<BaselineShadowResult>) | undefined =
     composed && import.meta.env?.['VITE_ACCOUNT_BASELINE_SHADOW'] === '1'
       ? async () => {
@@ -4003,6 +4005,7 @@ async function openAccountReceiveOwner(
                 // Phase 579: the command tells its progress text what it does; nothing else reads it.
                 steps = {
                   ...steps,
+                  compared: comparedHistory,
                   observe: historyProgress.observer(
                     typeof command === 'string' ? command : command.command,
                   ),

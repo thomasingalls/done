@@ -33,28 +33,59 @@ export async function checkSnapshotContradiction({
   assert.equal(await waiting(), true);
   assert.equal((await history('discard')).pending, 'none');
 
-  const a = await type('existing', 2, 73, 'A'),
+  // The other two devices make a snapshot from what Yjs kept, as every build did before phase 884.
+  const kept = new Y.Doc({ gc: false });
+  t.after(() => kept.destroy());
+  Y.applyUpdate(kept, start);
+  let latest = null;
+  const propose = async (...updates) => {
+    for (const u of updates) Y.applyUpdate(kept, u);
+    const { heads, sources } = await request('existing', 'read', 'latest');
+    latest = await c.createHistoryCheckpoint(
+      kept, key(), authorityForHistory, actors.existing, heads, latest, prv('existing'), sources,
+    );
+    await request('existing', 'publish', latest);
+  };
+  const admit = async () =>
+    request(
+      'new',
+      'admit',
+      await c.admitHistoryCheckpoint(
+        latest, key(), authorityForHistory, actors.new, kept, prv('new'),
+      ),
+    );
+  const originals = () =>
+    ['delivery_decisions', 'publisher_decisions']
+      .flatMap((table) => x.f.rows(table))
+      .filter((row) => row.kind === 'accepted' && row.submission[0] !== 123).length;
+  // This device prunes behind two ordinary snapshots (phase 887).
+  await propose(healthy);
+  await admit();
+  await propose(await type('existing', 2, 72, 'I'));
+  await admit();
+  assert(originals() > 1);
+  assert.deepEqual(await history('prune'), { sequence: 2, pending: 'none' });
+  assert.equal(originals(), 1, 'only the upload after the first snapshot is left');
+
+  const a = await type('existing', 3, 73, 'A'),
     b = await type('new', 1, 73, 'C');
   const refused = { code: 'history-identity-conflict' };
   assert.deepEqual(await history('create'), refused);
   assert.equal(await waiting(), false, 'nothing may be proposed');
 
   // A build without the check proposes a snapshot that kept one letter. This one does not verify it.
-  const kept = new Y.Doc({ gc: false });
-  t.after(() => kept.destroy());
-  for (const u of [start, healthy, a, b]) Y.applyUpdate(kept, u);
-  const { heads, sources } = await request('existing', 'read', 'latest');
-  await request(
-    'existing',
-    'publish',
-    await c.createHistoryCheckpoint(
-      kept, key(), authorityForHistory, actors.existing, heads, null, prv('existing'), sources,
-    ),
-  );
+  await propose(a, b);
   assert.deepEqual(await history('verify'), refused);
   const { catalog } = await request('existing', 'read', 'catalog');
-  assert.equal(catalog.sequence, 0, 'nothing may be admitted');
+  assert.equal(catalog.sequence, 2, 'nothing may be admitted');
   assert.equal(await waiting(), true);
+  // The other device does, and they go on to make another. Then only pruning would lose a letter.
+  await admit();
+  await propose(await type('existing', 4, 74, 'J'));
+  await admit();
+  const left = originals();
+  assert.deepEqual(await history('prune'), refused);
+  assert.equal(originals(), left, 'nothing may be pruned');
 
   // The person can still write here, and can still add a device.
   await page.evaluate(async () => {
@@ -83,7 +114,8 @@ export async function checkSnapshotContradiction({
   try {
     const text = opened.getText('master').toString();
     // The accepted history, one of the two letters, and this device's own unsent writing.
-    assert.match(text, /^(HA|AH|HC|CH)Still writing\. /);
+    assert.match(text, /^[ACHIJ]{4}Still writing\. /);
+    assert.match([...text.slice(0, 4)].sort().join(''), /^[AC]HIJ$/);
   } finally {
     opened.destroy();
   }

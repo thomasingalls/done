@@ -1,8 +1,8 @@
 # Scope and lifetime of the receive hold
 
-**A hold can protect the person's writing across reopening and when the deletion arrives first, without a new format, if the device reads complete evidence before it admits anything.** Remembering the hold is not what makes it safe. A review found gaps in the first version. Restored copies and newly added devices are now covered. Identical typing is covered only before it is uploaded, and one claim was withdrawn. Typing in progress is covered too. The snapshot process could destroy the evidence. New snapshots are now checked in the app, whatever is decided about the hold. **Snapshots an older build made are not, and pruning on top of one still destroys it.**
+**A hold can protect the person's writing across reopening and when the deletion arrives first, without a new format, if the device reads complete evidence before it admits anything.** Remembering the hold is not what makes it safe. A review found gaps in the first version. Restored copies and newly added devices are now covered. Identical typing is covered only before it is uploaded, and one claim was withdrawn. Typing in progress is covered too. The snapshot process could destroy the evidence. The app now checks new snapshots, and checks again before anything is pruned, whatever is decided about the hold.
 
-26 December 2026 · branch `codex/encrypted-crdt-convergence` · base `ccfbf1e91606d0e09a4a14627c70394b977bc228` · patches 0272–0287 · [first review](review-2026-12-26.md) · [second review](review-0277-0286.md). Test only, except [884](884-snapshot-check.md) and [886](886-review.md), which change the app. No stored format, message or policy changed. Collisions are forced and give no estimate of frequency.
+26 December 2026 · branch `codex/encrypted-crdt-convergence` · base `ccfbf1e91606d0e09a4a14627c70394b977bc228` · patches 0272–0288 · [first review](review-2026-12-26.md) · [second review](review-0277-0286.md). Test only, except [884](884-snapshot-check.md), [886](886-review.md) and [887](887-before-pruning.md), which change the app. No stored format, message or policy changed. Collisions are forced and give no estimate of frequency.
 
 | Question | Answer |
 | --- | --- |
@@ -21,13 +21,14 @@
 | [884 · Refuse contradictory snapshots](884-snapshot-check.md) | **Built.** Creating and verifying refuse. Adding a device does not. |
 | [885 · What do the alternatives cost?](885-cost.md) | Reading order needs no extra request for a device that is up to date. After an absence it has to read every stream but one first. An explicit reference is a few bytes. |
 | [886 · Second review](886-review.md) | The snapshot check missed three kinds of contradiction and was rewritten. An update does not cover older snapshots. Three statements about cost were corrected. |
+| [887 · Compare before pruning](887-before-pruning.md) | **Built.** What a prune would remove is compared first, whichever build made the snapshots. |
 
 ## Worth doing regardless
 
 These are gaps against the November 30 decision, and none needs a format change or the reading-order rule. All are in the [product backlog](../../../product-backlog.md).
 
 1. **Done in [884](884-snapshot-check.md) and [886](886-review.md):** refuse to create or verify a new snapshot over contradictory originals.
-2. **Open:** before pruning, compare what is about to be removed with the snapshot that replaces it. Without this, a snapshot from an older build still loses the evidence.
+2. **Done in [887](887-before-pruning.md):** before pruning, compare what is about to be removed with the snapshot that replaces it.
 3. **Open:** check incoming uploads on locally reduced devices, as unreduced ones already do. Until then such a device finds out only at its next reduction.
 
 ## Requirements for any hold
@@ -65,4 +66,4 @@ The wider writer identifier is independent of all of this and remains worthwhile
 
 ## Evidence
 
-Thirty-three Chromium cases with generated credentials, signed service decisions and fake IndexedDB, one recovery case in Node, two frame experiments and three proof files passed. Controls that are meant to lose writing did. Cases call the receive step directly and choose the publisher order. The suites run for the change to the app are listed in [phase 884](884-snapshot-check.md).
+Thirty-four Chromium cases with generated credentials, signed service decisions and fake IndexedDB, one recovery case in Node, two frame experiments and three proof files passed. Controls that are meant to lose writing did. Cases call the receive step directly and choose the publisher order. The suites run for the change to the app are listed in [phase 884](884-snapshot-check.md).

@@ -98,8 +98,12 @@ it('names each step, numbered from its plan, and only the step when a plan has o
   expect(head({ command: 'resume', steps: 3, activity: 'send-saved', step: 1 })).toBe(
     'Step 1 of 3: sending the saved snapshot.',
   );
-  expect(head({ command: 'prune', steps: 2, activity: 'prune', step: 2 })).toBe(
-    'Step 2 of 2: removing covered history from the service.',
+  // Phase 887: a prune first reads what it would remove. No new sentence was written for it.
+  expect(head({ command: 'prune', steps: 3, activity: 'verify', step: 2 })).toBe(
+    'Step 2 of 3: reading uploads to verify the snapshot.',
+  );
+  expect(head({ command: 'prune', steps: 3, activity: 'prune', step: 3 })).toBe(
+    'Step 3 of 3: removing covered history from the service.',
   );
   expect(head({ command: 'discard', steps: 2, activity: 'discard', step: 2 })).toBe(
     'Step 2 of 2: discarding the unfinished snapshot.',
