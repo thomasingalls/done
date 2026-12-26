@@ -1,0 +1,11 @@
+'Transfer.pointwise' depends on axioms: [propext, Quot.sound]
+'Transfer.transfer' depends on axioms: [propext, Quot.sound]
+'Transfer.slots' depends on axioms: [propext, Quot.sound]
+'Transfer.available' depends on axioms: [propext, Quot.sound]
+'Transfer.absent' depends on axioms: [propext, Quot.sound]
+'Transfer.usable' depends on axioms: [propext, Quot.sound]
+'Transfer.distinguishes' does not depend on any axioms
+'Transfer.ancestry' does not depend on any axioms
+'Transfer.restore' depends on axioms: [propext, Quot.sound]
+'Transfer.rebound' depends on axioms: [propext, Quot.sound]
+'Transfer.unstable' depends on axioms: [propext, Quot.sound]
