@@ -1,0 +1,12 @@
+Pruned position 1, retained position 2. Existing reader installed snapshot 2, cold text exact.
+After reduction: 7 rows retired, installation retained, peer cursor 2, checkpoint cut 2, no peer receipt.
+Joining reader and restart: same signed checkpoint, identical text, zero stream pages retained.
+✔ creation across cuts (5091.742625ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5603.930209
