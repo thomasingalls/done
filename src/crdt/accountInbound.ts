@@ -22,8 +22,6 @@ import {
 } from '../../account-protocol/envelope';
 import {
   captureAuthority,
-  samePosition,
-  sameSubject,
   verifyPositionResponse,
   ZERO_REFUSAL,
   type Bytes,
@@ -327,12 +325,12 @@ function assertInboundPagePrefix(c: InboundContext, r: InboundReadRequest, p: In
   }
 }
 /** Checks one entry's place: its route, and the service's decision for exactly this envelope at this
- * position after `previous`. Without `previous` the link is only what the reply claims. */
+ * position after `previous`. */
 async function linkInboundEntry(
   c: InboundContext,
   entry: { envelope: Bytes; proof: Bytes },
   position: number,
-  previous: string | undefined,
+  previous: string,
   subtle: SubtleCrypto,
   guard: () => void,
   retained: boolean,
@@ -367,22 +365,13 @@ async function linkInboundEntry(
       epoch: v.epoch,
       digest: hex(v.digest),
       parent: ZERO_REFUSAL,
+      previous,
     };
   };
-  const decision = (wire: Bytes, own: ReturnType<typeof subject>) => {
-    if (previous === undefined) {
-      const r = decodeSelectedPositionResponse(wire);
-      return r.kind === 'accepted' &&
-        samePosition({ ...own, ...r.head }, own) &&
-        sameSubject({ ...own, ...r.leaf }, own)
-        ? r
-        : fail('unverified');
-    }
-    const expected = { ...own, previous };
-    return c.history
+  const decision = (wire: Bytes, expected: ReturnType<typeof subject>) =>
+    c.history
       ? verifyHistoryDecision(wire, expected, a, c.history, subtle)
       : verifyPositionResponse(wire, expected, a, subtle);
-  };
   const proof = await decision(entry.proof, subject(entry.envelope));
   guard();
   if (proof.kind !== 'accepted') fail(retained ? 'prefix' : 'unverified');
@@ -1452,23 +1441,17 @@ export async function verifyStoredInboundReceipt(
   }
 }
 
-/** Reading a stream that the service has already pruned in part (phase 887). */
-export interface PartlyPruned {
-  /** The link before the first entry was pruned with the uploads before it. That entry is held to
-   * its author's signature, and the link the service gives for it is only a claim. The caller must
-   * go on reading from it to a cut it trusts, whose link then vouches for every one before. */
-  readonly unlinked: boolean;
-}
 /** Transient history reconstruction only. No durable inbound record or authority is produced.
- * The cut must come from the caller's independently authenticated source inventory. With `pruned`,
- * an entry under a generation key this device never had is linked and yields no updates. */
+ * The cut must come from the caller's independently authenticated source inventory. With
+ * `passOver`, an entry under a generation key this device never had is linked and yields no updates
+ * (phase 887). */
 export async function verifyHistoryPage(
   input: InboundContext,
   requestInput: Bytes,
   pageInput: Bytes,
   cutInput: { position: number; link: string },
   lifetime: InboundLifetime,
-  pruned?: PartlyPruned,
+  passOver = false,
 ): Promise<{
   readonly updates: readonly Bytes[];
   readonly count: number;
@@ -1514,11 +1497,10 @@ export async function verifyHistoryPage(
       link = c.prefix.link,
       bytes = 0;
     for (const entry of p.entries) {
-      const previous = pruned?.unlinked && position === r.after ? undefined : link;
-      const linked = await linkInboundEntry(c, entry, ++position, previous, subtle, current, false);
+      const linked = await linkInboundEntry(c, entry, ++position, link, subtle, current, false);
       link = linked.proof.head.link;
       const { gen } = linked.route;
-      if (pruned && gen !== c.generation && !c.retainedGenerationKeys?.has(gen)) continue;
+      if (passOver && gen !== c.generation && !c.retainedGenerationKeys?.has(gen)) continue;
       const opened = await openLinkedEntry(c, entry, linked.route, subtle);
       updates.push(...opened.body.updates);
       bytes += opened.updateBytes;

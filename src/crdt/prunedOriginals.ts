@@ -1,18 +1,20 @@
-/** The last look at accepted uploads before the service removes them (phase 887).
+/** The last look at accepted uploads before the service removes them (phases 887 and 889).
  *
  * A snapshot keeps one of two edits that claim the same identifier. Making and verifying one now
  * refuse that (phase 884), but only for the uploads they read. A replay starts from the latest
  * snapshot and never reads what it covers, so one that an older build made can still hide a
  * contradiction, and so can a verification that was saved before the update. Pruning is the step
- * that cannot be undone. So whatever made the snapshots, the uploads a prune would remove are first
- * compared with each other, with the later ones the latest snapshot covers, and with that snapshot.
+ * that cannot be undone. So whatever made the snapshots, every upload the service still has is
+ * compared first, with each other and with the latest snapshot, including uploads that came after
+ * that snapshot. The service signs where the surviving uploads begin and how far each stream goes.
  *
- * It throws `CoverageIdentityConflict` and nothing is sent. It keeps nothing. */
+ * It throws `CoverageIdentityConflict` and nothing is sent. */
 import type { AdmissionHistory } from '../../account-protocol/admissionHistory';
-import type { HistoryCheckpoint } from '../../account-protocol/historyCheckpoint';
+import type { HistoryCheckpointPage } from '../../account-protocol/historyExchange';
+import type { HistoryCheckpoint, HistoryHead } from '../../account-protocol/historyCheckpoint';
 import type { VerifiedMembership } from '../../account-protocol/membership';
 import { historyCheckpointHash } from '../../account-protocol/historyCheckpoint';
-import { HistoryTransportUnavailable } from '../account/historyHttp';
+import { HistoryReplyRefused } from '../account/historyHttp';
 import { historyReplaySender } from '../account/historyRequestLifetime';
 import type { HistoryRequests } from '../account/historyPacing';
 import { reportEnrollmentProgress, type HistoryReplayProgress } from '../lib/enrollmentProgress';
@@ -20,9 +22,17 @@ import type { InboundLifetime } from './accountInbound';
 import type { Bytes } from './custodyCrypto';
 import { openHistoryCheckpoint } from './historyCheckpoint';
 import { historyStreams } from './historyStream';
-import { replayIdentity } from './replayIdentity';
+import { CoverageIdentityConflict } from './localBaselineError';
+import { identityClaims } from './replayIdentity';
 import { Y } from './yjs';
 
+/** What was compared for one pair of snapshots. It holds the compared text, so its owner keeps it
+ * only while the slices of one prune go on. */
+export interface ComparedOriginals {
+  readonly pair: string;
+  readonly through: readonly HistoryHead[];
+  readonly contradicts: ReturnType<typeof identityClaims>;
+}
 export interface PrunedOriginalsInput {
   history: AdmissionHistory;
   authorityAt(epoch: number, head: string): Promise<VerifiedMembership>;
@@ -33,78 +43,75 @@ export interface PrunedOriginalsInput {
   /** The two admitted snapshots of the prune, already verified. It removes what `previous` covers. */
   latest: HistoryCheckpoint;
   previous: HistoryCheckpoint;
+  /** The service's signed answer for this pair, already verified. */
+  boundary: Pick<HistoryCheckpointPage, 'heads' | 'removed'>;
+  /** What this owner compared before for the same pair. Then only later uploads are read. */
+  known?: ComparedOriginals;
   lifetime: InboundLifetime;
   sign(message: Bytes): Promise<string>;
-  /** One read. Undefined only when the service says that it no longer has the first upload asked
-   * for. Any other failure throws. */
-  read(request: Bytes): Promise<Bytes | undefined>;
+  read(request: Bytes): Promise<Bytes>;
   request?: HistoryRequests;
   progress?: (progress: HistoryReplayProgress) => void;
 }
 
 const NONE = { position: 0, link: '00'.repeat(32) };
-const changed = () =>
-  new HistoryTransportUnavailable('Accepted writing changed while it was compared', {
-    code: 'history-refused',
-  });
+export const comparedPair = async (latest: HistoryCheckpoint, previous: HistoryCheckpoint) =>
+  (await historyCheckpointHash(latest)) + (await historyCheckpointHash(previous));
 
-export async function comparePrunedOriginals(input: PrunedOriginalsInput): Promise<void> {
-  const { latest, previous, keys } = input,
+/** Returns what is compared now, and how many uploads were read for it. */
+export async function comparePrunedOriginals(
+  input: PrunedOriginalsInput,
+): Promise<{ compared: ComparedOriginals; read: number }> {
+  const { latest, previous, keys, boundary } = input,
     guard = () => input.lifetime.assertCurrent();
   guard();
-  const { generation, epoch, epochHead } = latest.manifest,
-    key = keys.get(generation),
-    kept = key
-      ? await openHistoryCheckpoint(latest, key, await input.authorityAt(epoch, epochHead))
-      : new Y.Doc({ gc: false });
-  let compare: ReturnType<typeof replayIdentity>;
-  try {
-    guard();
-    compare = replayIdentity(kept);
-  } finally {
-    kept.destroy();
+  const { heads, removed = [] } = boundary,
+    pair = await comparedPair(latest, previous),
+    known = input.known?.pair === pair ? input.known : undefined;
+  const at = (cuts: readonly HistoryHead[], id: string) =>
+    cuts.find(({ credentialId }) => credentialId === id) ?? NONE;
+  // A prune removes only what the older of two snapshots covers, now or in an earlier pair.
+  for (const cut of removed) {
+    const covered = at(previous.heads, cut.credentialId);
+    if (
+      cut.position > covered.position ||
+      (cut.position === covered.position && cut.link !== covered.link)
+    )
+      throw new HistoryReplyRefused('integrity', Error('Pruned uploads exceed the older snapshot'));
   }
-  const streams = historyStreams({
-    history: input.history,
-    baseline: { kind: 'history-checkpoint', id: await historyCheckpointHash(latest) },
-    reader: input.reader,
-    keys,
-    lifetime: input.lifetime,
-    sign: input.sign,
-    send: historyReplaySender(input.lifetime, input.request),
-  });
-  /** Whether the service still has the upload after this position. */
-  const has = async (credentialId: string, after: number) => {
-    const { request, reply } = await streams.ask(credentialId, after, 1, input.read);
-    request.fill(0);
-    reply?.fill(0);
-    guard();
-    return !!reply;
-  };
-  /** How many uploads of this stream earlier prunes removed. They always remove the oldest ones, but
-   * the snapshot that says how far they went is itself gone, so this finds the edge by halving. */
-  const removed = async (credentialId: string, end: number) => {
-    if (await has(credentialId, 0)) return 0;
-    let gone = 0,
-      edge = end;
-    while (edge - gone > 1) {
-      const middle = gone + Math.floor((edge - gone) / 2);
-      if (await has(credentialId, middle)) edge = middle;
-      else gone = middle;
+  if (removed.length !== heads.length)
+    throw new HistoryReplyRefused('integrity', Error('Missing retention boundary'));
+  let contradicts = known?.contradicts;
+  if (!contradicts) {
+    const { generation, epoch, epochHead } = latest.manifest,
+      key = keys.get(generation),
+      kept = key
+        ? await openHistoryCheckpoint(latest, key, await input.authorityAt(epoch, epochHead))
+        : new Y.Doc({ gc: false });
+    try {
+      guard();
+      contradicts = identityClaims();
+      contradicts(Y.encodeStateAsUpdate(kept));
+    } finally {
+      kept.destroy();
     }
-    // A passing refusal looks the same as a removed upload, and would leave uploads uncompared.
-    if (await has(credentialId, gone)) throw changed();
-    return edge;
-  };
-  const parts = [];
-  for (const cut of latest.heads) {
-    const covered =
-      previous.heads.find(({ credentialId }) => credentialId === cut.credentialId) ?? NONE;
-    const position = covered.position ? await removed(cut.credentialId, covered.position) : 0;
-    const unlinked = position > 0 && position < covered.position;
-    const { link } = position === covered.position ? covered : NONE;
-    parts.push({ cut, from: { position, link }, unlinked });
   }
+  const compare = contradicts,
+    streams = historyStreams({
+      history: input.history,
+      baseline: { kind: 'history-checkpoint', id: await historyCheckpointHash(latest) },
+      reader: input.reader,
+      keys,
+      lifetime: input.lifetime,
+      sign: input.sign,
+      send: historyReplaySender(input.lifetime, input.request),
+    });
+  const parts = heads.map((cut) => ({
+    cut,
+    from: known
+      ? at(known.through, cut.credentialId)
+      : removed.find(({ credentialId }) => credentialId === cut.credentialId)!,
+  }));
   const total = parts.reduce((sum, { cut, from }) => sum + cut.position - from.position, 0);
   let completed = 0;
   const progress = () => {
@@ -115,22 +122,24 @@ export async function comparePrunedOriginals(input: PrunedOriginalsInput): Promi
       total: Number.isSafeInteger(total) ? total : null,
     });
   };
-  progress();
-  for (const { cut, from, unlinked } of parts)
+  if (total) progress();
+  for (const { cut, from } of parts)
     await streams.read(
       cut,
       from,
-      async (request) => {
-        const page = await input.read(request);
-        if (!page) throw changed();
-        return page;
+      input.read,
+      (updates) => {
+        for (const update of updates) if (compare(update)) throw new CoverageIdentityConflict();
       },
-      (updates) => updates.forEach(compare),
       (count) => {
         completed += count;
         progress();
       },
-      { unlinked },
+      true,
     );
   guard();
+  return {
+    compared: { pair, through: structuredClone(heads), contradicts: compare },
+    read: completed,
+  };
 }

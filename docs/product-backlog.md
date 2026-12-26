@@ -586,6 +586,9 @@ production. Pruning the log does not shrink the document; see compaction below.
   pruned without reading the originals it covers. *Not covered:* originals pruned already, an older build
   that prunes by itself, and uploads under a key that the pruning device never had. *Known cost:* reading
   about 2.8 MiB more for each 1,024 uploads. Half of it only guards a rare case.
+  *Third review, repaired in [phase 889](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/889-review.md):* two failed reads could
+  hide a stream, and uploads after the latest snapshot were not compared. The service now signs where its
+  surviving uploads begin. **Update the service before the app**, or automatic pruning waits.
   *Adding a device, phase 886:* with accepted `B!` and the producer's own unsent `A` at one identifier, the
   handoff drops `A` without a notice, and the new device deleting that `B` also deletes the producer's `A`.
   The earlier finding follows.
@@ -615,11 +618,12 @@ production. Pruning the log does not shrink the document; see compaction below.
   recovery replays the same way (`src/crdt/recoverySource.ts`) and also kept one letter without a notice.
   Refusing there would shut a person out after losing every device. Recovery should go on, keep the losing
   original readable and say so, which needs its own design. By reading, adding a device replays the same way.
-- **REDUCED-INCOMING-IDENTITY — repaired for incoming uploads in [phase 888](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/888-reduced-device.md), not released. Open: whether a reduced device with a contradiction already saved should open read-only.**
+- **REDUCED-INCOMING-IDENTITY — repaired for incoming uploads in [phase 888](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/888-reduced-device.md), corrected in [phase 889](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/889-review.md), not released.**
   A reduced device now refuses the upload, stops that stream and shows the approved notice. A contradiction
   saved before the update is still found only by the next reduction, which now shows the approved sentence
-  and stops snapshot work. The 2026-11-30 ruling opens unattributable contradictions read-only. That is not
-  applied here, because it would take editing away from devices that have it. The earlier finding follows.
+  and stops making and pruning snapshots. Such a device stays editable until a contradiction can be repaired
+  (operator, 2026-12-26), as an exception to the read-only ruling of 2026-11-30. The repair itself is the
+  Repair entry above. The earlier finding follows.
   *Before the repair:* a device that has reduced its local history accepted a conflicting upload without noticing.
   Found 2026-12-26 in the same [phase 879](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/879-lost-evidence.md),
   on the development branch, with a forced collision. An unreduced device refused the upload, stopped that

@@ -8355,7 +8355,7 @@ for (const kind of ['live', 'legacy', 'signed fork', 'signed fork without overla
     await reducedDeviceInstall(t, membershipReadingFixture, kind);
   });
 
-for (const kind of ['live', 'legacy', 'batched', 'AB', 'BA'])
+for (const kind of ['live', 'legacy', 'batched', 'AB', 'BA', 'half an emoji'])
   test('a reduced device quarantines a contradictory publisher (phase 888) — ' + kind, async (t) => {
     const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');
     await reducedDeviceInstall(t, membershipReadingFixture, kind, { reduceFirst: true });

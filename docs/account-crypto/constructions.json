@@ -6102,7 +6102,7 @@
         },
         {
           "path": "account-protocol/historyExchange.ts",
-          "line": 186,
+          "line": 188,
           "label": "done/history-checkpoint-catalog/v1",
           "kind": "literal"
         },
@@ -6114,13 +6114,13 @@
         },
         {
           "path": "account-protocol/historyExchange.ts",
-          "line": 252,
+          "line": 260,
           "label": "done/history-checkpoint-page/v1",
           "kind": "literal"
         },
         {
           "path": "account-protocol/historyExchange.ts",
-          "line": 107,
+          "line": 109,
           "label": "done/history-checkpoint-request/v1",
           "kind": "literal"
         },

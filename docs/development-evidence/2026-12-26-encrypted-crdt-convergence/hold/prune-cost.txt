@@ -1,7 +1,7 @@
-cycle 2: one replay, to make or verify          128 requests, 1.4 MiB, 1.5 s at the service, 0.9 s on the device
-cycle 2: comparing, never pruned before         258 requests, 2.8 MiB, 2.8 s at the service, 1.4 s on the device
-cycle 3: one replay, to make or verify          128 requests, 1.4 MiB, 2.2 s at the service, 1.4 s on the device
-cycle 3: comparing, after an earlier prune      281 requests, 2.8 MiB, 2.8 s at the service, 1.4 s on the device
-cycle 4: one replay, to make or verify          128 requests, 1.4 MiB, 1.4 s at the service, 0.9 s on the device
-cycle 4: comparing, after an earlier prune      282 requests, 2.9 MiB, 2.7 s at the service, 1.3 s on the device
-✔ cost of comparing before a prune (55076.140667ms)
+cycle 2: one replay, to make or verify          128 requests, 1.4 MiB, 1.3 s at the service, 0.8 s on the device
+cycle 2: comparing, never pruned before         257 requests, 2.8 MiB, 2.6 s at the service, 1.2 s on the device
+cycle 3: one replay, to make or verify          128 requests, 1.4 MiB, 1.3 s at the service, 0.8 s on the device
+cycle 3: comparing, after an earlier prune      257 requests, 2.8 MiB, 2.9 s at the service, 1.3 s on the device
+cycle 4: one replay, to make or verify          128 requests, 1.4 MiB, 1.2 s at the service, 0.8 s on the device
+cycle 4: comparing, after an earlier prune      257 requests, 2.8 MiB, 2.5 s at the service, 1.2 s on the device
+✔ cost of comparing before a prune (50609.236458ms)

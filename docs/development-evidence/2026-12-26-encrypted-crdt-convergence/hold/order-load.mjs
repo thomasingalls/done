@@ -118,15 +118,15 @@ ${site}`,
                 (spool.origin?.consumed ?? []).map((s) => s.id + ':' + s.index),
               );
               const first = spool.origin?.position ?? 0;
-              // What reached the service by this signed reply. Nobody whose upload lies inside the
-              // reply can have read anything later, prepared or sent.
-              const reached = cut.heads.find((h) => h.credentialId === base.publisher.id);
+              // Only what this device was told was accepted counts here. A position says that
+              // something was uploaded, not what: a copy restored from a backup can have used it.
+              // Its own stream is read below, and writing found there is offered after all.
               spool.positions.forEach((p, i) => {
                 const position = p.position ?? first + i + 1;
                 const sent =
                   globalThis.trial.prepared === 'offered'
                     ? position <= v.delivery.acceptedThrough || v.delivery.submissions.has(position)
-                    : position <= (reached?.position ?? 0);
+                    : position <= v.delivery.acceptedThrough;
                 if (sent) for (const s of positionSources(p)) offered.add(s.id + ':' + s.index);
               });
               const own = [];

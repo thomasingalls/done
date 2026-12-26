@@ -124,8 +124,15 @@ test('cost of comparing before a prune', async (t) => {
     });
     rebuilt.destroy();
   };
-  const compare = () =>
-    c.comparePrunedOriginals({
+  const compare = async () => {
+    const [previous, latest] = await Promise.all(
+      snapshots.slice(-2).map(({ cp }) => c.historyCheckpointHash(cp)),
+    );
+    const began = performance.now();
+    const boundary = await page(f.devices[2], 'retained', { latest, previous });
+    wire.service += performance.now() - began;
+    wire.requests++;
+    await c.comparePrunedOriginals({
       ...common,
       history,
       authorityAt: async () => membership,
@@ -135,7 +142,9 @@ test('cost of comparing before a prune', async (t) => {
       },
       latest: snapshots.at(-1).cp,
       previous: snapshots.at(-2).cp,
+      boundary,
     });
+  };
   for (let cycle = 1; cycle <= 4; cycle++) {
     await type(CYCLE);
     if (cycle > 1) await timed(`cycle ${cycle}: one replay, to make or verify`, replay);

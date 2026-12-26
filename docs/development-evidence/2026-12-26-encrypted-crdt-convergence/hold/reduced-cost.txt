@@ -1,3 +1,3 @@
-  4096 edits, snapshot 0.1 MiB, 1,000 rows after it: opening 7 ms, 0.2 MiB held, an ordinary upload 0.010 ms (0 of 64 compared), one that overlaps 10 ms
- 35000 edits, snapshot 0.5 MiB, 1,000 rows after it: opening 15 ms, 0.2 MiB held, an ordinary upload 0.006 ms (0 of 64 compared), one that overlaps 50 ms
-100000 edits, snapshot 1.6 MiB, 1,000 rows after it: opening 33 ms, 0.2 MiB held, an ordinary upload 0.007 ms (0 of 64 compared), one that overlaps 155 ms
+  4096 edits, snapshot 0.1 MiB, 1,000 rows after it: opening 6 ms, 0.1 MiB held, an ordinary upload 0.008 ms (0 of 64 compared), one that overlaps 19 ms
+ 35000 edits, snapshot 0.5 MiB, 1,000 rows after it: opening 15 ms, 0.2 MiB held, an ordinary upload 0.004 ms (0 of 64 compared), one that overlaps 48 ms
+100000 edits, snapshot 1.6 MiB, 1,000 rows after it: opening 32 ms, 0.2 MiB held, an ordinary upload 0.007 ms (0 of 64 compared), one that overlaps 189 ms

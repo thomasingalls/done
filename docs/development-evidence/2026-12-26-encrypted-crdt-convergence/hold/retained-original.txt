@@ -1,0 +1,7 @@
+unsent   ordinary publisher-stopped "�_"
+unsent   reduced  publisher-stopped "�_"
+received ordinary received, then publisher-stopped "😁!�_"
+received reduced  received, then publisher-stopped "😁!�_"
+the same emoji, ordinary received, then received "�!😀_"
+the same emoji, reduced  received, then received "�!😀_"
+✔ creation across cuts (8307.510417ms)

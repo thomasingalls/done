@@ -9759,7 +9759,26 @@ Part of the same answer as the previous entry. The November 30 rulings for a con
 
 Choices made while building, for the operator to correct:
 
-1. A contradiction that was already saved is found by the next local reduction. It then shows the approved sentence and stops snapshot work. The November 30 ruling that an unattributable contradiction opens read-only is **not** applied to a reduced device yet.
-2. Other devices' snapshots may still be installed in that case, so that healthy writing keeps arriving.
+1. A contradiction that was already saved is found by the next local reduction. It then shows the approved sentence and stops making, verifying and pruning snapshots. The November 30 ruling that an unattributable contradiction opens read-only was not applied to a reduced device. The next entry settles this.
+2. Other devices' snapshots may still be installed in that case, so that healthy writing keeps arriving. The first version refused them by mistake, corrected in phase 889.
 
 [Phase 888](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/888-reduced-device.md).
+
+### 2026-12-26 — A reduced device with a saved contradiction stays editable
+
+Told that a reduced device which had saved a contradiction before this work stays editable today, that the November 30 ruling would open it read-only, and what each choice means for the person, the operator answered:
+
+> keep them editable until there's a way to repair it.
+
+This is an exception to the November 30 ruling for unattributable contradictions, for devices that have already reduced their local history. Unreduced devices still open read-only. The exception ends when a repair exists. Such a device shows the approved sentence, installs other devices' snapshots and sends its writing, and makes, verifies and prunes no snapshots.
+
+### 2026-12-26 — The service signs where its surviving uploads begin
+
+A review showed that a read which merely failed was taken for a removed upload, and could let a prune through. Nothing in the protocol told the two apart. A new signed history request, `retained`, names the last upload removed from each stream. It changes no stored format and nothing at the service, and older apps never send it.
+
+Choices made while building, for the operator to correct:
+
+1. The service has to be updated before the app. With an older service the app sends no prune.
+2. Before a prune, everything accepted is compared, then once more what arrived meanwhile. It does not repeat until nothing is new.
+
+[Phase 889](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/889-review.md).

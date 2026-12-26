@@ -24,10 +24,11 @@ export function eraseOriginals(e: Evidence) {
   e.originals.length = 0;
 }
 /** Called after protocol replay authenticates this exact census. Enumerate obligations from its
- * records, independently of which signature or coverage checks a resumed preparation reused. */
+ * records, independently of which signature or coverage checks a resumed preparation reused.
+ * Without a census, only what `baseline` itself retains (phase 889). */
 export async function retentionEvidence(
   records: readonly OpenedRecord[],
-  census: ReturnType<typeof inspectInbound>,
+  census: ReturnType<typeof inspectInbound> | undefined,
   c: LocalBaselineContext,
   step: CpuCheckpoint,
   baseline?: LocalBaseline,
@@ -94,8 +95,8 @@ export async function retentionEvidence(
     }
   }
   try {
-    for (const bytes of census.delivery.spool.sources.values()) await source(bytes);
-    for (const p of census.delivery.spool.positions) {
+    for (const bytes of census?.delivery.spool.sources.values() ?? []) await source(bytes);
+    for (const p of census?.delivery.spool.positions ?? []) {
       if (observed) {
         // Full spool replay just compared every primary and retired attempt, frame by frame,
         // with these exact authenticated capsule members. Preserve order and multiplicity.
@@ -107,7 +108,7 @@ export async function retentionEvidence(
       if (p.wire) await envelope(p.wire, c.route.credential);
       for (const r of p.retries ?? []) await envelope(r.wire, c.route.credential);
     }
-    for (const e of census.entries) {
+    for (const e of census?.entries ?? []) {
       const frames = observed?.get(e.record.seq);
       if (frames && e.event.kind === 'received') {
         for (const frame of frames) originals.push(frame.slice());
@@ -118,7 +119,7 @@ export async function retentionEvidence(
       for (let i = 0; i < extent.count; i++)
         await envelope(page.entries[extent.first + i]!.envelope, e.event.publisher);
     }
-    for (const h of census.installations) {
+    for (const h of census?.installations ?? []) {
       const frames = observed?.get(h.record.seq);
       if (frames?.length === 1) originals.push(frames[0]!.slice());
       else await installation(h.record.bytes);

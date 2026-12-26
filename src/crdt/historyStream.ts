@@ -14,12 +14,7 @@ import {
 import { READ_COUNT_LIMIT } from '../../account-protocol/deliveryTransport';
 import { historyReplayTurns } from '../account/historyReplayBound';
 import type { historyReplaySender } from '../account/historyRequestLifetime';
-import {
-  verifyHistoryPage,
-  type InboundContext,
-  type InboundLifetime,
-  type PartlyPruned,
-} from './accountInbound';
+import { verifyHistoryPage, type InboundContext, type InboundLifetime } from './accountInbound';
 import { hex, random, type Bytes } from './custodyCrypto';
 
 type Cut = { credentialId: string; position: number; link: string };
@@ -39,11 +34,11 @@ export function historyStreams(input: {
     guard = () => lifetime.assertCurrent(),
     turns = historyReplayTurns(guard);
   /** Builds, signs and sends one read. `dispatch` borrows the request, which is erased here. */
-  const ask = async <T>(
+  const ask = async (
     credentialId: string,
     after: number,
     limit: number,
-    dispatch: (request: Bytes) => Promise<T>,
+    dispatch: (request: Bytes) => Promise<Bytes>,
   ) => {
     // Phase 578: built and signed inside the attempt, so a wait for the allowance comes before
     // signing, and a request refused for capacity is signed afresh.
@@ -80,14 +75,13 @@ export function historyStreams(input: {
     );
   };
   return {
-    ask,
     async read(
       cut: Cut,
       before: { position: number; link: string },
       read: (request: Bytes) => Promise<Bytes>,
       visit: (updates: readonly Bytes[]) => void,
       accepted: (count: number) => void,
-      pruned?: PartlyPruned,
+      passOver = false,
     ) {
       if (before.position === cut.position) return;
       const publisher = historyPublisher(history, cut.credentialId);
@@ -110,7 +104,6 @@ export function historyStreams(input: {
         retainedGenerationKeys: new Map([...keys].filter(([g]) => g < p.generation)),
         prefix: { position: before.position, link: before.link, observedThrough: before.position },
       };
-      let unlinked = !!pruned?.unlinked;
       while (context.prefix.position < cut.position) {
         guard();
         const after = context.prefix.position,
@@ -123,15 +116,7 @@ export function historyStreams(input: {
           // position determines the next request; never speculate a fixed stride.
           ({ request, reply: page } = await ask(publisher.credential, after, limit, read));
           guard();
-          result = await verifyHistoryPage(
-            context,
-            request,
-            page,
-            cut,
-            lifetime,
-            pruned && { unlinked },
-          );
-          unlinked = false;
+          result = await verifyHistoryPage(context, request, page, cut, lifetime, passOver);
           visit(result.updates);
           context.prefix = {
             position: result.position,

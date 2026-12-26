@@ -1783,6 +1783,35 @@ export const createContentOwner = (
         eraseVerified(held);
       }
     },
+    /** Phase 889: the originals that a reduced store keeps beside its snapshot. These are writing not
+     * uploaded yet, the last receipt of each stream and the installed snapshot, which another
+     * reduction compares too. The snapshot can show less than they say. The caller erases them. */
+    async retainedOriginals(
+      task: SessionTask,
+      assertCurrent: () => Promise<void>,
+      step: import('./cpuBudget').CpuCheckpoint,
+    ) {
+      const { readEncryptedBaseline } = await task.wait(() => import('./localBaselineStorage'));
+      const { decodeLocalBaseline } = await task.wait(() => import('./localBaselineRecord'));
+      const { retentionEvidence } = await task.wait(() => import('./retentionCoverage'));
+      const held = await readEncryptedBaseline(
+        task,
+        baselineOwner(assertCurrent, () => task.step(() => {})),
+      );
+      let decoded: ReturnType<typeof decodeLocalBaseline> | undefined;
+      try {
+        decoded = decodeLocalBaseline(held.baseline.payload);
+        const context = await crypt.baseline!(
+          task,
+          { ...scope },
+          metadata!.parse(held.counter, witness.intent),
+        );
+        return (await retentionEvidence([], undefined, context, step, decoded)).originals;
+      } finally {
+        eraseVerified(decoded);
+        eraseVerified(held);
+      }
+    },
     canSelect,
     select: <T>(task: SessionTask, select: (lease: ContentSelection) => T) => load(task, select),
     /** Return to the app (visibility, resume, pageshow): every later load, foreground or audit,

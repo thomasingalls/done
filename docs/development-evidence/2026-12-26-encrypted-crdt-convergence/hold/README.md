@@ -2,7 +2,7 @@
 
 **A hold can protect the person's writing across reopening and when the deletion arrives first, without a new format, if the device reads complete evidence before it admits anything.** Remembering the hold is not what makes it safe. A review found gaps in the first version. Restored copies and newly added devices are now covered. Identical typing is covered only before it is uploaded, and one claim was withdrawn. Typing in progress is covered too. The snapshot process could destroy the evidence. The app now checks new snapshots, and checks again before anything is pruned, whatever is decided about the hold.
 
-26 December 2026 · branch `codex/encrypted-crdt-convergence` · base `ccfbf1e91606d0e09a4a14627c70394b977bc228` · patches 0272–0289 · [first review](review-2026-12-26.md) · [second review](review-0277-0286.md). Test only, except [884](884-snapshot-check.md), [886](886-review.md), [887](887-before-pruning.md) and [888](888-reduced-device.md), which change the app. No stored format, message or policy changed. Collisions are forced and give no estimate of frequency.
+26 December 2026 · branch `codex/encrypted-crdt-convergence` · base `ccfbf1e91606d0e09a4a14627c70394b977bc228` · patches 0272–0290 · [first review](review-2026-12-26.md) · [second review](review-0277-0286.md) · [third review](review-0287-0289.md). Test only, except [884](884-snapshot-check.md), [886](886-review.md), [887](887-before-pruning.md), [888](888-reduced-device.md) and [889](889-review.md), which change the app. 889 also adds a request to the account service. No stored format, message or policy changed. Collisions are forced and give no estimate of frequency.
 
 | Question | Answer |
 | --- | --- |
@@ -23,6 +23,7 @@
 | [886 · Second review](886-review.md) | The snapshot check missed three kinds of contradiction and was rewritten. An update does not cover older snapshots. Three statements about cost were corrected. |
 | [887 · Compare before pruning](887-before-pruning.md) | **Built.** What a prune would remove is compared first, whichever build made the snapshots. |
 | [888 · A reduced device checks](888-reduced-device.md) | **Built.** It refuses a contradictory upload like any other device. |
+| [889 · Third review](889-review.md) | Three ways past the checks of 887 and 888, all closed. The service now signs where its surviving uploads begin. |
 
 ## Worth doing regardless
 
@@ -36,7 +37,7 @@ These are gaps against the November 30 decision, and none needs a format change 
 
 1. **Evidence first.** Admit nothing beyond the positions in one signed reply, and only after comparing everything up to them: every stream including the device's own, a named snapshot and every listed handoff. The one exception is the stream a page belongs to, which only has to be read as far as that page. A failed or missing read means wait.
 2. **Three answers.** Contradiction, waiting for something this candidate supplies, and waiting for something nobody has supplied each need their own handling.
-3. **Protect what never arrived.** Another device cannot have meant it, however similar its own looks. The device's own signed position says what arrived. A prepared upload may not have.
+3. **Protect what never arrived.** Another device cannot have meant it, however similar its own looks. Only the device's own stream, read back, says what arrived. Its position does not, because a restored copy can have used it.
 4. **Narrow and computed.** Hold what depends on the dispute. Only starting text is safe to call settled.
 5. **Engage the existing block.** The hold must show in sync status and stop local reduction and snapshot work, as decided on November 30. Keep reading the signed reply meanwhile, or healthy devices are cut off too. The signed-fork rule keeps precedence and stops the hold's own requests.
 6. **Recompute, never assume.** Every new owner and every change to local writing needs a fresh comparison.
@@ -67,4 +68,4 @@ The wider writer identifier is independent of all of this and remains worthwhile
 
 ## Evidence
 
-Thirty-five Chromium cases with generated credentials, signed service decisions and fake IndexedDB, one recovery case in Node, two frame experiments and three proof files passed. Controls that are meant to lose writing did. Cases call the receive step directly and choose the publisher order. The suites run for the change to the app are listed in [phase 884](884-snapshot-check.md).
+Thirty-six Chromium cases with generated credentials, signed service decisions and fake IndexedDB, one recovery case in Node, two frame experiments and three proof files passed. Controls that are meant to lose writing did. Cases call the receive step directly and choose the publisher order. The suites run for the change to the app are listed in [phase 884](884-snapshot-check.md).

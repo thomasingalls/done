@@ -6,7 +6,7 @@
  * Since phase 575 each step is its own queued storage task (historyBesideSync.ts), and a progress
  * load is answered from what the command last read or wrote while the owner's custody is unchanged. */
 import { readHistorySource } from './historySource';
-import { comparePrunedOriginals } from './prunedOriginals';
+import { comparePrunedOriginals, type ComparedOriginals } from './prunedOriginals';
 import { createHistoryCheckpoint, admitHistoryCheckpoint } from './historyCheckpoint';
 import { hasAutomaticServiceHistory } from '../account/automaticHistoryMaintenance';
 import { createHistoryTransport, HistoryTransportUnavailable } from '../account/historyHttp';
@@ -73,10 +73,10 @@ export interface HistoryCommandSteps<Task> {
    * (historyCommandProgress.ts). It is called synchronously and never awaited; whatever it throws
    * or returns is dropped. Nothing the command sends, saves or waits for depends on it. */
   observe?: HistoryCommandObserver;
-  /** Optional (phase 887): the owner's memory, until it closes, of the pair of snapshots whose
-   * uploads it last compared before a prune. What the pair covers never changes, so the slices of
-   * one prune are compared once. Without it every slice is compared. */
-  compared?: { pair?: string };
+  /** Optional (phase 887): what this owner compared for the prune it is in the middle of, so that
+   * the next slice reads only later uploads. It holds text. A command keeps it only when it ends
+   * with more slices to send. Without it every slice compares everything. */
+  compared?: { held?: ComparedOriginals };
 }
 
 /** Phase 579: calls the observer for presentation only. A throw is dropped, a returned promise is
@@ -264,6 +264,8 @@ export async function runHistoryCommand<Task>(
   // Held from the moment the opening step's storage returns it, so that it is erased even if the
   // step itself then fails. Until then the storage operation erases it (`keptFrom`).
   let held: HeldHistorySource | undefined;
+  const memory = steps.compared ?? {};
+  let status: HistoryMaintenanceStatus | undefined;
   try {
     await steps.read(async (task) => {
       held = await storage.open(task);
@@ -308,7 +310,7 @@ export async function runHistoryCommand<Task>(
           return reply;
         }
       : transport;
-    const fetchPage = async (request: Uint8Array<ArrayBuffer>, expected?: Diagnostic['code']) => {
+    const readPage = async (request: Uint8Array<ArrayBuffer>) => {
       let seen: Diagnostic['code'] | undefined;
       const page = await privateDeliveryPost(
         p.pin,
@@ -319,19 +321,19 @@ export async function runHistoryCommand<Task>(
         steps.signal,
         (d) => {
           seen = d.code;
-          if (d.code !== expected) recordPrivateTransportDiagnostic(d);
+          recordPrivateTransportDiagnostic(d);
         },
         true,
       );
       guard();
-      if (page || (expected && seen === expected)) note?.({ kind: 'answered' });
-      return { page, seen };
+      if (page) note?.({ kind: 'answered' });
+      return page ?? readFailure(seen);
     };
     const unavailable =
       'Accepted writing is unavailable. Retry history maintenance when connected.';
     const read = async (request: Uint8Array<ArrayBuffer>) => {
-      const { page, seen } = await fetchPage(request);
-      if (!page) throw new HistoryRefusal(readFailure(seen), unavailable);
+      const page = await readPage(request);
+      if (typeof page === 'string') throw new HistoryRefusal(page, unavailable);
       return page;
     };
     // A proposal alone never establishes the baseline: independently retrieve its admission.
@@ -446,7 +448,7 @@ export async function runHistoryCommand<Task>(
       known = undefined;
       remember(await steps.write((task) => storage.replace(task, agree, before, next)));
     };
-    const status = await runHistoryMaintenance(
+    status = await runHistoryMaintenance(
       {
         authority,
         credentialId: source.producer,
@@ -498,12 +500,9 @@ export async function runHistoryCommand<Task>(
             note?.({ kind: 'admitted' });
           }
         },
-        beforePrune: async (latest, before) => {
-          const pair =
-            (await historyCheckpointHash(latest)) + (await historyCheckpointHash(before));
-          if (steps.compared?.pair === pair) return;
+        beforePrune: async (latest, before, boundary) => {
           note?.({ kind: 'compare' });
-          await comparePrunedOriginals({
+          const { compared, read: count } = await comparePrunedOriginals({
             history: timeline.history,
             authorityAt,
             reader: {
@@ -513,20 +512,22 @@ export async function runHistoryCommand<Task>(
             keys: source.keys,
             latest,
             previous: before,
+            boundary,
+            ...(memory.held ? { known: memory.held } : {}),
             lifetime: { assertCurrent: guard },
             sign,
-            // Uploads that earlier prunes removed are expected here. A lost connection is retried
-            // like the prune itself, which used to be the only request this command sent.
+            // A lost connection is retried like the prune itself, which used to be the only request
+            // this command sent.
             read: async (request) => {
-              const { page, seen } = await fetchPage(request, 'unavailable');
-              if (page) return page;
-              if (seen === 'unavailable') return undefined;
-              throw new HistoryTransportUnavailable(unavailable, { code: readFailure(seen) });
+              const page = await readPage(request);
+              if (typeof page !== 'string') return page;
+              throw new HistoryTransportUnavailable(unavailable, { code: page });
             },
             ...(request ? { request } : {}),
             ...(note ? { progress: (progress) => note({ kind: 'replay', progress }) } : {}),
           });
-          if (steps.compared) steps.compared.pair = pair;
+          memory.held = compared;
+          return count;
         },
       },
       command,
@@ -545,6 +546,8 @@ export async function runHistoryCommand<Task>(
     return status;
   } finally {
     if (held) eraseHistorySource(held);
+    // Only a prune with more slices to send still needs the text it compared.
+    if (!status?.prunePending) delete memory.held;
     note?.({ kind: 'end' });
   }
 }

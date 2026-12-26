@@ -1,7 +1,7 @@
 import { initialJoinWait, type InitialJoinTarget } from './initialJoin';
 import { CoverageIdentityConflict, LocalBaselineError } from './localBaselineError';
 import { ordinaryIdentity } from './ordinaryIdentity';
-import { contradictsSaved, reducedIdentity } from './reducedIdentity';
+import { contradictsSaved, isText, reducedIdentity } from './reducedIdentity';
 import { replayObservations } from './replayObservations';
 import { compareOrdinaryCoverage } from './identityCoverage';
 import { receiveOriginalsFit, type ReceiveOriginalsUsage } from './receiveOriginalsBudget';
@@ -353,9 +353,16 @@ async function openAccountReceiveOwner(
     retireIdentityMaintenance?.();
     publishIdentityStatus?.();
   };
-  const checkHistoryPermission = () => {
-    if (identityReadOnly || savedConflict || stoppedPublishers.size || hasSignedFork())
+  const checkInstallPermission = () => {
+    if (identityReadOnly || stoppedPublishers.size || hasSignedFork())
       throw new CoverageIdentityConflict();
+  };
+  /** Making, verifying and pruning snapshots, and reducing. A device that only knows that two saved
+   * edits disagree may still install another device's snapshot (phase 889). Once the others prune,
+   * nothing else brings it their later writing. */
+  const checkHistoryPermission = () => {
+    checkInstallPermission();
+    if (savedConflict) throw new CoverageIdentityConflict();
   };
   let initialJoinTarget: InitialJoinTarget | undefined;
   let joinPublished: Promise<void> | undefined;
@@ -370,6 +377,10 @@ async function openAccountReceiveOwner(
   let baselineReading = false;
   /** Phase 888: the same for a reduced store, which has only its snapshot and later rows. */
   let reducedProof: ReturnType<typeof reducedIdentity> | undefined;
+  const dropReduced = () => {
+    reducedProof?.clear();
+    reducedProof = undefined;
+  };
   /** Phase 888: a local reduction proved that two saved edits disagree. No publisher is known to
    * have brought either, so none is stopped. Snapshot work waits, and the notice is shown. */
   let savedConflict = false;
@@ -573,7 +584,7 @@ async function openAccountReceiveOwner(
   };
   const invalidateAuthority = (checkedTransition = false) => {
     clearOrdinary();
-    reducedProof = undefined;
+    dropReduced();
     invalidateCustodyPermissions(checkedTransition);
   };
   const extension: CaptureExtension = {
@@ -819,8 +830,10 @@ async function openAccountReceiveOwner(
             foldDue,
           );
           recordFork(baseline.ledger.inbound);
-          if (!reducedProof?.follows(baseline.anchor))
+          if (!reducedProof?.follows(baseline.anchor)) {
+            dropReduced();
             reducedProof = reducedIdentity(baseline.anchor);
+          }
           reducedProof.append(baseline.records);
           baselineReading = true;
           verifiedCounter = structuredClone(counter);
@@ -845,7 +858,7 @@ async function openAccountReceiveOwner(
           return;
         } catch (cause) {
           ledgerHints.abandon();
-          reducedProof = undefined;
+          dropReduced();
           baselineReading = false;
           verifiedCounter = undefined;
           verified.clear();
@@ -854,7 +867,7 @@ async function openAccountReceiveOwner(
           throw cause;
         }
       }
-      reducedProof = undefined;
+      dropReduced();
       baselineReading = false;
       // Whether the view this call adopts kept its continuation indexes. Undefined: no ledger
       // check ran (byte-equal view), or reference mode, where every check is full by choice.
@@ -1353,8 +1366,10 @@ async function openAccountReceiveOwner(
   // text only. The page's commands and the automatic scheduler's come through the same entry.
   retireIdentityMaintenance = () => historyTurns.retire();
   const historyProgress = createHistoryCommandProgress(carrier.signal);
-  /** Phase 887: which pair of snapshots this owner has already compared before a prune. */
-  const comparedHistory: { pair?: string } = {};
+  /** Phase 887: what this owner compared for a prune that still has slices to send. */
+  const comparedHistory: NonNullable<
+    import('./historyCommand').HistoryCommandSteps<SessionTask>['compared']
+  > = {};
   const checkLocalBaseline: (() => Promise<BaselineShadowResult>) | undefined =
     composed && import.meta.env?.['VITE_ACCOUNT_BASELINE_SHADOW'] === '1'
       ? async () => {
@@ -2447,7 +2462,7 @@ async function openAccountReceiveOwner(
       };
       try {
         check();
-        checkHistoryPermission();
+        checkInstallPermission();
         // Recheck cheap eligibility before parsing and replaying the checkpoint under a hold.
         // The authenticated check at the write boundary still runs on every successful fold.
         if (fencedFold) {
@@ -2616,19 +2631,33 @@ async function openAccountReceiveOwner(
       conflict,
     };
   };
-  /** Phase 888: a reduced owner has only its snapshot and the rows saved since. */
+  type ReducedCarrier = {
+    loadAccount(task: SessionTask): Promise<{ records: OpenedRecord[] }>;
+    retainedOriginals(
+      task: SessionTask,
+      assertCurrent: () => Promise<void>,
+      step: CpuCheckpoint,
+    ): Promise<Bytes[]>;
+  };
+  /** Phase 888: a reduced owner has its snapshot, the rows saved since and a few originals. */
   const incomingToReduced = (
-    saved: () => Promise<{ records: OpenedRecord[] }>,
+    task: SessionTask,
     updates: readonly Bytes[],
+    carrier: ReducedCarrier,
     step: CpuCheckpoint,
   ) => {
     const reduced = reducedProof;
     if (!reduced) throw new ReceiveAuthorityChanged();
     const compare = async () => {
       if (!reduced.touches(updates)) return false;
-      const { records } = await saved();
+      const { records } = await carrier.loadAccount(task);
       try {
-        return await contradictsSaved(records, updates, step);
+        // Rows saved since the reduction are originals already. The snapshot is not.
+        const originals = await reduced.originals(() =>
+          carrier.retainedOriginals(task, () => assertCurrent(task), step),
+        );
+        const text = records.filter(isText).map((row) => row.bytes);
+        return await contradictsSaved([...text, ...originals], updates, step);
       } finally {
         for (const row of records) row.bytes.fill(0);
       }
@@ -2640,11 +2669,10 @@ async function openAccountReceiveOwner(
   const incomingIdentity = (
     task: SessionTask,
     updates: readonly Bytes[],
-    owner: { carrier: { loadAccount(task: SessionTask): Promise<{ records: OpenedRecord[] }> } },
+    owner: { carrier: ReducedCarrier },
   ) => {
     const step = cpuCheckpoint(task) ?? (() => task.step(() => undefined));
-    if (baselineReading)
-      return incomingToReduced(() => owner.carrier.loadAccount(task), updates, step);
+    if (baselineReading) return incomingToReduced(task, updates, owner.carrier, step);
     const proof = identityProof;
     if (!proof) throw new ReceiveAuthorityChanged();
     return incomingCheck(proof, () => identityProof, proof.contradicts(updates, step));

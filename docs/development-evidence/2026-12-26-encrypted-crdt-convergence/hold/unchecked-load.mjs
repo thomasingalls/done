@@ -7,8 +7,8 @@ function before(source, id) {
   if (!id.endsWith('/src/crdt/accountReceive.ts')) return source;
   for (const [site, was] of [
     [
-      '    if (baselineReading)\n      return incomingToReduced(',
-      '    if (baselineReading) return;\n    if (baselineReading)\n      return incomingToReduced(',
+      '    if (baselineReading) return incomingToReduced(',
+      '    if (baselineReading) return;\n    if (baselineReading) return incomingToReduced(',
     ],
     ['    savedConflict = true;', '    savedConflict = false;'],
   ]) {
@@ -21,8 +21,8 @@ const bundle = new URL(
   '../../../../test/account-membership/retired-device-build.mjs',
   import.meta.url,
 ).href;
-// Every case in this folder but this one.
-if (process.env.CUT_CASE !== 'noticed-now')
+// Every case in this folder but these.
+if (!['noticed-now', 'retained-original'].includes(process.env.CUT_CASE))
   registerHooks({
     load(url, c, next) {
       const out = next(url, c);

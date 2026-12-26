@@ -81,7 +81,7 @@ export function historyCommandPlan(
 function requestsOf(activity: HistoryCommandActivity, command: HistoryMaintenanceCommand) {
   switch (activity) {
     case 'check':
-      return command === 'prune' ? 4 : 2;
+      return command === 'prune' ? 5 : 2;
     case 'send':
       return 2;
     default:

@@ -2,6 +2,8 @@
 
 **A device that has shortened its local history now refuses a contradictory upload, like any other device.** Until now it saved the upload, moved past it and showed nothing. Reduction is automatic, so most devices end up reduced.
 
+> **Corrected in [phase 889](889-review.md)**, after a review. The check looked only at saved text and skipped originals the device still had. The question about read-only is answered there: such devices stay editable.
+
 26 December 2026 · patch 0289 · changes the app · [check](../../../../src/crdt/reducedIdentity.ts) · [where it is used](../../../../src/crdt/accountReceive.ts) · [comparison tests](../../../../test/replayIdentity.test.ts) · [device cases](../../../../test/account-membership/identity-quarantine.mjs) · [the case from 879](noticed-now.mjs) · [output](noticed-now.txt).
 
 ## What changes
@@ -35,8 +37,8 @@ An unreduced device keeps every upload and compares with all of them. A reduced 
 
 ## Limits
 
-- **The snapshot can hold less than was written.** If a contradiction can no longer be proved from it, the upload is accepted, as decided for inconclusive evidence.
-- **A contradiction already saved cannot name a device**, so nobody's stream is stopped for it. The ruling of 30 November says that such a device opens read-only. This phase does **not** do that to a reduced device. It would take editing away from devices that have it today, so it is left as a question.
+- **The snapshot can hold less than was written.** Originals the device still has are compared too since [889](889-review.md). If a contradiction can no longer be proved from any of them, the upload is accepted, as decided for inconclusive evidence.
+- **A contradiction already saved cannot name a device**, so nobody's stream is stopped for it. The ruling of 30 November says that such a device opens read-only. This phase does **not** do that to a reduced device. It would take editing away from devices that have it today. The operator has since decided that they stay editable until a contradiction can be repaired.
 - As on an unreduced device, a refusal is forgotten when the app closes and found again at the next read, and a snapshot from other devices can still bring the refused writing in.
 - Typing that is not saved yet is not compared ([882](882-in-flight.md)). The same is true of unreduced devices.
 - Comparing with a very large snapshot takes over 100 ms in one piece. It runs in the background worker.

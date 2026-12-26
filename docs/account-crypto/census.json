@@ -85,7 +85,7 @@
     },
     {
       "path": "account-protocol/historyExchange.ts",
-      "sha256": "22f434723043a63bdbbb9de81ebd524f65e46d9f043f32c4c9258ed0583c96ec"
+      "sha256": "68c603edbfe70030a50df8ce8d403ed7c985a1765ef3c108e4c1a9ea63c2cc99"
     },
     {
       "path": "account-protocol/historySourceRefs.ts",
@@ -309,7 +309,7 @@
     },
     {
       "path": "account-service/historyCheckpoint.ts",
-      "sha256": "a9175a62d816f06819ace253b481eac8a046a0f998e95a01647d190d2bb32cd3"
+      "sha256": "c86eebe53e9bf5a3a3780d6c9689ba7a289b44b1a209b7c978afead2eb93d385"
     },
     {
       "path": "account-service/historyLedgerSharing.ts",
@@ -633,7 +633,7 @@
     },
     {
       "path": "src/account/historyMaintenance.ts",
-      "sha256": "7d57ad1b8cf96e04a7d04afc10f6d1cf249e8de5a3de675fb93edf8b4d13c9f4"
+      "sha256": "e3db3d5f8d20d2c7a079db6773f69d61dd85e3c5fe7c8b85de02b072edc19b4e"
     },
     {
       "path": "src/account/historyPacing.ts",
@@ -849,7 +849,7 @@
     },
     {
       "path": "src/crdt/accountInbound.ts",
-      "sha256": "00299ed6a0f8ccc1bb6adb5d1657db4f1619e51d6e8401e2f780ec5f587c45f8"
+      "sha256": "1b57e9e109d5bf11efb02d51342776b1c2a6fa82df07c5b0e74548cf558b72e6"
     },
     {
       "path": "src/crdt/accountJournal.ts",
@@ -885,7 +885,7 @@
     },
     {
       "path": "src/crdt/accountReceive.ts",
-      "sha256": "0b60c320e3033279a7a3a9cb680127b4e7374dadaac087482c5a365b0fbcccf1"
+      "sha256": "b2208442b9580ff36f906fea144cdf80f7e4ab2a0e51952c64c7308b3483e89b"
     },
     {
       "path": "src/crdt/accountReceiveDriver.ts",
@@ -1061,7 +1061,7 @@
     },
     {
       "path": "src/crdt/contentStore.ts",
-      "sha256": "d52d54558b4d02cd065615e76570323509fa29d207a658f29af3afdb9c5ba75c"
+      "sha256": "16b99f7b8f2212ed1d79dd1fe9040186651fe0392b5544eb69c288313c9ecb43"
     },
     {
       "path": "src/crdt/coveredLocalJournal.ts",
@@ -1149,11 +1149,11 @@
     },
     {
       "path": "src/crdt/historyCommand.ts",
-      "sha256": "c925d3ac9757c915db72aadec3e41f927619a41cce6ba4635c757b77b915a9b9"
+      "sha256": "157b63dc609214cce195887189f86a9a452e82be79697401e8453dd477184cd7"
     },
     {
       "path": "src/crdt/historyCommandProgress.ts",
-      "sha256": "4973d7f0a782d0b307a2b6d143cb869832fbcd75bf4f3cee839c260780d8ad58"
+      "sha256": "f29944c9a84ca676cd2aeba24e99bc36f861b930388385e182649b21d57b827a"
     },
     {
       "path": "src/crdt/historyCustody.ts",
@@ -1177,7 +1177,7 @@
     },
     {
       "path": "src/crdt/historyStream.ts",
-      "sha256": "b4d8d19bdb7a6009ba02638cfc0f91c949afe0f5980f4fdb0415a0d17cfbd0b6"
+      "sha256": "ba6463978416cb2709f7c840f033d742b7a1ef4672f854c2314dbe82746ff638"
     },
     {
       "path": "src/crdt/identityCoverage.ts",
@@ -1485,7 +1485,7 @@
     },
     {
       "path": "src/crdt/prunedOriginals.ts",
-      "sha256": "24da107ac2ea3538327faa8001911641ef8fce5ea1c1d209974bf462f7753d88"
+      "sha256": "04a8bd362757812eb25cd3829364a1f36984da45307884d68d4fa772d7055f3a"
     },
     {
       "path": "src/crdt/readOnlyAccountWorkspace.ts",
@@ -1541,7 +1541,7 @@
     },
     {
       "path": "src/crdt/reducedIdentity.ts",
-      "sha256": "2d8ca7eb88eeb1fd66df3d219372d74e219b8275f1a2421940374e346f90f4d9"
+      "sha256": "8e259268d57b510590e08f622f1d1736ce03e8e4f8b76a46d457dfe99bb60e80"
     },
     {
       "path": "src/crdt/reductionInputCut.ts",
@@ -1581,7 +1581,7 @@
     },
     {
       "path": "src/crdt/retentionCoverage.ts",
-      "sha256": "0f823681e7047ffa263b1e1c108769e8dbd914a431985f1b0e7878c38e56c358"
+      "sha256": "f292cd9404b257406b90fbeca8335b3dd5da40ad6c25195461fcf61f3e5d0920"
     },
     {
       "path": "src/crdt/retentionFence.ts",
@@ -2417,7 +2417,7 @@
       "sites": [
         {
           "path": "src/crdt/accountReceive.ts",
-          "line": 1204
+          "line": 1217
         }
       ]
     },
@@ -3329,7 +3329,7 @@
       "sites": [
         {
           "path": "account-protocol/historyExchange.ts",
-          "line": 186
+          "line": 188
         }
       ]
     },
@@ -3349,7 +3349,7 @@
       "sites": [
         {
           "path": "account-protocol/historyExchange.ts",
-          "line": 252
+          "line": 260
         }
       ]
     },
@@ -3359,7 +3359,7 @@
       "sites": [
         {
           "path": "account-protocol/historyExchange.ts",
-          "line": 107
+          "line": 109
         }
       ]
     },

@@ -196,7 +196,8 @@ async function exchangeParsed(
         : r.action === 'discard'
           ? (r.payload as string)
           : null;
-  const fast = r.action === 'read' || r.action === 'source' ? reuse : undefined;
+  const fast =
+    r.action === 'read' || r.action === 'source' || r.action === 'retained' ? reuse : undefined;
   // Only these four may commit across a proved append (phase 570). Reads keep the exact comparison.
   const mutation =
     r.action === 'publish' ||
@@ -259,9 +260,31 @@ async function exchangeParsed(
         ].filter((v): v is string => Boolean(v) && v !== zero),
       ),
     ];
+    // Phase 889. A prune replaces a stream's oldest uploads, in order. The first one still whole
+    // therefore says how far it went. Read in the same transaction as everything else, and compared
+    // again before the answer is signed.
+    const whole = (table: string, publisher: string[]) =>
+      db
+        .prepare(
+          `SELECT position AS n FROM ${table} WHERE account_id=?` +
+            (publisher.length ? ' AND credential_id=?' : '') +
+            " AND kind='accepted' AND substr(submission,1,1)<>X'7B' ORDER BY position LIMIT 1",
+        )
+        .get(original.account.id, ...publisher)?.n;
     return {
       original,
       streams,
+      ...(r.action === 'retained'
+        ? {
+            whole: Object.fromEntries([
+              ['', whole('delivery_decisions', []) ?? null],
+              ...publishers.map(({ credential_id: id }) => [
+                String(id),
+                whole('publisher_decisions', [String(id)]) ?? null,
+              ]),
+            ]) as Record<string, number | null>,
+          }
+        : {}),
       handoffs: historySources(
         db,
         r.workspaceId,
@@ -617,40 +640,54 @@ async function exchangeParsed(
           link: ledger.previous,
         });
       }
-      const verifyCuts = async (c: HistoryCheckpoint) => {
-        for (const h of c.heads) {
-          const ledger = ledgers.get(h.credentialId);
-          if (h.position === 0) continue;
-          let accepted = ledger?.accepted.get(h.position);
-          if (fast?.tips) {
-            const source = publisherSnapshots.get(h.credentialId)!;
-            const cut = read(db, r.workspaceId, h.credentialId, fast, {
-              after: h.position - 1,
-              limit: 1,
-            });
-            if (
-              !cut ||
-              snapshotBytes({ ...cut, rows: [] }) !== snapshotBytes({ ...source, rows: [] })
-            )
-              throw new HistorySnapshotChanged();
-            cutSnapshots.push(cut);
-            const rows = await verifyServed(
-              cut,
-              selectPublisher(auth, h.credentialId),
-              h.position - 1,
-              fast,
-            );
-            accepted = rows[0] ? new Uint8Array(rows[0].response) : undefined;
-          }
-          const proof = accepted ? decodePositionResponse(accepted) : null;
-          if (!proof || proof.kind !== 'accepted' || proof.head.link !== h.link)
-            throw Error('Checkpoint cut is not an accepted prefix');
+      const linkAt = async (credentialId: string, position: number) => {
+        let accepted = ledgers.get(credentialId)?.accepted.get(position);
+        if (fast?.tips) {
+          const source = publisherSnapshots.get(credentialId)!;
+          const cut = read(db, r.workspaceId, credentialId, fast, {
+            after: position - 1,
+            limit: 1,
+          });
+          if (
+            !cut ||
+            snapshotBytes({ ...cut, rows: [] }) !== snapshotBytes({ ...source, rows: [] })
+          )
+            throw new HistorySnapshotChanged();
+          cutSnapshots.push(cut);
+          const rows = await verifyServed(
+            cut,
+            selectPublisher(auth, credentialId),
+            position - 1,
+            fast,
+          );
+          accepted = rows[0] ? new Uint8Array(rows[0].response) : undefined;
         }
+        const proof = accepted ? decodePositionResponse(accepted) : null;
+        return proof?.kind === 'accepted' ? proof.head.link : undefined;
+      };
+      const verifyCuts = async (c: HistoryCheckpoint) => {
+        for (const h of c.heads)
+          if (h.position !== 0 && (await linkAt(h.credentialId, h.position)) !== h.link)
+            throw Error('Checkpoint cut is not an accepted prefix');
       };
       // Snapshot claims must pass the ledger fence and fresh cut checks, including compact evidence.
       // Unread old rows in a warm prefix follow the asynchronous audit policy.
       for (const item of verified.values()) await verifyCuts(item.checkpoint);
       if (r.action === 'source' && !before.handoffs.source) return no('source-unavailable');
+      let removed: HistoryCheckpointPage['removed'];
+      if (r.action === 'retained') {
+        if (!same(r.payload, { latest: catalog.latest, previous: catalog.previous }))
+          return no('retention-boundary-changed');
+        removed = [];
+        for (const head of currentHeads) {
+          const { credentialId } = head,
+            first = credentialId === auth.request.candidate.signer ? '' : credentialId;
+          const position = Math.max(0, (before.whole![first] ?? head.position + 1) - 1);
+          const link = position ? await linkAt(credentialId, position) : zero;
+          if (!link) throw Error('Pruned prefix has no accepted end');
+          removed.push({ credentialId, position, link });
+        }
+      }
       let selected =
         r.action === 'read' && r.payload !== 'catalog'
           ? await get(catalog[r.payload as 'latest' | 'previous' | 'pending'])
@@ -825,6 +862,7 @@ async function exchangeParsed(
         kind: 'history-checkpoint-page',
         requestHash: await historyExchangeHash(r),
         ...(r.action === 'prune-step' ? { remaining } : {}),
+        ...(removed ? { removed } : {}),
         catalog: signedCatalog,
         checkpoint: selected?.checkpoint ?? null,
         admission: selected?.admission ?? completedAdmission,

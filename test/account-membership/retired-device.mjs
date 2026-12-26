@@ -75,14 +75,12 @@ export async function reducedDeviceInstall(
     x.authority.owner.exchangeHistoryCheckpoint(x.f.core, body),
   );
   let primaryWidths;
-  await page.exposeFunction('fixtureRead', async (bytes, allowPruned = false) => {
+  await page.exposeFunction('fixtureRead', async (bytes) => {
     if (primaryWidths) {
       const r = decodeInboundRequest(new Uint8Array(bytes));
       if (r.publisher === x.context.existing.id) primaryWidths.push([r.after, r.limit]);
     }
     const result = await x.authority.owner.readInbound(x.f.core, new Uint8Array(bytes));
-    // What the real route answers for uploads that were pruned (phase 887).
-    if (allowPruned && result.reason === 'unavailable') return result.reason;
     assert.equal(result.kind, 'decision');
     return [...result.bytes];
   });
@@ -243,13 +241,7 @@ export async function reducedDeviceInstall(
         if (individualFallback && path === '/account/delivery/read-v2-batch')
           return new Response(null, { status: 404 });
         if (path === '/account/delivery/read-v2') {
-          const reply = await fixtureRead([...init.body], true);
-          if (reply === 'unavailable')
-            return new Response(JSON.stringify({ v: 1, kind: 'unknown', reason: reply }), {
-              status: 409,
-              headers: { 'Content-Type': 'application/json' },
-            });
-          return new Response(new Uint8Array(reply), {
+          return new Response(new Uint8Array(await fixtureRead([...init.body])), {
             headers: { 'Content-Type': 'application/octet-stream' },
           });
         }
@@ -295,6 +287,7 @@ export async function reducedDeviceInstall(
       connectTransport,
       inspectBeforeDispute,
       reduceFirst,
+      history: { x, f, actors, request },
       proofFault,
     });
     if (hintBeforeRead) {

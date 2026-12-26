@@ -74,11 +74,17 @@ verifies as before, so where creating and verifying are done by two devices, one
 replays the originals is enough to stop a new snapshot. **An update does not cover earlier work:** a
 saved proposal or signed admission is resumed without a replay, a replay starts from the latest
 snapshot and never reads what it covers. So a prune looks for itself (phase 887): right before it is
-sent, by hand or automatically, the device reads every upload it would remove and every later one the
-latest snapshot covers, and compares them with each other and with that snapshot. A contradiction
-refuses with the same code and sends nothing. A lost read is retried like the prune. Each pair of
-snapshots is compared once while the owner stays open. Uploads under a generation key the device never
-had are linked and passed over. The service, its messages and stored progress are unchanged. See the
+sent, by hand or automatically, the device reads every upload the service still has and compares them
+with each other and with the latest snapshot. A contradiction refuses with the same code and sends
+nothing. A failed read is retried like the prune. Uploads under a generation key the device never had
+are linked and passed over. Stored progress is unchanged.
+Phase 889 adds one signed history request, `retained`, with the same payload as a prune. The answer
+names, for each publisher in the order of `heads`, the last upload a prune removed and its link
+(`removed`; position 0 when none was). The reading starts there and goes to the signed `heads`, then
+once more to the heads signed after it. Each slice of an automatic prune asks again and compares only
+what is new, from memory that the owner drops when the prune ends. A read answered `unavailable` never
+counts as a removed upload. A service without the request refuses it as malformed, and then no prune is
+sent, so **the service is updated before the app**. See the [phase 889 record](./development-evidence/2026-12-26-encrypted-crdt-convergence/hold/889-review.md), the
 [phase 887 record](./development-evidence/2026-12-26-encrypted-crdt-convergence/hold/887-before-pruning.md), the [phase 886 record](./development-evidence/2026-12-26-encrypted-crdt-convergence/hold/886-review.md) and the
 [phase 884 record](./development-evidence/2026-12-26-encrypted-crdt-convergence/hold/884-snapshot-check.md).
 

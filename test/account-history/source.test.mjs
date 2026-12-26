@@ -325,6 +325,10 @@ test('before a prune, uploads under a key this device never had are passed over,
       keys,
       latest,
       previous,
+      boundary: {
+        heads: input.heads,
+        removed: input.heads.map((h) => ({ ...h, position: 0, link: zero })),
+      },
       lifetime: input.lifetime,
       sign: input.sign,
       read: input.read,
@@ -333,7 +337,7 @@ test('before a prune, uploads under a key this device never had are passed over,
   // Both uploads were made before the key changed. The later key opens only the snapshot.
   const before = counts().requests;
   await compare(new Map([[2, f.key2]]));
-  assert(counts().requests >= before + 4, 'both streams are still read and linked');
+  assert.equal(counts().requests, before + 2, 'both streams are still read and linked');
 });
 test('missing prefixes, false cuts, unresolved dependencies and missing keys never produce a source', async (t) => {
   for (const mode of ['missing', 'wrong-cut', 'pending', 'missing-key']) {

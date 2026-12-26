@@ -2,6 +2,8 @@
 
 **A device now reads what a prune would remove, and refuses if it hides a contradiction.** It no longer matters which build made the snapshots. In [phase 886](886-review.md) two updated devices pruned both originals, because they built on an older snapshot. The same devices now refuse, and both originals stay.
 
+> **Corrected in [phase 889](889-review.md)**, after a review. Two failed reads could hide a stream and let the prune through, so the service now signs where its uploads begin. Uploads after the latest snapshot are compared too. The section on finding the start and the costs below describe the first version.
+
 26 December 2026 · patch 0288 · changes the app · [comparison](../../../../src/crdt/prunedOriginals.ts) · [tests](../../../../test/account-history/pruned-originals.test.mjs) · [the case from 886](prune.mjs) · [output](prune.txt).
 
 ## What it compares
@@ -20,7 +22,7 @@ Right before a prune is sent, the uploads it would remove are compared with:
 | A prune sent in slices | Compared once for each pair of snapshots, and again after reopening |
 | While it runs | “Step 2 of 3: reading uploads to verify the snapshot”, with the count and time left. No new sentence was written |
 
-No stored format, message or service behaviour changes.
+No stored format changes. This version changed no message or service behaviour either. [889](889-review.md) adds one request.
 
 ## Finding where the uploads start
 

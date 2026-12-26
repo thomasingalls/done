@@ -113,9 +113,15 @@ export interface HistoryMaintenanceOwner {
   /** Independent cold replay; never sign merely because the producer or service signed. The
    * proposal must equal that replay (phase 571). */
   admit(checkpoint: HistoryCheckpoint): Promise<HistoryCheckpointAdmission>;
-  /** Called with the two admitted snapshots right before a prune is sent, for every slice. Compare
-   * the uploads it would remove, and throw to send nothing (phase 887). */
-  beforePrune(latest: HistoryCheckpoint, previous: HistoryCheckpoint): Promise<void>;
+  /** Called before a prune is sent, for every slice, with the two admitted snapshots and the
+   * service's signed boundary: where its surviving uploads begin and how far each stream goes now.
+   * Compare them, and throw to send nothing (phases 887 and 889). Returns how many uploads were
+   * read that had not been compared before. */
+  beforePrune(
+    latest: HistoryCheckpoint,
+    previous: HistoryCheckpoint,
+    boundary: HistoryCheckpointPage,
+  ): Promise<number>;
 }
 export interface HistoryMaintenanceIO {
   /** Keep this owner’s signed admission for the gated automatic prune after a manual Verify. */
@@ -699,12 +705,19 @@ export async function runHistoryMaintenance(
       };
     // Nothing brings an upload back once this is sent, so whoever made these snapshots, and with
     // whatever build, this device compares the uploads itself first (phase 887).
-    await owner.beforePrune(latestPair.checkpoint, previous.checkpoint);
-    guard();
-    const page = await exchange(automatic ? 'prune-step' : 'prune', {
+    // Reading can take a while, so what arrived meanwhile is compared once more. Not again after
+    // that: with someone writing all the time it would never end, and the next slice looks again.
+    const pair = {
       latest: latestPair.catalog.latest,
       previous: latestPair.catalog.previous,
-    });
+    };
+    for (let pass = 0; pass < 2; pass++) {
+      const boundary = await exchange('retained', pair);
+      const read = await owner.beforePrune(latestPair.checkpoint, previous.checkpoint, boundary);
+      guard();
+      if (!read) break;
+    }
+    const page = await exchange(automatic ? 'prune-step' : 'prune', pair);
     if (target && page.remaining !== undefined && page.remaining > 0) {
       // Only a verified reply for this exact pair reaches here. Preserve the admission.
       return {

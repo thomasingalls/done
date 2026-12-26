@@ -5,7 +5,7 @@ export async function checkPublisherQuarantine(
   scenario,
   {
     page, Y, x, generationKey, actors, send, append, readPeer, open, connectTransport,
-    inspectBeforeDispute, reduceFirst: reduced, proofFault,
+    inspectBeforeDispute, reduceFirst: reduced, history, proofFault,
   },
 ) {
   let position = 0;
@@ -139,6 +139,38 @@ export async function checkPublisherQuarantine(
       assert.equal(await savedPosition(disputed), 0);
       assert.equal(await page.evaluate(() => retiredDevice.workspace.read().master), evidence.first);
     }
+    return;
+  }
+  if (scenario === 'half an emoji') {
+    // Deleting its first half replaces the other half in the text this device shows. The upload
+    // that brought it still says what it was, and a reduced device keeps that upload (phase 889).
+    const emoji = async (role, value) => {
+      const doc = new Y.Doc({ gc: false });
+      doc.clientID = 73;
+      await send(role, 1, () => doc.getText('master').insert(0, value), doc);
+      doc.destroy();
+    };
+    const text = () => page.evaluate(() => retiredDevice.workspace.read().master);
+    await emoji('existing', '\u{1F600}');
+    assert.equal((await readPeer(actors.existing)).kind, 'received');
+    await page.evaluate(async () => {
+      const w = retiredDevice.workspace,
+        at = w.read().master.indexOf('\u{1F600}');
+      await w
+        .text({ kind: 'master' })
+        .input({ name: 'backspace' }, { ranges: [{ anchor: at, head: at + 1 }], main: 0 }).accepted;
+      await w.whenDurable();
+    });
+    const shown = await text();
+    assert(shown.includes('\ufffd') && !shown.includes('\u{1F600}'));
+    await connectTransport();
+    await reduceFirst();
+    await emoji('new', '\u{1F601}!');
+    assert.equal((await readPeer(actors.new)).kind, 'publisher-stopped');
+    assert.equal(await text(), shown);
+    await page.evaluate(() => MembershipActivation.closeEditor());
+    await open();
+    assert.equal(await text(), shown);
     return;
   }
   if (scenario === 'batched') {
@@ -474,17 +506,39 @@ export async function checkPublisherQuarantine(
     { stopped: unnamed ? undefined : actors.existing, healthy: actors.new },
   );
   assert((await inspect()).text.includes('Third-device writing.'));
+  const accepted = () =>
+    page.evaluate(async () => (await retiredDevice.outbound.deliveryStatus()).acceptedThrough);
+  let sent = await accepted();
+  if (unnamed) {
+    // Phase 889: the others shorten the shared history, which covers writing not read here yet.
+    // Nobody's stream is stopped on this device, so it may still catch up through their snapshot.
+    const { historyPeers } = await import('./accepted-history.mjs');
+    const peers = await historyPeers(history);
+    await send('new', 2, () => append(' Only in a snapshot.'));
+    await peers.snapshot();
+    await send('new', 3, () => append(' Later.'));
+    await peers.snapshot();
+    await peers.prune();
+    assert.equal(await page.evaluate(() => retiredReceive()), true);
+    const caught = await inspect();
+    assert(caught.text.includes('Only in a snapshot.'), JSON.stringify(caught));
+    assert(caught.text.includes(expected + '!'), JSON.stringify(caught));
+    assert.equal(caught.notice, true);
+    assert.equal(await page.evaluate(() => !!retiredDevice.workspace.identityReadOnly), false);
+    // It is still editable, and what it types goes out.
+    sent = await accepted();
+    await typeAfter('Later.', '?');
+  }
   // Flush and submit through the device's own real outbound owner.
-  await page.evaluate(async () => {
-    const start = await retiredDevice.outbound.deliveryStatus();
+  await page.evaluate(async (sent) => {
     for (let i = 0; i < 24; i++) {
       const r = await drainOne();
       if (r.kind === 'idle') break;
       if (r.kind !== 'progress') throw Error('Own send ' + r.kind);
     }
     const end = await retiredDevice.outbound.deliveryStatus();
-    if (end.acceptedThrough <= start.acceptedThrough) throw Error('Own edit did not send');
-  });
+    if (end.acceptedThrough <= sent) throw Error('Own edit did not send');
+  }, sent);
   await page.evaluate(() => MembershipActivation.closeEditor());
   await open();
   assert.equal(await page.evaluate(() => navigator.onLine), false);

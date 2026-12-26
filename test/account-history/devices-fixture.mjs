@@ -499,6 +499,7 @@ export async function devices(t, count = 2, { http = false } = {}) {
       async beforePrune(latest, previous) {
         compared.push([latest.manifest.sequence, previous.manifest.sequence]);
         if (compareFault) throw compareFault;
+        return 0;
       },
     };
     const io = {

@@ -65,6 +65,9 @@ export async function check(env) {
     bytes,
   });
   assert.equal(answer.kind, 'decision');
+  // This device's own position 2 is taken now, by the other copy's writing. The letter this copy
+  // prepared still never arrived.
+  await step('another copy took the position', 73, actors.new, {}, 'trial-hold', 'B!_');
   const reader = doc(b);
   await send('existing', 1, () => reader.getText('master').delete(0, 1), reader);
   await step('reply lost, asked the service', 74, actors.existing, {}, 'progress', '!_');

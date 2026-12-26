@@ -4,8 +4,10 @@
  * (ordinaryIdentity.ts). A reduced one gave them up on purpose for a snapshot of the text and the
  * rows saved since. An upload normally makes new identifiers only, and then nothing saved can
  * contradict it. So this remembers just which clocks are saved, and only an upload that touches one
- * is compared with the saved rows, which are read again for that. */
+ * is compared, with the saved rows and with every original the store still has (phase 889). The
+ * text alone can show less: deleting half an emoji replaces the other half. */
 import type { CpuCheckpoint } from './cpuBudget';
+import type { Bytes } from './custodyCrypto';
 import type { OpenedRecord } from './contentRecord';
 import type { BaselineAnchor } from './localBaselineRecord';
 import { Ranges } from './ordinaryIdentity';
@@ -14,7 +16,7 @@ import { Y } from './yjs';
 
 type Row = Pick<OpenedRecord, 'seq' | 'kind' | 'bytes'>;
 /** The rows whose text the workspace shows. The others are receipts for the same text. */
-const isText = (row: Row) => row.kind === 'update' || row.kind === 'state';
+export const isText = (row: Row) => row.kind === 'update' || row.kind === 'state';
 
 function addTo(ranges: Map<number, Ranges>, client: number, start: number, end: number) {
   let known = ranges.get(client);
@@ -30,8 +32,18 @@ function* claims(update: Uint8Array) {
 /** Which clocks one reduced store has saved. Follows the store as rows are added to it. */
 export function reducedIdentity(anchor: BaselineAnchor) {
   const saved = new Map<number, Ranges>();
-  let after = -1;
+  let after = -1,
+    originals: Bytes[] | undefined;
   return {
+    /** Originals the snapshot was made from and the store still has. Read once, at the first
+     * overlap, and only for this snapshot. */
+    async originals(read: () => Promise<Bytes[]>) {
+      return (originals ??= await read());
+    },
+    clear() {
+      for (const bytes of originals ?? []) bytes.fill(0);
+      originals = undefined;
+    },
     /** Another reduction replaces the snapshot, and with it everything remembered here. */
     follows: (current: BaselineAnchor) =>
       current.revision === anchor.revision && current.hash === anchor.hash,
@@ -66,19 +78,18 @@ export function reducedIdentity(anchor: BaselineAnchor) {
     },
   };
 }
-/** The comparison itself. Saved rows may already disagree with each other, from before this check
+/** The comparison itself. Saved frames may already disagree with each other, from before this check
  * existed. That does not count here: the question is whether these uploads disagree with any. */
 export async function contradictsSaved(
-  rows: readonly Row[],
+  saved: readonly Uint8Array[],
   updates: readonly Uint8Array[],
   step: CpuCheckpoint,
 ) {
   const contradicts = identityClaims();
-  for (const row of rows) {
-    if (!isText(row)) continue;
+  for (const frame of saved) {
     const pause = step();
     if (pause) await pause;
-    contradicts(row.bytes);
+    contradicts(frame);
   }
   for (const update of updates) {
     const pause = step();

@@ -61,7 +61,7 @@ export function parseHistoryExchange(input: unknown) {
   if (
     r['v'] !== 1 ||
     r['kind'] !== 'history-checkpoint-request' ||
-    !['read', 'publish', 'admit', 'discard', 'source', 'prune', 'prune-step'].includes(
+    !['read', 'publish', 'admit', 'discard', 'source', 'prune', 'prune-step', 'retained'].includes(
       r['action'] as string,
     )
   )
@@ -73,9 +73,11 @@ export function parseHistoryExchange(input: unknown) {
     | 'discard'
     | 'source'
     | 'prune'
-    | 'prune-step';
+    | 'prune-step'
+    /** Phase 889: where each publisher's surviving uploads begin. Changes nothing. */
+    | 'retained';
   let payload: unknown;
-  if (action === 'prune' || action === 'prune-step') {
+  if (action === 'prune' || action === 'prune-step' || action === 'retained') {
     const cuts = closed(r['payload'], ['latest', 'previous']);
     payload = { latest: h(cuts['latest']), previous: h(cuts['previous']) };
   } else if (action === 'publish') payload = parseHistoryCheckpoint(r['payload']);
@@ -208,6 +210,10 @@ export interface HistoryCheckpointPage {
   sources: HistorySourceRef[];
   source: { ref: HistorySourceRef; checkpoint: ReturnType<typeof parseHistorySourceValue> } | null;
   remaining?: number;
+  /** Answers `retained` only: the last upload of each publisher that a prune has removed, with its
+   * link, in the order of `heads`. Position 0 when none was. The service signs it, so it is not
+   * confused with a read that merely failed. */
+  removed?: ReturnType<typeof parseHistoryHeads>;
   signature: string;
 }
 export function parseHistoryCheckpointPage(input: unknown): HistoryCheckpointPage {
@@ -223,6 +229,7 @@ export function parseHistoryCheckpointPage(input: unknown): HistoryCheckpointPag
     'sources',
     'source',
     ...(input && typeof input === 'object' && 'remaining' in input ? ['remaining'] : []),
+    ...(input && typeof input === 'object' && 'removed' in input ? ['removed'] : []),
     'signature',
   ]);
   if (r['v'] !== 1 || r['kind'] !== 'history-checkpoint-page') throw Error('Invalid history page');
@@ -244,6 +251,7 @@ export function parseHistoryCheckpointPage(input: unknown): HistoryCheckpointPag
     sources: parseHistorySources(r['sources']),
     source,
     ...('remaining' in r ? { remaining: integer(r['remaining']) } : {}),
+    ...('removed' in r ? { removed: parseHistoryHeads(r['removed']) } : {}),
     signature: h(r['signature'], 64),
   };
 }
@@ -261,6 +269,21 @@ export async function verifyHistoryCheckpointPage(
     p = parseHistoryCheckpointPage(input);
   if ((r.action === 'prune-step') !== (p.remaining !== undefined))
     throw Error('Negotiated progress mismatch');
+  if ((r.action === 'retained') !== (p.removed !== undefined))
+    throw Error('Unexpected retention boundary');
+  if (
+    p.removed &&
+    (p.removed.length !== p.heads.length ||
+      p.removed.some((cut, i) => {
+        const head = p.heads[i]!;
+        return (
+          cut.credentialId !== head.credentialId ||
+          cut.position > head.position ||
+          (cut.position === head.position && cut.link !== head.link)
+        );
+      }))
+  )
+    throw Error('Retention boundary exceeds the accepted uploads');
   if (p.requestHash !== (await historyExchangeHash(r))) throw Error('History page request changed');
   await verifyHistoryCatalog(p.catalog, pin, r.workspaceId, r.lineageId);
   await verifySignature(pin.authRoot, p.signature, await historyCheckpointPageMessage(p));
@@ -282,7 +305,7 @@ export async function verifyHistoryCheckpointPage(
     return p;
   }
   if (p.source !== null) throw Error('Unexpected history source');
-  if (r.action === 'prune' || r.action === 'prune-step') {
+  if (r.action === 'prune' || r.action === 'prune-step' || r.action === 'retained') {
     const cuts = r.payload as { latest: string; previous: string };
     if (
       p.checkpoint !== null ||

@@ -7,7 +7,7 @@ import {
   type IdentityClaim,
 } from '../src/crdt/identityCoverage';
 import { replayIdentity } from '../src/crdt/replayIdentity';
-import { contradictsSaved, reducedIdentity } from '../src/crdt/reducedIdentity';
+import { contradictsSaved, isText, reducedIdentity } from '../src/crdt/reducedIdentity';
 import { CoverageIdentityConflict } from '../src/crdt/localBaselineError';
 
 const docs: Y.Doc[] = [];
@@ -388,7 +388,8 @@ describe('an upload that reaches a reduced store (phase 888)', () => {
     // Rows arrive over time. Reading them again changes nothing.
     for (let n = 1; n <= rows.length; n++) saved.append(rows.slice(0, n));
     const touched = saved.touches(page);
-    const conflict = await contradictsSaved(rows, page, () => undefined);
+    const text = rows.filter(isText).map((row) => row.bytes);
+    const conflict = await contradictsSaved(text, page, () => undefined);
     // The shortcut must never let through what the comparison refuses.
     if (conflict) expect(touched).toBe(true);
     return { touched, conflict: touched && conflict };

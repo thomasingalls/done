@@ -4,9 +4,9 @@ import { registerHooks } from 'node:module';
 import assert from 'node:assert/strict';
 function before(source, id) {
   if (!id.endsWith('/src/crdt/historyCommand.ts')) return source;
-  const site = 'if (steps.compared?.pair === pair) return;';
+  const site = "note?.({ kind: 'compare' });";
   if (source.split(site).length !== 2) throw Error('Missing comparison before a prune');
-  return source.replace(site, 'return;');
+  return source.replace(site, 'return 0;');
 }
 const bundle = new URL(
   '../../../../test/account-membership/retired-device-build.mjs',

@@ -93,7 +93,7 @@ test('automatic prune with an uncertain HTTP outcome', { skip: !size }, async (t
     },
     prepare: assert.fail,
     admit: assert.fail,
-    async beforePrune() {},
+    beforePrune: async () => 0,
   };
   const io = {
     signal: controller.signal,

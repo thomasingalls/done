@@ -62,7 +62,7 @@ async function pruneFixture(t, fault) {
           authorityAt: async () => f.membership,
           prepare: assert.fail,
           admit: fault === 'pending-read' ? f.admit : assert.fail,
-          beforePrune: async () => {},
+          beforePrune: async () => 0,
         },
         operation,
         {

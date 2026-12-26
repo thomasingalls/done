@@ -11,7 +11,7 @@ const heap = () => {
 };
 async function measure(count) {
   const { lib } = await import('./lib.mjs');
-  const { Y, contradictsSaved, reducedIdentity } = lib;
+  const { Y, contradictsSaved, isText, reducedIdentity } = lib;
   let seed = 7;
   const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
   const doc = new Y.Doc({ gc: false }),
@@ -48,7 +48,7 @@ async function measure(count) {
   const held = heap() - before;
   const [ordinary, touched] = await time(() => next.filter((u) => saved.touches([u])).length);
   const again = [rows[500].bytes];
-  const copy = () => rows.map((r) => ({ ...r, bytes: r.bytes.slice() }));
+  const copy = () => rows.filter(isText).map((r) => r.bytes.slice());
   const [overlap, conflict] = await time(() => contradictsSaved(copy(), again, () => undefined));
   return {
     mib: state.length / 1048576,
