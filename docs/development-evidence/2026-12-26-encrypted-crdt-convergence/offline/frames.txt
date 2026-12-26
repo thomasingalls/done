@@ -1,0 +1,7 @@
+Early delete: native Yjs pending wakes on the wrong occupant. The comparison must precede Yjs admission.
+Creation: missing waits; same origin matches; same slot, capture ID reuse with changed bytes, new intent, source index, credential and workspace substitutions differ.
+Negative: rebinding the same deletion in the wrong view creates a locally consistent claim.
+Transitive: even identical child bytes and locator can denote different anchored histories. The grandchild detects substitution only with the predecessor evidence.
+Footprint: left, right, parent and prior-clock omissions refuse. Same-frame parent resolves internally.
+Ranges: a single deletion spans four clocks in three transactions. Omitting any clock fails. One and three transactions can produce byte-identical document states.
+Undo and redo: original deletion names 73:0; redo names the reinsertion at 73:1.
