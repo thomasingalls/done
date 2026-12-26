@@ -8361,6 +8361,11 @@ for (const kind of ['live', 'batched', 'AB', 'BA'])
     await reducedDeviceInstall(t, membershipReadingFixture, kind, { inspectBeforeDispute: true });
   });
 
+test('two edits under one identifier stop a snapshot, and never adding a device (phase 884)', async (t) => {
+  const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');
+  await reducedDeviceInstall(t, membershipReadingFixture, 'snapshot', { admitNext });
+});
+
 for (const proofFault of ['before-load', 'before-check', 'before-commit'])
   test('ordinary receipt proof lost ' + proofFault + ' never admits unchecked writing', async (t) => {
     const { reducedDeviceInstall } = await import('../account-membership/retired-device.mjs');

@@ -731,6 +731,8 @@ it('carries a parked refusal of a snapshot holding writing the service did not a
     });
     // The page receives it in the shape the bridge checks; at 0976dd619 this reason was refused.
     expect(captureAccountSessionState(state(scheduler.status)).automatic).toEqual(scheduler.status);
+    const conflicted = { phase: 'halted', reason: 'coverage-identity-conflict' }; // Phase 884
+    expect(captureAccountSessionState(state(conflicted)).automatic).toEqual(conflicted);
     controller.abort();
   } finally {
     vi.useRealTimers();

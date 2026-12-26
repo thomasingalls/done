@@ -190,6 +190,7 @@ ${marker}`,
     pin: options.pin,
     fetch: (path, init) => fetch(new URL(path, options.pin.origin), init),
     forManualCommand() {
+      if (${conflictFixture === 'snapshot'}) return this;
       const unexpected = () => { throw Error('Quarantined History requested network access'); };
       return { kind: this.kind, pin: this.pin, admit: unexpected, fetch: unexpected };
     },

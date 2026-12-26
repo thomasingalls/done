@@ -354,6 +354,9 @@ const SHIPPED: Record<HistoryFailureCode, string> = {
     'This device could not save its history progress. Your writing is kept. Lock and reopen this workspace, then check history.',
   'history-unaccepted-writing':
     'This snapshot holds writing the account service never accepted, so this device did not verify it. Your writing and saved progress are kept. On the device that made the snapshot, discard it, then create it again once that device’s writing has been sent.',
+  // Phase 884: the approved sentence for two edits that claim one identifier.
+  'history-identity-conflict':
+    'Two saved records disagree about the same edit. Keep this copy and open another device to check your writing.',
   'history-failed':
     'History maintenance could not finish. Your writing and saved progress are kept. Check history, then try again.',
 };
@@ -593,6 +596,14 @@ it('shows automatic history from the selected owner only, without starting a com
       listeners.forEach((fn) => fn());
     });
     expect(host.textContent).toContain(HISTORY_FAILURE_MESSAGES['history-ledger-integrity']);
+    // Phase 884: two edits claim one identifier. Say that, even over an older size outcome.
+    await act(async () => {
+      status = { ...status, phase: 'halted', reason: 'coverage-identity-conflict' };
+      listeners.forEach((fn) => fn());
+    });
+    expect(host.textContent).toContain('Automatic history is stopped.');
+    expect(host.textContent).toContain('Two saved records disagree about the same edit.');
+    expect(host.textContent).not.toContain('too large for devices to install');
     await act(async () => root.render(<AccountHistory run={run} />));
     expect(listeners.size).toBe(0);
     expect(host.textContent).not.toContain('too large for devices to install');

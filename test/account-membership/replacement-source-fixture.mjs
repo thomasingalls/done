@@ -21,6 +21,7 @@ export async function sourceFixture({
   wrongCut = false,
   pending = false,
   pendingTarget = false,
+  contradiction = false,
   client: suppliedClient,
 } = {}) {
   const client = suppliedClient ?? (await import('./replacement-checkpoint-client.mjs')).client;
@@ -80,7 +81,8 @@ export async function sourceFixture({
   const survivor = new client.Y.Doc({ gc: false }),
     removed = new client.Y.Doc({ gc: false });
   survivor.clientID = 1001;
-  removed.clientID = 1002;
+  // This variant makes two devices type different writing under one identifier.
+  removed.clientID = contradiction ? 1001 : 1002;
   for (const d of [survivor, removed]) client.Y.applyUpdate(d, client.Y.encodeStateAsUpdate(root));
   const before = client.Y.encodeStateVector(root);
   survivor.getText('master').insert(survivor.getText('master').length, 'survivor accepted\n');

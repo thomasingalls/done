@@ -1,6 +1,7 @@
 /** Scheduling only. Every command still belongs to the authenticated, serial history owner. */
 import { HistoryTransportUnavailable } from './historyHttp';
 import { automaticDiscardEligible } from './automaticHistoryDiscard';
+import { CoverageIdentityConflict } from '../crdt/localBaselineError';
 import type {
   AutomaticHistoryRequest,
   HistoryMaintenanceCommand,
@@ -87,7 +88,8 @@ export interface AutomaticHistoryStatus {
    * looks again on a later event, under the same backoff as `connection` (phase 568). `refused`:
    * this device refused to verify the pending snapshot because it holds writing the service did not
    * accept; only the device that made it can discard it, so it is not verified again until the
-   * catalog's sequence or pending state changes (phase 571). */
+   * catalog's sequence or pending state changes (phase 571). `coverage-identity-conflict`: two
+   * edits claim one identifier, so no snapshot is made or verified this session (phase 884). */
   readonly reason:
     | 'peer'
     | 'stale'
@@ -95,6 +97,7 @@ export interface AutomaticHistoryStatus {
     | 'ledger-integrity'
     | 'raced'
     | 'refused'
+    | 'coverage-identity-conflict'
     | 'owner-error'
     | undefined;
   /** The last owner answer. While a command is parked (phase 568), the snapshot too large to
@@ -600,7 +603,7 @@ export function createAutomaticServiceHistory(options: {
           waitForEvent = !unanswered && !outstandingAdmission && !pendingAfterPrune;
         } else {
           halted = true;
-          reason = 'owner-error';
+          reason = cause instanceof CoverageIdentityConflict ? cause.code : 'owner-error';
         }
       }
     } finally {

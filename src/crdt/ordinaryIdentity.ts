@@ -38,7 +38,7 @@ function insertClaim(group: Entry[], claim: IdentityClaim) {
   for (let i = at + 1; i < group.length && group[i]!.end < end; i++) group[i]!.end = end;
 }
 // Disjoint half-open ranges. Recording a new adjacent interval has constant storage cost.
-class Ranges {
+export class Ranges {
   readonly list: Range[] = [];
   add(start: number, end: number) {
     const a = this.list;

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { online } from '../continuity/cuts.mjs';
 import { both } from './command.mjs';
+import { accepted } from './accepted.mjs';
 
-// The same devices as command.mjs, with the shared replay comparing before it applies.
+// The same devices as command.mjs, running the application as it is since phase 884.
 export async function check(env) {
   const { page, actors, readPeer, d, peers, write, command, text, originals } = await both(env);
+  const updated = await accepted(env, true);
   const refusal = 'refused coverage-identity-conflict';
   const all = originals();
   await d.restore('ordinary', 92);
@@ -15,14 +17,12 @@ export async function check(env) {
   await online(page);
   assert.equal((await readPeer(actors.existing)).kind, 'received');
   assert.equal(await command('create'), refusal);
-  await assert.rejects(peers.create('existing'), /coverage-identity-conflict/);
+  await assert.rejects(updated.create('existing'), /coverage-identity-conflict/);
   console.log('create: refused on both device kinds and by a peer');
   // An older build proposes one anyway. A device that has the check does not admit it.
-  globalThis.trialUnchecked = true;
   await peers.create('existing');
-  delete globalThis.trialUnchecked;
   assert.equal(await command('verify'), refusal);
-  await assert.rejects(peers.admit('new'), /coverage-identity-conflict/);
+  await assert.rejects(updated.admit('new'), /coverage-identity-conflict/);
   assert.equal(originals(), all);
   assert.equal(await text(), 'B!_');
   console.log('verify: refused. Nothing pruned, both originals still at the service');

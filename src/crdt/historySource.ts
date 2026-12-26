@@ -43,6 +43,7 @@ import { reportEnrollmentProgress, type HistoryReplayProgress } from '../lib/enr
 import { fields, hkdf, hex, random, type Bytes } from './custodyCrypto';
 import { unhex } from '../../account-protocol/recovery';
 import { Y, genesisCoverage, genesisCoverageParts, hasPendingUpdates, type YDoc } from './yjs';
+import { replayIdentity } from './replayIdentity';
 import { actors } from './promotionGenesis';
 import { HISTORY_REPLAY_EVENTS, historyReplayTurns } from '../account/historyReplayBound';
 import { historyReplaySender } from '../account/historyRequestLifetime';
@@ -62,6 +63,12 @@ export interface HistorySourceInput {
   recovery?: RecoveryReading;
   replacement?: { checkpoint: ReplacementCheckpoint; admission: ReplacementCheckpointAdmission };
   lifetime: InboundLifetime;
+  /** Two originals can describe different writing at one identifier. Replaying them keeps one and
+   * drops the other without a word, so by default the replay refuses (`CoverageIdentityConflict`,
+   * phase 884): a snapshot built from it would let pruning remove the only evidence. Adding a
+   * device sets this. Its handoff replaces nothing at the service, and refusing would keep a
+   * person from adding a device over one disputed edit. */
+  acceptContradictions?: true;
   sign(message: Bytes): Promise<string>;
   read(request: Bytes): Promise<Bytes>;
   /** Optional carrier; one bounded page at a time avoids skipping byte-limited tails. */
@@ -297,6 +304,7 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
       });
     }
     guard();
+    const compare = input.acceptContradictions ? undefined : replayIdentity(doc);
     let checkedSources = 0;
     progress({ stage: 'sources', completed: 0, total: sources.length });
     for (const ref of sources) {
@@ -389,6 +397,7 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
         const bytes = new Uint8Array(Y.encodeStateAsUpdate(source));
         try {
           addBytes(bytes.length);
+          compare?.(bytes);
           Y.applyUpdate(doc, bytes);
         } finally {
           bytes.fill(0);
@@ -500,6 +509,7 @@ export async function readHistorySource(input: HistorySourceInput): Promise<YDoc
           result = await verifyHistoryPage(context, request, pages[0]!, cut, lifetime);
           for (const bytes of result.updates) {
             addBytes(bytes.length);
+            compare?.(bytes);
             Y.applyUpdate(doc, bytes);
           }
           context.prefix = {

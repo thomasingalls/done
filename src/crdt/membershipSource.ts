@@ -399,6 +399,7 @@ export async function prepareNativeReplacement(
         ? { replacement: { checkpoint: source.snapshot, admission: source.installed.admission } }
         : {}),
       lifetime: { assertCurrent: guard },
+      acceptContradictions: true,
       sign: source.sign,
       read,
       exchange,

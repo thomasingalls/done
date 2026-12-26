@@ -60,6 +60,19 @@ accepted writing, came from the test's own timing (investigation 571j); what is 
 receiving refusal on such a recovered device, in the release too (HIST-RECOVERED-EPOCH2-RECEIVE in
 the backlog). See the [phase 571 record](./development-evidence/2026-11-27-post-release-repair/571-exact-history-snapshots/README.md).
 
+2026-12-26 follow-up (phase 884; not released): creating and verifying a snapshot now refuse an
+accepted history in which two originals describe different writing under one Yjs identifier. The
+cold replay both share (`readHistorySource`) compares each original with what it already holds
+before applying it. Until now it kept the one it met first, so the two devices agreed, and pruning
+then removed the only evidence. The refusal has its own code (`history-identity-conflict`) and uses
+the approved contradiction sentence. Automatic history stops for the session and shows it.
+Difference the retained content cannot settle is not a contradiction. The add-a-device handoff
+replays the same way and opts out (`acceptContradictions`): it replaces nothing at the service, and
+a refusal would keep a person from adding a device. A device without this change still proposes and
+verifies as before, so where creating and verifying are done by two devices, one updated device is
+enough to stop a snapshot. A snapshot admitted earlier keeps whatever it hides. See the
+[phase 884 record](./development-evidence/2026-12-26-encrypted-crdt-convergence/hold/884-snapshot-check.md).
+
 2026-10-09. Bounded product implementation, with unsigned intermediate commits authorized.
 Release validation remains paused until after a version is published and the operator resumes it.
 The retained :8443 installation now serves `95433108`, schema 26. The personal history walkthrough is deferred.

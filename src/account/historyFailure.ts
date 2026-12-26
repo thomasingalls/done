@@ -10,6 +10,7 @@ import {
   NetworkThrottled,
 } from './scopedTransport';
 import { HistoryReceivePending } from '../crdt/historyReceiveFence';
+import { CoverageIdentityConflict } from '../crdt/localBaselineError';
 import type { LoginProblem } from './networkLogin';
 import { isHistoryFailureCode, type HistoryFailureCode } from './historyFailureCodes';
 
@@ -93,6 +94,7 @@ export function namedHistoryFailure(cause: unknown): HistoryFailureCode | undefi
   if (cause instanceof GrantDenied) return grantFailure(cause.reason);
   if (cause instanceof NetworkLoginUnavailable) return loginFailure(cause.problem);
   if (cause instanceof HistoryReceivePending) return 'history-receive-pending';
+  if (cause instanceof CoverageIdentityConflict) return 'history-identity-conflict';
   return undefined;
 }
 

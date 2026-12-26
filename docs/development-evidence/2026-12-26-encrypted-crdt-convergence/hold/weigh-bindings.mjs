@@ -5,3 +5,4 @@ export {
   identityOverlap as overlap,
 } from '../../../../src/crdt/identityCoverage.ts';
 export { ordinaryIdentity } from '../../../../src/crdt/ordinaryIdentity.ts';
+export { replayIdentity } from '../../../../src/crdt/replayIdentity.ts';

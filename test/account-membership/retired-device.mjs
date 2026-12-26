@@ -14,7 +14,7 @@ export async function reducedDeviceInstall(
   t,
   membershipReadingFixture,
   checkOrdinaryConflict = false,
-  { hintBeforeRead = false, inspectBeforeDispute = false, proofFault } = {},
+  { hintBeforeRead = false, inspectBeforeDispute = false, proofFault, admitNext } = {},
 ) {
   const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch({ headless: true });
@@ -247,6 +247,13 @@ export async function reducedDeviceInstall(
         throw Error('Unexpected fixture transport');
       };
     }, checkOrdinaryConflict === 'batched');
+  }
+  if (checkOrdinaryConflict === 'snapshot') {
+    const { checkSnapshotContradiction } = await import('./snapshot-contradiction.mjs');
+    return checkSnapshotContradiction({
+      t, page, x, f, c, Y, source, actors, send, request, prv, open, connectTransport, pending,
+      authorityForHistory, admitNext,
+    });
   }
   if (checkOrdinaryConflict) {
     const { checkPublisherQuarantine } = await import('./identity-quarantine.mjs');

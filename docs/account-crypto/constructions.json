@@ -4909,7 +4909,7 @@
         },
         {
           "path": "src/crdt/historySource.ts",
-          "line": 274,
+          "line": 281,
           "label": "done/checkpoint/v1",
           "kind": "literal"
         },

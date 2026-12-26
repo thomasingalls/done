@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { CoverageIdentityConflict } from '../src/crdt/localBaselineError';
 import {
   AUTOMATIC_HISTORY_CONDITIONS as CONDITIONS,
   automaticHistoryUnmet,
@@ -341,6 +342,20 @@ it('backs off transport failures without polling or letting repeated hints erase
   expect(f.commands).toHaveLength(2);
   await f.tick(1);
   expect(f.commands).toHaveLength(3);
+  f.run.dispose();
+});
+it('phase 884: stops for the session, and says why, when two edits claim one identifier', async () => {
+  const f = fixture();
+  f.uploads(0);
+  f.answer(async () => {
+    throw new CoverageIdentityConflict();
+  });
+  f.run.refresh();
+  await f.tick(QUIET);
+  f.run.hint();
+  await f.tick(INTERVAL);
+  expect(f.commands).toEqual(['inspect']);
+  expect(f.run.status).toEqual({ phase: 'halted', reason: 'coverage-identity-conflict' });
   f.run.dispose();
 });
 it('halts on integrity/unknown owner failures and ignores late closed results', async () => {

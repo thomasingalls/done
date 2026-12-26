@@ -3,8 +3,9 @@ import { signed } from '../../../../test/account-ceremony/exchange-oracle.mjs';
 import { client as h } from '../../../../test/account-history/client.mjs';
 
 // The application's own producer and verifier, run for one of the two generated peers. Each
-// replays the accepted history from the service independently.
-export async function accepted(env) {
+// replays the accepted history from the service independently. `checked` peers have the comparison
+// from phase 884. The others stand for a build without it.
+export async function accepted(env, checked = false) {
   const { x, f, actors, request } = env;
   const { base, proofs } = f.authority;
   const binding = await x.authority.owner.promotionBinding(x.f.core, {
@@ -28,6 +29,7 @@ export async function accepted(env) {
       heads,
       sources,
       previous,
+      ...(checked ? {} : { acceptContradictions: true }),
       lifetime: { assertCurrent() {} },
       sign: sign(role),
       read: async (bytes) => {

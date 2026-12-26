@@ -2,7 +2,7 @@
 
 **The app's own History commands create, verify and prune over a contradiction, and the device that noticed it can end up read-only.** A reduced device does notice at its next local reduction, so reduction does not destroy the evidence. A small check in one shared function stops the snapshot problem in the test.
 
-26 December 2026 · patch 0282 · test only · [commands](command.mjs) · [output](command.txt) · [create under way](command-flight.mjs) · [output](command-flight.txt) · [the device that noticed](stranded.mjs) · [output](stranded.txt) · [candidate check](refuse-load.mjs) · [cases](refuse.mjs) · [output](refuse.txt).
+26 December 2026 · patch 0282 · test only · [commands](command.mjs) · [output](command.txt) · [create under way](command-flight.mjs) · [output](command-flight.txt) · [the device that noticed](stranded.mjs) · [output](stranded.txt) · [cases with the check](refuse.mjs) · [output](refuse.txt).
 
 [Phase 879](879-lost-evidence.md) called the producer and verifier functions directly. This phase runs the real commands on the device. No experimental rule is active except in the last section.
 
@@ -37,7 +37,9 @@ Read-only opening is the November 30 ruling for a contradiction that cannot be a
 
 ## The candidate check
 
-Creating and verifying share one function, [`readHistorySource`](../../../../src/crdt/historySource.ts). The test passes everything it replays through the application's existing identity index first.
+**Built since, with a lighter comparison, in [phase 884](884-snapshot-check.md).** This section records the prototype. Its files now run the built version.
+
+Creating and verifying share one function, [`readHistorySource`](../../../../src/crdt/historySource.ts). The prototype passed everything it replayed through the application's existing identity index first.
 
 | With the check | Result |
 | --- | --- |
@@ -46,7 +48,7 @@ Creating and verifying share one function, [`readHistorySource`](../../../../src
 | Originals at the service | Both still there |
 | Typing, sending, receiving healthy writing | Continue |
 | The existing history tests that use this function's bundle | 210 of 210 pass ([output](refuse-suite.txt)) |
-| Added document work at 4,096 positions | About 40 ms on top of 15 ms ([measurement](replay-cost.mjs), [output](replay-cost.txt)) |
+| Added document work at 4,096 positions | About 40 ms on top of 15 ms. Memory was not measured, and turned out to rule it out ([884](884-snapshot-check.md)) |
 
 One updated device is enough to stop a snapshot, because creating and verifying are normally done by different devices. An account with one device does both itself.
 
@@ -65,8 +67,7 @@ p=docs/development-evidence/2026-12-26-encrypted-crdt-convergence/hold
 run() { CUT_CASE="$1" node --import "./$p/$2.mjs" --test --test-name-pattern='^creation across cuts$' test/account-ceremony/content-transfer.test.mjs; }
 for k in command command-flight stranded; do run "$k" command-load; done
 run refuse refuse-load
-node "$p/replay-cost.mjs"
-CUT_CASE=refuse node --import "./$p/refuse-load.mjs" --test $(grep -ln "/client.mjs'" test/account-history/*.test.mjs)
+node --test test/account-history/*.test.mjs
 ```
 
 `stranded` prints one of its two outcomes per run.

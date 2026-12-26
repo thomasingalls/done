@@ -278,6 +278,21 @@ export async function edit(text: string) {
   await workspace.whenDurable();
   return workspace.read().master;
 }
+/** The approving device's real handoff for the next device. The editor must be closed. */
+export function prepareHandoff(slotId: string, code: string, proofs: unknown, candidate: string) {
+  return withMembershipVault('joined', slotId, code, signal(), (owner) =>
+    owner.prepareReplacement(
+      proofs as Parameters<typeof owner.prepareReplacement>[0],
+      candidate,
+      async (request) => new Uint8Array(await window.fixtureRead([...request])),
+      async (request) => {
+        const reply = (await window.fixtureHistory(request)) as { ok: boolean; page: unknown };
+        if (!reply.ok) throw Error('Fixture history refused');
+        return reply.page;
+      },
+    ),
+  );
+}
 export async function closeEditor() {
   await editor?.workspace.close();
   editor = undefined;

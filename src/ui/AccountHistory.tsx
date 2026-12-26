@@ -269,19 +269,21 @@ function AutomaticStatus({
   const detail =
     state.reason === 'ledger-integrity'
       ? HISTORY_FAILURE_MESSAGES['history-ledger-integrity']
-      : h?.tooLarge
-        ? historyTooLargeMessage(h.tooLarge, h.canDiscard)
-        : h?.replay
-          ? historyReplayMessage(h.replay, h.canDiscard)
-          : state.reason === 'refused'
-            ? HISTORY_FAILURE_MESSAGES['history-unaccepted-writing']
-            : state.reason === 'peer'
-              ? WAITING_HOW
-              : state.reason === 'stale'
-                ? 'Check history to see which device can discard the unfinished snapshot.'
-                : state.phase === 'halted'
-                  ? 'Check history for details.'
-                  : undefined;
+      : state.reason === 'coverage-identity-conflict'
+        ? HISTORY_FAILURE_MESSAGES['history-identity-conflict']
+        : h?.tooLarge
+          ? historyTooLargeMessage(h.tooLarge, h.canDiscard)
+          : h?.replay
+            ? historyReplayMessage(h.replay, h.canDiscard)
+            : state.reason === 'refused'
+              ? HISTORY_FAILURE_MESSAGES['history-unaccepted-writing']
+              : state.reason === 'peer'
+                ? WAITING_HOW
+                : state.reason === 'stale'
+                  ? 'Check history to see which device can discard the unfinished snapshot.'
+                  : state.phase === 'halted'
+                    ? 'Check history for details.'
+                    : undefined;
   return (
     <div aria-label="Automatic history">
       <p className="menu-note">{summary}</p>

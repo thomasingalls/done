@@ -1,3 +1,9 @@
- 1024 updates. Replay      4 ms with comparison     22 ms
- 2048 updates. Replay      7 ms with comparison     27 ms
- 4096 updates. Replay     15 ms with comparison     53 ms
+ 4096 streams in order  none                   1107 ms    1.9 MiB held
+ 4096 streams in order  every original kept    1885 ms    9.9 MiB held
+ 4096 streams in order  ranges only             941 ms    0.0 MiB held
+ 4096 after a handoff   none                     34 ms    0.0 MiB held
+ 4096 after a handoff   every original kept     113 ms   12.8 MiB held
+ 4096 after a handoff   ranges only              57 ms    0.0 MiB held
+35000 after a handoff   none                    464 ms   11.4 MiB held
+35000 after a handoff   every original kept    1328 ms  107.4 MiB held
+35000 after a handoff   ranges only             631 ms    0.1 MiB held

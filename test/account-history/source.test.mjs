@@ -36,6 +36,7 @@ async function fixture(t, options = {}) {
     ...p.finalized.map((h) => ({ credentialId: h.credential, position: h.position, link: h.link })),
   ].sort((a, b) => a.credentialId.localeCompare(b.credentialId));
   const privateDoc = new c.Y.Doc({ gc: false });
+  if (options.handoffWriter) privateDoc.clientID = options.handoffWriter;
   c.Y.applyUpdate(privateDoc, c.Y.encodeStateAsUpdate(f.root));
   privateDoc
     .getText('master')
@@ -232,6 +233,33 @@ test('cold source preserves accepted removed-device edits, deletions and writing
     }
   } finally {
     doc.destroy();
+  }
+});
+test('two different edits under one identifier refuse a replay, except for adding a device (phase 884)', async (t) => {
+  for (const [name, options] of [
+    ['two streams', { contradiction: true }],
+    ['a handoff and a stream', { handoffWriter: 1001 }],
+  ]) {
+    const x = await fixture(t, options);
+    await assert.rejects(
+      c.readHistorySource(x.input),
+      (cause) => cause instanceof c.CoverageIdentityConflict,
+      name,
+    );
+    assert(
+      x.f.key2.every((v) => v === 42),
+      'a refused replay does not erase borrowed keys',
+    );
+    // As before phase 884: one edit is kept, and nothing says which.
+    const doc = await c.readHistorySource({ ...x.input, acceptContradictions: true });
+    try {
+      const kept = ['handoff-only', 'survivor accepted', 'removed accepted'].filter((edit) =>
+        doc.getText('master').toString().includes(edit),
+      );
+      assert.equal(kept.length, 2, name);
+    } finally {
+      doc.destroy();
+    }
   }
 });
 test('missing prefixes, false cuts, unresolved dependencies and missing keys never produce a source', async (t) => {

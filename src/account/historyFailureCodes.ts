@@ -46,6 +46,9 @@ export const HISTORY_FAILURES = [
   // Another device's snapshot holds writing the service did not accept, so this device refused to
   // verify it (phase 571). Only the device that made it can discard it.
   'history-unaccepted-writing',
+  // The accepted history, or this device's own copy, holds two different edits under one
+  // identifier. A snapshot would keep one of them without saying so (phase 884).
+  'history-identity-conflict',
   // Anything else.
   'history-failed',
 ] as const;

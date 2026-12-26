@@ -9720,3 +9720,19 @@ The operator ruled “let's keep both limits, preserve the writing and surface t
 ### 2026-12-03 — Keep compact installation rows and chunked installation under investigation
 
 After seeing a smaller candidate local installation row preserve the signed checkpoint bytes and the projected baseline on the 112-card fixture fall from 8,421,620 to 6,563,528 bytes, the operator chose “Keep both as investigations for now”. The compact-row writer and chunked installation remain experimental options. The 4 MiB shared installation limit, the 8 MiB reduced-baseline write limit, and the requirement for compatible forward and rollback readers before enabling a new writer still apply. [Phase 749 capacity evidence](development-evidence/2026-12-03-history-followups/749-capacity.md).
+
+### 2026-12-26 — Refuse a service snapshot over two edits that claim one identifier
+
+Shown that the app's own Create, Verify and Prune can silently keep one of two conflicting edits and that pruning then removes the other for good, the operator answered:
+
+> yes, build the snapshot check, then measure the cost
+
+Creating and verifying refuse such a history. This carries out the November 30 instruction that no shared snapshot work happens while a contradiction remains, on devices that had not noticed the contradiction themselves. No stored format, message or service behavior changes.
+
+Choices made while building, for the operator to correct:
+
+1. The refusal shows the sentence already approved for a contradiction. No new wording was written.
+2. Adding a device is not refused. Its handoff keeps one edit silently, as before. Account recovery is unchanged for the same reason. Reporting the conflict in those two places is a separate design in the backlog.
+3. Automatic history stops for the session. The next opening tries again and replays again, because nothing about the refusal is saved.
+
+[Phase 884](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/884-snapshot-check.md).

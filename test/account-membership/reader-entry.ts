@@ -13,3 +13,4 @@ export { historyMembership, historyPublisher } from '../../account-protocol/admi
 export { historyCheckpointHash } from '../../account-protocol/historyCheckpoint';
 export { verifyHistoryInstall, encodeHistoryInstall } from '../../src/crdt/historyInstall';
 export { verifyInboundPage, verifyStoredInbound } from '../../src/crdt/accountInbound';
+export { openReplacementCheckpoint } from '../../src/crdt/replacementCheckpoint';
