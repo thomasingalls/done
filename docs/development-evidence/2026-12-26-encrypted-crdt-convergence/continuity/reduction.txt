@@ -1,0 +1,12 @@
+local | removed 14 | own tip 1 | sources 2 | carried-only ready | cold text intact
+tip | removed 19 | own tip 2 | sources 1 | carried-only pending | cold text intact
+earlier | removed 26 | own tip 3 | sources 1 | carried-only pending | cold text intact
+✔ creation across cuts (5281.903625ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5823.13775
