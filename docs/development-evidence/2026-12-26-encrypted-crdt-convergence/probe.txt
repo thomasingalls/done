@@ -1,0 +1,15 @@
+Different originals, same anchored insert and same delete (both frame and plaintext body).
+Insert introduces 91:0 after 73:0. Delete introduces zero structs and targets 73:[0,1).
+ABC "A!" refused B ever pending false
+ACB "A!" refused B ever pending false
+BAC "B!" refused A ever pending false
+BCA "B!" refused A ever pending false
+CAB "A!" refused B ever pending true
+CBA "B!" refused A ever pending true
+ABD "" refused B ever pending false
+ADB "" refused B ever pending false
+BAD "" refused A ever pending false
+BDA "" refused A ever pending false
+DAB "" refused B ever pending true
+DBA "" refused A ever pending true
+Distinct writer slots: 24 orders, each repeated. Same full final state. 16 orders temporarily pending.

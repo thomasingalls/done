@@ -1,0 +1,4 @@
+insert final prefix "A!" cursors 0 1 offline replay agrees
+delete final prefix "" cursors 0 1 offline replay agrees
+delete-first final prefix "" cursors 0 1 offline replay agrees
+distinct final prefix "A" cursors 1 1 offline replay agrees
