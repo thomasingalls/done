@@ -581,6 +581,34 @@ production. Pruning the log does not shrink the document; see compaction below.
   - **Prevention.** Decide how to bind newly authored writer identifiers to a device at acceptance. Specify what the receiver can verify, what the service could verify while content remains encrypted, how copied historical structs are distinguished from new claims, how existing undeclared identifiers remain readable, and the CPU, storage and wire cost per update.
   - **Repair.** Specify how a device can safely resume editing after an unattributable contradiction. Until then its previously shown writing opens read-only and can be exported. Specify the evidence for identifying and removing a device at fault, and the behavior when that evidence is insufficient. Settle the disputed edit consistently across devices, account for later honest writing on the stopped stream, and preserve and export local-only edits before changing their dependencies. Include the case where later writing depends on a disputed edit (the legacy AX! case). Design a durable authenticated, reader-fenced local evidence record for future refusals, including offline reopening and service pruning while the service holds the only remaining copy. Define how a new or recovering device replays disputed history and how snapshot creation, verification and pruning avoid choosing a side silently.
   - The operator keeps this plan on the backlog independently of enabling automatic history (2026-11-30).
+- **HIST-SNAPSHOT-IDENTITY — a service snapshot can cover two conflicting edits, keep one and let pruning erase the other.**
+  Found 2026-12-26 in [phase 879](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/879-lost-evidence.md),
+  on the development branch, with a forced identifier collision. The Repair entry above already asks how
+  snapshots can avoid choosing a side silently. This records that they do choose one today.
+  Two devices uploaded different letters under one Yjs identifier. The application's own functions for
+  creating and verifying a snapshot both accepted that history. Each replays it in the same order, so both
+  dropped the same letter and agreed. A second snapshot and a prune then left neither original readable, and
+  the honest deletion of the missing letter deleted the surviving one.
+  The block decided on 2026-11-30 stops snapshot work only on a device that has already noticed the
+  contradiction. Nothing in the replay itself looks for one.
+  *Candidate:* compare each accepted original with what the replay already holds, in the one function that
+  creating and verifying share (`readHistorySource`, `src/crdt/historySource.ts`), and refuse both on a
+  contradiction. No stored format or message changes. *Before building:* measure the added time and memory
+  on a deep account, use the rules of phase 599 so honest compaction and splits still pass, and say what a
+  person sees when service history can no longer be shortened. *Not covered:* an account whose latest
+  snapshot already hides a contradiction.
+- **REDUCED-INCOMING-IDENTITY — a device that has reduced its local history accepts a conflicting upload without noticing.**
+  Found 2026-12-26 in the same [phase 879](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/879-lost-evidence.md),
+  on the development branch, with a forced collision. An unreduced device refused the upload, stopped that
+  publisher and showed the notice. A reduced one saved it, moved past it and showed nothing.
+  `incomingIdentity` (`src/crdt/accountReceive.ts`) returns early for a reduced store. Phase 634 limited
+  its check to unreduced devices on purpose. The 2026-11-30 decision that a contradictory stream stops is
+  therefore not met on a reduced device, and reduction is automatic. By reading, the released build
+  `be7cc88c4` behaves the same way. It was not run.
+  *Candidate:* build the same comparison for a reduced store from its saved snapshot and the records after
+  it. The saved snapshot kept the insertions in every reduced case tried. *Before building:* measure
+  opening time and memory on a deep reduced account, decide what an inconclusive saved snapshot does
+  (2026-11-30: it must not block opening), and repeat phase 634's cases on a reduced store.
 - **SYNC-STEADY-TYPING-BACKLOG — under steady typing on two devices, cards reach the other device
   later and later** (phase 583, lab, with or without a command running). With a card every 0.4 s
   on both devices, the median arrival went from 2.5 to 4.5 s in the first minute to 11.8 to 13.4 s
