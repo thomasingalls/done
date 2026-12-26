@@ -1,0 +1,23 @@
+initial batch refused unavailable positions and text unchanged. Driving another turn.
+ordinary 73 pass coverage-identity-conflict result progress sweeps 2 !_ 0/1
+ordinary 73 stop coverage-identity-conflict result trial-hold sweeps 0 B!_ 0/0
+late edit ordinary 73 rechecked before sweep trial-hold
+ordinary 74 pass covered result progress sweeps 0 AB!_. 2/0
+ordinary 74 stop covered result progress sweeps 0 AB!_. 2/0
+late edit ordinary 74 rechecked before sweep progress
+initial batch refused unavailable positions and text unchanged. Driving another turn.
+reduced 73 pass coverage-identity-conflict result progress sweeps 2 !_ 0/1
+reduced 73 stop coverage-identity-conflict result trial-hold sweeps 0 B!_ 0/0
+late edit reduced 73 rechecked before sweep trial-hold
+reduced 74 pass covered result progress sweeps 0 AB!_. 2/0
+reduced 74 stop covered result progress sweeps 0 AB!_. 2/0
+late edit reduced 74 rechecked before sweep progress
+✔ creation across cuts (8865.625042ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9343.320916
