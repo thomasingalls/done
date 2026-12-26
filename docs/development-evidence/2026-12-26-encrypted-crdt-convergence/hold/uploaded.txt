@@ -1,0 +1,12 @@
+Delete A and delete B match byte for byte. Zero structs, deletion 73 [0,1). Local B! upload accepted: true
+ordinary collision empty catalog, after page and cold reopen !_ pending false positions 0/1
+reduced collision empty catalog, after page and cold reopen !_ pending false positions 0/1
+✔ creation across cuts (4552.398ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5021.375375
