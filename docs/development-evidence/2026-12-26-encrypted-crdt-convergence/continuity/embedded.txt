@@ -1,0 +1,19 @@
+full observed | reference match | pair - | cold !_. 2 | final !_. 2 | notice false
+full recreated | reference disputed | pair - | cold !_. 2 | final !_. 2 | notice false
+full conflicting | reference disputed | pair - | committed before stop | cold !_. | readOnly true | export true
+Original outbound rows unchanged. Export matches cold text.
+full distinct | reference pending | pair - | cold B!_. 2 | final B!_. 2 | notice false
+reduced observed | reference match | pair covered | cold !_. 2 | final !_. 2 | notice false
+reduced recreated | reference disputed | pair covered | cold !_. 2 | final !_. 2 | notice false
+reduced conflicting | reference disputed | pair coverage-identity-conflict | cold !_. 2 | final !_. 2 | notice false
+Both local sources retained. Next reduction refused coverage-identity-conflict. Revision unchanged.
+reduced distinct | reference pending | pair covered | cold B!_. 2 | final B!_. 2 | notice false
+✔ creation across cuts (7657.18125ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8157.09525
