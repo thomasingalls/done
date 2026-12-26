@@ -52,6 +52,22 @@ function rule(source, id) {
     change(site, trialWeigh.toString().replace('async function ', 'async ') + ',\n' + site);
     return source;
   }
+  if (id.endsWith('/src/crdt/admissionQueue.ts')) {
+    // The queue already takes a new writer after a remote update advances its own. Allow the same
+    // step earlier: as soon as evidence names an identifier this session could still create.
+    const site = '  const promote = (job: InputJob, ';
+    change(
+      site,
+      `  globalThis.trialRotate = (named) => {
+    if (!((named.get(writer) ?? 0) > writerClock(canonical, writer))) return false;
+    globalThis.fixtureWriter = globalThis.trial.nextWriter;
+    writer = newWriterId();
+    return true;
+  };
+${site}`,
+    );
+    return source;
+  }
   if (!id.endsWith('/src/crdt/accountReceive.ts')) return source;
   // Keep the whole signed catalog reply. The product currently reads only its catalog field.
   change(
@@ -61,6 +77,16 @@ function rule(source, id) {
   change(
     '      ).catalog;\n      stamp.check();',
     '      );\n      const catalog = reply.catalog;\n      trialReply = reply;\n      stamp.check();',
+  );
+  // The present block also stops the reply this rule reads. `reads` keeps the signed reply coming
+  // while a publisher is stopped, and still installs no snapshot.
+  change(
+    '        stoppedPublishers.size ||\n        !access ||',
+    '        (stoppedPublishers.size && !globalThis.trial?.reads) ||\n        !access ||',
+  );
+  change(
+    '      if (skippedHistory === base.authority.head',
+    '      if (stoppedPublishers.size) return null;\n      if (skippedHistory === base.authority.head',
   );
   change(
     '  const fetchHistory = () =>',
@@ -81,48 +107,52 @@ function rule(source, id) {
     const evidence = () =>
       runNetworkTask(async (network) => {
         const cut = trialReply;
+        // Two signed uploads at one position stop all account networking, this reading included.
+        if (hasSignedFork() && globalThis.trial.fork !== false) return { kind: 'signed-fork' };
         if (!cut) return { kind: 'no-cut' };
-        const local = await runCaptureTask(async (task, owned, route) =>
-          readState(task, owned, (v) => {
-            const spool = v.census.delivery.spool;
-            const offered = new Set(
-              (spool.origin?.consumed ?? []).map((s) => s.id + ':' + s.index),
-            );
-            const first = spool.origin?.position ?? 0;
-            spool.positions.forEach((p, i) => {
-              const position = p.position ?? first + i + 1;
-              if (position <= v.delivery.acceptedThrough || v.delivery.submissions.has(position))
-                for (const s of positionSources(p)) offered.add(s.id + ':' + s.index);
-            });
-            const own = [];
-            for (const [id, bytes] of spool.sources) {
-              const capsule = decodeSourceCapsule(bytes, route);
-              try {
-                capsule.sources.forEach((s, i) => {
-                  if (!offered.has(id + ':' + i)) own.push(s.bytes.slice());
-                });
-              } finally {
-                eraseCapsule(capsule);
+        const capture = () =>
+          runCaptureTask(async (task, owned, route) =>
+            readState(task, owned, (v) => {
+              const spool = v.census.delivery.spool;
+              const offered = new Set(
+                (spool.origin?.consumed ?? []).map((s) => s.id + ':' + s.index),
+              );
+              const first = spool.origin?.position ?? 0;
+              spool.positions.forEach((p, i) => {
+                const position = p.position ?? first + i + 1;
+                if (position <= v.delivery.acceptedThrough || v.delivery.submissions.has(position))
+                  for (const s of positionSources(p)) offered.add(s.id + ':' + s.index);
+              });
+              const own = [];
+              for (const [id, bytes] of spool.sources) {
+                const capsule = decodeSourceCapsule(bytes, route);
+                try {
+                  capsule.sources.forEach((s, i) => {
+                    if (!offered.has(id + ':' + i)) own.push(s.bytes.slice());
+                  });
+                } finally {
+                  eraseCapsule(capsule);
+                }
               }
-            }
-            // Read this device's own stream too. A copy restored from a backup shares it with the
-            // copy that kept writing, and the position alone does not say what was uploaded.
-            return {
-              own,
-              accepted: v.delivery.acceptedThrough,
-              installed: v.inbound.installedHistory?.hash,
-              peers: cut.heads
-                .filter(
-                  (h) =>
-                    h.credentialId !== base.publisher.id || globalThis.trial.ownStream !== false,
-                )
-                .map((h) => ({
-                  head: h,
-                  prefix: { ...publisherState(v.inbound, base, h.credentialId).prefix },
-                })),
-            };
-          }),
-        );
+              // Read this device's own stream too. A copy restored from a backup shares it with the
+              // copy that kept writing, and the position alone does not say what was uploaded.
+              return {
+                own,
+                accepted: v.delivery.acceptedThrough,
+                installed: v.inbound.installedHistory?.hash,
+                peers: cut.heads
+                  .filter(
+                    (h) =>
+                      h.credentialId !== base.publisher.id || globalThis.trial.ownStream !== false,
+                  )
+                  .map((h) => ({
+                    head: h,
+                    prefix: { ...publisherState(v.inbound, base, h.credentialId).prefix },
+                  })),
+              };
+            }),
+          );
+        let local = await capture();
         const { latest } = cut.catalog;
         const quiet = [EMPTY_HISTORY_CHECKPOINT, inheritedHistoryHash, local.installed];
         // The catalog named a snapshot nobody here has examined yet. Its cut is not usable.
@@ -260,6 +290,25 @@ function rule(source, id) {
             doc.destroy();
           }
         }
+        // From here on this session creates nothing the evidence could mean. Then save what was
+        // already typed, so the comparison below sees all of it. Typing never has to stop.
+        let rotated = false;
+        await globalThis.trial.reading?.();
+        if (globalThis.trial.nextWriter) {
+          const named = new Map();
+          const name = (client, end) => named.set(client, Math.max(named.get(client) ?? 0, end));
+          for (const { updates } of incoming)
+            for (const bytes of updates) {
+              const { structs, ds } = Y.decodeUpdate(bytes);
+              for (const s of structs)
+                if (!(s instanceof Y.Skip)) name(s.id.client, s.id.clock + s.length);
+              for (const [client, ranges] of ds.clients)
+                for (const r of ranges) name(client, r.clock + r.len);
+            }
+          rotated = globalThis.trialRotate(named);
+          await globalThis.retiredDevice.workspace.whenDurable();
+          local = await capture();
+        }
         const ownHead = cut.heads.find((h) => h.credentialId === base.publisher.id);
         const hidden = [];
         // Controls only. The first version of this rule dropped the protection for all local
@@ -286,12 +335,14 @@ function rule(source, id) {
         return {
           kind: 'weighed',
           ...verdict,
+          rotated,
           snapshot: !!snapshot,
           heads: Object.fromEntries(cut.heads.map((h) => [h.credentialId, h.position])),
           at: Object.fromEntries(local.peers.map((p) => [p.head.credentialId, p.prefix.position])),
         };
       });
     globalThis.trialEvidence = evidence;
+    globalThis.trialStop = (publisher) => stopPublisher(publisher, true);
     globalThis.trialFrontier = (early, later) => {
       if (early)
         trialReply = {
@@ -330,7 +381,11 @@ function rule(source, id) {
           }
           const seen=await globalThis.trialEvidence();
           globalThis.trial.seen=seen;
+          if(seen.kind==='signed-fork')return {kind:'signed-fork'};
           if(seen.kind!=='weighed'){retryHistoryRead();return {kind:'trial-wait'};}
+          if(globalThis.trial.block)
+            for(const h of seen.held)
+              if(h.reason==='claims'&&h.publisher in seen.at)globalThis.trialStop(h.publisher);
           if(seen.disputed.length&&globalThis.trial.rule==='whole')return {kind:'trial-hold'};
           const next=globalThis.fixturePublisher;
           if(!((seen.ceilings[next]??seen.at[next])>seen.at[next])){
@@ -339,6 +394,7 @@ function rule(source, id) {
             return {kind:seen.disputed.length?'trial-hold':'trial-current'};
           }
           globalThis.trialCeiling=seen.ceilings;
+          await globalThis.trial.after?.();
         }
         globalThis.trial.sweeps++;`,
   );
@@ -369,7 +425,11 @@ registerHooks({
     s = once(
       s,
       'function add(site,prelude){',
-      'if(id.endsWith("/src/crdt/accountReceive.ts"))' + apply + '\n',
+      'if(id.endsWith("/src/crdt/admissionQueue.ts")){' +
+        apply +
+        'return source;}\nif(id.endsWith("/src/crdt/accountReceive.ts"))' +
+        apply +
+        '\n',
     );
     out.source = s;
     return out;

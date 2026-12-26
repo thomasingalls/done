@@ -1,0 +1,17 @@
+ordinary typed while reading evidence. Neither step: admitted to 1/1, !D_, read-only after reopening, showing !D_
+ordinary typed while reading evidence. Writer replaced, text saved first: held at 0/0, B!D_, same after reopening
+ordinary typed after the comparison.  Neither step: admitted to 1/1, !D_, read-only after reopening, showing !D_
+ordinary typed after the comparison.  Writer replaced, text saved first: admitted to 1/1, B!D_, same after reopening
+reduced  typed while reading evidence. Neither step: admitted to 1/1, !D_, same after reopening
+reduced  typed while reading evidence. Writer replaced, text saved first: held at 0/0, B!D_, same after reopening
+reduced  typed after the comparison.  Neither step: admitted to 1/1, !D_, same after reopening
+reduced  typed after the comparison.  Writer replaced, text saved first: admitted to 1/1, B!D_, same after reopening
+✔ creation across cuts (7320.59225ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7912.133875

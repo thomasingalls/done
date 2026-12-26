@@ -54,7 +54,7 @@ The premise is explicit. An honest author refers only to the common starting poi
 ## Not established
 
 - **Cost.** The rule needs a catalog reply at least as new as each delivery. Today the catalog is normally read at most every five seconds. The test compares all retained writing on every turn and is far too slow for real use. `closed` also permits a cheaper order: read a page, ask every stream once more, and use the second answers as evidence. That was not built.
-- Typing that lands between the comparison and the write. [Phase 868](../precommit/868-typing.md) covers that boundary and would have to be combined with this.
+- Typing that lands between the comparison and the write. It was lost here. [Phase 882](882-in-flight.md) closes it.
 - The live scheduler, notifications, batched reads and membership changes.
 
 ## Reproduce

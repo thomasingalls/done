@@ -1,0 +1,13 @@
+pruned before it was read: waited at 0/0, next turns installed snapshot 2, AB!_.
+same history with the shared identifier: held at 0/0 on both stores, B!_
+reply lost: genuine deletion of E admitted, the disputed stream held at 0, B!_
+sending again resolves it with the same bytes, without the receive lane. Still held
+✔ creation across cuts (8416.019375ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8909.854208
