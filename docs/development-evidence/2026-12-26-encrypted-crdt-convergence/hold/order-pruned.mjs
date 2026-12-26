@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
-import { client as h } from '../../../../test/account-history/client.mjs';
 import { isPrunedDecision } from '../../../../account-service/prunedDecision.ts';
 import { device } from '../continuity/device.mjs';
 import { online } from '../continuity/cuts.mjs';
 import { setup } from './setup.mjs';
 import { writer, drain } from './order-cases.mjs';
+import { accepted } from './accepted.mjs';
 
 // Two accepted uploads contradict each other and nobody notices before a snapshot covers both.
 // The application's own producer and verifier each replay the accepted history independently.
 export async function check(env) {
-  const { page, x, f, actors, source, request, connectTransport } = env;
+  const { page, x, actors, source, request, connectTransport } = env;
   const d = device(env),
     initial = source.getText('master').toString();
   await d.save('empty');
@@ -30,71 +30,11 @@ export async function check(env) {
   await d.close();
   console.log('before any snapshot: both originals readable, disputed, held');
 
-  const { base, proofs } = f.authority;
-  const binding = await x.authority.owner.promotionBinding(x.f.core, {
-    retryKey: x.account.retryKey,
-    requestDigest: base.receipt.offer.epoch.requestDigest,
-  });
-  const authority = h.historyMembership((await h.verifyMembershipChain(proofs, base)).history);
-  const { signed } = globalThis.ceremony;
-  let previous = null;
-  const replay = async (role) => {
-    const { heads, sources } = await request(role, 'read', 'latest');
-    const doc = await h.readHistorySource({
-      base,
-      proofs,
-      binding,
-      producer: actors[role],
-      keys: new Map([[1, new Uint8Array(f.kg)]]),
-      heads,
-      sources,
-      previous,
-      lifetime: { assertCurrent() {} },
-      sign: async (bytes) => signed(x.keys[role], bytes),
-      read: async (bytes) => {
-        const reply = await x.authority.owner.readInbound(x.f.core, bytes);
-        assert.equal(reply.kind, 'decision', JSON.stringify(reply));
-        return reply.bytes;
-      },
-      exchange: async (body) => {
-        const reply = await x.authority.owner.exchangeHistoryCheckpoint(x.f.core, body);
-        assert.equal(reply.ok, true, JSON.stringify(reply));
-        return reply.page;
-      },
-    });
-    return { doc, heads, sources };
-  };
+  const peers = await accepted(env);
   const snapshot = async () => {
-    const mine = await replay('existing'),
-      theirs = await replay('new');
-    try {
-      const key = () => new Uint8Array(f.kg);
-      const checkpoint = await h.createHistoryCheckpoint(
-        mine.doc,
-        key(),
-        authority,
-        actors.existing,
-        mine.heads,
-        previous?.checkpoint ?? null,
-        async (bytes) => signed(x.keys.existing, bytes),
-        mine.sources,
-      );
-      const admission = await h.admitHistoryCheckpoint(
-        checkpoint,
-        key(),
-        authority,
-        actors.new,
-        theirs.doc,
-        async (bytes) => signed(x.keys.new, bytes),
-      );
-      await request('existing', 'publish', checkpoint);
-      await request('new', 'admit', admission);
-      previous = { checkpoint, admission };
-      return mine.doc.getText('master').toString();
-    } finally {
-      mine.doc.destroy();
-      theirs.doc.destroy();
-    }
+    const text = await peers.create('existing');
+    assert.equal(await peers.admit('new'), text);
+    return text;
   };
   const first = await snapshot();
   assert.equal(first.length, initial.length + 1);

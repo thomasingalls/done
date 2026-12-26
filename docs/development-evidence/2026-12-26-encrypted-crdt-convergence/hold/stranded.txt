@@ -1,0 +1,23 @@
+the device that noticed: B!_, cannot install the snapshot or read S and T
+reopened. The snapshot kept this device's own letter: it installs, stays editable, and A is not in it
+✔ creation across cuts (18619.460916ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19750.973042
+
+the device that noticed: B!_, cannot install the snapshot or read S and T
+reopened. The snapshot kept the other letter: it installs, closes, and opens read-only from then on
+✔ creation across cuts (18896.968792ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19972.781125

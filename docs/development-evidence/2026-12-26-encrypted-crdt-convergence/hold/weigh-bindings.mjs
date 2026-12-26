@@ -4,3 +4,4 @@ export {
   decodeIdentityFrame as decode,
   identityOverlap as overlap,
 } from '../../../../src/crdt/identityCoverage.ts';
+export { ordinaryIdentity } from '../../../../src/crdt/ordinaryIdentity.ts';

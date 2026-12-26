@@ -1,0 +1,14 @@
+unreduced, contradiction just met: create refused, reduction refused
+same device reopened, before its next read: create done, sequence 0, pending waiting
+reduced, contradiction accepted: reduction refused, then create done, sequence 0, pending waiting
+reduced: verify done, sequence 2, pending none. prune done, sequence 2, pending none
+reduced: text B!_., conflict shown in sync status false reduction still refused
+✔ creation across cuts (9002.169333ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9420.474625

@@ -1,0 +1,11 @@
+ordinary read during create: publisher-stopped. Create refused History source authority changed. Proposal at the service false
+reduced read during create: received. Create done, pending waiting. Proposal at the service true
+✔ creation across cuts (5629.100208ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6043.540208

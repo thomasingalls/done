@@ -40,11 +40,11 @@ A contradiction still needs two devices to use one identifier, which is very unl
 1. **Compare before creating or verifying a snapshot.** Both devices replay every accepted original at that moment. It is the last point where all of it is available. Both should refuse on a contradiction. This needs no format change and protects the evidence whatever is decided about the rest.
 2. **Check incoming uploads on reduced devices too.** Their saved snapshot keeps the insertions, as the reduced rows in this folder show.
 
-Neither is implemented here. Both are worth doing even if the reading-order rule is never adopted.
+Neither is implemented here. Both are worth doing even if the reading-order rule is never adopted, and both are in the [product backlog](../../../product-backlog.md).
 
 ## Limits
 
-The producer and verifier functions were called directly, without the History command around them. No attempt was made to run the command from a reduced device holding both claims, or to check what its next reduction does with them.
+The producer and verifier functions were called directly, without the History command around them. [Phase 881](881-commands.md) runs the commands, and checks what a reduced device's next reduction does.
 
 ## Reproduce
 

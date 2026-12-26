@@ -1,0 +1,3 @@
+ 1024 updates. Replay      4 ms with comparison     22 ms
+ 2048 updates. Replay      7 ms with comparison     27 ms
+ 4096 updates. Replay     15 ms with comparison     53 ms

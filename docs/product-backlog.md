@@ -597,6 +597,12 @@ production. Pruning the log does not shrink the document; see compaction below.
   on a deep account, use the rules of phase 599 so honest compaction and splits still pass, and say what a
   person sees when service history can no longer be shortened. *Not covered:* an account whose latest
   snapshot already hides a contradiction.
+  *[Phase 881](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/881-commands.md):* the app's
+  own Create, Verify and Prune do this on a reduced device, and Create does it on an unreduced one after
+  reopening. One device had noticed and stopped the publisher. After the others pruned, healthy writing no
+  longer reached it. On reopening it installed their snapshot, and when that had kept the other letter the
+  workspace opened read-only from then on. The candidate refused Create and Verify in a test build, passed
+  the 210 history tests it was run with, and added about 40 ms of document work at 4,096 positions on one Mac.
 - **REDUCED-INCOMING-IDENTITY — a device that has reduced its local history accepts a conflicting upload without noticing.**
   Found 2026-12-26 in the same [phase 879](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/879-lost-evidence.md),
   on the development branch, with a forced collision. An unreduced device refused the upload, stopped that
@@ -609,6 +615,9 @@ production. Pruning the log does not shrink the document; see compaction below.
   it. The saved snapshot kept the insertions in every reduced case tried. *Before building:* measure
   opening time and memory on a deep reduced account, decide what an inconclusive saved snapshot does
   (2026-11-30: it must not block opening), and repeat phase 634's cases on a reduced store.
+  *[Phase 881](development-evidence/2026-12-26-encrypted-crdt-convergence/hold/881-commands.md):* the evidence
+  survives, because the next local reduction compares the saved snapshot with later uploads and refuses. That
+  refusal does not stop snapshot work, and the device can no longer reduce its local history.
 - **SYNC-STEADY-TYPING-BACKLOG — under steady typing on two devices, cards reach the other device
   later and later** (phase 583, lab, with or without a command running). With a card every 0.4 s
   on both devices, the median arrival went from 2.5 to 4.5 s in the first minute to 11.8 to 13.4 s
