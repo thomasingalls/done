@@ -1,0 +1,13 @@
+ordinary whole sweep blocked S at 0/0. Test oracle admitted S, held T and deletion, U behind it. Cold retry still 0/1.
+ordinary direct read without oracle: B gone, STU present, cold export exact at 0/3
+reduced whole sweep blocked S at 0/0. Test oracle admitted S, held T and deletion, U behind it. Cold retry still 0/1.
+reduced direct read without oracle: B gone, STU present, cold export exact at 0/3
+✔ creation across cuts (6109.330291ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6611.242792

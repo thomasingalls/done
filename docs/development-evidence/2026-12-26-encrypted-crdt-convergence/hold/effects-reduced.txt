@@ -1,0 +1,13 @@
+accepted own positions 2 and 3 while held. Inspect { kind: undefined, conflict: false }
+reduction during hold { revision: 2, rows: 12 }
+baseline after reopening: own 3, B! in merged state, original absent from carried sources and tip
+rediscovered covered coverage-identity-conflict positions 0/0
+✔ creation across cuts (4697.442ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5225.566
