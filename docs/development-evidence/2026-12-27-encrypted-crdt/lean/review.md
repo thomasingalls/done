@@ -99,6 +99,8 @@ Its other results are the [table of choices](../1041-types.md#choices-that-every
 | a note that was never opened was called complete, and one liar anywhere switched the promise off for everybody | KNOW-19 and APP-5, for each person apart |
 | "Untitled" stood above a note whose title had not come | APP-14 |
 
+Writing the quick library turned up two things more. SECRET_30 compares states, which says nothing about memory, and `holds` is a library's own word, so a library could keep erased content in another table and pass. And keeping only the first act under each name, which we had thought harmless, breaks MERGE_2 (`keepFirst_breaks`).
+
 **What this round adds to the lesson.** A program finds other things than a reviewer. It asked what happens between typing and sending, and what a restored device does next. Nobody had asked that in five rounds. And the way out of a contradiction needs an attack of its own before anybody builds on it: ours would have let Bob read what Carol wrote on a plane.
 
 ## Whether to go on

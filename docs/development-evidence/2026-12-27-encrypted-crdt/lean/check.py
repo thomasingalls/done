@@ -9,11 +9,12 @@ from pathlib import Path
 
 here = Path(__file__).resolve().parent
 WHOLE = ['Words', 'Meaning', 'Spec', 'Model', 'Correct', 'Tools', 'Change', 'Meets1', 'Meets2', 'Breaks']
+QUICK = ['Table', 'TableRight', 'Quick', 'Meets3']  # These use the files above, so they come after them.
 THEORY = ['Survive', 'Limits', 'Types']  # Limits and Types use Survive.
 PLACES = ['Order', 'Growth']  # Growth uses Order.
 KEYS = ['Cover']
 SMALL = ['Kinds', 'Trees', 'Marks', 'Roles', 'Managers', 'Members', 'Reports', 'Use', 'Costs']
-ORDER = WHOLE + THEORY + PLACES + KEYS + SMALL
+ORDER = WHOLE + QUICK + THEORY + PLACES + KEYS + SMALL
 PAIRED = SMALL + ['Types', 'Order']
 VERSION = 'version 4.36.0,'
 VEIL = 'd618dab314bf67d96f78e1ef226e9b2eb45f9080'
@@ -63,6 +64,8 @@ stated = names('def', text['Spec'])
 need(len(set(stated)) == len(stated), 'a statement appears twice')
 need(sorted(stated) == sorted(names('theorem', text['Meets1']) + names('theorem', text['Meets2'])), 'not every statement is met')
 need(sorted(stated) == sorted(names('theorem', text['Breaks'])), 'not every statement is broken by something')
+need(sorted(stated) == sorted(re.findall(r'^  ([A-Z]+_\d+) : Ecrdt\.\1 L$', text['Meets3'], re.M)) and
+     'theorem Quick.meets : Meets Quick.library :=' in text['Meets3'], 'not every statement is met by the quick library')
 
 
 def model(m):
@@ -95,7 +98,7 @@ with tempfile.TemporaryDirectory() as out:
             said = run([lean, '-R', here, '-o', f'{out}/{n}.olean', here / f'{n}.lean'], env=env)
             need(not said, f'{n}:\n{said}')
     with ThreadPoolExecutor(4) as builders:
-        list(builders.map(build, [WHOLE, THEORY, PLACES, KEYS] + [[n] for n in SMALL]))
+        list(builders.map(build, [WHOLE + QUICK, THEORY, PLACES, KEYS] + [[n] for n in SMALL]))
     # Every theorem, and the only things it may rest on.
     ask, count = ['import ' + n for n in ORDER], 0
     for n, src in text.items():
@@ -117,6 +120,7 @@ with tempfile.TemporaryDirectory() as out:
         used |= {a.strip() for a in found.split(',')}
     need(used <= ALLOWED, f'unexpected assumptions: {used - ALLOWED}')
 print(f'{len(stated)} statements about a whole library: all met by one model, each broken by another library')
+print('The same statements are met by the quick library, which answers everything as the model does')
 print(f'{len(both)} smaller statements: each met by one version and broken by another')
 print(f'{count} theorems, resting only on {", ".join(sorted(used))}')
 

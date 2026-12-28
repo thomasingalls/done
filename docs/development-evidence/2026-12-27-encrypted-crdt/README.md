@@ -62,3 +62,4 @@
 | 0466 | 1066 | The first small library, held against the proved model |
 | 0467 | 1067 | What the first program changed in the lists: eight new lines and 16 reworded. A sealed message waits for news, rights have no numbers, and what an edit carries |
 | 0468 | 1068 | The same in Lean: 114 statements for whole libraries and 150 smaller ones, a tenth step model, and the record of the sixth round |
+| 0469 | 1069 | A quick library in Lean that keeps what it has worked out, proved to answer exactly as the model does |

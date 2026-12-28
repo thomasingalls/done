@@ -20,7 +20,7 @@ def SECRET_15 : Prop := … ∀ steps me, let s := L.live me L.start steps; let 
 | Files | What they hold |
 |---|---|
 | [Words](Words.lean), [Meaning](Meaning.lean), [Spec](Spec.lean) | The vocabulary, what it is for an act to count, and 114 statements about a whole library |
-| [Model](Model.lean) | The smallest library we could find that keeps all 114 together. It can be run on examples, and a compiled copy judges the first program |
+| [Model](Model.lean) | The smallest library we could find that keeps all 114 together. It can be run on examples, and a compiled copy judges the first program on small histories. On long ones it takes far too long |
 | [Breaks](Breaks.lean) | For each of the 114, at least one library that breaks it. Some were built by reviewers to pass an earlier version while misbehaving |
 | [Kinds](Kinds.lean), [Order](Order.lean), [Trees](Trees.lean), [Marks](Marks.lean), [Types](Types.lean) | Fields, sets and maps. Text and lists. Moves, and work brought into another part. Formatting and undo. What any type promises |
 | [Roles](Roles.lean), [Managers](Managers.lean), [Members](Members.lean), [Reports](Reports.lean), [Use](Use.lean), [Costs](Costs.lean) | Permission and claims. Whose word prevails when people change permissions apart. Joining and leaving. What a copy may be called. What an application is told, and how one note is opened without the rest. Growth, bounds for each part, and tidying |
@@ -28,6 +28,8 @@ def SECRET_15 : Prop := … ∀ steps me, let s := L.live me L.start steps; let 
 | [Cover](Cover.lean) | That sealing to whole branches of a tree reaches exactly the people who are in, for the [experiment with keys](../keys/README.md) |
 | [steps](steps) | Ten models in Veil that go step by step through crashes, lost messages, floods, lying relays and news that has not arrived |
 | [Correct](Correct.lean), [Tools](Tools.lean), [Change](Change.lean), [Meets1](Meets1.lean), [Meets2](Meets2.lean) | The proofs that the model keeps the 114 |
+| [Table](Table.lean), [Quick](Quick.lean), [TableRight](TableRight.lean), [Meets3](Meets3.lean) | A library that keeps what it has worked out. `Table` holds the tables and every question, and the beginning of `Quick` says what happens when something arrives. The rest proves that it answers and writes exactly what the model does, and so keeps the 114 as well |
+| [run](run) | Programs that measure the quick library, and that play it against the model |
 
 ## What stating it exactly turned up
 
@@ -51,6 +53,25 @@ def SECRET_15 : Prop := … ∀ steps me, let s := L.live me L.start steps; let 
 18. **The message has to wait, and not the edit.** If a device opens a message and only declines to pass it on, somebody who names news that does not exist leaves one honest reader with something that no other ever gets (SECRET-40, GO-20). And a phone that is put back must not keep the pages and lose the news.
 19. **Whoever opens one note can know that something is lacking only from what each author signed in their own edits.** What an edit says about one note has to be a thing that can be passed on by itself, or nobody notices when it is left out. And the giver has to pass on what each author's newest edit in the whole part says about that note, or opening a second note makes the first look incomplete (KNOW-19, APP-5).
 
+20. **A verdict that is written down need not be worked out again until something arrives that can concern it.** A new act that nobody has mentioned costs one verdict, however long the document (`work_first`). Letting somebody in, or back in, costs none (`work_new`). A removal costs at most what that person did in that part and what rests on it (`work_rule`). Whoever keeps verdicts in this way answers exactly as if everything had been worked out from the beginning (`answers`).
+21. **After an arrival only a few items have to be looked at again:** those whose own verdict was written down anew, and those that such an act was typed in, hides, erases or brings back (`quiet`). The exception is a rule that somebody here had heard of before it came.
+
+## The quick library
+
+One more letter takes about 0.01 ms in a document of 100,000, and the page of all of them about 14 ms. The [first program](../library/README.md) takes 265 to 444 ms for a letter there, because it judges everything anew each time. It also seals, signs and puts letters in order, which this does not. These were measured on a busy laptop:
+
+| Milliseconds | 1,000 letters | 10,000 | 100,000 |
+|---|---|---|---|
+| All taken in, one by one | 2.1 | 22 | 500 |
+| One more letter arrives | 0.007 | 0.02 | 0.01 |
+| The page | 0.12 | 1.0 | 14 |
+| Somebody is let in | 0.006 | 0.02 | 0.03 |
+| The author of a third is removed, and it goes | 0.46 | 4.9 | 60 |
+
+Compiled, it agreed with the compiled model on 130,000 random histories, asked every question after each of 1.3 million steps. 46 versions with one mistake each were all noticed.
+
+**It is no plan for a real library.** Its names are numbers in order, every act lists all rules that its author had heard of, a page is gone through whole each time, and a removal lists every act that it still honours. One case is slow: a deletion that rests on a long chain which it also deletes, 0.8 seconds for a chain of 1,000 and growing with the square. How many verdicts are worked out is proved. Time and memory are only measured. Two states that hold the same facts in the same order count as one, so nothing is claimed about what memory looks like after an erasure. That what is dropped is gone from every table is proved (`dropped`).
+
 ## Questions this raised about the lists
 
 They are for the project owner, or for whoever designs the part concerned. None blocks the others.
@@ -63,6 +84,7 @@ They are for the project owner, or for whoever designs the part concerned. None 
 | GO-24 | One act changes three items, and one of them has moved to where its author may not write. Does the rest of the act count? |
 | COST-5 | Does room become free when somebody's things are deleted or settled? If not, whoever writes for years reaches the bound. And what one person can cost is now the sum over their parts. Should whoever gives a right be shown that sum? |
 | SECRET-39 | "Those who could read it then" needs a record of who could read what at the time. Is that choice worth it? |
+| RIGHTS-11 | Should a deletion be allowed to rest on anything? No library here writes one that does. If none could, nobody could make pages slow with one |
 | SEQ-8 | One message stamped with the year 9999 must not make everybody else's time count for nothing. The statement rules that out, and with it the simplest method |
 
 ## What is assumed, and what is not shown
@@ -71,7 +93,7 @@ They are for the project owner, or for whoever designs the part concerned. None 
 * **One small world.** The 114 are about one document with one founder, who alone can erase and give permission. Seniority, letting somebody back in, successors and lending are in `Roles`, `Managers` and `Members`. Records made for another document count as damage and leave no trace (LOCAL-13). A person is one number, so nothing is said about which of their devices may act. Items there never contain each other. There is no time, nothing moves, nothing is settled, and there are no limits, claims, conditions, closings or duties to keep. A library that has them needs more grounds for refusing an act, and `Good`, `Bad` and GO_1 have to grow with it. A record in an unknown form that can take something back (EVOLVE-12) needs a further answer, "cannot decide yet".
 * **Not shown together.** The 150 smaller statements are each true of some version. Nothing here shows one library that keeps those and the 114 at once. Reading them side by side found [about seventy places](review.md) where no library could have. Those are settled, and there may be more.
 * **Every rule and edit here names all rules that its maker had heard of.** A real one names only the last of them, and which of those before them were lacking. That the two say the same is described in comments and not shown.
-* **Not covered:** the lines shown only by argument, measuring, example or test. COST-1, one of the twenty to read first, is one of them. Nothing is said about speed, timing or real sizes.
+* **Not covered:** the lines shown only by argument, measuring, example or test. COST-1, one of the twenty to read first, is one of them. Nothing is said about real sizes, and about time only what is under "The quick library".
 * **The step models are bounded.** Each covers every order of events for one or two edits and a few people, and no more.
 
 ## Check it
@@ -79,8 +101,10 @@ They are for the project owner, or for whoever designs the part concerned. None 
 You need Lean 4.36.0, and for the step models a built checkout of [Veil](https://github.com/verse-lab/veil) at `d618dab3`.
 
 ```
-python3 check.py /path/to/lean/bin                  about 10 seconds
+python3 check.py /path/to/lean/bin                  about 25 seconds
 python3 check.py /path/to/lean/bin /path/to/veil    about a minute
+python3 run/run.py /path/to/lean/bin                how long things take, half a minute
+python3 run/run.py /path/to/lean/bin compare        the quick library against the model on 10,000 histories, half a minute
 ```
 
 It compiles every file, refuses unfinished proofs and warnings, checks that each statement is both met and broken, that every theorem rests only on Lean's three standard axioms, that each step model fails exactly where it should, and that this page lists every line not carried.
