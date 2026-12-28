@@ -1,0 +1,4 @@
+{"n":16,"inputs":1287,"paths":711,"frameBytes":161,"snapshotBytes":26,"baseline":[0.0034,0.3599],"scan":[0.005,0.0112],"witness":[0.0186,0.0424],"make":[0.0057,0.0218],"rebuild":[0.0355,0.0499],"remap":[0.0163,0.4382],"replay":[0.1705,0.1997],"snapshot":[0.0616,0.0994]}
+{"n":256,"inputs":20883,"paths":1249,"frameBytes":2816,"snapshotBytes":267,"baseline":[0.0022,0.3539],"scan":[0.0223,0.2943],"witness":[0.0185,0.0568],"make":[0.0218,0.0255],"rebuild":[0.4686,0.864],"remap":[0.1077,0.5369],"replay":[0.5942,1.0928],"snapshot":[0.0322,0.0357]}
+{"n":4096,"inputs":338859,"paths":1787,"frameBytes":48896,"snapshotBytes":4107,"baseline":[0.0013,0.0118],"scan":[0.3104,0.7218],"witness":[0.0169,0.3258],"make":[0.3117,0.465],"rebuild":[6.5113,7.6334],"remap":[1.5938,2.3167],"replay":[7.3765,8.765],"snapshot":[0.0493,0.0624]}
+{"source":4096,"deleted":2048,"bytes":1833881,"offer":321.3844579999999,"verify":183.967083,"indexed":1.41475000000014}
