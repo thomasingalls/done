@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { test, expect } from 'vitest';
 import { authority } from '../fixtures';
 import { view } from '../replica';
@@ -37,6 +38,7 @@ test('950 · subtree order is stable across every closed prefix of every deliver
   // This particular fixture is topologically indexed, so filtering any
   // delivered set once in index order finds exactly its closed subset.
   const full = ranks(final);
+  const trials: unknown[] = [];
   const cache = new Map<number, Projection>();
   let count = 0;
   for (const permutation of orders([0, 1, 2, 3, 4, 5])) {
@@ -53,6 +55,18 @@ test('950 · subtree order is stable across every closed prefix of every deliver
         });
         v = rebuild(authority(), closed);
         cache.set(mask, v);
+        if (process.env['COLLISION_RANKS'])
+          trials.push({
+            rows: names
+              .flatMap((name, j) =>
+                seen.has(name)
+                  ? [{ name, parent: ops[j]!.links.find((l) => l.role === 'prior')?.label ?? '' }]
+                  : [],
+              )
+              .reverse(),
+            candidate: ranks(v),
+            initial: ranks(rebuild(authority(), closed, 'initial')),
+          });
         expect(ranks(v)).toEqual(full.filter((k) => seen.has(k)));
         if (seen.has(names[3]!) && seen.has(names[4]!))
           expect(display(v.state).slice(0, 2)).toEqual(['xy', 'y']);
@@ -68,4 +82,6 @@ test('950 · subtree order is stable across every closed prefix of every deliver
   }
   expect(count).toBe(720);
   expect(cache.size).toBe(63);
+  const out = process.env['COLLISION_RANKS'];
+  if (out) writeFileSync(out, JSON.stringify(trials), { flag: 'wx' });
 });
