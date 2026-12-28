@@ -88,6 +88,7 @@ with tempfile.TemporaryDirectory() as output:
 
     proofs(check('Closure'), 'Closure.unique Closure.justified Closure.noSubstitution Closure.included Closure.agree')
     proofs(check('Reader'), 'Reader.dispute_iff Reader.apply_iff Reader.refines')
+    proofs(check('Retained'), 'Retained.sameEdges Retained.sound Retained.sufficient Retained.mustWithhold')
     traces(check('Branches'))
     # Produce only numeric, generated observations. No code generated from input.
     x = root.parent

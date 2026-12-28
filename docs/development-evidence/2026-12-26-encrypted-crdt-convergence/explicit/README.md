@@ -48,3 +48,13 @@ x=docs/development-evidence/2026-12-26-encrypted-crdt-convergence/explicit
 Patch 0294. Type checking and **17 focused tests passed**. All ten changes failed their named tests. Node emitted a localStorage availability warning at startup. The fixtures do not use browser storage.
 
 **Next design question.** Can a smaller reference preserve these answers when evidence is removed? Hold these histories fixed as a reference. Replace one origin at a time with evidence from a common cut and check what a fresh reader and a returning sibling can still distinguish. Keep an unresolved predecessor separate from a known disagreement. These results do not authorize any deletion or choose a representation.
+
+## Phases 894–898 · Formal admission and the limits of recent evidence
+
+- [894 · Agreement](formal/894-closure.md) proves which set of rows two settled readers must admit. This uses a fixed authenticated history, exclusive grants, ordered prefixes and exact interpretations.
+- [895 · Veil](formal/895-branches.md) checks a restored writer, its child, a dispute, a blocked suffix and independent progress. Seven negative checks require concrete witnesses.
+- [896 · Executable comparison](formal/896-projection.md) compares 845 projections with a Lean replay of the same delivered inputs.
+- [897 · Compact cut](897-retention.md) compares 87 next proposals and 174 local observations with complete replay. Keeping one compact identity per accepted source matched every answer in these fixtures.
+- [898 · Depth](898-depth.md) shows why a recent window alone leaves some valid edits undecidable. The four retention theorems characterize which dependency answers are safe and when an observer has to withhold judgment.
+
+At patch 0299, strict type checking, 23 focused tests, ten in-memory removal controls, twelve printed Lean theorem checks and all Veil and projection checks passed. The earlier commands run the TypeScript checks. From the repository root, `python3 "$x/formal/check.py" /path/to/built/veil` also runs the generated comparison and formal checks with [the pinned setup](formal/895-branches.md). The runner needs Node and this workspace's Vitest installed. Compiled output and generated trace files go to a temporary directory. No production verifier, storage or service changes.
