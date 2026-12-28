@@ -8,3 +8,4 @@ import './intent/replacement';
 import './intent/durable';
 import './intent/capacity';
 import './intent/differential';
+import './intent/combined';

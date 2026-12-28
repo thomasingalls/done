@@ -7,7 +7,7 @@ import { contentKey } from './invite';
 type Payload = { private: Atom[]; rejected: string[]; copy: Atom | null; released: boolean };
 const initial: Payload = { private: [], rejected: [], copy: null, released: false };
 type Stored = { rev: number; box: Awaited<ReturnType<typeof seal>> };
-class Device {
+export class Device {
   private dbs = new IDBFactory();
   private key = contentKey();
   private open() {
