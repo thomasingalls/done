@@ -4,7 +4,8 @@ import { isDeepStrictEqual as same } from "node:util";
 import { compare, type Fact, type Verdict } from "./replica";
 import { documentProgram, type Command } from "./notes";
 
-export type Event = Fact<Command>;
+export type Proof = [string, string];
+export type Event = Fact<Command> & { payload: { forks?: Proof[] } };
 export const slot = (e: Event) => e.writer + "/" + e.pos;
 export const names = (rows: Event[]) => rows.map((r) => r.id).sort();
 export type Certificate = {
@@ -56,6 +57,46 @@ export function projectCut(certs: Certificate[], excluded: ReadonlySet<string>) 
   return { prior, status };
 }
 
+// A signature on a contrary position authorizes exclusion only. Never
+// integrate its frame or require its proposed dependencies to be available.
+function declared(event: Event, byId: Map<string, Event>, certs: Certificate[]) {
+  const { source, forks = [] } = event.payload;
+  const chosen = new Set(source);
+  const selection = certs.filter((c) => chosen.has(c.event.id));
+  const observed = historyOf(certs, chosen);
+  const past = certs.filter((c) => observed.has(c.event.id));
+  const invalid = "invalid" as const;
+  if (!same(names(selection.map((c) => c.event)), source) || !Array.isArray(forks)) return invalid;
+  const cut = new Set<string>();
+  for (const pair of forks) {
+    if (!Array.isArray(pair) || pair.length !== 2 || !pair.every((id) => typeof id === "string"))
+      return invalid;
+    const [l, r] = pair;
+    if (l >= r || (!observed.has(l) && !observed.has(r))) return invalid;
+    const a = byId.get(l),
+      b = byId.get(r);
+    if (!a || !b) return "waiting" as const;
+    if (slot(a) !== slot(b) || cut.has(slot(a))) return invalid;
+    cut.add(slot(a));
+  }
+  // A witnessed omission is monotone. No descendant may silently drop a
+  // known dispute, or combine a pair of branches into one live namespace.
+  for (const c of past)
+    for (const [id] of c.event.payload.forks ?? []) {
+      if (!cut.has(slot(byId.get(id)!))) return invalid;
+    }
+  for (const s of contradictions(past.map((c) => c.event)).keys()) if (!cut.has(s)) return invalid;
+  const prior = cut.size ? projectCut(past, cut).prior : past.map((c) => c.event);
+  if (!same(names(prior), source)) return invalid;
+  return { observed, prior };
+}
+
+export function historyOf(certs: Certificate[], chosen: Set<string>) {
+  const observed = new Set(chosen);
+  for (const c of certs) if (chosen.has(c.event.id)) for (const id of c.observed) observed.add(id);
+  return observed;
+}
+
 // Topological induction. Each declared packet must pass at its own source
 // before it can contribute to another source, even if its slot is disputed.
 export function independently(facts: Event[]) {
@@ -71,28 +112,28 @@ export function independently(facts: Event[]) {
       id,
       payload: { source },
     } = event;
+    if (source.some((k) => historic.get(k) === "waiting")) {
+      historic.set(id, "waiting");
+      continue;
+    }
     if (source.some((k) => historic.get(k) !== "admit")) {
       historic.set(id, "blocked");
       continue;
     }
-    const obs = new Set(source);
-    const prior = certs.filter((c) => obs.has(c.event.id)).map((c) => c.event);
-    if (
-      !same(names(prior), source) ||
-      contradictions(prior).size ||
-      prior.some((p) => p.payload.source.some((k) => !obs.has(k)))
-    ) {
-      historic.set(id, "invalid");
+    const at = declared(event, unique, certs);
+    if (typeof at === "string") {
+      historic.set(id, at);
       continue;
     }
-    const v = checkOn(event, prior);
+    const v = checkOn(event, at.prior);
     historic.set(id, v);
-    if (v === "admit") certs.push({ event, observed: obs });
+    if (v === "admit") certs.push({ event, observed: at.observed });
   }
   for (const r of pending) historic.set(r.id, "waiting");
   return { certs, historic };
 }
-export function resolve(facts: Event[], checked = independently(facts)) {
+export function resolve(facts: Event[]) {
+  const checked = independently(facts);
   const forks = contradictions(facts);
   const { prior, status } = projectCut(checked.certs, new Set(forks.keys()));
   for (const { id } of facts) if (!status.has(id)) status.set(id, checked.historic.get(id)!);
