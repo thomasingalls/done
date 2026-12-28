@@ -228,14 +228,9 @@ export async function verify(keys: ReaderKeys, input: Message) {
   const { credential_id: id, seq: pos, epoch } = header;
   const signer = keys.book.get(id);
   const history = keys.history.get(epoch);
-  if (
-    !history ||
-    history.lineage !== keys.lineage ||
-    !signer ||
-    !keys.keys.has(epoch) ||
-    epoch !== header.gen
-  )
+  if (!history || history.lineage !== keys.lineage || !signer || epoch !== header.gen)
     throw Error('unknown');
+  if (!keys.keys.has(epoch)) throw Error('missing generation');
   const who = route(keys.grant.scope, id, epoch);
   const e = await verifyNetworkEnvelope(wire, who, signer.publicKey);
   const reply = await verifyPositionResponse(
