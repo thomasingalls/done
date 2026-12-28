@@ -25,3 +25,26 @@ x=docs/development-evidence/2026-12-26-encrypted-crdt-convergence/explicit
 ./node_modules/.bin/tsc -p "$x/tsconfig.json"
 ./node_modules/.bin/vitest run --config "$x/vitest.config.ts" --no-cache
 ```
+
+## Phases 891–893 · Comparison and controls
+
+- [Delivery schedules](891-orders.md) compare the actual ordinary identity preflight, the experimental complete-cut hold and this reader. Three independent readers agreed at every comparable prefix in 75 forced delivery orders. The result depends on the new grant and reference inputs.
+- [Restored copies](892-restore.md) separate a genuine lost reply from independent typing of identical text. A peer can remove the accepted insertion without editing a different local branch. This still leaves a product decision about showing both branches and resolving their differences.
+- [Phase 893 controls](removal.config.mjs) change only the in-memory experimental reader. Run `node "$x/controls.mjs"` after the two commands above. The runner requires an assertion failure in the named case for each change. A broken transform or a missing test does not count.
+
+| Check removed or weakened | What the named test detected |
+| --- | --- |
+| Writer grant | A different publisher created at an unclaimed slot |
+| Previously occupied slot | A later position redefined a self-deleted letter |
+| Exact target | A deletion authored against B removed A |
+| Occurrence label | Independent identical typing passed for the same insertion |
+| Ancestry | Identical children attached to different parents passed for one another |
+| Offset | A deletion cited the wrong unit within an insertion |
+| Role | A deletion reference labelled as a left origin passed |
+| Wait for evidence | An early, legitimate deletion became permanently disputed |
+| Stop at a dispute | A blocked stream advanced |
+| Match the local original in full | Independent writing disappeared from the separate projection |
+
+Patch 0294. Type checking and **17 focused tests passed**. All ten changes failed their named tests. Node emitted a localStorage availability warning at startup. The fixtures do not use browser storage.
+
+**Next design question.** Can a smaller reference preserve these answers when evidence is removed? Hold these histories fixed as a reference. Replace one origin at a time with evidence from a common cut and check what a fresh reader and a returning sibling can still distinguish. Keep an unresolved predecessor separate from a known disagreement. These results do not authorize any deletion or choose a representation.
