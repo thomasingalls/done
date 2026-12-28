@@ -125,6 +125,7 @@ object Join {
   // Construct a session only through the checks above. No service access.
   final class Session private[Join](s: Start, val input: List[Wire],
                                     val openings: Map[String,Opening], v: Verifier) {
+    val start = s
     val state = review(input.map(open(s.key,_)),s.roster,v)
     def display = state.display(openings,v)
   }
