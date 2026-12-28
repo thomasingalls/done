@@ -38,7 +38,7 @@ Twenty lines decide most of what a person would notice. They are bold in the lis
 | Identity | What every replica calls one edit or item, so that all of them mean the same one |
 | Replica, device | One copy of the document. A person may have several |
 | Evidence | What a replica holds and can check for itself |
-| Needs, rests on | An edit needs its targets, its author's right, and any condition its author declared. It rests on whatever those came from. Having seen something, or being written beside it, does not count |
+| Needs, rests on | An edit needs the item it changes or was made inside, its author's right, and any condition its author declared. It rests on whatever those came from. A deletion only has to know what it covers. Whether that still counts makes no difference to it. Having seen something, or being written beside it, does not count either |
 | Accepted, refused, waiting | A replica's three answers about an edit |
 | Excluded | Once accepted, and now neither accepted nor counted, because of later evidence |
 | Takes effect, counts | Has an influence on what is shown. Only an accepted edit does |

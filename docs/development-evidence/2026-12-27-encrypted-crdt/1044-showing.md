@@ -2,7 +2,7 @@
 
 Patch 0444 · [Scope](1039-scope.md) · [Coverage](1043-coverage.md)
 
-**These are promises about our work, not about the library.** No application could see one of them fail, so they are not counted among the requirements. Several published systems were proved correct about the wrong statement. Most of these lines exist because of one of them.
+**These are promises about our work, not about the library.** No application could see one of them fail, so they are not counted among the requirements. Several published systems were proved correct about the wrong statement. Most of these lines exist because of one of them. [The Lean folder](lean/README.md) keeps PROOF-1, PROOF-3 and PROOF-15 for what it covers, and part of PROOF-2, PROOF-5, PROOF-14 and PROOF-16. The rest is still to do.
 
 | ID | We will | It has gone wrong when | Shown by |
 |---|---|---|---|

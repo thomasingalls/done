@@ -28,6 +28,8 @@ Three reviewers traced candidates into a first version of 283 lines, and six mor
 * **Nobody had asked what a thief can do to the owner**, how a person cuts off their own stolen phone, what floods of *valid* edits do, or whether someone who recovers can write again. JOIN-13, JOIN-14, RIGHTS-30 and GO-8 come from that.
 * **The working default for two administrators who remove each other let a removed one return.** Seniority must decide who *can* remove whom. As a tie-breaker it fails.
 
+The exact statements in Lean went through [three more rounds](lean/review.md).
+
 ## What published work already covers
 
 Nothing published meets a large part of this list, and each system below covers a different slice. The first one appears nowhere in the earlier records of this repository.

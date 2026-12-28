@@ -1,6 +1,6 @@
 # A general-purpose encrypted CRDT · requirements first
 
-**Nothing here is a design, and no code exists yet.** This folder lists what an end-to-end encrypted, offline-first, multiplayer replicated-data library must do, for any application, and then states those requirements in Lean. It assumes no engine and no earlier construction. The [earlier experiments](../2026-12-26-encrypted-crdt-convergence/explicit/README.md) are unchanged and are used only as a supply of failures.
+**Nothing here is a design, and no library code exists yet.** This folder lists what an end-to-end encrypted, offline-first, multiplayer replicated-data library must do, for any application, and then states those requirements exactly, in Lean. It assumes no engine and no earlier construction. The [earlier experiments](../2026-12-26-encrypted-crdt-convergence/explicit/README.md) are unchanged and are used only as a supply of failures.
 
 | Read | For |
 |---|---|
@@ -10,13 +10,15 @@
 | [Limits and decisions](1042-limits.md) | Thirty things that cannot hold together, thirteen decisions for the project owner, assumptions, and what must not be claimed |
 | [Coverage](1043-coverage.md) | Where the list came from, what attacking it changed, and what published work already covers |
 | [How we will know](1044-showing.md) | Promises about our own work |
+| [In Lean](lean/README.md) | The exact statements, one small library that keeps the main ones together, what stating them turned up, and seven questions |
 
-## Four findings that change the direction
+## Five findings that change the direction
 
 1. **What an edit records matters before what survives.** Several of the worst known failures happened with complete history still in hand, because the edit never said what its author had seen.
 2. **Showing cannot be undone, and accepting can.** So reading and writing need opposite safety rules. A single notion of "equivalent histories" cannot express both.
 3. **How much history must be kept depends on the ways of taking things back**, more than on the type of data. Undo, exclusion and withdrawal turn a type that needs almost nothing into one that needs everything.
-4. **Much of the waiting in the earlier experiments followed from one choice**: placing a letter by reference to its neighbour. If a letter carries its own place, a deleted or forbidden neighbour no longer decides its fate. That moves the cost elsewhere and is worth testing early.
+4. **Much of the waiting in the earlier experiments followed from one choice**: placing a letter by reference to its neighbour. If a letter carries its own place, a deleted or forbidden neighbour no longer decides its fate. That moves the cost elsewhere, into the size of places. One such method keeps simple cases of all five order lines at once, and whether it can also stay small is the first thing to try in code.
+5. **A deletion must not depend on what it deletes.** If it does, removing one person can bring back a note of somebody else's that was deleted in the same act. The first version of our own specification had this fault.
 
 | Patch | Phase | What it adds |
 |---|---|---|
@@ -25,3 +27,11 @@
 | 0442 | 1041 | 26 promises of particular types, and what familiar constructions need and reveal |
 | 0443 | 1042 | What cannot hold together, decisions, assumptions, and what must not be claimed |
 | 0444 | 1043–1044 | Coverage, published work, how each line will be shown, and the checker |
+| 0445 | 1045 | In Lean: what must survive forgetting, what can stay hidden, and fourteen rows of the table of limits |
+| 0446 | 1046 | The vocabulary, what it is for an act to count, and 104 statements about any library |
+| 0447 | 1047 | One small library that keeps all 104, with the proofs |
+| 0448 | 1048 | A broken library for each of the 104 |
+| 0449 | 1049 | Fields, sets, text, lists, moves, formatting, undo, and what any type promises |
+| 0450 | 1050 | Permission, membership, reports, what applications are told, growth and tidying |
+| 0451 | 1051 | Nine step-by-step models in Veil |
+| 0452 | 1052 | The checker, the guide, what three rounds of review found, and corrections to five lines |
