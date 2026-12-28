@@ -1,0 +1,15 @@
+# Phase 971 · An independently checked event archive
+
+Patch 0372 · [binary multi-inclusion](archive.ts) · [checks](archive.test.ts)
+
+[960](../bridge/960-witness.md) pinned the old source table. [920](../mailbox/920-index.md) authenticated archive queries. Does one common event archive now suffice for previously unknown source subsets? Can the **offline author alone** necessarily generate this evidence? Withhold on an unsupported path. Stop if a false path changes the accepted command.
+
+**One archive worked, provided the evidence was available.** Before retiring event summaries the reader independently checked them and kept the exact archive root and count with its authority, scope, allocator, common seed, author predecessor and current destination. Only the root, count and two floor IDs vary inside this fixture. A holder can supply the selected rows plus siblings of the selected ranges, sharing all common paths. Ordering by publisher makes prefixes contiguous. No absence or completeness claim is derived from that ordering. The signed list and checked dependency closure require the relevant members. Every supplied row must authenticate against the reader's root. The root commits to the checked universe, never to the author's proposed selection.
+
+* Matched 592/592 signed native outcomes including 40 exact destination byte comparisons. The corresponding direct-effect results agreed with resident metadata in all 592 tests. One archive per fixed world. No source-specific table or previously accepted selection is retained.
+* Derived just the maximal IDs of each accepted source and followed the authenticated dependencies. This reconstructed all 40 selections. These are comparisons of sets. Never silently complete an explicitly deficient selection by adding its missing ancestors.
+* Withhold on stale root, missing any declared member, changed dependencies, altered sibling or duplicate proof row. The same signed command succeeded after re-provisioning. Accepting an issuer's replacement root would admit the impossible omission of A/4 after C acknowledged B. A corrupt auxiliary proof provides no basis to advance or blame the author.
+
+**The offline author's old tree did not work against the later archive.** A holder of the receiver's index could prove the very same old entries again. That holder needs no power to decide acceptance. An old proof alone lacked the later branches needed to reach this root. This is a dependency of this archive design, no impossibility claim about other constructions. An independently retained matching earlier anchor would also suffice if its admissibility still holds. An independently administered writer may lack access to other members' summaries. This test assumes access by a permitted proof provider and supplies proofs in memory. It establishes neither confidentiality of this metadata nor availability after the last holder retires it.
+
+Next count all selected facts, witness computation, transfer, and holder state, distinguishing heads from full dependency evidence.
