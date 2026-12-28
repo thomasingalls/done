@@ -91,6 +91,7 @@ A shown value cannot be taken back. An accepted edit can. So secrecy needs its o
 | SECRET-37 | Moving something to where more people can read shows them only what the person moving it had seen. The rest waits until somebody entitled to share it says so. | Mum moves the folder with the Wi-Fi password to the teenager's part. Dad, offline, had just put the bank login in it. | limited reader, absence | Lean |
 | SECRET-38 | What somebody who had not heard writes inside an erased text is hidden at once. Whoever erased it, or else whoever is named to settle such things, is asked whether that goes too. For separate things inside an erased container the type chooses. | Alice erases "I live at 12 Elm Stret". Bob's correction to "Street" arrives later, and the address is on the page by itself. | absence | Lean |
 | SECRET-39 | Where deleted or replaced content is kept, it is declared who may look at it: nobody, those who could read it then, or everybody who may read that part. | In the family chat Alice writes that Bob is hopeless, and deletes it at once. Bob opens last night's page and reads it. | limited reader | Lean |
+| SECRET-40 | Whoever passes on a message, or a page with it, has first heard everything that its writer had heard about who is in. | Dave seals a message around Bob, who is out. Bob asks Carol for it. The relay has not shown her the removal, and she gives it to him. | relay, removed member | test |
 
 ## Joining, returning and recovering
 

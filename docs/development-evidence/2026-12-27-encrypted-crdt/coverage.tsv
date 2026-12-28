@@ -702,3 +702,6 @@ review 51	Handing a place on twice, or two devices shutting each other out, ends
 review 52	A newcomer without the past cannot bring it back.	UNDO-7
 review 53	Two conditional edits do not both fail because of each other.	APP-6
 owner 6	Much of this depends on what makes sense for the kind of data.	TYPE-28 TYPE-12
+measurement 2	Words cut out of a signed sentence are noticed.	CHEAT-11
+measurement 3	Nobody hands a message to somebody whom its writer had shut out.	SECRET-40
+measurement 4	What one person's devices and deletions cost others is bounded too.	COST-5
