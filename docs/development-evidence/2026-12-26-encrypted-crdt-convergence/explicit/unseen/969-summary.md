@@ -1,0 +1,13 @@
+# Phase 969 · No original payloads in the query
+
+Patch 0370 · [second reader](metadata.ts) · [differential and scope control](metadata.test.ts)
+
+**Recomputing a never-seen address table from checked event summaries worked in this fragment.** [960](../bridge/960-witness.md) requires a recognized old table. [950](../collision/950-subtree.md) defines ranks. Can prechecked events stand in for all the possible old tables? Stop on a disagreement in outcome or translated bytes.
+
+For each admitted registration keep its ID, creation label, publisher, complete dependency IDs, created interval if any and the exact native predecessor label. Throw away payloads and historical tables at the query interface. Given the signed selection, check the same closure and independently assign ranks by walking whole writer subtrees. Use the actual destination mapping only at the end. In the generated domain each original contributes at most one run. A deletion contributes dependencies but no rank. No payload reconstruction, signature revalidation of retired originals, per-view certificate or Y.Doc in this query. This needs an independently checked archive and a still-eligible current authorization context.
+
+The [968](968-subsets.md) corpus matched **592/592 decisions and 40/40 translated effects**. Address assignments also matched native rebuild for accepted claims. Shared components include signed claim parsing, closure, native frame inspection, final translation and generated labels. Only the full path replays earlier native frames. Erasing the acknowledgment in the trusted C/1 summary turns the required omission into an acceptance. The original signer cannot simply supply these facts unchecked.
+
+**A further limit, even with full originals.** Start with xy. C/1 removes x. C/2 claims the view after C/1 and redundantly deletes the old x slot. Both readers accept the address and effect. The honest live-text capture cannot select x from y. The full history contains enough information to test this stronger condition for this example, but the address test omits it. The summary records the deletion's identity and prerequisites, without its full visible effect. Thus no claim that a person could have selected that text in the declared view. Check this distinction before reusing the result for other operation types.
+
+Next drop local access to the summaries. Require authenticated evidence from a common archive the receiver independently checked. A root chosen by the author is insufficient. Test direct naming separately.
