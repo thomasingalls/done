@@ -4,7 +4,7 @@ import { resolve, names, historyOf, type Proof, type Event } from "./isolation";
 import { channel } from "../bridge/basis.mjs";
 
 type State = ReturnType<typeof resolve>;
-function proposal(state: State, author: Writer, command: Command): Event["payload"] {
+export function proposal(state: State, author: Writer, command: Command): Event["payload"] {
   const { prior, certs } = state;
   const source = names(prior);
   const observed = historyOf(certs, new Set(source));

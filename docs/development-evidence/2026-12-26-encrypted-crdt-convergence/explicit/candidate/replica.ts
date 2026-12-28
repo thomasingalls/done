@@ -4,7 +4,7 @@ import { Y, hasPendingUpdates } from "../../../../../src/crdt/yjs";
 import { channel } from "../bridge/basis.mjs";
 import { inspect } from "../original";
 
-export const clients = { A: 73, A2: 72, B: 74, C: 75 };
+export const clients = { A: 73, A2: 72, B: 74, C: 75, C2: 76 };
 export type Writer = keyof typeof clients;
 export type Link = { slot: string; role: string; event: string; offset: number };
 export type Body<C> = { source: string[]; command: C; frame: string; links: Link[] };
