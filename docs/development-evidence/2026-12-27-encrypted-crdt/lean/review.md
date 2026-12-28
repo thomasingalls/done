@@ -1,4 +1,4 @@
-# What four rounds of review found
+# What five rounds of review found
 
 [Guide](README.md)
 
@@ -53,6 +53,32 @@ Mending them turned up one more. COST-18 let nothing with a last day be shown wi
 
 **Promises that nobody had written down.** There were 15, among them EDIT-14, GO-24, RIGHTS-34, SECRET-36 and FORGET-24. They came from imagining applications that the lists had not thought of: a school, a flood notice, a calendar that parents share after a divorce.
 
+## The fifth round
+
+Six reviewers, about 110 findings. Four looked again for bad libraries that pass and for statements that no library could keep together, this time also among the lines that have no Lean. One asked of every line whether it is the same for every kind of data. One tried to write down a single design that keeps all of them.
+
+| A library or version kept every statement and yet | Now |
+|---|---|
+| let a removed person write under the number of their next permission, before it was given. All of it counted on the day they were let back in | An edit names the permission, and a name cannot be guessed (RIGHTS-36) |
+| told somebody who may read one part about work in the others, through the list inside a removal and through what a new edit says it follows | RIGHTS-8, EDIT-15, SECRET-35 |
+| put a lasting "something is missing" on everybody's screen on a stranger's word | KNOW-12, EVOLVE-5 |
+| counted every device in the world as Alice's | JOIN-14, RIGHTS-30 |
+| wiped all other passwords when one was written over | UNDO-7 |
+| warned everybody from their first word on, or carried ten million discarded comments for ever | COST-5, COST-6 |
+
+| No library could keep together | What gave way |
+|---|---|
+| "Somebody let in without the past sees nothing deleted" and "anybody who may write can bring back what was deleted" | UNDO-7 |
+| "What was stored stays" and "no more than the bound" and "everybody stores the same" | COST-5 |
+| "An old release waits for what it cannot read" and "nobody can stop other people's work" | EVOLVE-12 |
+| "Whatever is beyond the limit may go" and "late work meets one fate" | COST-3 and FORGET-15, by way of two new lines, FORGET-25 and GO-26 |
+| "The one who stands first can hand that on for good" and "the same evidence gives the same members" | RIGHTS-34 |
+| "A result called final stays" and "closing leaves out what it does not list" | GO-23 |
+
+Then five writers changed the statements, and after each of them somebody else attacked what they had written and mended it. That second look was as fruitful as the round itself. It found that a laptop which shuts out the stolen phone that once let it in would put itself out, that a version could call a sale final before its stock had arrived, and that an old wish to take back a removal counted on one device and not on the next.
+
+Its other results are the [table of choices](../1041-types.md#choices-that-every-type-has-to-make) that each kind of data has to make, [what every edit has to carry](../1063-what-an-edit-carries.md), and eight more rows in the [table of limits](../1042-limits.md).
+
 ## Whether to go on
 
-The project owner asked for the reviews to continue. The fourth round found more than the third, because it was the first to compare statements with each other. The question to repeat is that one: **which two of these can no library keep?** After that, the next real test is a working library checked against these statements, output by output.
+The last two rounds each found more than the one before, because each asked something new. The two questions that paid best are these. **Which two of these can no library keep?** And, right after anything is written: **what bad version still passes?** What is found now lies further from the middle: who tells whom, what happens the second time, what a thief does with two secrets. Little of it would change what is built first. The next real test is a working library checked against these statements, output by output.

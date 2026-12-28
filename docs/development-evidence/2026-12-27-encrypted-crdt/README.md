@@ -1,25 +1,31 @@
 # A general-purpose encrypted CRDT · requirements first
 
-**Nothing here is a design, and no library code exists yet.** One experiment has been run. This folder lists what an end-to-end encrypted, offline-first, multiplayer replicated-data library must do, for any application, and then states those requirements exactly, in Lean. It assumes no engine and no earlier construction. The [earlier experiments](../2026-12-26-encrypted-crdt-convergence/explicit/README.md) are unchanged and are used only as a supply of failures.
+**Nothing here is a design, and no library code exists yet.** Three experiments have been run. This folder lists what an end-to-end encrypted, offline-first, multiplayer replicated-data library must do, for any application, and then states those requirements exactly, in Lean. It assumes no engine and no earlier construction. The [earlier experiments](../2026-12-26-encrypted-crdt-convergence/explicit/README.md) are unchanged and are used only as a supply of failures.
 
 | Read | For |
 |---|---|
 | [Scope and words](1039-scope.md) | What is being built, twenty lines to start with, and how a line earns its place |
 | [Making edits](requirements/1-editing.md) · [Agreeing](requirements/2-agreeing.md) · [People](requirements/3-people.md) · [Keeping](requirements/4-keeping.md) · [Using](requirements/5-using.md) | The requirements. Each has a small story of what goes wrong without it |
-| [Particular types](1041-types.md) | What text, sets, totals, moves and trees each owe, and how much history each needs |
-| [Limits and decisions](1042-limits.md) | Thirty-two things that cannot hold together, fifteen decisions for the project owner, four of them settled, assumptions, and what must not be claimed |
+| [Particular types](1041-types.md) | What text, sets, totals, moves and trees each owe, the choices that every kind of data has to make, and how much history each needs |
+| [Limits and decisions](1042-limits.md) | Forty-one things that cannot hold together, seventeen decisions for the project owner, four of them settled, assumptions, and what must not be claimed |
 | [Coverage](1043-coverage.md) | Where the list came from, what attacking it changed, and what published work already covers |
 | [How we will know](1044-showing.md) | Promises about our own work |
 | [Can places stay small?](places/README.md) | The first experiment, on ten recordings of real editing. Not in full, but by reference they cost 23 bytes for a run |
+| [Who wrote each letter?](proofs/README.md) | The second experiment. Proof takes 1 to 6 bytes for each letter shown if every author signs once more after a sitting, and 25 to 29 where a crowd keeps rewriting one text |
+| [Shutting people out](keys/README.md) | The third. People can be removed apart, offline, and stay shut out, on three conditions |
+| [What every edit has to carry](1063-what-an-edit-carries.md) | Seven things that cannot be added to old edits |
 | [In Lean](lean/README.md) | The exact statements, one small library that keeps the main ones together, what stating them turned up, and what is still open |
 
-## Five findings that change the direction
+## Eight findings that change the direction
 
 1. **What an edit records matters before what survives.** Several of the worst known failures happened with complete history still in hand, because the edit never said what its author had seen.
 2. **Showing cannot be undone, and accepting can.** So reading and writing need opposite safety rules. A single notion of "equivalent histories" cannot express both.
 3. **How much history must be kept depends on the ways of taking things back**, more than on the type of data. Undo, exclusion and withdrawal turn a type that needs almost nothing into one that needs everything.
 4. **Much of the waiting in the earlier experiments followed from one choice**: placing a letter by reference to its neighbour. If a letter carries its own place, a deleted or forbidden neighbour no longer decides its fate. That moves the cost elsewhere, into the size of places. One such method keeps simple cases of all the order lines at once. [Measured](places/README.md) on real editing, its places are too large to send in full and cost little when sent by reference.
 5. **A deletion must not depend on what it deletes.** If it does, removing one person can bring back a note of somebody else's that was deleted in the same act. The first version of our own specification had this fault.
+6. **Nothing can be decided by who came first.** Devices hear things in different orders. Whatever has to come out the same, such as who is in, which code works or which edits fit a bound, has to follow from the set of what was heard, or somebody entitled has to say.
+7. **"Somebody may be away for ever" has a price, and somebody has to be able to end it.** Without a limit, what ordinary members deleted or erased stays on every device, hidden, because a removal nobody has heard of yet could bring it back. A limit takes effect only when somebody named says that what is older is settled.
+8. **Much of the rest is a decision about the product, for each kind of data.** The [table of choices](1041-types.md#choices-that-every-type-has-to-make) lists sixteen.
 
 | Patch | Phase | What it adds |
 |---|---|---|
@@ -43,3 +49,8 @@
 | 0457 | 1057 | The same for whole libraries, in Lean. An edit now says under which permission it was made |
 | 0458 | 1058 | The same for the smaller statements, and an end to 24 contradictions between statements |
 | 0459 | 1059 | The guide and the record of the fourth round |
+| 0460 | 1060 | What a fifth round changed in the lists, and a table of choices for each kind of data |
+| 0461 | 1061 | In Lean, for whole libraries: an edit names its permission, and comparing tells nobody about parts they may not read |
+| 0462 | 1062 | In Lean, smaller statements: settling, late work, closings, and devices that shut each other out |
+| 0463 | 1063 | The second and third experiments, and what every edit has to carry |
+| 0464 | 1064 | The guide and the record of the fifth round |
