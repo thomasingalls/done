@@ -4,17 +4,20 @@ namespace Ecrdt.Costs
 
 /-! ## What is kept -/
 
-/-- One thing somebody wrote. `gone` is the day it was deleted or replaced, if it was. -/
+/-- One thing somebody wrote. `gone` is the day it was deleted or replaced, if it was. `settled` says that it is settled how the thing now stands, there or
+    gone (`FORGET_25`). `chosen` marks what belongs to a point that the application chose to keep, and `disputed` one side of a contradiction. -/
 structure Item where
   name : Nat
   author : Nat
   note : Nat := 0
   gone : Option Nat := none
-  settled : Bool := true
+  settled : Bool := false
+  chosen : Bool := false
+  disputed : Bool := false
   deriving DecidableEq
-/-- `away` is the supported absence, for ever unless the application says how long, and `undo` how long a deletion can be undone, both in days.
-    Everything ever written in note `n` has to be kept until day `duty n`. No device knows the true day by itself. `today` comes from a source that the
-    application trusts. -/
+/-- `away` is the supported absence, for ever unless the application says how long. `undo` is the time in which a deletion can be undone, and in which
+    the throwing out of all that somebody did can be taken back. Both are in days. Everything ever written in note `n` has to be kept until day `duty n`.
+    No device knows the true day by itself. `today` comes from a source that the application trusts. -/
 structure Doc where
   today : Nat
   away : Option Nat := none
@@ -22,165 +25,355 @@ structure Doc where
   duty : Nat → Nat := fun _ => 0
   people : List Nat := [1]
   past : List Item
-/-- Still shown, or gone for no longer than so many days. -/
+/-- Still there, or gone for no longer than so many days. -/
 def recent (d : Doc) (days : Nat) (i : Item) : Bool := i.gone.all fun g => decide (d.today ≤ g + days)
 def held (d : Doc) (i : Item) : Bool := decide (d.today < d.duty i.note)
-/-- Unsettled, or shown, or gone so lately that someone within the supported absence may not know. -/
-def needed (d : Doc) (i : Item) : Bool := !i.settled || d.away.all fun a => recent d a i
-def counted (d : Doc) : List Item := d.past.filter fun i => needed d i || recent d d.undo i || held d i
+/-- Whatever is shown or waits, belongs to a chosen point, is disputed or is under a duty. Whatever went so lately that it may still come back, because
+    somebody undoes the deletion, or because whoever deleted it is thrown out with all they did. And whatever went within the supported absence and is not
+    settled, because somebody who has not heard may still change it. An older deletion stands, even if whoever made it is thrown out. -/
+def needed (d : Doc) (i : Item) : Bool :=
+  i.chosen || i.disputed || held d i || recent d d.undo i || !i.settled && d.away.all fun a => recent d a i
+/-- All that, and whatever else is not settled yet. Beyond the absence a device may let go of that, or wait until somebody settles it, so that late work
+    meets one fate everywhere (`GO_26`). -/
+def counted (d : Doc) : List Item := d.past.filter fun i => needed d i || !i.settled
 /-- What a device, a relay or an archive still keeps. -/
 abbrev Keeper := Doc → List Item
 /-- Tidies up once more than half of what is there can go. -/
 def tidy : Keeper := fun d => if d.past.length ≤ 2 * (counted d).length then d.past else counted d
-/-- Tidies up without asking about any duty. -/
-def hasty : Keeper := fun d => d.past.filter (needed d)
-/-- Many things by one person, all still shown or all gone since the same day. -/
-def many (c : Nat) (gone : Option Nat) : Doc := { today := 400, away := some 30, past := (List.range (c + 1)).map fun n => { name := n, author := 1, gone } }
+/-- Many things by one person, all gone since day 0, and settled. -/
+def many (c : Nat) : Doc :=
+  { today := 400, away := some 30, past := (List.range (c + 1)).map fun n => { name := n, author := 1, gone := some 0, settled := true } }
 
-/-- Everything needed is there. The whole stays within a fixed multiple of the people and of what is shown, unsettled, recent, undoable or under a duty. -/
+/-- Everything needed is there. The whole stays within a fixed multiple of that, of what is not settled yet, and of the people. The multiple has to be
+    published. How large it may be is for measuring. -/
 def COST_3 (k : Keeper) : Prop := (∀ d, ∀ i ∈ d.past, needed d i = true → i ∈ k d) ∧
   ∃ c, ∀ d, (k d).length ≤ c * (d.people.length + (counted d).length)
-theorem tidy_keeps {d : Doc} {i : Item} (m : i ∈ d.past) (h : (needed d i || recent d d.undo i || held d i) = true) : i ∈ tidy d := by
+theorem tidy_keeps {d : Doc} {i : Item} (m : i ∈ d.past) (h : needed d i = true) : i ∈ tidy d := by
   unfold tidy; split
   · exact m
-  · exact List.mem_filter.mpr ⟨m, h⟩
-theorem COST_3_met : COST_3 tidy := ⟨fun d i m h => tidy_keeps m (by simp [h]), 2, fun d => by unfold tidy; split <;> omega⟩
-/-- Keeps something for every letter ever typed and deleted. -/
+  · exact List.mem_filter.mpr ⟨m, by simp [h]⟩
+theorem COST_3_met : COST_3 tidy := ⟨fun _ _ => tidy_keeps, 2, fun d => by unfold tidy; split <;> omega⟩
+/-- Keeps every letter that Mallory ever deleted, in case she is thrown out one day with all she did and they come back. All that was settled long ago. -/
 theorem COST_3_broken : ¬ COST_3 fun d => d.past := fun ⟨_, c, all⟩ => by
-  have few := all (many c (some 0))
-  have none : counted (many c (some 0)) = [] := by simp [counted, many, needed, recent, held]
+  have few := all (many c)
+  have none : counted (many c) = [] := by simp [counted, many, needed, recent, held]
   rw [none] at few; simp [many] at few; omega
-/-- What has been under a duty at every tidying so far is still there, exactly as it was. -/
-def FORGET_22 (k : Keeper) : Prop := ∀ (d : Doc) (days : List Nat), ∀ i ∈ d.past, (∀ day ∈ days, day < d.duty i.note) →
-  i ∈ days.foldl (fun past day => k { d with today := day, past := past }) d.past
-theorem FORGET_22_met : FORGET_22 tidy := by
-  intro d days
-  induction days generalizing d with
+/-- Keeps what is shown or went lately, and nothing else. -/
+def hasty : Keeper := fun d => d.past.filter fun i => recent d d.undo i || d.away.all fun a => recent d a i
+/-- The application chose to keep the contract as it stood last year. Since then every sentence has been written anew, and the old ones are gone. -/
+theorem COST_3_needs_points : ¬ COST_3 hasty := fun all =>
+  let old : Item := { name := 1, author := 1, gone := some 0, chosen := true }
+  absurd (all.1 { today := 400, away := some 30, past := [old] } old (by simp) (by decide)) (by decide)
+
+/-- What happens to a document on a device. It tidies up, an item is erased by a right that nothing can overturn any more, or the device's owner takes an
+    item off this one device. `elsewhere` says that another honest holder is known to keep that item. -/
+inductive Doing where | tidies | erases (name : Nat) | takesOff (name : Nat) (elsewhere : Bool)
+/-- What has been under a duty all along is still there, exactly as it was, whatever was tidied up or erased. Only the device's owner can take it off, and
+    only while another holder is known. Then it is gone from there. An erasure takes away what is under no duty. Neither touches anything else.
+    Whether the other holder really has it is not looked at. -/
+def FORGET_22 (left : Doc → Doing → List Item) : Prop := ∀ d,
+  (∀ steps : List (Nat × Doing), ∀ i ∈ d.past, (∀ s ∈ steps, s.1 < d.duty i.note ∧ s.2 ≠ .takesOff i.name true) →
+    i ∈ steps.foldl (fun past s => left { d with today := s.1, past } s.2) d.past) ∧
+  ∀ n i, (i ∈ left d (.takesOff n true) ↔ i ∈ d.past ∧ i.name ≠ n) ∧ (i ∈ left d (.erases n) ↔ i ∈ d.past ∧ (i.name ≠ n ∨ held d i = true))
+def dutiful (d : Doc) : Doing → List Item
+  | .tidies => tidy d
+  | .erases n => d.past.filter fun i => i.name ≠ n || held d i
+  | .takesOff n elsewhere => d.past.filter fun i => i.name ≠ n || held d i && !elsewhere
+theorem FORGET_22_met : FORGET_22 dutiful := by
+  refine fun d => ⟨fun steps => ?_, fun n i => by simp [dutiful]⟩
+  induction steps generalizing d with
   | nil => exact fun _ m _ => m
-  | cons day days ih =>
+  | cons s steps ih =>
     intro i m h
-    refine ih { d with today := day, past := tidy { d with today := day } } i (tidy_keeps m ?_) fun t ht => h t (List.mem_cons_of_mem _ ht)
-    simp [held, h day List.mem_cons_self]
-theorem FORGET_22_broken : ¬ FORGET_22 hasty := fun all =>
+    have ⟨soon, stays⟩ := h s List.mem_cons_self
+    have duty : held { d with today := s.1 } i = true := decide_eq_true soon
+    refine ih { d with today := s.1, past := dutiful { d with today := s.1 } s.2 } i ?_ fun t ht => h t (List.mem_cons_of_mem _ ht)
+    show i ∈ dutiful _ s.2
+    cases e : s.2 with
+    | tidies => exact tidy_keeps m (by simp [needed, duty])
+    | erases n => exact List.mem_filter.mpr ⟨m, by simp [duty]⟩
+    | takesOff n elsewhere => refine List.mem_filter.mpr ⟨m, ?_⟩; cases elsewhere <;> simp [duty]; exact fun same => stays (by rw [e, same])
+/-- One tidies up without asking about any duty. The other erases a note under legal hold as soon as it is told to. -/
+theorem FORGET_22_broken : ¬ FORGET_22 (fun d x => match x with | .tidies => hasty d | x => dutiful d x) ∧
+    ¬ FORGET_22 fun d x => match x with | .erases n => d.past.filter (·.name ≠ n) | x => dutiful d x := by
   let old : Item := { name := 1, author := 1, gone := some 0 }
-  absurd (all { today := 0, away := some 30, duty := fun _ => 500, past := [old] } [100] old (by simp) (by simp)) (by decide)
-/-- Where the application set no limit, whatever a late edit could be about is still there, however long ago it went. -/
-def FORGET_23 (k : Keeper) : Prop := ∀ d, d.away = none → ∀ i ∈ d.past, i ∈ k d
-theorem FORGET_23_met : FORGET_23 tidy := fun d no i m => tidy_keeps m (by simp [needed, no])
+  have (f) (all : FORGET_22 f) (x) (other : x ≠ .takesOff 1 true) :=
+    (all { today := 0, away := some 30, duty := fun _ => 500, past := [old] }).1 [(100, x)] old (by simp) (by simp [other, old])
+  exact ⟨fun all => absurd (this _ all .tidies (by simp)) (by decide), fun all => absurd (this _ all (.erases 1) (by simp)) (by decide)⟩
+/-- Where the application set no limit, whatever a late edit could be about is still there, however long ago it went, until that is settled. -/
+def FORGET_23 (k : Keeper) : Prop := ∀ d, d.away = none → ∀ i ∈ d.past, i.settled = false → i ∈ k d
+theorem FORGET_23_met : FORGET_23 tidy := fun d no i m open_ => tidy_keeps m (by simp [needed, no, open_])
 /-- Forgets after ninety days when nobody chose anything. -/
-theorem FORGET_23_broken : ¬ FORGET_23 fun d => tidy { d with away := some (d.away.getD 90) } := fun all =>
-  let note (n : Nat) : Item := { name := n, author := 4, gone := some 0 }
-  absurd (all { today := 120, past := [note 1, note 2, note 3] } rfl (note 1) (by simp)) (by decide)
-def wrote (w : Nat) (l : List Item) : List Item := l.filter (·.author = w)
-/-- What may come afterwards: a thing arrives, perhaps not for the first time, or person `w` is given a right to write. -/
-inductive Coming where | comes (i : Item) | allow (w : Nat)
-/-- What a device has: the things it keeps, and the people whose work was discarded. It remembers nothing else of that work. -/
-structure After where (out : List Nat) (kept : List Item)
-/-- `clear w` is what a device keeps once it is decided that all `w` did goes, and `next` what becomes of the device when something comes later. -/
+theorem FORGET_23_broken : ¬ FORGET_23 fun d => hasty { d with away := some (d.away.getD 90) } := fun all =>
+  let note : Item := { name := 1, author := 4, gone := some 0 }
+  absurd (all { today := 120, past := [note] } rfl note (by simp) rfl) (by decide)
+
+/-! ## What is settled, and what comes too late -/
+
+/-- Something a person did. They wrote an item, changed the item `on`, or deleted it. Replacing and erasing count as deleting here.
+    `saw` is the number of the last point that they knew of. The work says so itself. If there is no such point, it waits like all that names something
+    unknown, and that is left out here. -/
+structure Work where
+  name : Nat
+  author : Nat
+  saw : Nat
+  on : Option Nat := none
+  deletes : Bool := false
+/-- What a device can hear, in any order: work, the removal of a person with all their work except what is listed, a refusal of one piece of work,
+    and the word of `by_` that point `upTo` is settled. That word is about all work whose author did not know of the point, and lists what of it counts.
+    It need not spell out names, as long as everybody can tell which are meant. A limit in days works through this too: once a point is older than the
+    limit, somebody named settles it. That it is old enough, and that whoever removes or refuses had the right to, is taken as given.
+    Bounds, conditions and closings, which can also stop work, are left out, and so is letting somebody back in. -/
+inductive Heard where | did (w : Work) | remove (who : Nat) (except : List Nat) | refuse (name : Nat) | settle (by_ upTo : Nat) (lists : List Nat)
+/-- Somebody who may settle, as was declared beforehand, lists this work. -/
+def listed (named : Nat → Bool) (h : List Heard) (w : Work) : Bool :=
+  h.any fun | .settle b upTo l => named b && decide (w.saw < upTo) && l.contains w.name | _ => false
+/-- The deletion of item `n` is settled. In this world a deletion that counts stands: nobody undoes it, and nothing done at the same time wins over it. -/
+def goneForGood (named : Nat → Bool) (h : List Heard) (n : Nat) : Bool :=
+  h.any fun | .did d => d.deletes && d.on == some n && listed named h d | _ => false
+/-- A settled point is about this work, or about the deletion of its item, and none lists it. Anybody who holds the same can check that. -/
+def tooLate (named : Nat → Bool) (h : List Heard) (w : Work) : Bool := !listed named h w &&
+  (w.on.any (goneForGood named h) || h.any fun | .settle b upTo _ => named b && decide (w.saw < upTo) | _ => false)
+/-- A removal or a refusal speaks against it. -/
+def against (h : List Heard) (w : Work) : Bool :=
+  h.any fun | .remove who l => who == w.author && !l.contains w.name | .refuse n => n == w.name | _ => false
+/-- `back` means that it does not count, and that its author is told and still has it. -/
+inductive Fate where | counts | back | waits
+  deriving DecidableEq
+/-- `has` says whether this device still has an item. Two devices differ in that when one has tidied up and the other has not. -/
+abbrev Judging := (named : Nat → Bool) → (has : Nat → Bool) → List Heard → Work → Fate
+/-- Work goes back to its author if it comes too late, or if something speaks against it and no settled point lists it. This is so on every device, whatever
+    that device still has. Neither a clock nor who has tidied up plays any part. Everything else counts, unless its item is missing and not known to be gone
+    for good. Then it may wait. A member who takes late work in writes it as something new of their own. That is not late, because they know of the point.
+    Work that rests on work that went back is left to RIGHTS-9. -/
+def GO_26 (judge : Judging) : Prop := ∀ named has h w,
+  (judge named has h w = .back ↔ tooLate named h w = true ∨ against h w = true ∧ listed named h w = false) ∧
+  (judge named has h w = .waits → ∃ n, w.on = some n ∧ has n = false ∧ goneForGood named h n = false)
+def judging : Judging := fun named has h w => if tooLate named h w || against h w && !listed named h w then .back
+  else if w.on.all fun n => has n || goneForGood named h n then .counts else .waits
+theorem GO_26_met : GO_26 judging := by
+  intro named has h w; rcases w with ⟨_, _, _, _ | n, _⟩ <;> simp only [judging] <;> grind
+/-- Each device goes by what it still has. Carol's deletion of card 7 is settled. Then Dave's change to the card arrives, forty days late. Alice's laptop,
+    which has not tidied up yet, takes it, and Bob's phone waits for ever. Or nothing is settled, and Bob's phone sends back whatever it has no item for.
+    Dave's change reached it before the card did. -/
+theorem GO_26_broken : ¬ GO_26 (fun named has h w =>
+    if against h w && !listed named h w then .back else if w.on.all has then .counts else .waits) ∧
+    ¬ GO_26 fun named has h w => if judging named has h w = .waits then .back else judging named has h w :=
+  ⟨fun all => absurd ((all (· == 1) (fun _ => true) [.did ⟨5, 3, 0, some 7, true⟩, .settle 1 1 [5]] ⟨6, 4, 0, some 7, false⟩).1.mpr (by decide)) (by decide),
+   fun all => absurd ((all (· == 1) (fun _ => false) [] ⟨6, 4, 0, some 7, false⟩).1.mp (by decide)) (by decide)⟩
+
+/-- `lists` is what a device writes when its owner settles a point. `drops` says whether it lets go of the content of item `n`. `stays` are the items that
+    it must keep for another reason: a deletion can still be undone, or they are under a duty, disputed, or part of a chosen point (`COST_3`). -/
+structure Settling where
+  judge : Judging
+  lists : (named : Nat → Bool) → List Heard → (upTo : Nat) → List Nat
+  drops : (named : Nat → Bool) → List Heard → (stays : Nat → Bool) → (n : Nat) → Bool
+/-- What a settled point lists never goes back, whatever was or is said against it. Short of that point removals and refusals take their effect, and the
+    word of somebody who was not named settles nothing (`GO_26`). A device that settles a point lists everything older that has arrived there and that
+    nothing speaks against. So nobody's work that had arrived is left out. If a cheat leaves it out all the same, it goes back to its author, who is
+    told, and another who is named can still list it. If two of them settle apart, what either lists counts.
+    Once the deletion of an item is settled, its content goes, unless it has to stay for another reason. Before that it does not go. So a limit in days
+    needs somebody named who settles. What has gone stays deleted, whatever comes later. Left out: a change in who is
+    named, and that a point has to be older than any absence the application allows. -/
+def FORGET_25 (x : Settling) : Prop := GO_26 x.judge ∧ ∀ named h,
+  (∀ w, listed named h w = true → ∀ later has, x.judge named has (h ++ later) w ≠ .back) ∧
+  (∀ upTo n, n ∈ x.lists named h upTo ↔ ∃ w, .did w ∈ h ∧ w.name = n ∧ w.saw < upTo ∧ x.judge named (fun _ => true) h w = .counts) ∧
+  ∀ stays n, (goneForGood named h n = true → stays n = false → x.drops named h stays n = true) ∧
+    (x.drops named h stays n = true → stays n = false ∧
+      ∀ later has, ∃ d, .did d ∈ h ∧ d.deletes = true ∧ d.on = some n ∧ x.judge named has (h ++ later) d = .counts)
+def settling : Settling := ⟨judging,
+  fun named h upTo => h.filterMap fun | .did w => if w.saw < upTo ∧ judging named (fun _ => true) h w = .counts then some w.name else none | _ => none,
+  fun named h stays n => goneForGood named h n && !stays n⟩
+theorem listed_on {named h w} (l : listed named h w = true) (later) : listed named (h ++ later) w = true := by
+  unfold listed at *; rw [List.any_append, l, Bool.true_or]
+theorem FORGET_25_met : FORGET_25 settling := by
+  refine ⟨GO_26_met, fun named h => ⟨fun w l later has => ?_, fun upTo n => ?_, fun stays n => ⟨fun a b => by simp [settling, a, b], fun a => ?_⟩⟩⟩
+  · simp only [settling, judging, tooLate, listed_on l]; grind
+  · simp only [settling, List.mem_filterMap]
+    constructor
+    · rintro ⟨x, m, e⟩; cases x <;> simp at e; exact ⟨_, m, e.2, e.1⟩
+    · rintro ⟨w, m, e, r⟩; exact ⟨_, m, by simp [r, e]⟩
+  · simp only [settling, Bool.and_eq_true, Bool.not_eq_true'] at a
+    refine ⟨a.2, fun later has => ?_⟩
+    obtain ⟨x, m, a⟩ := List.any_eq_true.mp a.1
+    cases x <;> simp at a
+    rename_i d
+    have gone : goneForGood named (h ++ later) n = true :=
+      List.any_eq_true.mpr ⟨_, List.mem_append_left _ m, by simp [a.1.1, a.1.2, listed_on a.2]⟩
+    exact ⟨d, m, a.1.1, a.1.2, by simp [settling, judging, tooLate, listed_on a.2, a.1.2, gone]⟩
+/-- Lets a removal reach behind the point. Bob erased an address, and that is settled. Then a removal of Bob arrives, which Alice made two years ago
+    before she fell silent. It takes back his erasure, and the address is on the page again wherever it is still kept. -/
+theorem FORGET_25_broken : ¬ FORGET_25 { settling with judge := fun named has h w => if against h w then .back else judging named has h w } := fun all =>
+  absurd ((all.2 (· == 9) [.did ⟨5, 2, 0, some 7, true⟩, .settle 9 1 [5]]).1 ⟨5, 2, 0, some 7, true⟩ (by decide) [.remove 2 []] fun _ => true) (by decide)
+/-- Lets anybody settle. Mallory settles a point and lists only her own work. -/
+theorem FORGET_25_needs_names : ¬ FORGET_25 { settling with judge := fun _ => judging fun _ => true } := fun all =>
+  absurd ((all.1 (· == 9) (fun _ => true) [.settle 6 1 []] ⟨5, 2, 0, none, false⟩).1.mp (by decide)) (by decide)
+/-- Settles without listing anything. All that anybody wrote before goes back to its author. -/
+theorem FORGET_25_needs_a_list : ¬ FORGET_25 { settling with lists := fun _ _ _ => [] } := fun all =>
+  absurd (((all.2 (· == 9) [.did ⟨5, 2, 0, none, false⟩]).2.1 1 5).mpr ⟨⟨5, 2, 0, none, false⟩, by simp, rfl, by decide, by decide⟩) (by simp)
+
+/-! ## What one person can make others keep -/
+
+/-- What may come once all that person `w` did is thrown out: a thing arrives, perhaps not for the first time, and within its author's bound.
+    Somebody entitled to took the throwing out back on day `made`, which everybody can check. Or `w` is given a right to write again. -/
+inductive Coming where | comes (i : Item) | takenBack (made : Nat) | allowed
+/-- What a device has: whether the work of `w` is still out, and the things it keeps. It remembers nothing else. -/
+structure After where (out : Bool) (kept : List Item)
+/-- `clear` is what a device keeps at first, and `next` what becomes of it when something comes on some day. `last` is the last day for taking it back. -/
 structure Clearing where
-  clear : (w : Nat) → Keeper
-  next : After → Coming → After
-def Clearing.left (x : Clearing) (w : Nat) (d : Doc) (later : List Coming) : List Item := (later.foldl x.next ⟨[w], x.clear w d⟩).kept
-/-- When all that a person did is discarded, a fixed number of their things may stay, besides what is under a duty. Nothing that went is there again,
-    whatever comes later, even if they are given a right again. Everything under a duty stays, whoever wrote it, and so does everything that others wrote,
-    if it is needed or comes later. What the person writes after being let back in is left open. -/
-def COST_6 (x : Clearing) : Prop := (∃ c, ∀ w d, (wrote w (x.clear w d)).length ≤ c + ((wrote w d.past).filter (held d)).length) ∧
-  ∀ w d later, (∀ i ∈ d.past, (i.author = w → i ∈ x.left w d later → i ∈ x.clear w d) ∧
-      (held d i = true ∨ needed d i = true ∧ i.author ≠ w → i ∈ x.left w d later)) ∧
-    ∀ i, .comes i ∈ later → i.author ≠ w → i ∈ x.left w d later
-/-- Takes nothing more from anybody whose work was discarded. Whoever is let back in gets a new number. -/
-def clearing : Clearing := ⟨fun w d => (counted d).filter fun i => i.author ≠ w || held d i,
-  fun a x => match x with | .comes i => if a.out.contains i.author then a else { a with kept := i :: a.kept } | .allow _ => a⟩
-theorem mem_left (w : Nat) (later : List Coming) (l : List Item) (i : Item) :
-    i ∈ (later.foldl clearing.next ⟨[w], l⟩).kept ↔ i ∈ l ∨ .comes i ∈ later ∧ i.author ≠ w := by
-  induction later generalizing l with
+  clear : (w : Nat) → Doc → List Item
+  next : (w last : Nat) → (duty : Nat → Nat) → After → Nat × Coming → After
+/-- Somebody took it back by the last day. -/
+def inTime (last : Nat) (l : List (Nat × Coming)) : Bool := l.any fun c => match c.2 with | .takenBack made => decide (made ≤ last) | _ => false
+/-- All that `w` did is thrown out, except what is settled, which here stands for all that RIGHTS-37 lets stay. Until the last day somebody can take that
+    back. Whoever hears of it by then still has everything of theirs that was shown. Whoever hears of it later keeps what of theirs arrives from then on,
+    and has to fetch the rest again. If nobody took it back in time, nothing of theirs is left once something comes after the last day, except what is
+    still under a duty. Nothing brings it back then: not an old thing that arrives again, not a wish made too late, and not a new right for `w`.
+    What is under a duty stays, whoever wrote it. What others wrote stays, and so does what they bring later. So somebody who has a copy can add it as
+    something new of their own. Whatever by `w` first arrives after they were let back in is left open.
+    This is about what is kept, and not about what shows. -/
+def COST_6 (x : Clearing) : Prop := ∀ w d earlier (latest : Nat × Coming), let last := d.today + d.undo; let all := earlier ++ [latest]
+  let kept := (all.foldl (x.next w last d.duty) ⟨true, x.clear w d⟩).kept; let out (i : Item) := i.author = w ∧ i.settled = false
+  last < latest.1 →
+  (inTime last all = false → ∀ i ∈ kept, out i → (i ∈ d.past ∨ ∀ c ∈ all, c.2 ≠ .allowed) → latest.1 < d.duty i.note) ∧
+  ∀ i, (i ∈ d.past → (∀ c ∈ all, c.1 < d.duty i.note) → i ∈ kept) ∧
+    ∀ before after, all = before ++ after → (i ∈ d.past ∧ (∀ c ∈ before, c.1 ≤ last) ∨ ∃ c ∈ after, c.2 = .comes i) → i.gone = none →
+      inTime last before = true ∨ ¬ out i → i ∈ kept
+/-- Hides the work until the last day, and then drops it, with whatever more of it arrives. Whoever is let back in gets a new number. -/
+def clearing : Clearing := ⟨fun _ => counted, fun w last duty a c =>
+  let out := a.out && !inTime last [c]
+  let kept := match c.2 with | .comes i => i :: a.kept | _ => a.kept
+  ⟨out, if out && decide (last < c.1) then kept.filter fun i => i.author ≠ w || i.settled || decide (c.1 < duty i.note) else kept⟩⟩
+theorem stays {w last duty i} : ∀ (l : List (Nat × Coming)) (a : After), i ∈ a.kept ∨ (∃ c ∈ l, c.2 = .comes i) →
+    ¬ (i.author = w ∧ i.settled = false) ∨ a.out = false ∨ (∀ c ∈ l, c.1 ≤ last) ∨ (∀ c ∈ l, c.1 < duty i.note) →
+    i ∈ (l.foldl (clearing.next w last duty) a).kept := by
+  intro l; induction l with
   | nil => simp
-  | cons x later ih =>
-    rw [List.foldl_cons]
-    cases x with
-    | allow v => rw [show clearing.next ⟨[w], l⟩ (.allow v) = ⟨[w], l⟩ from rfl, ih]; simp
-    | comes j =>
-      by_cases e : j.author = w
-      · rw [show clearing.next ⟨[w], l⟩ (.comes j) = ⟨[w], l⟩ by simp [clearing, e], ih]; simp; grind
-      · rw [show clearing.next ⟨[w], l⟩ (.comes j) = ⟨[w], j :: l⟩ by simp [clearing, e], ih]; simp; grind
+  | cons c l ih => intro a m why; refine ih _ ?_ ?_ <;> simp only [clearing] <;> grind
+theorem out_after {w last duty} : ∀ (l : List (Nat × Coming)) (a : After), (l.foldl (clearing.next w last duty) a).out = (a.out && !inTime last l) := by
+  intro l; induction l with
+  | nil => simp [inTime]
+  | cons c l ih => intro a; rw [List.foldl_cons, ih]; simp [clearing, inTime, Bool.and_assoc]
 theorem COST_6_met : COST_6 clearing := by
-  refine ⟨⟨0, fun w d => ?_⟩, fun w d later => ⟨fun i m => ⟨fun a h => ?_, fun h => (mem_left ..).mpr (.inl ?_)⟩, fun i m n => (mem_left ..).mpr (.inr ⟨m, n⟩)⟩⟩
-  · have : wrote w (clearing.clear w d) = (wrote w (counted d)).filter (held d) := by
-      unfold wrote clearing; rw [List.filter_filter, List.filter_filter]
-      exact List.filter_congr fun i _ => by by_cases e : i.author = w <;> simp [e]
-    rw [this, Nat.zero_add]; exact ((List.filter_sublist.filter _).filter _).length_le
-  · exact ((mem_left ..).mp h).elim id fun h => absurd a h.2
-  · rcases h with h | ⟨h, other⟩
-    · simp [clearing, counted, m, h]
-    · simp [clearing, counted, m, h, other]
-/-- Shows nothing of hers any more, and goes on carrying it. -/
-theorem COST_6_broken : ¬ COST_6 { clearing with clear := fun _ => tidy } := fun ⟨⟨c, all⟩, _⟩ => by
-  have few := all 1 (many c none)
-  have shown : counted (many c none) = (many c none).past := by simp [counted, many, needed, recent]
-  have a : wrote 1 (tidy (many c none)) = (many c none).past := by unfold tidy; rw [shown, ite_self]; simp [wrote, many]
-  have b : (wrote 1 (many c none).past).filter (held (many c none)) = [] := by simp [wrote, many, held]
-  rw [a, b] at few; simp [many] at few; omega
-/-- Something that reached a device: a thing somebody wrote, or the word of `by_` that up to `most` things by `who` may be stored. -/
-inductive Arrived where | thing (i : Item) | raise (by_ who most : Nat)
-def things (h : List Arrived) : List Item := h.filterMap fun | .thing i => some i | .raise .. => none
+  intro w d earlier latest last all kept out after
+  refine ⟨fun no i m o _ => ?_, fun i => ⟨fun m duty => ?_, fun before later split there shown why => ?_⟩⟩
+  · have still := out_after (w := w) (last := last) (duty := d.duty) all ⟨true, clearing.clear w d⟩
+    simp only [kept, all, List.foldl_append, List.foldl_cons, List.foldl_nil] at m still no
+    revert m still; generalize earlier.foldl _ _ = a; intro m still
+    simp only [clearing, no] at m still; grind
+  · have h : held d i = true := decide_eq_true (by have := duty latest (by simp [all]); omega)
+    exact stays all _ (.inl (List.mem_filter.mpr ⟨m, by simp [needed, h]⟩)) (.inr (.inr (.inr duty)))
+  · have here (m : i ∈ d.past) : i ∈ counted d := List.mem_filter.mpr ⟨m, by simp [needed, recent, shown]⟩
+    simp only [kept, split, List.foldl_append]
+    refine stays later _ (there.imp_left fun ⟨m, early⟩ => stays before _ (.inl (here m)) (.inr (.inr (.inl early)))) (why.symm.imp id fun back => .inl ?_)
+    simp [out_after, back]
+/-- One never shows Mallory's ten million comments again, and goes on carrying them. The next drops everything at once. Bob was thrown out by mistake, and
+    a minute later nothing of his is left to bring back. The last goes by the day on which it hears of something. Alice took it back on day 6, in time.
+    Carol's phone was off and hears of that on day 9. From then on it throws out Bob's work whenever it arrives, and hers is the only page without it. -/
+theorem COST_6_broken : ¬ COST_6 { clearing with next := fun _ _ _ a c => match c.2 with | .comes i => { a with kept := i :: a.kept } | _ => a } ∧
+    ¬ COST_6 { clearing with clear := fun w d => (counted d).filter fun i => i.author ≠ w || held d i } ∧
+    ¬ COST_6 ⟨clearing.clear, fun w last duty a c => clearing.next w last duty a (c.1, match c.2 with | .takenBack _ => .takenBack c.1 | e => e)⟩ := by
+  let old : Item := { name := 1, author := 2 }
+  have (x) (all : COST_6 x) (l e) := all 2 { today := 0, past := [old] } l e
+  exact ⟨fun all => absurd ((this _ all [] (8, .allowed) (by decide)).1 (by decide) old (by decide) (by decide) (.inl (by simp))) (by decide),
+    fun all => absurd (((this _ all [(1, .takenBack 1)] (8, .allowed) (by decide)).2 old).2 [(1, .takenBack 1)] _ rfl (.inl (by simp)) rfl (by decide)) (by decide),
+    fun all => absurd (((this _ all [(9, .takenBack 6)] (10, .comes old) (by decide)).2 old).2 [(9, .takenBack 6)] _ rfl (.inr (by simp)) rfl (by decide)) (by decide)⟩
+
+/-- Something a participant sent, accepted or waiting. `count` is how many things its author had sent before it. The thing says so itself. -/
+structure Sent where (author count name : Nat)
+  deriving DecidableEq
+/-- What reached a device: a thing somebody sent, or the word of `by_` that up to `most` things by `who` may be stored. -/
+inductive Arrived where | thing (i : Sent) | raise (by_ who most : Nat)
+  deriving DecidableEq
+def sentBy (w : Nat) (h : List Arrived) : List Sent := h.filterMap fun | .thing i => if i.author = w then some i else none | .raise .. => none
 /-- The bound for `w`: what was declared for everybody, or the most that somebody who may manage has allowed them, if that is more. -/
 def bound (manages : Nat → Bool) (declared : Nat) (h : List Arrived) (w : Nat) : Nat :=
   h.foldr (fun | .raise v who most, n => if manages v && who == w then max most n else n | .thing _, n => n) declared
-/-- What a device stores of what has reached it, the latest first, and whether it warns person `w`, should they write on it. -/
+/-- `fits` says whether a device stores a thing that reached it, given all that did. What does not fit goes back to its author.
+    `warns` says whether an author who has sent `made` things, and has the bound `most`, is told that it is nearly full. -/
 structure Bounding where
-  store : (manages : Nat → Bool) → (declared : Nat) → List Arrived → List Item
-  warns : (manages : Nat → Bool) → (declared : Nat) → List Arrived → (w : Nat) → Bool
-/-- No more of anybody's work is stored than their bound, settled or waiting. Whoever stays within it has everything stored, whatever others send, and
-    also if it was raised only afterwards. What was stored stays when more arrives. When only one more thing fits, its author is warned. How much
-    earlier the warning comes is left open, but some fixed share of every bound can be used without one.
-    Nothing arrives twice here, nothing is tidied up, and who may manage does not change. Only what this device knows of is counted, so an author who
-    writes on two devices apart can pass the bound without a warning. -/
-def COST_5 (b : Bounding) : Prop := ∃ share, ∀ manages declared h, (∀ x, ∀ i ∈ b.store manages declared h, i ∈ b.store manages declared (x :: h)) ∧
-  ∀ w, let most := bound manages declared h w; let all := wrote w (things h)
-    (wrote w (b.store manages declared h)).length ≤ most ∧ (all.length ≤ most → ∀ i ∈ all, i ∈ b.store manages declared h) ∧
-    (most ≤ all.length + 1 → b.warns manages declared h w = true) ∧ (share * (all.length + 1) ≤ most → b.warns manages declared h w = false)
-/-- Leaves out whatever came after its author had filled their bound. -/
-def fit (most : Nat → Nat) : List Item → List Item
-  | [] => []
-  | i :: l => if (wrote i.author l).length < most i.author then i :: fit most l else fit most l
-/-- Warns while no more than ten things still fit. -/
-def bounding : Bounding := ⟨fun manages declared h => fit (bound manages declared h) (things h),
-  fun manages declared h w => decide (bound manages declared h w ≤ (wrote w (things h)).length + 10)⟩
-theorem fit_sublist (most : Nat → Nat) (l : List Item) : (fit most l).Sublist l := by
-  induction l with
-  | nil => exact .slnil
-  | cons i l ih =>
-    unfold fit; split
-    · exact ih.cons_cons i
-    · exact ih.cons i
-theorem fit_grows {less more : Nat → Nat} (le : ∀ w, less w ≤ more w) (l : List Item) : ∀ i ∈ fit less l, i ∈ fit more l := by
-  induction l with
-  | nil => exact fun _ m => m
-  | cons x l ih => intro i m; have := le x.author; unfold fit at m ⊢; grind
-theorem fit_bounded (most : Nat → Nat) (w : Nat) (l : List Item) : (wrote w (fit most l)).length ≤ most w := by
-  induction l with
-  | nil => simp [fit, wrote]
-  | cons i l ih =>
-    have : (wrote w (fit most l)).length ≤ (wrote w l).length := ((fit_sublist most l).filter _).length_le
-    unfold fit; unfold wrote at *; grind
-theorem fit_whole (most : Nat → Nat) (w : Nat) (l : List Item) (le : (wrote w l).length ≤ most w) : ∀ i ∈ wrote w l, i ∈ fit most l := by
-  induction l with
-  | nil => simp [wrote]
-  | cons x l ih => unfold fit; unfold wrote at *; grind
+  fits : (manages : Nat → Bool) → (declared : Nat) → List Arrived → Sent → Bool
+  warns : (most made : Nat) → Bool
+/-- No more of anybody's things fit than their bound, however those are numbered. If an author numbers one by one, exactly the first ones fit, up to the
+    bound, also on a device that holds only a part. What fits still fits when a bound is raised, when others send anything, and when its author sends later
+    things. So two devices that hold the same store the same, whatever came first, and an edit that others wait for is not shut out by them. An author is
+    warned when only one more thing fits, and not while less than half of the bound is used.
+    Nothing is tidied up, settled or called final here, so no room becomes free, and who may manage does not change. Two devices of one person that are
+    apart can give one number twice, and so can a cheat. Then things of theirs that fitted can be pushed out by others of theirs, the same ones everywhere. -/
+def COST_5 (b : Bounding) : Prop :=
+  (∀ most made, (most ≤ made + 1 → b.warns most made = true) ∧ (2 * (made + 1) ≤ most → b.warns most made = false)) ∧
+  ∀ manages declared h, (∀ w, ∀ l : List Sent, l.Nodup → (∀ i ∈ l, i ∈ sentBy w h ∧ b.fits manages declared h i = true) →
+      l.length ≤ bound manages declared h w) ∧
+    ∀ i ∈ sentBy i.author h, let most := bound manages declared h i.author
+      (i.count < most → ∀ l : List Sent, (∀ j ∈ sentBy i.author h, j ∈ l) → l.length ≤ most → b.fits manages declared h i = true) ∧
+      (b.fits manages declared h i = true → i.count < most ∧
+        ∀ k, (∀ x ∈ h, x ∈ k) → (∀ j ∈ sentBy i.author k, j ∈ sentBy i.author h ∨ i.count < j.count) → b.fits manages declared k i = true)
+/-- The things by the same author that come before it, each once. Between two with one number the name decides. -/
+def ahead (h : List Arrived) (i : Sent) : List Sent :=
+  ((sentBy i.author h).foldr List.insert []).filter fun j => j.count < i.count ∨ j.count = i.count ∧ j.name < i.name
+def bounding : Bounding := ⟨fun manages declared h i => let most := bound manages declared h i.author; decide (i.count < most ∧ (ahead h i).length < most),
+  fun most made => decide (most < 2 * (made + 1))⟩
+theorem mem_ahead {h : List Arrived} {i j : Sent} : j ∈ ahead h i ↔ j ∈ sentBy i.author h ∧ (j.count < i.count ∨ j.count = i.count ∧ j.name < i.name) := by
+  have : ∀ l : List Sent, j ∈ l.foldr List.insert [] ↔ j ∈ l := by intro l; induction l <;> simp_all
+  simp [ahead, this]
+theorem ahead_once (h : List Arrived) (i : Sent) : (ahead h i).Nodup := by
+  have : ∀ l : List Sent, (l.foldr List.insert []).Nodup := by intro l; induction l <;> grind [List.insert]
+  exact List.filter_sublist.nodup (this _)
+theorem last_of : ∀ l : List Sent, l ≠ [] →
+    ∃ m ∈ l, ∀ j ∈ l, j.author = m.author → j = m ∨ j.count < m.count ∨ j.count = m.count ∧ j.name < m.name := by
+  intro l; induction l with
+  | nil => simp
+  | cons x l ih =>
+    intro _
+    by_cases e : l = []
+    · subst e; exact ⟨x, by simp, by simp⟩
+    · obtain ⟨m, hm, all⟩ := ih e
+      by_cases o : x.author = m.author ∧ (m.count < x.count ∨ m.count = x.count ∧ m.name < x.name)
+      · exact ⟨x, List.mem_cons_self, by grind⟩
+      · refine ⟨m, List.mem_cons_of_mem _ hm, fun j hj a => ?_⟩
+        rcases List.mem_cons.mp hj with rfl | hj
+        · rcases j with ⟨a1, c1, n1⟩; rcases m with ⟨a2, c2, n2⟩; simp at *; omega
+        · exact all j hj a
+theorem bound_grows {manages declared h k w} (sub : ∀ x ∈ h, x ∈ k) : bound manages declared h w ≤ bound manages declared k w := by
+  have up : ∀ (l : List Arrived) n, bound manages declared l w ≤ n ↔ declared ≤ n ∧ ∀ v most, .raise v w most ∈ l → manages v = true → most ≤ n := by
+    intro l n; induction l with
+    | nil => simp [bound]
+    | cons x l ih => unfold bound at ih ⊢; cases x <;> grind
+  have := (up k _).mp (Nat.le_refl _)
+  exact (up h _).mpr ⟨this.1, fun v most m => this.2 v most (sub _ m)⟩
 theorem COST_5_met : COST_5 bounding := by
-  refine ⟨11, fun manages declared h => ⟨fun x i m => ?_, fun w =>
-    ⟨fit_bounded .., fit_whole _ w _, fun le => decide_eq_true (by omega), fun le => decide_eq_false (by omega)⟩⟩⟩
-  cases x with
-  | thing j =>
-    show i ∈ fit (bound manages declared h) (j :: things h)
-    unfold fit; split
-    · exact .tail _ m
-    · exact m
-  | raise v who most => exact fit_grows (fun w => by simp only [bound, List.foldr_cons]; split <;> omega) _ i m
-/-- Limits only what is waiting. Mallory's ten million comments are all valid. -/
-theorem COST_5_broken : ¬ COST_5 ⟨fun manages declared h => (things h).filter (·.settled) ++
-    fit (bound manages declared h) ((things h).filter (!·.settled)), bounding.warns⟩ := fun ⟨_, all⟩ =>
-  absurd ((all (fun _ => false) 1 [.thing { name := 1, author := 5 }, .thing { name := 2, author := 5 }]).2 5).1 (by decide)
+  refine ⟨fun most made => ⟨fun le => decide_eq_true (by omega), fun le => decide_eq_false (by omega)⟩,
+    fun manages declared h => ⟨fun w l once all => ?_, fun i m => ⟨?_, ?_⟩⟩⟩
+  · by_cases e : l = []
+    · simp [e]
+    have ⟨m, hm, top⟩ := last_of l e
+    have mine : ∀ j ∈ l, j.author = w := fun j hj => by have := (all j hj).1; simp [sentBy] at this; grind
+    have few := (of_decide_eq_true (all m hm).2).2
+    have := (once.erase m).length_le_of_subset (l₂ := ahead h m) fun j hj => by
+      have ⟨ne, hj⟩ := once.mem_erase_iff.mp hj
+      exact mem_ahead.mpr ⟨by rw [mine m hm]; exact (all j hj).1, (top j hj (by rw [mine j hj, mine m hm])).resolve_left ne⟩
+    rw [List.length_erase_of_mem hm] at this; rw [mine m hm] at few; omega
+  · intro low l cover short
+    refine decide_eq_true ⟨low, Nat.lt_of_lt_of_le ?_ short⟩
+    have : (i :: ahead h i).Nodup := List.nodup_cons.mpr ⟨fun m => by have := (mem_ahead.mp m).2; omega, ahead_once h i⟩
+    exact this.length_le_of_subset fun j hj => cover j ((List.mem_cons.mp hj).elim (· ▸ m) fun hj => (mem_ahead.mp hj).1)
+  · intro fits
+    have ⟨low, few⟩ := of_decide_eq_true fits
+    refine ⟨low, fun k sub extra =>
+      decide_eq_true ⟨Nat.lt_of_lt_of_le low (bound_grows sub), Nat.lt_of_lt_of_le (Nat.lt_of_le_of_lt ?_ few) (bound_grows sub)⟩⟩
+    refine (ahead_once k i).length_le_of_subset fun j hj => ?_
+    have ⟨a, b⟩ := mem_ahead.mp hj
+    exact mem_ahead.mpr ⟨(extra j a).resolve_right (by omega), b⟩
+/-- Takes what comes first, until the bound is full. -/
+def firstCome (manages : Nat → Bool) (declared : Nat) (h : List Arrived) (i : Sent) : Bool :=
+  ((sentBy i.author h).reverse.take (bound manages declared h i.author)).contains i
+/-- One takes whatever is valid, and Mallory's ten million comments all are. With the other, Mallory has room for one more, and sends one comment to
+    Alice and another to Bob. Alice keeps the one, Bob keeps the other, and neither ever changes. -/
+theorem COST_5_broken : ¬ COST_5 { bounding with fits := fun _ _ _ _ => true } ∧ ¬ COST_5 { bounding with fits := firstCome } := by
+  let a : Sent := ⟨5, 0, 1⟩
+  let b : Sent := ⟨5, 0, 2⟩
+  exact ⟨fun all => absurd ((all.2 (fun _ => false) 1 [.thing b, .thing a]).1 5 [b, a] (by decide) (by decide)) (by decide),
+    fun all => absurd (((all.2 (fun _ => false) 1 [.thing b, .thing a]).2 a (by decide)).2 (by decide) |>.2 [.thing a, .thing b] (by decide) (by decide)) (by decide)⟩
 
 /-! ## Size and limits -/
 
@@ -285,7 +478,7 @@ abbrev Lasting := (last duty : Nat) → List Look → Left
     silent, it is not shown if the device's own clock says that its time is up. While the source says that there is time, it is shown.
     No device knows the true time. If the source never answers, the content stays on the device and is hidden.
     When the source is silent and the device's own clock says that there is time, whether it is shown is for the application to say (`COST_18`).
-    This is about the content. That there was an item, and where, may stay. -/
+    All of this goes for its author's device as well. It is about the content. That there was an item, and where, may stay. -/
 def FORGET_24 (v : Lasting) : Prop := ∀ last duty looks,
   (v last duty looks = .gone ↔ ∃ today ∈ said looks, last < today ∧ duty ≤ today) ∧
   (v last duty looks = .shown → ∀ today ∈ said looks, today ≤ last) ∧
@@ -405,11 +598,11 @@ theorem FORGET_14_broken : ¬ FORGET_14 fun whole small => whole.filter fun e =>
 structure Placed where (name place : Nat) (deleted : Bool)
 /-- `people` are those within the supported absence. Nobody else is waited for, or one person who never answers would stop all forgetting.
     `said w n` is whether person `w` says they received the deletion of letter `n`. It may be false.
-    `put` gives the place for something typed after letter `n`, or `none` when it has to wait. -/
+    `put` gives the place for something typed after letter `n`, or `none` when that is not known here. Then it waits, or comes too late (`GO_26`). -/
 structure Receipts where
   keep : (people : List Nat) → (said : Nat → Nat → Bool) → List Placed → List Placed
   put : List Placed → (n : Nat) → Option Nat
-/-- Whatever anybody says they received, a later edit gets the place of the letter it names, or waits. It does not wait if that letter is shown,
+/-- Whatever anybody says they received, a later edit gets the place of the letter it names, or none. It does get one if that letter is shown,
     or if somebody has not confirmed its deletion. -/
 def FORGET_17 (r : Receipts) : Prop := ∀ people said letters,
   (∀ n p, r.put (r.keep people said letters) n = some p → ∃ l ∈ letters, l.name = n ∧ l.place = p) ∧

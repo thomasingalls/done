@@ -86,69 +86,102 @@ theorem TYPE_8_broken : ¬ TYPE_8 halves := fun all => absurd (all.1 [⟨1, 5, 1
 
 /-! ## Containers -/
 
-/-- `put` puts things into the container or changes them there, `move` moves the container, `cut` deletes one thing in it,
-    and `drop` deletes the container and lists the acts its author had seen. -/
+/-- What happens to one container. `put` makes things inside it or changes them there, `bring` moves one in from elsewhere, `cut` deletes one of them,
+    `move` moves the container, and `drop` deletes it and lists the acts its author had seen. `out` excludes whoever made it. What they did
+    inside it themselves is then not in the list. -/
 inductive Act where
   | put (name : Nat) (things : List Nat)
-  | move (name : Nat)
+  | bring (name thing : Nat)
   | cut (thing : Nat)
+  | move (name : Nat)
   | drop (seen : List Nat)
-/-- What the author of a type chooses for a deletion and a change made at the same time. -/
-inductive Choice where | changeWins | deletionWins
-/-- Whether the container is there, and which things in it are shown. -/
+  | out
+inductive Saves where | nothing | itself | everything
+/-- What the author of a type chooses. While somebody deletes a container, somebody else puts a thing inside, and `put` says what that saves.
+    Or they move the container, and `move` says whether that saves everything in it. `keep` says whether it stays when its maker is excluded. -/
+structure Choice where
+  put : Saves
+  move : Bool
+  keep : Bool
+/-- Whether the container is there, which things show in it, and which are back where they were before they were moved in. Nothing else moves them here. -/
 structure Box where
   there : Choice → List Act → Prop
   shown : Choice → List Act → Nat → Prop
-def Done (h : List Act) (n : Nat) : Prop := (∃ l, .put n l ∈ h) ∨ .move n ∈ h
+  back : Choice → List Act → Nat → Prop
 def Unseen (h : List Act) (n : Nat) : Prop := ∀ seen, .drop seen ∈ h → n ∉ seen
-def Lives : Choice → List Act → Prop
-  | .changeWins, h => ∃ n, Done h n ∧ Unseen h n
-  | .deletionWins, h => ∀ seen, .drop seen ∉ h
-/-- Somebody deleted the container, having seen everything that was done to it. -/
-def Settled (h : List Act) : Prop := ∃ seen, .drop seen ∈ h ∧ ∀ n, Done h n → n ∈ seen
-def oneFate : Box := ⟨Lives, fun c h t => Lives c h ∧ (∃ n l, .put n l ∈ h ∧ t ∈ l) ∧ .cut t ∉ h⟩
-/-- Deleting the container deletes each thing in it separately. -/
-def piecemeal : Box := ⟨Lives, fun c h t => Lives c h ∧ (∃ n l, .put n l ∈ h ∧ t ∈ l ∧ Unseen h n) ∧ .cut t ∉ h⟩
-/-- Parts put in together, none of them deleted by itself, are all shown or all hidden. They are shown if nobody deleted
-    the whole, and hidden if somebody deleted it who had seen everything. -/
-def TYPE_9 (b : Box) : Prop := ∀ c h n parts, .put n parts ∈ h → (∀ t ∈ parts, .cut t ∉ h) →
-  ((∀ t ∈ parts, b.shown c h t) ∨ ∀ t ∈ parts, ¬ b.shown c h t) ∧
-  ((∀ seen, .drop seen ∉ h) → ∀ t ∈ parts, b.shown c h t) ∧ (Settled h → ∀ t ∈ parts, ¬ b.shown c h t)
-theorem settled_gone (c : Choice) (h : List Act) : Settled h → ¬ Lives c h := by cases c <;> grind [Settled, Lives, Unseen]
-theorem TYPE_9_met : TYPE_9 oneFate := by
-  intro c h n parts put uncut
-  have full (l : Lives c h) (t) (m : t ∈ parts) : oneFate.shown c h t := ⟨l, ⟨n, parts, put, m⟩, uncut t m⟩
-  refine ⟨(Classical.em (Lives c h)).imp full fun l t _ s => l s.1, fun none => full ?_, fun d t _ s => settled_gone c h d s.1⟩
-  cases c
-  · exact ⟨n, .inl ⟨parts, put⟩, fun seen d => absurd d (none seen)⟩
-  · exact none
+/-- Put in or changed there, and not itself deleted. Nobody who deleted the container had seen that. -/
+def Fresh (h : List Act) (t : Nat) : Prop := .cut t ∉ h ∧ ∃ n l, .put n l ∈ h ∧ t ∈ l ∧ Unseen h n
+/-- Nobody deleted the container, or the type says that something they had not seen saves everything in it. -/
+def Whole (c : Choice) (h : List Act) : Prop := (∀ seen, .drop seen ∉ h) ∨ (c.put = .everything ∧ ∃ t, Fresh h t) ∨
+  (c.move = true ∧ ∃ n, .move n ∈ h ∧ Unseen h n)
+/-- The act `n` made `t` inside, changed it there or moved it in. -/
+def In (h : List Act) (t n : Nat) : Prop := (∃ l, .put n l ∈ h ∧ t ∈ l) ∨ .bring n t ∈ h
+/-- Does what the type says, as `TYPE_12` and `TYPE_13` put it. -/
+def asChosen : Box :=
+  let there c h := (.out ∈ h → c.keep = true) ∧ (Whole c h ∨ c.put = .itself ∧ ∃ t, Fresh h t)
+  let shown c h t := there c h ∧ .cut t ∉ h ∧ ∃ n, In h t n ∧ (Whole c h ∨ Unseen h n)
+  ⟨there, shown, fun c h t => .cut t ∉ h ∧ (∃ n, .bring n t ∈ h ∧ Unseen h n) ∧ ¬ shown c h t⟩
+/-- Shows only what nobody who deleted the container had seen, whatever the type says. -/
+def piecemeal : Box := { asChosen with shown := fun c => asChosen.shown { c with put := .itself, move := false } }
+
+/-- Parts put in together, none of them deleted by itself, are all shown or all hidden. They are shown if nobody deleted the whole or excluded its maker,
+    and hidden if somebody deleted it who had seen everything. A type with such parts cannot choose that each thing put in saves only itself. -/
+def TYPE_9 (b : Box) : Prop := ∀ c h n parts, c.put ≠ .itself → .put n parts ∈ h → (∀ t ∈ parts, .cut t ∉ h) →
+  ((∀ t ∈ parts, b.shown c h t) ∨ ∀ t ∈ parts, ¬ b.shown c h t) ∧ ((∀ seen, .drop seen ∉ h) → .out ∉ h → ∀ t ∈ parts, b.shown c h t) ∧
+  ((∃ seen, .drop seen ∈ h ∧ ∀ m, (∃ l, .put m l ∈ h) ∨ .move m ∈ h → m ∈ seen) → ∀ t ∈ parts, ¬ b.shown c h t)
+theorem TYPE_9_met : TYPE_9 asChosen := by
+  intro c h n parts one put uncut
+  have all : ∀ t ∈ parts, (asChosen.shown c h t ↔ (.out ∈ h → c.keep = true) ∧ Whole c h) := fun t i => by
+    have : In h t n := .inl ⟨parts, put, i⟩
+    simp only [asChosen, one, uncut t i]; grind
+  refine ⟨?_, ?_, ?_⟩ <;> grind [Whole, Fresh, Unseen]
 /-- Alice deletes a task, title 0 and tick 1, while Bob ticks it. A tick is left with no title. -/
 theorem TYPE_9_broken : ¬ TYPE_9 piecemeal := fun all => by
-  rcases (all .changeWins [.put 1 [0, 1], .drop [1], .put 2 [1]] 1 [0, 1] (by simp) (by simp)).1 with a | a
-  · have := (a 0 (by simp)).2.1; simp [Unseen] at this; grind
-  · exact a 1 (by simp) ⟨⟨2, by simp [Done, Unseen]⟩, ⟨2, [1], by simp [Unseen]⟩, by simp⟩
-/-- What was put in, unseen by everyone who deleted the container and not itself deleted, stays under one choice
-    and goes under the other. Everyone who holds the same acts shows the same. -/
-def TYPE_12 (b : Box) : Prop := (∀ c h k, Same h k → ∀ t, b.shown c h t ↔ b.shown c k t) ∧
-  ∀ h n l t seen, .put n l ∈ h → t ∈ l → .cut t ∉ h → .drop seen ∈ h → Unseen h n → b.shown .changeWins h t ∧ ¬ b.shown .deletionWins h t
-theorem TYPE_12_met : TYPE_12 oneFate := by
-  refine ⟨fun c h k s t => ?_, fun h n l t seen p m nc d un => ⟨⟨⟨n, .inl ⟨l, p⟩, un⟩, ⟨n, l, p, m⟩, nc⟩, fun x => x.1 seen d⟩⟩
-  cases c <;> simp only [oneFate, Lives, Done, Unseen, s _]
-/-- The change always wins, whatever the type chose. -/
-theorem TYPE_12_broken : ¬ TYPE_12 ⟨Lives, fun _ => oneFate.shown .changeWins⟩ := fun all =>
-  have x := all.2 [.put 1 [7], .drop [1], .put 2 [7]] 2 [7] 7 [1] (by simp) (by simp) (by simp) (by simp) (by simp [Unseen])
-  x.2 x.1
-/-- While the container is there, so is everything put into it except what was itself deleted. A deletion by somebody who had
-    seen everything takes it away. Where changes win, any change that no deleter had seen brings it back, a move included. -/
-def TYPE_13 (b : Box) : Prop :=
-  (∀ c h n l t, b.there c h → .put n l ∈ h → t ∈ l → (b.shown c h t ↔ .cut t ∉ h)) ∧
-  (∀ c h, Settled h → ¬ b.there c h) ∧ ∀ h n, Done h n → Unseen h n → b.there .changeWins h
-theorem TYPE_13_met : TYPE_13 oneFate :=
-  ⟨fun _ _ n l _ a p m => ⟨fun s => s.2.2, fun nc => ⟨a, ⟨n, l, p, m⟩, nc⟩⟩, settled_gone, fun _ n d un => ⟨n, d, un⟩⟩
+  rcases (all ⟨.everything, true, true⟩ [.put 1 [0, 1], .drop [1], .put 2 [1]] 1 [0, 1] (by simp) (by simp) (by simp)).1 with a | a
+  · have := (a 0 (by simp)).2.2; simp [In, Whole, Unseen] at this; grind
+  · exact a 1 (by simp) ⟨⟨by simp, .inr ⟨rfl, 1, by simp, 2, [1], by simp [Unseen]⟩⟩, by simp, 2, .inl ⟨[1], by simp⟩, .inr (by simp [Unseen])⟩
+
+/-- What others put in, and nobody who deleted the container had seen, stays or goes as the type says. So it does when the maker of the container is
+    excluded. Nothing shows in a container that is not there. A thing that was moved in, and that nobody who deleted the container had seen there, is
+    back where it was whenever it does not show inside, unless it was itself deleted. Whoever holds the same shows the same.
+    Clearing a collection is `TYPE_19`, and what a move of the container saves is `TYPE_13`. Here every change made inside counts alike. A type can also
+    say that a tick saves nothing where a word does, and that is left out. -/
+def TYPE_12 (b : Box) : Prop := ∀ c h, (∀ k, Same h k → ∀ t, (b.shown c h t ↔ b.shown c k t) ∧ (b.back c h t ↔ b.back c k t)) ∧
+  (.out ∈ h → c.keep = false → ¬ b.there c h) ∧ ∀ t, (b.shown c h t → b.there c h) ∧
+  (b.back c h t ↔ .cut t ∉ h ∧ (∃ n, .bring n t ∈ h ∧ Unseen h n) ∧ ¬ b.shown c h t) ∧
+  (Fresh h t → (∀ n, .move n ∉ h) → (b.shown c h t ↔ ((∃ seen, .drop seen ∈ h) → c.put ≠ .nothing) ∧ (.out ∈ h → c.keep = true)))
+theorem TYPE_12_met : TYPE_12 asChosen := by
+  refine fun c h => ⟨fun k s t => ?_, fun o k t => ?_, fun t => ⟨?_, Iff.rfl, fun f no => ?_⟩⟩
+  · simp only [asChosen, Whole, In, Fresh, Unseen, s _, and_self]
+  · simp [asChosen, o, k] at t
+  · grind [asChosen]
+  · obtain ⟨p, m, k⟩ := c; cases p <;> grind [asChosen, Whole, In, Fresh, Unseen]
+/-- The type says that a list stays when its maker is excluded. Mallory made "Groceries", and with him go the three hundred things of the others. -/
+theorem TYPE_12_broken : ¬ TYPE_12 { asChosen with shown := fun c => asChosen.shown { c with keep := false } } := fun all =>
+  absurd ((((all ⟨.itself, false, true⟩ [.put 1 [7], .out]).2.2 7).2.2 ⟨by simp, 1, [7], by simp [Unseen]⟩ (by simp)).mpr (by simp)).1.1 (by simp)
+/-- Alice deletes a folder while Bob drags his report into it, and the report is in neither place. -/
+theorem TYPE_12_needs_back : ¬ TYPE_12 { asChosen with back := fun _ _ _ => False } := fun all => by
+  have := ((all ⟨.nothing, false, false⟩ [.drop [], .bring 1 7]).2.2 7).2.1
+  simp [asChosen, Whole, Unseen] at this
+
+/-- The container is there if nobody deleted it, or if something saves it that nobody who deleted it had seen. If that saves everything, all that was not
+    itself deleted is in it again. If each thing saves only itself, just what those people had not seen is in it. Something that was moved in does not
+    save the container, and is in it if anything else does. A move of the container that saves it never empties it, and one that does not makes no
+    difference. What was erased is never back, whatever the type says, and that is left out. A container that goes with its maker is left to `TYPE_12`. -/
+def TYPE_13 (b : Box) : Prop := ∀ c h, (.out ∈ h → c.keep = true) → (b.there c h ↔ Whole c h ∨ c.put = .itself ∧ ∃ t, Fresh h t) ∧
+  ∀ t, b.shown c h t ↔ b.there c h ∧ .cut t ∉ h ∧ ∃ n, In h t n ∧ (Whole c h ∨ Unseen h n)
+theorem TYPE_13_met : TYPE_13 asChosen := fun _ _ o => ⟨⟨And.right, fun t => ⟨o, t⟩⟩, fun _ => Iff.rfl⟩
 /-- Bob deletes a folder while Carol moves it. It is there, and it is empty. -/
 theorem TYPE_13_broken : ¬ TYPE_13 piecemeal := fun all => by
-  have := (all.1 .changeWins [.put 1 [7], .drop [1], .move 2] 1 [7] 7 ⟨2, by simp [Done, Unseen]⟩ (by simp) (by simp)).mpr (by simp)
-  simp [piecemeal, Unseen] at this; grind
+  have := (((all ⟨.everything, true, true⟩ [.put 1 [7], .drop [1], .move 2] (by simp)).2 7).mpr
+    ⟨⟨by simp, .inl (.inr (.inr ⟨rfl, 2, by simp [Unseen]⟩))⟩, by simp, 1, .inl ⟨[7], by simp⟩, .inl (.inr (.inr ⟨rfl, 2, by simp [Unseen]⟩))⟩).1.2
+  simp [Whole, Fresh, Unseen] at this; grind
+/-- Alice deletes a folder of leaked passwords while Dad puts one in. The type says that only his stays, and all of them are back. -/
+theorem TYPE_13_needs_the_choice : ¬ TYPE_13 { asChosen with shown := fun c => asChosen.shown { c with put := .everything } } := fun keeps => by
+  have all : Whole ⟨.everything, false, true⟩ [.put 1 [7], .drop [1], .put 2 [8]] := .inr (.inl ⟨rfl, 8, by simp, 2, [8], by simp [Unseen]⟩)
+  have := ((keeps ⟨.itself, false, true⟩ [.put 1 [7], .drop [1], .put 2 [8]] (by simp)).2 7).mp
+    ⟨⟨by simp, .inl all⟩, by simp, 1, .inl ⟨[7], by simp⟩, .inl all⟩
+  simp [In, Whole, Unseen] at this; grind
 
 /-! ## Operations over a whole collection -/
 
@@ -168,7 +201,7 @@ def byWord (i : Item) : Nat → Step → Nat
   | n, .sweep s => if s.name ∉ i.knew ∧ (i.name ∈ s.seen ∨ s.alsoNew) then s.does n else n
   | n, .add _ => n
 /-- Items its author saw are covered. Items added later are not. Items added at the same time are covered exactly when
-    the operation says so. The order of arrival makes no difference. -/
+    the operation says so. The order of arrival makes no difference. Several operations at once are left out. -/
 def TYPE_19 (v : List Step → Item → Nat) : Prop := ∀ (l m : List Item) s, ∀ i ∈ l ++ m, ∀ n, v (l.map .add ++ .sweep s :: m.map .add) i = n →
   (i.name ∈ s.seen → s.name ∉ i.knew → n = s.does i.amount) ∧ (s.name ∈ i.knew → n = i.amount) ∧
   (i.name ∉ s.seen → s.name ∉ i.knew → n = if s.alsoNew then s.does i.amount else i.amount)
@@ -186,29 +219,30 @@ structure Arrange where
   objects : List Nat
   place : Nat → Nat
   whole : Bool
-/-- Where an object stands after these acts, if anywhere. `out` says which objects are excluded, however late that was learned. -/
+/-- Where an object stands after these acts, if anywhere. They are in the order that counts. `out` says which objects are excluded, however late that was learned. -/
 abbrev Stand := (out : Nat → Bool) → List Arrange → Nat → Option Nat
-/-- Whichever of its objects are excluded, each of the others stands where the act put it, until another act moves that one.
-    With an act that makes sense only as a whole this is so if none is excluded, and otherwise the act changes nothing. An excluded object stands nowhere. -/
-def EDIT_16 (s : Stand) : Prop := ∀ out h, (∀ o, out o = true → s out h o = none) ∧ ∀ a k,
-  ((a.whole = true → ∀ o ∈ a.objects, out o = false) →
-    ∀ o ∈ a.objects, out o = false → (∀ b ∈ k, o ∉ b.objects) → s out (h ++ a :: k) o = some (a.place o)) ∧
-  (a.whole = true → (∃ o ∈ a.objects, out o = true) → ∀ o, s out (h ++ a :: k) o = s out (h ++ k) o)
+/-- Whichever of its objects are excluded, each of the others stands where the act put it, until another act moves that one. An act changes nothing
+    about an object that it does not name. One that makes sense only as a whole changes nothing at all if any of its objects is excluded.
+    An excluded object stands nowhere. -/
+def EDIT_16 (s : Stand) : Prop := ∀ out h o, (out o = true → s out h o = none) ∧ ∀ a k,
+  let falls := a.whole = true ∧ ∃ x ∈ a.objects, out x = true
+  (o ∉ a.objects ∨ falls → s out (h ++ a :: k) o = s out (h ++ k) o) ∧
+  (o ∈ a.objects → ¬ falls → out o = false → (∀ b ∈ k, o ∉ b.objects) → s out (h ++ a :: k) o = some (a.place o))
 /-- `falls` says that an act does not count at all. -/
 def arranged (falls : (Nat → Bool) → Arrange → Bool) : Stand := fun out h o => if out o then none else
   h.foldl (fun was a => if o ∈ a.objects ∧ falls out a = false then some (a.place o) else was) none
 theorem EDIT_16_met : EDIT_16 (arranged fun out a => a.whole && a.objects.any out) := by
-  refine fun out h => ⟨fun o x => by simp [arranged, x], fun a k => ⟨fun fine o m i no => ?_, fun w ⟨x, m, gone⟩ o => ?_⟩⟩
+  refine fun out h o => ⟨fun x => by simp [arranged, x], fun a k => ⟨fun off => ?_, fun m stands i no => ?_⟩⟩
+  · have : ¬ (o ∈ a.objects ∧ (a.whole && a.objects.any out) = false) := by simp; grind
+    simp only [arranged, List.foldl_append, List.foldl_cons, this, ite_false]
   · have stays : ∀ k : List Arrange, (∀ b ∈ k, o ∉ b.objects) → ∀ was : Option Nat, k.foldl (fun was a =>
         if o ∈ a.objects ∧ (a.whole && a.objects.any out) = false then some (a.place o) else was) was = was := by
       intro k; induction k <;> simp_all
-    have counts : (a.whole && a.objects.any out) = false := by cases w : a.whole <;> simp_all
+    have counts : (a.whole && a.objects.any out) = false := by simpa using stands
     simp only [arranged, i, List.foldl_append, List.foldl_cons, m, counts, and_self, ite_true, stays k no]; rfl
-  · have falls : (a.whole && a.objects.any out) = true := by simp [w]; exact ⟨x, m, gone⟩
-    simp only [arranged, List.foldl_append, List.foldl_cons, falls, Bool.true_eq_false, and_false, ite_false]
 /-- An act counts only if every object it names does. One dot by somebody just removed, and all the others jump back. -/
 theorem EDIT_16_broken : ¬ EDIT_16 (arranged fun out a => a.objects.any out) := fun all =>
-  absurd (((all (· == 2) []).2 ⟨[1, 2], fun _ => 9, false⟩ []).1 (by simp) 1 (by simp) (by simp) (by simp)) (by decide)
+  absurd (((all (· == 2) [] 1).2 ⟨[1, 2], fun _ => 9, false⟩ []).2 (by simp) (by simp) (by simp) (by simp)) (by decide)
 
 /-! ## Rules over several edits -/
 
@@ -314,17 +348,75 @@ theorem TYPE_16_broken : ¬ TYPE_16 fun _ => [0] := fun all =>
 
 /-- A guest list marks two guests of one name. The names are facts 0 and 1, and sealed. -/
 def twice : Past → Bool := fun p => p 0 == p 1
-/-- The facts a type says it must read are all it needs to show the mark, and it needs each of them.
-    Whether an edit is accepted, `takes`, never depends on a sealed fact, so that whoever may not read it decides the same. -/
-def TYPE_15 (states : List Nat) (takes : Past → Bool) : Prop := (∀ p q : Past, (∀ f ∈ states, p f = q f) → twice p = twice q) ∧
-  (∀ f ∈ states, ∃ p q : Past, (∀ g, g ≠ f → p g = q g) ∧ twice p ≠ twice q) ∧ ∀ p q, takes p = takes q
-theorem TYPE_15_met : TYPE_15 [0, 1] fun _ => true := by
+/-- The facts a type says it must read are all it needs to show the mark, and it needs each of them. `fit` says that nothing else is wrong with an
+    edit. Then it is accepted, whatever the sealed facts are, so that whoever may not read them decides the same. -/
+def TYPE_15 (states : List Nat) (takes : (fit : Bool) → Past → Bool) : Prop := (∀ p q : Past, (∀ f ∈ states, p f = q f) → twice p = twice q) ∧
+  (∀ f ∈ states, ∃ p q : Past, (∀ g, g ≠ f → p g = q g) ∧ twice p ≠ twice q) ∧ ∀ fit p, takes fit p = fit
+theorem TYPE_15_met : TYPE_15 [0, 1] fun fit _ => fit := by
   refine ⟨fun p q s => by simp [twice, s], fun f m => ⟨fun _ => 0, fun x => if x = f then 1 else 0, fun g ne => by simp [ne], ?_⟩, fun _ _ => rfl⟩
   simp at m; rcases m with rfl | rfl <;> simp [twice]
 /-- One never says that it must read the names, so a reader who may not read them sees no mark and does not know why.
     The other refuses the second guest of a name, and such a reader cannot tell. -/
-theorem TYPE_15_broken : ¬ TYPE_15 [] (fun _ => true) ∧ ¬ TYPE_15 [0, 1] fun p => !twice p :=
-  ⟨fun all => absurd (all.1 (fun _ => 0) (fun f => f) (by simp)) (by decide), fun all => absurd (all.2.2 (fun _ => 0) fun f => f) (by decide)⟩
+theorem TYPE_15_broken : ¬ TYPE_15 [] (fun fit _ => fit) ∧ ¬ TYPE_15 [0, 1] fun fit p => fit && !twice p :=
+  ⟨fun all => absurd (all.1 (fun _ => 0) (fun f => f) (by simp)) (by decide), fun all => absurd (all.2.2 true fun _ => 0) (by decide)⟩
+
+/-- What a type says about an erased item in whatever was made from it. Its amount stays and its words go, or it no longer counts, or the result goes blank. -/
+inductive Leaves where | amount | nothing | blank deriving DecidableEq
+/-- A total, a formula or a quote made from these items, once some are `gone`. A quote is made from one item. Fact `i` is the amount of item `i`. -/
+def left : Leaves → (made gone : List Nat) → Past → Option Int
+  | .amount, made, _, p => some (made.map p).sum
+  | .nothing, made, gone, p => some ((made.filter (· ∉ gone)).map p).sum
+  | .blank, made, gone, p => if ∃ n ∈ made, n ∈ gone then none else some (made.map p).sum
+/-- `gone` lists the items that were erased, or whose time is up. The result is what the type says. Whoever erases is told of an erased item exactly when
+    the result still depends on it. Whoever can read the others can then work it out, or, if several were erased, what they come to together. What
+    somebody can work out who remembers an earlier result is left out. -/
+def TYPE_26 (shows : Leaves → (made gone : List Nat) → Past → Option Int) (tells : Leaves → (made gone : List Nat) → List Nat) : Prop :=
+  ∀ says made gone, shows says made gone = left says made gone ∧
+    ∀ n, n ∈ tells says made gone ↔ n ∈ gone ∧ ∃ p q : Past, (∀ m, m ≠ n → p m = q m) ∧ shows says made gone p ≠ shows says made gone q
+theorem sum_same {l : List Nat} {p q : Past} (same : ∀ m ∈ l, p m = q m) : (l.map p).sum = (l.map q).sum := by rw [List.map_congr_left same]
+theorem TYPE_26_met : TYPE_26 left fun says made gone => if says = .amount then gone.filter (· ∈ made) else [] := by
+  refine fun says made gone => ⟨rfl, fun n => ⟨fun m => ?_, fun ⟨g, p, q, same, ne⟩ => ?_⟩⟩
+  · by_cases a : says = .amount <;> simp [a] at m
+    subst a
+    refine ⟨m.1, fun _ => 0, fun x => if x = n then 1 else 0, fun x ne => by simp [ne], ?_⟩
+    have sums (l : List Nat) : (l.map fun _ => (0 : Int)).sum = 0 ∧ 0 ≤ (l.map fun x => if x = n then (1 : Int) else 0).sum ∧
+        (n ∈ l → 0 < (l.map fun x => if x = n then (1 : Int) else 0).sum) := by induction l <;> grind
+    have := sums made; simp only [left, ne_eq, Option.some.injEq]; have := this.2.2 m.2; omega
+  · cases says with
+    | amount => simp [g]; exact Classical.byContradiction fun no => ne (congrArg some (sum_same fun m i => same m fun e => no (e ▸ i)))
+    | nothing => refine absurd (congrArg some (sum_same fun m i => same m ?_)) ne; rintro rfl; exact absurd g (by simpa using (List.mem_filter.mp i).2)
+    | blank =>
+      refine absurd ?_ ne; simp only [left]; split
+      · rfl
+      · refine congrArg some (sum_same fun m i => same m ?_); rintro rfl; simp_all
+/-- One keeps the total and says nothing. It shows 400, and 40 and 60 are there to be taken away from it. The other goes on quoting what was erased. -/
+theorem TYPE_26_broken : ¬ TYPE_26 left (fun _ _ _ => []) ∧ ¬ TYPE_26 (fun _ => left .amount) fun _ made gone => gone.filter (· ∈ made) :=
+  ⟨fun all => absurd (((all .amount [0, 1, 2] [1]).2 1).mpr ⟨by simp, fun _ => 0, fun n => if n = 1 then 1 else 0, by simp_all, by decide⟩) (by simp),
+   fun all => absurd (congrFun (all .blank [0] [0]).1 fun _ => 0) (by decide)⟩
+
+/-- An approval, a vote or a yes. It speaks for `who`, and answers something as it stood in the version `about`. `by_` shared it. That is somebody else if
+    they adopted it. -/
+structure Voice where (who about by_ : Nat) deriving DecidableEq
+/-- What a type says about them. Do they still count once what they answer has changed, once the person is gone, and when somebody else adopted them? -/
+structure Speaks where (changed gone adopted : Bool)
+/-- `version` is the one that is there now, and `here` says who still belongs. A reader sees every such entry, each with word whether it counts, and that
+    is as the type says. An adopted one still speaks for its author. That one person counts once is `CLAIM_8`. -/
+def TYPE_27 (list : Speaks → (version : Nat) → (here : Nat → Bool) → List Voice → List (Voice × Bool)) : Prop := ∀ says version here all v counts,
+  (v, counts) ∈ list says version here all ↔ v ∈ all ∧ (counts = true ↔
+    (v.about = version ∨ says.changed = true) ∧ (here v.who = true ∨ says.gone = true) ∧ (v.by_ = v.who ∨ says.adopted = true))
+def speaks (says : Speaks) (version : Nat) (here : Nat → Bool) (v : Voice) : Bool :=
+  (v.about == version || says.changed) && (here v.who || says.gone) && (v.by_ == v.who || says.adopted)
+theorem TYPE_27_met : TYPE_27 fun says version here all => all.map fun v => (v, speaks says version here v) := by
+  intro says version here all v counts
+  simp only [List.mem_map, Prod.mk.injEq]; constructor
+  · rintro ⟨_, m, rfl, rfl⟩; simp [m, speaks, and_assoc]
+  · rintro ⟨m, c⟩; exact ⟨v, m, rfl, by rw [Bool.eq_iff_iff, c]; simp [speaks, and_assoc]⟩
+/-- One never looks at what was approved. Alice approved an expense of 40, Bob made it 400, and it is paid on her word. The other leaves out what no longer
+    counts, and nobody sees that she had approved something else. -/
+theorem TYPE_27_broken : ¬ TYPE_27 (fun says version here all => all.map fun v => (v, speaks { says with changed := true } version here v)) ∧
+    ¬ TYPE_27 fun says version here all => (all.filter (speaks says version here)).map (·, true) :=
+  ⟨fun all => absurd (((all ⟨false, false, false⟩ 2 (fun _ => true) [⟨1, 1, 1⟩] ⟨1, 1, 1⟩ true).mp (by decide)).2.mp rfl) (by decide),
+   fun all => absurd ((all ⟨false, false, false⟩ 2 (fun _ => true) [⟨1, 1, 1⟩] ⟨1, 1, 1⟩ false).mpr (by decide)) (by decide)⟩
 
 /-- `needs` is what it states, and `brings` is what it declares to carry with it. -/
 structure Action where

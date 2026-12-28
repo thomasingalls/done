@@ -1,60 +1,63 @@
 /-! Moving things. Each requirement is followed by one version that keeps it and one that does not. -/
 namespace Ecrdt.Trees
 
+def Same {A : Type} (h k : List A) : Prop := ∀ x, x ∈ h ↔ x ∈ k
+
+/-- Somebody puts an item in a place, and says which earlier moves they had seen. Making the item somewhere counts as its first move. -/
 structure Move where
+  name : Nat
   item : Nat
   to : Nat
-  rank : Nat
+  seen : List Nat := []
   deriving DecidableEq, Repr
 /-- Which place an item is in, given the moves that count. Where places are themselves items, a move that `TREE_1` skips does not count here. -/
 abbrev Placing := List Move → Nat → Nat → Prop
-def Distinct (h : List Move) : Prop := ∀ a ∈ h, ∀ b ∈ h, a.rank = b.rank → a = b
-/-- An item moved to two places at once is in exactly one, and it is one that somebody moved it to. -/
-def MOVE_1 (p : Placing) : Prop := ∀ h, Distinct h → ∀ i, (∀ a b, p h i a → p h i b → a = b) ∧
-  ((∃ m ∈ h, m.item = i) → ∃ m ∈ h, m.item = i ∧ p h i m.to)
-/-- The highest-ranked move of an item decides. -/
-def ranked : Placing := fun h i to => ∃ m ∈ h, m.item = i ∧ m.to = to ∧ ∀ o ∈ h, o.item = i → o.rank ≤ m.rank
-theorem MOVE_1_met : MOVE_1 ranked := by
-  refine fun h d i => ⟨?_, ?_⟩
-  · rintro a b ⟨m, hm, mi, rfl, mr⟩ ⟨n, hn, ni, rfl, nr⟩
-    rw [d m hm n hn (Nat.le_antisymm (nr m hm mi) (mr n hn ni))]
-  · clear d
-    induction h with
-    | nil => rintro ⟨m, hm, _⟩; cases hm
-    | cons a h ih =>
-      rintro ⟨m, hm, mi⟩
-      -- The best of the rest, if there is one, against the newest.
-      by_cases rest : ∃ m ∈ h, m.item = i
-      · obtain ⟨b, hb, bi, c, hc, ci, ct, cr⟩ := ih rest
-        by_cases new : a.item = i ∧ c.rank < a.rank
-        · refine ⟨a, by simp, new.1, a, by simp, new.1, rfl, fun o ho oi => ?_⟩
-          rcases List.mem_cons.mp ho with rfl | ho
-          · exact Nat.le_refl _
-          · exact Nat.le_of_lt (Nat.lt_of_le_of_lt (cr o ho oi) new.2)
-        · refine ⟨b, by simp [hb], bi, c, by simp [hc], ci, ct, fun o ho oi => ?_⟩
-          rcases List.mem_cons.mp ho with rfl | ho
-          · exact Nat.le_of_not_lt fun lt => new ⟨oi, lt⟩
-          · exact cr o ho oi
-      · have : m = a := (List.mem_cons.mp hm).resolve_right fun q => rest ⟨m, q, mi⟩
-        subst this
-        refine ⟨m, by simp, mi, m, by simp, mi, rfl, fun o ho oi => ?_⟩
-        rcases List.mem_cons.mp ho with rfl | ho
-        · exact Nat.le_refl _
-        · exact absurd ⟨o, ho, oi⟩ rest
-/-- A move is a removal here and an addition there. -/
-theorem MOVE_1_broken : ¬ MOVE_1 fun h i to => ∃ m ∈ h, m.item = i ∧ m.to = to := fun all =>
-  absurd ((all [⟨1, 5, 1⟩, ⟨1, 6, 2⟩] (by simp [Distinct]) 1).1 5 6 ⟨⟨1, 5, 1⟩, by simp⟩ ⟨⟨1, 6, 2⟩, by simp⟩) (by decide)
+/-- A move of this item that nobody who had seen it followed by another one. -/
+def Last (h : List Move) (i : Nat) (m : Move) : Prop := m ∈ h ∧ m.item = i ∧ ∀ o ∈ h, o.item = i → m.name ∉ o.seen
+/-- An item is never in two places. If two people moved it at once it is where one of them put it, and it is the same place for everybody,
+    in whatever order the moves came. A move made after seeing another one prevails over it. Each move has a name of its own. -/
+def MOVE_1 (p : Placing) : Prop := (∀ h k, Same h k → ∀ i a, p h i a ↔ p k i a) ∧ ∀ h, (∀ a ∈ h, ∀ b ∈ h, a.name = b.name → a = b) → ∀ i,
+  (∀ a b, p h i a → p h i b → a = b) ∧ (∀ a, p h i a → ∃ m, Last h i m ∧ m.to = a) ∧ ((∃ m, Last h i m) → ∃ a, p h i a)
+/-- Of the last moves of an item the one with the greatest name decides. -/
+def greatest : Placing := fun h i a => ∃ m, Last h i m ∧ m.to = a ∧ ∀ o, Last h i o → o.name ≤ m.name
+theorem MOVE_1_met : MOVE_1 greatest := by
+  refine ⟨fun h k s i a => by simp only [greatest, Last, s _], fun h own i => ⟨?_, fun a ⟨m, l, e, _⟩ => ⟨m, l, e⟩, ?_⟩⟩
+  · rintro a b ⟨m, l, rfl, x⟩ ⟨n, k, rfl, y⟩
+    rw [own m l.1 n k.1 (Nat.le_antisymm (y m l) (x n k))]
+  · have top : ∀ t, (∀ m, Last h i m → m.name ≤ t) → (∃ m, Last h i m) → ∃ a, greatest h i a := by
+      intro t
+      induction t with
+      | zero => exact fun u ⟨m, l⟩ => ⟨_, m, l, rfl, fun o k => Nat.le_trans (u o k) (Nat.zero_le _)⟩
+      | succ t ih =>
+        intro u some
+        by_cases e : ∃ m, Last h i m ∧ m.name = t + 1
+        · obtain ⟨m, l, e⟩ := e; exact ⟨_, m, l, rfl, fun o k => e ▸ u o k⟩
+        · exact ih (fun m l => Nat.le_of_lt_succ (Nat.lt_of_le_of_ne (u m l) fun f => e ⟨m, l, f⟩)) some
+    have some : ∃ t, ∀ m ∈ h, m.name ≤ t := by
+      clear own top
+      induction h with
+      | nil => exact ⟨0, by simp⟩
+      | cons a h ih => obtain ⟨t, u⟩ := ih; exact ⟨max a.name t, by grind⟩
+    exact top some.choose fun m l => some.choose_spec m l.1
+/-- A move is a removal here and an addition there. A card moved twice at once shows in both lists. -/
+theorem MOVE_1_broken : ¬ MOVE_1 fun h i a => ∃ m ∈ h, m.item = i ∧ m.to = a := fun all =>
+  absurd ((all.2 [⟨1, 1, 5, []⟩, ⟨2, 1, 6, []⟩] (by simp) 1).1 5 6 ⟨⟨1, 1, 5, []⟩, by simp⟩ ⟨⟨2, 1, 6, []⟩, by simp⟩) (by decide)
 
-inductive Step where | move (m : Move) | title (item place : Nat) (text : Nat)
-  deriving DecidableEq, Repr
-/-- An edit to an item reaches it, whether somebody moved it before or after or both. -/
-def MOVE_2 (titled : List Step → Nat → Nat → Prop) : Prop := ∀ h i t, titled h i t ↔ ∃ p, .title i p t ∈ h
-theorem MOVE_2_met : MOVE_2 fun h i t => ∃ p, .title i p t ∈ h := fun _ _ _ => Iff.rfl
-/-- An edit is sent to a place, and the item has left. -/
-theorem MOVE_2_broken : ¬ MOVE_2 fun h i t => ∃ p, .title i p t ∈ h ∧ ∀ m, .move m ∈ h → m.item = i → m.to = p := fun all => by
-  obtain ⟨p, m, q⟩ := (all [.move ⟨1, 6, 1⟩, .title 1 5 9] 1 9).mpr ⟨5, by simp⟩
-  simp at m; subst m
-  exact absurd (q ⟨1, 6, 1⟩ (by simp) rfl) (by decide)
+/-- Somebody gives an item a title. `place` is where they saw it. -/
+structure Title where (who item place text : Nat) deriving DecidableEq
+/-- An edit reaches an item where it is now, `at_`, wherever it was when the edit was made, exactly if its author may change things there.
+    Which of several titles shows is for REG-1 to say. Who gets to see it there is for SECRET-37. -/
+def MOVE_2 (reach : (at_ : Nat → Nat) → (may : (who place : Nat) → Bool) → List Title → (item text : Nat) → Prop) : Prop :=
+  ∀ at_ may h i t, reach at_ may h i t ↔ ∃ x ∈ h, x.item = i ∧ x.text = t ∧ may x.who (at_ i) = true
+theorem MOVE_2_met : MOVE_2 fun at_ may h i t => ∃ x ∈ h, x.item = i ∧ x.text = t ∧ may x.who (at_ i) = true := fun _ _ _ _ _ => Iff.rfl
+/-- An edit is sent to a place, and the item has left. The slide that Alice moved has the old title. -/
+theorem MOVE_2_broken : ¬ MOVE_2 fun at_ may h i t => ∃ x ∈ h, x.item = i ∧ x.text = t ∧ may x.who (at_ i) = true ∧ x.place = at_ i := fun all => by
+  obtain ⟨x, m, _, _, _, e⟩ := (all (fun _ => 6) (fun _ _ => true) [⟨2, 1, 5, 9⟩] 1 9).mpr ⟨⟨2, 1, 5, 9⟩, by simp⟩
+  simp at m; subst m; cases e
+/-- Asks whether the author might change it where he saw it. Mallory may write among the drafts. His edit follows an item to the front page. -/
+theorem MOVE_2_needs_right : ¬ MOVE_2 fun _ may h i t => ∃ x ∈ h, x.item = i ∧ x.text = t ∧ may x.who x.place = true := fun all => by
+  obtain ⟨x, m, _, _, e⟩ := (all (fun _ => 6) (fun _ place => place == 5) [⟨2, 1, 5, 9⟩] 1 9).mp ⟨⟨2, 1, 5, 9⟩, by simp⟩
+  simp at e
 
 /-! ## No loops
 
@@ -136,8 +139,10 @@ theorem put_safe (p : Tree) (x y : Nat) (none : NoLoop p) (outside : ∀ k, up p
 /-- A way of applying one move after another. -/
 abbrev Apply := Tree → Nat → Nat → Tree
 def replay (f : Apply) : List (Nat × Nat) → Tree := List.foldl (fun p m => f p m.1 m.2) (fun _ => none)
-/-- Whatever moves are accepted, in whatever ranking, nothing ends up inside itself. -/
-def TREE_1 (f : Apply) : Prop := ∀ moves, NoLoop (replay f moves)
+/-- Whatever moves are accepted, nothing ends up inside itself, and a move that puts nothing inside itself is carried out.
+    The moves stand in the order in which they count. Everybody has to agree on that order, whatever order they came in.
+    That a move changes nothing else is for TREE_2. -/
+def TREE_1 (f : Apply) : Prop := ∀ moves, let p := replay f moves; NoLoop p ∧ ∀ x y, (∀ k, up p k y ≠ some x) → f p x y x = some y
 open Classical in
 /-- Skips a move that would put something inside itself. -/
 noncomputable def careful : Apply := fun p x y => if ∃ k, up p k y = some x then p else put p x y
@@ -154,16 +159,16 @@ theorem TREE_1_met : TREE_1 careful := by
       split
       · exact h
       · rename_i c; exact put_safe p m.1 m.2 h fun k e => c ⟨k, e⟩
-  exact this _ fun x k => by simp [up]
+  exact ⟨this _ fun x k => by simp [up], fun x y no => by simp [careful, no, put]⟩
 /-- Does as it is told. -/
-theorem TREE_1_broken : ¬ TREE_1 put := fun all => all [(1, 2), (2, 1)] 1 1 (by decide)
+theorem TREE_1_broken : ¬ TREE_1 put := fun all => (all [(1, 2), (2, 1)]).1 1 1 (by decide)
 /-- Going up from anything ends at the top, so everything can be found from there. -/
 def Reachable (p : Tree) : Prop := ∀ z, ∃ k, up p k z = none
 /-- After any move everything can still be found from the top, and nothing but the item it names is anywhere else than before.
-    A move that puts nothing inside itself does what it says. -/
-def TREE_2 (f : Apply) : Prop := ∀ p x y, Reachable p → Reachable (f p x y) ∧ (∀ z, z ≠ x → f p x y z = p z) ∧ (p x ≠ none → f p x y x ≠ none) ∧
-  ((∀ k, up p k y ≠ some x) → f p x y x = some y)
-theorem up_ends {p : Tree} {z k : Nat} (e : up p k z = none) : ∀ j, up p (k + j) z = none := fun j => by rw [up_add, e]; rfl
+    That item is where the move puts it, or where it was if that would be inside itself. Here everybody may read every folder, and nothing is deleted.
+    What was only moved into something that somebody else deletes goes back to where it was, and that is for TYPE-12. -/
+def TREE_2 (f : Apply) : Prop := ∀ p x y, Reachable p → Reachable (f p x y) ∧ (∀ z, z ≠ x → f p x y z = p z) ∧
+  ((∀ k, up p k y ≠ some x) → f p x y x = some y) ∧ ((∃ k, up p k y = some x) → f p x y x = p x)
 theorem put_reachable (p : Tree) (x y : Nat) (r : Reachable p) (outside : ∀ k, up p k y ≠ some x) : Reachable (put p x y) := by
   -- From `y` the way up never meets `x`, so it is as before. From `x` it goes through `y`.
   have fromY : ∃ k, up (put p x y) k y = none := by
@@ -201,9 +206,9 @@ theorem TREE_2_met : TREE_2 careful := by
   intro p x y r
   unfold careful
   split
-  · rename_i c; exact ⟨r, fun _ _ => rfl, id, fun no => absurd c fun ⟨k, e⟩ => no k e⟩
+  · rename_i c; exact ⟨r, fun _ _ => rfl, fun no => absurd c fun ⟨k, e⟩ => no k e, fun _ => rfl⟩
   · rename_i c
-    exact ⟨put_reachable p x y r fun k e => c ⟨k, e⟩, fun z h => ite_eq_right h, fun _ => by simp [put], fun _ => by simp [put]⟩
+    exact ⟨put_reachable p x y r fun k e => c ⟨k, e⟩, fun z h => ite_eq_right h, fun _ => by simp [put], (absurd · c)⟩
 /-- Does as it is told. A goes into B while B goes into A, and no outline drawn from the top shows either. -/
 theorem TREE_2_broken : ¬ TREE_2 put := fun all => by
   have r : Reachable fun z => if z = 2 then some 1 else none := fun z => ⟨2, by by_cases h : z = 2 <;> simp [up, h]⟩

@@ -32,45 +32,37 @@ def careful : Reporter := fun ok ask account offer => {
 def stamped : Reporter := fun _ _ _ offer =>
   if offer.signed then ⟨true, true, some (0, 0), some (0, 0)⟩ else ⟨false, false, none, none⟩
 
-/-- "Genuine" speaks of the signature, "allowed" of the rules, and each of the four answers can be no while the others are yes.
+/-- "Genuine" speaks of the signature, "allowed" of the rules, and whatever the question, each of the four answers can be no while the others are yes.
     Whether the copy follows from its history is a fifth thing, and is not in this small world. -/
-def JOIN_1 (r : Reporter) : Prop := (∀ ok ask a o, (r ok ask a o).genuine = o.signed ∧ (r ok ask a o).allowed = o.items.all ok) ∧ ∃ ok ask,
+def JOIN_1 (r : Reporter) : Prop := (∀ ok ask a o, (r ok ask a o).genuine = o.signed ∧ (r ok ask a o).allowed = o.items.all ok) ∧ ∃ ok, ∀ ask,
   (∃ a o, (r ok ask a o).genuine = false ∧ (r ok ask a o).allowed = true ∧ (r ok ask a o).complete ≠ none ∧ (r ok ask a o).current ≠ none) ∧
   (∃ a o, (r ok ask a o).genuine = true ∧ (r ok ask a o).allowed = false ∧ (r ok ask a o).complete ≠ none ∧ (r ok ask a o).current ≠ none) ∧
   (∃ a o, (r ok ask a o).genuine = true ∧ (r ok ask a o).allowed = true ∧ (r ok ask a o).complete = none ∧ (r ok ask a o).current ≠ none) ∧
   (∃ a o, (r ok ask a o).genuine = true ∧ (r ok ask a o).allowed = true ∧ (r ok ask a o).complete ≠ none ∧ (r ok ask a o).current = none)
-theorem JOIN_1_met : JOIN_1 careful := ⟨fun _ _ _ _ => ⟨rfl, rfl⟩, (· < 10), 5,
-  ⟨some ⟨5, 1, [1]⟩, ⟨false, [1]⟩, by decide⟩, ⟨some ⟨5, 1, [1]⟩, ⟨true, [1, 99]⟩, by decide⟩,
-  ⟨some ⟨5, 1, [1, 2]⟩, ⟨true, [1]⟩, by decide⟩, ⟨some ⟨4, 1, [1]⟩, ⟨true, [1]⟩, by decide⟩⟩
+theorem JOIN_1_met : JOIN_1 careful := ⟨fun _ _ _ _ => ⟨rfl, rfl⟩, (· < 10), fun ask =>
+  ⟨⟨some ⟨ask, 1, [1]⟩, ⟨false, [1]⟩, by simp [careful]⟩, ⟨some ⟨ask, 1, [1]⟩, ⟨true, [1, 99]⟩, by simp [careful]⟩,
+   ⟨some ⟨ask, 1, [1, 2]⟩, ⟨true, [1]⟩, by simp [careful]⟩, ⟨some ⟨ask + 1, 1, [1]⟩, ⟨true, [1]⟩, by simp [careful]⟩⟩⟩
 theorem JOIN_1_broken : ¬ JOIN_1 stamped := fun all => absurd (all.1 (fun _ => false) 5 none ⟨true, [1]⟩).2 (by decide)
-/-- One honest account, and any copy that leaves out part of it is not called complete. -/
-def JOIN_6 (r : Reporter) : Prop := ∀ ok ask a o n, n ∈ a.items → n ∉ o.items → (r ok ask (some a) o).complete = none
-theorem JOIN_6_met : JOIN_6 careful := by
-  intro ok ask a o n ha ho
-  have : a.items.all o.items.contains = false := by
-    rw [← Bool.not_eq_true, List.all_eq_true]; intro all; exact ho (List.contains_iff_mem.mp (all n ha))
-  simp only [careful, Option.bind_some, this]; rfl
-theorem JOIN_6_broken : ¬ JOIN_6 stamped := fun all => absurd (all (fun _ => true) 5 ⟨5, 1, [1, 2]⟩ ⟨true, [1]⟩ 2 (by simp) (by simp)) (by decide)
-/-- An answer to somebody else's question, however genuine, does not make a copy current. -/
-def JOIN_7 (r : Reporter) : Prop := ∀ ok ask a o, a.asked ≠ ask → (r ok ask (some a) o).current = none
-theorem JOIN_7_met : JOIN_7 careful := fun ok ask a o ne => by simp [careful, ne]
+/-- One honest account, and a copy is called incomplete exactly when it lacks something in it. An edit that was altered is not the one in the account. -/
+def JOIN_6 (r : Reporter) : Prop := ∀ ok ask a o, (r ok ask (some a) o).complete = none ↔ ∃ n ∈ a.items, n ∉ o.items
+theorem JOIN_6_met : JOIN_6 careful := fun ok ask a o => by simp [careful]
+theorem JOIN_6_broken : ¬ JOIN_6 stamped := fun all => absurd ((all (fun _ => true) 5 ⟨5, 1, [1, 2]⟩ ⟨true, [1]⟩).mpr ⟨2, by simp, by simp⟩) (by decide)
+/-- The answer to somebody else's question, however genuine, does not make a copy current. The answer to one's own does. -/
+def JOIN_7 (r : Reporter) : Prop := ∀ ok ask a o, (r ok ask (some a) o).current = none ↔ a.asked ≠ ask
+theorem JOIN_7_met : JOIN_7 careful := fun ok ask a o => by simp [careful]
 theorem JOIN_7_broken : ¬ JOIN_7 fun ok ask a o => { careful ok ask a o with current := a.map fun a => (a.who, a.asked) } := fun all =>
-  absurd (all (fun _ => true) 5 ⟨4, 1, []⟩ ⟨true, []⟩ (by decide)) (by decide)
-/-- Never complete or current by itself. It says whose account it compared with and which question that answered,
-    and it goes no further than the account: nothing in it is missing here, or it answers the question just asked. -/
+  absurd ((all (fun _ => true) 5 ⟨4, 1, []⟩ ⟨true, []⟩).mpr (by decide)) (by decide)
+/-- Never complete or current by itself. It says so exactly when an account bears it out, and names whose account that is and which question it answered.
+    Complete means that nothing in that account is missing here, and current that it answers the question just asked.
+    The same goes for a list of members, whose items are then people. -/
 def KNOW_10 (r : Reporter) : Prop := ∀ ok ask a o w q,
-  ((r ok ask a o).complete = some (w, q) → ∃ b, a = some b ∧ b.who = w ∧ b.asked = q ∧ ∀ n ∈ b.items, n ∈ o.items) ∧
-  ((r ok ask a o).current = some (w, q) → ∃ b, a = some b ∧ b.who = w ∧ b.asked = q ∧ q = ask)
+  ((r ok ask a o).complete = some (w, q) ↔ ∃ b, a = some b ∧ b.who = w ∧ b.asked = q ∧ ∀ n ∈ b.items, n ∈ o.items) ∧
+  ((r ok ask a o).current = some (w, q) ↔ ∃ b, a = some b ∧ b.who = w ∧ b.asked = q ∧ q = ask)
 theorem KNOW_10_met : KNOW_10 careful := by
   intro ok ask a o w q
-  cases a with
-  | none => simp [careful]
-  | some b =>
-    refine ⟨fun h => ⟨b, rfl, ?_⟩, fun h => ⟨b, rfl, ?_⟩⟩ <;> simp only [careful, Option.bind_some, Option.ite_none_right_eq_some, Option.some.injEq, Prod.mk.injEq] at h
-    · exact ⟨h.2.1, h.2.2, fun n hn => List.contains_iff_mem.mp (List.all_eq_true.mp h.1 n hn)⟩
-    · exact ⟨h.2.1, h.2.2, h.2.2 ▸ h.1⟩
+  cases a <;> simp [careful] <;> grind
 theorem KNOW_10_broken : ¬ KNOW_10 stamped := fun all => by
-  obtain ⟨_, e, _⟩ := (all (fun _ => true) 5 none ⟨true, []⟩ 0 0).1 rfl; cases e
+  obtain ⟨_, e, _⟩ := (all (fun _ => true) 5 none ⟨true, []⟩ 0 0).1.mp rfl; cases e
 
 /-! ## Vouching for a copy, and checking a replacement -/
 
@@ -160,7 +152,8 @@ theorem KNOW_17_met : KNOW_17 fun d => d.witnesses.any (· != d.author) := fun d
 theorem KNOW_17_broken : ¬ KNOW_17 fun _ => true := fun all => by obtain ⟨_, m, _⟩ := (all ⟨1, 3, []⟩).mp rfl; simp at m
 /-- Copies that one backup can reset together fail together. `backup d` says which backup covers a device. -/
 def groups (backup : Nat → Nat) (devices : List Nat) : List Nat := devices.foldl (fun l d => if l.contains (backup d) then l else l ++ [backup d]) []
-def KNOW_18 (promised : Nat → (Nat → Nat) → List Nat → Bool) : Prop := ∀ need backup devices, promised need backup devices = true ↔ need ≤ (groups backup devices).length
+def KNOW_18 (promised : Nat → (Nat → Nat) → List Nat → Bool) : Prop :=
+  ∀ need backup devices, promised need backup devices = true ↔ need ≤ (groups backup devices).length
 theorem KNOW_18_met : KNOW_18 fun need backup devices => decide (need ≤ (groups backup devices).length) := fun _ _ _ => decide_eq_true_iff
 theorem KNOW_18_broken : ¬ KNOW_18 fun need _ devices => decide (need ≤ devices.length) := fun all =>
   absurd ((all 2 (fun _ => 7) [1, 2]).mp (by decide)) (by decide)
@@ -173,105 +166,121 @@ theorem KNOW_9_broken : ¬ KNOW_9 fun known value => ((known.filterMap value).su
 
 /-! ## Releases -/
 
-/-- An edit carries the release whose rules it was made under. A release knows every earlier one. No form is retired as unsafe here, which is
-    the exception that EVOLVE-4 and EVOLVE-6 name. EVOLVE-8 is about that. -/
+/-- An edit carries the release in whose form it was made, and under whose rules. A release knows every earlier one. -/
 structure Versioned where
   release : Nat
   body : Nat
-inductive Answer where | yes | no | update
-  deriving DecidableEq, Repr
-abbrev Judge := (Nat → Nat → Bool) → Nat → Versioned → Answer
-/-- Judges by the rules the edit was made under, and says so when it does not know them. -/
-def faithful : Judge := fun rules mine e => if e.release ≤ mine then (if rules e.release e.body then .yes else .no) else .update
+  deriving DecidableEq
+/-- `wait` means "cannot decide yet". -/
+inductive Answer where | yes | no | wait
+  deriving DecidableEq
+/-- What devices that hold the same have in common. `rules` says what each release allows. `retired mine form` says that release `mine` has retired the
+    form of an earlier one as unsafe. `records` are words of people that this exact edit was accepted, and `entitled` says whose word on that counts.
+    A settled point that lists the edit is such a word (FORGET-25), and so is one that calls it final. -/
+structure Scene where
+  rules : (release body : Nat) → Bool
+  retired : (mine form : Nat) → Bool := fun _ _ => false
+  entitled : Nat → Bool := (· == 1)
+  records : List (Nat × Versioned) := []
+def Scene.vouched (s : Scene) (e : Versioned) : Bool := s.records.any fun r => s.entitled r.1 && r.2 == e
+/-- `mine` is the release that a device runs, and `had` says that the device had accepted the edit before it upgraded. -/
+abbrev Judge := Scene → (had : Bool) → (mine : Nat) → Versioned → Answer
+/-- Judges by the rules the edit was made under, and waits when it does not know them, or when the form is retired and nobody vouches for the edit. -/
+def faithful : Judge := fun s _ mine e => if mine < e.release then .wait else if !s.rules e.release e.body then .no
+  else if s.retired mine e.release && !s.vouched e then .wait else .yes
 /-- Judges everything by its own rules. -/
-def modern : Judge := fun rules mine e => if rules mine e.body then .yes else .no
+def modern : Judge := fun s _ mine e => if s.rules mine e.body then .yes else .no
 /-- Titles up to 200 letters at first, and up to 80 from release 2 on. -/
-def titles (release length : Nat) : Bool := decide (length ≤ if release < 2 then 200 else 80)
-/-- Upgrading changes no answer already given. -/
-def EVOLVE_2 (j : Judge) : Prop := ∀ rules old new e, old ≤ new → j rules old e ≠ .update → j rules new e = j rules old e
-theorem EVOLVE_2_met : EVOLVE_2 faithful := by
-  intro rules old new e le known
-  unfold faithful at *
-  by_cases c : e.release ≤ old
-  · rw [ite_eq_left c, ite_eq_left (Nat.le_trans c le)]
-  · rw [ite_eq_right c] at known; exact absurd rfl known
-theorem EVOLVE_2_broken : ¬ EVOLVE_2 modern := fun all => absurd (all titles 1 2 ⟨1, 120⟩ (by decide) (by decide)) (by decide)
-/-- Two releases never give opposite answers. -/
-def EVOLVE_3 (j : Judge) : Prop := ∀ rules a b e, ¬ (j rules a e = .yes ∧ j rules b e = .no)
-theorem EVOLVE_3_met : EVOLVE_3 faithful := by
-  rintro rules a b e ⟨x, y⟩
-  unfold faithful at x y
-  split at x
-  · split at y
-    · split at x <;> split at y <;> simp_all
-    · cases y
-  · cases x
-theorem EVOLVE_3_broken : ¬ EVOLVE_3 modern := fun all => all titles 1 2 ⟨1, 120⟩ (by decide)
-/-- What a release understands it judges by the rules the edit was made under, whoever else has upgraded since. So old work is still taken. Also EVOLVE-4. -/
-def EVOLVE_6 (j : Judge) : Prop := ∀ rules mine e, e.release ≤ mine → j rules mine e = if rules e.release e.body then .yes else .no
-theorem EVOLVE_6_met : EVOLVE_6 faithful := fun rules mine e le => by unfold faithful; rw [ite_eq_left le]
+def titles : Scene := { rules := fun release length => decide (length ≤ if release < 2 then 200 else 80) }
+/-- What a release understands it judges by the rules the edit was made under, whoever else has upgraded since. So old work is still taken, unless
+    the release has retired its form as unsafe. Records that could take the edit back are left to `EVOLVE_12`, and work that comes too late to GO-26.
+    Also EVOLVE-4. -/
+def EVOLVE_6 (j : Judge) : Prop := ∀ s had mine e, e.release ≤ mine → s.retired mine e.release = false →
+  j s had mine e = if s.rules e.release e.body then .yes else .no
+theorem EVOLVE_6_met : EVOLVE_6 faithful := fun s had mine e le live => by simp [faithful, Nat.not_lt.mpr le, live]; split <;> simp_all
 /-- Takes only what was made under its own rules. -/
-theorem EVOLVE_6_broken : ¬ EVOLVE_6 fun rules mine e => if e.release = mine then modern rules mine e else .update := fun all =>
-  absurd (all titles 2 ⟨1, 120⟩ (by decide)) (by decide)
+theorem EVOLVE_6_broken : ¬ EVOLVE_6 fun s had mine e => if e.release = mine then modern s had mine e else .wait := fun all =>
+  absurd (all titles false 2 ⟨1, 120⟩ (by decide) rfl) (by decide)
+/-- Upgrading changes no answer already given, with one exception. An accepted edit whose form the new release has retired counts if somebody entitled
+    recorded that this very edit was accepted, and otherwise it waits. Whether this device had accepted it itself makes no difference. -/
+def EVOLVE_2 (j : Judge) : Prop := EVOLVE_6 j ∧ ∀ s had had' old new e, old ≤ new → j s had old e ≠ .wait →
+  j s had' new e = if j s had old e = .yes ∧ s.retired new e.release = true ∧ s.vouched e = false then .wait else j s had old e
+theorem EVOLVE_2_met : EVOLVE_2 faithful := by
+  refine ⟨EVOLVE_6_met, fun s had had' old new e le => ?_⟩
+  unfold faithful; grind
+/-- One judges by its own rules. The other goes by whether the device had accepted the edit before. Alice received Bob's paragraph and then upgraded.
+    Dave upgraded first. Alice shows the paragraph and Dave does not, though both now have the same release. -/
+theorem EVOLVE_2_broken : ¬ EVOLVE_2 modern ∧ ¬ EVOLVE_2 fun s had mine e => if s.retired mine e.release && had then .yes else faithful s had mine e :=
+  ⟨fun all => absurd (all.2 titles false false 1 2 ⟨1, 120⟩ (by decide) (by decide)) (by decide),
+   fun all => absurd (all.2 { titles with retired := fun mine form => mine == 2 && form == 1 } true true 1 2 ⟨1, 120⟩ (by decide) (by decide)) (by decide)⟩
+/-- Two releases never give opposite answers from the same evidence. -/
+def EVOLVE_3 (j : Judge) : Prop := EVOLVE_6 j ∧ ∀ s had had' a b e, ¬ (j s had a e = .yes ∧ j s had' b e = .no)
+theorem EVOLVE_3_met : EVOLVE_3 faithful := ⟨EVOLVE_6_met, fun s had had' a b e => by unfold faithful; grind⟩
+theorem EVOLVE_3_broken : ¬ EVOLVE_3 modern := fun all => all.2 titles false false 1 2 ⟨1, 120⟩ (by decide)
 
-/-- A record that can take edits back, as a removal does. `form` is the first release that can read which ones, `takes`. `concerns` is written so
-    that every release can read it: the edits it might take back. -/
+/-- A record that can take edits back, as a removal does. `form` is the first release that can read which edits it `takes`. The rest is written so that
+    every release can read it: which edits it `concerns`, who made it, and by which right. -/
 structure TakingBack where
   form : Nat
+  by_ : Nat
+  right : Nat
   concerns : List Nat
   takes : List Nat
-/-- What release `mine` can read of it. -/
-def TakingBack.seen (mine : Nat) (r : TakingBack) : List Nat × Option (List Nat) := (r.concerns, if r.form ≤ mine then some r.takes else none)
-/-- `j` says whether an edit counts, from what a release can read. If a record that it reads takes the edit back, and says openly that it
-    concerns it, the answer is no. Otherwise, if one that it cannot read concerns the edit, it says that it cannot decide yet. Otherwise it is yes. -/
-def EVOLVE_12 (j : List (List Nat × Option (List Nat)) → Nat → Answer) : Prop := ∀ (held : List TakingBack) mine e,
-  let taken := ∃ r ∈ held, r.form ≤ mine ∧ e ∈ r.concerns ∧ e ∈ r.takes
-  let unread := ∃ r ∈ held, mine < r.form ∧ e ∈ r.concerns
-  let answer := j (held.map (·.seen mine)) e
-  (taken → answer = .no) ∧ (¬ taken → unread → answer = .update) ∧ (¬ taken → ¬ unread → answer = .yes)
+/-- What a release can read of it. -/
+structure Read where (by_ right : Nat) (concerns : List Nat) (takes : Option (List Nat))
+def TakingBack.seen (mine : Nat) (r : TakingBack) : Read := ⟨r.by_, r.right, r.concerns, if r.form ≤ mine then some r.takes else none⟩
+/-- `may` says whether somebody can take an edit back by some right, and `final` which edits were called final or are settled. -/
+abbrev Weighing := (may : (who right edit : Nat) → Bool) → (final : Nat → Bool) → List Read → Nat → Answer
+/-- `j` says whether an edit counts as far as such records go, from what a release can read. A record matters to an edit only if it says openly that it
+    concerns it, its author had the right to take that edit back, and the edit was not called final. If a record that matters and can be read takes the
+    edit back, the answer is no. Otherwise, if one that matters cannot be read, the answer is "cannot decide yet". Otherwise it is yes.
+    That the right is genuine, and that all who hold the same call the same edits final, is taken as given. -/
+def EVOLVE_12 (j : Weighing) : Prop := ∀ may final (held : List TakingBack) mine e,
+  let matters := held.filter fun r => r.concerns.contains e && may r.by_ r.right e && !final e
+  let taken := ∃ r ∈ matters, r.form ≤ mine ∧ e ∈ r.takes
+  let unread := ∃ r ∈ matters, mine < r.form
+  let answer := j may final (held.map (·.seen mine)) e
+  (taken → answer = .no) ∧ (¬ taken → unread → answer = .wait) ∧ (¬ taken → ¬ unread → answer = .yes)
 /-- So two releases that hold the same never give opposite answers. -/
-theorem never_opposite {j} (all : EVOLVE_12 j) (held : List TakingBack) (a b e : Nat) :
-    ¬ (j (held.map (·.seen a)) e = .yes ∧ j (held.map (·.seen b)) e = .no) := by
-  rintro ⟨yes, no⟩
-  have x := all held a e
-  have y := all held b e
-  dsimp only at x y
-  by_cases ta : ∃ r ∈ held, r.form ≤ a ∧ e ∈ r.concerns ∧ e ∈ r.takes
-  · rw [x.1 ta] at yes; cases yes
-  by_cases ua : ∃ r ∈ held, a < r.form ∧ e ∈ r.concerns
-  · rw [x.2.1 ta ua] at yes; cases yes
-  by_cases tb : ∃ r ∈ held, r.form ≤ b ∧ e ∈ r.concerns ∧ e ∈ r.takes
-  · obtain ⟨r, m, _, c, t⟩ := tb
-    exact (Nat.lt_or_ge a r.form).elim (fun lt => ua ⟨r, m, lt, c⟩) fun le => ta ⟨r, m, le, c, t⟩
-  · by_cases ub : ∃ r ∈ held, b < r.form ∧ e ∈ r.concerns
-    · rw [y.2.1 tb ub] at no; cases no
-    · rw [y.2.2 tb ub] at no; cases no
-theorem EVOLVE_12_met : EVOLVE_12 fun held e =>
-    if held.any fun r => r.1.contains e && (r.2.getD []).contains e then .no else if held.any fun r => r.1.contains e && r.2.isNone then .update else .yes := by
-  intro held mine e
-  have taken : (held.map (·.seen mine)).any (fun r => r.1.contains e && (r.2.getD []).contains e) = true ↔
-      ∃ r ∈ held, r.form ≤ mine ∧ e ∈ r.concerns ∧ e ∈ r.takes := by
-    simp only [List.any_map, List.any_eq_true, TakingBack.seen, Function.comp]
-    constructor <;> rintro ⟨r, m, p⟩ <;> refine ⟨r, m, ?_⟩ <;> by_cases c : r.form ≤ mine <;> simp_all
-  have unread : (held.map (·.seen mine)).any (fun r => r.1.contains e && r.2.isNone) = true ↔ ∃ r ∈ held, mine < r.form ∧ e ∈ r.concerns := by
-    simp only [List.any_map, List.any_eq_true, TakingBack.seen, Function.comp]
-    constructor <;> rintro ⟨r, m, p⟩ <;> refine ⟨r, m, ?_⟩ <;> by_cases c : r.form ≤ mine <;> simp_all <;> omega
-  refine ⟨fun t => ite_eq_left (taken.mpr t), fun t u => ?_, fun t u => ?_⟩
-  · dsimp only; rw [ite_eq_right (mt taken.mp t), ite_eq_left (unread.mpr u)]
-  · dsimp only; rw [ite_eq_right (mt taken.mp t), ite_eq_right (mt unread.mp u)]
-/-- Passes over a record that it cannot read. Release 2 can take back a whole team's work at once. Carol, on release 1, shows Bob's paragraph. -/
-theorem EVOLVE_12_broken : ¬ EVOLVE_12 fun held e => if held.any fun r => r.1.contains e && (r.2.getD []).contains e then .no else .yes := fun all =>
-  absurd ((all [⟨2, [7], [7]⟩] 1 7).2.1 (by simp) (by simp)) (by decide)
+theorem never_opposite {j} (all : EVOLVE_12 j) (may final) (held : List TakingBack) (a b e : Nat) :
+    ¬ (j may final (held.map (·.seen a)) e = .yes ∧ j may final (held.map (·.seen b)) e = .no) := by
+  have x := all may final held a e
+  have y := all may final held b e
+  grind
+def weighing (heed : (may : Nat → Nat → Nat → Bool) → (final : Nat → Bool) → Read → Nat → Bool) : Weighing := fun may final held e =>
+  if held.any fun r => heed may final r e && (r.takes.getD []).contains e then .no else if held.any fun r => heed may final r e && r.takes.isNone then .wait else .yes
+theorem EVOLVE_12_met : EVOLVE_12 (weighing fun may final r e => r.concerns.contains e && may r.by_ r.right e && !final e) := by
+  intro may final held mine e
+  have reads (r : TakingBack) : ((r.seen mine).takes.getD []).contains e = true ↔ r.form ≤ mine ∧ e ∈ r.takes := by
+    simp only [TakingBack.seen]; split <;> simp_all <;> omega
+  have unread (r : TakingBack) : (r.seen mine).takes.isNone = true ↔ mine < r.form := by simp only [TakingBack.seen]; split <;> simp_all <;> omega
+  simp only [weighing, List.any_map, List.any_eq_true, List.mem_filter, Function.comp, Bool.and_eq_true, reads, unread, and_assoc]
+  exact ⟨fun t => ite_eq_left t, fun t u => (ite_eq_right t).trans (ite_eq_left u), fun t u => (ite_eq_right t).trans (ite_eq_right u)⟩
+/-- One passes over a record that it cannot read. Release 2 can take back a whole team's work at once. Carol, on release 1, shows Bob's paragraph.
+    The other asks nobody for a right. Mallory invents a record in form 99 about all that Bob wrote, and every phone stops deciding about it. -/
+theorem EVOLVE_12_broken : ¬ EVOLVE_12 (weighing fun may final r e => r.concerns.contains e && may r.by_ r.right e && !final e && r.takes.isSome) ∧
+    ¬ EVOLVE_12 (weighing fun _ _ r e => r.concerns.contains e) :=
+  ⟨fun all => absurd ((all (fun _ _ _ => true) (fun _ => false) [⟨2, 1, 1, [7], [7]⟩] 1 7).2.1 (by simp) (by simp)) (by decide),
+   fun all => absurd ((all (fun _ _ _ => false) (fun _ => false) [⟨99, 6, 1, [7], []⟩] 1 7).2.2 (by simp) (by simp)) (by decide)⟩
 
 /-! ## Conditions -/
 
-/-- "Do this if", with what the author had seen written down. `facts` is what the one judging holds. -/
-abbrev Test := (seen facts : List Nat) → Bool
-/-- Whoever holds the same facts judges it alike, in whatever order they came. Facts its author had not seen may still tell against it. -/
-def TYPE_20 (t : Test) : Prop := ∀ seen f g, (∀ x, x ∈ f ↔ x ∈ g) → t seen f = t seen g
-theorem TYPE_20_met : TYPE_20 fun seen facts => facts.all seen.contains := fun seen f g same => by
-  rw [Bool.eq_iff_iff, List.all_eq_true, List.all_eq_true]; simp only [same]
-/-- Tests what came first. -/
-theorem TYPE_20_broken : ¬ TYPE_20 fun seen facts => facts.head?.all seen.contains := fun all =>
-  absurd (all [1] [1, 2] [2, 1] (by intro x; simp [or_comm])) (by decide)
+/-- "Do this if", with what the author had seen written down. `against` says which facts would tell against the condition, such as that somebody is
+    assigned already. `facts` is what the one judging holds, as far as it counts. -/
+abbrev Test := (against : Nat → Bool) → (seen facts : List Nat) → Bool
+/-- Whoever holds the same facts judges it alike, in whatever order they came. The condition is met where nothing tells against it, and not where something
+    does that its author had not seen. If its author had seen all that tells against it and went on, the type says what becomes of it, the same everywhere.
+    What becomes of two edits that stop each other is left to APP-6. -/
+def TYPE_20 (t : Test) : Prop := ∀ against seen facts,
+  (∀ same, (∀ x, x ∈ facts ↔ x ∈ same) → t against seen facts = t against seen same) ∧
+  ((∀ x ∈ facts, against x = false) → t against seen facts = true) ∧ ((∃ x ∈ facts, against x = true ∧ x ∉ seen) → t against seen facts = false)
+/-- A type may heed only what the author had not seen, or everything. -/
+theorem TYPE_20_met : ∀ all : Bool, TYPE_20 fun against seen facts => facts.all fun x => !against x || !all && seen.contains x := by
+  refine fun all against seen facts => ⟨fun same e => ?_, by simp +contextual, fun ⟨x, m, a, n⟩ => ?_⟩
+  · rw [Bool.eq_iff_iff, List.all_eq_true, List.all_eq_true]; simp only [e]
+  · exact List.all_eq_false.mpr ⟨x, m, by simp [a, n]⟩
+/-- One tests when it arrives, and sees what came first. The other goes by what the author saw. -/
+theorem TYPE_20_broken : ¬ TYPE_20 (fun against _ facts => facts.head?.all fun x => !against x) ∧ ¬ TYPE_20 fun against seen _ => seen.all fun x => !against x :=
+  ⟨fun all => absurd ((all (· == 1) [] [1, 2]).1 [2, 1] (by simp [or_comm])) (by decide),
+   fun all => absurd ((all (· == 1) [] [1]).2.2 (by simp)) (by decide)⟩
 end Ecrdt.Reports
