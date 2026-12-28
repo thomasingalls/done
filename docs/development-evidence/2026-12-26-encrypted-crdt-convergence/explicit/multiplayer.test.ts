@@ -4,3 +4,4 @@ import './multiplayer/sealed';
 import './multiplayer/join';
 import './multiplayer/retirement';
 import './multiplayer/cost';
+import './multiplayer/ranges';
