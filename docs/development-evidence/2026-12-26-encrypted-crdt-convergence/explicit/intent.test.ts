@@ -6,3 +6,4 @@ import './intent/invite';
 import './intent/start';
 import './intent/replacement';
 import './intent/durable';
+import './intent/capacity';
