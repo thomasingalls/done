@@ -85,7 +85,7 @@ On one computer it takes 21 ms to seal a secret to 242 keys, or to compare one, 
 |---|---|
 | COST-21, COST-2 | Not kept when somebody who admits cheats, when hundreds admit, or for somebody new in a very large group (point 4) |
 | COST-4, 5, 8, 9, 22 | No limit yet. Mallory, an ordinary member, adds 10,000 devices. Every new secret grows to 480 KB for everybody, and removing her can take 320 KB. If they arrive in the worst order, 4,000 of them take a device 6 seconds to work through. Devices and admissions need a bound, and this work must not hold up typing |
-| JOIN-12, GO-20, RIGHTS-16 | Kept once somebody can be reached who knows the reader and the message and has heard what rule 12 asks. If Mallory names a statement that does not exist, nobody can hand on that message, and whom she left out never reads it |
+| JOIN-12, GO-20, RIGHTS-16 | Kept once somebody can be reached who knows the reader and the message and has heard what rule 12 asks. If Mallory names a statement that does not exist, nobody can hand on that message, and whom she left out never reads it. SECRET-40 has since been changed so that nobody opens such a message at all |
 | SECRET-17, SECRET-26 | A removal counts once all it rests on has arrived. A device put back from a backup has forgotten what it heard since. A person's new device, which the sender has not heard of, can open too |
 | SECRET-12, SECRET-13 | If something in a message was deleted before it is handed on, its key would show that too. It has to be sealed anew. Not tried |
 | SECRET-20, SECRET-22 | A new own key counts as a new device, and the old one is shut out. Otherwise the relay goes on giving out the old key. The name of a message must be drawn by chance, or a clone uses one key twice |

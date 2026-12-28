@@ -34,6 +34,7 @@ Patch 0442 · [Scope and words](1039-scope.md) · [Lines for every type](require
 | MOVE-1 | An item moved to two places at once ends in exactly one. | A card shows in both lists. | everyone | Lean |
 | MOVE-2 | An edit to an item reaches it wherever it has moved, if its author may change it there. New readers see it only as SECRET-37 allows. | Alice moves a slide while Bob edits its title. The moved slide has the old title. | honest | Lean |
 | MOVE-3 | Text typed inside a passage while someone else moves that passage arrives with it, or the application is told that it did not. | Alice moves a paragraph up. Bob, on the train, adds a word to it. His word is left alone in the old place. | honest | Lean |
+| MOVE-4 | Work that goes to another part, moved or brought along (GO-24), can be checked and read there from what people there may be told. It shows who made it, tells them nothing more about the part it came from, and uses the bound of whoever brought it. | Alice moves a note from the board's part to the staff's. Carol, who had not heard, corrects a word in it. Every reader in the staff's part learns that she works with the board, or waits for ever for news they may not have. | limited reader | Lean |
 | TREE-1 | No accepted moves put an item inside itself. | A goes into B while B goes into A. | cheating member | Lean |
 | TREE-2 | A move never makes an item disappear for anyone who may read both places. | A goes into B while B goes into A, and both folders vanish from the outline. | everyone | Lean |
 

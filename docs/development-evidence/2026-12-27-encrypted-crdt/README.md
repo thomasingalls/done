@@ -7,7 +7,7 @@
 | [Scope and words](1039-scope.md) | What is being built, twenty lines to start with, and how a line earns its place |
 | [Making edits](requirements/1-editing.md) · [Agreeing](requirements/2-agreeing.md) · [People](requirements/3-people.md) · [Keeping](requirements/4-keeping.md) · [Using](requirements/5-using.md) | The requirements. Each has a small story of what goes wrong without it |
 | [Particular types](1041-types.md) | What text, sets, totals, moves and trees each owe, the choices that every kind of data has to make, and how much history each needs |
-| [Limits and decisions](1042-limits.md) | Forty-one things that cannot hold together, seventeen decisions for the project owner, six of them settled, assumptions, and what must not be claimed |
+| [Limits and decisions](1042-limits.md) | Forty-four things that cannot hold together, twenty decisions for the project owner, six of them settled, assumptions, and what must not be claimed |
 | [Coverage](1043-coverage.md) | Where the list came from, what attacking it changed, and what published work already covers |
 | [How we will know](1044-showing.md) | Promises about our own work |
 | [Can places stay small?](places/README.md) | The first experiment, on ten recordings of real editing. Not in full, but by reference they cost 23 bytes for a run |
@@ -18,7 +18,7 @@
 | [What every edit has to carry](1063-what-an-edit-carries.md) | Seven things that cannot be added to old edits |
 | [In Lean](lean/README.md) | The exact statements, one small library that keeps the main ones together, what stating them turned up, and what is still open |
 
-## Eight findings that change the direction
+## Ten findings that change the direction
 
 1. **What an edit records matters before what survives.** Several of the worst known failures happened with complete history still in hand, because the edit never said what its author had seen.
 2. **Showing cannot be undone, and accepting can.** So reading and writing need opposite safety rules. A single notion of "equivalent histories" cannot express both.
@@ -28,6 +28,8 @@
 6. **Nothing can be decided by who came first.** Devices hear things in different orders. Whatever has to come out the same, such as who is in, which code works or which edits fit a bound, has to follow from the set of what was heard, or somebody entitled has to say.
 7. **"Somebody may be away for ever" has a price, and somebody has to be able to end it.** Without a limit, what ordinary members deleted or erased stays on every device, hidden, because a removal nobody has heard of yet could bring it back. A limit takes effect only when somebody named says that what is older is settled.
 8. **Much of the rest is a decision about the product, for each kind of data.** The [table of choices](1041-types.md#choices-that-every-type-has-to-make) lists sixteen.
+9. **Two people who act apart are not in any order, and numbers only hide that.** A restored phone that had not heard of a removal let somebody back in, because its number happened to be higher. What counts is who had heard of what (RIGHTS-39).
+10. **When something is sent matters as much as when it was written.** News can come in between. So a message says what its sender had heard, and stays shut until that is there (SECRET-40).
 
 | Patch | Phase | What it adds |
 |---|---|---|
@@ -58,3 +60,4 @@
 | 0464 | 1064 | The guide and the record of the fifth round |
 | 0465 | 1065 | Three more answers from the project owner, and a model of what things take |
 | 0466 | 1066 | The first small library, held against the proved model |
+| 0467 | 1067 | What the first program changed in the lists: eight new lines and 16 reworded. A sealed message waits for news, rights have no numbers, and what an edit carries |

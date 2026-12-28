@@ -707,3 +707,19 @@ measurement 3	Nobody hands a message to somebody whom its writer had shut out.	S
 measurement 4	What one person's devices and deletions cost others is bounded too.	COST-5
 owner 7	A thousand people are a good starting point. What hardware and networks can bear should be modelled, and is the application's concern.	COST-20
 owner 8	Results called final and finished erasures stay when all that somebody did is discarded.	RIGHTS-37
+program 1	What one honest reader can open can always be handed on to every other who is entitled to it.	SECRET-40, GO-20
+program 2	What counts is what the sender had heard when sending, and not when typing.	SECRET-40, SECRET-17
+program 3	Nobody repeats what only somebody else says exists.	RIGHTS-38
+program 4	A permission signed without having heard of a removal brings nobody back.	RIGHTS-39, RIGHTS-12, RIGHTS-13
+program 5	Two genuine statements by one person never prove that they cheated.	CHEAT-2, CHEAT-8
+program 6	News that nobody can find any more does not close work for ever.	GO-14
+program 7	What somebody takes back within seconds leaves nothing.	EDIT-17
+program 8	A device that holds some of a part can tell whether the rest matters for what it shows.	KNOW-19
+program 9	Opening one note does not get slower because others often write elsewhere.	APP-5
+program 10	The titles of many items can be fetched and checked without the items.	APP-14
+program 11	What fits somebody's bound is the same for readers of one part and of several.	COST-5, COST-22
+program 12	The news that something names stays obtainable for as long as it is named.	FORGET-26, COST-3
+program 13	An old release can tell what came before a statement that it cannot read.	EVOLVE-12
+program 14	Work that was brought into another part says nothing about the part it came from.	MOVE-4
+program 15	A device says so when an edit names news that it lacks.	KNOW-12, EDIT-14
+program 16	Whoever has only a part must not sign for the whole.	KNOW-20 RIGHTS-8

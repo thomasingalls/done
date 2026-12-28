@@ -93,7 +93,7 @@ Dana, who may not see the past, gets no deleted letter and can confirm no guess.
 ## What was not shown
 
 * That nothing was left out at the end ([limit 21](../1042-limits.md)). A gap between two words of one author is noticed.
-* Whether an author was allowed to do something. The right to delete, the removal and the settling were taken as given and not signed. If two people remove Mallory apart, the code counts what either honours. No line says whether that is right.
+* Whether an author was allowed to do something. The right to delete, the removal and the settling were taken as given and not signed. If two people remove Mallory apart, the code counts what either honours. RIGHTS-39, which is newer, asks for only what both honour.
 * How an undo is written, formatting, moves and fields. Where a letter stands if the one beside it was refused, or if two cheats hang their stretches from each other.
 * Characters made of several parts, such as a flag. One letter here is one Unicode character (TEXT-1).
 * One word for several sittings of one author. In a slow chat every message is a sitting, and pays about 120 bytes.

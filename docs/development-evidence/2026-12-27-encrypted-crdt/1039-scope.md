@@ -43,7 +43,9 @@ Twenty lines decide most of what a person would notice. They are bold in the lis
 | Excluded | Once accepted, and now neither accepted nor counted, because of later evidence |
 | Takes effect, counts | Has an influence on what is shown. Only an accepted edit does |
 | At the same time | Neither author had seen the other's edit. It says nothing about clocks |
-| Contradiction | Two signed statements that one person, or one holder of an exclusive right, could not honestly both make |
+| Contradiction | Two signed statements by one person, or by holders of one exclusive right, that cannot both hold and of which neither names the other. It proves nothing about the person, because somebody with a restored device can sign both in good faith |
+| Ending | A statement that takes a right away: a removal, shutting out a device, leaving, handing over the first place, or withdrawing an invitation |
+| Seal | What closes one message or page for certain people. Whoever sends or passes something on seals it, which may be long after it was written |
 | Type | The rules for one kind of data, such as text, a total or a set |
 | Declared | Written down by the application or the author of a type before anyone relies on it |
 | Sealed | Unreadable to anyone not entitled to it, by whatever means |

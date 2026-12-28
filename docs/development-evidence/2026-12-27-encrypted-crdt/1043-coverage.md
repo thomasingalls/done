@@ -2,7 +2,7 @@
 
 Patch 0444 · [Scope](1039-scope.md) · [Every candidate](coverage.tsv) · [Checker](check.py)
 
-**362 requirements carry 643 candidates from nine readers who could not see each other's work, one list written from the definition alone, eight answers the project owner gave to our questions, four faults found by measuring, and fifty-three found in two later reviews.** No list like this can be proved complete. What can be said is that three tracing passes found a line or a reason for every candidate, and that a grid of people, stakes and moments, walked by a reader who had seen none of the candidates, added its gaps too.
+**370 requirements carry 643 candidates from nine readers who could not see each other's work, one list written from the definition alone, eight answers the project owner gave to our questions, four faults found by measuring, fifty-three found in two later reviews, and sixteen that came out when a first program was compared with the proved model.** No list like this can be proved complete. What can be said is that three tracing passes found a line or a reason for every candidate, and that a grid of people, stakes and moments, walked by a reader who had seen none of the candidates, added its gaps too.
 
 | Pass | Read | Candidates |
 |---|---|---|
@@ -28,7 +28,7 @@ Three reviewers traced candidates into a first version of 283 lines, and six mor
 * **Nobody had asked what a thief can do to the owner**, how a person cuts off their own stolen phone, what floods of *valid* edits do, or whether someone who recovers can write again. JOIN-13, JOIN-14, RIGHTS-30 and GO-8 come from that.
 * **The working default for two administrators who remove each other let a removed one return.** Seniority must decide who *can* remove whom. As a tie-breaker it fails.
 
-The exact statements in Lean went through [five more rounds](lean/review.md). After the fourth, and a further answer from the project owner, there were 22 more lines here. After the fifth, and two experiments, there are 14 more again, and 73 have new wording.
+The exact statements in Lean went through [six more rounds](lean/review.md). After the fourth, and a further answer from the project owner, there were 22 more lines here. After the fifth, and two experiments, there were 14 more again, and 73 had new wording. After the [first program](library/README.md) there are eight more, and 16 have new wording.
 
 ## What published work already covers
 
