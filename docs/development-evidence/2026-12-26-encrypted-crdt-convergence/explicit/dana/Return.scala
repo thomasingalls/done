@@ -66,6 +66,9 @@ object Return {
   case class Replica(s: Start, input: List[Wire], openings: Map[String,Opening], verifier: Verifier) {
     lazy val state = review(input.map(open(s.key,_)),s.roster,verifier)
     def display = state.display(openings,verifier)
+    // A structural slot can be ready before its letter. Preserve the gap
+    // and exact identity. Only display() claims to have all visible text.
+    def slots = state.visible.map(e => e.event -> openings.get(e.event).map(_.letter))
     def deliver(batch: Batch): Replica = {
       val union = (input ::: batch.facts).map(open(s.key,_)).distinct
       val next = review(union,s.roster,verifier)
@@ -79,7 +82,6 @@ object Return {
       val allowed = next.visible.map(_.event).toSet
       require(additions.forall(a => allowed(a._1)))
       val keep = (openings ++ additions).filter(a => allowed(a._1))
-      next.display(keep,verifier)
       Replica(s,union.map(seal(s.key,_)),keep,verifier)
     }
   }
