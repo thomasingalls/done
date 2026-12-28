@@ -2,6 +2,7 @@ import { Y } from '../../../../../src/crdt/yjs';
 import { hash } from '../mailbox/facts';
 
 export type Op =
+  | ['move', string, string]
   | ['node', string]
   | ['put', string, string, string]
   | ['erase', string, string]
@@ -21,17 +22,19 @@ export function make(who: string, stamp: string, op: Op): Atom {
   )
     throw Error('header');
   const good =
-    op[0] === 'node'
-      ? op.length === 2 && !!op[1]
-      : op[0] === 'put'
-        ? op.length === 4 &&
-          valid(op[1]) &&
-          (!op[2] || valid(op[2])) &&
-          [...op[3]].length === 1 &&
-          !/^[\uD800-\uDFFF]$/.test(op[3])
-        : op[0] === 'erase'
-          ? op.length === 3 && valid(op[1]) && valid(op[2])
-          : op[0] === 'undo' && op.length === 2 && valid(op[1]);
+    op[0] === 'move'
+      ? op.length === 3 && valid(op[1]) && valid(op[2]) && op[1] !== op[2]
+      : op[0] === 'node'
+        ? op.length === 2 && !!op[1]
+        : op[0] === 'put'
+          ? op.length === 4 &&
+            valid(op[1]) &&
+            (!op[2] || valid(op[2])) &&
+            [...op[3]].length === 1 &&
+            !/^[\uD800-\uDFFF]$/.test(op[3])
+          : op[0] === 'erase'
+            ? op.length === 3 && valid(op[1]) && valid(op[2])
+            : op[0] === 'undo' && op.length === 2 && valid(op[1]);
   if (!good) throw Error('command');
   return { id: hash(['trial', who, stamp, op]), who, stamp, op: [...op] as Op };
 }
@@ -41,6 +44,7 @@ export function needs({ op }: Atom): string[] {
       return [];
     case 'put':
       return op[2] ? [op[1], op[2]] : [op[1]];
+    case 'move':
     case 'erase':
       return [op[1], op[2]];
     case 'undo':
@@ -53,6 +57,7 @@ export function compatible({ who, op }: Atom, ok: Index) {
   const x = ok.get(op[1])!;
   if (op[0] === 'undo') return x.who === who && ['put', 'erase'].includes(x.op[0]);
   if (x.op[0] !== 'node') return false;
+  if (op[0] === 'move') return ok.get(op[2])!.op[0] === 'node';
   if (!op[2]) return true;
   const y = ok.get(op[2])!;
   return y.op[0] === 'put' && y.op[1] === op[1];
@@ -120,4 +125,17 @@ export function materialize(ok: Index) {
   } finally {
     d.destroy();
   }
+}
+
+// Illustrative display policy only. Keep the commands even on a cycle.
+export function parents(ok: Index) {
+  const out = new Map<string, string>();
+  for (const id of [...ok.keys()].sort()) {
+    const { op } = ok.get(id)!;
+    if (op[0] !== 'move' || out.has(op[1])) continue;
+    let current: string | undefined = op[2];
+    while (current && current !== op[1]) current = out.get(current);
+    if (!current) out.set(op[1], op[2]);
+  }
+  return out;
 }
