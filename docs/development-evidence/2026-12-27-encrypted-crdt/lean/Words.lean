@@ -57,21 +57,30 @@ def Edit.returns (e : Edit) : List Name := e.reverses.map (·.2)
 def Edit.covers (e : Edit) : List Name := e.hides ++ e.lifts ++ e.erases
 def Edit.names (e : Edit) : List Name := e.needs ++ e.covers
 
-inductive Kind where | read | write
+/-- To read a part, to change it, or to manage it, which is to give and end rights there. -/
+inductive Kind where | read | write | manage
   deriving DecidableEq, Repr
 
-/-- A statement about who may do what, with a name of its own. A refusal ends a right, and lists the acts it still honours. A permission covers what
-    cites it, and may list earlier acts that it openly takes in. -/
+/-- A statement about who may do what, with a name of its own. A refusal ends a right, and lists what it still honours: acts, or rules if it ends the right to
+    manage. A permission covers what cites it, and may list earlier acts or rules that it openly takes in. -/
 structure Rule where
   name : Name
   by_ : Who := founder
+  /-- The permissions to manage this part under which it was made, by name, as in an act. The founder needs none. -/
+  permits : List Name := []
+  /-- How far below the founder its maker stands, going by those permissions. The founder is at 0, and a larger number is lower. It says who is above whom,
+      and never what came later. -/
+  level : Nat := 0
   doc : Nat := home
   who : Who
   part : Part := 0
   kind : Kind := .write
   allow : Bool
-  /-- A permission to read says whether it includes what was deleted. What was declared about the past of a part shows only in what its permissions say
-      (SECRET-34). Letting somebody look because they could read a thing before it was deleted (SECRET-39) is not in this world. -/
+  /-- How far below the founder a permission puts the person it is for. That is always below its maker. -/
+  seat : Nat := 1
+  /-- A permission to read says whether it includes what was deleted, and one to manage whether they may give that. What was declared about the past of a part
+      shows only in what its permissions say (SECRET-34). Letting somebody look because they could read a thing before it was deleted (SECRET-39) is not in
+      this world. -/
   past : Bool := false
   known : List Name := []
   /-- The rules about this part that its maker had heard of, by name: all of them in this small world. A real rule names only the last ones, and which of
@@ -162,15 +171,14 @@ structure Library where
   holds : State → Fact → Bool
   /-- What the device's owner lets one other person compare, to see whether they have the same evidence. Treated here as perfect. -/
   digest : Who → State → Who → Fact → Bool
-  /-- What it writes for its owner. Each time the name is one that nobody has used. First the refusal when they end somebody's right to change a part.
-      It ends nothing else. -/
-  dismiss : State → Who → Part → (new : Name) → Rule
-  /-- The refusal instead, when they choose that what the person did goes too, except what is on a list. -/
-  discard : State → Who → Part → (new : Name) → (keep : List Name) → Rule
-  /-- The refusal when they end somebody's right to read a part. -/
-  shut : State → Who → Part → (new : Name) → Rule
-  /-- The permission when they let somebody in, or back in. They choose whether it includes what was deleted, and which acts it openly takes in. -/
-  letIn : State → Who → Part → Kind → (past : Bool) → (new : Name) → (take : List Name) → Rule
+  /-- What it writes for its owner, who comes first. Each time the name is one that nobody has used. First the refusal when they end somebody's right to
+      read a part, to change it or to manage it. It ends nothing else. -/
+  dismiss : Who → State → Who → Part → Kind → (new : Name) → Rule
+  /-- The refusal instead, when they choose that what the person did under that right goes too, except what is on a list. -/
+  discard : Who → State → Who → Part → Kind → (new : Name) → (keep : List Name) → Rule
+  /-- The permission when they let somebody in, or back in. They choose how far below the founder it puts them, whether it includes what was deleted, and
+      what it openly takes in. -/
+  letIn : Who → State → Who → Part → Kind → (seat : Nat) → (past : Bool) → (new : Name) → (take : List Name) → Rule
   /-- The act when its owner types into an item that is on view, deletes an item, brings one back, or erases one for good. -/
   write : Who → State → (item new : Name) → Edit
   remove : Who → State → (item new : Name) → Edit

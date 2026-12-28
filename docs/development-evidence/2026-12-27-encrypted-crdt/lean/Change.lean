@@ -33,7 +33,7 @@ theorem erased_iff {h : List Fact} {n : Name} : erased h n = true ↔ ∃ x, Sai
   unfold erased; rw [someAct_iff]; simp only [Bool.and_eq_true, List.contains_iff_mem, ok_iff, and_comm]
 theorem past_iff {h : List Fact} {y x : Edit} {n : Name} : wentPast h y x n = true ↔ WentPast Bad h y x n := by
   unfold wentPast WentPast
-  simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem, beq_iff_eq, noHole_iff, refused_iff, stands_iff, and_assoc]
+  simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem, beq_iff_eq, noHole_iff, refused_iff, stands_iff, and_assoc, seen_eq]
 /-- What `Lifted` says, going by `Good` and `Bad`. -/
 def Raised (h : List Fact) (x : Edit) (n : Name) : Prop := ∃ y, Said h y ∧ Good h y ∧ ((x.name, n) ∈ y.reverses ∨ WentPast Bad h y x n)
 theorem hides_iff {h : List Fact} {n : Name} {x : Edit} : hides h n x = true ↔ n ∈ x.hides ∧ Good h x ∧ ¬ Raised h x n := by
@@ -98,7 +98,7 @@ theorem cell_present {h : List Fact} {n : Name} : cell h n = .present ↔
   · rintro ⟨m, e, i⟩; rw [cell_made m, e, i]; rfl
 /-- An item stands where it did if the acts that are here fare the same and lift the same. -/
 theorem cell_by {a b : List Fact} (acts : ∀ x, Said a x ↔ Said b x) (good : ∀ x, Said b x → (Good a x ↔ Good b x)) (bad : ∀ x, Said b x → (Bad a x ↔ Bad b x))
-    (up : ∀ x n, Raised a x n ↔ Raised b x n) (n : Name) : cell a n = cell b n := by
+    (up : ∀ x, Said b x → ∀ n, Raised a x n ↔ Raised b x n) (n : Name) : cell a n = cell b n := by
   have each : ∀ {P Q : Edit → Prop}, (∀ x, Said b x → (P x ↔ Q x)) → ((∃ x, Said a x ∧ P x) ↔ ∃ x, Said b x ∧ Q x) := fun s =>
     exists_congr fun x => (and_congr (acts x) Iff.rfl).trans (and_congr_right (s x))
   have md : ∀ {p q : Edit → Bool}, (∀ x, Said b x → (p x = true ↔ q x = true)) → made a n p = made b n q := fun s => by
@@ -106,7 +106,7 @@ theorem cell_by {a b : List Fact} (acts : ∀ x, Said a x ↔ Said b x) (good : 
   have er : erased a n = erased b n := by
     rw [Bool.eq_iff_iff, erased_iff, erased_iff]; exact each fun x sx => and_congr (good x sx) Iff.rfl
   have hi : hidden a n = hidden b n := by
-    rw [Bool.eq_iff_iff, hidden_iff, hidden_iff]; exact each fun x sx => and_congr (good x sx) (and_congr Iff.rfl (not_congr (up x n)))
+    rw [Bool.eq_iff_iff, hidden_iff, hidden_iff]; exact each fun x sx => and_congr (good x sx) (and_congr Iff.rfl (not_congr (up x sx n)))
   unfold cell
   rw [er, hi, md (p := ok a) (q := ok b) fun x sx => by rw [ok_iff, ok_iff, good x sx], md (p := fun _ => true) (q := fun _ => true) fun _ _ => Iff.rfl,
     md (p := (verdict a · |>.isRefused)) (q := (verdict b · |>.isRefused)) fun x sx => by rw [refused_iff, refused_iff, bad x sx]]
@@ -274,7 +274,8 @@ theorem same_shared {s h : List Fact} (acts : ∀ x, Said s x ↔ Said h x) (rul
 theorem alike_of {s h : List Fact} (acts : ∀ x, Said s x ↔ Said h x) (rules : ∀ r, Ruled s r ↔ Ruled h r)
     (newer : ∀ e, Newer s e ↔ Newer h e)
     (here : ∀ {n c k}, cell h n = .present ∨ cell h n = .hidden → (Fact.content n c k ∈ s ↔ Fact.content n c k ∈ h)) : Alike library s h := by
-  have near {w p k n} : Allowed s w p k n ↔ Allowed h w p k n := allowed_near fun r _ => rules r
+  have cn : Counts s = Counts h := funext fun r => propext (counts_same rules r)
+  have near {w p k n} : Allowed s w p k n ↔ Allowed h w p k n := by rw [allowed_eq fun r => counts_same rules r]
   refine ⟨verdict_same acts rules, cell_same acts rules, ?_, page_same acts rules, credits_same acts rules,
     final_same acts, gap_same acts rules, clashes_same rules, fun p => ?_, fun p w => stands_same rules w p .read none, ?_, ?_⟩
   · intro n c
@@ -286,11 +287,10 @@ theorem alike_of {s h : List Fact} (acts : ∀ x, Said s x ↔ Said h x) (rules 
       rw [Bool.eq_iff_iff, holds_iff, holds_iff]
       simp only [acts, good_same acts rules]
       exact exists_congr fun k => and_congr (here (.inl p)) Iff.rfl
-    · have : (cell h n == Cell.present) = false := by simpa using p
-      rw [this]; rfl
+    · rw [show (cell h n == Cell.present) = false by simpa using p, Bool.false_and, Bool.false_and]
   · show puzzled s p = puzzled h p
-    rw [Bool.eq_iff_iff, puzzled_iff, puzzled_iff]; unfold Unreadable Out MayWrite
-    simp only [newer, near, granted_near (a := s) (b := h) fun r _ => rules r, barred_near (a := s) (b := h) fun r _ _ => rules r]
+    rw [Bool.eq_iff_iff, puzzled_iff, puzzled_iff]; unfold Unreadable Out
+    simp only [newer, near, cn, barred_eq (counts_same rules) (backed_same rules)]
   · intro w f
     show f ∈ give s w ↔ f ∈ give h w
     unfold give; rw [List.mem_eraseDups, List.mem_eraseDups, List.mem_filter, List.mem_filter, released_same acts rules]
@@ -501,23 +501,17 @@ theorem live_newer {me : Who} {steps : List Step} {x : Edit} : Newer (now me [] 
 
 /-! ### What a new rule or a new act can change -/
 
-theorem skip {h : List Fact} {r : Rule} {Q : Rule → Prop} (no : ¬ Q r) : ∀ s, Q s → (Ruled h s ↔ Ruled (.rule r :: h) s) := fun _ q =>
-  ⟨ruled_old, fun hs => (ruled_cases hs).resolve_left fun e => no (e ▸ q)⟩
-/-- A rule that touches nothing that `e` rests on changes nothing for `e`. -/
-theorem rule_elsewhere {h : List Fact} {e : Edit} {r : Rule} (off : ∀ y, Under h e y → ¬ Touches h r y) : Good h e ↔ Good (.rule r :: h) e :=
-  local_good (Under h e) (fun _ _ _ _ => said_rule.symm) (fun _ u _ m s => under_closed u m s)
-    (fun y u _ => allowed_near (skip fun a => off y u (.inl a))) (fun y u _ some => recall_near (skip fun a => off y u (.inr ⟨a, some⟩))) e (.inl rfl)
-theorem not_theirs {h : List Fact} {r : Rule} {y : Edit} (ne : y.author ≠ r.who) : ¬ Touches h r y := fun t => ne (t.elim (·.2.1.symm) (·.1.2.1.symm))
-/-- Acts that `e` and its foundations never mention, and rules that are not the founder's, change nothing for `e`. -/
-theorem acts_elsewhere {h k : List Fact} {e : Edit} (rules : ∀ r, r.by_ = founder → (Ruled h r ↔ Ruled k r)) (more : ∀ x, Said h x → Said k x)
+theorem counts_act {h : List Fact} {x : Edit} (r : Rule) : Counts (.said x :: h) r ↔ Counts h r := counts_same (fun _ => ruled_said) r
+theorem backed_act {h : List Fact} {x : Edit} (r : Rule) : Backed (.said x :: h) r ↔ Backed h r := backed_same (fun _ => ruled_said) r
+/-- Acts that `e` and its foundations never mention change nothing for `e`, and neither do rules that do not count and never could. -/
+theorem acts_elsewhere {h k : List Fact} {e : Edit} (cn : ∀ r, Counts h r ↔ Counts k r) (bk : ∀ r, Backed h r ↔ Backed k r) (more : ∀ x, Said h x → Said k x)
     (off : ∀ x, Said k x → ¬ Said h x → ¬ Mentions h e x.name) : (Good h e ↔ Good k e) ∧ (Bad h e ↔ Bad k e) := by
   refine local_answer (Under h e) (fun y u z m => ⟨more z, fun s => ?_⟩) (fun _ u _ m s => under_closed u m s)
-    (fun y _ _ => barred_near fun r _ a => rules r a.1.1) (fun y _ _ => allowed_near fun r a => rules r a.1.1)
-    (fun y _ _ _ => recall_near fun r a => rules r a.1.1) e (.inl rfl)
+    (fun y _ _ => by rw [barred_eq cn bk]) (fun y _ _ => by unfold MayWrite; rw [allowed_eq cn]) (fun y _ _ _ => by rw [recall_eq cn]) e (.inl rfl)
   exact Classical.byContradiction fun no => off z s no ⟨y, u, m⟩
 theorem act_elsewhere {h : List Fact} {e x : Edit} (off : ¬ Mentions h e x.name) :
     (Good h e ↔ Good (.said x :: h) e) ∧ (Bad h e ↔ Bad (.said x :: h) e) :=
-  acts_elsewhere (fun _ _ => ruled_said.symm) (fun _ s => said_cons.mpr (.inr s))
+  acts_elsewhere (fun r => (counts_act r).symm) (fun r => (backed_act r).symm) (fun _ s => said_cons.mpr (.inr s))
     (fun _ s no => ((said_cons.mp s).resolve_right no).1 ▸ off)
 theorem under_mono {a b : List Fact} (sub : ∀ x, Said a x → Said b x) {e y : Edit} (u : Under a e y) : Under b e y := by
   rcases u with e | ⟨r, s⟩
@@ -544,17 +538,12 @@ theorem under_good_of {h : List Fact} (one : ∀ x y, Said h x → Said h y → 
 theorem under_good {h : List Fact} (one : OneName h) {e y : Edit} (g : Good h e) (u : Under h e y) : Good h y := under_good_of (fun _ _ => one.said) g u
 theorem known_append {a b : List Fact} {n : Name} (k : Known a n) : Known (a ++ b) n := by
   obtain ⟨x, sx, nx⟩ := k; exact ⟨x, said_append.mpr (.inl sx), nx⟩
-/-- Permission goes on holding when more arrives, unless an ending does. -/
-theorem stands_grows {a b : List Fact} {w p k n r} (more : ∀ r, Ruled a r → Ruled b r) (still : ∀ d, Ruled b d → About d w p k → d.allow = false → Ruled a d)
-    (st : Stands a w p k n r) : Stands b w p k n r :=
-  ⟨more r st.1, st.2.1, st.2.2.1, st.2.2.2.1, fun d ⟨hd, ab, al, no⟩ => st.2.2.2.2 d ⟨still d hd ab al, ab, al, fun c hc => no c (more c hc)⟩⟩
-/-- What counts goes on counting when more arrives, unless a refusal by the founder does. -/
-theorem good_grows {a b : List Fact} (one : OneName (a ++ b)) (only : ∀ r, Ruled b r → r.allow = true ∨ r.by_ ≠ founder) :
+/-- What counts goes on counting when more arrives, unless a refusal comes to count. -/
+theorem good_grows {a b : List Fact} (one : OneName (a ++ b)) (still : ∀ d, Counts (a ++ b) d → d.allow = false → Counts a d) :
     ∀ {e}, Good a e → Good (a ++ b) e := by
   intro e g
-  have more : ∀ r, Ruled a r → Ruled (a ++ b) r := fun _ hr => ruled_append.mpr (.inl hr)
-  have still : ∀ {w p k}, ∀ d, Ruled (a ++ b) d → About d w p k → d.allow = false → Ruled a d := fun d hd ab al =>
-    (ruled_append.mp hd).resolve_right fun hd => (only _ hd).elim (fun t => by rw [al] at t; cases t) fun nf => nf ab.1.1
+  have up := grows (fun _ hr => ruled_append.mpr (.inl hr)) still
+  have st : ∀ {w p k n r}, Stands a w p k n r → Stands (a ++ b) w p k n r := stands_grows (fun q _ _ => up q) fun d _ _ => still d
   induction g with
   | mk e made straight may back covered found here rest ih =>
     have known : ∀ x, Said (a ++ b) x → x.name ∈ e.covers → Said a x := fun x sx m => by
@@ -563,27 +552,36 @@ theorem good_grows {a b : List Fact} (one : OneName (a ++ b)) (only : ∀ r, Rul
     refine .build made (fun x sx => ?_) ?_ (fun ⟨x, sx, m, ne⟩ => ?_) (fun n hn => known_append (covered n hn))
       fun n hn => ⟨found n, said_append.mpr (.inl (here n hn).1), (here n hn).2, ih n hn⟩
     · exact ⟨fun q => (straight x (known x sx q)).1 q, fun q => (straight x (known x sx (undone_covered made q))).2 q⟩
-    · exact may.imp id fun ⟨r, st⟩ => ⟨r, stands_grows more still st⟩
-    · exact (back ⟨x, known x sx (lifts_covers m), m, ne⟩).imp id fun ⟨r, st, pa⟩ => ⟨r, stands_grows more still st, pa⟩
+    · exact may.imp id fun ⟨r, s⟩ => ⟨r, st s⟩
+    · exact (back ⟨x, known x sx (lifts_covers m), m, ne⟩).imp id fun ⟨r, s, pa⟩ => ⟨r, st s, pa⟩
 theorem same_cons (h : List Fact) (f : Fact) : Same (f :: h) (h ++ [f]) := fun g => by simp [or_comm]
 theorem good_after_act {h : List Fact} {x e : Edit} (one : OneName (.said x :: h)) (g : Good h e) : Good (.said x :: h) e := by
   have s := same_cons h (.said x)
-  exact (good_same (Same.said s) (Same.ruled s) e).mpr (good_grows (one.fewer fun f => (s f).mpr) (fun r m => by simp [Ruled] at m) g)
+  exact (good_same (Same.said s) (Same.ruled s) e).mpr (good_grows (one.fewer fun f => (s f).mpr) (fun d c _ => (counts_same (fun r => by simp [Ruled]) d).mp c) g)
 
-/-- Acts that do not count, and that nobody was waiting to hear of, and rules that are not the founder's leave every other judgement as it was. -/
+/-- Rules that do not count leave those that do as they were, and rules that never could leave alone those that once could. -/
+theorem counts_quiet {h more : List Fact} (quiet : ∀ r, Ruled more r → ¬ Counts (h ++ more) r) (r) : Counts (h ++ more) r ↔ Counts h r :=
+  (between (fun _ hr => ruled_append.mpr (.inl hr)) (fun r c => (ruled_append.mp c.here).resolve_right fun hr => quiet r hr c) r).symm
+theorem backed_between {h g : List Fact} (less : ∀ r, Ruled g r → Ruled h r) (all : ∀ r, Backed h r → Ruled g r) (r) : Backed g r ↔ Backed h r := by
+  refine ⟨backed_mono less, fun b => ?_⟩
+  induction b with
+  | first r hr is f => exact .first r (all r (.first r hr is f)) is f
+  | under r a hr is g wi b ih => exact .under r a (all r (.under r a hr is g wi b)) is g wi ih
+theorem backed_quiet {h more : List Fact} (quiet : ∀ r, Ruled more r → ¬ Backed (h ++ more) r) (r) : Backed (h ++ more) r ↔ Backed h r :=
+  (backed_between (fun _ hr => ruled_append.mpr (.inl hr)) (fun r c => (ruled_append.mp c.here).resolve_right fun hr => quiet r hr c) r).symm
+/-- Acts that do not count, and that nobody was waiting to hear of, and rules that do not count leave every other judgement as it was. -/
 theorem uncounted {h more : List Fact} (one : OneName (h ++ more)) (bad : ∀ x, Said more x → ¬ Good (h ++ more) x)
-    (quiet : ∀ r, Ruled more r → r.by_ ≠ founder) (free : ∀ x, Said more x → Unawaited h x) :
+    (quiet : ∀ r, Ruled more r → ¬ Counts (h ++ more) r) (free : ∀ x, Said more x → Unawaited h x) :
     ∀ y, (Said (h ++ more) y ∧ Good (h ++ more) y) ↔ (Said h y ∧ Good h y) := by
-  have back : ∀ r, r.by_ = founder → (Ruled (h ++ more) r ↔ Ruled h r) := fun r f =>
-    ⟨fun hr => (ruled_append.mp hr).resolve_right fun hr => quiet r hr f, fun hr => ruled_append.mpr (.inl hr)⟩
-  refine fun y => ⟨?_, fun ⟨s, g⟩ => ⟨said_append.mpr (.inl s), good_grows one (fun r hr => .inr (quiet r hr)) g⟩⟩
+  have back := counts_quiet quiet
+  refine fun y => ⟨?_, fun ⟨s, g⟩ => ⟨said_append.mpr (.inl s), good_grows one (fun d c _ => (back d).mp c) g⟩⟩
   rintro ⟨sy, g⟩
   induction g with
   | mk e made straight may lift covered found here rest ih =>
     have ge : Good (h ++ more) e := .mk e made straight may lift covered found here rest
     have se : Said h e := (said_append.mp sy).resolve_right fun q => bad e q ge
-    refine ⟨se, .build made (fun t st => straight t (said_append.mpr (.inl st))) ((allowed_near fun r a => back r a.1.1).mp may)
-      (fun ⟨x, sx, q⟩ => (recall_near fun r a => back r a.1.1).mp (lift ⟨x, said_append.mpr (.inl sx), q⟩)) ?_ ?_⟩
+    refine ⟨se, .build made (fun t st => straight t (said_append.mpr (.inl st))) (by unfold MayWrite; rw [← allowed_eq back]; exact may)
+      (fun ⟨x, sx, q⟩ => by rw [← recall_eq back]; exact lift ⟨x, said_append.mpr (.inl sx), q⟩) ?_ ?_⟩
     · intro n hn
       obtain ⟨t, st, nt⟩ := covered n hn
       rcases said_append.mp st with st | st
@@ -592,19 +590,56 @@ theorem uncounted {h more : List Fact} (one : OneName (h ++ more)) (bad : ∀ x,
     · intro n hn
       have q := ih n hn (here n hn).1
       exact ⟨found n, q.1, (here n hn).2, q.2⟩
+/-- What could once be made would count for somebody who had heard only of the permissions behind it. -/
+theorem backed_counts {h : List Fact} {r : Rule} (b : Backed h r) : ∃ g, (∀ s, Ruled g s → Ruled h s) ∧ Counts g r := by
+  let g := h.filter fun | .rule q => q.allow || q == r | _ => false
+  have mem : ∀ q, Ruled g q ↔ Ruled h q ∧ (q.allow = true ∨ q = r) := fun q => by unfold Ruled g; rw [List.mem_filter]; simp [and_right_comm]
+  have main : ∀ {q}, Backed h q → q.level ≤ r.level → q.allow = true ∨ q = r → Counts g q := by
+    intro q b; induction b with
+    | first q hr is f => exact fun _ x => _root_.Ecrdt.counts_iff.mpr ⟨⟨(mem q).mpr ⟨hr, x⟩, is⟩, .inl f⟩
+    | under q a hr is gives wi _ ih =>
+      intro le x
+      have hi := lower gives.1.1 gives.2.1
+      refine _root_.Ecrdt.counts_iff.mpr ⟨⟨(mem q).mpr ⟨hr, x⟩, is⟩, .inr ⟨a, ⟨ih (by have := wi.1; omega) (.inl gives.2.1), gives.1, gives.2.1,
+        fun c hc => .inl (gives.2.2 c hc), a, .inl rfl, fun d hd en => ?_⟩, wi⟩⟩
+      -- The only ending there is `r`, and it does not reach so high.
+      have : d = r := ((mem d).mp hd.1.here).2.resolve_left (by rw [hd.2.2.1]; nofun)
+      subst this; exact absurd en.1 (by have := wi.1; omega)
+  exact ⟨g, fun s hs => ((mem s).mp hs).1, main b (Nat.le_refl _) (.inr rfl)⟩
 /-- So whatever was lifted from an item still is, and nothing else. -/
 theorem raised_uncounted {h more : List Fact} (one : OneName (h ++ more)) (bad : ∀ x, Said more x → ¬ Good (h ++ more) x)
-    (quiet : ∀ r, Ruled more r → r.by_ ≠ founder) (free : ∀ x, Said more x → Unawaited h x) {x : Edit} (sx : Said h x) (gx : Good h x) (n : Name) :
-    Raised (h ++ more) x n ↔ Raised h x n := by
-  have both := uncounted one bad quiet free
-  have back : ∀ r, r.by_ = founder → (Ruled (h ++ more) r ↔ Ruled h r) := fun r f =>
-    ⟨fun hr => (ruled_append.mp hr).resolve_right fun hr => quiet r hr f, fun hr => ruled_append.mpr (.inl hr)⟩
-  have by_ : ∀ {y : Edit} r, r.by_ = founder → (Ruled (heardBy y (h ++ more)) r ↔ Ruled (heardBy y h) r) := fun r f => by rw [ruled_by, ruled_by, back r f]
+    (never : ∀ r g, Ruled more r → (∀ s, Ruled g s → Ruled (h ++ more) s) → ¬ Counts g r) (free : ∀ x, Said more x → Unawaited h x)
+    {x : Edit} (sx : Said h x) (gx : Good h x) (n : Name) : Raised (h ++ more) x n ↔ Raised h x n := by
+  have both := uncounted one bad (fun r hr => never r _ hr fun _ => id) free
+  -- What its author had heard of is the same, but for rules that never could be made.
+  have old : ∀ {g : List Fact}, (∀ r, Ruled g r → Ruled (h ++ more) r) → ∀ r, Counts g r ∨ Backed g r → Ruled h r := fun s r b =>
+    (ruled_append.mp (s r (b.elim Counts.here Backed.here))).resolve_right fun hr => b.elim (never r _ hr s) fun b =>
+      have ⟨g, t, c⟩ := backed_counts b; never r g hr (fun q m => s q (t q m)) c
+  have nm : ∀ {y : Edit} r, Counts (named y (h ++ more)) r ↔ Counts (named y h) r := fun {y} r => (between
+    (fun r m => ruled_named.mpr ((ruled_named.mp m).imp (fun hr => ruled_append.mpr (.inl hr)) id))
+    (fun r c => ruled_named.mpr ⟨old (fun r m => (ruled_named.mp m).1) r (.inl c), (ruled_named.mp c.here).2⟩) r).symm
+  have cn : ∀ {y : Edit} r, Counts (heardBy y (h ++ more)) r ↔ Counts (heardBy y h) r := fun r => by
+    rw [counts_heard, counts_heard, nm]
+  have beside : ∀ {y : Edit} r, Counts (.rule r :: named y (h ++ more)) r ↔ Counts (.rule r :: named y h) r := fun {y} r => by
+    rw [_root_.Ecrdt.counts_iff, _root_.Ecrdt.counts_iff]
+    refine and_congr (by simp [Ruled]) (or_congr Iff.rfl (exists_congr fun a => and_congr_left fun wi => ?_))
+    rw [above_stands wi.1, above_stands wi.1]; exact stands_level fun q _ => nm q
+  have by_ : ∀ {y : Edit} r, Ruled h r → (Ruled (heardBy y (h ++ more)) r ↔ Ruled (heardBy y h) r) := fun r hr => by
+    rw [ruled_by, ruled_by, beside]; exact and_congr (iff_of_true (ruled_append.mpr (.inl hr)) hr) Iff.rfl
+  have less : ∀ {y : Edit} r, Ruled (heardBy y h) r → Ruled (heardBy y (h ++ more)) r := fun r m => (by_ r (ruled_by.mp m).1).mpr m
+  have bk : ∀ {y : Edit} r, Backed (heardBy y (h ++ more)) r ↔ Backed (heardBy y h) r := fun {y} r => (backed_between less
+    (fun r b => (by_ r (old (fun r m => (ruled_by.mp m).1) r (.inr b))).mp b.here) r).symm
   unfold Raised; simp only [← and_assoc, both]
   refine exists_congr fun y => and_congr Iff.rfl (or_congr Iff.rfl (and_congr Iff.rfl (and_congr Iff.rfl (and_congr ?_ (and_congr ?_ ?_)))))
-  · exact hole_near fun r o => back r o.1
+  · unfold NoHole; simp only [cn]
+    refine forall_congr' fun r => forall_congr' fun s => forall_congr' fun _ => ⟨fun q hs o m => ?_, fun q hs o m => ?_⟩
+    · exact (by_ s hs).mp (q (ruled_append.mpr (.inl hs)) o m)
+    · rcases ruled_append.mp hs with hs | hm
+      · exact (by_ s hs).mpr (q hs o m)
+      · refine ruled_by.mpr ⟨hs, o.1, .inr (never s _ hm fun t ht => ?_)⟩
+        exact (ruled_cases ht).elim (fun e => e ▸ hs) fun ht => (ruled_named.mp ht).1
   · have one' : OneName h := one.fewer fun f q => List.mem_append.mpr (.inl q)
-    refine (acts_elsewhere (h := heardBy y h) (k := heardBy y (h ++ more)) (fun r f => (by_ r f).symm)
+    refine (acts_elsewhere (h := heardBy y h) (k := heardBy y (h ++ more)) (fun r => (cn r).symm) (fun r => (bk r).symm)
       (fun z sz => said_by.mpr (said_append.mpr (.inl (said_by.mp sz)))) fun z sz no => mentions_by ?_).2.symm
     rintro ⟨v, u, m⟩
     have sz' := (said_append.mp (said_by.mp sz)).resolve_left fun q => no (said_by.mpr q)
@@ -614,7 +649,7 @@ theorem raised_uncounted {h more : List Fact} (one : OneName (h ++ more)) (bad :
       have : z = w := one.said (said_append.mpr (.inr sz')) (said_append.mpr (.inl sw)) nw.symm
       exact no (said_by.mpr (this ▸ sw))
     · exact free z sz' v sv m
-  · exact allowed_near fun r a => by_ r a.1.1
+  · rw [allowed_eq cn]
 theorem cell_after_uncounted {h : List Fact} {x : Edit} (one : OneName (.said x :: h)) (bad : ¬ Good (.said x :: h) x)
     (free : Unawaited h x) (n : Name) (live : made h n (ok h) = true) : cell (.said x :: h) n = cell h n := by
   have s := same_cons h (.said x)
@@ -622,14 +657,14 @@ theorem cell_after_uncounted {h : List Fact} {x : Edit} (one : OneName (.said x 
   have only : ∀ y, Said [.said x] y → y = x := fun y sy => ((said_cons.mp sy).resolve_right fun q => (by cases q.1)).1
   have one' : OneName (h ++ [.said x]) := one.fewer fun f => (s f).mpr
   have bad' : ∀ y, Said [.said x] y → ¬ Good (h ++ [.said x]) y := fun y sy g => bad (only y sy ▸ (good_same (Same.said s) (Same.ruled s) y).mpr g)
-  have quiet : ∀ r, Ruled [.said x] r → r.by_ ≠ founder := fun r hr => by simp [Ruled] at hr
+  have quiet : ∀ {P : Rule → Prop} r, Ruled [.said x] r → P r := fun r hr => by simp [Ruled] at hr
   have free' : ∀ y, Said [.said x] y → Unawaited h y := fun y sy => only y sy ▸ free
   have both := uncounted one' bad' quiet free'
   have er : erased (h ++ [.said x]) n = erased h n := by
     rw [Bool.eq_iff_iff, erased_iff, erased_iff]; simp only [← and_assoc, both]
   have hi : hidden (h ++ [.said x]) n = hidden h n := by
     rw [Bool.eq_iff_iff, hidden_iff, hidden_iff]; simp only [← and_assoc, both]
-    exact exists_congr fun y => and_congr_right fun q => not_congr (raised_uncounted one' bad' quiet free' q.1.1 q.1.2 n)
+    exact exists_congr fun y => and_congr_right fun q => not_congr (raised_uncounted one' bad' (fun r _ hr => (quiet (P := fun _ => False) r hr).elim) free' q.1.1 q.1.2 n)
   have md : made (h ++ [.said x]) n (ok (h ++ [.said x])) = true := by
     obtain ⟨y, sy, ny, my, oy⟩ := made_iff.mp live
     have q := (both y).mpr ⟨sy, (ok_iff ..).mp oy⟩

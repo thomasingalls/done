@@ -42,42 +42,94 @@ structure WellMade (e : Edit) : Prop where
 def Straight (h : List Fact) (e : Edit) : Prop := ∀ x, Said h x →
   (x.name ∈ e.covers → x.part = e.part) ∧ (e.undoes = some x.name → x.author = e.author)
 
-/-- A rule by the founder about this part. One that mentions a name as large as its own is no rule. -/
-def Rule.On (r : Rule) (p : Part) : Prop := r.by_ = founder ∧ r.part = p ∧ ∀ n ∈ r.heard, n < r.name
-def About (r : Rule) (w : Who) (p : Part) (k : Kind) : Prop := r.On p ∧ r.who = w ∧ r.kind = k
-/-- The founder's rule of this name about this part has arrived. -/
-def Heard (h : List Fact) (p : Part) (n : Name) : Prop := ∃ r, Ruled h r ∧ r.On p ∧ r.name = n
-
-/-- What an act says of itself: its name, and the names of the permissions it was made under. -/
+/-- What an act or a rule says of itself: its name, and the names of the permissions it was made under. -/
 structure Cite where
   act : Name
   permits : List Name
 abbrev Cited := Option Cite
 def Edit.cited (e : Edit) : Cited := some ⟨e.name, e.permits⟩
-/-- A permission covers what cites it, and what it lists. Asked about no act in particular, it says what may be done from now on. -/
+def Rule.cited (r : Rule) : Cited := some ⟨r.name, r.permits⟩
+
+/-! ### Which rules count
+
+    A rule is something that its maker did, as an act is. An act takes the right to change its part, and a rule the right to manage it. What it takes for a
+    right to hold is written once, for both. `ok` says there which rules count. -/
+
+/-- Something that can be a rule about this part. It mentions no name as large as its own, the founder's come from the top, and a permission puts whoever
+    it is for below its maker. -/
+def Rule.On (r : Rule) (p : Part) : Prop :=
+  r.part = p ∧ (∀ n ∈ r.permits ++ r.heard, n < r.name) ∧ (r.by_ = founder → r.level = 0) ∧ (r.allow = true → r.level < r.seat)
+def About (r : Rule) (w : Who) (p : Part) (k : Kind) : Prop := r.On p ∧ r.who = w ∧ r.kind = k
+/-- It was made under the permission `r`. Asked about nothing in particular, that is so of whatever is done from now on. -/
+def CitedBy (r : Rule) (n : Cited) : Prop := ∀ c, n = some c → r.name ∈ c.permits
+/-- A permission covers what cites it, and what it lists. -/
 def Covers (r : Rule) (n : Cited) : Prop := ∀ c, n = some c → r.name ∈ c.permits ∨ c.act ∈ r.known
-/-- The founder needs no permission. Anyone else has one on record that covers this. -/
-def Granted (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Cited) : Prop :=
-  w = founder ∨ ∃ r, Ruled h r ∧ About r w p k ∧ r.allow = true ∧ Covers r n
-/-- `d` ends this right, and no other refusal took its place. One takes the place of another if its maker had heard of it, and then it alone says what is
+/-- `r` sets the ending `d` aside: its maker had heard of `d`, and stands above whoever made it, or made it too and stands no lower now. -/
+def Over (r d : Rule) : Prop := d.name ∈ r.heard ∧ r.level ≤ d.level ∧ (r.by_ = d.by_ ∨ r.level < d.level)
+/-- The permission `r` goes on from an earlier one, `b`: its maker had heard of `b`, and it gives the same right as `b` did, and no more. -/
+def Rule.GoesOn (r b : Rule) : Prop :=
+  b.name ∈ r.heard ∧ About b r.who r.part r.kind ∧ b.allow = true ∧ b.seat ≤ r.seat ∧ (r.past = true → b.past = true)
+
+/-- The ending `d` reaches what the permission `r` gave: it comes from above the place that `r` gave, and `r` does not name it, or neither `r` nor `b` may set
+    it aside. Here `b` is an earlier permission that `r` goes on from. Alice put Bob out, and later let him in again. Then Mallory puts him out. Carol stands
+    above Mallory and below Alice, and can let him in, because Alice has settled herself what she had done. -/
+def Reaches (d r b : Rule) : Prop := d.level < r.seat ∧ ¬ (d.name ∈ r.heard ∧ (Over r d ∨ Over b d))
+section
+variable (ok : Rule → Prop)
+/-- `b` is the permission `r` itself. Or it is an earlier one that counts and that `r` goes on from, and this was made under `r`. What `r` only lists has to
+    get past every ending by the strength of `r` alone. -/
+def ThroughBy (r : Rule) (n : Cited) (b : Rule) : Prop := b = r ∨ CitedBy r n ∧ ok b ∧ r.GoesOn b
+def GrantedBy (w : Who) (p : Part) (k : Kind) (n : Cited) : Prop := w = founder ∨ ∃ r, ok r ∧ About r w p k ∧ r.allow = true ∧ Covers r n
+def EndingBy (w : Who) (p : Part) (k : Kind) (d : Rule) : Prop :=
+  ok d ∧ About d w p k ∧ d.allow = false ∧ ∀ c, ok c → About c w p k → c.allow = false → ¬ Over c d
+def StandsBy (w : Who) (p : Part) (k : Kind) (n : Cited) (r : Rule) : Prop := ok r ∧ About r w p k ∧ r.allow = true ∧ Covers r n ∧
+  ∃ b, ThroughBy ok r n b ∧ ∀ d, EndingBy ok w p k d → Reaches d r b → ∃ c, n = some c ∧ c.act ∈ d.known
+end
+/-- `r` claims no more than the permission `a` gave its maker: no higher place, and what was deleted there only if `a` includes that. -/
+def Rule.Within (r a : Rule) : Prop := a.seat ≤ r.level ∧ (r.past = true → a.past = true)
+/-- Which rules from the first `m` heights count. Whether one does depends only on rules from higher up. -/
+def CountsTo (h : List Fact) : Nat → Rule → Prop
+  | 0, _ => False
+  | m + 1, r => (Ruled h r ∧ r.On r.part) ∧ (r.by_ = founder ∨ ∃ a, StandsBy (CountsTo h m) r.by_ r.part .manage r.cited a ∧ r.Within a)
+/-- **This rule is in force.** The founder's always are. Anybody else's is if a permission to manage that part stands for its maker, for this very rule, and
+    the rule stays within it. `counts_iff` below says just that. -/
+def Counts (h : List Fact) (r : Rule) : Prop := CountsTo h (r.level + 1) r
+/-- Its maker was once allowed to make it: the permission that it was made under is here, and so is the one that this was made under, and so on up to the
+    founder. Whether any of them was ended since is not asked. -/
+inductive Backed (h : List Fact) : Rule → Prop where
+  | first (r : Rule) (here : Ruled h r) (is : r.On r.part) (by_ : r.by_ = founder) : Backed h r
+  | under (r a : Rule) (here : Ruled h r) (is : r.On r.part) (gives : About a r.by_ r.part .manage ∧ a.allow = true ∧ CitedBy a r.cited) (within : r.Within a)
+      (rest : Backed h a) : Backed h r
+
+/-- A rule of this name about this part has arrived, whether or not it counts. -/
+def Heard (h : List Fact) (p : Part) (n : Name) : Prop := ∃ r, Ruled h r ∧ r.On p ∧ r.name = n
+/-- A rule of this name about this part counts. -/
+def InForce (h : List Fact) (p : Part) (n : Name) : Prop := ∃ r, Counts h r ∧ r.part = p ∧ r.name = n
+/-- This was made under a permission that somebody could once give, and that does not count: whoever gave it is out, or whoever let them in. That such a
+    permission lists something says nothing. Otherwise somebody who is out could have the work of others refused that only waits for its own permission. -/
+def Fallen (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Cited) : Prop := ∃ r, Backed h r ∧ ¬ Counts h r ∧ About r w p k ∧ r.allow = true ∧ CitedBy r n
+/-- The founder needs no permission. Anyone else has one on record that counts and covers this, or made this under one that has fallen. -/
+def Granted (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Cited) : Prop := GrantedBy (Counts h) w p k n ∨ Fallen h w p k n
+/-- `d` ends this right, and no other refusal took its place. One takes the place of another if it may set it aside, and then it alone says what is
     still honoured, which can be more than before, or less. -/
-def Ending (h : List Fact) (w : Who) (p : Part) (k : Kind) (d : Rule) : Prop :=
-  Ruled h d ∧ About d w p k ∧ d.allow = false ∧ ∀ c, Ruled h c → About c w p k → c.allow = false → d.name ∉ c.heard
-/-- `r` is such a permission and holds: whoever gave it had heard of every ending of this right, except of those that honour this act anyway. So an
-    ending prevails over a permission that did not know of it, whichever arrives first. Two endings made apart honour only what both do. And one
-    permission that holds is enough, however many others do not (RIGHTS-39). -/
-abbrev Stands (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Cited) (r : Rule) : Prop :=
-  Ruled h r ∧ About r w p k ∧ r.allow = true ∧ Covers r n ∧ ∀ d, Ending h w p k d → d.name ∈ r.heard ∨ ∃ c, n = some c ∧ c.act ∈ d.known
+def Ending (h : List Fact) : Who → Part → Kind → Rule → Prop := EndingBy (Counts h)
+abbrev Through (h : List Fact) : Rule → Cited → Rule → Prop := ThroughBy (Counts h)
+/-- `r` is such a permission, counts, and holds: every ending of this right that reaches it honours this act anyway. So an ending prevails over a permission
+    from below it that did not know of it, whichever arrives first. Two endings made apart honour only what both do. And one permission that holds is enough,
+    however many others do not (RIGHTS-39). It has to deal with all the endings, by itself and at most one earlier permission. If Alice's phone and her laptop
+    each put Bob out, and each let him in again and name only their own ending, he is out, and Carol, below her, cannot change that. -/
+abbrev Stands (h : List Fact) : Who → Part → Kind → Cited → Rule → Prop := StandsBy (Counts h)
 def Allowed (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Cited) : Prop := w = founder ∨ ∃ r, Stands h w p k n r
 /-- They may read what was deleted there: the founder, and whoever has a permission to read that includes it. -/
 def MayRecall (h : List Fact) (w : Who) (p : Part) (n : Cited) : Prop := w = founder ∨ ∃ r, Stands h w p .read n r ∧ r.past = true
-/-- A rule of this name about this person and this part has arrived. -/
-def Arrived (h : List Fact) (w : Who) (p : Part) (m : Name) : Prop := ∃ r k, Ruled h r ∧ About r w p k ∧ r.name = m
-/-- An ending does not list this act, and either a permission that covers it is here, or every permission that it cites is. If the one that would cover it
-    is still missing, nobody can say what its maker had heard of, so nothing is decided. If somebody who is out cites one that they made up, or that is not
-    theirs, their act waits for ever and never counts. -/
+/-- A rule of this name about this person and this part has arrived, with all that says that it could once be made. -/
+def Arrived (h : List Fact) (w : Who) (p : Part) (m : Name) : Prop := ∃ r k, Backed h r ∧ About r w p k ∧ r.name = m
+/-- Something here shuts this act out. An ending does not list it, and either a permission that counts covers it, or every permission that it cites is here.
+    Or one that it cites has fallen. If the one that would cover it is still missing, nobody can say what its maker had heard of, so nothing is decided. If
+    somebody who is out cites one that they made up, or that is not theirs, their act waits for ever and never counts. -/
 def Barred (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Cited) : Prop :=
-  (∃ d, Ending h w p k d ∧ ∀ c, n = some c → c.act ∉ d.known) ∧ (Granted h w p k n ∨ ∀ c, n = some c → ∀ m ∈ c.permits, Arrived h w p m)
+  (∃ d, Ending h w p k d ∧ ∀ c, n = some c → c.act ∉ d.known) ∧ (GrantedBy (Counts h) w p k n ∨ ∀ c, n = some c → ∀ m ∈ c.permits, Arrived h w p m) ∨
+    Fallen h w p k n
 def MayWrite (h : List Fact) (e : Edit) : Prop := Allowed h e.author e.part .write e.cited
 /-- It brings back something that somebody else deleted. -/
 def Recalls (h : List Fact) (e : Edit) : Prop := ∃ x, Said h x ∧ x.name ∈ e.lifts ∧ x.author ≠ e.author
@@ -86,8 +138,8 @@ def Recalls (h : List Fact) (e : Edit) : Prop := ∃ x, Said h x ∧ x.name ∈ 
 def MayReverse (h : List Fact) (e : Edit) : Prop := Recalls h e → MayRecall h e.author e.part e.cited
 /-- An ending that is here shuts this act out: it lacks the right to change its part, or the right to read what was deleted there. -/
 def Out (h : List Fact) (e : Edit) : Kind → Prop
-  | .write => Barred h e.author e.part .write e.cited ∧ ¬ MayWrite h e
   | .read => Barred h e.author e.part .read e.cited ∧ ¬ MayRecall h e.author e.part e.cited
+  | k => Barred h e.author e.part k e.cited ∧ ¬ Allowed h e.author e.part k e.cited
 def Member (h : List Fact) (w : Who) : Prop := w = founder ∨ ∃ p k, Allowed h w p k none
 
 inductive Good (h : List Fact) : Edit → Prop where
@@ -112,13 +164,37 @@ def Under (h : List Fact) (e y : Edit) : Prop := y = e ∨ (Rests h e y.name ∧
 /-- `n` is named somewhere in `e` or in what it rests on. -/
 def Mentions (h : List Fact) (e : Edit) (n : Name) : Prop := ∃ y, Under h e y ∧ n ∈ y.names
 
+/-- The rights that something takes, and for what. `first` says which it takes by itself. Whoever takes a right takes with it the right to manage of everybody
+    who made a rule about that right, for that rule, if it is one of those that matter. -/
+inductive Takes (matters : Rule → Prop) (first : Who → Part → Kind → Cite → Prop) : Who → Part → Kind → Cite → Prop where
+  | first (w p k c) (is : first w p k c) : Takes matters first w p k c
+  | rule (r : Rule) (c) (about : Takes matters first r.who r.part r.kind c) (is : matters r) : Takes matters first r.by_ r.part .manage ⟨r.name, r.permits⟩
+/-- `e` rests on the right `k` of `w` in part `p`, used for what `c` names: to change a part, for an act; to read there, for one that brings back what
+    somebody else deleted; or to manage it, for a rule about such a right. What matters are the rules that count in `h`, or do in `later`, which has the
+    same acts. What somebody without the right to manage says about others matters to nobody. -/
+def Uses (h later : List Fact) (e : Edit) : Who → Part → Kind → Cite → Prop :=
+  Takes (fun r => Counts h r ∨ Counts later r) fun w p k c =>
+    ∃ y, Under h e y ∧ y.author = w ∧ y.part = p ∧ y.cited = some c ∧ (k = .write ∨ k = .read ∧ Recalls h y)
+/-- The rule `r` is about `w`, or about the right to manage of somebody whose word decides, or could, what `w` may do. -/
+inductive Concerns (h : List Fact) (w : Who) : Rule → Prop where
+  | about (r : Rule) (is : r.who = w) : Concerns h w r
+  | decides (r s : Rule) (made : r.who = s.by_) (part : r.part = s.part) (kind : r.kind = .manage) (here : Ruled h s) (more : Concerns h w s) : Concerns h w r
+/-- A refusal that was here, and did not count, does with `k`. Only somebody who manages can bring that about: by letting in whoever made it, or by taking the
+    place of what had shut it out. -/
+def Wakes (h k : List Fact) : Prop := ∃ d, Ruled h d ∧ d.allow = false ∧ ¬ Counts h d ∧ Counts k d
+
 /-- What `y` says that its author had heard of: the rules on its list, and the permissions that it was made under. -/
 def Edit.told (y : Edit) : List Name := y.permits ++ y.heard
-/-- The history with only those rules, and only if they are about its own part. -/
-def heardBy (y : Edit) (h : List Fact) : List Fact := h.filter fun | .rule r => y.told.contains r.name && r.part == y.part | _ => true
-/-- Whatever the makers of those rules had heard of, if it is here, is among them too. Otherwise somebody who was let in without the past could leave out
-    the one rule that took a deletion in, and so read what it deleted. A rule that nobody has leaves no hole. They could just as well have named it. -/
-def NoHole (h : List Fact) (y : Edit) : Prop := ∀ r, Ruled h r → r.On y.part → r.name ∈ y.told → ∀ n ∈ r.heard, Heard h y.part n → n ∈ y.told
+/-- The rules about its own part that `y` names. -/
+def named (y : Edit) (h : List Fact) : List Fact := h.filter fun | .rule r => y.told.contains r.name && r.part == y.part | _ => false
+open Classical in
+/-- The history as its author says that they had it: of the rules about that part only those that `y` names. A rule that `y` leaves out stays if it would not
+    count beside those. Nobody names what does not count, so leaving it out says nothing. -/
+noncomputable def heardBy (y : Edit) (h : List Fact) : List Fact := h.filter fun
+  | .rule r => decide (r.part = y.part ∧ (r.name ∈ y.told ∨ ¬ Counts (.rule r :: named y h) r)) | _ => true
+/-- Whatever the makers of the rules that count there had heard of, if it is here, is there too. Otherwise somebody who was let in without the past could leave
+    out the one rule that took a deletion in, and so read what it deleted. A rule that nobody has leaves no hole. They could just as well have named it. -/
+def NoHole (h : List Fact) (y : Edit) : Prop := ∀ r s, Counts (heardBy y h) r → Ruled h s → s.On y.part → s.name ∈ r.heard → Ruled (heardBy y h) s
 /-- Whoever typed `y` in item `n`, or brought `n` back by it, went on past the deletion `x` of it: going by the rules that they say they had heard of, `x` was
     refused and they could read there. So this shows them nothing that `x` had kept from them then. -/
 def WentPast (refused : List Fact → Edit → Prop) (h : List Fact) (y x : Edit) (n : Name) : Prop :=
@@ -143,11 +219,12 @@ theorem Good.isMet {h : List Fact} {e : Edit} (g : Good h e) : ∀ n ∈ e.needs
   cases g with | mk _ _ _ _ _ _ found here rest => exact fun n hn => ⟨found n, (here n hn).1, (here n hn).2, rest n hn⟩
 
 /-- Nobody who was once allowed loses that without an ending on record. -/
-theorem stands_or_barred {h : List Fact} {w p k n r} (hr : Ruled h r) (ab : About r w p k) (al : r.allow = true) (cv : Covers r n) (no : ¬ Barred h w p k n) :
-    Stands h w p k n r := by
-  refine ⟨hr, ab, al, cv, fun d hd => .inr (Classical.byContradiction fun c => no ⟨⟨d, hd, fun m hm inn => c ⟨m, hm, inn⟩⟩, .inl (.inr ⟨r, hr, ab, al, cv⟩)⟩)⟩
+theorem stands_or_barred {h : List Fact} {w p k n r} (hr : Counts h r) (ab : About r w p k) (al : r.allow = true) (cv : Covers r n) (no : ¬ Barred h w p k n) :
+    Stands h w p k n r :=
+  ⟨hr, ab, al, cv, r, .inl rfl, fun d hd _ => Classical.byContradiction fun c =>
+    no (.inl ⟨⟨d, hd, fun m hm inn => c ⟨m, hm, inn⟩⟩, .inl (.inr ⟨r, hr, ab, al, cv⟩)⟩)⟩
 theorem allowed_or_barred {h : List Fact} {w p k n} (g : Granted h w p k n) (no : ¬ Barred h w p k n) : Allowed h w p k n :=
-  g.imp id fun ⟨r, hr, ab, al, cv⟩ => ⟨r, stands_or_barred hr ab al cv no⟩
+  (g.resolve_right fun f => no (.inr f)).imp id fun ⟨r, hr, ab, al, cv⟩ => ⟨r, stands_or_barred hr ab al cv no⟩
 /-- The two definite answers exclude each other. -/
 theorem not_both {h : List Fact} : ∀ {e}, Bad h e → ¬ Good h e := by
   intro e b g

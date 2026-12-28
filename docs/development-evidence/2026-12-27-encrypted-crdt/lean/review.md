@@ -1,4 +1,4 @@
-# What six rounds of review found
+# What seven rounds of review found
 
 [Guide](README.md)
 
@@ -104,6 +104,25 @@ Writing the quick library turned up two things more. SECRET_30 compares states, 
 Adding word of what changed was proved right the first time, and still had five ways to be slow that no statement mentioned. They were found by trying to make it slow. Its comparison with the model also missed two mistakes, because no history had somebody lose their right after going past a deletion, and none had content for a refused act of a shared name. **A proof says that the answers are right. It says nothing about time, memory or what is left behind, and those need attacks of their own.**
 
 **What this round adds to the lesson.** A program finds other things than a reviewer. It asked what happens between typing and sending, and what a restored device does next. Nobody had asked that in five rounds. And the way out of a contradiction needs an attack of its own before anybody builds on it: ours would have let Bob read what Carol wrote on a plane.
+
+## The seventh round, several managers
+
+Until then one founder alone gave and ended rights in the whole library, and only a small file said what happens when several people do. Now anybody can be let in to manage a part. Four people worked on it one after another, and each attacked the one before. These were found on the way.
+
+| It kept every statement, or was what the definitions said, and yet | Now |
+|---|---|
+| Carol could never let Bob in again after Dave had put him out, because Alice had once put him out and let him in | A permission can go on from an earlier one (RIGHTS-39, and `RIGHTS_39_needs_going_on`) |
+| two half pardons by Alice's two devices became a whole one as soon as somebody below her named both | One earlier permission has to deal with all that this one cannot (`RIGHTS_6_needs_one_for_all`) |
+| Mallory, who was out, signed a permission that listed Bob's line, and everybody saw that line as refused while it only waited | Only a permission that an act itself names can fall (`KNOW_2_needs_it_made_under_that`) |
+| a device wrote a permission without any force for somebody who was in already, and a removal without any force for somebody who could not be put out altogether | What a device writes about rights has all the force that its owner can give it (`Full`) |
+| Mallory said in a rule that she stood higher than she does, and no statement about one line alone forbade to believe her | RIGHTS-16 |
+| removing somebody who managed took everybody whom they had let in along | RIGHTS-8, `RIGHTS_8_needs_whom_they_let_in` |
+| two strangers let each other manage | RIGHTS-4 is stated for the whole library now, and so is RIGHTS-13 |
+| "another person's removal changes nothing for you" was false for whoever had been let in by that person | RIGHTS-9, RIGHTS-24 and CHEAT-3 ask on whose word a right rests (`Uses`) |
+
+Two statements had been written down and were false in a rare case, RIGHTS_10 and COST_23, and a third, RIGHTS_36, had become so. That came out only when somebody tried to prove them. And one attack was not mended, because we see no way: [number 26](README.md) in the list of what stating it turned up.
+
+**What it cost.** 20 of the 114 statements have a new text, and there are two more. The proofs of 85 were kept word for word. Which rules count is a chain now. So whatever is said about "one rule more" had to be proved anew, and whatever only asks whether two histories hold the same facts did not. Of about 5,600 lines of definitions, statements, model, proofs and examples 980 went and 2,500 came.
 
 ## Whether to go on
 

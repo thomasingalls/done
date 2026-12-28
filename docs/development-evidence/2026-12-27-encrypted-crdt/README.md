@@ -65,3 +65,4 @@
 | 0469 | 1069 | A quick library in Lean that keeps what it has worked out, proved to answer exactly as the model does |
 | 0470 | 1070 | The amendment that asked for a general-purpose library, which had never been in a patch |
 | 0471 | 1071 | The quick library says what changed, proved to leave nothing out and to add nothing |
+| 0472 | 1072 | Several managers, ranked, in the statements about whole libraries: 116 statements, all met by the one model. The quick library stays at one manager until the model is complete |
