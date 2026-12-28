@@ -89,3 +89,14 @@ with tempfile.TemporaryDirectory() as output:
     proofs(check('Closure'), 'Closure.unique Closure.justified Closure.noSubstitution Closure.included Closure.agree')
     proofs(check('Reader'), 'Reader.dispute_iff Reader.apply_iff Reader.refines')
     traces(check('Branches'))
+    # Produce only numeric, generated observations. No code generated from input.
+    x = root.parent
+    data = Path(output)/'rows.jsonl'
+    repo = x.parents[3]
+    run(str(repo/'node_modules/.bin/vitest'), 'run', '--config', str(x/'vitest.config.ts'),
+        '--no-cache', 'projection.test.ts', cwd=repo,
+        env=dict(os.environ, DONE_EXPLICIT_PROJECTIONS=str(data)))
+    answer = run('lake', 'env', 'lean', '--run', str(root/'Replay.lean'), str(data),
+                 cwd=veil, env=env)
+    require(answer == '845 projections agree, 837 changed decisions detected', answer)
+    print(answer)
