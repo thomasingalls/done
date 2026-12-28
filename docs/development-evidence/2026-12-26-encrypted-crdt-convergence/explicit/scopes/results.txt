@@ -1,0 +1,16 @@
+constraints=1026 pk=330259 vk=588
+'Scoped.includes' depends on axioms: [propext, Quot.sound]
+'Scoped.unique' depends on axioms: [propext, Quot.sound]
+blind release=x covered omission=refused after sync=deleted previous disclosure=readable unrelated Q split=refused
+restored=1 stale votes=2/4 blocked, direct split=2+2 stalled
+vote binding=ok single-use slot=ok stale preflight rechecked late registration refused
+P preflight=blocked Q=read,offline edit,reopen,exchange,converged P healed=deleted x,late z accepted
+P split=still blocked Q=read,offline edit,reopen,exchange,converged
+acks=0 restored=0 receipt=false x=disclosed final=deleted old disclosure=readable
+acks=2 restored=1 receipt=false x=disclosed final=deleted old disclosure=readable
+acks=3 restored=2 receipt=true x=disclosed final=deleted old disclosure=readable
+reused staging key=leaked despite receiver refusal isolated key=unreadable
+covered exclusion and withdrawal=preserved stale release and hidden resend=refused
+repaired=20/20 two stale votes=12 honest vote changes=16 late z=accepted
+Q wrote before and after P repair, same Q epoch
+two complete competing grants=stalled, unrelated or already covered receipt=no switch
