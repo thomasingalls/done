@@ -1,0 +1,36 @@
+# Building on it
+
+[Words, rules and columns](../1039-scope.md).
+
+## For the application
+
+| ID | Must hold | Broken when | Against | Shown by |
+|---|---|---|---|---|
+| APP-1 | A different collaborative application can use the library without changing the library's own rules. | A planning app has several teams and no single owner, and the library works only for documents with one owner. | honest | example |
+| APP-2 | Documents can nest and combine types, including shared text inside lists, maps and trees. | Shared text cannot sit inside a list item, so every document is one flat text. | honest | example |
+| APP-3 | An application can have chosen edits take effect together, or only after the edits they answer, accepting that they may wait. | An app moves money between two entries. Bob sees one half, and the library offers no way to prevent it. | relay | Lean |
+| APP-4 | The application can learn that a shown value was chosen over another made at the same time, and get the other one. | Two people each rotate a shared password. The screen shows one, and the other working password cannot be found. | honest | Lean |
+| APP-5 | A document can be opened, read and edited in part, fetching from the rest only what shared acts and declared links need. | Reading today's 50 messages means checking five years of conversation. | honest | Lean, measure |
+| APP-6 | An edit can be made to depend on what its author had seen, and fail if that was out of date. | An agent closes a ticket because tests passed. Bob had recorded a failure the agent had not received, and the ticket stays closed. | honest | Lean |
+| APP-7 | An edit can be marked as made by an agent for a person, and then never passes as made by that person. | A bot approves an expense and the ledger says Alice did. | cheating member | Lean |
+| APP-8 | After a removal the application can list the surviving content that person had been able to read. | A contractor leaves and nobody knows which of 200 shared passwords to change. | removed member | Lean |
+| APP-9 | The application can show the document as it stood at a point it chose to keep, and who changed what since. | A clause differs from last week. Nobody can see what it said or who changed it. | honest | Lean |
+
+## Must stay possible
+
+Each is something an application will need. Nothing the library stores or sends may make it impossible, because these are very hard to add later. All twelve are shown by review of the first stored form.
+
+| ID | Must stay possible | Ruled out when |
+|---|---|---|
+| OPEN-1 | Adding entries without being able to read the others, as in a form or an intake sheet. | Anyone who can add an entry can also read the rest. |
+| OPEN-2 | Contributions that readers cannot link to one person, where an application offers it. | Every record must carry a lasting author name. |
+| OPEN-3 | Hiding from a relay that two uploads came from the same unnamed sender. | The relay must check each upload against a lasting label. |
+| OPEN-4 | Sharing a chosen summary with someone who may not read what it summarizes. | A reader of any result must hold all its inputs. |
+| OPEN-5 | Proving one record's author and content to an outsider without opening others. | Checking one record needs the right to read the whole chart. |
+| OPEN-6 | A sign-off that keeps covering exactly what the person was shown. | A sign-off can only point at "the note", which later edits change. |
+| OPEN-7 | An audit that shows a reader whether an earlier entry was left out. | An export of entries 1 to 13 and 15 to 20 checks as complete. |
+| OPEN-8 | Taking back everything one agent run did, without touching others' work. | Nobody can tell which edits came from that run. |
+| OPEN-9 | Large attachments that share the document's rights, erasure and checking. | Attachments are plain links outside the library. |
+| OPEN-10 | Protection, from the day it is added, against a future quantum computer. | The stored form has no room for larger keys and signatures. |
+| OPEN-11 | Live signals such as cursors that are as secret as content. | The relay has to read them to pass them on. |
+| OPEN-12 | A person finding out that they were served different software from everyone else. | Whoever stores the documents also supplies the program, and nothing lets two people compare. |
