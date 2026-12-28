@@ -13,12 +13,15 @@
 | APP-5 | A document can be opened, read and edited in part, fetching from the rest only what shared acts and declared links need. | Reading today's 50 messages means checking five years of conversation. | honest | Lean, measure |
 | APP-6 | An edit can be made to depend on what its author had seen, and fail if that was out of date. | An agent closes a ticket because tests passed. Bob had recorded a failure the agent had not received, and the ticket stays closed. | honest | Lean |
 | APP-7 | An edit can be marked as made by an agent for a person, and then never passes as made by that person. | A bot approves an expense and the ledger says Alice did. | cheating member | Lean |
-| APP-8 | After a removal the application can list the surviving content that person had been able to read. | A contractor leaves and nobody knows which of 200 shared passwords to change. | removed member | Lean |
-| APP-9 | The application can show the document as it stood at a point it chose to keep, and who changed what since. | A clause differs from last week. Nobody can see what it said or who changed it. | honest | Lean |
+| APP-8 | After a removal the application can list the surviving content that person had been able to read, including what others who had not heard sealed to them afterwards. | A contractor leaves and nobody knows which of 200 shared passwords to change. | removed member | Lean |
+| APP-9 | The application can show the document as it stood at a point it chose to keep, and who changed what since, except what was erased since, which is shown as erased. | A clause differs from last week. Nobody can see what it said or who changed it. | honest | Lean |
+| APP-10 | The changes an application is told about, applied in order to what it last had, always give exactly what the library now shows that reader. | Alice's editor is told of a catch-up and of a deletion at places that do not fit each other. From then on each letter lands one place beside her cursor. | interruption, honest | Lean, test |
+| APP-11 | Where a choice is the application's to make and nobody made it, the library says so before the first document exists. It never quietly picks the answer that loses writing or shows it to more people. | The maker of a club app never says whether the past is shared. Dana is admitted and reads two years of deleted remarks about her. | our own mistakes | test |
+| APP-12 | A person can hand over a report from which a wrong or stuck result can be produced again, and it holds no content they did not choose to include. | Alice's total says 40 and Bob's 47. The developer can make neither happen, and asks them both for the whole ledger. | our own mistakes | test |
 
 ## Must stay possible
 
-Each is something an application will need. Nothing the library stores or sends may make it impossible, because these are very hard to add later. All twelve are shown by review of the first stored form.
+Each is something an application will need. Nothing the library stores or sends may make it impossible, because these are very hard to add later. All fourteen are shown by review of the first stored form.
 
 | ID | Must stay possible | Ruled out when |
 |---|---|---|
@@ -34,3 +37,5 @@ Each is something an application will need. Nothing the library stores or sends 
 | OPEN-10 | Protection, from the day it is added, against a future quantum computer. | The stored form has no room for larger keys and signatures. |
 | OPEN-11 | Live signals such as cursors that are as secret as content. | The relay has to read them to pass them on. |
 | OPEN-12 | A person finding out that they were served different software from everyone else. | Whoever stores the documents also supplies the program, and nothing lets two people compare. |
+| OPEN-13 | Changing or erasing the name a person goes by, everywhere, without touching what they wrote or whether it can be checked. | Every edit carries the name. Dana changes hers, and each old comment goes on showing the former one. |
+| OPEN-14 | A document that anyone may read without joining, where a reader can check what they see and costs the members nothing. | Reading needs admission. A town publishes a flood notice, and every volunteer's phone has to keep forty thousand names. |

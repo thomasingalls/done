@@ -647,3 +647,41 @@ owner 2	What a removed person had written stays and what they write afterwards i
 owner 3	How long someone may be away is not for the library to decide. It assumes for ever and supports a limit.	FORGET-13 FORGET-23
 owner 4	A deletion that counts again must not hide what others have written since.	RIGHTS-11
 measurement 1	A correction typed while somebody else types on behind it lands in front of what they typed.	SEQ-7
+review 1	A manager who was removed cannot go on admitting people, and whom he had removed does not come back unasked.	RIGHTS-19 RIGHTS-13
+review 2	Discarding a person's work does not undo results already called final or erasures already carried out.	RIGHTS-33
+review 3	Moving something shows new readers nothing in it that the person moving it had not seen.	SECRET-37
+review 4	One excluded item among many does not undo an act on all of them.	EDIT-16 RIGHTS-9
+review 5	A person and the agent acting for them never count as two.	CLAIM-8
+review 6	After a theft the owner's own work can be kept and the thief's dropped, on one device.	RIGHTS-33
+review 7	A device that was shut out cannot shut out others or make its owner leave.	RIGHTS-30
+review 8	Bringing back deleted content warns of readers who never saw it.	UNDO-5 SECRET-14
+review 9	The person removing someone can see who has not heard, and what was still shared with them.	RIGHTS-35 APP-8
+review 10	What someone overwrote can be brought back like what someone deleted.	UNDO-7
+review 11	Erasing reaches earlier wordings and corrections written inside.	SECRET-30 SECRET-38
+review 12	The last person who can manage, decide or settle is told so before leaving.	RIGHTS-14 RIGHTS-15
+review 13	A person can stop an agent they set going.	RIGHTS-30
+review 14	A bound on what one person can store does not stop an honest author without warning.	COST-5
+review 15	Closing a document for good still allows erasing and shutting out devices.	GO-23
+review 16	What an author had seen is what was on screen, not what their device held.	EDIT-14
+review 17	An edit that a library writes says no more than was done.	EDIT-15
+review 18	The changes an application is told about add up to what is shown.	APP-10
+review 19	A limited reader does not learn who else belongs to the document.	SECRET-35 SECRET-26
+review 20	Whoever stands above everyone can hand that place on.	RIGHTS-34
+review 21	Members do not learn when others read.	SECRET-36
+review 22	A very old stored copy can still be opened.	EVOLVE-11
+review 23	Choices an application never made are pointed out before release.	APP-11
+review 24	A name can be changed or erased without losing the work.	OPEN-13
+review 25	Late work follows what moved to another document.	GO-24 LOCAL-13
+review 26	Content with a time limit goes when its time is up.	FORGET-24
+review 27	Changing the membership of a very large group stays cheap.	COST-21
+review 28	Somebody can refuse to hold one item.	LOCAL-22
+review 29	Several people can share one device.	LOCAL-21
+review 30	A fault can be reported without handing over content.	APP-12
+review 31	Documents that anyone may read stay possible.	OPEN-14
+owner 5	Someone let back in takes the group's history as it is, and their own from the time apart does not merge by itself.	RIGHTS-36 LOCAL-9
+review 32	A newer way of taking something back is noticed by releases that cannot read it.	EVOLVE-12
+review 33	Two people who use one invitation apart are treated alike on every device.	RIGHTS-23
+review 34	Two replacements of a recovery secret made apart lock nobody out.	JOIN-17
+review 35	A kept version does not keep what was erased.	APP-9
+review 36	Silence does not stop the others from reclaiming what was erased.	FORGET-15
+review 37	Accepting an edit never needs sealed content.	TYPE-15 MERGE-13

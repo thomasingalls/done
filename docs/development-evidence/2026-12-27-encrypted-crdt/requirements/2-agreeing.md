@@ -31,7 +31,7 @@
 | KNOW-4 | A target that was deleted, one that was excluded, and one that is not known yet get three different answers. | Carol changes a card that Bob's device has not received. It treats the card as excluded and refuses her change for good. | relay | Lean |
 | KNOW-5 | The application can tell, for every edit a device holds, whether it is unsaved, saved only here, sent, accepted, waiting, refused or excluded, and why. | Carol's edit was refused an hour ago and her screen still says "synced". | relay, cheating member | Lean |
 | KNOW-6 | The application can tell a result that later evidence could still overturn from one that it could not. | An app sends a contract as soon as a signature shows as accepted. An hour later the signature is excluded. | everyone | Lean |
-| KNOW-7 | A result reported as final never changes. | A shop ships the last item after "final". A week later an older claim replaces the sale. | everyone | Lean |
+| KNOW-7 | A result reported as final never changes, as long as no more of those who decide it fail than its rule allows for. | A shop ships the last item after "final". A week later an older claim replaces the sale. | everyone | Lean |
 | KNOW-8 | The application can tell "nothing known here" from "known but not arrived", "not loaded", "deleted", and "you may not read this" where that may be said. | A chart whose allergy note is known but missing says "no allergies recorded". | relay | Lean |
 | KNOW-9 | A total, count or search is marked incomplete whenever the device knows that something it should cover is missing. | A budget shows 412 spent while three months are not loaded. | relay | Lean |
 | **KNOW-10** | The library never says a copy or a member list is complete or current beyond what its evidence supports, and names whom it compared with and when. | The relay withholds Alice's edits for a week and Bob's screen says "up to date". | relay | Lean |
@@ -72,7 +72,8 @@ A system that refuses or delays everything satisfies every safety line above. Th
 | GO-20 | If one honest reader entitled to an item can open it, every honest reader entitled to it eventually can. | Mallory's edit opens for Alice and is unreadable for Bob. Alice builds on it for a month while Bob sees a blank. | cheating member | Veil, argument |
 | GO-21 | Every edit the library accepts locally can be sent to and checked by others. | Alice deletes a large paste. Her screen updates, but the message is over the limit. | honest | example |
 | GO-22 | A temporary failure, or a race between honest devices, heals without a person. | Two devices shorten the history at once. One gives way, as it should, and never tries again until the app is restarted. | interruption | Veil |
-| GO-23 | A document can be closed for good, after which no new change takes effect on any device that knows. | A club closes its accounts. In March a returning phone adds an expense and the agreed total changes. | absence, cheating member | Lean |
+| GO-23 | A document can be closed for good, after which no new change to its content takes effect on any device that knows, except erasing. Shutting out devices and replacing secrets still work. | A club closes its accounts. In March a returning phone adds an expense and the agreed total changes. | absence, cheating member | Lean |
+| GO-24 | When something moves to another document, work on it by someone who had not heard goes there too, if they may write there. If not, they are told and keep their work. | A club splits its document. Carol, on a train, adds three names to the old list. They reach neither, and her screen says "sent". | absence | Lean |
 
 ## People who contradict themselves
 
