@@ -5,3 +5,4 @@ import './mailbox/native';
 import './mailbox/join';
 import './mailbox/resolve';
 import './mailbox/index';
+import './mailbox/queue';
