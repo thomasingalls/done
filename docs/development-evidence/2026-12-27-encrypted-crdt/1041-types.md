@@ -39,7 +39,7 @@ Patch 0442 · [Scope and words](1039-scope.md) · [Lines for every type](require
 
 ## Choices that every type has to make
 
-Much of what happens when two people work apart is a decision about the product, and it differs from one kind of data to the next. TYPE-28 asks every type to answer each row. The columns on the right are what we expect to surprise people least. They are a starting point, for the project owner to change, and nobody has tried them on users.
+Much of what happens when two people work apart is a decision about the product, and it differs from one kind of data to the next. TYPE-28 asks every type to answer each row. The columns on the right are what we expect to surprise people least. The project owner agreed with them on 28 December 2026 as a starting point. Nobody has tried them on users.
 
 | # | Choice | Running text | List of tasks | Chat | Ledger | Lines |
 |---|---|---|---|---|---|---|

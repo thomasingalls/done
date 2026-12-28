@@ -70,7 +70,7 @@ On one computer it takes 21 ms to seal a secret to 242 keys, or to compare one, 
 
 ## What this means for the design
 
-1. **Up to about a hundred people, leave the trees out.** Sealing to each device costs 4.9 KB. Rules 6 to 9 shrink to "people sign their own keys". That could be all a first version does.
+1. **A first program can leave the trees out.** Sealing to each device costs 4.9 KB for a hundred devices and 48 KB for a thousand. Rules 6 to 9 shrink to "people sign their own keys". The stored form should allow both, because a large group that often changes will want the trees. [The model](../model/README.md) says what each takes for a given application.
 2. **Write offline, seal when sending.** A removal heard in between then counts for queued writing too, as SECRET-17 asks. At that moment the device fetches the signed keys it lacks: 3 KB with two out of 40,000, 73 KB with a hundred out, and later only what changed. Or it keeps them all, 193 KB for 1,000 people and 7.7 MB for 40,000. If a key does not come, it seals to the two smaller branches, or to the devices.
 3. **Two people without any relay** show each other their own signed keys, 96 bytes, exchange statements first, and seal to these keys only, 164 bytes for one device and 48 for each further one. Whoever gets the message can hand its key on later.
 4. **Somebody new** gets the page as it stands, sealed anew. If the past is shared, they also get the key of each older message, 32 bytes each. An old secret would show a hidden past what was deleted. What whoever admitted them had not heard of counts as new, however old it is. To see for themselves who is in, they need 408 bytes for each person ever admitted. That is 41 KB for a hundred people and 16 MB for 40,000.

@@ -7,12 +7,13 @@
 | [Scope and words](1039-scope.md) | What is being built, twenty lines to start with, and how a line earns its place |
 | [Making edits](requirements/1-editing.md) · [Agreeing](requirements/2-agreeing.md) · [People](requirements/3-people.md) · [Keeping](requirements/4-keeping.md) · [Using](requirements/5-using.md) | The requirements. Each has a small story of what goes wrong without it |
 | [Particular types](1041-types.md) | What text, sets, totals, moves and trees each owe, the choices that every kind of data has to make, and how much history each needs |
-| [Limits and decisions](1042-limits.md) | Forty-one things that cannot hold together, seventeen decisions for the project owner, four of them settled, assumptions, and what must not be claimed |
+| [Limits and decisions](1042-limits.md) | Forty-one things that cannot hold together, seventeen decisions for the project owner, six of them settled, assumptions, and what must not be claimed |
 | [Coverage](1043-coverage.md) | Where the list came from, what attacking it changed, and what published work already covers |
 | [How we will know](1044-showing.md) | Promises about our own work |
 | [Can places stay small?](places/README.md) | The first experiment, on ten recordings of real editing. Not in full, but by reference they cost 23 bytes for a run |
 | [Who wrote each letter?](proofs/README.md) | The second experiment. Proof takes 1 to 6 bytes for each letter shown if every author signs once more after a sitting, and 25 to 29 where a crowd keeps rewriting one text |
 | [Shutting people out](keys/README.md) | The third. People can be removed apart, offline, and stay shut out, on three conditions |
+| [What will it take?](model/README.md) | A model of bytes, storage and time for a given application, device and network. For a thousand people the amount of text is the tight limit, not the number of people |
 | [What every edit has to carry](1063-what-an-edit-carries.md) | Seven things that cannot be added to old edits |
 | [In Lean](lean/README.md) | The exact statements, one small library that keeps the main ones together, what stating them turned up, and what is still open |
 
@@ -54,3 +55,4 @@
 | 0462 | 1062 | In Lean, smaller statements: settling, late work, closings, and devices that shut each other out |
 | 0463 | 1063 | The second and third experiments, and what every edit has to carry |
 | 0464 | 1064 | The guide and the record of the fifth round |
+| 0465 | 1065 | Three more answers from the project owner, and a model of what things take |

@@ -705,3 +705,5 @@ owner 6	Much of this depends on what makes sense for the kind of data.	TYPE-28 T
 measurement 2	Words cut out of a signed sentence are noticed.	CHEAT-11
 measurement 3	Nobody hands a message to somebody whom its writer had shut out.	SECRET-40
 measurement 4	What one person's devices and deletions cost others is bounded too.	COST-5
+owner 7	A thousand people are a good starting point. What hardware and networks can bear should be modelled, and is the application's concern.	COST-20
+owner 8	Results called final and finished erasures stay when all that somebody did is discarded.	RIGHTS-37
