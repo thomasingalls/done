@@ -87,7 +87,8 @@ object Packets {
       }
     }.isSuccess
     def retained = known
-    def view(field: String = "P"): View = read(known,field,e => rights.get(e.grant) match {
+    def view(field: String = "P", excluded: Set[String] = Set.empty): View = read(known,field,e => rights.get(e.grant) match {
+      case Some(_) if e.kind == "put" && excluded(e.event) => "denied"
       case None => "unproved"
       case Some(c) if c.fields.contains(e.field) => "eligible"
       case _ => "denied"
