@@ -6,3 +6,4 @@ import './multiplayer/retirement';
 import './multiplayer/cost';
 import './multiplayer/ranges';
 import './multiplayer/combined';
+import './multiplayer/visibility';
