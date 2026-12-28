@@ -1,0 +1,194 @@
+import Model
+import Meaning
+/-! The model's answers are exactly `Good` and `Bad`. -/
+namespace Ecrdt.Model
+open Verdict
+
+theorem someAct_iff (h : List Fact) (p : Edit → Bool) : someAct h p = true ↔ ∃ x, Said h x ∧ p x = true := by
+  unfold someAct; rw [List.any_eq_true]
+  constructor
+  · rintro ⟨f, hf, pf⟩; cases f <;> simp at pf; exact ⟨_, hf, pf⟩
+  · rintro ⟨x, hx, px⟩; exact ⟨.said x, hx, px⟩
+
+theorem someRule_iff (h : List Fact) (p : Rule → Bool) : someRule h p = true ↔ ∃ x, Ruled h x ∧ p x = true := by
+  unfold someRule; rw [List.any_eq_true]
+  constructor
+  · rintro ⟨f, hf, pf⟩; cases f <;> simp at pf; exact ⟨_, hf, pf⟩
+  · rintro ⟨x, hx, px⟩; exact ⟨.rule x, hx, px⟩
+
+theorem everyRule_iff (h : List Fact) (p : Rule → Bool) : everyRule h p = true ↔ ∀ x, Ruled h x → p x = true := by
+  unfold everyRule; rw [List.all_eq_true]
+  constructor
+  · intro a x hx; exact a (.rule x) hx
+  · intro a f hf; cases f with | rule x => exact a x hf | _ => rfl
+
+theorem concerns_iff (r : Rule) (w p k) : concerns r w p k = true ↔ About r w p k := by
+  simp [concerns, About, and_assoc]
+
+theorem granted_iff (h : List Fact) (w p k) : granted h w p k = true ↔ Granted h w p k := by
+  simp [granted, Granted, someRule_iff, concerns_iff]
+
+theorem barred_iff (h : List Fact) (w p k n) : barred h w p k n = true ↔ Barred h w p k n := by
+  unfold barred Barred
+  rw [someRule_iff]
+  refine exists_congr fun d => and_congr Iff.rfl ?_
+  rw [Bool.and_eq_true, Bool.and_eq_true, concerns_iff, and_assoc]
+  cases n <;> simp
+
+theorem stands_iff (h : List Fact) (w p k n) : stands h w p k n = true ↔ Allowed h w p k n := by
+  unfold stands Allowed
+  rw [Bool.or_eq_true, someRule_iff, beq_iff_eq]
+  refine or_congr Iff.rfl (exists_congr fun r => and_congr Iff.rfl ?_)
+  rw [Bool.and_eq_true, Bool.and_eq_true, concerns_iff, everyRule_iff, and_assoc]
+  refine and_congr Iff.rfl (and_congr Iff.rfl (forall_congr' fun d => forall_congr' fun _ => ?_))
+  have cd := concerns_iff d w p k
+  constructor
+  · intro q ab al le
+    have c := cd.mpr ab
+    simp only [c, al, le, Bool.not_false, Bool.and_true, decide_true, Bool.not_true, Bool.false_or] at q
+    cases n with
+    | none => cases q
+    | some m => exact ⟨m, rfl, by simpa using q⟩
+  · intro q
+    by_cases c : concerns d w p k = true
+    · by_cases al : d.allow = false
+      · by_cases le : r.turn ≤ d.turn
+        · obtain ⟨m, hm, inn⟩ := q (cd.mp c) al le
+          subst hm; simp [inn]
+        · simp [le]
+      · simp [al]
+    · simp [c]
+
+theorem wellMade_iff (e : Edit) : (e.doc != home) = false ∧ wellMade e = true ↔ WellMade e := by
+  unfold wellMade
+  simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, Bool.or_eq_true,
+    List.isEmpty_iff, beq_iff_eq, bne_eq_false_iff_eq]
+  constructor
+  · rintro ⟨d, ⟨a, c⟩, f⟩
+    refine ⟨d, a, ?_, ?_⟩
+    · intro m hm; rw [hm] at c; simpa using c
+    · intro ne; exact f.resolve_left ne
+  · intro w
+    refine ⟨w.here, ⟨w.backwards, ?_⟩, ?_⟩
+    · cases u : e.undoes with
+      | none => rfl
+      | some m => simp [w.claim m u]
+    · by_cases z : e.erases = []
+      · exact .inl z
+      · exact .inr (w.erasing z)
+
+theorem crosses_iff (h : List Fact) (e : Edit) : crosses h e = false ↔ Straight h e := by
+  rw [← Bool.not_eq_true, crosses, someAct_iff]
+  simp only [Bool.or_eq_true, Bool.and_eq_true, List.contains_iff_mem, bne_iff_ne, beq_iff_eq]
+  constructor
+  · intro n x hx
+    exact ⟨fun t => Classical.byContradiction fun c => n ⟨x, hx, .inl ⟨t, c⟩⟩,
+      fun t => Classical.byContradiction fun c => n ⟨x, hx, .inr ⟨t, c⟩⟩⟩
+  · rintro s ⟨x, hx, ⟨a, b⟩ | ⟨a, b⟩⟩
+    · exact b ((s x hx).1 a)
+    · exact b ((s x hx).2 a)
+theorem known_iff (h : List Fact) (n : Name) : known h n = true ↔ Known h n := by
+  unfold known; rw [someAct_iff]; simp [Known]
+
+theorem judge_spec (h : List Fact) : ∀ k e, e.name < k →
+    (judge k h e = .accepted ↔ Good h e) ∧ ((judge k h e).isRefused = true ↔ Bad h e) := by
+  intro k
+  induction k with
+  | zero => intro e lt; exact absurd lt (Nat.not_lt_zero _)
+  | succ k ih =>
+    intro e lt
+    have refusing : ∀ w, Bad h e → (Verdict.refused w = .accepted ↔ Good h e) ∧
+        ((Verdict.refused w).isRefused = true ↔ Bad h e) := fun w b =>
+      ⟨⟨fun a => (by cases a), fun g => absurd g (not_both b)⟩, ⟨fun _ => b, fun _ => rfl⟩⟩
+    unfold judge
+    dsimp only
+    split
+    · rename_i c
+      exact refusing _ (.unmade e fun wm => by simp [wm.here] at c)
+    rename_i c1
+    split
+    · rename_i c
+      exact refusing _ (.unmade e fun wm => by simp [((wellMade_iff e).mpr wm).2] at c)
+    rename_i c2
+    have wm : WellMade e := (wellMade_iff e).mp ⟨by simpa using c1, by simpa using c2⟩
+    have below : ∀ x : Edit, x.name ∈ e.needs → x.name < k := fun x hx =>
+      Nat.lt_of_lt_of_le (wm.backwards _ (needs_names hx)) (Nat.le_of_lt_succ lt)
+    have okk : ∀ n ∈ e.needs, (someAct h (fun x => x.name == n && judge k h x == .accepted) = true ↔
+        ∃ x, Said h x ∧ x.name = n ∧ Good h x) := by
+      intro n hn
+      rw [someAct_iff]
+      refine exists_congr fun x => and_congr Iff.rfl ?_
+      rw [Bool.and_eq_true, beq_iff_eq, beq_iff_eq]
+      exact ⟨fun p => ⟨p.1, (ih x (below x (p.1 ▸ hn))).1.mp p.2⟩, fun p => ⟨p.1, (ih x (below x (p.1 ▸ hn))).1.mpr p.2⟩⟩
+    have badd : ∀ n ∈ e.needs, (someAct h (fun x => x.name == n && (judge k h x).isRefused) = true ↔
+        ∃ x, Said h x ∧ x.name = n ∧ Bad h x) := by
+      intro n hn
+      rw [someAct_iff]
+      refine exists_congr fun x => and_congr Iff.rfl ?_
+      rw [Bool.and_eq_true, beq_iff_eq]
+      exact ⟨fun p => ⟨p.1, (ih x (below x (p.1 ▸ hn))).2.mp p.2⟩, fun p => ⟨p.1, (ih x (below x (p.1 ▸ hn))).2.mpr p.2⟩⟩
+    split
+    · rename_i c
+      exact refusing _ (.crosses e fun s => by rw [(crosses_iff h e).mpr s] at c; cases c)
+    rename_i c3
+    have st : Straight h e := (crosses_iff h e).mp (by simpa using c3)
+    split
+    · rename_i c
+      simp only [Bool.and_eq_true, Bool.not_eq_true'] at c
+      exact refusing _ (.denied e ((barred_iff ..).mp c.1) fun a => by rw [(stands_iff ..).mpr a] at c; cases c.2)
+    rename_i c4
+    have al : Granted h e.author e.part .write → MayWrite h e := by
+      intro g
+      by_cases b : Barred h e.author e.part .write (some e.name)
+      · unfold MayWrite; rw [← stands_iff]; simpa [(barred_iff ..).mpr b] using c4
+      · exact allowed_or_barred g b
+    split
+    · rename_i c
+      rw [List.any_eq_true] at c
+      obtain ⟨n, hn, c⟩ := c
+      rw [Bool.and_eq_true, Bool.not_eq_true'] at c
+      obtain ⟨x, sx, nx, bx⟩ := (badd n hn).mp c.1
+      refine refusing _ (.rests e x (nx ▸ hn) sx bx fun y sy ny gy => ?_)
+      have := (okk n hn).mpr ⟨y, sy, ny.trans nx, gy⟩
+      rw [this] at c; cases c.2
+    rename_i c5
+    have noBad : ¬ Bad h e := by
+      intro b
+      cases b with
+      | unmade _ f => exact f wm
+      | crosses _ f => exact f st
+      | denied _ o f =>
+        unfold MayWrite at f
+        rw [← barred_iff] at o; rw [← stands_iff] at f
+        exact c4 (by simp [o, f])
+      | rests _ x need said bad only =>
+        refine c5 (List.any_eq_true.mpr ⟨x.name, need, ?_⟩)
+        rw [Bool.and_eq_true, Bool.not_eq_true']
+        refine ⟨(badd x.name need).mpr ⟨x, said, rfl, bad⟩, ?_⟩
+        rw [← Bool.not_eq_true, okk x.name need]
+        rintro ⟨y, sy, ny, gy⟩; exact only y sy ny gy
+    have waits : ∀ w, ¬ Good h e → (Verdict.waiting w = .accepted ↔ Good h e) ∧
+        ((Verdict.waiting w).isRefused = true ↔ Bad h e) := fun w ng =>
+      ⟨⟨fun a => (by cases a), fun g => absurd g ng⟩, ⟨fun a => (by cases a), fun b => absurd b noBad⟩⟩
+    split
+    · rename_i c
+      refine waits _ fun g => ?_
+      have : Granted h e.author e.part .write := g.isMay.imp id fun ⟨r, hr, ab, al, _⟩ => ⟨r, hr, ab, al⟩
+      rw [(granted_iff ..).mpr this] at c; cases c
+    rename_i c6
+    have gr : Granted h e.author e.part .write := (granted_iff ..).mp (by simpa using c6)
+    split
+    · rename_i c
+      rw [Bool.and_eq_true, List.all_eq_true, List.all_eq_true] at c
+      have g : Good h e := .build wm st (al gr) (fun n hn => (known_iff h n).mp (c.1 n hn)) fun n hn => (okk n hn).mp (c.2 n hn)
+      exact ⟨⟨fun _ => g, fun _ => rfl⟩, ⟨fun a => (by cases a), fun b => absurd b noBad⟩⟩
+    · rename_i c
+      refine waits _ fun g => c ?_
+      rw [Bool.and_eq_true, List.all_eq_true, List.all_eq_true]
+      exact ⟨fun n hn => (known_iff h n).mpr (g.isCovered n hn), fun n hn => (okk n hn).mpr (g.isMet n hn)⟩
+
+theorem accepted_iff (h : List Fact) (e : Edit) : verdict h e = .accepted ↔ Good h e :=
+  (judge_spec h (e.name + 1) e (Nat.lt_succ_self _)).1
+theorem refused_iff (h : List Fact) (e : Edit) : (verdict h e).isRefused = true ↔ Bad h e :=
+  (judge_spec h (e.name + 1) e (Nat.lt_succ_self _)).2
+end Ecrdt.Model
