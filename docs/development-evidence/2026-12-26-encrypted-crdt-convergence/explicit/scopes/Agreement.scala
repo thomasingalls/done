@@ -102,6 +102,24 @@ object Agreement {
     def ready(o: Offer): Boolean = synchronized { Try(eligible(o)).isSuccess }
     def close(o: Offer): Signature = synchronized {
       eligible(o)
+      record(o)
+    }
+
+    // The stored set after any vote is exactly the signed inventory.
+    // A prior receipt missing from that set proves the earlier grant
+    // cannot have three votes. Never re-open registration for this parent.
+    def reconsider(o: Offer, registered: List[String], receipt: List[Signature]): Signature = synchronized {
+      val (previous,decided) = read(image)
+      require(decided.isDefined,"no earlier vote")
+      pin.check(registered,v)
+      require(quorum(pin,hold(pin,registered),receipt),"unproved registration")
+      val required = names(registered)
+      require(!required.subsetOf(previous),"earlier grant still possible")
+      o.checked(pin,v)
+      require((previous ++ required).subsetOf(names(o.rows)),"lost evidence")
+      record(o)
+    }
+    private def record(o: Offer): Signature = {
       image = serialize(names(o.rows),Some(o.boundary))
       Signature(index,sign(pair,vote(o)))
     }
