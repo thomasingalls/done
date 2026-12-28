@@ -40,7 +40,7 @@ export function fixture(single = false) {
   return { keys, scope, signer };
 }
 
-function shape(v: object, ns: string[]) {
+export function shape(v: object, ns: string[]) {
   check(Object.keys(v).join(",") === ns.join(","));
 }
 function exact64(input: unknown) {
@@ -49,7 +49,7 @@ function exact64(input: unknown) {
   check(encode(b) === input);
   return b;
 }
-function verifyFresh(pk: string, message: unknown, proof: unknown) {
+export function verifyFresh(pk: string, message: unknown, proof: unknown) {
   const key = createPublicKey({ type: "spki", format: "der", key: exact64(pk) });
   check(
     key.asymmetricKeyType === "ed25519" &&

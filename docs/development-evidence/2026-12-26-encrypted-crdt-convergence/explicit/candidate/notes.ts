@@ -16,7 +16,9 @@ export type Note =
   | { op: "create" }
   | { op: "write"; container: string; index: number; text: string }
   | { op: "remove" | "withdraw"; container: string };
-export type Command = Editing | Note;
+// Only the detached trial constructs the empty authorization position.
+// It cannot be an application edit or consume a native clock.
+export type Command = Editing | Note | { op: "permit" };
 type Row = Fact<Command>;
 
 function active(prior: Row[], d: Y.Doc) {
@@ -41,6 +43,10 @@ export const documentProgram: Program<Command> = {
     const { command, frame, links } = body;
     if (command.op === "insert" || command.op === "delete" || command.op === "undo")
       return targetEdit(ctx, { ...body, command });
+    if (command.op === "permit") {
+      check(ctx.author === "C2" && !ctx.prior.length && !frame && !links.length);
+      return;
+    }
     if (command.op !== "create") requireCreation(ctx.prior, command.container);
     if (command.op === "withdraw") {
       requireOwner(ctx.author);
@@ -86,6 +92,10 @@ export const documentProgram: Program<Command> = {
     }
   },
   issue(ctx, command) {
+    if (command.op === "permit") {
+      check(ctx.author === "C2" && !ctx.prior.length);
+      return "";
+    }
     if (command.op === "insert" || command.op === "delete" || command.op === "undo")
       return issueEdit(ctx, command);
     if (command.op === "withdraw") {
