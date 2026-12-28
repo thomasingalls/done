@@ -685,3 +685,20 @@ review 34	Two replacements of a recovery secret made apart lock nobody out.	JOIN
 review 35	A kept version does not keep what was erased.	APP-9
 review 36	Silence does not stop the others from reclaiming what was erased.	FORGET-15
 review 37	Accepting an edit never needs sealed content.	TYPE-15 MERGE-13
+review 38	Somebody can say that ordinary work is settled, so that space is freed without waiting for people who are silent.	FORGET-25 FORGET-15
+review 39	Which edits fit a person's bound does not depend on which arrived first.	COST-5
+review 40	A record that nobody can read, by someone without the right, holds nothing up.	EVOLVE-12 EVOLVE-5
+review 41	Late work is treated alike on every device.	GO-26
+review 42	What an application or type declared does not change under what was already written.	APP-13
+review 43	Messages and entries can be ordered by time.	SEQ-8 SEQ-3
+review 44	A total does not give away an erased amount unnoticed.	TYPE-26
+review 45	An approval does not go on counting for something else than was approved.	TYPE-27 OPEN-6
+review 46	Every choice that a kind of data has to make is made by somebody.	TYPE-28 APP-11
+review 47	People who were there cannot look up a deleted message unless that was declared.	SECRET-39 SECRET-34
+review 48	Throwing out all somebody did does not undo what others rest on.	RIGHTS-37 TYPE-12
+review 49	One month, poll or form can be closed while the document goes on.	GO-23 GO-25
+review 50	Removing a person who wrote a lot is not a large message.	COST-22 COST-23
+review 51	Handing a place on twice, or two devices shutting each other out, ends the same everywhere.	RIGHTS-34 RIGHTS-30
+review 52	A newcomer without the past cannot bring it back.	UNDO-7
+review 53	Two conditional edits do not both fail because of each other.	APP-6
+owner 6	Much of this depends on what makes sense for the kind of data.	TYPE-28 TYPE-12

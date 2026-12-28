@@ -38,7 +38,7 @@ Twenty lines decide most of what a person would notice. They are bold in the lis
 | Identity | What every replica calls one edit or item, so that all of them mean the same one |
 | Replica, device | One copy of the document. A person may have several |
 | Evidence | What a replica holds and can check for itself |
-| Needs, rests on | An edit needs the item it changes or was made inside, its author's right, and any condition its author declared. It rests on whatever those came from. A deletion only has to know what it covers. Whether that still counts makes no difference to it. An act on several items loses only its effect on those that are excluded, unless its author said that it makes sense only as a whole. Having seen something, or being written beside it, does not count either |
+| Needs, rests on | An edit needs the item it changes or was made inside, its author's right, and any condition its author declared. It rests on whatever those came from. A deletion only has to know what it covers. Whether that still counts makes no difference to it. A type can say that a container stays for the sake of what others put in it (TYPE-12). An act on several items loses only its effect on those that are excluded, unless its author said that it makes sense only as a whole. Having seen something, or being written beside it, does not count either |
 | Accepted, refused, waiting | A replica's three answers about an edit |
 | Excluded | Once accepted, and now neither accepted nor counted, because of later evidence |
 | Takes effect, counts | Has an influence on what is shown. Only an accepted edit does |
@@ -56,7 +56,8 @@ Twenty lines decide most of what a person would notice. They are bold in the lis
 | Forgetting | Any way of replacing history with something smaller, any number of times |
 | Summary | The smaller thing that stands in for history |
 | Supported absence | How long away a device may be and still have its edits decided |
-| Delete, erase | Delete stops something being shown and can be undone. Erase makes it unreadable for good |
+| Delete, erase | Delete stops something being shown and can be undone. Erase makes it unreadable for good. Content whose declared time is up counts as erased, also for its author |
+| Settled | Said to be beyond change by someone the rules name for that. A removal, a refusal or a late edit no longer reaches it |
 
 A letter in these stories is always one typed character. Many of them have someone type beside a letter that was deleted, forgotten or forbidden. That is the commonest hard case: the new letter needs a place, and what marked the place is gone.
 
