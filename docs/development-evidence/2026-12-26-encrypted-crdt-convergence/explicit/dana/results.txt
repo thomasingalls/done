@@ -1,0 +1,20 @@
+constraints=1026 pk=330259 vk=588
+letters=26 invalid-code=refused wrong-context/commitment/letter/opening=refused proof-bytes=244
+scope and proof controls=6 differential cuts=8 z=accepted/blocked/waiting/blocked
+drop-delete claim-only=refused changed-set=refused blind-observer=undetected released=1
+drop-exclusion claim-only=refused changed-set=refused blind-observer=undetected released=1
+drop-withdrawal claim-only=refused changed-set=refused blind-observer=undetected released=1
+retarget claim-only=refused changed-set=refused blind-observer=undetected released=1
+deleted z=accepted r=accepted P-letters=rvyz Q= offline=reopened
+excluded z=blocked r=accepted P-letters=rvy Q= offline=reopened
+unknown z=waiting r=accepted P-letters=rvy Q= offline=reopened
+withdrawn z=blocked r=accepted P-letters=withheld Q=q offline=reopened
+restored header=621 bytes z=accepted x-opening=absent
+delayed z=waiting r=accepted P-letters=rvy Q= offline=reopened
+packet schedules=12 damaged=isolated missing=one-gap unrelated=shown replay=stable
+A2 signed outside grant=denied exact descendant=blocked independent r=visible
+deleted cold reader=agrees old epoch cannot read new delivery
+excluded cold reader=agrees old epoch cannot read new delivery
+unknown cold reader=agrees old epoch cannot read new delivery
+withdrawn cold reader=agrees old epoch cannot read new delivery
+blind release=x covered omission=refused after sync=deleted previous disclosure=readable unrelated Q split=refused
