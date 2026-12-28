@@ -1,6 +1,6 @@
 # A general-purpose encrypted CRDT · requirements first
 
-**Nothing here is a design, and no library code exists yet.** Three experiments have been run. This folder lists what an end-to-end encrypted, offline-first, multiplayer replicated-data library must do, for any application, and then states those requirements exactly, in Lean. It assumes no engine and no earlier construction. The [earlier experiments](../2026-12-26-encrypted-crdt-convergence/explicit/README.md) are unchanged and are used only as a supply of failures.
+**This is not a finished library.** A first small program exists, and it is there to learn from. It gives the same answers as the proved model, and it is slow. This folder lists what an end-to-end encrypted, offline-first, multiplayer replicated-data library must do, for any application, and then states those requirements exactly, in Lean. It assumes no engine and no earlier construction. The [earlier experiments](../2026-12-26-encrypted-crdt-convergence/explicit/README.md) are unchanged and are used only as a supply of failures.
 
 | Read | For |
 |---|---|
@@ -14,6 +14,7 @@
 | [Who wrote each letter?](proofs/README.md) | The second experiment. Proof takes 1 to 6 bytes for each letter shown if every author signs once more after a sitting, and 25 to 29 where a crowd keeps rewriting one text |
 | [Shutting people out](keys/README.md) | The third. People can be removed apart, offline, and stay shut out, on three conditions |
 | [What will it take?](model/README.md) | A model of bytes, storage and time for a given application, device and network. For a thousand people the amount of text is the tight limit, not the number of people |
+| [The first small library](library/README.md) | Real bytes, signatures and seals in the small world of the Lean model, and compared with it: 159,000 cases without a difference where the two are meant to agree. What it takes, and what it taught |
 | [What every edit has to carry](1063-what-an-edit-carries.md) | Seven things that cannot be added to old edits |
 | [In Lean](lean/README.md) | The exact statements, one small library that keeps the main ones together, what stating them turned up, and what is still open |
 
@@ -56,3 +57,4 @@
 | 0463 | 1063 | The second and third experiments, and what every edit has to carry |
 | 0464 | 1064 | The guide and the record of the fifth round |
 | 0465 | 1065 | Three more answers from the project owner, and a model of what things take |
+| 0466 | 1066 | The first small library, held against the proved model |
