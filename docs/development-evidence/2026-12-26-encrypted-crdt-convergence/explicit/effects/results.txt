@@ -1,0 +1,20 @@
+direct r-alone=accepted reunited=rxz arrivals=6 stale=xr
+heads r-alone=waiting reunited=rxz arrivals=6 stale=xr
+cursor r-alone=waiting reunited=rxz arrivals=6 stale=x
+direct allowX=true early=accepted x=accepted z=accepted r=accepted text=[rxz] orders=24
+direct allowX=false early=accepted x=denied z=blocked r=accepted text=[r] orders=24
+heads allowX=true early=waiting x=accepted z=accepted r=accepted text=[rxz] orders=24
+heads allowX=false early=waiting x=denied z=blocked r=blocked text=[] orders=24
+cursor allowX=true early=waiting x=accepted z=accepted r=accepted text=[rxz] orders=24
+cursor allowX=false early=waiting x=denied z=blocked r=blocked text=[] orders=24
+order digits 19, two further edits rxz
+order digits 19, two further edits rxz
+order digits 80, two further edits rxz
+restored sameLetter=false schedules=120 tombstone=x exact-follow=yes
+restored sameLetter=true schedules=120 tombstone=x exact-follow=yes
+8 substitution controls, 4 signed target controls, retry and distinct delete attestations passed
+r in P early=r visible=rxzs lost=r local=rxzs
+withdraw P orders=720 r in P raw=rh guarded=hidden
+r in Q early=r visible=xzs lost=r local=xzs
+withdraw P orders=720 r in Q raw=h guarded=hidden
+b9d03f1dbe743353c41258336fd7eef34afe6d193cdf187bd9c86c7f00cc6319  -
