@@ -12,7 +12,8 @@ object Join {
   // The key is fresh. It is not derived from the previous group key.
   case class Start(roster: Roster, epoch: Int, reader: String, challenge: String,
                    key: SecretKey, proofKey: String) {
-    def request = List("reader1","book",Basis.binding(roster),epoch.toString,reader,
+    def request = List("reader1","book",digest("direct1|book|" +
+      roster.authors.keys.toList.sorted.map(roster.slot).mkString("|")),epoch.toString,reader,
       "read",challenge,digest(hex(key.getEncoded)),proofKey).mkString("|")
   }
   def start(roster: Roster, verifier: Verifier) =
@@ -83,7 +84,8 @@ object Join {
 
   // A separate existing reader supplies only already-authorized openings.
   // Bob's proposed decisions cannot select the letters that are released.
-  def disclose(s: Start, observed: Replacement, offered: Proposal, v: Verifier): Disclosure = {
+  def disclose(s: Start, observed: Replacement, offered: Proposal, e: Evidence, v: Verifier): Disclosure = {
+    new Dana(s,v).check(offered,e)
     val cut = inventory(observed.rows)
     require(inventory(offered.facts.map(open(s.key,_))) == cut,"different inventory")
     val state = review(observed.rows,s.roster,v)
@@ -161,19 +163,20 @@ object Faults {
       val p = bob.propose(s.key)
       val witnessed = cert(rows)
       val independent = reader(rows)
-      val visible = disclose(s,independent,p,verifier)
+      val visible = disclose(s,independent,p,witnessed,verifier)
+      require(Try(disclose(s,independent,p,witnessed.copy(grant=seal(s.key,sign(f.actors("B"),s.request))),verifier)).isFailure)
       val ok = dana.join(p,witnessed,visible)
       require(ok.state.claim == b.claim)
       val falseState = inspect(altered,verifier)
       require(falseState.claim != b.claim)
       val faultyClaim = p.copy(claim=seal(s.key,falseState.claim))
       require(Try(dana.check(faultyClaim,witnessed)).isFailure)
-      require(Try(disclose(s,independent,faultyClaim,verifier)).isFailure)
+      require(Try(disclose(s,independent,faultyClaim,witnessed,verifier)).isFailure)
       // No new openings are made for the incomplete view.
       val alternate = Proposal(altered.map(seal(s.key,_)),seal(s.key,falseState.claim))
       require(dana.derive(alternate).claim == falseState.claim)
       require(Try(dana.check(alternate,witnessed)).isFailure)
-      require(Try(disclose(s,independent,alternate,verifier)).isFailure)
+      require(Try(disclose(s,independent,alternate,witnessed,verifier)).isFailure)
       // Negative control. A fresh observer with the same blind spot
       // produces a transcript indistinguishable from an honest earlier cut.
       require(dana.check(alternate,cert(altered)).claim == falseState.claim)

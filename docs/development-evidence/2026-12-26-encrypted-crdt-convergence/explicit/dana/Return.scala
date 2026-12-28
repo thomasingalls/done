@@ -106,7 +106,7 @@ object Return {
         val bob = restore(bk,saved).propose(s.key)
         val a = replace(roster,f.group,old.reverse,verifier)
         val attested = evidence(s,a.rows,f.owner,f.actors("A1"))
-        val release = disclose(s,a,bob,verifier)
+        val release = disclose(s,a,bob,attested,verifier)
         val initial = new Dana(s,verifier).join(bob,attested,release)
         val reader = Replica(s,initial.input,initial.openings,verifier)
         require(!reader.openings.contains(x.header.event))

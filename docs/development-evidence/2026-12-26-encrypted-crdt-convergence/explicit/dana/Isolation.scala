@@ -29,7 +29,7 @@ object Isolation {
       val observed = replace(roster,f.group,old,verifier)
       val bob = replace(roster,f.group,old.reverse,verifier).propose(s.key)
       val witness = evidence(s,observed.rows,f.owner,f.actors("A1"))
-      val release = disclose(s,observed,bob,verifier)
+      val release = disclose(s,observed,bob,witness,verifier)
       val session = new Dana(s,verifier).join(bob,witness,release)
       val initial = Replica(s,session.input,session.openings,verifier)
       val out = new Reconnect(dir,local,s,verifier).drain(session)
