@@ -4,19 +4,25 @@ import Spec
 namespace Ecrdt.Model
 open Library
 
-theorem acc (h : List Fact) (e : Edit) : Accepted library h e ↔ Good h e := by
-  unfold Accepted; rw [on_eq]; exact accepted_iff h e
-theorem ref (h : List Fact) (e : Edit) : Refused library h e ↔ Bad h e := by
-  unfold Refused; rw [on_eq]; exact refused_iff h e
-
-theorem said_cons {h : List Fact} {x y : Edit} : Said (.said x :: h) y ↔ y = x ∨ Said h y := by
-  unfold Said; rw [List.mem_cons]; exact or_congr (by simp) Iff.rfl
+theorem said_cons {h : List Fact} {x y : Edit} : Said (.said x :: h) y ↔ (y = x ∧ x.doc = home) ∨ Said h y := by
+  unfold Said; rw [List.mem_cons]; simp only [Fact.said.injEq]
+  constructor
+  · rintro ⟨rfl | m, d⟩
+    · exact .inl ⟨rfl, d⟩
+    · exact .inr ⟨m, d⟩
+  · rintro (⟨rfl, d⟩ | ⟨m, d⟩)
+    · exact ⟨.inl rfl, d⟩
+    · exact ⟨.inr m, d⟩
 theorem said_rule {h : List Fact} {r : Rule} {y : Edit} : Said (.rule r :: h) y ↔ Said h y := by simp [Said]
 theorem ruled_said {h : List Fact} {x : Edit} {r : Rule} : Ruled (.said x :: h) r ↔ Ruled h r := by simp [Ruled]
-theorem ruled_cons {h : List Fact} {d r : Rule} : Ruled (.rule d :: h) r ↔ r = d ∨ Ruled h r := by
-  unfold Ruled; rw [List.mem_cons]; exact or_congr (by simp) Iff.rfl
-theorem said_append {a b : List Fact} {x : Edit} : Said (a ++ b) x ↔ Said a x ∨ Said b x := List.mem_append
-theorem ruled_append {a b : List Fact} {x : Rule} : Ruled (a ++ b) x ↔ Ruled a x ∨ Ruled b x := List.mem_append
+theorem ruled_cases {h : List Fact} {d r : Rule} (m : Ruled (.rule d :: h) r) : r = d ∨ Ruled h r :=
+  (List.mem_cons.mp m.1).imp (fun e => by cases e; rfl) fun q => ⟨q, m.2⟩
+theorem ruled_old {h : List Fact} {d r : Rule} (m : Ruled h r) : Ruled (.rule d :: h) r := ⟨List.mem_cons_of_mem _ m.1, m.2⟩
+theorem ruled_new {h : List Fact} {d : Rule} (doc : d.doc = home) : Ruled (.rule d :: h) d := ⟨List.mem_cons_self .., doc⟩
+theorem said_append {a b : List Fact} {x : Edit} : Said (a ++ b) x ↔ Said a x ∨ Said b x := by
+  unfold Said; rw [List.mem_append, or_and_right]
+theorem ruled_append {a b : List Fact} {x : Rule} : Ruled (a ++ b) x ↔ Ruled a x ∨ Ruled b x := by
+  unfold Ruled; rw [List.mem_append, or_and_right]
 
 /-! ### What each cell means -/
 
@@ -27,17 +33,14 @@ theorem erased_iff {h : List Fact} {n : Name} : erased h n = true ↔ ∃ x, Sai
   unfold erased; rw [someAct_iff]; simp only [Bool.and_eq_true, List.contains_iff_mem, ok_iff, and_comm]
 theorem past_iff {h : List Fact} {y x : Edit} {n : Name} : wentPast h y x n = true ↔ WentPast Bad h y x n := by
   unfold wentPast WentPast
-  simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem, beq_iff_eq, Option.any_eq_true, List.any_eq_true, List.mem_range, Nat.lt_succ_iff,
-      refused_iff, stands_iff, and_assoc]
-  refine and_congr Iff.rfl (and_congr Iff.rfl ⟨fun ⟨t, e, s, le, q⟩ => ⟨s, ⟨t, e, le⟩, q⟩, fun ⟨s, ⟨t, e, le⟩, q⟩ => ⟨t, e, s, le, q⟩⟩)
+  simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem, beq_iff_eq, noHole_iff, refused_iff, stands_iff, and_assoc]
 /-- What `Lifted` says, going by `Good` and `Bad`. -/
-theorem lifted_iff {h : List Fact} {x : Edit} {n : Name} : Lifted library h x n ↔ ∃ y, Said h y ∧ Good h y ∧ ((x.name, n) ∈ y.reverses ∨ WentPast Bad h y x n) := by
-  unfold Lifted WentPast; simp only [acc, ref]
-theorem hides_iff {h : List Fact} {n : Name} {x : Edit} : hides h n x = true ↔ n ∈ x.hides ∧ Good h x ∧ ¬ Lifted library h x n := by
+def Raised (h : List Fact) (x : Edit) (n : Name) : Prop := ∃ y, Said h y ∧ Good h y ∧ ((x.name, n) ∈ y.reverses ∨ WentPast Bad h y x n)
+theorem hides_iff {h : List Fact} {n : Name} {x : Edit} : hides h n x = true ↔ n ∈ x.hides ∧ Good h x ∧ ¬ Raised h x n := by
   unfold hides
-  rw [Bool.and_eq_true, Bool.and_eq_true, List.contains_iff_mem, ok_iff, Bool.not_eq_true', ← Bool.not_eq_true, someAct_iff, lifted_iff, and_assoc]
-  simp only [Bool.and_eq_true, Bool.or_eq_true, ok_iff, List.contains_iff_mem, past_iff]
-theorem hidden_iff {h : List Fact} {n : Name} : hidden h n = true ↔ ∃ x, Said h x ∧ Good h x ∧ n ∈ x.hides ∧ ¬ Lifted library h x n := by
+  rw [Bool.and_eq_true, Bool.and_eq_true, List.contains_iff_mem, ok_iff, Bool.not_eq_true', ← Bool.not_eq_true, someAct_iff, and_assoc]
+  simp only [Raised, Bool.and_eq_true, Bool.or_eq_true, ok_iff, List.contains_iff_mem, past_iff]
+theorem hidden_iff {h : List Fact} {n : Name} : hidden h n = true ↔ ∃ x, Said h x ∧ Good h x ∧ n ∈ x.hides ∧ ¬ Raised h x n := by
   unfold hidden; rw [someAct_iff]
   exact exists_congr fun x => and_congr Iff.rfl (hides_iff.trans and_left_comm)
 theorem cell_made {h : List Fact} {n : Name} (c : made h n (ok h) = true) :
@@ -93,6 +96,20 @@ theorem cell_present {h : List Fact} {n : Name} : cell h n = .present ↔
       · cases c
       · rename_i q'; exact ⟨by simpa using q, by simpa using q'⟩
   · rintro ⟨m, e, i⟩; rw [cell_made m, e, i]; rfl
+/-- An item stands where it did if the acts that are here fare the same and lift the same. -/
+theorem cell_by {a b : List Fact} (acts : ∀ x, Said a x ↔ Said b x) (good : ∀ x, Said b x → (Good a x ↔ Good b x)) (bad : ∀ x, Said b x → (Bad a x ↔ Bad b x))
+    (up : ∀ x n, Raised a x n ↔ Raised b x n) (n : Name) : cell a n = cell b n := by
+  have each : ∀ {P Q : Edit → Prop}, (∀ x, Said b x → (P x ↔ Q x)) → ((∃ x, Said a x ∧ P x) ↔ ∃ x, Said b x ∧ Q x) := fun s =>
+    exists_congr fun x => (and_congr (acts x) Iff.rfl).trans (and_congr_right (s x))
+  have md : ∀ {p q : Edit → Bool}, (∀ x, Said b x → (p x = true ↔ q x = true)) → made a n p = made b n q := fun s => by
+    rw [Bool.eq_iff_iff, made_iff, made_iff]; exact each fun x sx => and_congr_right fun _ => and_congr_right fun _ => s x sx
+  have er : erased a n = erased b n := by
+    rw [Bool.eq_iff_iff, erased_iff, erased_iff]; exact each fun x sx => and_congr (good x sx) Iff.rfl
+  have hi : hidden a n = hidden b n := by
+    rw [Bool.eq_iff_iff, hidden_iff, hidden_iff]; exact each fun x sx => and_congr (good x sx) (and_congr Iff.rfl (not_congr (up x n)))
+  unfold cell
+  rw [er, hi, md (p := ok a) (q := ok b) fun x sx => by rw [ok_iff, ok_iff, good x sx], md (p := fun _ => true) (q := fun _ => true) fun _ _ => Iff.rfl,
+    md (p := (verdict a · |>.isRefused)) (q := (verdict b · |>.isRefused)) fun x sx => by rw [refused_iff, refused_iff, bad x sx]]
 theorem cell_excluded {h : List Fact} {n : Name} : cell h n = .excluded ↔
     made h n (ok h) = false ∧ made h n (verdict h · |>.isRefused) = true := by
   unfold cell
@@ -129,22 +146,26 @@ theorem cell_unknown {h : List Fact} {n : Name} : cell h n = .unknown ↔ made h
 
 /-! ### Being gone for good, and one's own words -/
 
-theorem erasedBy_iff {h : List Fact} {me n} : erasedBy h me n = true ↔ ∃ x, Said h x ∧ x.author = me ∧ n ∈ x.erases := by
-  unfold erasedBy; rw [someAct_iff]; simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem]
-theorem not_erasedBy {h : List Fact} {me n} : erasedBy h me n = false ↔ ∀ x, Said h x → x.author = me → n ∉ x.erases := by
+theorem erasedBy_iff {h : List Fact} {me n} : erasedBy h me n = true ↔ ∃ x, Said h x ∧ x.author = me ∧ WellMade x ∧ n ∈ x.erases := by
+  unfold erasedBy; rw [someAct_iff]
+  refine exists_congr fun x => and_congr_right fun s => ?_
+  have wm := wellMade_iff x
+  rw [bne_eq_false_iff_eq, and_iff_right s.2] at wm
+  simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem, ← wm, and_assoc, and_comm (a := n ∈ x.erases)]
+theorem not_erasedBy {h : List Fact} {me n} : erasedBy h me n = false ↔ ∀ x, Said h x → x.author = me → WellMade x → n ∉ x.erases := by
   rw [← Bool.not_eq_true, erasedBy_iff]
-  exact ⟨fun q x s a m => q ⟨x, s, a, m⟩, fun q ⟨x, s, a, m⟩ => q x s a m⟩
+  exact ⟨fun q x s a w m => q ⟨x, s, a, w, m⟩, fun q ⟨x, s, a, w, m⟩ => q x s a w m⟩
 theorem ownWords_iff {h : List Fact} {me n} : ownWords h me n = true ↔
-    (∃ x, Said h x ∧ x.name = n ∧ x.makes = true ∧ x.author = me) ∧ ∀ x, Said h x → x.author = me → n ∉ x.erases := by
+    (∃ x, Said h x ∧ x.name = n ∧ x.makes = true ∧ x.author = me) ∧ ∀ x, Said h x → x.author = me → WellMade x → n ∉ x.erases := by
   unfold ownWords
   rw [Bool.and_eq_true, Bool.not_eq_true', not_erasedBy, made_iff]; simp only [beq_iff_eq]
 theorem gone_iff (h : List Fact) (n : Name) : goneForGood h n = true ↔ ∃ x, Said h x ∧ x.author = founder ∧
     n ∈ x.erases ∧ x.needs = [] ∧ x.undoes = none ∧ WellMade x ∧ ∀ m ∈ x.covers, ∃ y, Said h y ∧ y.name = m ∧ y.part = x.part := by
   unfold goneForGood
   rw [someAct_iff]
-  refine exists_congr fun x => and_congr Iff.rfl ?_
+  refine exists_congr fun x => and_congr_right fun s => ?_
   have wm := wellMade_iff x
-  rw [bne_eq_false_iff_eq] at wm
+  rw [bne_eq_false_iff_eq, and_iff_right s.2] at wm
   simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem, List.isEmpty_iff, Option.isNone_iff_eq_none, List.all_eq_true,
     someAct_iff, and_assoc, ← wm]
 theorem gone_known {h : List Fact} {n : Name} (g : goneForGood h n = true) : ∃ y, Said h y ∧ y.name = n := by
@@ -180,7 +201,7 @@ theorem erasedBy_same {a b : List Fact} (acts : ∀ x, Said a x ↔ Said b x) (m
 theorem kept_same {a b : List Fact} (acts : ∀ x, Said a x ↔ Said b x) (me) : kept a me = kept b me := by
   funext f; cases f with
   | content n c k => show (!_ || _) = (!_ || _); rw [gone_same acts, ownWords_same acts]
-  | draft e c => show (!_ || _) = (!_ || _); rw [gone_same acts, erasedBy_same acts]
+  | draft e c => show (_ && (!_ || _)) = (_ && (!_ || _)); rw [gone_same acts, erasedBy_same acts]
   | _ => rfl
 theorem mem_forget {me : Who} {h : List Fact} {f : Fact} : f ∈ forget me h ↔ f ∈ h ∧ kept h me f = true := List.mem_filter
 
@@ -189,22 +210,32 @@ theorem mem_forget {me : Who} {h : List Fact} {f : Fact} : f ∈ forget me h ↔
 structure Match (me : Who) (s h : List Fact) : Prop where
   acts : ∀ x, Said s x ↔ Said h x
   rules : ∀ r, Ruled s r ↔ Ruled h r
-  newer : ∀ e, Fact.newer e ∈ s ↔ Fact.newer e ∈ h
+  newer : ∀ e, Newer s e ↔ Newer h e
   fewer : ∀ f ∈ s, f ∈ h
   content : ∀ n c k, Fact.content n c k ∈ h → Fact.content n c k ∈ s ∨ kept h me (.content n c k) = false
   draft : ∀ e c, Fact.draft e c ∈ h → Fact.draft e c ∈ s ∨ kept h me (.draft e c) = false
 
 theorem Same.match {a b : List Fact} (s : Same a b) (me : Who) : Match me a b :=
-  ⟨Same.said s, Same.ruled s, fun _ => s _, fun _ => (s _).mp, fun _ _ _ m => .inl ((s _).mpr m), fun _ _ m => .inl ((s _).mpr m)⟩
+  ⟨Same.said s, Same.ruled s, fun _ => and_congr (s _) Iff.rfl, fun _ => (s _).mp, fun _ _ _ m => .inl ((s _).mpr m), fun _ _ m => .inl ((s _).mpr m)⟩
 theorem Match.refl (me) (h : List Fact) : Match me h h := Same.match (fun _ => Iff.rfl) me
 theorem lost_gone {h : List Fact} {me n c k} (l : kept h me (.content n c k) = false) : goneForGood h n = true ∧ ownWords h me n = false := by
   have l : (!goneForGood h n || ownWords h me n) = false := l
   rw [Bool.or_eq_false_iff, Bool.not_eq_false'] at l; exact l
-theorem lost_draft {h : List Fact} {me e c} (l : kept h me (.draft e c) = false) :
+theorem lost_draft {h : List Fact} {me e c} (doc : e.doc = home) (l : kept h me (.draft e c) = false) :
     goneForGood h e.name = true ∧ (e.author = me → erasedBy h me e.name = true) := by
-  have l : (!goneForGood h e.name || (e.author == me && !erasedBy h me e.name)) = false := l
-  rw [Bool.or_eq_false_iff, Bool.not_eq_false', Bool.and_eq_false_iff, Bool.not_eq_false'] at l
+  have l : (e.doc == home && (!goneForGood h e.name || (e.author == me && !erasedBy h me e.name))) = false := l
+  rw [beq_iff_eq.mpr doc, Bool.true_and, Bool.or_eq_false_iff, Bool.not_eq_false', Bool.and_eq_false_iff, Bool.not_eq_false'] at l
   exact ⟨l.1, fun a => l.2.resolve_left (by simp [a])⟩
+theorem ours_match (me) (h : List Fact) : Match me (ours h) h where
+  acts _ := said_ours
+  rules _ := ruled_ours
+  newer _ := newer_ours
+  fewer _ m := (mem_ours.mp m).1
+  content _ _ _ m := .inl (content_ours.mpr m)
+  draft e c m := by
+    by_cases d : e.doc = home
+    · exact .inl (mem_ours.mpr ⟨m, by simp [foreign, d]⟩)
+    · right; show (e.doc == home && _) = false; rw [show (e.doc == home) = false by simpa using d]; rfl
 
 theorem both_iff {h : List Fact} {me you p} : (holdsIn h me p && holdsIn h you p) = true ↔ Both h me you p := by
   rw [Bool.and_eq_true, holdsIn_iff, holdsIn_iff]; rfl
@@ -215,20 +246,34 @@ theorem puzzled_iff {h : List Fact} {p : Part} : puzzled h p = true ↔ ∃ e, U
   unfold puzzled; rw [List.any_eq_true]
   constructor
   · rintro ⟨f, hf, pf⟩
-    cases f <;> simp only [Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, Bool.not_eq_true', ← Bool.not_eq_true, granted_iff, stands_iff, barred_iff,
-        reduceCtorEq] at pf
-    obtain ⟨⟨rfl, g⟩, q⟩ := pf; exact ⟨_, ⟨hf, g, q⟩, rfl⟩
-  · rintro ⟨e, ⟨hf, g, q⟩, rfl⟩
+    cases f <;> simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', ← Bool.not_eq_true, granted_iff, out_iff, reduceCtorEq] at pf
+    obtain ⟨⟨⟨d, rfl⟩, g⟩, q⟩ := pf; exact ⟨_, ⟨⟨hf, d⟩, g, q⟩, rfl⟩
+  · rintro ⟨e, ⟨⟨hf, d⟩, g, q⟩, rfl⟩
     refine ⟨_, hf, ?_⟩
-    simp only [Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, Bool.not_eq_true', ← Bool.not_eq_true, granted_iff, stands_iff, barred_iff]
-    exact ⟨⟨trivial, g⟩, q⟩
+    simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', ← Bool.not_eq_true, granted_iff, out_iff]
+    exact ⟨⟨⟨d, trivial⟩, g⟩, q⟩
+theorem place_home {f : Fact} {p} (e : place f = some p) : foreign f = false := by
+  cases f <;> simp only [place] at e <;> first | (cases e; done) | skip
+  all_goals split at e <;> first | (cases e; done) | (rename_i d; simp [foreign, d])
+theorem place_said {x : Edit} (d : x.doc = home) : place (.said x) = some x.part := ite_eq_left d
+theorem place_newer {x : Edit} (d : x.doc = home) : place (.newer x) = some x.part := ite_eq_left d
+theorem place_rule {r : Rule} (d : r.doc = home) : place (.rule r) = some r.part := ite_eq_left d
+/-- What everybody in a part has to know is here if the acts, the rules and the unreadable records are. -/
+theorem same_shared {s h : List Fact} (acts : ∀ x, Said s x ↔ Said h x) (rules : ∀ r, Ruled s r ↔ Ruled h r) (newer : ∀ e, Newer s e ↔ Newer h e)
+    {f : Fact} {p} (e : place f = some p) : f ∈ s ↔ f ∈ h := by
+  have d := place_home e
+  cases f with
+  | said x => have q := acts x; simp only [foreign, bne_eq_false_iff_eq] at d; simpa [Said, d] using q
+  | rule x => have q := rules x; simp only [foreign, bne_eq_false_iff_eq] at d; simpa [Ruled, d] using q
+  | newer x => have q := newer x; simp only [foreign, bne_eq_false_iff_eq] at d; simpa [Newer, d] using q
+  | _ => cases e
 /-- The same acts, rules and unreadable records, and the same content for whatever is on view or only deleted, give the same answers. -/
 theorem alike_of {s h : List Fact} (acts : ∀ x, Said s x ↔ Said h x) (rules : ∀ r, Ruled s r ↔ Ruled h r)
-    (newer : ∀ e, Fact.newer e ∈ s ↔ Fact.newer e ∈ h)
+    (newer : ∀ e, Newer s e ↔ Newer h e)
     (here : ∀ {n c k}, cell h n = .present ∨ cell h n = .hidden → (Fact.content n c k ∈ s ↔ Fact.content n c k ∈ h)) : Alike library s h := by
   have near {w p k n} : Allowed s w p k n ↔ Allowed h w p k n := allowed_near fun r _ => rules r
   refine ⟨verdict_same acts rules, cell_same acts rules, ?_, page_same acts rules, credits_same acts rules,
-    final_same acts, gap_same acts rules, caught_same rules, fun p => ?_, fun p w => stands_same rules w p .read none, ?_, ?_⟩
+    final_same acts, gap_same acts rules, clashes_same rules, fun p => ?_, fun p w => stands_same rules w p .read none, ?_, ?_⟩
   · intro n c
     show shows s n c = shows h n c
     unfold shows
@@ -241,16 +286,16 @@ theorem alike_of {s h : List Fact} (acts : ∀ x, Said s x ↔ Said h x) (rules 
     · have : (cell h n == Cell.present) = false := by simpa using p
       rw [this]; rfl
   · show puzzled s p = puzzled h p
-    rw [Bool.eq_iff_iff, puzzled_iff, puzzled_iff]; unfold Unreadable MayWrite
-    simp only [newer, near, granted_near (a := s) (b := h) fun r _ => rules r, barred_near (a := s) (b := h) fun r _ => rules r]
+    rw [Bool.eq_iff_iff, puzzled_iff, puzzled_iff]; unfold Unreadable Out MayWrite
+    simp only [newer, near, granted_near (a := s) (b := h) fun r _ => rules r, barred_near (a := s) (b := h) fun r _ _ => rules r]
   · intro w f
     show f ∈ give s w ↔ f ∈ give h w
     unfold give; rw [List.mem_eraseDups, List.mem_eraseDups, List.mem_filter, List.mem_filter, released_same acts rules]
     refine and_congr_left fun b => ?_
     cases f with
-    | said x => exact acts x
-    | rule x => exact rules x
-    | newer k => exact newer k
+    | said x | rule x | newer x =>
+      have d := (Bool.and_eq_true_iff.mp b).1; rw [beq_iff_eq] at d
+      first | exact same_shared acts rules newer (place_said d) | exact same_shared acts rules newer (place_rule d) | exact same_shared acts rules newer (place_newer d)
     | content n c k =>
       obtain ⟨x, _, _, _, q⟩ := made_iff.mp b
       simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at q
@@ -258,8 +303,7 @@ theorem alike_of {s h : List Fact} (acts : ∀ x, Said s x ↔ Said h x) (rules 
     | _ => cases b
   · intro me w f
     rw [Bool.eq_iff_iff, digest_iff, digest_iff]; unfold Both Holds_in; simp only [near]
-    refine and_congr_left fun ⟨p, e, _⟩ => ?_
-    cases f <;> first | cases e; done | exact acts _ | exact rules _ | exact newer _
+    exact and_congr_left fun ⟨p, e, _⟩ => same_shared acts rules newer e
 theorem Match.alike {me : Who} {s h : List Fact} (m : Match me s h) (one : OneName h ∨ ∀ n c k, Fact.content n c k ∈ h → Fact.content n c k ∈ s) :
     Alike library s h := alike_of m.acts m.rules m.newer fun {n c k} p => by
   refine ⟨m.fewer _, fun hc => ?_⟩
@@ -269,8 +313,8 @@ theorem Match.alike {me : Who} {s h : List Fact} (m : Match me s h) (one : OneNa
 
 theorem mine_iff {me : Who} {h : List Fact} {e : Edit} {c : Content} : mine me h e c = true ↔ Own h me e c := by
   unfold mine Own
-  rw [Bool.and_eq_true, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', not_erasedBy, List.any_eq_true, and_assoc]
-  refine and_congr Iff.rfl (and_congr Iff.rfl ⟨?_, ?_⟩)
+  rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, beq_iff_eq, beq_iff_eq, Bool.not_eq_true', not_erasedBy, List.any_eq_true, and_assoc, and_assoc]
+  refine and_congr Iff.rfl (and_congr Iff.rfl (and_congr Iff.rfl ⟨?_, ?_⟩))
   · rintro ⟨f, hf, pf⟩
     cases f with
     | content n d s =>
@@ -289,13 +333,13 @@ theorem mine_iff {me : Who} {h : List Fact} {e : Edit} {c : Content} : mine me h
 theorem Match.own {me : Who} {s h : List Fact} (m : Match me s h) (e : Edit) (c : Content) : Own s me e c ↔ Own h me e c := by
   unfold Own
   simp only [m.acts]
-  refine and_congr_right fun au => and_congr_right fun free => ⟨?_, ?_⟩
+  refine and_congr_right fun doc => and_congr_right fun au => and_congr_right fun free => ⟨?_, ?_⟩
   · rintro (d | ⟨k, a, b, d, l⟩)
     · exact .inl (m.fewer _ d)
     · exact .inr ⟨k, a, b, m.fewer _ d, l⟩
   · rintro (d | ⟨k, a, b, d, l⟩)
     · refine .inl ((m.draft _ _ d).resolve_right fun q => ?_)
-      have := (lost_draft q).2 au; rw [not_erasedBy.mpr free] at this; cases this
+      have := (lost_draft doc q).2 au; rw [not_erasedBy.mpr free] at this; cases this
     · refine .inr ⟨k, a, b, (m.content _ _ _ d).resolve_right fun q => ?_, l⟩
       have := (lost_gone q).2; rw [ownWords_iff.mpr ⟨⟨e, a, rfl, b, au⟩, free⟩] at this; cases this
 theorem Match.alikeFor {me : Who} {s h : List Fact} (m : Match me s h) (one : OneName h ∨ ∀ n c k, Fact.content n c k ∈ h → Fact.content n c k ∈ s) :
@@ -308,9 +352,9 @@ theorem Same.alike {a b : List Fact} (s : Same a b) : Alike library a b := (Same
 theorem Match.forget {me : Who} {s h : List Fact} (m : Match me s h) : Match me (forget me s) h := by
   have k := kept_same m.acts me
   refine ⟨fun x => ?_, fun r => ?_, fun j => ?_, fun f q => m.fewer f (mem_forget.mp q).1, fun n c j q => ?_, fun e c q => ?_⟩
-  · rw [← m.acts]; unfold Said; rw [mem_forget]; exact ⟨fun q => q.1, fun q => ⟨q, rfl⟩⟩
-  · rw [← m.rules]; unfold Ruled; rw [mem_forget]; exact ⟨fun q => q.1, fun q => ⟨q, rfl⟩⟩
-  · rw [← m.newer, mem_forget]; exact ⟨fun q => q.1, fun q => ⟨q, rfl⟩⟩
+  · rw [← m.acts]; unfold Said; rw [mem_forget]; exact ⟨fun q => ⟨q.1.1, q.2⟩, fun q => ⟨⟨q.1, by simp [kept, foreign, q.2]⟩, q.2⟩⟩
+  · rw [← m.rules]; unfold Ruled; rw [mem_forget]; exact ⟨fun q => ⟨q.1.1, q.2⟩, fun q => ⟨⟨q.1, by simp [kept, foreign, q.2]⟩, q.2⟩⟩
+  · rw [← m.newer]; unfold Newer; rw [mem_forget]; exact ⟨fun q => ⟨q.1.1, q.2⟩, fun q => ⟨⟨q.1, by simp [kept, foreign, q.2]⟩, q.2⟩⟩
   · rcases m.content n c j q with q | q
     · by_cases g : kept h me (.content n c j) = true
       · exact .inl (mem_forget.mpr ⟨q, k ▸ g⟩)
@@ -321,12 +365,49 @@ theorem Match.forget {me : Who} {s h : List Fact} (m : Match me s h) : Match me 
       · exact .inl (mem_forget.mpr ⟨q, k ▸ g⟩)
       · exact .inr (by simpa using g)
     · exact .inr q
+
+/-! ### A device that has just received something answers as its evidence does -/
+
+theorem on_alike (me) (h : List Fact) : AlikeFor library me (library.on h) h := by rw [on_eq]; exact (ours_match me h).alikeFor (.inr fun _ _ _ => content_ours.mpr)
+theorem on_verdict (h e) : library.verdict (library.on h) e = verdict h e := (on_alike 0 h).verdict e
+theorem on_cell (h n) : library.cell (library.on h) n = cell h n := (on_alike 0 h).cell n
+theorem on_shows (h n c) : library.shows (library.on h) n c = shows h n c := (on_alike 0 h).shows n c
+theorem on_page (h p) : library.page (library.on h) p = page h p := (on_alike 0 h).page p
+theorem on_credits (h n w) : library.credits (library.on h) n w = credits h n w := (on_alike 0 h).credits n w
+theorem on_final (h e) : library.final (library.on h) e = final h e := (on_alike 0 h).final e
+theorem on_gap (h n) : library.gap (library.on h) n = gap h n := (on_alike 0 h).gap n
+theorem on_clashes (h w) : library.clashes (library.on h) w = clashes h w := (on_alike 0 h).clashes w
+theorem on_puzzled (h p) : library.puzzled (library.on h) p = puzzled h p := (on_alike 0 h).puzzled p
+theorem on_sealed (h p w) : library.sealedTo (library.on h) p w = stands h w p .read none := (on_alike 0 h).sealedTo p w
+theorem on_digest (h me w f) : library.digest me (library.on h) w f = digest me h w f := (on_alike 0 h).digest me w f
+theorem released_home {h : List Fact} {w f} (q : released h w f = true) : foreign f = false := by
+  cases f <;> simp only [released, Bool.and_eq_true, beq_iff_eq] at q <;> first | (cases q; done) | (simp [foreign, q.1]; done) | rfl
+theorem on_give (h w) : library.give (library.on h) w = give h w := by
+  rw [on_eq]; show ((ours h).filter _).eraseDups = _
+  unfold give ours; rw [List.filter_filter, funext (released_same (a := h.filter (!foreign ·)) (b := h) (fun _ => said_ours) (fun _ => ruled_ours) w)]
+  congr 2; funext f
+  cases q : released h w f with
+  | true => rw [released_home q]; rfl
+  | false => rfl
+/-- Whatever is asked of a device that has just received `h` is asked of `h`. -/
+macro "as_here" loc:(Lean.Parser.Tactic.location)? : tactic => `(tactic| simp only [on_verdict, on_cell, on_shows, on_page, on_credits, on_final, on_gap,
+  on_clashes, on_puzzled, on_sealed, on_digest, on_give] $[$loc]?)
+theorem after_alike {ps qs : List Parcel} (s : Same (unpack ps) (unpack qs)) : Alike library (library.after ps) (library.after qs) := by
+  rw [after_eq, after_eq]; exact Same.alike fun f => by rw [mem_ours, mem_ours, s f]
+theorem acc (h : List Fact) (e : Edit) : Accepted library h e ↔ Good h e := by
+  unfold Accepted; rw [on_verdict]; exact accepted_iff h e
+theorem ref (h : List Fact) (e : Edit) : Refused library h e ↔ Bad h e := by
+  unfold Refused; rw [on_verdict]; exact refused_iff h e
+theorem lifted_iff {h : List Fact} {x : Edit} {n : Name} : Lifted library h x n ↔ Raised h x n := by
+  unfold Lifted Raised WentPast; simp only [acc, ref]
+
 theorem _root_.Ecrdt.OneName.fewer {a b : List Fact} (one : OneName b) (sub : ∀ f ∈ a, f ∈ b) : OneName a :=
-  fun x y sx sy => one x y (sx.imp (sub _) fun ⟨c, m⟩ => ⟨c, sub _ m⟩) (sy.imp (sub _) fun ⟨c, m⟩ => ⟨c, sub _ m⟩)
+  have to : ∀ x, Acted a x → Acted b x := fun _ s => s.imp (fun m => ⟨sub _ m.1, m.2⟩) fun ⟨⟨c, m⟩, d⟩ => ⟨⟨c, sub _ m⟩, d⟩
+  fun x y sx sy => one x y (to x sx) (to y sy)
 /-- What was rightly dropped from a part of a history is rightly dropped from the whole. -/
 theorem lost_grows {me : Who} {a b : List Fact} (one : OneName b) (sub : ∀ f ∈ a, f ∈ b) {f : Fact} (l : kept a me f = false)
     (nj : ∀ k, f ≠ .junk k) : kept b me f = false := by
-  have acts : ∀ x, Said a x → Said b x := fun x => sub _
+  have acts : ∀ x, Said a x → Said b x := fun x m => ⟨sub _ m.1, m.2⟩
   cases f with
   | content n c k =>
     obtain ⟨g, o⟩ := lost_gone l
@@ -338,18 +419,22 @@ theorem lost_grows {me : Who} {a b : List Fact} (one : OneName b) (sub : ∀ f �
     subst this
     rw [ownWords_iff.mpr ⟨⟨x, sy, nx, mx, ax⟩, fun z sz => free z (acts z sz)⟩] at o; cases o
   | draft e c =>
-    obtain ⟨g, o⟩ := lost_draft l
-    show (!_ || (_ && !_)) = false
-    rw [gone_mono acts g, Bool.not_true, Bool.false_or, Bool.and_eq_false_iff, Bool.not_eq_false']
+    by_cases doc : e.doc = home
+    case neg => show (e.doc == home && _) = false; rw [show (e.doc == home) = false by simpa using doc]; rfl
+    obtain ⟨g, o⟩ := lost_draft doc l
+    show (_ && (!_ || (_ && !_))) = false
+    rw [gone_mono acts g, Bool.not_true, Bool.false_or, beq_iff_eq.mpr doc, Bool.true_and, Bool.and_eq_false_iff, Bool.not_eq_false']
     by_cases au : e.author = me
     · obtain ⟨x, sx, q⟩ := erasedBy_iff.mp (o au); exact .inr (erasedBy_iff.mpr ⟨x, acts x sx, q⟩)
     · exact .inl (by simpa using au)
   | junk k => exact absurd rfl (nj k)
-  | _ => cases l
+  | _ => exact l
 theorem Match.append {me : Who} {s h t k : List Fact} (one : OneName (h ++ k)) (m : Match me s h) (m' : Match me t k) : Match me (s ++ t) (h ++ k) where
   acts x := by rw [said_append, said_append, m.acts, m'.acts]
   rules x := by rw [ruled_append, ruled_append, m.rules, m'.rules]
-  newer x := by rw [List.mem_append, List.mem_append, m.newer, m'.newer]
+  newer x := by
+    have q := m.newer x; have q' := m'.newer x
+    unfold Newer at *; rw [List.mem_append, List.mem_append, or_and_right, or_and_right, q, q']
   fewer f q := by rw [List.mem_append] at q ⊢; exact q.imp (m.fewer f) (m'.fewer f)
   content n c j q := by
     rw [List.mem_append] at q
@@ -372,12 +457,14 @@ theorem live_match (me : Who) (steps : List Step) : ∀ {s h : List Fact}, OneNa
     cases t with
     | take p =>
       have one' : OneName ((h ++ p.facts) ++ taken rest) := by rw [List.append_assoc]; exact one
-      have := ih one' (m.append (one'.fewer fun f q => List.mem_append.mpr (.inl q)) (.refl me p.facts))
+      have := ih one' (m.append (one'.fewer fun f q => List.mem_append.mpr (.inl q)) (ours_match me p.facts))
       rw [List.append_assoc] at this
       exact this
     | forget => exact ih one m.forget
 theorem live_from (me : Who) (steps : List Step) (one : OneName (taken steps)) : Match me (library.live me library.start steps) (taken steps) :=
   live_match me steps (h := []) one (.refl me [])
+theorem shared_home {f : Fact} (s : shared f = true) : foreign f = false := by
+  obtain ⟨p, e⟩ := Option.isSome_iff_exists.mp s; exact place_home e
 /-- Without any assumption about names, the acts and rules are all there and nothing else has appeared. -/
 theorem live_plain (me : Who) (steps : List Step) : ∀ {s h : List Fact}, (∀ f, shared f = true → (f ∈ s ↔ f ∈ h)) → (∀ f ∈ s, f ∈ h) →
     (∀ f, shared f = true → (f ∈ now me s steps ↔ f ∈ h ++ taken steps)) ∧ ∀ f ∈ now me s steps, f ∈ h ++ taken steps := by
@@ -387,41 +474,48 @@ theorem live_plain (me : Who) (steps : List Step) : ∀ {s h : List Fact}, (∀ 
     intro s h a b
     cases t with
     | take p =>
-      have := @ih (s ++ p.facts) (h ++ p.facts) (fun f sf => by rw [List.mem_append, List.mem_append, a f sf])
-        fun f q => List.mem_append.mpr ((List.mem_append.mp q).imp (b f) id)
+      have := @ih (s ++ ours p.facts) (h ++ p.facts)
+        (fun f sf => by rw [List.mem_append, List.mem_append, a f sf, mem_ours, and_iff_left (shared_home sf)])
+        fun f q => List.mem_append.mpr ((List.mem_append.mp q).imp (b f) fun q => (mem_ours.mp q).1)
       rw [List.append_assoc] at this; exact this
     | forget =>
       refine @ih (forget me s) h (fun f sf => ?_) fun f q => b f (mem_forget.mp q).1
       rw [mem_forget, a f sf]
       refine ⟨fun q => q.1, fun q => ⟨q, ?_⟩⟩
-      cases f <;> first | rfl | cases sf
+      have d := shared_home sf
+      cases f <;> first | (cases sf; done) | (show (!foreign _) = true; rw [d]; rfl)
 theorem live_shared (me : Who) (steps : List Step) (f : Fact) (sf : shared f = true) : f ∈ now me [] steps ↔ f ∈ taken steps :=
   (live_plain me steps (s := []) (h := []) (fun _ _ => Iff.rfl) (fun _ => id)).1 f sf
 theorem live_fewer (me : Who) (steps : List Step) (f : Fact) (m : f ∈ now me [] steps) : f ∈ taken steps :=
   (live_plain me steps (s := []) (h := []) (fun _ _ => Iff.rfl) (fun _ => id)).2 f m
 
+theorem live_said {me : Who} {steps : List Step} {x : Edit} : Said (now me [] steps) x ↔ Said (taken steps) x :=
+  and_congr_left fun d => live_shared me steps _ (by simp [shared, place, d])
+theorem live_ruled {me : Who} {steps : List Step} {r : Rule} : Ruled (now me [] steps) r ↔ Ruled (taken steps) r :=
+  and_congr_left fun d => live_shared me steps _ (by simp [shared, place, d])
+theorem live_newer {me : Who} {steps : List Step} {x : Edit} : Newer (now me [] steps) x ↔ Newer (taken steps) x :=
+  and_congr_left fun d => live_shared me steps _ (by simp [shared, place, d])
+
 /-! ### What a new rule or a new act can change -/
 
 theorem skip {h : List Fact} {r : Rule} {Q : Rule → Prop} (no : ¬ Q r) : ∀ s, Q s → (Ruled h s ↔ Ruled (.rule r :: h) s) := fun _ q =>
-  ⟨fun hs => ruled_cons.mpr (.inr hs), fun hs => (ruled_cons.mp hs).resolve_left fun e => no (e ▸ q)⟩
+  ⟨ruled_old, fun hs => (ruled_cases hs).resolve_left fun e => no (e ▸ q)⟩
 /-- A rule that touches nothing that `e` rests on changes nothing for `e`. -/
-theorem rule_elsewhere {h : List Fact} {e : Edit} {r : Rule} (off : ∀ y, Under h e y → ¬ Touches h r y) :
-    (Good h e ↔ Good (.rule r :: h) e) ∧ (Bad h e ↔ Bad (.rule r :: h) e) :=
-  local_answer (Under h e) (fun _ _ _ _ => said_rule.symm) (fun _ u _ m s => under_closed u m s)
-    (fun y u _ => barred_near (skip fun a => off y u (.inl a))) (fun y u _ => allowed_near (skip fun a => off y u (.inl a)))
-    (fun y u _ some => recall_near (skip fun a => off y u (.inr ⟨a, some⟩))) e (.inl rfl)
-theorem not_theirs {h : List Fact} {r : Rule} {y : Edit} (ne : y.author ≠ r.who) : ¬ Touches h r y := fun t => ne (t.elim (·.2.2.1.symm) (·.1.2.2.1.symm))
+theorem rule_elsewhere {h : List Fact} {e : Edit} {r : Rule} (off : ∀ y, Under h e y → ¬ Touches h r y) : Good h e ↔ Good (.rule r :: h) e :=
+  local_good (Under h e) (fun _ _ _ _ => said_rule.symm) (fun _ u _ m s => under_closed u m s)
+    (fun y u _ => allowed_near (skip fun a => off y u (.inl a))) (fun y u _ some => recall_near (skip fun a => off y u (.inr ⟨a, some⟩))) e (.inl rfl)
+theorem not_theirs {h : List Fact} {r : Rule} {y : Edit} (ne : y.author ≠ r.who) : ¬ Touches h r y := fun t => ne (t.elim (·.2.1.symm) (·.1.2.1.symm))
 /-- Acts that `e` and its foundations never mention, and rules that are not the founder's, change nothing for `e`. -/
 theorem acts_elsewhere {h k : List Fact} {e : Edit} (rules : ∀ r, r.by_ = founder → (Ruled h r ↔ Ruled k r)) (more : ∀ x, Said h x → Said k x)
     (off : ∀ x, Said k x → ¬ Said h x → ¬ Mentions h e x.name) : (Good h e ↔ Good k e) ∧ (Bad h e ↔ Bad k e) := by
   refine local_answer (Under h e) (fun y u z m => ⟨more z, fun s => ?_⟩) (fun _ u _ m s => under_closed u m s)
-    (fun y _ _ => barred_near fun r a => rules r a.1) (fun y _ _ => allowed_near fun r a => rules r a.1)
-    (fun y _ _ _ => recall_near fun r a => rules r a.1) e (.inl rfl)
+    (fun y _ _ => barred_near fun r _ a => rules r a.1.1) (fun y _ _ => allowed_near fun r a => rules r a.1.1)
+    (fun y _ _ _ => recall_near fun r a => rules r a.1.1) e (.inl rfl)
   exact Classical.byContradiction fun no => off z s no ⟨y, u, m⟩
 theorem act_elsewhere {h : List Fact} {e x : Edit} (off : ¬ Mentions h e x.name) :
     (Good h e ↔ Good (.said x :: h) e) ∧ (Bad h e ↔ Bad (.said x :: h) e) :=
   acts_elsewhere (fun _ _ => ruled_said.symm) (fun _ s => said_cons.mpr (.inr s))
-    (fun _ s no => (said_cons.mp s).resolve_right no ▸ off)
+    (fun _ s no => ((said_cons.mp s).resolve_right no).1 ▸ off)
 theorem under_mono {a b : List Fact} (sub : ∀ x, Said a x → Said b x) {e y : Edit} (u : Under a e y) : Under b e y := by
   rcases u with e | ⟨r, s⟩
   · exact .inl e
@@ -430,8 +524,8 @@ theorem under_mono {a b : List Fact} (sub : ∀ x, Said a x → Said b x) {e y :
   induction r with
   | here e n need => exact .here e n need
   | there e x n need said _ ih => exact .there e x n need (sub _ said) ih
-theorem mentions_upTo {s : Nat} {h : List Fact} {e : Edit} {n : Name} (off : ¬ Mentions h e n) : ¬ Mentions (upTo s h) e n :=
-  fun ⟨y, u, m⟩ => off ⟨y, under_mono (fun _ => said_upTo.mp) u, m⟩
+theorem mentions_by {v : Edit} {h : List Fact} {e : Edit} {n : Name} (off : ¬ Mentions h e n) : ¬ Mentions (heardBy v h) e n :=
+  fun ⟨y, u, m⟩ => off ⟨y, under_mono (fun _ => said_by.mp) u, m⟩
 /-- Whatever something that counts rests on counts too. -/
 theorem under_good {h : List Fact} (one : OneName h) {e y : Edit} (g : Good h e) (u : Under h e y) : Good h y := by
   rcases u with rfl | ⟨r, sy⟩
@@ -446,12 +540,17 @@ theorem under_good {h : List Fact} (one : OneName h) {e y : Edit} (g : Good h e)
       exact ih (one.said sz said nz ▸ gz) hn
 theorem known_append {a b : List Fact} {n : Name} (k : Known a n) : Known (a ++ b) n := by
   obtain ⟨x, sx, nx⟩ := k; exact ⟨x, said_append.mpr (.inl sx), nx⟩
+/-- Permission goes on holding when more arrives, unless an ending does. -/
+theorem stands_grows {a b : List Fact} {w p k n r} (more : ∀ r, Ruled a r → Ruled b r) (still : ∀ d, Ruled b d → About d w p k → d.allow = false → Ruled a d)
+    (st : Stands a w p k n r) : Stands b w p k n r :=
+  ⟨more r st.1, st.2.1, st.2.2.1, st.2.2.2.1, fun d ⟨hd, ab, al, no⟩ => st.2.2.2.2 d ⟨still d hd ab al, ab, al, fun c hc => no c (more c hc)⟩⟩
 /-- What counts goes on counting when more arrives, unless a refusal by the founder does. -/
 theorem good_grows {a b : List Fact} (one : OneName (a ++ b)) (only : ∀ r, Ruled b r → r.allow = true ∨ r.by_ ≠ founder) :
     ∀ {e}, Good a e → Good (a ++ b) e := by
   intro e g
-  have still : ∀ {w p k} {d : Rule}, Ruled (a ++ b) d → About d w p k → d.allow = false → Ruled a d := fun hd ab al =>
-    (ruled_append.mp hd).resolve_right fun hd => (only _ hd).elim (fun t => by rw [al] at t; cases t) fun nf => nf ab.1
+  have more : ∀ r, Ruled a r → Ruled (a ++ b) r := fun _ hr => ruled_append.mpr (.inl hr)
+  have still : ∀ {w p k}, ∀ d, Ruled (a ++ b) d → About d w p k → d.allow = false → Ruled a d := fun d hd ab al =>
+    (ruled_append.mp hd).resolve_right fun hd => (only _ hd).elim (fun t => by rw [al] at t; cases t) fun nf => nf ab.1.1
   induction g with
   | mk e made straight may back covered found here rest ih =>
     have known : ∀ x, Said (a ++ b) x → x.name ∈ e.covers → Said a x := fun x sx m => by
@@ -460,24 +559,8 @@ theorem good_grows {a b : List Fact} (one : OneName (a ++ b)) (only : ∀ r, Rul
     refine .build made (fun x sx => ?_) ?_ (fun ⟨x, sx, m, ne⟩ => ?_) (fun n hn => known_append (covered n hn))
       fun n hn => ⟨found n, said_append.mpr (.inl (here n hn).1), (here n hn).2, ih n hn⟩
     · exact ⟨fun q => (straight x (known x sx q)).1 q, fun q => (straight x (known x sx (undone_covered made q))).2 q⟩
-    · exact may.imp id fun ⟨r, hr, ab, al, cv, no⟩ => ⟨r, ruled_append.mpr (.inl hr), ab, al, cv, fun d hd abd ald => no d (still hd abd ald) abd ald⟩
-    · exact (back ⟨x, known x sx (lifts_covers m), m, ne⟩).imp id fun ⟨r, ⟨hr, ab, al, cv, no⟩, pa⟩ =>
-        ⟨r, ⟨ruled_append.mpr (.inl hr), ab, al, cv, fun d hd abd ald => no d (still hd abd ald) abd ald⟩, pa⟩
-/-- A right that is there with more refusals is there without them. -/
-theorem allowed_shrinks {a b : List Fact} (less : ∀ r, Ruled b r → Ruled a r) (only : ∀ r, Ruled a r → r.allow = true → Ruled b r) {w p k n}
-    (q : Allowed a w p k n) : Allowed b w p k n :=
-  q.imp id fun ⟨r, hr, ab, al, cv, no⟩ => ⟨r, only r hr al, ab, al, cv, fun d hd => no d (less d hd)⟩
-/-- One refusal more never makes anything count. -/
-theorem good_shrinks {h : List Fact} {d : Rule} (al : d.allow = false) : ∀ {e}, Good (.rule d :: h) e → Good h e := by
-  intro e g
-  have less : ∀ r, Ruled h r → Ruled (.rule d :: h) r := fun _ hr => ruled_cons.mpr (.inr hr)
-  have only : ∀ r, Ruled (.rule d :: h) r → r.allow = true → Ruled h r := fun r hr t => (ruled_cons.mp hr).resolve_left fun e => by rw [e, al] at t; cases t
-  induction g with
-  | mk e made straight may back covered found here rest ih =>
-    refine .build made (fun x sx => straight x (said_rule.mpr sx)) (allowed_shrinks less only may) (fun ⟨x, sx, q⟩ => ?_)
-      (fun n hn => ?_) fun n hn => ⟨found n, said_rule.mp (here n hn).1, (here n hn).2, ih n hn⟩
-    · exact (back ⟨x, said_rule.mpr sx, q⟩).imp id fun ⟨r, ⟨hr, ab, alr, cv, no⟩, pa⟩ => ⟨r, ⟨only r hr alr, ab, alr, cv, fun d hd => no d (less d hd)⟩, pa⟩
-    · obtain ⟨x, sx, nx⟩ := covered n hn; exact ⟨x, said_rule.mp sx, nx⟩
+    · exact may.imp id fun ⟨r, st⟩ => ⟨r, stands_grows more still st⟩
+    · exact (back ⟨x, known x sx (lifts_covers m), m, ne⟩).imp id fun ⟨r, st, pa⟩ => ⟨r, stands_grows more still st, pa⟩
 theorem same_cons (h : List Fact) (f : Fact) : Same (f :: h) (h ++ [f]) := fun g => by simp [or_comm]
 theorem good_after_act {h : List Fact} {x e : Edit} (one : OneName (.said x :: h)) (g : Good h e) : Good (.said x :: h) e := by
   have s := same_cons h (.said x)
@@ -495,8 +578,8 @@ theorem uncounted {h more : List Fact} (one : OneName (h ++ more)) (bad : ∀ x,
   | mk e made straight may lift covered found here rest ih =>
     have ge : Good (h ++ more) e := .mk e made straight may lift covered found here rest
     have se : Said h e := (said_append.mp sy).resolve_right fun q => bad e q ge
-    refine ⟨se, .build made (fun t st => straight t (said_append.mpr (.inl st))) ((allowed_near fun r a => back r a.1).mp may)
-      (fun ⟨x, sx, q⟩ => (recall_near fun r a => back r a.1).mp (lift ⟨x, said_append.mpr (.inl sx), q⟩)) ?_ ?_⟩
+    refine ⟨se, .build made (fun t st => straight t (said_append.mpr (.inl st))) ((allowed_near fun r a => back r a.1.1).mp may)
+      (fun ⟨x, sx, q⟩ => (recall_near fun r a => back r a.1.1).mp (lift ⟨x, said_append.mpr (.inl sx), q⟩)) ?_ ?_⟩
     · intro n hn
       obtain ⟨t, st, nt⟩ := covered n hn
       rcases said_append.mp st with st | st
@@ -506,33 +589,33 @@ theorem uncounted {h more : List Fact} (one : OneName (h ++ more)) (bad : ∀ x,
       have q := ih n hn (here n hn).1
       exact ⟨found n, q.1, (here n hn).2, q.2⟩
 /-- So whatever was lifted from an item still is, and nothing else. -/
-theorem lifted_uncounted {h more : List Fact} (one : OneName (h ++ more)) (bad : ∀ x, Said more x → ¬ Good (h ++ more) x)
+theorem raised_uncounted {h more : List Fact} (one : OneName (h ++ more)) (bad : ∀ x, Said more x → ¬ Good (h ++ more) x)
     (quiet : ∀ r, Ruled more r → r.by_ ≠ founder) (free : ∀ x, Said more x → Unawaited h x) {x : Edit} (sx : Said h x) (gx : Good h x) (n : Name) :
-    Lifted library (h ++ more) x n ↔ Lifted library h x n := by
+    Raised (h ++ more) x n ↔ Raised h x n := by
   have both := uncounted one bad quiet free
-  rw [lifted_iff, lifted_iff]; simp only [← and_assoc, both]
-  refine exists_congr fun y => and_congr Iff.rfl (or_congr Iff.rfl (and_congr Iff.rfl (and_congr Iff.rfl (exists_congr fun s => and_congr Iff.rfl (and_congr ?_ ?_)))))
+  have back : ∀ r, r.by_ = founder → (Ruled (h ++ more) r ↔ Ruled h r) := fun r f =>
+    ⟨fun hr => (ruled_append.mp hr).resolve_right fun hr => quiet r hr f, fun hr => ruled_append.mpr (.inl hr)⟩
+  have by_ : ∀ {y : Edit} r, r.by_ = founder → (Ruled (heardBy y (h ++ more)) r ↔ Ruled (heardBy y h) r) := fun r f => by rw [ruled_by, ruled_by, back r f]
+  unfold Raised; simp only [← and_assoc, both]
+  refine exists_congr fun y => and_congr Iff.rfl (or_congr Iff.rfl (and_congr Iff.rfl (and_congr Iff.rfl (and_congr ?_ (and_congr ?_ ?_)))))
+  · exact hole_near fun r o => back r o.1
   · have one' : OneName h := one.fewer fun f q => List.mem_append.mpr (.inl q)
-    refine (acts_elsewhere (h := upTo s h) (k := upTo s (h ++ more)) (fun r f => ?_) (fun z sz => said_upTo.mpr (said_append.mpr (.inl (said_upTo.mp sz))))
-      fun z sz no => mentions_upTo ?_).2.symm
-    · rw [ruled_upTo, ruled_upTo, ruled_append]
-      exact ⟨fun ⟨a, b⟩ => ⟨.inl a, b⟩, fun ⟨a, b⟩ => ⟨a.resolve_right fun q => quiet r q f, b⟩⟩
-    · rintro ⟨v, u, m⟩
-      have sz' := (said_append.mp (said_upTo.mp sz)).resolve_left fun q => no (said_upTo.mpr q)
-      have sv : Said h v := u.elim (fun e => e ▸ sx) (·.2)
-      rcases List.mem_append.mp m with m | m
-      · obtain ⟨w, sw, nw, gw⟩ := (under_good one' gx u).isMet _ m
-        have : z = w := one.said (said_append.mpr (.inr sz')) (said_append.mpr (.inl sw)) nw.symm
-        exact no (said_upTo.mpr (this ▸ sw))
-      · exact free z sz' v sv m
-  · refine allowed_near fun r a => ?_
-    rw [ruled_upTo, ruled_upTo, ruled_append]
-    exact ⟨fun ⟨q, b⟩ => ⟨q.resolve_right fun q => quiet r q a.1, b⟩, fun ⟨q, b⟩ => ⟨.inl q, b⟩⟩
+    refine (acts_elsewhere (h := heardBy y h) (k := heardBy y (h ++ more)) (fun r f => (by_ r f).symm)
+      (fun z sz => said_by.mpr (said_append.mpr (.inl (said_by.mp sz)))) fun z sz no => mentions_by ?_).2.symm
+    rintro ⟨v, u, m⟩
+    have sz' := (said_append.mp (said_by.mp sz)).resolve_left fun q => no (said_by.mpr q)
+    have sv : Said h v := u.elim (fun e => e ▸ sx) (·.2)
+    rcases List.mem_append.mp m with m | m
+    · obtain ⟨w, sw, nw, gw⟩ := (under_good one' gx u).isMet _ m
+      have : z = w := one.said (said_append.mpr (.inr sz')) (said_append.mpr (.inl sw)) nw.symm
+      exact no (said_by.mpr (this ▸ sw))
+    · exact free z sz' v sv m
+  · exact allowed_near fun r a => by_ r a.1.1
 theorem cell_after_uncounted {h : List Fact} {x : Edit} (one : OneName (.said x :: h)) (bad : ¬ Good (.said x :: h) x)
     (free : Unawaited h x) (n : Name) (live : made h n (ok h) = true) : cell (.said x :: h) n = cell h n := by
   have s := same_cons h (.said x)
   rw [cell_same (Same.said s) (Same.ruled s)]
-  have only : ∀ y, Said [.said x] y → y = x := fun y sy => by simpa [Said] using sy
+  have only : ∀ y, Said [.said x] y → y = x := fun y sy => ((said_cons.mp sy).resolve_right fun q => (by cases q.1)).1
   have one' : OneName (h ++ [.said x]) := one.fewer fun f => (s f).mpr
   have bad' : ∀ y, Said [.said x] y → ¬ Good (h ++ [.said x]) y := fun y sy g => bad (only y sy ▸ (good_same (Same.said s) (Same.ruled s) y).mpr g)
   have quiet : ∀ r, Ruled [.said x] r → r.by_ ≠ founder := fun r hr => by simp [Ruled] at hr
@@ -542,7 +625,7 @@ theorem cell_after_uncounted {h : List Fact} {x : Edit} (one : OneName (.said x 
     rw [Bool.eq_iff_iff, erased_iff, erased_iff]; simp only [← and_assoc, both]
   have hi : hidden (h ++ [.said x]) n = hidden h n := by
     rw [Bool.eq_iff_iff, hidden_iff, hidden_iff]; simp only [← and_assoc, both]
-    exact exists_congr fun y => and_congr_right fun q => not_congr (lifted_uncounted one' bad' quiet free' q.1.1 q.1.2 n)
+    exact exists_congr fun y => and_congr_right fun q => not_congr (raised_uncounted one' bad' quiet free' q.1.1 q.1.2 n)
   have md : made (h ++ [.said x]) n (ok (h ++ [.said x])) = true := by
     obtain ⟨y, sy, ny, my, oy⟩ := made_iff.mp live
     have q := (both y).mpr ⟨sy, (ok_iff ..).mp oy⟩

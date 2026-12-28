@@ -1,4 +1,4 @@
-# What five rounds of review found
+# What six rounds of review found
 
 [Guide](README.md)
 
@@ -79,6 +79,28 @@ Then five writers changed the statements, and after each of them somebody else a
 
 Its other results are the [table of choices](../1041-types.md#choices-that-every-type-has-to-make) that each kind of data has to make, [what every edit has to carry](../1063-what-an-edit-carries.md), and eight more rows in the [table of limits](../1042-limits.md).
 
+## The sixth round, after the first program
+
+[The first program](../library/README.md) was compared with the model in 157,000 cases. Where the two were meant to agree, they did. What did not fit was the lists. Then three sceptics judged the way out that we proposed, and refuted half of it. Three writers changed the statements, and somebody else attacked each of them.
+
+| It kept every statement, or did what one said, and yet | Now |
+|---|---|
+| two honest people saw different pages for ever, because Mallory had named news that does not exist | The sealed message waits for the news, and not the edit (SECRET-40, `Seals`) |
+| a restored phone let Bob back in by accident, in 96 of 200 tries | Rules have no numbers (RIGHTS-39, RIGHTS-12) |
+| Alice, who had only restored her laptop, was reported as a cheat | A contradiction proves nothing about the person (CHEAT-2, CHEAT-8) |
+| removing Bob a second time brought back a month of refused writing | RIGHTS-8, RIGHTS-36, RIGHTS-10 |
+| somebody let in without the past read a deleted note by leaving one rule out of what she had heard, and later by citing a permission that knew better than she said | UNDO-7, stated by itself now, and tried from outside the definition |
+| one lost rule took a protection away from everybody who had heard of it | What nobody has does not count against anybody (RIGHTS-11, RIGHTS-38) |
+| a device showed nothing at all, and so agreed with everybody | GO-20 says what has to be shown |
+| two permissions shared two endings between them, and nobody who gave one knew of both | One permission has to name all (RIGHTS-39) |
+| the word that something was settled was tidied away together with it | FORGET-26 |
+| an old invitation was withdrawn, and whoever had joined by it was out | The withdrawal lists them (RIGHTS-23) |
+| one person's change of mind was treated as two people who disagree | RIGHTS-29 |
+| a note that was never opened was called complete, and one liar anywhere switched the promise off for everybody | KNOW-19 and APP-5, for each person apart |
+| "Untitled" stood above a note whose title had not come | APP-14 |
+
+**What this round adds to the lesson.** A program finds other things than a reviewer. It asked what happens between typing and sending, and what a restored device does next. Nobody had asked that in five rounds. And the way out of a contradiction needs an attack of its own before anybody builds on it: ours would have let Bob read what Carol wrote on a plane.
+
 ## Whether to go on
 
-The last two rounds each found more than the one before, because each asked something new. The two questions that paid best are these. **Which two of these can no library keep?** And, right after anything is written: **what bad version still passes?** What is found now lies further from the middle: who tells whom, what happens the second time, what a thief does with two secrets. Little of it would change what is built first. The next real test is a working library checked against these statements, output by output.
+Rounds four and five each found more than the one before, because each asked something new. Round six began with a working program, changed 16 lines and added eight. The two questions that paid best are these. **Which two of these can no library keep?** And, right after anything is written: **what bad version still passes?** What is found now lies further from the middle: who tells whom, what happens the second time, what a thief does with two secrets. Up to round five little of it would have changed what is built first. Round six did: how rules are ordered, and what a sealed message carries. So both go on, reviewing and building, and each new program is checked against these statements output by output.

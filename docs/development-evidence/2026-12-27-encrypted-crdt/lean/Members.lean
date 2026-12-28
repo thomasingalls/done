@@ -10,7 +10,8 @@ structure Plan where
   managers : List Nat
   next : Option Nat
   wait : Nat
-/-- What is known since: who was removed by somebody else, who left, and whom somebody who had left calls to manage, maybe themselves. -/
+/-- What is known since: who was removed by somebody else and is not back in (RIGHTS_39 in `Managers`), who left, and whom somebody who had left calls to
+    manage, maybe themselves. -/
 structure Since where
   removed : List Nat := []
   left : List Nat := []
@@ -84,7 +85,8 @@ def Stands (start : Nat) (h : List Command) (y : Handing) : Prop :=
     as none is confirmed and there are two, the person named to settle can say which one it is. If two are confirmed, or two settled on,
     it is one of these, and every device takes the same. What the old place says and the handover does not list counts for nothing, and whoever
     stood there can be removed like anyone else. In this small case only whoever stands first removes anybody. Handing the place on once more is
-    the same case again, with another `start`. Left out: who is named for this, and that they really said it. -/
+    the same case again, with another `start`. Left out: who is named for this, that they really said it, and that whoever stands first now lets
+    somebody back in whom the old place had removed. -/
 def RIGHTS_34 (x : Above) : Prop := ∀ start h,
   (∀ k, (∀ c, c ∈ h ↔ c ∈ k) → ∀ w, (x.first start h w ↔ x.first start k w) ∧ (x.out start h w ↔ x.out start k w)) ∧
   ∃ o, (∀ y, o = some y → Stands start h y) ∧ (o = none → ∀ y, ¬ Stands start h y) ∧
@@ -214,31 +216,40 @@ theorem RIGHTS_22_broken : (∀ seals, ¬ RIGHTS_22 (fun h _ w => asked h w) sea
 theorem RIGHTS_22_needs_an_invitation (sees) : ¬ RIGHTS_22 sees fun h w => .agree w w ∈ h := fun all => by
   obtain ⟨⟨_, m⟩, _⟩ := (all [.agree 5 5] 5).1.mp (by simp); simp at m
 
-/-- What a device has heard about numbered invitations: that one was issued, that somebody uses it, or the word of somebody entitled to admit
-    that it was used by one person, or by nobody, which withdraws it. -/
-inductive Heard where | invite (i : Nat) | join (i who : Nat) | settle (i : Nat) (used : Option Nat)
-/-- Used it, and nobody entitled has said anything about it, or somebody has said that it was this one. -/
-def Fits (h : List Heard) (i v : Nat) : Prop := .invite i ∈ h ∧ .join i v ∈ h ∧ ((∀ u, .settle i u ∉ h) ∨ .settle i (some v) ∈ h)
+/-- What a device has heard about numbered invitations. One was issued. Somebody uses it. Somebody entitled says who used it. Or somebody entitled withdraws
+    it and lists in `known` who was let in by it as far as they knew, as the list in a removal says what still counts. -/
+inductive Heard where | invite (i : Nat) | join (i who : Nat) | used (i who : Nat) | withdraw (i : Nat) (known : List Nat)
+/-- Used it, and is on the list of everybody who withdrew it. And nobody has said who used it, or somebody has said that it was this one. -/
+def Fits (h : List Heard) (i v : Nat) : Prop :=
+  .invite i ∈ h ∧ .join i v ∈ h ∧ (∀ known, .withdraw i known ∈ h → v ∈ known) ∧ ((∀ u, .used i u ∉ h) ∨ .used i v ∈ h)
 /-- `admits h i v` says that `v` is let in by invitation `i`. It depends only on what was heard, not on the order, so two devices that heard the
-    same admit the same person, and no invitation ever admits two. Once somebody entitled has said who used an invitation, it admits that one
-    and nobody else, whatever comes later. Once it was withdrawn, it admits nobody. Before that, if it was used, one of those who used it is in, and
-    that can still change when another use arrives. So `writes h i v` says that every device of somebody entitled that knows of a use and of no
+    same admit the same person, and no invitation ever admits two. Once it was withdrawn, it admits nobody whom that does not
+    list. So whoever is in stays in if whoever withdraws it knows and lists them (`stays_in`). If one person withdraws it without having heard who used it,
+    and another writes that down, nobody is in, because an ending prevails over what it did not know of (RIGHTS_39 in `Managers`). That person can still be
+    let in by name.
+    Once somebody entitled has said who used an invitation, it admits that one and nobody else. Before that, if it was used, one of those who used it is
+    in, and that can still change when another use arrives. So `writes h i v` says that every device of somebody entitled that knows of a use and of no
     word about it writes down at once who is in. Others can see from this that the device could be reached, which SECRET-36 lets happen if it is
-    listed beforehand. If two people entitled name different people, one of these is in. If one says that it was used and another withdraws it,
-    that person is in or nobody is. -/
+    listed beforehand. If two people entitled name different people, one of these is in. Who is entitled is left out. For withdrawing it is whoever made
+    the invitation, or somebody above them. -/
 def RIGHTS_23 (admits writes : List Heard → Nat → Nat → Prop) : Prop := ∀ h i,
   (∀ k, (∀ x, x ∈ h ↔ x ∈ k) → ∀ v, admits h i v ↔ admits k i v) ∧ (∀ v w, admits h i v → admits h i w → v = w) ∧ (∀ v, admits h i v → Fits h i v) ∧
-  ((∃ v, Fits h i v) → .settle i none ∉ h → ∃ v, admits h i v) ∧ ∀ v, writes h i v ↔ admits h i v ∧ ∀ u, .settle i u ∉ h
+  ((∃ v, Fits h i v) → ∃ v, admits h i v) ∧ ∀ v, writes h i v ↔ admits h i v ∧ ∀ u, .used i u ∉ h
 /-- Of all who fit, the one with the smallest number. -/
 def smallest (h : List Heard) (i v : Nat) : Prop := Fits h i v ∧ ∀ w, Fits h i w → v ≤ w
-theorem RIGHTS_23_met : RIGHTS_23 smallest fun h i v => smallest h i v ∧ ∀ u, .settle i u ∉ h := by
-  refine fun h i => ⟨fun k s v => by simp only [smallest, Fits, s], fun v w a b => Nat.le_antisymm (a.2 w b.1) (b.2 v a.1), fun v a => a.1, fun ⟨v, f⟩ _ => ?_,
+theorem RIGHTS_23_met : RIGHTS_23 smallest fun h i v => smallest h i v ∧ ∀ u, .used i u ∉ h := by
+  refine fun h i => ⟨fun k s v => by simp only [smallest, Fits, s], fun v w a b => Nat.le_antisymm (a.2 w b.1) (b.2 v a.1), fun v a => a.1, fun ⟨v, f⟩ => ?_,
     fun _ => Iff.rfl⟩
   induction v using Nat.strongRecOn with
   | ind v ih =>
     by_cases c : ∃ w, w < v ∧ Fits h i w
     · obtain ⟨w, lt, f⟩ := c; exact ih w lt f
     · exact ⟨v, f, fun w f => Nat.not_lt.mp fun lt => c ⟨w, lt, f⟩⟩
+theorem stays_in {admits writes} (all : RIGHTS_23 admits writes) {h i v} (a : admits h i v) : admits (.withdraw i [v] :: h) i v := by
+  obtain ⟨x, y, z, u⟩ := (all h i).2.2.1 v a
+  have ⟨w, b⟩ := (all (.withdraw i [v] :: h) i).2.2.2.1 ⟨v, .tail _ x, .tail _ y, fun k m => by simp at m; exact m.elim (by simp [·]) (z k), by simpa using u⟩
+  have : w = v := by simpa using ((all _ i).2.2.1 w b).2.2.1 [v] (.head _)
+  exact this ▸ b
 /-- One goes by who came first. Alice's phone hears of Dana first and Bob's hears of Eve first. The other admits whoever has an invitation. -/
 theorem RIGHTS_23_broken (writes) :
     ¬ RIGHTS_23 (fun h i v => .invite i ∈ h ∧ h.findSome? (fun | .join j w => if j = i then some w else none | _ => none) = some v) writes ∧
@@ -247,15 +258,26 @@ theorem RIGHTS_23_broken (writes) :
    fun all => absurd ((all [.invite 1, .join 1 5, .join 1 6] 1).2.1 5 6 (by simp) (by simp)) (by decide)⟩
 /-- Leaves it open. Dana, 6, uses the invitation and is in. A year later a stranger, 5, finds it in the old chat, is in, and Dana is out. -/
 theorem RIGHTS_23_needs_a_word : ¬ RIGHTS_23 smallest fun _ _ _ => False := fun all =>
-  ((all [.invite 1, .join 1 6] 1).2.2.2.2 6).mpr ⟨⟨⟨by simp, by simp, .inl (by simp)⟩, fun w f => by have := f.2.1; simp at this; omega⟩, by simp⟩
+  ((all [.invite 1, .join 1 6] 1).2.2.2.2 6).mpr
+    ⟨⟨⟨by simp, by simp, by simp, .inl (by simp)⟩, fun w f => by have := f.2.1; simp at this; omega⟩, by simp⟩
+/-- Holds on to whoever was written down. Alice hears that her invitation is in an open chat, and withdraws it. A stranger, 5, had used it a minute
+    before, and Bob's phone had written that down by itself. The stranger is in, and Alice's screen says that the invitation is dead. -/
+theorem RIGHTS_23_needs_the_withdrawal (writes) : ¬ RIGHTS_23 (fun h i v => .used i v ∈ h ∨ smallest h i v) writes := fun all => by
+  have := ((all [.invite 1, .join 1 5, .used 1 5, .withdraw 1 []] 1).2.2.1 5 (.inl (by simp))).2.2.1 []; simp at this
+/-- Ends it for everybody. Dana, 6, has been in for a year. Alice, who knows that, withdraws the old invitation, so that nobody else can use it, and Dana
+    is out. -/
+theorem RIGHTS_23_needs_the_list (writes) : ¬ RIGHTS_23 (fun h i v => smallest h i v ∧ ∀ known, .withdraw i known ∉ h) writes := fun all => by
+  have ⟨_, a⟩ := (all [.invite 1, .join 1 6, .used 1 6, .withdraw 1 [6]] 1).2.2.2.1 ⟨6, by simp, by simp, by simp, .inr (by simp)⟩
+  exact a.2 [6] (by simp)
 
 /-! ## Shutting out and leaving -/
 
-/-- What somebody's devices say. An agent acting for somebody is a device here too. A device or a person that is let in again has a new number, and
-    a device has a greater one than the device that let it in. `start e d`: the owner of `d` begins on it for the `e`-th time. The first time
-    somebody entitled had let that person in, and each later time the person shows their recovery secret there. Everything else that a device says
-    has a name, `n`, which stands for one statement, and says, as `e`, which beginning was the last that it knew of. `known` lists what the device
-    that is shut out had said and that still counts. `secret` says that the recovery secret was shown with it. -/
+/-- What somebody's devices say. An agent acting for somebody is a device here too. A device or a person that is let in again has a new number, which
+    nobody gives by accident, so nobody has to name what had ended before (RIGHTS_39 in `Managers`). A device has a greater one than the device that let it
+    in. `start e d`: the owner of `d` begins on it for the `e`-th time. The first time somebody entitled had let that person in, and each later time the
+    person shows their recovery secret there. Everything else that a device says has a name, `n`, which stands for one statement, and says, as `e`, which
+    beginning was the last that it knew of. `known` lists what the device that is shut out had said and that still counts. `secret` says that the recovery
+    secret was shown with it. -/
 inductive Say where
   | start (e d : Nat)
   | letIn (e n by_ d : Nat)
@@ -499,25 +521,25 @@ theorem RIGHTS_31_needs_a_way_back : ¬ RIGHTS_31 forGood := fun all =>
   ((all (fun _ => 1) (.start 1 3 :: .leave 0 6 2 false :: pair)).1.2.2.1 1 3 (by simp [Now, pair]; omega) (.start 3 _ (by simp) (by simp [Against, pair]))
     (by simp [pair])).2 0 6 2 false rfl (by simp)
 
-/-- That a member confirms knowing of the removal of `gone`, the `time`-th one of that person, or that a relay says it passed the news on to them. -/
-inductive Receipt where | confirms (who gone time : Nat) | passedOn (who gone time : Nat)
+/-- That a member confirms knowing of the removal of `gone` that is called `name`, or that a relay says it passed the news on to them. -/
+inductive Receipt where | confirms (who gone name : Nat) | passedOn (who gone name : Nat)
   deriving DecidableEq
 /-- `members` are the others who remain. Whoever removed somebody is shown exactly those of them of whom no confirmation of this removal has come back.
     Each of these might still share things with the person who is gone. Assumed: whoever confirms does know.
     `sends` says what a member's device confirms at some moment, out of what it knows of and has not confirmed yet. If it sends an edit anyway, it
     confirms everything with it. If not, it confirms nothing unless its owner agreed to that, because it would show that the device is in use. -/
-def RIGHTS_35 (unsure : (members : List Nat) → List Receipt → (gone time : Nat) → List Nat)
+def RIGHTS_35 (unsure : (members : List Nat) → List Receipt → (gone name : Nat) → List Nat)
     (sends : (edits agreed : Bool) → (known : List (Nat × Nat)) → List (Nat × Nat)) : Prop :=
-  (∀ members got gone time w, w ∈ unsure members got gone time ↔ w ∈ members ∧ .confirms w gone time ∉ got) ∧
+  (∀ members got gone name w, w ∈ unsure members got gone name ↔ w ∈ members ∧ .confirms w gone name ∉ got) ∧
   ∀ edits agreed known r, r ∈ sends edits agreed known ↔ r ∈ known ∧ (edits = true ∨ agreed = true)
-def unheard (members : List Nat) (got : List Receipt) (gone time : Nat) : List Nat := members.filter fun w => .confirms w gone time ∉ got
+def unheard (members : List Nat) (got : List Receipt) (gone name : Nat) : List Nat := members.filter fun w => .confirms w gone name ∉ got
 def withEdits (edits agreed : Bool) (known : List (Nat × Nat)) : List (Nat × Nat) := if edits || agreed then known else []
 theorem RIGHTS_35_met : RIGHTS_35 unheard withEdits := ⟨by simp [unheard], fun e a k r => by cases e <;> cases a <;> simp [withEdits]⟩
 /-- Takes the relay's word. Mum removes the teenager, 3. The relay says that it told Dad, 2, and did not. -/
-theorem RIGHTS_35_broken : ¬ RIGHTS_35 (fun members got gone time => members.filter fun w => .confirms w gone time ∉ got ∧ .passedOn w gone time ∉ got) withEdits :=
+theorem RIGHTS_35_broken : ¬ RIGHTS_35 (fun members got gone name => members.filter fun w => .confirms w gone name ∉ got ∧ .passedOn w gone name ∉ got) withEdits :=
   fun all => absurd ((all.1 [2] [.passedOn 2 3 1] 3 1 2).mpr (by simp)) (by decide)
 /-- Does not ask which removal was confirmed. Dad confirmed the one in March. The teenager was let back in and removed again in June, and Dad has not heard. -/
-theorem RIGHTS_35_needs_the_time : ¬ RIGHTS_35 (fun members got gone _ =>
+theorem RIGHTS_35_needs_the_name : ¬ RIGHTS_35 (fun members got gone _ =>
     members.filter fun w => got.all fun | .confirms v g _ => v != w || g != gone | _ => true) withEdits := fun all =>
   absurd ((all.1 [2] [.confirms 2 3 1] 3 2 2).mpr (by simp)) (by decide)
 /-- Confirms as soon as the news is in. Alice's former husband sees that she had the calendar open at three in the morning. -/
@@ -526,45 +548,49 @@ theorem RIGHTS_35_needs_silence : ¬ RIGHTS_35 unheard fun _ _ known => known :=
 
 /-! ## Settling whether something is hidden -/
 
-/-- Somebody says "hide this" or "show it". A person's later words have greater numbers. -/
+/-- Somebody says "hide this" or "show it", in a word called `name`. `heard` are the words about the same thing that they had heard of. -/
 structure Word where
+  name : Nat
   by_ : Nat
   hide : Bool
-  number : Nat
+  heard : List Nat := []
 /-- Written down beforehand: who can settle it, and whether it is hidden while people disagree. -/
 structure Rules where
   settler : Nat
   meanwhile : Bool
-/-- `x r h` says that it is hidden from someone who knows these words. The same words give the same page.
-    What nobody contradicts is done. While the words disagree and the person named is silent, the rules say what shows.
-    Once that person has spoken, their last word decides, whatever anybody else says. If they say both at once, all that is asked is that every
-    device agrees. -/
+/-- Which words weigh. None does that its own maker names in another one, because that is what they say now. And once the person named to settle has said
+    anything, only theirs do. So their last word weighs alone, unless they spoke on two devices apart. Nobody can name a word that does not exist yet. -/
+def Weighs (r : Rules) (h : List Word) (w : Word) : Prop :=
+  w ∈ h ∧ (∀ l ∈ h, l.by_ = w.by_ → w.name ∉ l.heard) ∧ ((∃ l ∈ h, l.by_ = r.settler) → w.by_ = r.settler)
+/-- `x r h` says that it is hidden from someone who knows these words. The same words give the same page. If the words that weigh agree, it is as they say.
+    If they do not, the rules say what shows. That is so too if the person named said both, on two devices that had not heard of each other, until they say
+    it once more. -/
 def RIGHTS_29 (x : Rules → List Word → Prop) : Prop := ∀ r h, (∀ k, (∀ w, w ∈ h ↔ w ∈ k) → (x r h ↔ x r k)) ∧
-  ((∀ w ∈ h, w.hide = false) → ¬ x r h) ∧ ((∃ w ∈ h, w.hide = true) → (∀ w ∈ h, w.hide = true) → x r h) ∧
-  ((∀ w ∈ h, w.by_ ≠ r.settler) → (∃ w ∈ h, w.hide = true) → (∃ w ∈ h, w.hide = false) → (x r h ↔ r.meanwhile = true)) ∧
-  ∀ w ∈ h, w.by_ = r.settler → (∀ l ∈ h, l.by_ = r.settler → l = w ∨ l.number < w.number) → (x r h ↔ w.hide = true)
-/-- Other people's words weigh nothing beside the settler's, and the settler's last word weighs most. -/
-def weight (r : Rules) (w : Word) : Nat := if w.by_ = r.settler then w.number + 1 else 0
-def settled (r : Rules) (h : List Word) : Prop := ∃ w ∈ h, w.hide = true ∧
-  ∀ l ∈ h, l.hide = false → weight r l < weight r w ∨ weight r l = weight r w ∧ r.meanwhile = true
-theorem RIGHTS_29_met : RIGHTS_29 settled := by
-  refine fun r h => ⟨fun k s => by simp only [settled, s], fun none ⟨w, m, t, _⟩ => by simp [none w m] at t,
-    fun ⟨w, m, t⟩ all => ⟨w, m, t, fun l hl f => by simp [all l hl] at f⟩, fun quiet ⟨a, ha, ta⟩ ⟨b, hb, fb⟩ => ?_, fun w m own last => ?_⟩
-  · have none : ∀ w ∈ h, weight r w = 0 := fun w m => ite_eq_right (quiet w m)
-    exact ⟨fun ⟨w, m, _, c⟩ => by have := c b hb fb; rw [none w m, none b hb] at this; simpa using this,
-      fun m => ⟨a, ha, ta, fun l hl _ => .inr ⟨by rw [none l hl, none a ha], m⟩⟩⟩
-  · have most : ∀ l ∈ h, l = w ∨ weight r l < weight r w := by grind [weight]
-    exact ⟨fun ⟨v, mv, t, c⟩ => by cases f : w.hide with | true => rfl | false => have := c w m f; have := most v mv; grind,
-      fun t => ⟨w, m, t, fun l hl f => .inl ((most l hl).resolve_left fun e => by simp [e, t] at f)⟩⟩
+  ((∀ w, Weighs r h w → w.hide = false) → ¬ x r h) ∧ ((∃ w, Weighs r h w) → (∀ w, Weighs r h w → w.hide = true) → x r h) ∧
+  ((∃ w, Weighs r h w ∧ w.hide = true) → (∃ w, Weighs r h w ∧ w.hide = false) → (x r h ↔ r.meanwhile = true))
+def decided (r : Rules) (h : List Word) : Prop := (∃ w, Weighs r h w ∧ w.hide = true) ∧ ((∀ w, Weighs r h w → w.hide = true) ∨ r.meanwhile = true)
+theorem RIGHTS_29_met : RIGHTS_29 decided := fun r h => ⟨fun k s => by simp only [decided, Weighs, s], fun none ⟨⟨w, m, t⟩, _⟩ => by simp [none w m] at t,
+  fun ⟨w, m⟩ all => ⟨⟨w, m, all w m⟩, .inl all⟩, fun a ⟨b, m, f⟩ => ⟨fun d => d.2.resolve_left fun all => by simp [all b m] at f, fun y => ⟨a, .inr y⟩⟩⟩
 /-- Goes by whatever was heard last. -/
 theorem RIGHTS_29_broken : ¬ RIGHTS_29 fun _ h => h.head?.map (·.hide) = some true := fun all =>
-  absurd (((all ⟨1, true⟩ [⟨2, true, 1⟩, ⟨2, false, 1⟩]).1 [⟨2, false, 1⟩, ⟨2, true, 1⟩] (by simp [or_comm])).mp rfl) (by decide)
+  absurd (((all ⟨1, true⟩ [⟨1, 2, true, []⟩, ⟨2, 2, false, []⟩]).1 [⟨2, 2, false, []⟩, ⟨1, 2, true, []⟩] (by simp [or_comm])).mp rfl) (by decide)
 /-- Listens only to the person named to settle, 1. Bob, 2, says "hide this", nobody objects, and it stays on every page. -/
-theorem RIGHTS_29_needs_everybody : ¬ RIGHTS_29 fun r h => settled r h ∧ ∃ w ∈ h, w.by_ = r.settler := fun all => by
-  have := ((all ⟨1, false⟩ [⟨2, true, 1⟩]).2.2.1 (by simp) (by simp)).2; simp at this
+theorem RIGHTS_29_needs_everybody : ¬ RIGHTS_29 fun r h => decided r h ∧ ∃ w ∈ h, w.by_ = r.settler := fun all => by
+  have := ((all ⟨1, false⟩ [⟨1, 2, true, []⟩]).2.2.1 ⟨⟨1, 2, true, []⟩, by simp [Weighs]⟩ (by simp [Weighs])).2; simp at this
 /-- Takes any "hide this" of the person named, 1. They said it by mistake and then "show it", and it stays hidden for ever. -/
-theorem RIGHTS_29_needs_the_last_word : ¬ RIGHTS_29 fun r h => settled r h ∨ ∃ w ∈ h, w.by_ = r.settler ∧ w.hide = true := fun all => by
-  have := ((all ⟨1, false⟩ [⟨1, false, 2⟩, ⟨1, true, 1⟩]).2.2.2.2 ⟨1, false, 2⟩ (by simp) rfl (by simp)).mp (.inr (by simp)); simp at this
+theorem RIGHTS_29_needs_the_last_word : ¬ RIGHTS_29 fun r h => decided r h ∨ ∃ w ∈ h, w.by_ = r.settler ∧ w.hide = true := fun all =>
+  (all ⟨1, false⟩ [⟨2, 1, false, [1]⟩, ⟨1, 1, true, []⟩]).2.1 (by simp [Weighs]) (.inr (by simp))
+/-- Holds what somebody said first against what they say now. Bob, 2, hides his own remark by mistake, and says "show it". Nobody disagrees, and it stays
+    hidden until the person named to settle has time. -/
+theorem RIGHTS_29_needs_a_change_of_mind : ¬ RIGHTS_29 fun r h => decided r (h.map fun w => { w with heard := [] }) := fun all =>
+  (all ⟨1, true⟩ [⟨2, 2, false, [1]⟩, ⟨1, 2, true, []⟩]).2.1 (by simp [Weighs])
+    ⟨⟨⟨1, 2, true, []⟩, by simp [Weighs]⟩, .inr rfl⟩
+/-- Numbers the words, and takes the highest number of the person named. Her laptop hides a remark. Her phone, put back to an older state, has not heard and
+    says "show it", under a higher number. The remark is on every page, and the rules had said that it is hidden while words disagree. -/
+theorem RIGHTS_29_needs_what_was_heard :
+    ¬ RIGHTS_29 fun r h => ∃ w ∈ h, w.by_ = r.settler ∧ w.hide = true ∧ ∀ l ∈ h, l.by_ = r.settler → l.name ≤ w.name := fun all => by
+  have := ((all ⟨1, true⟩ [⟨5, 1, false, []⟩, ⟨2, 1, true, []⟩]).2.2.2 ⟨⟨2, 1, true, []⟩, by simp [Weighs]⟩ ⟨⟨5, 1, false, []⟩, by simp [Weighs]⟩).mpr rfl
+  simp at this
 
 /-! ## Beginning and recovering -/
 

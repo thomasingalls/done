@@ -1,8 +1,10 @@
 /-! Who may do what when permissions change apart from each other, and who holds an exclusive thing.
     People are numbered from the most senior, the founder being 0, and that order never changes. `first` stands above all of them:
     the founder, or whoever took over as was named beforehand. RIGHTS_15 in `Members` says when that is.
-    Here nobody leaves by themselves or hands the first place on, which `Members` deals with. Nobody who was removed is let back in, which
-    RIGHTS-36 deals with. And nothing was settled before, which FORGET-25 puts beyond any removal. -/
+    Here nobody leaves by themselves or hands the first place on, which `Members` deals with. Nothing was settled before, which FORGET-25 puts beyond any
+    removal. And no statement says which others its maker had heard of. So all removals count as made apart, and nobody who was removed is let back in.
+    RIGHTS_39 in `Managers` has both, for one right, and `where_nobody_names` there says that without them it comes to what stands here. Here it is taken
+    as given that whoever removes somebody may do so. There it is not. -/
 namespace Ecrdt.Roles
 
 /-- What `by_` says under the name `n`. A name stands for one statement. `by_` removes `who`, and lists what that person said that
@@ -91,7 +93,8 @@ def Unlisted (r : Removing) (f : Nat) (h : List Say) (s : Say) : Prop := ∃ m v
 /-- Nothing at all that a person says changes whether they are out. Nobody is out on the word of someone below them alone. So whoever took over as was
     named beforehand can remove the manager who fell silent, and nobody else can. A removal by somebody above takes effect if whoever made it is
     not out, or if every removal of that person lists it. And what somebody says who was removed, if it is not on the list, changes nothing about
-    who is out. The last two are the other half of RIGHTS-19. -/
+    who is out. The last two are the other half of RIGHTS-19. That whoever removed somebody, or stands above who did, can let them back in, and that
+    nobody else can, is RIGHTS_39 in `Managers`. -/
 def RIGHTS_13 (r : Removing) : Prop := ∀ f h, (∀ s, r f (s :: h) s.by_ ↔ r f h s.by_) ∧ (∀ w, r f h w → ∃ m v k, Above f v w ∧ .remove m v w k ∈ h) ∧
   (∀ m v w k, Above f v w → .remove m v w k ∈ h → (¬ r f h v ∨ ∀ n u l, .remove n u v l ∈ h → m ∈ l) → r f h w) ∧
   ∀ s, Unlisted r f h s → ∀ w, r f (s :: h) w ↔ r f h w

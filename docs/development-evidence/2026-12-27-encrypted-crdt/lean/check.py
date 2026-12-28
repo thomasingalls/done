@@ -12,12 +12,13 @@ WHOLE = ['Words', 'Meaning', 'Spec', 'Model', 'Correct', 'Tools', 'Change', 'Mee
 THEORY = ['Survive', 'Limits', 'Types']  # Limits and Types use Survive.
 PLACES = ['Order', 'Growth']  # Growth uses Order.
 KEYS = ['Cover']
-SMALL = ['Kinds', 'Trees', 'Marks', 'Roles', 'Members', 'Reports', 'Use', 'Costs']
+SMALL = ['Kinds', 'Trees', 'Marks', 'Roles', 'Managers', 'Members', 'Reports', 'Use', 'Costs']
 ORDER = WHOLE + THEORY + PLACES + KEYS + SMALL
 PAIRED = SMALL + ['Types', 'Order']
 VERSION = 'version 4.36.0,'
 VEIL = 'd618dab314bf67d96f78e1ef226e9b2eb45f9080'
 STEPS = {  # model: verdicts in order, each the property that must fail, or None for "holds"
+    'Seals': [None, None, 'SECRET_40', 'SECRET_40', 'SECRET_17', 'GO_20', 'GO_20', 'GO_20', 'SECRET_40', 'SECRET_17'],
     'Author': [None, None, 'LOCAL_2', 'LOCAL_3', 'EDIT_11', 'CHEAT_10', 'CHEAT_10', 'LOCAL_12', 'LOCAL_10'],
     'Reader': [None, None, 'KNOW_1', 'KNOW_1', 'MERGE_4', 'GO_2', 'GO_7', 'GO_8', 'noTurns'],
     'Tidy': [None, None, 'FORGET_9', 'FORGET_9', 'FORGET_18', 'FORGET_18'],

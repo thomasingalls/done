@@ -219,49 +219,84 @@ theorem EVOLVE_3_met : EVOLVE_3 faithful := ⟨EVOLVE_6_met, fun s had had' a b 
 theorem EVOLVE_3_broken : ¬ EVOLVE_3 modern := fun all => all.2 titles false false 1 2 ⟨1, 120⟩ (by decide)
 
 /-- A record that can take edits back, as a removal does. `form` is the first release that can read which edits it `takes`. The rest is written so that
-    every release can read it: which edits it `concerns`, who made it, and by which right. -/
+    every release can read it: its name, who made it, by which right, which edits it `concerns`, and which earlier records its maker had `heard` of. -/
 structure TakingBack where
   form : Nat
+  name : Nat
   by_ : Nat
   right : Nat
   concerns : List Nat
+  heard : List Nat := []
   takes : List Nat
 /-- What a release can read of it. -/
-structure Read where (by_ right : Nat) (concerns : List Nat) (takes : Option (List Nat))
-def TakingBack.seen (mine : Nat) (r : TakingBack) : Read := ⟨r.by_, r.right, r.concerns, if r.form ≤ mine then some r.takes else none⟩
-/-- `may` says whether somebody can take an edit back by some right, and `final` which edits were called final or are settled. -/
-abbrev Weighing := (may : (who right edit : Nat) → Bool) → (final : Nat → Bool) → List Read → Nat → Answer
+structure Read where (name by_ right : Nat) (concerns heard : List Nat) (takes : Option (List Nat))
+def TakingBack.seen (mine : Nat) (r : TakingBack) : Read :=
+  ⟨r.name, r.by_, r.right, r.concerns, r.heard, if r.form ≤ mine then some r.takes else none⟩
+/-- `may` says whether somebody can take an edit back by some right, `above` who stands above whom, and `final` which edits were called final or are
+    settled. -/
+abbrev Weighing := (may : (who right edit : Nat) → Bool) → (above : Nat → Nat → Bool) → (final : Nat → Bool) → List Read → Nat → Answer
 /-- `j` says whether an edit counts as far as such records go, from what a release can read. A record matters to an edit only if it says openly that it
-    concerns it, its author had the right to take that edit back, and the edit was not called final. If a record that matters and can be read takes the
-    edit back, the answer is no. Otherwise, if one that matters cannot be read, the answer is "cannot decide yet". Otherwise it is yes.
+    concerns it, its author had the right to take that edit back, and the edit was not called final. It is over once a later one that matters to the edit
+    names it, from whoever made it or somebody above them. The later one may honour more than the first, or less. Every release can tell all this, also
+    of a record that it cannot read. If one that matters and is not over can be read and takes the edit back, the answer is no. Otherwise, if one that
+    matters and is not over cannot be read, the answer is "cannot decide yet". Otherwise it is yes. Nobody can name a record that does not exist yet.
     That the right is genuine, and that all who hold the same call the same edits final, is taken as given. -/
-def EVOLVE_12 (j : Weighing) : Prop := ∀ may final (held : List TakingBack) mine e,
+def EVOLVE_12 (j : Weighing) : Prop := ∀ may above final (held : List TakingBack) mine e,
   let matters := held.filter fun r => r.concerns.contains e && may r.by_ r.right e && !final e
-  let taken := ∃ r ∈ matters, r.form ≤ mine ∧ e ∈ r.takes
-  let unread := ∃ r ∈ matters, mine < r.form
-  let answer := j may final (held.map (·.seen mine)) e
+  let over (r : TakingBack) := ∃ s ∈ matters, r.name ∈ s.heard ∧ (s.by_ = r.by_ ∨ above s.by_ r.by_ = true)
+  let taken := ∃ r ∈ matters, ¬ over r ∧ r.form ≤ mine ∧ e ∈ r.takes
+  let unread := ∃ r ∈ matters, ¬ over r ∧ mine < r.form
+  let answer := j may above final (held.map (·.seen mine)) e
   (taken → answer = .no) ∧ (¬ taken → unread → answer = .wait) ∧ (¬ taken → ¬ unread → answer = .yes)
 /-- So two releases that hold the same never give opposite answers. -/
-theorem never_opposite {j} (all : EVOLVE_12 j) (may final) (held : List TakingBack) (a b e : Nat) :
-    ¬ (j may final (held.map (·.seen a)) e = .yes ∧ j may final (held.map (·.seen b)) e = .no) := by
-  have x := all may final held a e
-  have y := all may final held b e
+theorem never_opposite {j} (all : EVOLVE_12 j) (may above final) (held : List TakingBack) (a b e : Nat) :
+    ¬ (j may above final (held.map (·.seen a)) e = .yes ∧ j may above final (held.map (·.seen b)) e = .no) := by
+  have x := all may above final held a e
+  have y := all may above final held b e
   grind
-def weighing (heed : (may : Nat → Nat → Nat → Bool) → (final : Nat → Bool) → Read → Nat → Bool) : Weighing := fun may final held e =>
-  if held.any fun r => heed may final r e && (r.takes.getD []).contains e then .no else if held.any fun r => heed may final r e && r.takes.isNone then .wait else .yes
-theorem EVOLVE_12_met : EVOLVE_12 (weighing fun may final r e => r.concerns.contains e && may r.by_ r.right e && !final e) := by
-  intro may final held mine e
+def weighing (heed : (may : Nat → Nat → Nat → Bool) → (final : Nat → Bool) → Read → Nat → Bool)
+    (over : (above : Nat → Nat → Bool) → List Read → Read → Bool) : Weighing := fun may above final held e =>
+  let matters := held.filter (heed may final · e)
+  let last := matters.filter (!over above matters ·)
+  if last.any fun r => (r.takes.getD []).contains e then .no else if last.any (·.takes.isNone) then .wait else .yes
+def heeds (may : Nat → Nat → Nat → Bool) (final : Nat → Bool) (r : Read) (e : Nat) : Bool := r.concerns.contains e && may r.by_ r.right e && !final e
+/-- Some later one names it, from whoever made it or somebody above them. -/
+def isOver (above : Nat → Nat → Bool) (matters : List Read) (r : Read) : Bool :=
+  matters.any fun s => s.heard.contains r.name && (s.by_ == r.by_ || above s.by_ r.by_)
+theorem EVOLVE_12_met : EVOLVE_12 (weighing heeds isOver) := by
+  intro may above final held mine e
+  have same : (held.map (·.seen mine)).filter (heeds may final · e) =
+      (held.filter fun r => r.concerns.contains e && may r.by_ r.right e && !final e).map (·.seen mine) := by rw [List.filter_map]; rfl
   have reads (r : TakingBack) : ((r.seen mine).takes.getD []).contains e = true ↔ r.form ≤ mine ∧ e ∈ r.takes := by
     simp only [TakingBack.seen]; split <;> simp_all <;> omega
   have unread (r : TakingBack) : (r.seen mine).takes.isNone = true ↔ mine < r.form := by simp only [TakingBack.seen]; split <;> simp_all <;> omega
-  simp only [weighing, List.any_map, List.any_eq_true, List.mem_filter, Function.comp, Bool.and_eq_true, reads, unread, and_assoc]
+  dsimp only [weighing]; rw [same]
+  generalize (held.filter _) = matters
+  have over (r : TakingBack) : (!isOver above (matters.map (·.seen mine)) (r.seen mine)) = true ↔
+      ¬ ∃ s ∈ matters, r.name ∈ s.heard ∧ (s.by_ = r.by_ ∨ above s.by_ r.by_ = true) := by simp [isOver, TakingBack.seen]
+  have last (f : Read → Bool) : (((matters.map (·.seen mine)).filter (!isOver above (matters.map (·.seen mine)) ·)).any f) = true ↔
+      ∃ r ∈ matters, (¬ ∃ s ∈ matters, r.name ∈ s.heard ∧ (s.by_ = r.by_ ∨ above s.by_ r.by_ = true)) ∧ f (r.seen mine) = true := by
+    rw [List.any_eq_true]
+    exact ⟨fun ⟨x, m, y⟩ => by obtain ⟨m, o⟩ := List.mem_filter.mp m; obtain ⟨r, i, rfl⟩ := List.mem_map.mp m; exact ⟨r, i, (over r).mp o, y⟩,
+      fun ⟨r, m, o, y⟩ => ⟨_, List.mem_filter.mpr ⟨List.mem_map_of_mem m, (over r).mpr o⟩, y⟩⟩
+  simp only [last, reads, unread]
   exact ⟨fun t => ite_eq_left t, fun t u => (ite_eq_right t).trans (ite_eq_left u), fun t u => (ite_eq_right t).trans (ite_eq_right u)⟩
 /-- One passes over a record that it cannot read. Release 2 can take back a whole team's work at once. Carol, on release 1, shows Bob's paragraph.
     The other asks nobody for a right. Mallory invents a record in form 99 about all that Bob wrote, and every phone stops deciding about it. -/
-theorem EVOLVE_12_broken : ¬ EVOLVE_12 (weighing fun may final r e => r.concerns.contains e && may r.by_ r.right e && !final e && r.takes.isSome) ∧
-    ¬ EVOLVE_12 (weighing fun _ _ r e => r.concerns.contains e) :=
-  ⟨fun all => absurd ((all (fun _ _ _ => true) (fun _ => false) [⟨2, 1, 1, [7], [7]⟩] 1 7).2.1 (by simp) (by simp)) (by decide),
-   fun all => absurd ((all (fun _ _ _ => false) (fun _ => false) [⟨99, 6, 1, [7], []⟩] 1 7).2.2 (by simp) (by simp)) (by decide)⟩
+theorem EVOLVE_12_broken : ¬ EVOLVE_12 (weighing (fun may final r e => heeds may final r e && r.takes.isSome) isOver) ∧
+    ¬ EVOLVE_12 (weighing (fun _ _ r e => r.concerns.contains e) isOver) :=
+  ⟨fun all => absurd ((all (fun _ _ _ => true) (fun _ _ => false) (fun _ => false) [⟨2, 1, 1, 1, [7], [], [7]⟩] 1 7).2.1 (by simp) (by simp)) (by decide),
+   fun all => absurd ((all (fun _ _ _ => false) (fun _ _ => false) (fun _ => false) [⟨99, 1, 6, 1, [7], [], []⟩] 1 7).2.2 (by simp) (by simp)) (by decide)⟩
+/-- Does not look at what their makers had heard. Alice takes back all that Bob wrote. Then, on release 2, she names that and honours his paragraph after
+    all. Her device shows it. Carol's, on release 1, says no, where it cannot decide. -/
+theorem EVOLVE_12_needs_what_was_heard : ¬ EVOLVE_12 (weighing heeds fun _ _ _ => false) := fun all =>
+  absurd ((all (fun _ _ _ => true) (fun _ _ => false) (fun _ => false) [⟨2, 2, 1, 1, [7], [1], []⟩, ⟨1, 1, 1, 1, [7], [], [7]⟩] 1 7).2.1 (by simp) (by simp))
+    (by decide)
+/-- Lets anybody who may take something back overrule everybody else who did. Alice takes back Bob's paragraph. Mallory, 6, whom she stands above, names that
+    and honours it again. -/
+theorem EVOLVE_12_needs_somebody_above : ¬ EVOLVE_12 (weighing heeds fun _ => isOver fun _ _ => true) := fun all =>
+  absurd ((all (fun _ _ _ => true) (fun _ _ => false) (fun _ => false) [⟨1, 2, 6, 1, [7], [1], []⟩, ⟨1, 1, 1, 1, [7], [], [7]⟩] 1 7).1 (by simp))
+    (by decide)
 
 /-! ## Conditions -/
 

@@ -17,7 +17,8 @@ structure Item where
   deriving DecidableEq
 /-- `away` is the supported absence, for ever unless the application says how long. `undo` is the time in which a deletion can be undone, and in which
     the throwing out of all that somebody did can be taken back. Both are in days. Everything ever written in note `n` has to be kept until day `duty n`.
-    No device knows the true day by itself. `today` comes from a source that the application trusts. -/
+    No device knows the true day by itself. `today` comes from a source that the application trusts. `people` is everybody who was ever in, also those who
+    are out, because the ending of their right can still be needed (FORGET-26). -/
 structure Doc where
   today : Nat
   away : Option Nat := none
@@ -44,8 +45,8 @@ def tidy : Keeper := fun d => if d.past.length ≤ 2 * (counted d).length then d
 def many (c : Nat) : Doc :=
   { today := 400, away := some 30, past := (List.range (c + 1)).map fun n => { name := n, author := 1, gone := some 0, settled := true } }
 
-/-- Everything needed is there. The whole stays within a fixed multiple of that, of what is not settled yet, and of the people. The multiple has to be
-    published. How large it may be is for measuring. -/
+/-- Everything needed is there. The whole stays within a fixed multiple of that, of what is not settled yet, and of everybody who was ever in. The multiple
+    has to be published. How large it may be is for measuring. -/
 def COST_3 (k : Keeper) : Prop := (∀ d, ∀ i ∈ d.past, needed d i = true → i ∈ k d) ∧
   ∃ c, ∀ d, (k d).length ≤ c * (d.people.length + (counted d).length)
 theorem tidy_keeps {d : Doc} {i : Item} (m : i ∈ d.past) (h : needed d i = true) : i ∈ tidy d := by
@@ -212,6 +213,68 @@ theorem FORGET_25_needs_names : ¬ FORGET_25 { settling with judge := fun _ => j
 theorem FORGET_25_needs_a_list : ¬ FORGET_25 { settling with lists := fun _ _ _ => [] } := fun all =>
   absurd (((all.2 (· == 9) [.did ⟨5, 2, 0, none, false⟩]).2.1 1 5).mpr ⟨⟨5, 2, 0, none, false⟩, by simp, rfl, by decide, by decide⟩) (by simp)
 
+/-- What a device has: a thing somebody wrote, called `n`, with the endings of a right that its author had heard of. The signed ending called `n`. The word
+    of `by_` that all on a list is settled, writing and endings alike (`FORGET_25`). Or somebody's word that an ending called `n` was once here. -/
+inductive Kept where | thing (n : Nat) (names : List Nat) | ending (n : Nat) | settled (by_ : Nat) (lists : List Nat) | wasHere (by_ n : Nat)
+  deriving DecidableEq
+/-- Somebody who may settle, as was declared beforehand, has listed it. -/
+def isSettled (named : Nat → Bool) (h : List Kept) (n : Nat) : Bool := h.any fun | .settled b l => named b && l.contains n | _ => false
+/-- `opens` says whether a device that has `h` opens the thing `n`, which names these endings. `tidy` is what is left there after tidying up. -/
+structure Endings where
+  opens : (named : Nat → Bool) → List Kept → (n : Nat) → (names : List Nat) → Bool
+  tidy : (named : Nat → Bool) → List Kept → List Kept
+/-- A thing opens where every ending that it names is here, or where it and that ending are both settled. Nobody else's word does instead. An ending stays
+    until it is settled and so is everything here that names it, and then it goes. Everything else stays, also the word that they are settled, and nothing is
+    added. So what opened on a device before it tidied up opens afterwards, for a newcomer too who is given only what is left there. The same is true of
+    settled things that come later. One that is not settled opens only if whoever brings it brings the ending too. Left out: that whoever settles says who
+    is in by then, so that a newcomer need not hear of that ending, and that what is sealed later names this word and not the endings. That news which
+    nobody can find is no longer awaited, which is GO_14 in `Managers`. And that an ending may have to stay for its own sake, as one side of a
+    contradiction. -/
+def FORGET_26 (x : Endings) : Prop := ∀ named h, let left := x.tidy named h
+  (∀ n names, x.opens named h n names = true ↔ ∀ m ∈ names, .ending m ∈ h ∨ isSettled named h n = true ∧ isSettled named h m = true) ∧
+  (∀ k, k ∈ left ↔ k ∈ h ∧ ∀ m, k = .ending m → isSettled named h m = false ∨ ∃ n names, .thing n names ∈ h ∧ m ∈ names ∧ isSettled named h n = false) ∧
+  ∀ n names, .thing n names ∈ h ∨ isSettled named h n = true → x.opens named h n names = true → ∀ more, x.opens named (left ++ more) n names = true
+def opening (named : Nat → Bool) (h : List Kept) (n : Nat) (names : List Nat) : Bool :=
+  names.all fun m => h.contains (.ending m) || isSettled named h n && isSettled named h m
+def endings : Endings := ⟨opening, fun named h => h.filter fun
+  | .ending m => !isSettled named h m || h.any fun | .thing n names => names.contains m && !isSettled named h n | _ => false
+  | _ => true⟩
+theorem FORGET_26_met : FORGET_26 endings := by
+  intro named h left
+  have opens : ∀ h n names, opening named h n names = true ↔ ∀ m ∈ names, .ending m ∈ h ∨ isSettled named h n = true ∧ isSettled named h m = true := by
+    simp [opening]
+  have goes : ∀ k, k ∈ left ↔ k ∈ h ∧ ∀ m, k = .ending m → isSettled named h m = false ∨ ∃ n names, .thing n names ∈ h ∧ m ∈ names ∧ isSettled named h n = false := by
+    refine fun k => List.mem_filter.trans (and_congr Iff.rfl ?_)
+    cases k <;> simp
+    refine or_congr Iff.rfl ⟨fun ⟨x, i, e⟩ => ?_, fun ⟨n, names, i, a, b⟩ => ⟨_, i, by simp [a, b]⟩⟩
+    cases x <;> simp at e; exact ⟨_, _, i, e.1, e.2⟩
+  have still : ∀ {n}, isSettled named h n = true → ∀ more, isSettled named (left ++ more) n = true := fun a more => by
+    obtain ⟨x, i, e⟩ := List.any_eq_true.mp a
+    exact List.any_eq_true.mpr ⟨x, List.mem_append.mpr (.inl ((goes x).mpr ⟨i, fun m j => by simp [j] at e⟩)), e⟩
+  refine ⟨opens h, goes, fun n names i a more => (opens _ n names).mpr fun m mn => ?_⟩
+  have stays : .ending m ∈ h → (isSettled named h m = false ∨ isSettled named h n = false) → .ending m ∈ left ++ more := fun e o =>
+    List.mem_append.mpr (.inl ((goes _).mpr ⟨e, fun _ j => by cases j; exact o.imp_right fun o => ⟨n, names, i.resolve_right (by simp [o]), mn, o⟩⟩))
+  cases sm : isSettled named h m <;> cases sn : isSettled named h n <;> have := (opens h n names).mp a m mn <;> grind
+/-- One tidies old endings away and only says that they were here. Dana joins through that phone, and two years of notes stay closed to her. The other
+    takes such a word from anybody. Mallory, 6, says that an ending was here which never existed, and Dana alone reads Mallory's note. -/
+theorem FORGET_26_broken : ¬ FORGET_26 { endings with tidy := fun _ h => h.map fun | .ending n => .wasHere 1 n | x => x } ∧
+    ¬ FORGET_26 { endings with opens := fun named h n names => names.all fun m => opening named h n [m] || h.any fun | .wasHere _ k => k == m | _ => false } :=
+  ⟨fun all => absurd (((all (· == 0) [.ending 3]).2.1 (.ending 3)).mpr ⟨by simp, fun m e => by cases e; exact .inl (by decide)⟩) (by simp),
+   fun all => absurd (((all (· == 0) [.wasHere 6 3, .thing 4 [3]]).1 4 [3]).mp (by decide)) (by simp [isSettled])⟩
+/-- Asks only about the ending. The removal of Bob is settled, and Carol, who was away, has just sent a note that names it. Dana can never open that. -/
+theorem FORGET_26_needs_both : ¬ FORGET_26 { endings with tidy := fun named h => h.filter fun | .ending m => !isSettled named h m | _ => true } := fun all =>
+  absurd (((all (· == 0) [.ending 3, .settled 0 [3], .thing 4 [3]]).2.1 (.ending 3)).mpr
+    ⟨by simp, fun m e => by cases e; exact .inr ⟨4, [3], by simp, by simp, by decide⟩⟩) (by decide)
+/-- Tidies the word away as well, as soon as nothing here is about it. The removal of Bob, 3, and Carol's note, 4, are settled. Dave's phone lets go of
+    both the removal and the word. Then somebody who was away brings Carol's note, and it never opens there. -/
+theorem FORGET_26_needs_the_word : ¬ FORGET_26 { endings with tidy := fun named h => (endings.tidy named h).filter fun
+    | .settled _ l => h.any fun | .thing n names => l.contains n || names.any l.contains | _ => false
+    | _ => true } := fun all =>
+  absurd ((all (· == 0) [.ending 3, .settled 0 [3, 4]]).2.2 4 [3] (.inr (by decide)) (by decide) [.thing 4 [3]]) (by decide)
+/-- Keeps every ending for good, whatever is settled. -/
+theorem FORGET_26_needs_an_end : ¬ FORGET_26 { endings with tidy := fun _ h => h } := fun all => by
+  have := (((all (· == 0) [.ending 3, .settled 0 [3]]).2.1 (.ending 3)).mp (by simp)).2 3 rfl; simp [isSettled] at this
+
 /-! ## What one person can make others keep -/
 
 /-- What may come once all that person `w` did is thrown out: a thing arrives, perhaps not for the first time, and within its author's bound.
@@ -279,48 +342,55 @@ theorem COST_6_broken : ¬ COST_6 { clearing with next := fun _ _ _ a c => match
     fun all => absurd (((this _ all [(1, .takenBack 1)] (8, .allowed) (by decide)).2 old).2 [(1, .takenBack 1)] _ rfl (.inl (by simp)) rfl (by decide)) (by decide),
     fun all => absurd (((this _ all [(9, .takenBack 6)] (10, .comes old) (by decide)).2 old).2 [(9, .takenBack 6)] _ rfl (.inr (by simp)) rfl (by decide)) (by decide)⟩
 
-/-- Something a participant sent, accepted or waiting. `count` is how many things its author had sent before it. The thing says so itself. -/
-structure Sent where (author count name : Nat)
+/-- Something a participant sent in one part, accepted or waiting. `count` is how many things its author had sent in that part before it. The thing says so
+    itself. What somebody brings in from another part is a thing of theirs, whoever made it (`MOVE_4`). -/
+structure Sent where (author part count name : Nat)
   deriving DecidableEq
-/-- What reached a device: a thing somebody sent, or the word of `by_` that up to `most` things by `who` may be stored. -/
-inductive Arrived where | thing (i : Sent) | raise (by_ who most : Nat)
+/-- What reached a device: a thing somebody sent, or the word of `by_` that up to `most` things by `who` may be stored in a part. -/
+inductive Arrived where | thing (i : Sent) | raise (by_ who part most : Nat)
   deriving DecidableEq
-def sentBy (w : Nat) (h : List Arrived) : List Sent := h.filterMap fun | .thing i => if i.author = w then some i else none | .raise .. => none
-/-- The bound for `w`: what was declared for everybody, or the most that somebody who may manage has allowed them, if that is more. -/
-def bound (manages : Nat → Bool) (declared : Nat) (h : List Arrived) (w : Nat) : Nat :=
-  h.foldr (fun | .raise v who most, n => if manages v && who == w then max most n else n | .thing _, n => n) declared
+def sentBy (w p : Nat) (h : List Arrived) : List Sent := h.filterMap fun | .thing i => if i.author = w ∧ i.part = p then some i else none | .raise .. => none
+/-- The bound for `w` in part `p`: what was declared there for everybody, or the most that somebody who may manage that part has allowed them, if that is more. -/
+def bound (manages : (who part : Nat) → Bool) (declared : (part : Nat) → Nat) (h : List Arrived) (w p : Nat) : Nat :=
+  h.foldr (fun | .raise v who part most, n => if manages v p && who == w && part == p then max most n else n | .thing _, n => n) (declared p)
 /-- `fits` says whether a device stores a thing that reached it, given all that did. What does not fit goes back to its author.
-    `warns` says whether an author who has sent `made` things, and has the bound `most`, is told that it is nearly full. -/
+    `warns` says whether an author who has sent `made` things in a part, and has the bound `most` there, is told that it is nearly full. -/
 structure Bounding where
-  fits : (manages : Nat → Bool) → (declared : Nat) → List Arrived → Sent → Bool
+  fits : (manages : (who part : Nat) → Bool) → (declared : (part : Nat) → Nat) → List Arrived → Sent → Bool
   warns : (most made : Nat) → Bool
-/-- No more of anybody's things fit than their bound, however those are numbered. If an author numbers one by one, exactly the first ones fit, up to the
-    bound, also on a device that holds only a part. What fits still fits when a bound is raised, when others send anything, and when its author sends later
-    things. So two devices that hold the same store the same, whatever came first, and an edit that others wait for is not shut out by them. An author is
-    warned when only one more thing fits, and not while less than half of the bound is used.
+/-- No more of anybody's things fit in a part than their bound there, however those are numbered. If an author numbers one by one, exactly the first ones
+    fit, up to the bound. What fits still fits when a bound is raised, when others send anything, when its author sends later things there, and whatever its
+    author does in another part. And what fits follows from what its author sent in that part and from their bound there, and from nothing else. So whatever
+    came first, somebody who may read one part and somebody who may read two store the same of it, and an edit that others wait for is not shut out by them.
+    An author is warned when only one more thing fits, and not while less than half of the bound is used.
+    What one person can cost in all is the sum over the parts that they may change. That whoever gives a right gets to see that sum is asked nowhere yet.
     Nothing is tidied up, settled or called final here, so no room becomes free, and who may manage does not change. Two devices of one person that are
     apart can give one number twice, and so can a cheat. Then things of theirs that fitted can be pushed out by others of theirs, the same ones everywhere. -/
 def COST_5 (b : Bounding) : Prop :=
   (∀ most made, (most ≤ made + 1 → b.warns most made = true) ∧ (2 * (made + 1) ≤ most → b.warns most made = false)) ∧
-  ∀ manages declared h, (∀ w, ∀ l : List Sent, l.Nodup → (∀ i ∈ l, i ∈ sentBy w h ∧ b.fits manages declared h i = true) →
-      l.length ≤ bound manages declared h w) ∧
-    ∀ i ∈ sentBy i.author h, let most := bound manages declared h i.author
-      (i.count < most → ∀ l : List Sent, (∀ j ∈ sentBy i.author h, j ∈ l) → l.length ≤ most → b.fits manages declared h i = true) ∧
+  ∀ manages declared h, (∀ w p, ∀ l : List Sent, l.Nodup → (∀ i ∈ l, i ∈ sentBy w p h ∧ b.fits manages declared h i = true) →
+      l.length ≤ bound manages declared h w p) ∧
+    ∀ i ∈ sentBy i.author i.part h, let most := bound manages declared h i.author i.part
+      (i.count < most → ∀ l : List Sent, (∀ j ∈ sentBy i.author i.part h, j ∈ l) → l.length ≤ most → b.fits manages declared h i = true) ∧
       (b.fits manages declared h i = true → i.count < most ∧
-        ∀ k, (∀ x ∈ h, x ∈ k) → (∀ j ∈ sentBy i.author k, j ∈ sentBy i.author h ∨ i.count < j.count) → b.fits manages declared k i = true)
-/-- The things by the same author that come before it, each once. Between two with one number the name decides. -/
+        ∀ k, (∀ x ∈ h, x ∈ k) → (∀ j ∈ sentBy i.author i.part k, j ∈ sentBy i.author i.part h ∨ i.count < j.count) →
+          b.fits manages declared k i = true) ∧
+      ∀ k, (∀ j, j ∈ sentBy i.author i.part h ↔ j ∈ sentBy i.author i.part k) → bound manages declared k i.author i.part = most →
+        b.fits manages declared h i = b.fits manages declared k i
+/-- The things by the same author in the same part that come before it, each once. Between two with one number the name decides. -/
 def ahead (h : List Arrived) (i : Sent) : List Sent :=
-  ((sentBy i.author h).foldr List.insert []).filter fun j => j.count < i.count ∨ j.count = i.count ∧ j.name < i.name
-def bounding : Bounding := ⟨fun manages declared h i => let most := bound manages declared h i.author; decide (i.count < most ∧ (ahead h i).length < most),
+  ((sentBy i.author i.part h).foldr List.insert []).filter fun j => j.count < i.count ∨ j.count = i.count ∧ j.name < i.name
+def bounding : Bounding := ⟨fun manages declared h i => let most := bound manages declared h i.author i.part; decide (i.count < most ∧ (ahead h i).length < most),
   fun most made => decide (most < 2 * (made + 1))⟩
-theorem mem_ahead {h : List Arrived} {i j : Sent} : j ∈ ahead h i ↔ j ∈ sentBy i.author h ∧ (j.count < i.count ∨ j.count = i.count ∧ j.name < i.name) := by
+theorem mem_ahead {h : List Arrived} {i j : Sent} :
+    j ∈ ahead h i ↔ j ∈ sentBy i.author i.part h ∧ (j.count < i.count ∨ j.count = i.count ∧ j.name < i.name) := by
   have : ∀ l : List Sent, j ∈ l.foldr List.insert [] ↔ j ∈ l := by intro l; induction l <;> simp_all
   simp [ahead, this]
 theorem ahead_once (h : List Arrived) (i : Sent) : (ahead h i).Nodup := by
   have : ∀ l : List Sent, (l.foldr List.insert []).Nodup := by intro l; induction l <;> grind [List.insert]
   exact List.filter_sublist.nodup (this _)
 theorem last_of : ∀ l : List Sent, l ≠ [] →
-    ∃ m ∈ l, ∀ j ∈ l, j.author = m.author → j = m ∨ j.count < m.count ∨ j.count = m.count ∧ j.name < m.name := by
+    ∃ m ∈ l, ∀ j ∈ l, j.author = m.author → j.part = m.part → j = m ∨ j.count < m.count ∨ j.count = m.count ∧ j.name < m.name := by
   intro l; induction l with
   | nil => simp
   | cons x l ih =>
@@ -328,14 +398,15 @@ theorem last_of : ∀ l : List Sent, l ≠ [] →
     by_cases e : l = []
     · subst e; exact ⟨x, by simp, by simp⟩
     · obtain ⟨m, hm, all⟩ := ih e
-      by_cases o : x.author = m.author ∧ (m.count < x.count ∨ m.count = x.count ∧ m.name < x.name)
+      by_cases o : x.author = m.author ∧ x.part = m.part ∧ (m.count < x.count ∨ m.count = x.count ∧ m.name < x.name)
       · exact ⟨x, List.mem_cons_self, by grind⟩
-      · refine ⟨m, List.mem_cons_of_mem _ hm, fun j hj a => ?_⟩
+      · refine ⟨m, List.mem_cons_of_mem _ hm, fun j hj a p => ?_⟩
         rcases List.mem_cons.mp hj with rfl | hj
-        · rcases j with ⟨a1, c1, n1⟩; rcases m with ⟨a2, c2, n2⟩; simp at *; omega
-        · exact all j hj a
-theorem bound_grows {manages declared h k w} (sub : ∀ x ∈ h, x ∈ k) : bound manages declared h w ≤ bound manages declared k w := by
-  have up : ∀ (l : List Arrived) n, bound manages declared l w ≤ n ↔ declared ≤ n ∧ ∀ v most, .raise v w most ∈ l → manages v = true → most ≤ n := by
+        · rcases j with ⟨a1, p1, c1, n1⟩; rcases m with ⟨a2, p2, c2, n2⟩; simp at *; omega
+        · exact all j hj a p
+theorem bound_grows {manages declared h k w p} (sub : ∀ x ∈ h, x ∈ k) : bound manages declared h w p ≤ bound manages declared k w p := by
+  have up : ∀ (l : List Arrived) n, bound manages declared l w p ≤ n ↔
+      declared p ≤ n ∧ ∀ v most, .raise v w p most ∈ l → manages v p = true → most ≤ n := by
     intro l n; induction l with
     | nil => simp [bound]
     | cons x l ih => unfold bound at ih ⊢; cases x <;> grind
@@ -343,37 +414,50 @@ theorem bound_grows {manages declared h k w} (sub : ∀ x ∈ h, x ∈ k) : boun
   exact (up h _).mpr ⟨this.1, fun v most m => this.2 v most (sub _ m)⟩
 theorem COST_5_met : COST_5 bounding := by
   refine ⟨fun most made => ⟨fun le => decide_eq_true (by omega), fun le => decide_eq_false (by omega)⟩,
-    fun manages declared h => ⟨fun w l once all => ?_, fun i m => ⟨?_, ?_⟩⟩⟩
+    fun manages declared h => ⟨fun w p l once all => ?_, fun i m => ⟨?_, ?_, fun k sent same => ?_⟩⟩⟩
   · by_cases e : l = []
     · simp [e]
     have ⟨m, hm, top⟩ := last_of l e
-    have mine : ∀ j ∈ l, j.author = w := fun j hj => by have := (all j hj).1; simp [sentBy] at this; grind
+    have mine : ∀ j ∈ l, j.author = w ∧ j.part = p := fun j hj => by have := (all j hj).1; simp [sentBy] at this; grind
     have few := (of_decide_eq_true (all m hm).2).2
     have := (once.erase m).length_le_of_subset (l₂ := ahead h m) fun j hj => by
       have ⟨ne, hj⟩ := once.mem_erase_iff.mp hj
-      exact mem_ahead.mpr ⟨by rw [mine m hm]; exact (all j hj).1, (top j hj (by rw [mine j hj, mine m hm])).resolve_left ne⟩
-    rw [List.length_erase_of_mem hm] at this; rw [mine m hm] at few; omega
+      have ⟨a, b⟩ := mine m hm; have ⟨c, d⟩ := mine j hj
+      exact mem_ahead.mpr ⟨by rw [a, b]; exact (all j hj).1, (top j hj (c.trans a.symm) (d.trans b.symm)).resolve_left ne⟩
+    rw [List.length_erase_of_mem hm] at this; rw [(mine m hm).1, (mine m hm).2] at few; omega
   · intro low l cover short
     refine decide_eq_true ⟨low, Nat.lt_of_lt_of_le ?_ short⟩
     have : (i :: ahead h i).Nodup := List.nodup_cons.mpr ⟨fun m => by have := (mem_ahead.mp m).2; omega, ahead_once h i⟩
     exact this.length_le_of_subset fun j hj => cover j ((List.mem_cons.mp hj).elim (· ▸ m) fun hj => (mem_ahead.mp hj).1)
   · intro fits
     have ⟨low, few⟩ := of_decide_eq_true fits
-    refine ⟨low, fun k sub extra =>
-      decide_eq_true ⟨Nat.lt_of_lt_of_le low (bound_grows sub), Nat.lt_of_lt_of_le (Nat.lt_of_le_of_lt ?_ few) (bound_grows sub)⟩⟩
+    refine ⟨low, fun k sub extra => have up := bound_grows sub
+      decide_eq_true ⟨Nat.lt_of_lt_of_le low up, Nat.lt_of_lt_of_le (Nat.lt_of_le_of_lt ?_ few) up⟩⟩
     refine (ahead_once k i).length_le_of_subset fun j hj => ?_
     have ⟨a, b⟩ := mem_ahead.mp hj
     exact mem_ahead.mpr ⟨(extra j a).resolve_right (by omega), b⟩
+  · have sent (j) : j ∈ ahead h i ↔ j ∈ ahead k i := by simp only [mem_ahead, sent]
+    have : (ahead h i).length = (ahead k i).length := Nat.le_antisymm ((ahead_once h i).length_le_of_subset fun j m => (sent j).mp m)
+      ((ahead_once k i).length_le_of_subset fun j m => (sent j).mpr m)
+    simp only [bounding, same, this]
 /-- Takes what comes first, until the bound is full. -/
-def firstCome (manages : Nat → Bool) (declared : Nat) (h : List Arrived) (i : Sent) : Bool :=
-  ((sentBy i.author h).reverse.take (bound manages declared h i.author)).contains i
-/-- One takes whatever is valid, and Mallory's ten million comments all are. With the other, Mallory has room for one more, and sends one comment to
-    Alice and another to Bob. Alice keeps the one, Bob keeps the other, and neither ever changes. -/
-theorem COST_5_broken : ¬ COST_5 { bounding with fits := fun _ _ _ _ => true } ∧ ¬ COST_5 { bounding with fits := firstCome } := by
-  let a : Sent := ⟨5, 0, 1⟩
-  let b : Sent := ⟨5, 0, 2⟩
-  exact ⟨fun all => absurd ((all.2 (fun _ => false) 1 [.thing b, .thing a]).1 5 [b, a] (by decide) (by decide)) (by decide),
-    fun all => absurd (((all.2 (fun _ => false) 1 [.thing b, .thing a]).2 a (by decide)).2 (by decide) |>.2 [.thing a, .thing b] (by decide) (by decide)) (by decide)⟩
+def firstCome (manages : (who part : Nat) → Bool) (declared : (part : Nat) → Nat) (h : List Arrived) (i : Sent) : Bool :=
+  ((sentBy i.author i.part h).reverse.take (bound manages declared h i.author i.part)).contains i
+/-- The same thing, as if it were in part `p`. -/
+def Arrived.within (p : Nat) : Arrived → Arrived | .thing i => .thing { i with part := p } | .raise v w _ most => .raise v w p most
+/-- One takes whatever is valid, and Mallory's ten million comments all are. With the next, Mallory has room for one more, and sends one comment to
+    Alice and another to Bob. Alice keeps the one, Bob keeps the other, and neither ever changes. The last has one count for the whole document. Mallory
+    has room for one thing, and gives one number to a thing in each of two parts. Alice may read both parts, and keeps only one of the two. Dana may read
+    only the part of the other one, and keeps that. They differ for ever. -/
+theorem COST_5_broken : ¬ COST_5 { bounding with fits := fun _ _ _ _ => true } ∧ ¬ COST_5 { bounding with fits := firstCome } ∧
+    ¬ COST_5 { bounding with fits := fun manages declared h i => bounding.fits manages declared (h.map (·.within i.part)) i } := by
+  let a : Sent := ⟨5, 0, 0, 1⟩
+  let b : Sent := ⟨5, 0, 0, 2⟩
+  let other : Sent := ⟨5, 1, 0, 1⟩
+  have (b) (all : COST_5 b) (h) := all.2 (fun _ _ => false) (fun _ => 1) h
+  refine ⟨fun all => absurd ((this _ all [.thing b, .thing a]).1 5 0 [b, a] (by decide) (by decide)) (by decide),
+    fun all => absurd (((this _ all [.thing b, .thing a]).2 a (by decide)).2.1 (by decide) |>.2 [.thing a, .thing b] (by decide) (by decide)) (by decide),
+    fun all => absurd (((this _ all [.thing b, .thing other]).2 b (by decide)).2.2 [.thing b] (fun _ => Iff.rfl) rfl) (by decide)⟩
 
 /-! ## Size and limits -/
 

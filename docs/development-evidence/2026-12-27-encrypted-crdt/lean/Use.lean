@@ -1,4 +1,4 @@
-/-! What an application is told and may rely on, and what a device keeps.
+/-! What an application is told and may rely on, what a device keeps, and how one note is opened without the rest.
     Each requirement is followed by one version that keeps it and one that does not. -/
 namespace Ecrdt.Use
 
@@ -550,8 +550,8 @@ inductive Landing where | takes (doc : Nat) | returned (work : Nat) | sent
 def LiesIn (moves : List (Nat × Nat)) (doc item d : Nat) : Prop :=
   (∃ a b, moves = a ++ (item, d) :: b ∧ ∀ m ∈ b, m.1 ≠ item) ∨ (∀ m ∈ moves, m.1 ≠ item) ∧ d = doc
 /-- Somebody works on an item in `doc`, where it was as far as they knew. That takes effect where the item is now, if they may write there.
-    If not, they are told and still have their work. Who can then see it there is left to `SECRET_37`. Left out is work on several items of which
-    only some have moved. -/
+    If not, they are told and still have their work. Who can then see it there is left to `SECRET_37`, and how it is checked there to MOVE-4. Left out is
+    work on several items of which only some have moved. -/
 def GO_24 (land : (moves : List (Nat × Nat)) → (may : (who doc : Nat) → Bool) → (who doc item work : Nat) → Landing) : Prop :=
   ∀ moves may who doc item work d, LiesIn moves doc item d →
     (may who d = true → land moves may who doc item work = .takes d) ∧ (may who d = false → land moves may who doc item work = .returned work)
@@ -635,19 +635,6 @@ theorem LOCAL_9_broken : ¬ LOCAL_9 (fun member kept events => chosen member kep
   ⟨fun all => absurd ((all (fun _ => true) [⟨1, 7⟩] [.update] ⟨1, 7⟩ 7).1.mp (by simp)).2.1 (by simp),
    fun all => absurd ((all (fun _ => true) [⟨1, 7⟩] [.show 7 2 ⟨1, 7⟩] ⟨1, 7⟩ 2).2.2 (by simp) rfl) (by simp)⟩
 
-/-- An edit takes a while to arrive. `opened` is the document on screen at that moment. The answer is a document and an edit. -/
-structure Filing where
-  Pending : Type
-  start : (opened edit : Nat) → Pending
-  store : (opened : Nat) → Pending → Nat × Nat
-  send : (opened : Nat) → Pending → Nat × Nat
-/-- Whatever is on screen by then, it is stored in and sent to the document it was made in, and is the same edit.
-    Nothing has moved here. Where something has, GO-24 says what becomes of work on it. -/
-def LOCAL_13 (f : Filing) : Prop := ∀ before after edit, f.store after (f.start before edit) = (before, edit) ∧ f.send after (f.start before edit) = (before, edit)
-theorem LOCAL_13_met : LOCAL_13 ⟨Nat × Nat, Prod.mk, fun _ p => p, fun _ p => p⟩ := fun _ _ _ => ⟨rfl, rfl⟩
-/-- Files it under the document on screen when it has arrived. -/
-theorem LOCAL_13_broken : ¬ LOCAL_13 ⟨Nat, fun _ e => e, Prod.mk, Prod.mk⟩ := fun all => absurd (all 1 2 5).1 (by decide)
-
 inductive Standing where | counts | waiting | refused deriving DecidableEq
 /-- With `hide` the device has to keep it from this person, for example because its time is up. -/
 structure Held where (part author : Nat) (standing : Standing) (text : Nat) (hide : Bool := false)
@@ -685,4 +672,495 @@ theorem LOCAL_20_met : LOCAL_20 fun copies keys d w => opens copies keys (fun _ 
 /-- Content as soon as somebody else has a copy, though nobody else can open it. -/
 theorem LOCAL_20_broken : ¬ LOCAL_20 fun copies _ d w => !copies.any fun c => c.writing == w && c.holder != d := fun all =>
   absurd ((all [⟨1, 5, 3⟩, ⟨9, 5, 3⟩] [⟨1, 3⟩] 1 5).mpr (by simp [Readable])) (by decide)
+
+/-! ## Opening one note without the rest -/
+
+/-- What a device can hold of one part of a document.
+    `word` is what edit `of` by `who` says about one place, such as a note, under its signature. `past` are all edits that its author had made in that part up
+    to then, this one too, and `so` are those of them that changed this place. If it is one of those itself, then this is the edit. If not, it only says how
+    things stand there. A real one names only the last of each, and is no longer after years. So a word counts as one thing below.
+    `out` ends somebody's right to change the part. It names their last edits that it honours, and with them go all that those tell of. There are several if
+    a device of theirs was put back to an earlier state. -/
+inductive Hold where | word (of who place : Nat) (so past : List Nat) | out (who : Nat) (last : List Nat)
+  deriving DecidableEq
+/-- A name stands for one edit, by one person, that says one thing about each place. -/
+def OneName (h : List Hold) : Prop := ∀ f v w a b s t p q, .word f v a s p ∈ h → .word f w b t q ∈ h → v = w ∧ (a = b → s = t ∧ p = q)
+/-- What edit `f` by `w` says about place `a` is here, and it tells of edit `n`. -/
+def Tells (h : List Hold) (a w f n : Nat) : Prop := ∃ so past, .word f w a so past ∈ h ∧ n ∈ so
+/-- Edit `n` by `w` stands in place `a`. It is here, and every ending of their right names an edit that tells of it. -/
+def Shows (h : List Hold) (a w n : Nat) : Prop := Tells h a w n n ∧ ∀ last, .out w last ∈ h → ∃ f ∈ last, Tells h a w f n
+/-- Edit `f` by `w` is known here, if only from what it says about some other place, and no other edit here tells of it. -/
+def Newest (h : List Hold) (w f : Nat) : Prop :=
+  (∃ b so past, .word f w b so past ∈ h) ∧ ∀ g b so past, .word g w b so past ∈ h → f ∈ past → g = f
+/-- Something by `w` may still appear in place `a`. Edit `n` does not stand there now, and would if it came together with other things that can still come.
+    And there is reason to expect it. The right of `w` has ended here, or something here tells of `n` in that place, or the newest edit of theirs that is
+    known here will tell of it, once what it says about that place has come. -/
+def Lacks (h : List Hold) (a w : Nat) : Prop := ∃ later n, OneName (h ++ later) ∧ Shows (h ++ later) a w n ∧ ¬ Shows h a w n ∧
+  ((∃ last, .out w last ∈ h) ∨ ∃ f, Tells h a w f n ∨ Newest h w f ∧ Tells (h ++ later) a w f n)
+/-- For each note and each person, a device says that something of theirs may be lacking there, exactly if that is so. So what somebody signs after they were
+    put out hides nothing, and makes nothing seem to be lacking. If somebody passes on an edit without what it says about this note, that is noticed. And a
+    device that has opened one note does not call the next one complete.
+    If an ending names a last edit that is not here, nobody can tell what its author had changed, so something may be lacking in every note. Somebody who is
+    in can bring that about for work of their own, by keeping back what their newest edit says, and only until they are put out. And if they leave an edit
+    out of what they sign, that one stays hidden, and nobody else's. That an edit or an ending exists of which nothing here tells, nobody can know (rows 10
+    and 21 of the limits). Assumed: a name stands for one edit, and whoever ends somebody's right may do that.
+    Left out: letting somebody back in, and an edit here that names an ending which is not here (KNOW-12). -/
+def KNOW_19 (lacks : List Hold → (place who : Nat) → Bool) : Prop := ∀ h a w, OneName h → (lacks h a w = true ↔ Lacks h a w)
+/-- What edit `f` says about place `a` is not here, and it can still be one by `w`. -/
+def Open (h : List Hold) (a w f : Nat) : Prop := ∀ v b so past, .word f v b so past ∈ h → v = w ∧ b ≠ a
+/-- The same as `Lacks`, seen from what is here. Edit `n` does not stand there, and nothing here rules it out. -/
+def Owed (h : List Hold) (a w n : Nat) : Prop := ¬ Shows h a w n ∧ (Tells h a w n n ∨ Open h a w n) ∧
+  (∀ last, .out w last ∈ h → ∃ f ∈ last, Tells h a w f n ∨ Open h a w f) ∧ ((∃ last, .out w last ∈ h) ∨ (∃ f, Tells h a w f n) ∨ Newest h w n)
+theorem Tells.more {h k : List Hold} (sub : ∀ x ∈ h, x ∈ k) {a w f n : Nat} : Tells h a w f n → Tells k a w f n := fun ⟨s, p, m, i⟩ => ⟨s, p, sub _ m, i⟩
+theorem Open.not {h : List Hold} {a w f n : Nat} (o : Open h a w f) (t : Tells h a w f n) : False := by
+  obtain ⟨_, _, m, _⟩ := t; exact (o _ _ _ _ m).2 rfl
+theorem Owed.lacks {h : List Hold} {a w n : Nat} (one : OneName h) : Owed h a w n → Lacks h a w := by
+  -- Every edit whose word about this place can still come may tell of `n`, and of nothing else.
+  rintro ⟨no, own, ends, why⟩
+  let names := n :: h.flatMap fun | .out _ last => last | _ => []
+  have ⟨later, mem⟩ : ∃ later : List Hold, ∀ x, x ∈ later ↔ ∃ f ∈ names, Open h a w f ∧ x = .word f w a [n] [] := by
+    classical exact ⟨(names.filter fun f => decide (Open h a w f)).map fun f => .word f w a [n] [], fun x => by
+      simp only [List.mem_map, List.mem_filter, decide_eq_true_eq, and_assoc, eq_comm (b := x)]⟩
+  have come {f} (i : f ∈ names) (o : Open h a w f) : Tells (h ++ later) a w f n :=
+    ⟨[n], [], List.mem_append_right _ ((mem _).mpr ⟨f, i, o, rfl⟩), by simp⟩
+  have sub : ∀ x ∈ h, x ∈ h ++ later := fun _ => List.mem_append_left _
+  refine ⟨later, n, ?_, ⟨own.elim (·.more sub) (come List.mem_cons_self), fun last m => ?_⟩, no, ?_⟩
+  · have mix {f v v' b c s t p q} (m : .word f v b s p ∈ h) (m' : .word f v' c t q ∈ later) : v = v' ∧ b ≠ c := by
+      obtain ⟨g, _, o, e⟩ := (mem _).mp m'; cases e; exact o _ _ _ _ m
+    intro f v v' b c s t p q m m'
+    rcases List.mem_append.mp m with m | m <;> rcases List.mem_append.mp m' with m' | m'
+    · exact one _ _ _ _ _ _ _ _ _ m m'
+    · have ⟨e, no⟩ := mix m m'; exact ⟨e, (absurd · no)⟩
+    · have ⟨e, no⟩ := mix m' m; exact ⟨e.symm, fun e => absurd e.symm no⟩
+    · obtain ⟨_, _, _, e⟩ := (mem _).mp m; obtain ⟨_, _, _, e'⟩ := (mem _).mp m'; cases e; cases e'; exact ⟨rfl, fun _ => ⟨rfl, rfl⟩⟩
+  · have m : .out w last ∈ h := (List.mem_append.mp m).resolve_right fun m => by obtain ⟨_, _, _, e⟩ := (mem _).mp m; cases e
+    obtain ⟨f, i, t⟩ := ends last m
+    exact ⟨f, i, t.elim (·.more sub) (come (.tail _ (List.mem_flatMap.mpr ⟨_, m, i⟩)))⟩
+  · refine why.imp id fun why => ?_
+    rcases why with ⟨f, t⟩ | new
+    · exact ⟨f, .inl t⟩
+    · exact ⟨n, own.imp id fun o => ⟨new, come List.mem_cons_self o⟩⟩
+/-- If nothing here tells of what could come, then an edit whose word about this place is not here could stand there itself. -/
+theorem Lacks.owed {h : List Hold} {a w : Nat} : Lacks h a w → ∃ n, Owed h a w n := by
+  rintro ⟨later, n, all, ⟨own, ends⟩, no, why⟩
+  have said {f k} (t : Tells (h ++ later) a w f k) : Tells h a w f k ∨ Open h a w f := by
+    obtain ⟨s, p, m, i⟩ := t
+    refine Classical.or_iff_not_imp_left.mpr fun no v b s' p' m' => ?_
+    have ⟨e, r⟩ := all f v w b a s' s p' p (List.mem_append_left _ m') m
+    exact ⟨e, fun e' => no ⟨s', p', e ▸ e' ▸ m', (r e').1 ▸ i⟩⟩
+  have ends (last) (m : .out w last ∈ h) : ∃ f ∈ last, Tells h a w f n ∨ Open h a w f :=
+    have ⟨f, i, t⟩ := ends last (List.mem_append_left _ m); ⟨f, i, said t⟩
+  rcases why with out | ⟨f, t | ⟨new, t⟩⟩
+  · exact ⟨n, no, said own, ends, .inl out⟩
+  · exact ⟨n, no, said own, ends, .inr (.inl ⟨f, t⟩)⟩
+  · rcases said t with t | o
+    · exact ⟨n, no, said own, ends, .inr (.inl ⟨f, t⟩)⟩
+    · by_cases out : ∃ last, .out w last ∈ h
+      · exact ⟨n, no, said own, ends, .inl out⟩
+      · exact ⟨f, fun s => o.not s.1, .inr o, fun last m => absurd ⟨last, m⟩ out, .inr (.inr new)⟩
+theorem Tells.iff {h : List Hold} {a w f n : Nat} :
+    (h.any fun | .word g v b so _ => g == f && v == w && b == a && so.contains n | _ => false) = true ↔ Tells h a w f n := by
+  simp only [List.any_eq_true, Tells]
+  exact ⟨fun ⟨x, m, e⟩ => by cases x <;> simp at e; obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, e⟩ := e; exact ⟨_, _, m, e⟩, fun ⟨s, p, m, e⟩ => ⟨_, m, by simpa using e⟩⟩
+theorem Open.iff {h : List Hold} {a w f : Nat} : (h.all fun | .word g v b _ _ => g != f || v == w && b != a | _ => true) = true ↔ Open h a w f := by
+  simp only [List.all_eq_true]
+  exact ⟨fun all v b s p m => by simpa using all _ m, fun all x m => by cases x <;> simp; grind [Open]⟩
+theorem Newest.iff {h : List Hold} {w f : Nat} : (h.any (fun | .word g v _ _ _ => g == f && v == w | _ => false) &&
+    h.all fun | .word g v _ _ past => v != w || !past.contains f || g == f | _ => true) = true ↔ Newest h w f := by
+  simp only [Newest, Bool.and_eq_true, List.any_eq_true, List.all_eq_true]
+  refine and_congr ⟨fun ⟨x, m, e⟩ => ?_, fun ⟨b, s, p, m⟩ => ⟨_, m, by simp⟩⟩ ⟨fun all g b s p m i => ?_, fun all x m => ?_⟩
+  · cases x <;> simp at e; obtain ⟨rfl, rfl⟩ := e; exact ⟨_, _, _, m⟩
+  · simpa [i] using all _ m
+  · cases x <;> simp; grind
+instance {h a w f n} : Decidable (Tells h a w f n) := decidable_of_iff _ Tells.iff
+instance {h a w f} : Decidable (Open h a w f) := decidable_of_iff _ Open.iff
+instance {h w f} : Decidable (Newest h w f) := decidable_of_iff _ Newest.iff
+/-- The last edits that each ending of the right of `w` names. -/
+def endings (h : List Hold) (w : Nat) : List (List Nat) := h.filterMap fun | .out v last => if v = w then some last else none | _ => none
+theorem mem_endings {h : List Hold} {w : Nat} {l : List Nat} : l ∈ endings h w ↔ .out w l ∈ h := by
+  simp only [endings, List.mem_filterMap]
+  exact ⟨fun ⟨x, m, e⟩ => by cases x <;> simp at e; obtain ⟨rfl, rfl⟩ := e; exact m, fun m => ⟨_, m, by simp⟩⟩
+def Hold.names : Hold → List Nat | .word f _ _ so _ => f :: so | .out _ last => last
+/-- Looks at each edit that anything here names. -/
+def lacking (h : List Hold) (a w : Nat) : Bool := (h.flatMap Hold.names).any fun n =>
+  !decide (Tells h a w n n ∧ ∀ last ∈ endings h w, ∃ f ∈ last, Tells h a w f n) && decide ((Tells h a w n n ∨ Open h a w n) ∧
+    (∀ last ∈ endings h w, ∃ f ∈ last, Tells h a w f n ∨ Open h a w f) ∧
+    (endings h w ≠ [] ∨ (∃ f ∈ h.flatMap Hold.names, Tells h a w f n) ∨ Newest h w n))
+theorem Tells.named {h : List Hold} {a w f n : Nat} (t : Tells h a w f n) : f ∈ h.flatMap Hold.names ∧ n ∈ h.flatMap Hold.names := by
+  obtain ⟨_, _, m, i⟩ := t; exact ⟨List.mem_flatMap.mpr ⟨_, m, by simp [Hold.names]⟩, List.mem_flatMap.mpr ⟨_, m, by simp [Hold.names, i]⟩⟩
+theorem lacking_iff {h : List Hold} {a w : Nat} : lacking h a w = true ↔ ∃ n, Owed h a w n := by
+  have some_ : endings h w ≠ [] ↔ ∃ last, .out w last ∈ h :=
+    ⟨fun ne => have ⟨l, m⟩ := List.exists_mem_of_ne_nil _ ne; ⟨l, mem_endings.mp m⟩, fun ⟨_, m⟩ => List.ne_nil_of_mem (mem_endings.mpr m)⟩
+  have by_ (n) : n ∈ h.flatMap Hold.names → Owed h a w n → lacking h a w = true := fun i ⟨no, own, ends, why⟩ => by
+    refine List.any_eq_true.mpr ⟨n, i, ?_⟩
+    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq, mem_endings, some_]
+    exact ⟨no, own, ends, why.imp id (·.imp (fun ⟨f, t⟩ => ⟨f, t.named.1, t⟩) id)⟩
+  constructor
+  · intro l
+    obtain ⟨n, _, l⟩ := List.any_eq_true.mp l
+    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq, mem_endings, some_] at l
+    exact ⟨n, l.1, l.2.1, l.2.2.1, l.2.2.2.imp id (·.imp (fun ⟨f, _, t⟩ => ⟨f, t⟩) id)⟩
+  · rintro ⟨n, owed⟩
+    by_cases o : n ∈ h.flatMap Hold.names
+    · exact by_ n o owed
+    · -- Nothing here names it. Then each ending names an edit that says nothing here about this place, and the first of those could stand there too.
+      obtain ⟨_, _, ends, ⟨last, m⟩ | ⟨f, t⟩ | ⟨⟨_, _, _, m⟩, _⟩⟩ := owed
+      · have ends (last) (m) := have ⟨f, i, t⟩ := ends last m; (⟨f, i, t.resolve_left fun t => o t.named.2⟩ : ∃ f ∈ last, Open h a w f)
+        obtain ⟨f, j, o⟩ := ends last m
+        exact by_ f (List.mem_flatMap.mpr ⟨_, m, j⟩) ⟨fun s => o.not s.1, .inr o, fun l m => have ⟨g, j, o⟩ := ends l m; ⟨g, j, .inr o⟩, .inl ⟨_, m⟩⟩
+      · exact absurd t.named.2 o
+      · exact absurd (List.mem_flatMap.mpr ⟨_, m, by simp [Hold.names]⟩) o
+theorem KNOW_19_met : KNOW_19 lacking := fun _ _ _ one => ⟨fun l => have ⟨_, o⟩ := lacking_iff.mp l; o.lacks one, fun l => lacking_iff.mpr l.owed⟩
+/-- `h` with only those words that are `ok`. -/
+def Hold.only (h : List Hold) (ok : (of place : Nat) → (so : List Nat) → Bool) : List Hold := h.filter fun | .word f _ b so _ => ok f b so | _ => true
+/-- Alice writes "do not pay" in note 1. Mallory, 6, deletes the "not" with edit 2 and is put out, and Alice honours that edit. Then Mallory signs that she
+    never touched note 1. Dana opens it without edit 2. The first version believes whatever was signed last. It says that nothing is lacking, and Dana reads
+    "do not pay". The second knows who is out and believes them all the same. Mallory signs that she had changed every note, and each of them says for ever
+    that something is lacking. The third looks only at the edits in the note. Bob, 2, deleted the "not" and went on in another note, and only there he says
+    so. The last does not mind that Bob's newest edit came without what it says about note 1. -/
+theorem KNOW_19_broken : ¬ KNOW_19 (fun h => lacking (h.filter fun | .out .. => false | _ => true)) ∧
+    ¬ KNOW_19 (fun h a w => lacking h a w || lacking (h.filter fun | .out .. => false | _ => true) a w) ∧
+    ¬ KNOW_19 (fun h a => lacking (Hold.only h fun f b so => b == a && so.contains f) a) ∧ ¬ KNOW_19 (fun h a => lacking (Hold.only h fun _ b _ => b == a) a) := by
+  have (l) (all : KNOW_19 l) (h w) (one : OneName h) := (all h 1 w one).trans (KNOW_19_met h 1 w one).symm
+  refine ⟨fun all => ?_, fun all => ?_, fun all => ?_, fun all => ?_⟩
+  · exact absurd (this _ all [.word 1 1 1 [1] [1], .out 6 [2], .word 3 6 1 [] [3]] 6 (by simp [OneName]; grind)) (by decide)
+  · exact absurd (this _ all [.word 1 1 1 [1] [1], .out 6 [], .word 3 6 1 [9] [9, 3]] 6 (by simp [OneName]; grind)) (by decide)
+  · exact absurd (this _ all [.word 1 1 1 [1] [1], .word 3 2 1 [2] [2, 3]] 2 (by simp [OneName]; grind)) (by decide)
+  · exact absurd (this _ all [.word 1 1 1 [1] [1], .word 3 2 2 [3] [2, 3]] 2 (by simp [OneName]; grind)) (by decide)
+
+/-- What `w` says is true. Each edit of theirs tells of itself, of no later one, and of all that was told by those of which it tells. It says rightly
+    which of them changed a place. None of them is somebody else's, and nor is any that an ending of their right names. -/
+def Truthful (h : List Hold) (w : Nat) : Prop := ∃ (time : Nat → Nat) (changed : (edit place : Nat) → Prop),
+  (∀ last, .out w last ∈ h → ∀ f ∈ last, ∀ v b so past, .word f v b so past ∈ h → v = w) ∧
+  ∀ f a so past, .word f w a so past ∈ h → f ∈ past ∧ (∀ n, n ∈ so ↔ n ∈ past ∧ changed n a) ∧
+    ∀ n ∈ past, (n = f ∨ time n < time f) ∧ ∀ v b s p, .word n v b s p ∈ h → v = w ∧ ∀ m ∈ p, m ∈ past
+/-- `w` works on one device, so that of two edits by them one tells of the other. They are put out once at most, by an ending that names one last edit or
+    none. And everything is here once. -/
+def Plain (h : List Hold) (w : Nat) : Prop := h.Nodup ∧ (∀ last other, .out w last ∈ h → .out w other ∈ h → last = other ∧ last.length ≤ 1) ∧
+  ∀ f g a b s t p q, .word f w a s p ∈ h → .word g w b t q ∈ h → f ∈ q ∨ g ∈ p
+def Hold.who : Hold → Nat | .word _ w _ _ _ => w | .out w _ => w
+/-- `comes` is what comes along when somebody opens one place, such as a note, through a device that holds `h`. Whoever opens some places one after the other
+    gets in each of them exactly the edits that count there, whoever cheated. If something is lacking there, they can tell that just as well as whoever gave
+    it to them (`KNOW_19`). And they are not told so of somebody who tells the truth if it is not so.
+    What comes of one person's stays within a fixed multiple of one more than their edits in that place, whatever anybody else does. `there` lists those,
+    also the ones that are only told of. How often they wrote elsewhere makes no difference. How large the multiple may be is for measuring. Somebody whose
+    device was put back to an earlier state has two newest edits, and then what both say comes. How much a cheat can add of their own is for COST-5.
+    Left out: what an edit needs from elsewhere, because it is one act with something else or by a declared link. Opening a whole part is `MERGE_12`. -/
+def APP_5 (comes : List Hold → (place : Nat) → List Hold) : Prop := ∃ c, ∀ h a, OneName h →
+  (∀ opened : List Nat, a ∈ opened → let got := opened.flatMap (comes h)
+    (∀ x ∈ got, x ∈ h) ∧ ∀ w, (∀ n, Shows got a w n ↔ Shows h a w n) ∧
+      (Lacks h a w → Lacks got a w) ∧ (Truthful h w → Lacks got a w → Lacks h a w)) ∧
+  ∀ w, Plain h w → ∀ there : List Nat, (∀ f so past, .word f w a so past ∈ h → ∀ n ∈ so, n ∈ there) →
+    ((comes h a).filter (·.who == w)).length ≤ c * (there.length + 1)
+def Hold.of (f : Nat) : Hold → Bool | .word g .. => g == f | _ => false
+def Hold.at_ (a : Nat) : Hold → Bool | .word _ _ b _ _ => b == a | _ => false
+/-- What edit `f` says of place `a`. If that is not here, anything that it says. -/
+def pick (h : List Hold) (a f : Nat) : Option Hold := (h.find? fun x => x.of f && x.at_ a).or (h.find? (·.of f))
+/-- The first word here by `w` that tells of edit `n` in place `a`. -/
+def teller (h : List Hold) (a w n : Nat) : Option Hold := h.find? fun | .word _ v b so _ => v == w && b == a && so.contains n | _ => false
+/-- All endings. Each edit in this place. What the edits that an ending names say of it. What everybody's newest edit says of it, or if that is not here,
+    anything by which that edit is known. And for each edit there that is not here, one word that tells of it. -/
+def comes (h : List Hold) (a : Nat) : List Hold := h.filter fun x => match x with
+  | .out .. => true
+  | .word f w b so _ => b == a && (so.contains f || (endings h w).any (·.contains f)) || decide (Newest h w f) && pick h a f == some x ||
+    so.any fun n => decide (Open h a w n) && teller h a w n == some x
+theorem found {h : List Hold} {ok : Hold → Bool} {x : Hold} (m : x ∈ h) (y : ok x = true) : ∃ x ∈ h, ok x = true ∧ h.find? ok = some x := by
+  cases e : h.find? ok with
+  | none => exact absurd y (List.find?_eq_none.mp e _ m)
+  | some x => exact ⟨x, List.mem_of_find?_eq_some e, List.find?_some e, rfl⟩
+theorem pick_at {h : List Hold} (one : OneName h) {a f v so past} (m : .word f v a so past ∈ h) : pick h a f = some (.word f v a so past) := by
+  obtain ⟨x, i, k, e⟩ := found (ok := fun x => x.of f && x.at_ a) m (by simp [Hold.of, Hold.at_])
+  cases x <;> simp [Hold.of, Hold.at_] at k; obtain ⟨rfl, rfl⟩ := k
+  have ⟨w, s⟩ := one _ _ _ _ _ _ _ _ _ i m
+  rw [pick, e, w, (s rfl).1, (s rfl).2]; rfl
+theorem pick_some {h : List Hold} (one : OneName h) {a f v b so past} (m : .word f v b so past ∈ h) :
+    ∃ b so past, pick h a f = some (.word f v b so past) ∧ .word f v b so past ∈ h := by
+  by_cases here : ∃ w s p, .word f w a s p ∈ h
+  · obtain ⟨w, s, p, i⟩ := here; obtain ⟨rfl, _⟩ := one _ _ _ _ _ _ _ _ _ i m; exact ⟨_, _, _, pick_at one i, i⟩
+  · obtain ⟨x, i, k, e⟩ := found (ok := (·.of f)) m (by simp [Hold.of])
+    have none : h.find? (fun x => x.of f && x.at_ a) = none := List.find?_eq_none.mpr fun x mx => by
+      cases x <;> simp [Hold.of, Hold.at_]; rintro rfl rfl; exact here ⟨_, _, _, mx⟩
+    cases x <;> simp [Hold.of] at k; subst k; obtain ⟨rfl, _⟩ := one _ _ _ _ _ _ _ _ _ i m
+    exact ⟨_, _, _, by rw [pick, none, e]; rfl, i⟩
+/-- Everybody has a newest edit. -/
+theorem above {h : List Hold} {w f b so past} (p : Truthful h w) (m : .word f w b so past ∈ h) :
+    ∃ g, Newest h w g ∧ ∀ c s q, .word g w c s q ∈ h → ∀ n ∈ past, n ∈ q := by
+  obtain ⟨time, _, -, all⟩ := p
+  have ⟨top, high⟩ : ∃ top, ∀ x ∈ h, ∀ f v b s p, x = .word f v b s p → time f ≤ top := by
+    clear m all; induction h with
+    | nil => exact ⟨0, by simp⟩
+    | cons x h ih => obtain ⟨t, u⟩ := ih; exact ⟨t + match x with | .word f .. => time f | _ => 0, by grind⟩
+  have go : ∀ k f b so past, .word f w b so past ∈ h → top ≤ time f + k → ∃ g, Newest h w g ∧ ∀ c s q, .word g w c s q ∈ h → ∀ n ∈ past, n ∈ q := by
+    intro k; induction k with
+    | zero => ?_
+    | succ k ih => ?_
+    all_goals
+      intro f b so past m far
+      by_cases new : Newest h w f
+      · exact ⟨f, new, fun c s q m' n i => ((all _ _ _ _ m').2.2 f (all _ _ _ _ m').1).2 _ _ _ _ m |>.2 n i⟩
+      obtain ⟨g, c, s, q, m', i, ne⟩ : ∃ g c s q, .word g w c s q ∈ h ∧ f ∈ q ∧ g ≠ f := Classical.byContradiction fun no =>
+        new ⟨⟨_, _, _, m⟩, fun g c s q m' i => Classical.byContradiction fun ne => no ⟨g, c, s, q, m', i, ne⟩⟩
+      have ⟨le, up⟩ := (all _ _ _ _ m').2.2 f i
+      have := high _ m' _ _ _ _ _ rfl
+      have := le.resolve_left (Ne.symm ne)
+    · omega
+    · obtain ⟨g', new, u⟩ := ih g c s q m' (by omega)
+      exact ⟨g', new, fun c s q m' n i => u c s q m' n ((up _ _ _ _ m).2 n i)⟩
+  exact go top f b so past m (by omega)
+/-- If each thing in `l` belongs to something in `r`, and no two to the same, then there are no more of them. -/
+theorem few {A B : Type} [DecidableEq A] (r : List B) (R : B → A → Prop) : ∀ l : List A, l.Nodup → (∀ x ∈ l, ∃ n ∈ r, R n x) →
+    (∀ x ∈ l, ∀ y ∈ l, ∀ n, R n x → R n y → x = y) → l.length ≤ r.length := by
+  induction r with
+  | nil => intro l _ all _; cases l with | nil => simp | cons x l => obtain ⟨n, m, _⟩ := all x List.mem_cons_self; cases m
+  | cons n r ih =>
+    intro l once all one
+    by_cases some_ : ∃ x ∈ l, R n x
+    · obtain ⟨x, m, t⟩ := some_
+      have := ih (l.erase x) (once.erase x) (fun y my => by
+        have ⟨ne, my⟩ := (once.mem_erase_iff).mp my
+        obtain ⟨k, i, u⟩ := all y my
+        rcases List.mem_cons.mp i with rfl | i
+        · exact absurd (one y my x m _ u t) ne
+        · exact ⟨k, i, u⟩) fun y my z mz => one y (List.mem_of_mem_erase my) z (List.mem_of_mem_erase mz)
+      rw [List.length_erase_of_mem m] at this; simp only [List.length_cons]; omega
+    · have := ih l once (fun y my => by
+        obtain ⟨k, i, u⟩ := all y my
+        rcases List.mem_cons.mp i with rfl | i
+        · exact absurd ⟨y, my, u⟩ some_
+        · exact ⟨k, i, u⟩) one
+      simp only [List.length_cons]; omega
+theorem APP_5_met : APP_5 comes := by
+  refine ⟨3, fun h a one => ⟨fun opened here => ?_, fun w ⟨once, outs, line⟩ there told => ?_⟩⟩
+  · intro got
+    have sub : ∀ x ∈ got, x ∈ h := fun x m => by obtain ⟨_, _, m⟩ := List.mem_flatMap.mp m; exact (List.mem_filter.mp m).1
+    have in_ {x} (m : x ∈ comes h a) : x ∈ got := List.mem_flatMap.mpr ⟨a, here, m⟩
+    have out {w last} : .out w last ∈ got ↔ .out w last ∈ h := ⟨sub _, fun m => in_ (List.mem_filter.mpr ⟨m, rfl⟩)⟩
+    refine ⟨sub, fun w => ?_⟩
+    have own {n} : Tells h a w n n → Tells got a w n n := fun ⟨s, p, m, i⟩ => ⟨s, p, in_ (List.mem_filter.mpr ⟨m, by simp [i]⟩), i⟩
+    have named {last f so past} (o : .out w last ∈ h) (i : f ∈ last) (m : .word f w a so past ∈ h) : .word f w a so past ∈ got :=
+      in_ (List.mem_filter.mpr ⟨m, by simp only [Bool.or_eq_true, Bool.and_eq_true]; exact .inl (.inl ⟨by simp, .inr <|
+        List.any_eq_true.mpr ⟨last, mem_endings.mpr o, by simpa using i⟩⟩)⟩)
+    have shows (n) : Shows got a w n ↔ Shows h a w n :=
+      ⟨fun ⟨t, all⟩ => ⟨t.more sub, fun last o => have ⟨f, i, t⟩ := all last (out.mpr o); ⟨f, i, t.more sub⟩⟩,
+       fun ⟨t, all⟩ => ⟨own t, fun last o => have ⟨f, i, s, p, m, j⟩ := all last (out.mp o); ⟨f, i, s, p, named (out.mp o) i m, j⟩⟩⟩
+    have less {f} (o : Open h a w f) : Open got a w f := fun v b s p m => o v b s p (sub _ m)
+    have known {f b so past} (new : Newest h w f) (m : .word f w b so past ∈ h) :
+        ∃ b so past, pick h a f = some (.word f w b so past) ∧ .word f w b so past ∈ got := by
+      obtain ⟨b, s, p, e, m'⟩ := pick_some one (a := a) m
+      exact ⟨b, s, p, e, in_ (List.mem_filter.mpr ⟨m', by simp [new, e]⟩)⟩
+    refine ⟨shows, fun l => ?_, fun p l => ?_⟩
+    · obtain ⟨n, no, self, ends, why⟩ := l.owed
+      refine Owed.lacks (n := n) (fun f v w a b s t p q m m' => one f v w a b s t p q (sub _ m) (sub _ m'))
+        ⟨fun s => no ((shows n).mp s), self.imp own less, fun last o => ?_, ?_⟩
+      · obtain ⟨f, i, t⟩ := ends last (out.mp o)
+        exact ⟨f, i, t.imp (fun ⟨s, p, m, j⟩ => ⟨s, p, named (out.mp o) i m, j⟩) less⟩
+      · rcases why with ⟨last, o⟩ | t | new
+        · exact .inl ⟨last, out.mpr o⟩
+        · obtain ⟨f, s, p, m, i⟩ := t
+          rcases self with t | o
+          · exact .inr (.inl ⟨n, own t⟩)
+          · obtain ⟨x, mx, k, e⟩ := found (ok := fun | .word _ v b so _ => v == w && b == a && so.contains n | _ => false) m (by simp [i])
+            cases x <;> simp at k; obtain ⟨⟨rfl, rfl⟩, j⟩ := k; change teller .. = _ at e
+            refine .inr (.inl ⟨_, _, _, in_ (List.mem_filter.mpr ⟨mx, ?_⟩), j⟩)
+            simp only [Bool.or_eq_true]; exact .inr (List.any_eq_true.mpr ⟨n, j, by simp [o, e]⟩)
+        · obtain ⟨⟨_, _, _, m⟩, all⟩ := id new
+          obtain ⟨b, s, p, _, m⟩ := known new m
+          exact .inr (.inr ⟨⟨_, _, _, m⟩, fun g b s p m => all g b s p (sub _ m)⟩)
+    · obtain ⟨_, changed, lasts, all⟩ := id p
+      obtain ⟨n, no, self, ends, why⟩ := l.owed
+      -- What an edit of theirs tells of here, but does not say itself, is not here at all.
+      have real {f} (t : Tells h a w f n) (o : Open got a w n) : Open h a w n := by
+        obtain ⟨s, q, m, i⟩ := t
+        intro v b s' q' m'
+        have ⟨_, so, up⟩ := all _ _ _ _ m
+        obtain ⟨rfl, _⟩ := (up n ((so n).mp i).1).2 _ _ _ _ m'
+        refine ⟨rfl, fun e => ?_⟩; subst e
+        have ⟨self, so', _⟩ := all _ _ _ _ m'
+        exact o.not (own ⟨_, _, m', (so' n).mpr ⟨self, ((so n).mp i).2⟩⟩)
+      have ends (last) (o : .out w last ∈ h) : ∃ f ∈ last, Tells h a w f n ∨ Open h a w f := by
+        obtain ⟨f, i, t⟩ := ends last (out.mpr o)
+        refine ⟨f, i, t.imp (·.more sub) fun open_ v b s q m => ?_⟩
+        obtain rfl := lasts last o f i v b s q m
+        exact ⟨rfl, fun e => by subst e; exact (open_ _ _ _ _ (named o i m)).2 rfl⟩
+      have no : ¬ Shows h a w n := fun s => no ((shows n).mpr s)
+      by_cases any : ∃ last, .out w last ∈ h
+      · obtain ⟨last, o⟩ := id any
+        by_cases t : ∃ f, Tells h a w f n
+        · obtain ⟨f, t⟩ := t
+          exact Owed.lacks (n := n) one ⟨no, self.imp (·.more sub) (real t), ends, .inl any⟩
+        · have ends (last) (o) := have ⟨f, i, u⟩ := ends last o; (⟨f, i, u.resolve_left fun u => t ⟨f, u⟩⟩ : ∃ f ∈ last, Open h a w f)
+          obtain ⟨f, _, open_⟩ := ends last o
+          exact Owed.lacks (n := f) one ⟨fun s => open_.not s.1, .inr open_, fun l o => have ⟨g, i, u⟩ := ends l o; ⟨g, i, .inr u⟩, .inl any⟩
+      · have none {last} (o : .out w last ∈ h) : False := any ⟨last, o⟩
+        have self := self.resolve_left fun t => no ⟨t.more sub, fun _ o => (none o).elim⟩
+        rcases why.resolve_left fun ⟨_, o⟩ => none (out.mp o) with ⟨f, t⟩ | new
+        · exact Owed.lacks (n := n) one ⟨no, .inr (real (t.more sub) self), ends, .inr (.inl ⟨f, t.more sub⟩)⟩
+        · obtain ⟨⟨b, s, q, m⟩, only⟩ := id new
+          obtain ⟨g, newest_, up⟩ := above p (sub _ m)
+          obtain ⟨_, _, _, m'⟩ := newest_.1
+          obtain ⟨c, s', q', e, m'⟩ := known newest_ m'
+          obtain rfl := only _ _ _ _ m' (up _ _ _ (sub _ m') n (all _ _ _ _ (sub _ m)).1)
+          refine Owed.lacks (n := g) one ⟨no, .inr fun v b' s q m'' => ?_, ends, .inr (.inr newest_)⟩
+          obtain ⟨rfl, _⟩ := one _ _ _ _ _ _ _ _ _ m'' (sub _ m')
+          refine ⟨rfl, fun e' => ?_⟩; subst e'
+          rw [pick_at one m''] at e; cases e
+          exact (self _ _ _ _ m').2 rfl
+  · -- Each thing of theirs that comes is their ending, or a last edit that it names, or their newest edit, or belongs to an edit there, as itself or as told.
+    let R : Nat × Nat → Hold → Prop := fun
+      | (0, _), .out .. => True
+      | (1, _), .word f _ b _ _ => b = a ∧ ∃ last, .out w last ∈ h ∧ f ∈ last
+      | (2, _), x@(.word f _ _ _ _) => Newest h w f ∧ pick h a f = some x
+      | (3, k), .word f _ b _ _ => b = a ∧ f = k
+      | (4, k), x@(.word ..) => teller h a w k = some x
+      | _, _ => False
+    have := few ([(0, 0), (1, 0), (2, 0)] ++ (there.map (3, ·) ++ there.map (4, ·))) R ((comes h a).filter (·.who == w)) ((once.filter _).filter _)
+      (fun x i => ?_) (fun x ix y iy n rx ry => ?_)
+    · simp only [List.length_append, List.length_map, List.length_cons, List.length_nil] at this; omega
+    · have ⟨i, e⟩ := List.mem_filter.mp i
+      have ⟨m, keep⟩ := List.mem_filter.mp i
+      cases x with
+      | out => exact ⟨(0, 0), by simp, trivial⟩
+      | word f v b so past =>
+        obtain rfl : v = w := by simpa [Hold.who] using e
+        simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, List.any_eq_true, decide_eq_true_eq, List.contains_iff_mem, mem_endings] at keep
+        rcases keep with (⟨rfl, j | j⟩ | j) | ⟨n, j, _, t⟩
+        · exact ⟨(3, f), by simpa using told _ _ _ m f j, rfl, rfl⟩
+        · exact ⟨(1, 0), by simp, rfl, j⟩
+        · exact ⟨(2, 0), by simp, j⟩
+        · have k := List.find?_some t; simp at k; obtain ⟨rfl, _⟩ := k
+          exact ⟨(4, n), by simpa using told _ _ _ m n j, t⟩
+    · have ⟨ix, ex⟩ := List.mem_filter.mp ix; have ⟨iy, ey⟩ := List.mem_filter.mp iy
+      have mx := (List.mem_filter.mp ix).1; have my := (List.mem_filter.mp iy).1
+      obtain ⟨t, n⟩ := n
+      have same {f v w p q s t} (m : .word f v a s p ∈ h) (m' : .word f w a t q ∈ h) : Hold.word f v a s p = .word f w a t q := by
+        have ⟨e, e'⟩ := one _ _ _ _ _ _ _ _ _ m m'; rw [e, (e' rfl).1, (e' rfl).2]
+      rcases t with _ | _ | _ | _ | _ | _ <;> cases x <;> cases y <;> simp only [R] at rx ry <;>
+        simp only [Hold.who, beq_iff_eq] at ex ey <;> subst ex <;> subst ey
+      · rw [(outs _ _ mx my).1]
+      · obtain ⟨rfl, l, o, i⟩ := rx; obtain ⟨rfl, k, o', j⟩ := ry
+        have ⟨e, short⟩ := outs _ _ o o'; subst e
+        match l, short with | [z], _ => simp at i j; subst i; subst j; exact same mx my
+      · obtain ⟨new, e⟩ := rx; obtain ⟨new', e'⟩ := ry
+        have := (line _ _ _ _ _ _ _ _ mx my).elim (fun i => (new.2 _ _ _ _ my i).symm) fun i => new'.2 _ _ _ _ mx i
+        subst this; rw [e] at e'; exact Option.some.inj e'
+      · obtain ⟨rfl, rfl⟩ := rx; obtain ⟨rfl, rfl⟩ := ry; exact same mx my
+      · rw [rx] at ry; exact Option.some.inj ry
+/-- `n` edits by Alice in other notes, and what each of them says of note 1. -/
+def busy (n : Nat) : List Hold := (List.range n).map fun i => .word i 1 1 [] (List.range (i + 1))
+/-- One brings what every edit says of the note. Alice wrote in other notes every day for years, and all of that comes along with a note of five letters.
+    The next brings only the edits in the note. What Bob's last edit says is left out, and Dana does not learn that he deleted something here which has not
+    come. The last gives what it has about the note, and does not say that Bob went on elsewhere and that it lacks what he said there about this note. -/
+theorem APP_5_broken : ¬ APP_5 (fun h a => Hold.only h fun _ b _ => b == a) ∧ ¬ APP_5 (fun h a => Hold.only h fun f b so => b == a && so.contains f) ∧
+    ¬ APP_5 fun h a => Hold.only (comes h a) fun _ b _ => b == a := by
+  have told {comes} (all : APP_5 comes) (h got) (e : comes h 1 = got) (one : OneName h) (one' : OneName got) (l : lacking h 1 2 = true) : lacking got 1 2 = true := by
+    have ⟨_, all⟩ := all
+    have := (((all h 1 one).1 [1] (by decide)).2 2).2.1 ((KNOW_19_met _ _ _ one).mp l)
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, e] at this; exact (KNOW_19_met _ _ _ one').mpr this
+  refine ⟨fun ⟨c, all⟩ => ?_, fun all => ?_, fun all => ?_⟩
+  · have mem {f v b s p} : .word f v b s p ∈ busy (c + 1) → f < c + 1 ∧ v = 1 ∧ b = 1 ∧ s = [] ∧ p = List.range (f + 1) := by
+      simp only [busy, List.mem_map, List.mem_range, Hold.word.injEq]; grind
+    have := (all (busy (c + 1)) 1 (fun f v w a b s t p q m m' => by simp [mem m, mem m'])).2 1 ⟨?_, by simp [busy], fun f g a b s t p q m m' => ?_⟩
+      [] (fun f so past m => by simp [mem m])
+    · have all_ (ok : Hold → Bool) (y : ∀ i, ok (.word i 1 1 [] (List.range (i + 1))) = true) : (busy (c + 1)).filter ok = busy (c + 1) :=
+        List.filter_eq_self.mpr fun x m => by obtain ⟨i, _, rfl⟩ := List.mem_map.mp m; exact y i
+      simp only [Hold.only] at this; rw [all_ _ fun _ => rfl, all_ _ fun _ => rfl] at this; simp [busy] at this; omega
+    · rw [busy, List.nodup_iff_pairwise_ne, List.pairwise_map]
+      exact (List.nodup_iff_pairwise_ne.mp List.nodup_range).imp fun ne e => ne (Hold.word.inj e).1
+    · simp only [mem m, mem m', List.mem_range]; omega
+  · exact absurd (told all [.word 3 2 1 [2] [2, 3]] [] (by decide) (by simp [OneName]; grind) (by simp [OneName]) (by decide)) (by decide)
+  · exact absurd (told all [.word 1 2 1 [1] [1], .word 3 2 2 [3] [1, 3]] [.word 1 2 1 [1] [1]] (by decide) (by simp [OneName]; grind)
+      (by simp [OneName]; grind) (by decide)) (by decide)
+
+/-- What a device can hold about some items. `titled` is signed: somebody gave `item` a title, which `lock` stands for. `inList` says whether they did that
+    in the list or in the item. An item without a title has an empty one. `opened` is a title that can be read, brought by anybody, and `words` is what
+    the item has inside. -/
+inductive Piece where | titled (item lock : Nat) (inList : Bool) | opened (item title : Nat) | words (item text : Nat)
+inductive Label where | title (t : Nat) | missing
+  deriving DecidableEq
+/-- `brings` is what comes along when somebody asks for the list and opens no item. `list` is what the list shows, row by row, and `above` what stands
+    above an item that is opened. `fits` says whether a lock stands for a title, which every reader can check. -/
+structure Titles where
+  brings : List Piece → List Piece
+  list : (fits : (lock title : Nat) → Bool) → List Piece → List (Nat × Label)
+  above : (fits : (lock title : Nat) → Bool) → List Piece → (item : Nat) → Label
+/-- `lock` is the title given last to `item`. `held` is in the order that counts, latest first. Which of two given at once comes first is for REG-1. -/
+def LastTitle (held : List Piece) (item lock : Nat) : Prop :=
+  ∃ newer b older, held = newer ++ .titled item lock b :: older ∧ ∀ k c, .titled item k c ∉ newer
+theorem LastTitle.here {held : List Piece} {i l : Nat} : LastTitle held i l → ∃ b, .titled i l b ∈ held := fun ⟨_, b, _, e, _⟩ => ⟨b, by simp [e]⟩
+/-- The list comes along without anything that is inside the items, and shows the same rows in the same order as if all had come. It has one row for each
+    item, and a row shows what stands above that item when it is opened. That is the title given last, wherever it was given. If that has not come, or what
+    came is not what was signed, both say that it is missing, and neither makes one up.
+    Assumed: nobody finds two titles for one lock. For `KNOW_19` a title and the words inside are two places, so a device can tell whether a later title is
+    lacking. Left out: in which order the rows stand, and who may read the items. -/
+def APP_14 (t : Titles) : Prop := ∀ fits held, (∀ l a b, fits l a = true → fits l b = true → a = b) →
+  (∀ p ∈ t.brings held, p ∈ held ∧ ∀ i x, p ≠ .words i x) ∧ t.list fits (t.brings held) = t.list fits held ∧ ((t.list fits held).map (·.1)).Nodup ∧
+  (∀ i s, (i, s) ∈ t.list fits held ↔ (∃ l b, .titled i l b ∈ held) ∧ s = t.above fits held i) ∧
+  ∀ i x, t.above fits held i = .title x ↔ ∃ l, LastTitle held i l ∧ .opened i x ∈ held ∧ fits l x = true
+/-- The last lock for its title, and then a title that fits it. -/
+def heading (fits : (lock title : Nat) → Bool) (held : List Piece) (i : Nat) : Label :=
+  match held.findSome? fun | .titled j l _ => if j = i then some l else none | _ => none with
+  | none => .missing
+  | some l => match held.findSome? fun | .opened j x => if j = i ∧ fits l x = true then some x else none | _ => none with
+    | some x => .title x
+    | none => .missing
+def namesOf (held : List Piece) : List Nat := (held.filterMap fun | .titled i _ _ => some i | _ => none).foldr List.insert []
+def titles : Titles := ⟨fun held => held.filter fun | .words .. => false | _ => true,
+  fun fits held => (namesOf held).map fun i => (i, heading fits held i), heading⟩
+theorem mem_namesOf {held : List Piece} {i : Nat} : i ∈ namesOf held ↔ ∃ l b, .titled i l b ∈ held := by
+  have : ∀ l : List Nat, i ∈ l.foldr List.insert [] ↔ i ∈ l := by intro l; induction l <;> simp_all
+  simp only [namesOf, this, List.mem_filterMap]
+  exact ⟨fun ⟨p, m, e⟩ => by cases p <;> simp at e; subst e; exact ⟨_, _, m⟩, fun ⟨_, _, m⟩ => ⟨_, m, rfl⟩⟩
+theorem APP_14_met : APP_14 titles := by
+  refine fun fits held bind => ⟨fun p m => ?_, ?_, ?_, fun i s => ?_, fun i x => ?_⟩
+  · have ⟨m, w⟩ := List.mem_filter.mp m; exact ⟨m, fun i x e => by subst e; cases w⟩
+  · have found {B : Type} (f : Piece → Option B) (no : ∀ i x, f (.words i x) = none) :
+        (titles.brings held).findSome? f = held.findSome? f := by
+      simp only [titles]; induction held with | nil => rfl | cons p l ih => cases p <;> simp_all [List.findSome?_cons]
+    have names : namesOf (titles.brings held) = namesOf held := by
+      simp only [namesOf, titles, List.filterMap_filter]; congr 2; funext p; cases p <;> rfl
+    show (namesOf _).map _ = (namesOf _).map _
+    rw [names]; refine List.map_congr_left fun i _ => ?_
+    simp only [heading]; rw [found _ (by simp)]; split
+    · rfl
+    · rw [found _ (by simp)]
+  · have : ∀ l : List Nat, (l.foldr List.insert []).Nodup := by intro l; induction l <;> grind [List.insert]
+    simpa [titles, Function.comp_def, namesOf] using this _
+  · simp only [titles, List.mem_map, Prod.mk.injEq, mem_namesOf]
+    exact ⟨fun ⟨_, m, a, b⟩ => by subst a; exact ⟨m, b.symm⟩, fun ⟨m, b⟩ => ⟨i, m, rfl, b.symm⟩⟩
+  · have lock (l) : (held.findSome? fun | .titled j l _ => if j = i then some l else none | _ => none) = some l ↔ LastTitle held i l := by
+      rw [List.findSome?_eq_some_iff]
+      constructor
+      · rintro ⟨newer, p, older, e, f, no⟩
+        cases p <;> simp at f; obtain ⟨rfl, rfl⟩ := f; exact ⟨newer, _, older, e, fun k c m => by simpa using no _ m⟩
+      · rintro ⟨newer, b, older, e, no⟩
+        exact ⟨newer, _, older, e, by simp, fun p m => by cases p <;> simp; rintro rfl; exact no _ _ m⟩
+    simp only [titles, heading]; split
+    · refine ⟨(nomatch ·), fun ⟨l, last, _⟩ => ?_⟩
+      rw [(lock l).mpr last] at *; simp_all
+    · have last := (lock _).mp ‹_›
+      have only {k} (o : LastTitle held i k) := Option.some.inj (((lock _).mpr last).symm.trans ((lock k).mpr o))
+      split
+      · obtain ⟨p, m, f⟩ := List.exists_of_findSome?_eq_some ‹_›
+        cases p <;> simp at f; obtain ⟨⟨rfl, ok⟩, rfl⟩ := f
+        exact ⟨fun h => by cases h; exact ⟨_, last, m, ok⟩, fun ⟨k, o, _, ok'⟩ => by cases only o; rw [bind _ _ _ ok ok']⟩
+      · refine ⟨(nomatch ·), fun ⟨k, o, m, ok⟩ => ?_⟩
+        cases only o; have := List.findSome?_eq_none_iff.mp ‹_› _ m; simp [ok] at this
+/-- In one the list is a note of its own, with the titles typed in. Mallory changes a line there, and Alice's note "Doctor" is called "Old, delete" in the
+    list and still "Doctor" inside. Bob sees only the list and deletes it. The second puts "Untitled" above a note
+    whose words have come and whose title has not. The third shows whatever title somebody brings, without looking at what was signed. The last fetches all
+    the notes to find out what they are called. -/
+theorem APP_14_broken :
+    ¬ APP_14 { titles with list := fun fits held => titles.list fits (held.filter fun | .titled _ _ b => b | _ => true),
+                           above := fun fits held => titles.above fits (held.filter fun | .titled _ _ b => !b | _ => true) } ∧
+    ¬ APP_14 { titles with above := fun fits held i => if (namesOf held).contains i then titles.above fits held i else .title 0 } ∧
+    ¬ APP_14 ⟨titles.brings, fun _ => titles.list fun _ _ => true, fun _ => titles.above fun _ _ => true⟩ ∧ ¬ APP_14 { titles with brings := id } := by
+  have same : ∀ l a b : Nat, (l == a) = true → (l == b) = true → a = b := by simp +contextual
+  refine ⟨fun all => ?_, fun all => ?_, fun all => ?_, fun all => ?_⟩
+  · have := ((all (· == ·) [.titled 1 20 true, .titled 1 10 false, .opened 1 10, .opened 1 20] same).2.2.2.1 1 (.title 20)).mp (by decide)
+    exact absurd this.2 (by decide)
+  · obtain ⟨_, last, _⟩ := ((all (· == ·) [.words 1 5] same).2.2.2.2 1 0).mp (by decide)
+    have := last.here; simp at this
+  · obtain ⟨_, last, _, ok⟩ := ((all (· == ·) [.titled 1 10 false, .opened 1 20] same).2.2.2.2 1 20).mp (by decide)
+    have := last.here; simp at this ok; omega
+  · exact ((all (· == ·) [.words 1 5] same).1 (.words 1 5) (by simp)).2 1 5 rfl
 end Ecrdt.Use

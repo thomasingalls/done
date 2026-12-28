@@ -7,13 +7,13 @@ open Verdict
 theorem mem_acts {h : List Fact} {x : Edit} : x ∈ acts h ↔ Said h x := by
   unfold acts Said; rw [List.mem_filterMap]
   constructor
-  · rintro ⟨f, hf, e⟩; cases f <;> simp at e; exact e ▸ hf
-  · intro m; exact ⟨_, m, rfl⟩
+  · rintro ⟨f, hf, e⟩; cases f <;> simp at e; obtain ⟨d, rfl⟩ := e; exact ⟨hf, d⟩
+  · rintro ⟨m, d⟩; exact ⟨_, m, by simp [d]⟩
 theorem mem_rules {h : List Fact} {r : Rule} : r ∈ rules h ↔ Ruled h r := by
   unfold rules Ruled; rw [List.mem_filterMap]
   constructor
-  · rintro ⟨f, hf, e⟩; cases f <;> simp at e; exact e ▸ hf
-  · intro m; exact ⟨_, m, rfl⟩
+  · rintro ⟨f, hf, e⟩; cases f <;> simp at e; obtain ⟨d, rfl⟩ := e; exact ⟨hf, d⟩
+  · rintro ⟨m, d⟩; exact ⟨_, m, by simp [d]⟩
 theorem someAct_iff (h : List Fact) (p : Edit → Bool) : someAct h p = true ↔ ∃ x, Said h x ∧ p x = true := by
   unfold someAct; rw [List.any_eq_true]; exact exists_congr fun _ => and_congr mem_acts Iff.rfl
 theorem someRule_iff (h : List Fact) (p : Rule → Bool) : someRule h p = true ↔ ∃ x, Ruled h x ∧ p x = true := by
@@ -21,43 +21,54 @@ theorem someRule_iff (h : List Fact) (p : Rule → Bool) : someRule h p = true �
 theorem everyRule_iff (h : List Fact) (p : Rule → Bool) : everyRule h p = true ↔ ∀ x, Ruled h x → p x = true := by
   unfold everyRule; rw [List.all_eq_true]; exact forall_congr' fun _ => by rw [mem_rules]
 
-theorem concerns_iff (r : Rule) (w p k) : concerns r w p k = true ↔ About r w p k := by
-  simp [concerns, About, and_assoc]
+theorem on_iff (r : Rule) (p) : on r p = true ↔ r.On p := by simp [on, Rule.On, and_assoc]
+theorem concerns_iff (r : Rule) (w p k) : concerns r w p k = true ↔ About r w p k := by simp [concerns, About, on_iff, and_assoc]
 
 theorem covers_iff (r : Rule) (n : Cited) : covers r n = true ↔ Covers r n := by
   unfold covers Covers; cases n <;> simp
 theorem granted_iff (h : List Fact) (w p k n) : granted h w p k n = true ↔ Granted h w p k n := by
   simp [granted, Granted, someRule_iff, concerns_iff, covers_iff, and_assoc]
-
-theorem barred_iff (h : List Fact) (w p k n) : barred h w p k n = true ↔ Barred h w p k n := by
-  unfold barred Barred
-  rw [someRule_iff]
-  refine exists_congr fun d => and_congr Iff.rfl ?_
-  rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, concerns_iff, Bool.or_eq_true, granted_iff, and_assoc, and_assoc]
-  cases n <;> simp
+theorem ending_iff (h : List Fact) (w p k) (d : Rule) : (Ruled h d ∧ ending h w p k d = true) ↔ Ending h w p k d := by
+  unfold ending Ending
+  rw [Bool.and_eq_true, Bool.and_eq_true, concerns_iff, Bool.not_eq_true', everyRule_iff, and_assoc]
+  refine and_congr Iff.rfl (and_congr Iff.rfl (and_congr Iff.rfl (forall_congr' fun c => forall_congr' fun _ => ?_)))
+  rw [← concerns_iff]; cases concerns c w p k <;> cases c.allow <;> simp
 
 theorem lasts_iff (h : List Fact) (w p k n) (r : Rule) : lasts h w p k n r = true ↔
-    ∀ d, Ruled h d → About d w p k → d.allow = false → r.turn ≤ d.turn → ∃ c, n = some c ∧ c.act ∈ d.known := by
+    ∀ d, Ending h w p k d → d.name ∈ r.heard ∨ ∃ c, n = some c ∧ c.act ∈ d.known := by
   unfold lasts; rw [everyRule_iff]
+  simp only [← ending_iff, and_imp]
   refine forall_congr' fun d => forall_congr' fun _ => ?_
-  rw [← concerns_iff]
-  cases concerns d w p k <;> cases d.allow <;> cases n <;> simp [Classical.or_iff_not_imp_left]
+  cases ending h w p k d <;> cases n <;> simp
 theorem stands_iff (h : List Fact) (w p k n) : stands h w p k n = true ↔ Allowed h w p k n := by
   simp only [stands, Allowed, Stands, Bool.or_eq_true, someRule_iff, beq_iff_eq, Bool.and_eq_true, concerns_iff, covers_iff, lasts_iff, and_assoc]
 theorem recalls_iff (h : List Fact) (w p n) : recalls h w p n = true ↔ MayRecall h w p n := by
   simp only [recalls, MayRecall, Stands, Bool.or_eq_true, someRule_iff, beq_iff_eq, Bool.and_eq_true, concerns_iff, covers_iff, lasts_iff, and_assoc]
+theorem heard_iff (h : List Fact) (p n) : heard h p n = true ↔ Heard h p n := by
+  simp only [heard, Heard, someRule_iff, Bool.and_eq_true, on_iff, beq_iff_eq]
+theorem arrived_iff (h : List Fact) (w p m) : arrived h w p m = true ↔ Arrived h w p m := by
+  simp only [arrived, Arrived, About, someRule_iff, Bool.and_eq_true, on_iff, beq_iff_eq, and_assoc]
+  exact exists_congr fun r => ⟨fun ⟨a, b, c, d⟩ => ⟨r.kind, a, b, c, rfl, d⟩, fun ⟨_, a, b, c, _, d⟩ => ⟨a, b, c, d⟩⟩
+theorem barred_iff (h : List Fact) (w p k n) : barred h w p k n = true ↔ Barred h w p k n := by
+  unfold barred Barred
+  rw [Bool.and_eq_true, Bool.or_eq_true, granted_iff, someRule_iff]
+  refine and_congr (exists_congr fun d => ?_) (or_congr Iff.rfl ?_)
+  · rw [Bool.and_eq_true, ← and_assoc, ending_iff]; cases n <;> simp
+  · cases n <;> simp [arrived_iff]
+theorem out_iff (h : List Fact) (e k) : out h e k = true ↔ Out h e k := by
+  cases k <;> simp only [out, Out, MayWrite, Bool.and_eq_true, barred_iff, Bool.not_eq_true', ← Bool.not_eq_true, stands_iff, recalls_iff]
 
 theorem wellMade_iff (e : Edit) : (e.doc != home) = false ∧ wellMade e = true ↔ WellMade e := by
   unfold wellMade
   simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, Bool.or_eq_true,
     List.isEmpty_iff, beq_iff_eq, bne_eq_false_iff_eq]
   constructor
-  · rintro ⟨d, ⟨⟨a, b⟩, c⟩, f⟩
-    refine ⟨d, a, b, ?_, ?_⟩
+  · rintro ⟨d, ⟨⟨⟨a, b⟩, b'⟩, c⟩, f⟩
+    refine ⟨d, a, b, b', ?_, ?_⟩
     · intro m hm; rw [hm] at c; simpa using c
     · intro ne; exact f.resolve_left ne
   · intro w
-    refine ⟨w.here, ⟨⟨w.backwards, w.cites⟩, ?_⟩, ?_⟩
+    refine ⟨w.here, ⟨⟨⟨w.backwards, w.cites⟩, w.hears⟩, ?_⟩, ?_⟩
     · cases u : e.undoes with
       | none => rfl
       | some m => simp [w.claim m u]
@@ -127,13 +138,12 @@ theorem judge_spec (h : List Fact) : ∀ k e, e.name < k →
     have st : Straight h e := (crosses_iff h e).mp (by simpa using c3)
     split
     · rename_i c
-      simp only [Bool.and_eq_true, Bool.not_eq_true'] at c
-      exact refusing _ (.denied e ((barred_iff ..).mp c.1) fun a => by rw [(stands_iff ..).mpr a] at c; cases c.2)
+      exact refusing _ (.denied e ((out_iff ..).mp c))
     rename_i c4
     have al : Granted h e.author e.part .write e.cited → MayWrite h e := by
       intro g
       by_cases b : Barred h e.author e.part .write e.cited
-      · unfold MayWrite; rw [← stands_iff]; simpa [(barred_iff ..).mpr b] using c4
+      · exact Classical.byContradiction fun no => c4 ((out_iff ..).mpr ⟨b, no⟩)
       · exact allowed_or_barred g b
     split
     · rename_i c
@@ -150,10 +160,7 @@ theorem judge_spec (h : List Fact) : ∀ k e, e.name < k →
       cases b with
       | unmade _ f => exact f wm
       | crosses _ f => exact f st
-      | denied _ o f =>
-        unfold MayWrite at f
-        rw [← barred_iff] at o; rw [← stands_iff] at f
-        exact c4 (by simp [o, f])
+      | denied _ o => exact c4 ((out_iff ..).mpr o)
       | rests _ x need said bad only =>
         refine c5 (List.any_eq_true.mpr ⟨x.name, need, ?_⟩)
         rw [Bool.and_eq_true, Bool.not_eq_true']

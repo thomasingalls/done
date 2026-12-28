@@ -3,8 +3,13 @@
 
     Two things are assumed of every history and proved nowhere here, because cryptography supplies them.
     **Genuine:** an act, or a record that cannot be read here, is there only if its author made it, and a rule only if the person it names as its issuer did.
-    **One name, one thing:** the name of an act or of a rule stands for all of it. For acts this is written as `OneName` wherever a statement needs it.
-    So nobody can mention an act, or cite a permission, before it exists. Names are numbers here, and what mentions a larger one than its own is refused. -/
+    **One name, one thing:** the name of an act or of a rule stands for all of it. This is written as `OneName` and `OneRule` wherever a statement needs it.
+    So nobody can mention an act or a rule before it exists. Names are numbers here, and an act that needs, covers or cites a larger one than its own, or says
+    that its author had heard of one, is refused. A rule whose maker says so is no rule. That a name is large says nothing else. Rules have no numbers, and
+    which of two came later is asked only of what their makers had heard.
+
+    **Everything here has been opened.** A sealed message that says that its sender had heard news which is not here is not evidence yet. It stays shut until
+    that news is there (SECRET-40), and only then do its facts turn up in this world. Nothing below waits for that. -/
 namespace Ecrdt
 
 abbrev Name := Nat
@@ -25,8 +30,9 @@ structure Edit where
   /-- The permissions it was made under, by name: the one to change this part, and if it brings back what somebody else deleted, also the one to read
       what was deleted there. The founder needs none. -/
   permits : List Name := []
-  /-- The number of the first of these. It only says which refusals are later, for a reader who does not have the permission yet. -/
-  under : Nat := 0
+  /-- The rules about this part that its author had heard of, by name. Whether the act counts never waits for one of them. A real edit names only the
+      last ones, and which of those before them its author lacked, always in its author's own words (RIGHTS-38). -/
+  heard : List Name := []
   /-- Whether the act creates an item, which then has the act's own name. -/
   makes : Bool := false
   /-- What stands publicly for the item's sealed content. -/
@@ -43,9 +49,6 @@ structure Edit where
   undoes : Option Name := none
   /-- One earlier act, by anyone, that its author had written or seen. A courtesy to readers. Nothing waits for it. -/
   after : Option Name := none
-  /-- The highest number of a rule about this part that its author had. Whoever types in an item, or brings it back, goes on past every deletion of it
-      that was refused up to there. -/
-  despite : Option Nat := none
   deriving DecidableEq, Repr
 /-- The hiding acts it reverses. -/
 def Edit.lifts (e : Edit) : List Name := e.reverses.map (·.1)
@@ -57,13 +60,11 @@ def Edit.names (e : Edit) : List Name := e.needs ++ e.covers
 inductive Kind where | read | write
   deriving DecidableEq, Repr
 
-/-- A statement about who may do what, with a name of its own and numbered by its issuer. The number says which of two rules is later.
-    A refusal lists the acts it still honours. A permission covers what cites it, and may list earlier acts that it openly takes in.
-    Assumed: nobody honest gives two statements in one document the same number, not even from two devices or a restored one. -/
+/-- A statement about who may do what, with a name of its own. A refusal ends a right, and lists the acts it still honours. A permission covers what
+    cites it, and may list earlier acts that it openly takes in. -/
 structure Rule where
   name : Name
   by_ : Who := founder
-  turn : Nat
   doc : Nat := home
   who : Who
   part : Part := 0
@@ -73,6 +74,10 @@ structure Rule where
       (SECRET-34). Letting somebody look because they could read a thing before it was deleted (SECRET-39) is not in this world. -/
   past : Bool := false
   known : List Name := []
+  /-- The rules about this part that its maker had heard of, by name: all of them in this small world. A real rule names only the last ones, and which of
+      those before them its maker lacked, always in its maker's own words (RIGHTS-38). This is all that says which of two rules is later: one that does
+      not name the other did not know of it. -/
+  heard : List Name := []
   deriving DecidableEq, Repr
 
 /-- Everything a replica can be given. -/
@@ -85,8 +90,8 @@ inductive Fact where
   | draft (e : Edit) (c : Content)
   /-- Damaged or meaningless input. -/
   | junk (n : Nat)
-  /-- Something a newer release wrote. Only its name, its author, its part and the permissions it cites can be read here. A record that can take
-      something back would also say what it concerns, and that would have to wait (EVOLVE-12). There is none in this world. -/
+  /-- Something a newer release wrote. Only its name, its author, the document and the part it is for, and the permissions it cites can be read here. A
+      record that can take something back would also say what it concerns, and that would have to wait (EVOLVE-12). There is none in this world. -/
   | newer (e : Edit)
   deriving DecidableEq, Repr
 
@@ -139,10 +144,10 @@ structure Library where
   credits : State → Name → Who → Bool
   /-- No later evidence can change the verdict. -/
   final : State → Edit → Bool
-  /-- An act that something here mentions has not arrived. -/
+  /-- Something here mentions an act, or a rule, of this name, and it has not arrived. -/
   gap : State → Name → Bool
-  /-- This participant provably contradicted themselves. -/
-  caught : State → Who → Bool
+  /-- Two rules by this participant contradict each other. A device that was put back to an older state does that in good faith. -/
+  clashes : State → Who → Bool
   /-- Something in this part was written by a release this one does not understand. -/
   puzzled : State → Part → Bool
   /-- Tidying up, on the device of the person named. -/
@@ -159,13 +164,13 @@ structure Library where
   digest : Who → State → Who → Fact → Bool
   /-- What it writes for its owner. Each time the name is one that nobody has used. First the refusal when they end somebody's right to change a part.
       It ends nothing else. -/
-  dismiss : State → Who → Part → (new : Name) → (turn : Nat) → Rule
+  dismiss : State → Who → Part → (new : Name) → Rule
   /-- The refusal instead, when they choose that what the person did goes too, except what is on a list. -/
-  discard : State → Who → Part → (new : Name) → (turn : Nat) → (keep : List Name) → Rule
+  discard : State → Who → Part → (new : Name) → (keep : List Name) → Rule
   /-- The refusal when they end somebody's right to read a part. -/
-  shut : State → Who → Part → (new : Name) → (turn : Nat) → Rule
+  shut : State → Who → Part → (new : Name) → Rule
   /-- The permission when they let somebody in, or back in. They choose whether it includes what was deleted, and which acts it openly takes in. -/
-  letIn : State → Who → Part → Kind → (past : Bool) → (new : Name) → (turn : Nat) → (take : List Name) → Rule
+  letIn : State → Who → Part → Kind → (past : Bool) → (new : Name) → (take : List Name) → Rule
   /-- The act when its owner types into an item that is on view, deletes an item, brings one back, or erases one for good. -/
   write : Who → State → (item new : Name) → Edit
   remove : Who → State → (item new : Name) → Edit

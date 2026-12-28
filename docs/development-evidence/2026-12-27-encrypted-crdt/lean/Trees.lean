@@ -45,8 +45,8 @@ theorem MOVE_1_broken : ¬ MOVE_1 fun h i a => ∃ m ∈ h, m.item = i ∧ m.to 
 
 /-- Somebody gives an item a title. `place` is where they saw it. -/
 structure Title where (who item place text : Nat) deriving DecidableEq
-/-- An edit reaches an item where it is now, `at_`, wherever it was when the edit was made, exactly if its author may change things there.
-    Which of several titles shows is for REG-1 to say. Who gets to see it there is for SECRET-37. -/
+/-- By itself an edit reaches an item where it is now, `at_`, wherever it was when the edit was made, exactly if its author may change things there.
+    Which of several titles shows is for REG-1 to say. Who gets to see it there is for SECRET-37, and what somebody else brings along openly for MOVE-4. -/
 def MOVE_2 (reach : (at_ : Nat → Nat) → (may : (who place : Nat) → Bool) → List Title → (item text : Nat) → Prop) : Prop :=
   ∀ at_ may h i t, reach at_ may h i t ↔ ∃ x ∈ h, x.item = i ∧ x.text = t ∧ may x.who (at_ i) = true
 theorem MOVE_2_met : MOVE_2 fun at_ may h i t => ∃ x ∈ h, x.item = i ∧ x.text = t ∧ may x.who (at_ i) = true := fun _ _ _ _ _ => Iff.rfl
@@ -58,6 +58,72 @@ theorem MOVE_2_broken : ¬ MOVE_2 fun at_ may h i t => ∃ x ∈ h, x.item = i �
 theorem MOVE_2_needs_right : ¬ MOVE_2 fun _ may h i t => ∃ x ∈ h, x.item = i ∧ x.text = t ∧ may x.who x.place = true := fun all => by
   obtain ⟨x, m, _, _, e⟩ := (all (fun _ => 6) (fun _ place => place == 5) [⟨2, 1, 5, 9⟩] 1 9).mp ⟨⟨2, 1, 5, 9⟩, by simp⟩
   simp at e
+
+/-- What somebody did in one part, such as correcting a word. `heard` names the news that they had about who may write there, and `before` is their edit
+    before it there. -/
+structure Work where (name maker text part : Nat) (heard : List Nat := []) (before : Option Nat := none)
+/-- An act by `by_` that brings a piece of work into part `into`. `signed` says whether the signature of its maker fits it, which everybody can check.
+    `also` is whatever else it says of where the work comes from. -/
+structure Bringing where (into by_ work maker text : Nat) (signed : Bool) (also : List Nat := [])
+  deriving DecidableEq
+/-- The news with this name puts somebody out of a part. `honours` names the work that they had brought there and that still counts. -/
+structure News where (name part who : Nat) (honours : List Nat := [])
+/-- What a device holds, of one part or of more. -/
+structure Holds where (acts : List Bringing) (news : List News)
+def Holds.only (d : Holds) (p : Nat) : Holds := ⟨d.acts.filter (·.into == p), d.news.filter (·.part == p)⟩
+/-- `writes` is what whoever brings some work signs. `shows` is the work that counts in a part: its name, who made it, and what it says. `pays` says whose
+    bound the act uses, and in which part. -/
+structure Crossing where
+  writes : Work → (into by_ : Nat) → Bringing
+  shows : Holds → (part : Nat) → List (Nat × Nat × Nat)
+  pays : Bringing → Nat × Nat
+/-- Work that comes into another part counts there exactly if its maker signed it and somebody brought it whom nothing there puts out, or whose ending there
+    still honours it. News about any other part has no say, nor does anything else that the act says. So somebody who may read only the new part and somebody
+    who may read both show the same, and nobody waits for news that they may not be told. It shows who made it. Whether its maker may write there makes no
+    difference, because somebody who may has openly brought it in (RIGHTS-36). What is written there tells nothing of the part it comes from, of what its
+    maker had heard there or of what else they did. If two devices bring the same work, it is there once. The act uses the bound of whoever did it
+    (`COST_5`), and never that of the maker.
+    Everybody here may write in every part until news puts them out. Not shown: that the name and the signature do not help somebody who guesses where the
+    work comes from (SECRET-8). Left out: that an act over the bound does not count. When a device may bring work along by itself is for GO-24, and who may
+    read it there for SECRET-37. -/
+def MOVE_4 (c : Crossing) : Prop :=
+  (∀ w into v, let b := c.writes w into v
+    (b.into, b.by_, b.work, b.maker, b.text, b.signed) = (into, v, w.name, w.maker, w.text, true) ∧
+    ∀ part heard before, c.writes { w with part, heard, before } into v = b) ∧
+  (∀ b, c.pays b = (b.by_, b.into)) ∧ ∀ d p, c.shows (d.only p) p = c.shows d p ∧ (c.shows d p).Nodup ∧
+    ∀ x, x ∈ c.shows d p ↔ ∃ b ∈ d.acts, b.into = p ∧ b.signed = true ∧ x = (b.work, b.maker, b.text) ∧
+      ∀ n ∈ d.news, n.part = p → n.who = b.by_ → b.work ∈ n.honours
+/-- It came to this part, its maker signed it, and nothing that people there may be told puts out whoever brought it without honouring it. -/
+def fair (news : List News) (p : Nat) (b : Bringing) : Bool :=
+  b.into == p && b.signed && news.all fun n => n.part != p || n.who != b.by_ || n.honours.contains b.work
+def brought (d : Holds) (p : Nat) : List (Nat × Nat × Nat) := (d.acts.filter (fair d.news p)).map fun b => (b.work, b.maker, b.text)
+def crossing : Crossing :=
+  ⟨fun w into v => ⟨into, v, w.name, w.maker, w.text, true, []⟩, fun d p => (brought d p).foldr List.insert [], fun b => (b.by_, b.into)⟩
+theorem MOVE_4_met : MOVE_4 crossing := by
+  refine ⟨fun w into v => ⟨rfl, fun _ _ _ => rfl⟩, fun _ => rfl, fun d p => ⟨?_, ?_, fun x => ?_⟩⟩
+  · have : brought (d.only p) p = brought d p := by
+      simp only [brought, Holds.only, List.filter_filter]; congr 1; refine List.filter_congr fun b _ => ?_
+      rw [Bool.eq_iff_iff]; simp only [fair, List.all_filter, Bool.and_eq_true, List.all_eq_true]; grind
+    simp only [crossing, this]
+  · have : ∀ l : List (Nat × Nat × Nat), (l.foldr List.insert []).Nodup := by intro l; induction l <;> grind [List.insert]
+    exact this _
+  · have : ∀ l : List (Nat × Nat × Nat), x ∈ l.foldr List.insert [] ↔ x ∈ l := by intro l; induction l <;> simp_all
+    simp only [crossing, this, brought, List.mem_map, List.mem_filter, fair, Bool.and_eq_true, List.all_eq_true]; grind
+/-- Alice moves a note from the board's part, 1, to the staff's part, 2, and brings Carol's correction along. Carol is 3. The first version judges it by
+    the news that Carol had heard on the board. Dana may read only the staff's part. She waits for news 7 for ever, and Alice sees nothing wrong. The
+    second writes that news down in the staff's part, and everybody there learns that Carol works with the board. The next shows Carol's words as Alice's.
+    In the next, Mallory brings Carol's old notes in until Carol has no room left. In the last, Alice's phone and her laptop both bring Carol's
+    correction, and it is there twice. -/
+theorem MOVE_4_broken :
+    ¬ MOVE_4 { crossing with shows := fun d p => crossing.shows { d with acts := d.acts.filter fun b => b.also.all fun n => d.news.any (·.name == n) } p } ∧
+    ¬ MOVE_4 { crossing with writes := fun w into v => { crossing.writes w into v with also := w.heard } } ∧
+    ¬ MOVE_4 { crossing with shows := fun d p => crossing.shows { d with acts := d.acts.map fun b => { b with maker := b.by_ } } p } ∧
+    ¬ MOVE_4 { crossing with pays := fun b => (b.maker, b.into) } ∧ ¬ MOVE_4 { crossing with shows := brought } :=
+  ⟨fun all => absurd (all.2.2 ⟨[⟨2, 1, 5, 3, 9, true, [7]⟩], [⟨7, 1, 4, []⟩]⟩ 2).1 (by decide),
+   fun all => absurd ((all.1 ⟨5, 3, 9, 1, [7], none⟩ 2 1).2 1 [] none) (by decide),
+   fun all => absurd (((all.2.2 ⟨[⟨2, 1, 5, 3, 9, true, []⟩], []⟩ 2).2.2 (5, 3, 9)).mpr (by simp)) (by decide),
+   fun all => absurd (all.2.1 ⟨2, 6, 5, 3, 9, true, []⟩) (by decide),
+   fun all => absurd (all.2.2 ⟨[⟨2, 1, 5, 3, 9, true, []⟩, ⟨2, 1, 5, 3, 9, true, []⟩], []⟩ 2).2.1 (by decide)⟩
 
 /-! ## No loops
 
