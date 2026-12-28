@@ -1,2 +1,3 @@
 import './intent/branches';
 import './intent/links';
+import './intent/closure';
