@@ -47,7 +47,7 @@ object Packets {
       val Array(i,h) = t.split(":",-1)
       Some((i,h))
     }
-    val e = Edit(doc,f,a,g,n,op,clock.toLong,c,target,if (ps.isEmpty) Nil else ps.split(",").toList,
+    val e = Edit(doc,f,a,g,n,op,BigInt(clock),c,target,if (ps.isEmpty) Nil else ps.split(",").toList,
       claim,index.toInt)
     require(e.body == s)
     e

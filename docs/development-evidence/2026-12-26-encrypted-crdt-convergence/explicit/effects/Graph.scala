@@ -16,16 +16,23 @@ object Graph {
   def finite[A](xs: List[A]): fset[A] = Abs_fset(seta(xs))
   def contents[A](s: fset[A]): List[A] = BFT_RGA.fset(s).asInstanceOf[seta[A]].a
   def ref(i: Id) = i._1 + ":" + i._2
-  def stamp(n: Long) = { require(n >= 0); ("0" * 19 + n.toString).takeRight(19) }
+  // Preserve the original 19-digit representation and lexical order.
+  // An extra digit adds one leading L (larger than every digit).
+  def stamp(n: BigInt): String = {
+    require(n >= 0)
+    val d = n.toString
+    if (d.length <= 19) ("0" * (19 - d.length)) + d else ("L" * (d.length - 19)) + d
+  }
+  def number(s: String): BigInt = BigInt(s.dropWhile(_ == 'L'))
 
   // The byte alphabet excludes delimiters. An insert value carries the full
   // occurrence commitment and one ASCII code. Node hashing needs no side table.
   case class Edit(doc: String, field: String, author: String, grant: String, nonce: String,
-                  kind: String, order: Long, letter: String, target: Option[Id],
+                  kind: String, order: BigInt, letter: String, target: Option[Id],
                   preds: List[String], claim: String, index: Int) {
     require(List(doc,field,author,grant,nonce).forall(_.matches("[a-zA-Z0-9]{1,80}")))
     require(preds == preds.distinct.sorted && preds.forall(_.matches("[a-f0-9]{64}")))
-    require(target.forall(i => i._1.matches("[0-9]{19}") && i._2.matches("[a-f0-9]{64}")))
+    require(target.forall(i => i._1.matches("L*[0-9]{19,}") && stamp(number(i._1)) == i._1 && i._2.matches("[a-f0-9]{64}")))
     require(Set("direct","heads","cursor")(claim) && (if (claim == "cursor") index >= 0 else index == -1))
     require((kind == "put" && letter.matches("[a-z]") && order > 0) ||
             (kind == "del" && letter.isEmpty && target.isDefined && order == 0 && claim == "direct"))
@@ -73,8 +80,8 @@ object Graph {
     def insert(i: Int, c: String, by: String, grant: String, nonce: String, mode: String,
                field: String = "P"): Edit = {
       val anchor = at(i)
-      val high = rows.map(_._1._1.toLong).foldLeft(0L)(math.max)
-      Edit("book",field,by,grant,nonce,"put",Math.addExact(high,1L),c,anchor,
+      val high = rows.map(row => number(row._1._1)).foldLeft(BigInt(0))(_ max _)
+      Edit("book",field,by,grant,nonce,"put",high + 1,c,anchor,
         if (mode == "direct") anchor.toList.map(_._2) else heads,
         mode,if (mode == "cursor") i else -1)
     }
