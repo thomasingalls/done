@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
-FILES = ['Words', 'Meaning', 'Spec', 'Model', 'Correct', 'Tools', 'Change', 'Table', 'TableRight', 'Quick']
+FILES = ['Words', 'Meaning', 'Spec', 'Model', 'Correct', 'Tools', 'Change', 'Table', 'TableRight', 'Quick', 'Page', 'Told']
 if len(sys.argv) not in (2, 3, 5) or sys.argv[2:3] not in ([], ['compare']):
     sys.exit(__doc__)
 tools = Path(sys.argv[1]).resolve()

@@ -26,6 +26,8 @@ variable {κ α : Type} [BEq κ] [Hashable κ]
 def Many.at (m : Many κ α) (k : κ) : List α := m.getD k []
 def Many.add (m : Many κ α) (x : α) (k : κ) : Many κ α := m.insert k (x :: m.at k)
 def Many.addAll (m : Many κ α) (x : α) (ks : List κ) : Many κ α := ks.foldl (fun m k => m.add x k) m
+/-- Changes what stands under one key, or `d` if nothing does. It is taken out for that, so that a set can be changed in place and is not copied. -/
+@[inline] def inPlace [LawfulBEq κ] (m : Std.HashMap κ α) (d : α) (k : κ) (f : α → α) : Std.HashMap κ α := m.alter k fun q => some (f (q.getD d))
 end
 def addNames (s : Names) (l : List Name) : Names := l.foldl (fun s n => s.insert n) s
 /-- These names in order, each once. The same as `inOrder` in the model, without counting up to the highest. -/
@@ -128,14 +130,23 @@ structure Tables where
   lacking : Many Name Edit := {}
   /-- The well-made acts that erase something. -/
   erasures : List Edit := []
+  /-- The deletions, by author and part. And those that rest on something, which nobody writes who uses this library. -/
+  cutters : Many (Who × Part) Edit := {}
+  leaning : List Edit := []
   /-- The names of the acts that count, for each part. -/
   counting : Std.HashMap Part Names := {}
   /-- No act here has a higher name. -/
   top : Name := 0
+  /-- Two acts here came under one name. As long as nobody can make two, it never says so. -/
+  twice : Bool := false
+  /-- The names under which an act or a verdict was written down anew since the last arrival began, and whether an act there had counted until then. -/
+  fresh : List (Name × Bool) := []
   /-- The founder's rules by name. One that says it had heard of a rule with a name as large as its own is no rule, and is not here. -/
   rules : Many Name Rule := {}
   /-- The same rules, by the right that they are about. -/
   rights : Std.HashMap (Who × Part × Kind) Right := {}
+  /-- Everybody who was ever refused the right to change this part, by part. -/
+  refused : Many Part Who := {}
   /-- The names of the founder's rules about each part. -/
   news : Std.HashMap Part Names := {}
   /-- As with acts, the rules that had heard of one which was not here when they came. -/
@@ -143,8 +154,9 @@ structure Tables where
   /-- Everybody's rules, by who made them, about whom, and for which part. And who has contradicted themselves. -/
   said : Many (Who × Who × Part) Held := {}
   clashing : Std.HashSet Who := {}
-  /-- The contents by item, and the records that cannot be read here by part. -/
-  contents : Many Name (Content × Int) := {}
+  /-- The contents by item and by the lock that they fit, so that nobody ever looks at those that fit no act. And the records that cannot be read here, by
+      part. -/
+  contents : Many (Name × Int) (Content × Int) := {}
   strange : Many Part Edit := {}
 
 namespace Tables
@@ -169,6 +181,7 @@ def counts (x : Edit) : Bool := t.judged x == .accepted
 
 def fileAct (x : Edit) : Tables :=
   let lacks := (x.after.toList ++ x.names).filter (fun n => !t.act n fun _ => true) ++ x.heard.filter fun n => !t.heard x.part n
+  let twice := t.twice || !(t.acts.at x.name).isEmpty
   { t with
     acts := t.acts.add (x, .waiting .missing) x.name
     needers := t.needers.addAll x x.needs
@@ -181,7 +194,11 @@ def fileAct (x : Edit) : Tables :=
     theirs := t.theirs.add x (x.author, x.part)
     lacking := t.lacking.addAll x lacks
     erasures := if x.erases.isEmpty || !wellMade x then t.erasures else x :: t.erasures
-    top := max t.top x.name }
+    cutters := if x.hides.isEmpty then t.cutters else t.cutters.add x (x.author, x.part)
+    leaning := if x.hides.isEmpty || x.needs.isEmpty then t.leaning else x :: t.leaning
+    top := max t.top x.name
+    twice
+    fresh := (x.name, false) :: t.fresh }
 def fileSaid (r : Held) : Tables :=
   let { by_, who, part, .. } := r.rule
   let clashes := (t.said.at (by_, who, part)).any r.clash
@@ -189,9 +206,11 @@ def fileSaid (r : Held) : Tables :=
 def fileRule (q : Held) : Tables :=
   let r := q.rule
   let lacks := r.heard.filter fun n => !t.heard r.part n
+  let first := !r.allow && r.kind == .write && (t.right r.who r.part .write).no.isEmpty
   { t with
     rules := t.rules.add r r.name
     rights := t.rights.insert (r.who, r.part, r.kind) ((t.right r.who r.part r.kind).add q)
+    refused := if first then t.refused.add r.who r.part else t.refused
     news := t.news.insert r.part ((t.news.getD r.part ∅).insert r.name)
     lackingRule := t.lackingRule.addAll r lacks }
 /-- What was made for another document goes into no table but the first two, and `Quick` does not even let it in. -/
@@ -200,7 +219,7 @@ def fileFact (t : Tables) : Fact → Tables
   | .rule r => if r.doc != home then t else
     let q := hold r
     if on r r.part then (t.fileSaid q).fileRule q else t.fileSaid q
-  | .content n c s => { t with contents := t.contents.add (c, s) n }
+  | .content n c s => { t with contents := t.contents.add (c, s) (n, lockOf c s) }
   | .newer x => if x.doc == home then { t with strange := t.strange.add x x.part } else t
   | .draft .. | .junk _ => t
 def file (f : Fact) : Tables :=
@@ -211,14 +230,14 @@ def file (f : Fact) : Tables :=
 
 /-- The part of this act has an act of this name that counts, or it has not. -/
 def count (n : Name) (l : List (Edit × Verdict)) (c : Std.HashMap Part Names) (p : Part) : Std.HashMap Part Names :=
-  let s := c.getD p ∅
-  c.insert p (if l.any fun q => q.1.part == p && q.2 == .accepted then s.insert n else s.erase n)
+  inPlace c ∅ p fun s => if l.any fun q => q.1.part == p && q.2 == .accepted then s.insert n else s.erase n
 /-- Judges what is here under this name, writes the verdict down, and says whether it changed. -/
 def judge (n : Name) : Tables × Bool :=
   let was := t.acts.at n
   let now := was.map fun q => (q.1, next t.view t.ok t.bad q.1)
   if now.map (·.2) == was.map (·.2) then (t, false)
-  else ({ t with acts := t.acts.insert n now, counting := (now.map (·.1.part)).foldl (count n now) t.counting }, true)
+  else ({ t with acts := t.acts.insert n now, counting := (now.map (·.1.part)).foldl (count n now) t.counting,
+                 fresh := (n, was.any (·.2 == .accepted)) :: t.fresh }, true)
 /-- Judges the acts with the names in `todo`, the lowest name first. If a verdict changes, whatever needs that act has to be judged too. It has a higher
     name, so nothing is judged twice. `done` lists the names under which something was judged, and `low` is above all of them.
     That every name lies between `low` and `top` is always so. It is asked only to make plain that this ends. -/
@@ -268,44 +287,52 @@ where
 def noHole (p : Part) (told : List Name) (among : Std.HashSet Name) : Bool :=
   told.all fun m => (t.rules.at m).all fun r => r.part != p || r.heard.all fun n => among.contains n || !t.heard p n
 /-- Somebody who typed in an item or brought it back: in which part, and what the rules say that they had heard of. `fair` says whether they could read
-    there, going by those, and left out none that belongs to them. It is worked out when it is first asked for. -/
+    there, going by those, and left out none that belongs to them. It is worked out only when it is asked for. -/
 structure Later where
   part : Part
   view : View
-  fair : Thunk Bool
+  fair : Unit → Bool
 /-- Everybody who typed in this item or brought it back by an act that counts. Of an act only its author, its part and the rules that its author had heard
     of matter here. So what one person typed there between two changes of the rules stands here once, however much it was. -/
 def later (n : Name) : List Later :=
   (Std.HashSet.ofList (((t.needers.at n ++ t.returners.at n).filter t.counts).map fun y => (y.author, y.part, y.told))).toList.map fun (w, p, told) =>
     let among := .ofList told
     let view := t.viewBy p among
-    ⟨p, view, .mk fun _ => view.stands w p .read none && t.noHole p told among⟩
+    ⟨p, view, fun _ => view.stands w p .read none && t.noHole p told among⟩
 /-- Did they go on past the deletion `x` of it? `low` is what `x` rests on. -/
 def wentPast (x : Edit) (low : List Name) (y : Later) : Bool := y.part == x.part &&
   (let done := t.pass y.view low
-   (next y.view (pass.okIn done) (pass.badIn done) x).isRefused) && y.fair.get
+   (next y.view (pass.okIn done) (pass.badIn done) x).isRefused) && y.fair ()
 /-- Was anybody whose work this is, or rests on, ever refused the right to change that part? If not, nobody can have gone on past it, because it was never
     refused, and nothing has to be asked about all that was ever typed in the item. If two acts share a name, that is not relied on. -/
 def shaky (x : Edit) (low : List Name) : Bool :=
   let ever (z : Edit) := !(t.right z.author z.part .write).no.isEmpty
   ever x || low.any fun n => (t.acts.at n).length > 1 || t.act n ever
-/-- The deletion `x` of this item counts, and nobody has reversed it or gone on past it. What the rules said before others came is worked out only here,
-    and only for a deletion that counts now and that may once have been refused. `later` is worked out when it is first asked for, and then serves for
-    every deletion of the item. -/
-def hides (n : Name) (later : Thunk (List Later)) (x : Edit) : Bool := t.counts x && !(t.reversers.at (x.name, n)).any t.counts &&
+/-- The deletion `x` of this item counts, and nobody has reversed it. -/
+def stays (n : Name) (x : Edit) : Bool := t.counts x && !(t.reversers.at (x.name, n)).any t.counts
+/-- And nobody has gone on past it. What the rules said before others came is worked out only here, and only for a deletion that counts now and that may
+    once have been refused. `later` serves for every deletion of the item. -/
+def hides (n : Name) (later : List Later) (x : Edit) : Bool := t.stays n x &&
   !(let low := t.under x
-    t.shaky x low && later.get.any (t.wentPast x low))
-def hidden (n : Name) : Bool :=
-  let later := .mk fun _ => t.later n
-  (t.hiders.at n).any (t.hides n later)
+    t.shaky x low && later.any (t.wentPast x low))
+/-- Does one of these deletions hide the item? It stops at the first that does. `later` is worked out when it is first needed, and handed on. Lean could do
+    that by itself with a `Thunk`, but then it marks everything that the tables hold as shared, and copies them whole at the next arrival. -/
+def hiddenBy (n : Name) : Option (List Later) → List Edit → Bool
+  | _, [] => false
+  | later, x :: l =>
+    if !t.stays n x then hiddenBy n later l else
+    let low := t.under x
+    if !t.shaky x low then true else
+    let later := match later with | some l => l | none => t.later n
+    if later.any (t.wentPast x low) then hiddenBy n (some later) l else true
+def hidden (n : Name) : Bool := t.hiddenBy n none (t.hiders.at n)
 def cell (n : Name) : Cell :=
   if t.made n (·.2 == .accepted) then
     if t.erased n then .erased else if t.hidden n then .hidden else .present
   else if t.made n (·.2.isRefused) then .excluded
   else if t.made n (fun _ => true) then .waiting
   else .unknown
-def shows (n : Name) (c : Content) : Bool := t.cell n == .present && (t.contents.at n).any fun q =>
-  q.1 == c && t.made n fun x => x.1.lock == lockOf c q.2 && x.2 == .accepted
+def shows (n : Name) (c : Content) : Bool := t.cell n == .present && t.made n fun x => x.2 == .accepted && (t.contents.at (n, x.1.lock)).any (·.1 == c)
 /-- The items on view in this part. It goes through the acts there that count, which are in order already, and through no others. -/
 def page (p : Part) : List Name := (t.counting.getD p ∅).toList.filter fun n =>
   t.made n (fun q => q.1.part == p && q.2 == .accepted) && t.cell n == .present
@@ -337,7 +364,7 @@ def erasedBy (me : Who) (n : Name) : Bool := (t.erasers.at n).any fun x => x.aut
 def ownWords (me : Who) (n : Name) : Bool := t.made n (·.1.author == me) && !t.erasedBy me n
 def mine (me : Who) (e : Edit) (c : Content) : Bool :=
   e.doc == home && e.author == me && !t.erasedBy me e.name &&
-    (e.makes && t.here.contains (.said e) && (t.contents.at e.name).any (fun q => q.1 == c && lockOf c q.2 == e.lock) || t.here.contains (.draft e c))
+    (e.makes && t.here.contains (.said e) && (t.contents.at (e.name, e.lock)).any (·.1 == c) || t.here.contains (.draft e c))
 /-- The items that are erased for good. Each erasure is looked at once, however much it erased. -/
 def gone : Std.HashSet Name := t.erasures.foldl (fun s x =>
   if x.author == founder && x.needs.isEmpty && x.undoes.isNone && x.covers.all fun m => t.act m (·.part == x.part) then s.insertMany x.erases else s) {}
@@ -351,7 +378,7 @@ def forget (me : Who) : Tables :=
   let gone := t.gone
   let log := t.log.filter (t.kept me gone)
   if log.size == t.log.size then t
-  else { t with log, here := .ofList log.toList, contents := t.contents.filter fun n _ => !gone.contains n || t.ownWords me n }
+  else { t with log, here := .ofList log.toList, contents := t.contents.filter fun k _ => !gone.contains k.1 || t.ownWords me k.1 }
 
 /-! ## What it writes for its owner -/
 
@@ -376,7 +403,7 @@ def write (me : Who) (item new : Name) : Edit := { t.deed me item new with makes
 def remove (me : Who) (item new : Name) : Edit := { t.deed me item new with hides := [item] }
 def bringBack (me : Who) (item new : Name) : Edit :=
   let e := t.deed me item new
-  let later := .mk fun _ => t.later item
+  let later := t.later item
   { e with
     permits := e.permits ++ (t.current me e.part .read (·.past)).toList
     reverses := (sorted (((t.hiders.at item).filter (t.hides item later)).map (·.name))).map (·, item) }

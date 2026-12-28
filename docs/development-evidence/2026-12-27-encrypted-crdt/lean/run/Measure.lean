@@ -1,7 +1,12 @@
-import Quick
-/-! How long the quick library takes, for documents of 1,000, 10,000 and 100,000 letters. Everything is asked of `library` itself, as an application would.
-    The founder is 0. Bob, Carol and Dave are 1, 2 and 3, and may type and read. -/
-open Ecrdt Quick
+import Told
+/-! How long the quick library takes, for documents of 1,000, 10,000 and 100,000 letters, on the device of Carol. It keeps the page and says what changed
+    each time, and that is in every number. Everything is asked of `library` itself, as an application would. The founder is 0. Bob, Carol and Dave are 1,
+    2 and 3, and may type and read. -/
+open Ecrdt
+open Quick.Told (tell Change)
+
+/-- The library on Carol's device. -/
+def library : Library := Quick.Told.library 2
 
 /-- Keeps the compiler from leaving work out, or from moving it out of the time that is measured. -/
 @[noinline] def run (f : Unit → α) : IO α := do return f ()
@@ -18,6 +23,10 @@ def timed (what : String) (f : Unit → α) (size : α → Nat) : IO α := do
   (← IO.getStdout).flush
   return r
 def one (s : library.State) (f : Fact) : library.State := library.take s { facts := [f] }
+/-- The same, and what the application is told. -/
+def tellOne (s : library.State) (f : Fact) : library.State × Array Change := tell 2 s (.take { facts := [f] })
+/-- An application that keeps its page in a list, as a simple one would. -/
+def heed (page : List Name) (l : Array Change) : List Name := (l.foldl Change.on { page := fun _ => page }).page 0
 @[noinline] def eachAlone (s : library.State) (l : List Fact) : library.State := l.foldl one s
 /-- What a state is asked so that it has to be there: whether item `n` is on view. -/
 def there (n : Name) (s : library.State) : Nat := if library.cell s n == .present then 1 else 0
@@ -46,7 +55,7 @@ def document (n : Nat) (chain : Bool) : IO Unit := do
   let s ← timed "every letter and its content, one by one" (fun _ => eachAlone start all) (there 7)
   let new := n + 7
   let e ← timed "typing one letter: what is written" (fun _ => library.write 1 s (new - 1) new) (·.name)
-  let s ← timed "one more letter arrives" (fun _ => one s (.said e)) (there new)
+  let (s, _) ← timed "one more letter arrives: how much is told" (fun _ => tellOne s (.said e)) (·.2.size)
   let s ← timed "a hundred more, each written and taken in" (fun _ => (List.range 100).foldl (fun s i =>
     one s (.said (library.write 2 s (new + i) (new + 1 + i)))) s) (there (new + 100))
   let new := new + 200
@@ -55,8 +64,8 @@ def document (n : Nat) (chain : Bool) : IO Unit := do
   let r ← timed "Dave is let in again: what is written" (fun _ => library.letIn s 3 0 .write false new []) (·.heard.length)
   let s ← timed "that permission arrives" (fun _ => one s (.rule r)) (there 7)
   let r ← timed "Bob is put out, and what he did stays: what is written" (fun _ => library.dismiss s 1 0 (new + 1)) (·.known.length)
-  let s ← timed "that refusal arrives" (fun _ => one s (.rule r)) (there 7)
-  let s ← timed "Bob is put out, and what he did goes" (fun _ => one s (.rule (library.discard s 1 0 (new + 2) []))) (there 8)
+  let (s, _) ← timed "that refusal arrives: how much is told" (fun _ => tellOne s (.rule r)) (·.2.size)
+  let (s, _) ← timed "Bob is put out, and what he did goes: how much is told" (fun _ => tellOne s (.rule (library.discard s 1 0 (new + 2) []))) (·.2.size)
   let _ ← timed "the page" (fun _ => library.page s 0) (·.length)
   let s ← timed "tidying up" (fun _ => library.forget 0 s) (there 8)
   let _ ← timed "a device starts from a stored copy, in one parcel" (fun _ => library.take library.start (library.pack s)) (there 8)
@@ -72,7 +81,7 @@ def corners (n : Nat) : IO Unit := do
   let new := n + 7
   let items := (List.range n).map (· + 7)
   let cut : Edit := { library.remove 0 s 7 new with hides := items }
-  let t ← timed "one deletion of all of them arrives" (fun _ => one s (.said cut)) (there 7)
+  let (t, _) ← timed "one deletion of all of them arrives: how much is told" (fun _ => tellOne s (.said cut)) (·.2.size)
   let _ ← timed "the page after it" (fun _ => library.page t 0) (·.length)
   keep s
   let back : Edit := { library.bringBack 0 t 7 (new + 1) with reverses := items.map (new, ·) }
@@ -97,15 +106,35 @@ def corners (n : Nat) : IO Unit := do
     one s' (.rule { library.dismiss s' 1 0 (n + 10) with known := [9] })) (there 7)
   let _ ← timed "the page after it" (fun _ => library.page s' 0) (·.length)
   keep s'
-/-- One item, deleted many times over. Then one act brings it back. -/
+/-- A few of many letters go in one act, and come back. -/
+def some_ (n k : Nat) : IO Unit := do
+  IO.println s!"{k} of {n} letters"
+  let s := eachAlone library.start (letIn 3 ++ letters 3 n false)
+  let new := n + 7
+  let items := (List.range k).map (· * (n / k) + 7)
+  let page := library.page s 0
+  let (t, l) ← timed "one deletion of them arrives: how much is told" (fun _ => tellOne s (.said { library.remove 0 s 7 new with hides := items })) (·.2.size)
+  let _ ← timed "the page" (fun _ => library.page t 0) (·.length)
+  if k ≤ 100 then
+    let _ ← timed "an application that keeps its page in a plain list does what it is told" (fun _ => heed page l) (·.length)
+  let (t, _) ← timed "one act that brings them back arrives: how much is told" (fun _ =>
+    tellOne t (.said { library.bringBack 0 t 7 (new + 1) with reverses := items.map (new, ·) })) (·.2.size)
+  keep t
+/-- One item, deleted many times over. Then one act brings it back. Or its author is put out and types on past that, and all of it is taken in after all. -/
 def cuts (n : Nat) : IO Unit := do
   IO.println s!"One item with {n} deletions"
   let s := eachAlone library.start (letIn 3 ++ letters 3 1 false)
   let s ← timed "they arrive one by one" (fun _ => (List.range n).foldl (fun s i => one s (.said (library.remove 1 s 7 (8 + i)))) s) (there 7)
   let e ← timed "bringing it back: what is written" (fun _ => library.bringBack 0 s 7 (n + 8)) (·.reverses.length)
-  let s ← timed "that arrives" (fun _ => one s (.said e)) (there 7)
-  let _ ← timed "what the item looks like" (fun _ => library.cell s 7) fun c => if c == .present then 1 else 0
-  keep s
+  let t ← timed "that arrives" (fun _ => one s (.said e)) (there 7)
+  let _ ← timed "what the item looks like" (fun _ => library.cell t 7) fun c => if c == .present then 1 else 0
+  keep t
+  let (t, _) ← timed "their author is put out, and all of them go: how much is told" (fun _ => tellOne s (.rule (library.discard s 1 0 (n + 9) [7]))) (·.2.size)
+  let (t, _) ← timed "Carol types in the item: how much is told" (fun _ => tellOne t (.said (library.write 2 t 7 (n + 10)))) (·.2.size)
+  let r := library.letIn t 1 0 .write false (n + 11) ((List.range (n + 2)).map (· + 7))
+  let (t, _) ← timed "all of them are taken in after all: how much is told" (fun _ => tellOne t (.rule r)) (·.2.size)
+  let (t, _) ← timed "Carol types in the item again: how much is told" (fun _ => tellOne t (.said (library.write 2 t 7 (n + 12)))) (·.2.size)
+  keep t
 /-- Bob was out for a while. Then he deletes notes that others have typed in, and whether one of them went on past that has to be asked. -/
 def notes (count each times : Nat) : IO Unit := do
   IO.println s!"Bob, who was put out and let in {times} times, deletes {count} notes with {each} letters in each"
@@ -117,8 +146,10 @@ def notes (count each times : Nat) : IO Unit := do
   let s := (List.range count).foldl (fun s i => one s (.said { e with name := first + i, needs := [] })) s
   let s := (List.range (count * each)).foldl (fun s i => one s (.said { e with name := first + count + i, needs := [first + i % count] })) s
   let _ ← timed "the page before" (fun _ => library.page s 0) (·.length)
-  let s := (List.range count).foldl (fun s i => one s (.said (library.remove 1 s (first + i) (first + count * (each + 1) + i)))) s
+  let new := first + count * (each + 1)
+  let s ← timed "the deletions, one by one" (fun _ => (List.range count).foldl (fun s i => one s (.said (library.remove 1 s (first + i) (new + i)))) s) (there (first + count))
   let _ ← timed "the page after" (fun _ => library.page s 0) (·.length)
+  let (s, _) ← timed "one more letter in a note that he deleted: how much is told" (fun _ => tellOne s (.said { e with name := new + count, needs := [first] })) (·.2.size)
   keep s
 /-- A deletion that rests on a long history, by somebody who was refused once. Nobody who uses this library writes one, but somebody could. -/
 def deep (n : Nat) : IO Unit := do
@@ -129,8 +160,19 @@ def deep (n : Nat) : IO Unit := do
   let s := one s (.rule (library.letIn s 1 0 .write false (n + 8) []))
   let s := one s (.rule (library.letIn s 1 0 .read true (n + 9) []))
   let e : Edit := { library.remove 1 s 7 (n + 10) with needs := [n + 6], hides := (List.range n).map (· + 7) }
-  let s := one s (.said e)
-  let _ ← timed "the page after it" (fun _ => library.page s 0) (·.length)
+  let (s, _) ← timed "it arrives: how much is told" (fun _ => tellOne s (.said e)) (·.2.size)
+  keep s
+/-- Rules that something here had heard of before they come, because the newest comes first. Bob has deleted `n` letters. As long as he was never refused
+    anything, nothing has to be asked about. After that his deletions are gone through each time, to see whether anybody typed in what he deleted.
+    Nobody who hears things in order ever meets this. -/
+def tardy (rules n : Nat) (out : Bool) : IO Unit := do
+  IO.println s!"{rules} rules come one by one, the newest first. Bob has deleted {n} letters{if out then ", and was put out once, and what he did stays" else ""}"
+  let base := rules + 10
+  let s := one library.start (.rule (library.letIn library.start 1 0 .write true 1 []))
+  let s := (List.range n).foldl (fun s i =>
+    one (one s (.said { name := base + 2 * i, author := 0, makes := true })) (.said (library.remove 1 s (base + 2 * i) (base + 2 * i + 1)))) s
+  let s := if out then one s (.rule (library.dismiss s 1 0 (base + 2 * n))) else s
+  let s ← timed "all of them" (fun _ => eachAlone s ((letIn (rules / 2)).drop 1).reverse) (there base)
   keep s
 /-- Bob has typed `n` letters, and is put out and let in again, many times. Everything that he did stays. -/
 def often (times n : Nat) : IO Unit := do
@@ -164,9 +206,12 @@ def main : IO Unit := do
   for chain in [false, true] do
     for n in [1000, 10000, 100000] do document n chain
   for n in [1000, 10000] do corners n
+  for k in [1, 100, 10000] do some_ 100000 k
   crowd 1000 1000
   often 100 10000
   cuts 10000
   for times in [1, 100] do notes 1000 10 times
+  notes 1 10000 1
+  for out in [false, true] do tardy 1000 10000 out
   for n in [100, 1000] do deep n
   model

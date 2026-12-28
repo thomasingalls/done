@@ -29,6 +29,7 @@ def SECRET_15 : Prop := … ∀ steps me, let s := L.live me L.start steps; let 
 | [steps](steps) | Ten models in Veil that go step by step through crashes, lost messages, floods, lying relays and news that has not arrived |
 | [Correct](Correct.lean), [Tools](Tools.lean), [Change](Change.lean), [Meets1](Meets1.lean), [Meets2](Meets2.lean) | The proofs that the model keeps the 114 |
 | [Table](Table.lean), [Quick](Quick.lean), [TableRight](TableRight.lean), [Meets3](Meets3.lean) | A library that keeps what it has worked out. `Table` holds the tables and every question, and the beginning of `Quick` says what happens when something arrives. The rest proves that it answers and writes exactly what the model does, and so keeps the 114 as well |
+| [Page](Page.lean), [Told](Told.lean) | A page that is kept, and word of what changed. The first proves that whoever does what they are told, in order, has the right page, whatever order it is kept in. The second asks only about the names that an arrival can concern, and proves that nothing else changed and that nothing is told that did not |
 | [run](run) | Programs that measure the quick library, and that play it against the model |
 
 ## What stating it exactly turned up
@@ -54,23 +55,24 @@ def SECRET_15 : Prop := … ∀ steps me, let s := L.live me L.start steps; let 
 19. **Whoever opens one note can know that something is lacking only from what each author signed in their own edits.** What an edit says about one note has to be a thing that can be passed on by itself, or nobody notices when it is left out. And the giver has to pass on what each author's newest edit in the whole part says about that note, or opening a second note makes the first look incomplete (KNOW-19, APP-5).
 
 20. **A verdict that is written down need not be worked out again until something arrives that can concern it.** A new act that nobody has mentioned costs one verdict, however long the document (`work_first`). Letting somebody in, or back in, costs none (`work_new`). A removal costs at most what that person did in that part and what rests on it (`work_rule`). Whoever keeps verdicts in this way answers exactly as if everything had been worked out from the beginning (`answers`).
-21. **After an arrival only a few items have to be looked at again:** those whose own verdict was written down anew, and those that such an act was typed in, hides, erases or brings back (`quiet`). The exception is a rule that somebody here had heard of before it came.
+21. **After an arrival only a few items have to be looked at again** (`still_take`). A letter can only bring its item back on view, and a deletion can only hide one. So one more letter in an item on view asks about one name, its own, however long the document (`ask_letter`). A rule that somebody here had heard of before it came can put something back on view although no verdict changes (`late_matters`). But nobody can have gone past a deletion whose author was never refused, unless it rests on something, so then nothing more is asked about (`ask_rule`). An application that began with nothing and did what it was told has exactly what the model shows (`always`), and nothing is told that did not change (`tells_only`).
 
 ## The quick library
 
-One more letter takes about 0.01 ms in a document of 100,000, and the page of all of them about 14 ms. The [first program](../library/README.md) takes 265 to 444 ms for a letter there, because it judges everything anew each time. It also seals, signs and puts letters in order, which this does not. These were measured on a busy laptop:
+One more letter takes about 0.01 ms in a document of 100,000, together with word of what changed. The [first program](../library/README.md) takes 265 to 444 ms for a letter there, because it judges everything anew each time. It also seals, signs and puts letters in order, which this does not. These were measured on a busy laptop:
 
-| Milliseconds | 1,000 letters | 10,000 | 100,000 |
-|---|---|---|---|
-| All taken in, one by one | 2.1 | 22 | 500 |
-| One more letter arrives | 0.007 | 0.02 | 0.01 |
-| The page | 0.12 | 1.0 | 14 |
-| Somebody is let in | 0.006 | 0.02 | 0.03 |
-| The author of a third is removed, and it goes | 0.46 | 4.9 | 60 |
+| Milliseconds, 100,000 letters | Arrival, and then the whole page | Arrival with what changed |
+|---|---|---|
+| One more letter | 10 | 0.01 |
+| One letter deleted | 11 | 0.02 |
+| 10,000 letters deleted in one act | 16 | 25 |
+| The author of a third is removed, and it goes | 68 | 97 to 104 |
+| The page | 10 | 2.3 |
+| All taken in, one by one | 327 | 565 |
 
-Compiled, it agreed with the compiled model on 130,000 random histories, asked every question after each of 1.3 million steps. 46 versions with one mistake each were all noticed.
+Compiled, it agreed with the compiled model on 120,000 random histories, asked every question after each of 1.34 million steps, and an application that only did what it was told had the model's page each time. 60 versions with one mistake each were all noticed.
 
-**It is no plan for a real library.** Its names are numbers in order, every act lists all rules that its author had heard of, a page is gone through whole each time, and a removal lists every act that it still honours. One case is slow: a deletion that rests on a long chain which it also deletes, 0.8 seconds for a chain of 1,000 and growing with the square. How many verdicts are worked out is proved. Time and memory are only measured. Two states that hold the same facts in the same order count as one, so nothing is claimed about what memory looks like after an erasure. That what is dropped is gone from every table is proved (`dropped`).
+**It is no plan for a real library.** Its names are numbers in order, every act lists all rules that its author had heard of, and a removal lists every act that it still honours. Three things are slow. A large removal is told item by item, which takes longer than asking for the page. Typing in a deleted note whose deleter was once out goes through everybody who typed there, 1.4 ms at 10,000 letters. And a deletion that rests on a long chain which it also deletes takes 0.6 seconds for a chain of 1,000, growing with the square. How many verdicts are worked out is proved. Time and memory are only measured. Two states that hold the same facts in the same order count as one, so nothing is claimed about what memory looks like after an erasure. That what is dropped is gone from every table is proved (`dropped`).
 
 ## Questions this raised about the lists
 
@@ -84,7 +86,7 @@ They are for the project owner, or for whoever designs the part concerned. None 
 | GO-24 | One act changes three items, and one of them has moved to where its author may not write. Does the rest of the act count? |
 | COST-5 | Does room become free when somebody's things are deleted or settled? If not, whoever writes for years reaches the bound. And what one person can cost is now the sum over their parts. Should whoever gives a right be shown that sum? |
 | SECRET-39 | "Those who could read it then" needs a record of who could read what at the time. Is that choice worth it? |
-| RIGHTS-11 | Should a deletion be allowed to rest on anything? No library here writes one that does. If none could, nobody could make pages slow with one |
+| RIGHTS-11 | Should a deletion be allowed to rest on anything? No library here writes one that does. If none could, nobody could make pages slow with one, and they are also the only ones that two acts of one name can disturb |
 | SEQ-8 | One message stamped with the year 9999 must not make everybody else's time count for nothing. The statement rules that out, and with it the simplest method |
 
 ## What is assumed, and what is not shown

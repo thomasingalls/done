@@ -101,6 +101,8 @@ Its other results are the [table of choices](../1041-types.md#choices-that-every
 
 Writing the quick library turned up two things more. SECRET_30 compares states, which says nothing about memory, and `holds` is a library's own word, so a library could keep erased content in another table and pass. And keeping only the first act under each name, which we had thought harmless, breaks MERGE_2 (`keepFirst_breaks`).
 
+Adding word of what changed was proved right the first time, and still had five ways to be slow that no statement mentioned. They were found by trying to make it slow. Its comparison with the model also missed two mistakes, because no history had somebody lose their right after going past a deletion, and none had content for a refused act of a shared name. **A proof says that the answers are right. It says nothing about time, memory or what is left behind, and those need attacks of their own.**
+
 **What this round adds to the lesson.** A program finds other things than a reviewer. It asked what happens between typing and sending, and what a restored device does next. Nobody had asked that in five rounds. And the way out of a contradiction needs an attack of its own before anybody builds on it: ours would have let Bob read what Carol wrote on a plane.
 
 ## Whether to go on

@@ -9,7 +9,7 @@ from pathlib import Path
 
 here = Path(__file__).resolve().parent
 WHOLE = ['Words', 'Meaning', 'Spec', 'Model', 'Correct', 'Tools', 'Change', 'Meets1', 'Meets2', 'Breaks']
-QUICK = ['Table', 'TableRight', 'Quick', 'Meets3']  # These use the files above, so they come after them.
+QUICK = ['Table', 'TableRight', 'Quick', 'Page', 'Told', 'Meets3']  # These use the files above, so they come after them.
 THEORY = ['Survive', 'Limits', 'Types']  # Limits and Types use Survive.
 PLACES = ['Order', 'Growth']  # Growth uses Order.
 KEYS = ['Cover']

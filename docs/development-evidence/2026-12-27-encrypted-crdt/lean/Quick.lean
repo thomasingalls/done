@@ -1,11 +1,11 @@
 import TableRight
 /-! A library that keeps what it has worked out. When something arrives, only the verdicts that it can concern are worked out again.
     `Tables.take` is the method, and stands first. `take_right` proves that afterwards the tables say all that the evidence says, whatever came before.
-    `work_act`, `work_rule` and `work_none` say how many verdicts are worked out for it, and `quiet` which items may look different afterwards. At the end
-    stands the library, and `answers` and `anywhere` say that everything it says and writes is what the model says and writes, whatever arrived in
-    whatever order and however often it tidied up.
+    `work_act`, `work_rule` and `work_none` say how many verdicts are worked out for it. `cell_still` and `past_still` say when an item looks as it did, and
+    `Told` uses them to know which items to ask about again. At the end stands the library, and `answers` and `anywhere` say that everything it says and
+    writes is what the model says and writes, whatever arrived in whatever order and however often it tidied up.
 
-    Nothing is assumed about names, except in `alone` and `quiet`. -/
+    Nothing is assumed about names, except in `alone`. -/
 namespace Ecrdt.Quick
 open Model (on clash wellMade lockOf someAct_iff someRule_iff verdict)
 namespace Tables
@@ -28,9 +28,9 @@ def hear : Tables × Names → Fact → Tables × Names
     let t := t.file f
     (t, addNames todo (t.touched f))
 /-- Takes in a list of facts: writes all of them down, and then judges what they may concern, each act at most once. If a verdict changes, whatever
-    needs that act is judged too. Also says which names it judged. -/
+    needs that act is judged too. Also says which names it judged. Under which of them something was written down anew stands in `fresh`. -/
 def take (t : Tables) (l : List Fact) : Tables × List Name :=
-  match l.foldl hear (t, ∅) with
+  match l.foldl hear ({ t with fresh := [] }, ∅) with
   | (t, todo) => settle t.top t todo 0 []
 end Tables
 
@@ -230,10 +230,24 @@ theorem still {t : Tables} {h : List Fact} {f : Fact} {x : Edit} (sx : Said (h +
     simp only [Tables.file, Tables.fileFact]; split <;> rfl
   | _ => exact quiet (fun _ q => by cases q) (fun _ q => by cases q) rfl
 
-/-- What is so while things are being written down: everything is filed, and what may have to be judged again is noted. `Q` says what led to it. -/
+/-- Writing down an act notes its name, and nothing else is noted. -/
+theorem file_noting (t : Tables) (f : Fact) : Noting t (t.file f) fun n => ∃ e, f = .said e ∧ e.doc = home ∧ e.name = n := by
+  cases f with
+  | said e =>
+    by_cases d : e.doc = home
+    · simp only [Tables.file, Tables.fileFact, doc_eq d]
+      refine ⟨fun n no => ⟨fun b q => no b (List.mem_cons_of_mem _ q), ?_⟩, fun n no => ⟨fun q => no (List.mem_cons_of_mem _ q), fun x m => mem_add.mpr (.inr m)⟩,
+        fun q m => (List.mem_cons.mp m).elim (fun q => .inr ⟨e, rfl, d, by rw [q]⟩) .inl⟩
+      show Many.at (t.acts.insert _ _) n = _; rw [at_insert, ite_eq_right fun q => no false (List.mem_cons.mpr (.inl (by rw [beq_iff_eq.mp q])))]
+    · simp only [Tables.file, Tables.fileFact, doc_ne d]; exact .none rfl rfl
+  | rule r => simp only [Tables.file, Tables.fileFact]; split <;> first | exact .none rfl rfl | (split <;> exact .none rfl rfl)
+  | newer e => simp only [Tables.file, Tables.fileFact]; split <;> exact .none rfl rfl
+  | _ => exact .none rfl rfl
+/-- What is so while things are being written down: everything is filed, and what may have to be judged again is noted, and so is what was written anew. `Q`
+    says what led to it. -/
 structure Noted (Q : Edit → Prop) (h : List Fact) (s : Tables × Names) : Prop where
   filed : Filed s.1 h
-  known : ∀ n ∈ s.2, ∃ x, Said h x ∧ x.name = n ∧ Q x
+  known : ∀ n, n ∈ s.2 ∨ (∃ b, (n, b) ∈ s.1.fresh) → ∃ x, Said h x ∧ x.name = n ∧ Q x
   steady : ∀ x, Said h x → x.name ∉ s.2 → Steady h s.1 x
 theorem Noted.hear {Q : Edit → Prop} {h : List Fact} {s : Tables × Names} (o : Noted Q h s) {f : Fact} (q : f ∉ h → ∀ x, Moves f x → Q x) :
     Noted Q (h ++ [f]) (Tables.hear s f) := by
@@ -253,8 +267,15 @@ theorem Noted.hear {Q : Edit → Prop} {h : List Fact} {s : Tables × Names} (o 
     have i' := i.file new
     have r := touched_right i' (List.mem_append_right h (List.mem_singleton.mpr rfl))
     refine ⟨i', fun n hn => ?_, fun x sx no => ?_⟩
-    · rcases mem_addNames.mp hn with hn | hn
-      · exact (o.known n hn).imp fun x q => ⟨more x q.1, q.2⟩
+    · have of : n ∈ todo ∨ (∃ b, (n, b) ∈ t.fresh) ∨ n ∈ (t.file f).touched f := by
+        rcases hn with hn | ⟨b, hn⟩
+        · exact (mem_addNames.mp hn).elim .inl fun m => .inr (.inr m)
+        · rcases (file_noting t f).only _ hn with old | ⟨e, rfl, d, rfl⟩
+          · exact .inr (.inl ⟨b, old⟩)
+          · exact .inr (.inr (by unfold Tables.touched; dsimp only; rw [ite_eq_left (beq_iff_eq.mpr d)]; exact List.mem_cons_self))
+      rcases of with hn | hn | hn
+      · exact (o.known n (.inl hn)).imp fun x q => ⟨more x q.1, q.2⟩
+      · exact (o.known n (.inr hn)).imp fun x q => ⟨more x q.1, q.2⟩
       · exact (r.2 n hn).imp fun x p => ⟨p.1, p.2.1, q new x p.2.2⟩
     · have no := not_or.mp fun q => no (mem_addNames.mpr q)
       refine still sx (fun wm q => no.2 (r.1 x sx (.inl wm) q)) (fun e q d e' => no.2 (r.1 x sx (.inr ⟨e, q, e'⟩) ?_)) fun sx => o.steady x sx no.1
@@ -262,7 +283,8 @@ theorem Noted.hear {Q : Edit → Prop} {h : List Fact} {s : Tables × Names} (o 
 /-- Whatever a device holds, once it has taken in some more its tables say all that the evidence now says. It worked out no verdict twice, and none
     but on what an arrival may concern, by itself or by way of something that it rests on. `Q` is anything that is so for all of those. -/
 theorem take_right {t : Tables} {h : List Fact} (i : Fits t h) (l : List Fact) (Q : Edit → Prop) (q : ∀ f ∈ l, f ∉ h → ∀ x, Moves f x → Q x) :
-    Fits (t.take l).1 (h ++ l) ∧ (t.take l).2.Pairwise (· > ·) ∧ ∀ n ∈ (t.take l).2, ∃ y, Said (h ++ l) y ∧ y.name = n ∧ ∃ x, Under (h ++ l) y x ∧ Q x := by
+    Fits (t.take l).1 (h ++ l) ∧ (t.take l).2.Pairwise (· > ·) ∧
+      ∀ n, n ∈ (t.take l).2 ∨ (∃ b, (n, b) ∈ (t.take l).1.fresh) → ∃ y, Said (h ++ l) y ∧ y.name = n ∧ ∃ x, Under (h ++ l) y x ∧ Q x := by
   have noted : ∀ (l : List Fact) (s : Tables × Names) (g : List Fact), (∀ f ∈ l, f ∉ g → ∀ x, Moves f x → Q x) → Noted Q g s →
       Noted Q (g ++ l) (l.foldl Tables.hear s) := fun l => by
     induction l with
@@ -271,28 +293,48 @@ theorem take_right {t : Tables} {h : List Fact} (i : Fits t h) (l : List Fact) (
       intro s g q o
       have := ih _ _ (fun f' m new => q f' (List.mem_cons_of_mem _ m) fun q => new (List.mem_append_left _ q)) (o.hear (q f List.mem_cons_self))
       rw [List.append_assoc] at this; exact this
-  have o := noted l (t, ∅) h q ⟨i.toFiled, fun n m => absurd m not_mem_none, fun x sx _ v m => by
+  have o := noted l ({ t with fresh := [] }, ∅) h q ⟨{ i.toFiled with acts := { i.acts with }, rules := { i.rules with }, lacks := { i.lacks with } },
+      fun n m => (m.elim (absurd · not_mem_none) fun ⟨_, m⟩ => by cases m), fun x sx _ v m => by
     rw [i.right _ x v m, verdict_step]
     exact step_only fun _ n _ => have r := ok_right i.toFiled fun x v m => i.right n x v m; ⟨r.1.symm, r.2.symm⟩⟩
   unfold Tables.take
-  generalize l.foldl Tables.hear (t, ∅) = s at o
+  generalize l.foldl Tables.hear ({ t with fresh := [] }, ∅) = s at o
   obtain ⟨t', todo⟩ := s
   have r := settle_right (h := h ++ l) (P := fun n => ∃ y, Said (h ++ l) y ∧ y.name = n ∧ ∃ x, Under (h ++ l) y x ∧ Q x)
     (fun y sy n hn ⟨z, sz, e, x, u, q⟩ => ⟨y, sy, rfl, x, .inr ?_, q⟩) t'.top _ t' todo 0 [] (Nat.le_refl _) o.filed (Nat.le_refl _)
-    (fun n m => have ⟨x, sx, e, _⟩ := o.known n m; ⟨Nat.zero_le _, e ▸ o.filed.acts.top x sx⟩) o.steady
-    (fun n m => (o.known n m).imp fun x p => ⟨p.1, p.2.1, x, .inl rfl, p.2.2⟩) (fun _ m => (by cases m)) .nil
-  · exact ⟨⟨r.1, judged_of_steady r.1 r.2.1⟩, r.2.2.2, r.2.2.1⟩
+    (fun n m => have ⟨x, sx, e, _⟩ := o.known n (.inl m); ⟨Nat.zero_le _, e ▸ o.filed.acts.top x sx⟩) o.steady
+    (fun n m => (o.known n (.inl m)).imp fun x p => ⟨p.1, p.2.1, x, .inl rfl, p.2.2⟩) (fun _ m => (by cases m)) .nil
+  · refine ⟨⟨r.1, judged_of_steady r.1 r.2.1⟩, r.2.2.2, fun n m => m.elim (r.2.2.1 n) fun ⟨b, m⟩ => ?_⟩
+    exact ((settle_noting _ t' todo 0 []).1.only _ m).elim (fun m => (o.known n (.inr ⟨b, m⟩)).imp fun x p => ⟨p.1, p.2.1, x, .inl rfl, p.2.2⟩) (r.2.2.1 n)
   · subst e
     rcases u with rfl | ⟨u, sx⟩
     · exact ⟨.here y _ hn, sz⟩
     · exact ⟨.there y z _ hn sz u, sx⟩
+/-- Under every name that is not noted then, the acts and their verdicts stand as they stood. And unless it is noted that an act there had counted, what
+    counted under it still does. -/
+theorem take_rest (t : Tables) (l : List Fact) (n : Name) : ((∀ b, (n, b) ∉ (t.take l).1.fresh) → (t.take l).1.acts.at n = t.acts.at n) ∧
+    ((n, true) ∉ (t.take l).1.fresh → ∀ x, (x, Verdict.accepted) ∈ t.acts.at n → (x, Verdict.accepted) ∈ (t.take l).1.acts.at n) := by
+  have hears : ∀ (l : List Fact) (s : Tables × Names), Noting s.1 (l.foldl Tables.hear s).1 fun _ => True := fun l => by
+    induction l with
+    | nil => exact fun _ => .none rfl rfl
+    | cons f l ih =>
+      intro s; have r := ih (Tables.hear s f)
+      unfold Tables.hear at r ⊢; dsimp only at r ⊢; rw [List.foldl_cons]
+      by_cases m : s.1.here.contains f = true
+      · rw [ite_eq_left m] at r ⊢; exact r
+      · rw [ite_eq_right m] at r ⊢; have q := (file_noting s.1 f).trans r; exact ⟨q.rest, q.keep, fun n m => (q.only n m).imp id fun _ => trivial⟩
+  have a := hears l ({ t with fresh := [] }, ∅)
+  unfold Tables.take
+  generalize l.foldl Tables.hear ({ t with fresh := [] }, ∅) = s at a
+  have r := a.trans (settle_noting s.1.top s.1 s.2 0 []).1
+  exact ⟨fun no => (r.rest n no).2, fun no => (r.keep n no).2⟩
 theorem fits_none : Fits {} [] := ⟨.empty, fun n x v m => by cases (at_empty n ▸ m : (x, v) ∈ [])⟩
 /-- A whole history in one go: everything is written down, and then every act is judged once, in order of name. Also says which names it judged. -/
 def Tables.table (h : List Fact) : Tables × List Name := Tables.take {} h
 /-- The tables made in this way say all that the evidence says, every verdict included. -/
 theorem table_right (h : List Fact) : Fits (Tables.table h).1 h ∧ (Tables.table h).2.Pairwise (· > ·) ∧ ∀ n ∈ (Tables.table h).2, Known h n :=
   have r := take_right fits_none h (fun _ => True) fun _ _ _ _ _ => trivial
-  ⟨r.1, r.2.1, fun n m => (r.2.2 n m).imp fun _ q => ⟨q.1, q.2.1⟩⟩
+  ⟨r.1, r.2.1, fun n m => (r.2.2 n (.inl m)).imp fun _ q => ⟨q.1, q.2.1⟩⟩
 
 /-! ### What it costs
 
@@ -305,7 +347,28 @@ theorem table_right (h : List Fact) : Fits (Tables.table h).1 h ∧ (Tables.tabl
 theorem work {t : Tables} {h : List Fact} (i : Fits t h) (f : Fact) : (t.take [f]).2.Nodup ∧
     ∀ n ∈ (t.take [f]).2, ∃ y, Said (h ++ [f]) y ∧ y.name = n ∧ ∃ x, Under (h ++ [f]) y x ∧ Moves f x ∧ f ∉ h := by
   have r := take_right i [f] (fun x => Moves f x ∧ f ∉ h) fun g m new x q => by rw [List.mem_singleton] at m; subst m; exact ⟨q, new⟩
-  exact ⟨r.2.1.imp fun lt => Ne.symm (Nat.ne_of_lt lt), r.2.2⟩
+  exact ⟨r.2.1.imp fun lt => Ne.symm (Nat.ne_of_lt lt), fun n m => r.2.2 n (.inl m)⟩
+/-- What an act may concern is that act, or what names it, directly or through others. -/
+theorem moves_names {k : List Fact} {e x y : Edit} (u : Under k y x) (q : Moves (.said e) x) : y.name = e.name ∨ Mentions k y e.name := by
+  rcases q.2 with q | q
+  · rcases u with rfl | ⟨u, _⟩
+    · exact .inl q
+    · rw [q] at u
+      suffices ∀ {y n}, Rests k y n → Mentions k y n from .inr (this u)
+      intro y n u
+      induction u with
+      | here y n need => exact ⟨y, .inl rfl, needs_names need⟩
+      | there y z _ need sz _ ih =>
+        obtain ⟨v, u, m⟩ := ih
+        exact ⟨v, u.elim (fun e => e ▸ .inr ⟨.here y _ need, sz⟩) fun u => .inr ⟨.there y z _ need sz u.1, u.2⟩, m⟩
+  · exact .inr ⟨x, u, covers_names q⟩
+/-- Nobody names an act that has just come and that nothing here had named. -/
+theorem unmentioned {h : List Fact} {e y : Edit} (wm : wellMade e = true) (free : ∀ y, Said h y → e.name ∉ y.names) (sy : Said (h ++ [.said e]) y) :
+    ¬ Mentions (h ++ [.said e]) y e.name := fun ⟨z, u, m⟩ => by
+  have sz : Said (h ++ [.said e]) z := u.elim (fun q => q ▸ sy) And.right
+  rcases List.mem_append.mp sz.1 with a | a
+  · exact free z ⟨a, sz.2⟩ m
+  · cases List.mem_singleton.mp a; exact absurd (backwards wm _ m) (Nat.lt_irrefl _)
 /-- For an act: at most itself, and what names it, directly or through others. So at most as many as any list has that holds all of those. For the act
     that everybody waits for that may be a whole document, and for one that nobody has mentioned yet it is one. -/
 theorem work_act {t : Tables} {h : List Fact} (i : Fits t h) (e : Edit) : let k := h ++ [.said e]
@@ -313,29 +376,12 @@ theorem work_act {t : Tables} {h : List Fact} (i : Fits t h) (e : Edit) : let k 
     ∀ l : List Name, (∀ y, Said k y → y.name = e.name ∨ Mentions k y e.name → y.name ∈ l) → (t.take [.said e]).2.length ≤ l.length := by
   have w := work i (.said e)
   have all : ∀ n ∈ (t.take [.said e]).2, ∃ y, Said (h ++ [.said e]) y ∧ y.name = n ∧ (y.name = e.name ∨ Mentions (h ++ [.said e]) y e.name) := fun n m => by
-    obtain ⟨y, sy, ny, x, u, ⟨_, q⟩, _⟩ := w.2 n m
-    refine ⟨y, sy, ny, ?_⟩
-    rcases q with q | q
-    · rcases u with rfl | ⟨u, _⟩
-      · exact .inl q
-      · rw [q] at u
-        suffices ∀ {y n}, Rests (h ++ [.said e]) y n → Mentions (h ++ [.said e]) y n from .inr (this u)
-        intro y n u
-        induction u with
-        | here y n need => exact ⟨y, .inl rfl, needs_names need⟩
-        | there y z n need sz _ ih =>
-          obtain ⟨v, u, m⟩ := ih
-          exact ⟨v, u.elim (fun e => e ▸ .inr ⟨.here y _ need, sz⟩) fun u => .inr ⟨.there y z _ need sz u.1, u.2⟩, m⟩
-    · exact .inr ⟨x, u, covers_names q⟩
+    obtain ⟨y, sy, ny, x, u, q, _⟩ := w.2 n m; exact ⟨y, sy, ny, moves_names u q⟩
   exact ⟨all, fun l q => w.1.length_le_of_subset fun n m => have ⟨y, sy, ny, r⟩ := all n m; ny ▸ q y sy r⟩
 /-- So for an act that nothing here has mentioned, such as one that its author has just written: one verdict, however long the document. -/
 theorem work_first {t : Tables} {h : List Fact} (i : Fits t h) (e : Edit) (wm : wellMade e = true) (free : ∀ y, Said h y → e.name ∉ y.names) :
-    (t.take [.said e]).2.length ≤ 1 := by
-  refine (work_act i e).2 [e.name] fun y sy q => List.mem_singleton.mpr (q.resolve_right fun ⟨z, u, m⟩ => ?_)
-  have sz : Said (h ++ [.said e]) z := u.elim (fun q => q ▸ sy) And.right
-  rcases List.mem_append.mp sz.1 with a | a
-  · exact free z ⟨a, sz.2⟩ m
-  · cases List.mem_singleton.mp a; exact absurd (backwards wm _ m) (Nat.lt_irrefl _)
+    (t.take [.said e]).2.length ≤ 1 :=
+  (work_act i e).2 [e.name] fun _ sy q => List.mem_singleton.mpr (q.resolve_right (unmentioned wm free sy))
 /-- For a rule: at most the acts of that person in that part, and what rests on them. A permission concerns only those of them that cite it or that it
     lists. -/
 theorem work_rule {t : Tables} {h : List Fact} (i : Fits t h) (r : Rule) : let k := h ++ [.rule r]
@@ -373,20 +419,25 @@ theorem work_forget (t : Tables) (me : Who) : (t.forget me).acts = t.acts := by 
 /-- What tidying up drops is dropped from every table. A content stands in three of them and a draft in two, and the rest hold only acts, rules and
     records that cannot be read, which never go. -/
 theorem dropped {t : Tables} {h : List Fact} (i : Fits t h) (me : Who) {f : Fact} (no : Model.kept h me f = false) :
-    f ∉ (t.forget me).log.toList ∧ f ∉ (t.forget me).here ∧ ∀ n c s, f = .content n c s → (c, s) ∉ (t.forget me).contents.at n := by
+    f ∉ (t.forget me).log.toList ∧ f ∉ (t.forget me).here ∧ ∀ n c s l, f = .content n c s → (c, s) ∉ (t.forget me).contents.at (n, l) := by
   have j := i.forget me
   have gone : f ∉ Model.forget me h := fun m => by rw [Model.mem_forget, no] at m; cases m.2
-  exact ⟨fun m => gone (by rw [j.log, List.mem_eraseDups] at m; exact m), fun m => gone ((j.here f).mp m), fun n c s e m => gone (e ▸ (j.contents n (c, s)).mp m)⟩
+  exact ⟨fun m => gone (by rw [j.log, List.mem_eraseDups] at m; exact m), fun m => gone ((j.here f).mp m), fun n c s l e m => gone (e ▸ ((j.contents n l (c, s)).mp m).2)⟩
 
 /-! ### What may look different afterwards -/
 
-/-- `x` is the item `n`, or was typed in it, or hides it, erases it or brings it back. -/
-def Bears (x : Edit) (n : Name) : Prop := x.name = n ∨ n ∈ x.needs ∨ n ∈ x.hides ∨ n ∈ x.erases ∨ n ∈ x.returns
-/-- An item stays as it was if these acts and their verdicts do, and if nobody has or has not gone past a deletion of it who had not or had before. -/
-theorem cell_still {h k : List Fact} (more : ∀ x, Said h x → Said k x) {n : Name} (same : ∀ x, Said k x → Bears x n → Said h x ∧ verdict k x = verdict h x)
-    (past : ∀ x y, Said h x → Good h x → Said h y → Model.wentPast k y x n = Model.wentPast h y x n) : Model.cell k n = Model.cell h n := by
-  have some : ∀ {p q : Edit → Bool}, (∀ x, Said h x → verdict k x = verdict h x → p x = q x) → (∀ x, p x = true ∨ q x = true → Bears x n) →
-      Model.someAct k p = Model.someAct h q := fun {p q} e b => by
+/-- An item stays as it was if the act of that name, and what erases it or brings it back, stay as they were, and nothing that was typed in it or that
+    deletes it has stopped counting. If it is on view nothing new may delete it, and if it is hidden nothing new may be typed in it. And nobody has gone
+    past a deletion, or not, who had not or had before. Only deletions and acts that counted before matter for that. -/
+theorem cell_still {h k : List Fact} (more : ∀ x, Said h x → Said k x) {n : Name}
+    (same : ∀ x, Said k x → x.name = n ∨ n ∈ x.erases ∨ n ∈ x.returns → Said h x ∧ verdict k x = verdict h x)
+    (keep : ∀ x, Said h x → n ∈ x.hides ∨ n ∈ x.needs → Good h x → Good k x)
+    (cuts : Model.cell h n = .present → ∀ x, Said k x → n ∈ x.hides → Good k x → Said h x ∧ Good h x)
+    (typed : Model.cell h n = .hidden → ∀ x, Said k x → n ∈ x.needs → Good k x → Said h x ∧ Good h x)
+    (past : ∀ x y, Said h x → Good h x → Good k x → n ∈ x.hides → Said h y → Good h y → Model.wentPast k y x n = Model.wentPast h y x n) :
+    Model.cell k n = Model.cell h n := by
+  have some : ∀ {p q : Edit → Bool}, (∀ x, Said h x → verdict k x = verdict h x → p x = q x) →
+      (∀ x, p x = true ∨ q x = true → x.name = n ∨ n ∈ x.erases ∨ n ∈ x.returns) → Model.someAct k p = Model.someAct h q := fun {p q} e b => by
     rw [Bool.eq_iff_iff, someAct_iff, someAct_iff]
     constructor
     · rintro ⟨x, sx, px⟩; have s := same x sx (b x (.inl px)); exact ⟨x, s.1, e x s.1 s.2 ▸ px⟩
@@ -394,90 +445,90 @@ theorem cell_still {h k : List Fact} (more : ∀ x, Said h x → Said k x) {n : 
   have made : ∀ f : Verdict → Bool, Model.made k n (fun x => f (verdict k x)) = Model.made h n fun x => f (verdict h x) := fun f =>
     some (fun x _ e => by dsimp only; rw [e]) fun x q => .inl (by simp only [Bool.and_eq_true, beq_iff_eq] at q; exact q.elim (·.1.1) (·.1.1))
   have erased : Model.erased k n = Model.erased h n :=
-    some (fun x _ e => by unfold Model.ok; rw [e]) fun x q => .inr (.inr (.inr (.inl (by simp only [Bool.and_eq_true, List.contains_iff_mem] at q; exact q.elim (·.1) (·.1)))))
-  have hidden : Model.hidden k n = Model.hidden h n := by
-    refine some (fun x sx e => ?_) fun x q => .inr (.inr (.inl (by simp only [Model.hides, Bool.and_eq_true, List.contains_iff_mem] at q; exact q.elim (·.1.1) (·.1.1))))
-    unfold Model.hides
-    have oks : Model.ok k x = Model.ok h x := by unfold Model.ok; rw [e]
-    rw [oks]
-    cases g : Model.ok h x with
-    | false => simp
-    | true =>
-      congr 2
-      refine some (fun y sy e => ?_) fun y q => ?_
-      · rw [past x y sx ((Model.ok_iff ..).mp g) sy, show Model.ok k y = Model.ok h y by unfold Model.ok; rw [e]]
-      · simp only [Model.wentPast, Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem] at q
-        rcases q with ⟨_, q | ⟨⟨⟨⟨q | q, _⟩, _⟩, _⟩, _⟩⟩ | ⟨_, q | ⟨⟨⟨⟨q | q, _⟩, _⟩, _⟩, _⟩⟩ <;>
-          first | exact .inr (.inl q) | exact .inr (.inr (.inr (.inr q))) | exact .inr (.inr (.inr (.inr (List.mem_map.mpr ⟨_, q, rfl⟩))))
-  unfold Model.cell
+    some (fun x _ e => by unfold Model.ok; rw [e]) fun x q => .inr (.inl (by simp only [Bool.and_eq_true, List.contains_iff_mem] at q; exact q.elim (·.1) (·.1)))
+  have good : ∀ {x}, Said k x → n ∈ x.returns → (Good k x ↔ Said h x ∧ Good h x) := fun {x} s r => by
+    have q := same x s (.inr (.inr r)); rw [← Model.accepted_iff, ← Model.accepted_iff, q.2, and_iff_right q.1]
+  -- Whoever did something about a deletion of the item either brought it back or typed in it.
+  have did : ∀ {g : List Fact} {x y : Edit}, (x.name, n) ∈ y.reverses ∨ WentPast Bad g y x n → n ∈ y.needs ∨ n ∈ y.returns := fun q =>
+    q.elim (fun m => .inr (List.mem_map.mpr ⟨_, m, rfl⟩)) And.left
+  have hidden : (Model.cell h n = .present → Model.hidden k n = false) ∧ (Model.cell h n = .hidden → Model.hidden k n = true) := by
+    replace past := fun {x y} a b c d e f => iff_of_eq (congrArg (· = true) (past x y a b c d e f))
+    simp only [Model.past_iff] at past
+    constructor <;> intro c
+    · rw [← Bool.not_eq_true, Model.hidden_iff]; rintro ⟨x, sx, gx, hx, no⟩
+      have ⟨sx', gx'⟩ := cuts c x sx hx gx
+      obtain ⟨y, sy, gy, q⟩ : Model.Raised h x n := Classical.byContradiction fun r => by
+        have := (Model.cell_present.mp c).2.2; rw [Model.hidden_iff.mpr ⟨x, sx', gx', hx, r⟩] at this; cases this
+      exact no ⟨y, more y sy, (did q).elim (fun r => keep y sy (.inr r) gy) fun r => (good (more y sy) r).mpr ⟨sy, gy⟩,
+        q.imp id (past sx' gx' gx hx sy gy).mpr⟩
+    · obtain ⟨x, sx, gx, hx, no⟩ := Model.hidden_iff.mp (Model.cell_hidden.mp c).2.2
+      have gx' := keep x sx (.inl hx) gx
+      refine Model.hidden_iff.mpr ⟨x, more x sx, gx', hx, fun ⟨y, sy, gy, q⟩ => no ?_⟩
+      have old := (did q).elim (typed c y sy · gy) fun r => (good sy r).mp gy
+      exact ⟨y, old.1, old.2, q.imp id (past sx gx gx' hx old.1 old.2).mp⟩
+  unfold Model.cell at hidden ⊢
   rw [show Model.made k n (Model.ok k) = Model.made h n (Model.ok h) from made (· == .accepted), show Model.made k n (fun x => (verdict k x).isRefused) = _ from made (·.isRefused),
-    show Model.made k n (fun _ => true) = _ from made fun _ => true, erased, hidden]
-/-- An act that arrives changes nothing about who went past a deletion that counted before. -/
-theorem past_act {h : List Fact} {e : Edit} (one : OneName (h ++ [.said e])) {x : Edit} (g : Good h x) (y : Edit) (n : Name) :
-    Model.wentPast (h ++ [.said e]) y x n = Model.wentPast h y x n := by
-  have rules : ∀ r, Ruled (h ++ [.said e]) r ↔ Ruled h r := fun r => by rw [ruled_still fun _ q => by cases q]
-  have told : ∀ r, Ruled (heardBy y h) r ↔ Ruled (heardBy y (h ++ [.said e])) r := fun r => by rw [Model.ruled_by, Model.ruled_by, rules]
-  have more : ∀ z, Said h z → Said (h ++ [.said e]) z := fun z s => ⟨List.mem_append_left _ s.1, s.2⟩
-  have bad : Bad (heardBy y h) x ↔ Bad (heardBy y (h ++ [.said e])) x := by
-    -- Everything that the deletion rests on counts too. So all that it names was here already, and the new act is none of that.
-    refine (local_answer (h := heardBy y h) (k := heardBy y (h ++ [.said e])) (Under h x) (fun z u w m => ?_)
-      (fun z u w m sw => under_closed u m (Model.said_by.mp sw)) (fun z _ _ => Model.barred_near fun r _ _ => told r)
-      (fun z _ _ => Model.allowed_near fun r _ => told r) (fun z _ _ _ => Model.recall_near fun r _ => told r) x (.inl rfl)).2
+    show Model.made k n (fun _ => true) = _ from made fun _ => true, erased]
+  cases a : Model.made h n (Model.ok h) <;> cases b : Model.erased h n <;> cases c : Model.hidden h n <;> simp_all
+/-- If a deletion counts and rests on nothing, only the right of its author to change that part decides whether an earlier history refuses it. -/
+theorem bad_alone {h : List Fact} {x y : Edit} (g : Good h x) (none : x.needs = []) : Bad (heardBy y h) x ↔ Out (heardBy y h) x .write := by
+  refine ⟨fun b => ?_, .denied x⟩
+  cases b with
+  | unmade _ f => exact absurd g.wellMade f
+  | crosses _ f => exact absurd (fun w sw => g.isStraight w (Model.said_by.mp sw)) f
+  | denied _ o => exact o
+  | rests _ _ need => rw [none] at need; cases need
+/-- So nobody ever went on past it if its author was never refused that. -/
+theorem never_past {h : List Fact} {x y : Edit} (g : Good h x) (none : x.needs = []) (free : ∀ d, Ruled h d → About d x.author x.part .write → d.allow = true) (n : Name) :
+    Model.wentPast h y x n = false := by
+  rw [← Bool.not_eq_true, Model.past_iff]; intro q
+  obtain ⟨⟨⟨d, ⟨rd, ab, al, _⟩, _⟩, _⟩, _⟩ := (bad_alone g none).mp q.2.2.2.1
+  rw [free d (Model.ruled_by.mp rd).1 ab] at al; cases al
+/-- More has arrived. Then who went on past a deletion that counted before and counts now is as it was, unless there is a rule now that was not here before,
+    and that one of them had heard of, or the maker of a rule that was here. A rule that comes in good time is no such rule. If the deletion rests on
+    something, no two acts may share a name either. -/
+theorem past_still {h k : List Fact} (more : ∀ f ∈ h, f ∈ k) {x y : Edit} (g : Good h x) (g' : Good k x)
+    (one : x.needs = [] ∨ ∀ x y, Said k x → Said k y → x.name = y.name → x = y)
+    (rules : y.part = x.part → ∀ r, Ruled k r → r.On x.part → r.name ∈ y.told ∨ (∃ s, Ruled h s ∧ s.On x.part ∧ r.name ∈ s.heard) → Ruled h r) (n : Name) :
+    Model.wentPast k y x n = Model.wentPast h y x n := by
+  have up : ∀ z, Said h z → Said k z := fun z s => ⟨more _ s.1, s.2⟩
+  have ups : ∀ r, Ruled h r → Ruled k r := fun r s => ⟨more _ s.1, s.2⟩
+  by_cases p : y.part = x.part
+  case neg => unfold Model.wentPast; rw [beq_eq_false_iff_ne.mpr p]; simp
+  replace rules := rules p
+  rw [← p] at rules
+  have told : ∀ r : Rule, r.On y.part → (Ruled (heardBy y h) r ↔ Ruled (heardBy y k) r) := fun r o => by
+    rw [Model.ruled_by, Model.ruled_by]; exact ⟨fun q => ⟨ups r q.1, q.2⟩, fun q => ⟨rules r q.1 o (.inl q.2.1), q.2⟩⟩
+  -- A rule about another part is not among those that `y` had heard of there.
+  have near : ∀ {w q j} r, About r w q j → (Ruled (heardBy y h) r ↔ Ruled (heardBy y k) r) := fun r ab => by
+    by_cases o : r.part = y.part
+    · exact told r (o ▸ ab.1.2.1.symm ▸ ab.1)
+    · exact ⟨fun q => absurd (Model.ruled_by.mp q).2.2 o, fun q => absurd (Model.ruled_by.mp q).2.2 o⟩
+  have bad : Bad (heardBy y h) x ↔ Bad (heardBy y k) x := by
+    rcases one with none | one
+    · rw [bad_alone g none, bad_alone g' none]; exact and_congr (Model.barred_near fun r _ => near r) (not_congr (Model.allowed_near near))
+    -- Everything that the deletion rests on counts too. So all that it names was here already, and what is new is none of that.
+    refine (local_answer (h := heardBy y h) (k := heardBy y k) (Under h x) (fun z u w m => ?_)
+      (fun z u w m sw => under_closed u m (Model.said_by.mp sw)) (fun z _ _ => Model.barred_near fun r _ => near r)
+      (fun z _ _ => Model.allowed_near near) (fun z _ _ _ => Model.recall_near near) x (.inl rfl)).2
     rw [Model.said_by, Model.said_by]
-    refine ⟨more w, fun sw => ?_⟩
-    have gz := Model.under_good (one.fewer fun _ => List.mem_append_left _) g u
+    refine ⟨up w, fun sw => ?_⟩
+    have gz := Model.under_good_of (fun a b sa sb => one a b (up a sa) (up b sb)) g u
     have here : Known h w.name := (List.mem_append.mp m).elim (fun m => (gz.isMet _ m).imp fun _ q => ⟨q.1, q.2.1⟩) (gz.isCovered _)
     obtain ⟨v, sv, nv⟩ := here
-    exact one.said (more v sv) sw nv ▸ sv
-  have refused : (verdict (heardBy y (h ++ [.said e])) x).isRefused = (verdict (heardBy y h) x).isRefused := by
+    exact one v w (up v sv) sw nv ▸ sv
+  have refused : (verdict (heardBy y k) x).isRefused = (verdict (heardBy y h) x).isRefused := by
     rw [Bool.eq_iff_iff, Model.refused_iff, Model.refused_iff, bad]
-  have hole : Model.noHole (h ++ [.said e]) y = Model.noHole h y := by rw [Bool.eq_iff_iff, Model.noHole_iff, Model.noHole_iff, Model.hole_near fun r _ => rules r]
-  unfold Model.wentPast; rw [refused, hole, Model.stands_same fun r => (told r).symm]
-/-- A rule that nobody here had heard of changes nothing about who went past a deletion. That is every rule that comes in good time. -/
-theorem past_rule {h : List Fact} {r : Rule} (no : ∀ s, Ruled h s → r.name ∉ s.heard) {y : Edit} (un : r.name ∉ y.told) (x : Edit) (n : Name) :
-    Model.wentPast (h ++ [.rule r]) y x n = Model.wentPast h y x n := by
-  have acts : ∀ z, Said (h ++ [.rule r]) z ↔ Said h z := fun z => by rw [said_still fun _ q => by cases q]
-  have old : ∀ s, Ruled (h ++ [.rule r]) s → s = r ∨ Ruled h s := fun s ⟨m, d⟩ =>
-    (List.mem_append.mp m).elim (fun m => .inr ⟨m, d⟩) fun m => .inl (by cases List.mem_singleton.mp m; rfl)
-  have more : ∀ s, Ruled h s → Ruled (h ++ [.rule r]) s := fun s q => ⟨List.mem_append_left _ q.1, q.2⟩
-  have told : ∀ s, Ruled (heardBy y (h ++ [.rule r])) s ↔ Ruled (heardBy y h) s := fun s => by
-    rw [Model.ruled_by, Model.ruled_by]
-    exact ⟨fun ⟨q, m, p⟩ => ⟨(old s q).resolve_left fun e => un (e ▸ m), m, p⟩, fun ⟨q, m⟩ => ⟨more s q, m⟩⟩
-  have hole : Model.noHole (h ++ [.rule r]) y = Model.noHole h y := by
+  have hole : Model.noHole k y = Model.noHole h y := by
     rw [Bool.eq_iff_iff, Model.noHole_iff, Model.noHole_iff]
     constructor
-    · exact fun all s rs o m k hk => fun ⟨d, rd, q⟩ => all s (more s rs) o m k hk ⟨d, more d rd, q⟩
-    · intro all s rs o m k hk ⟨d, rd, od, e⟩
-      have rs := (old s rs).resolve_left fun e => un (e ▸ m)
-      exact all s rs o m k hk ⟨d, (old d rd).resolve_left fun q => no s rs (by rw [← q, e]; exact hk), od, e⟩
-  unfold Model.wentPast
-  rw [hole, Model.stands_same told, Model.verdict_same (fun z => by rw [Model.said_by, Model.said_by, acts]) told]
-/-- **What to look at again.** After an arrival, an item looks as it did if nothing was written down anew for the item itself, for what was typed in it, and
-    for what hides it, erases it or brings it back. So whoever keeps a page asks again only about the names that were written down anew, and about the
-    items that the acts under those names mention in one of these ways. This is so for everything but a rule that somebody here had heard of before it
-    came. Then it can also turn out that somebody went on past a deletion, or did not, and every item in that part that a deletion names has to be asked
-    about. -/
-theorem quiet {t : Tables} {h : List Fact} (i : Fits t h) (f : Fact) (one : OneName (h ++ [f]))
-    (new : ∀ r, f = .rule r → (∀ y, Said h y → r.name ∉ y.told) ∧ ∀ s, Ruled h s → r.name ∉ s.heard) {n : Name}
-    (same : ∀ x, Said (h ++ [f]) x → Bears x n → (t.take [f]).1.acts.at x.name = t.acts.at x.name) :
-    (t.take [f]).1.cell n = t.cell n ∧ ∀ p, n ∈ (t.take [f]).1.page p ↔ n ∈ t.page p := by
-  have j := (take_right i [f] (fun _ => True) fun _ _ _ _ _ => trivial).1
-  have more : ∀ x, Said h x → Said (h ++ [f]) x := fun x s => ⟨List.mem_append_left _ s.1, s.2⟩
-  have old : ∀ x, Said (h ++ [f]) x → Bears x n → Said h x ∧ verdict (h ++ [f]) x = verdict h x := fun x sx b => by
-    obtain ⟨⟨_, v⟩, m, e⟩ := List.mem_map.mp ((j.acts.acts x.name x).mpr ⟨sx, rfl⟩)
-    cases e; rename_i x
-    have m' := same x sx b ▸ m
-    exact ⟨((i.acts.acts x.name x).mp (List.mem_map.mpr ⟨_, m', rfl⟩)).1, by rw [← i.right _ x v m', ← j.right _ x v m]⟩
-  have cell : Model.cell (h ++ [f]) n = Model.cell h n := cell_still more old fun x y sx g sy => by
-    cases f with
-    | said e => exact past_act one g y n
-    | rule r => exact past_rule (new r rfl).2 ((new r rfl).1 y sy) x n
-    | _ => exact Model.past_same (fun x => by rw [said_still fun _ q => by cases q]) (fun r => by rw [ruled_still fun _ q => by cases q]) ..
-  refine ⟨by rw [j.cell, i.cell, cell], fun p => ?_⟩
-  rw [j.page, i.page, Model.mem_page, Model.mem_page, cell]
-  refine and_congr_right fun _ => exists_congr fun x => ⟨fun ⟨sx, nx, q⟩ => ?_, fun ⟨sx, nx, q⟩ => ?_⟩
-  · have o := old x sx (.inl nx); exact ⟨o.1, nx, q.1, q.2.1, by rw [← Model.accepted_iff, ← o.2, Model.accepted_iff]; exact q.2.2⟩
-  · have o := old x (more x sx) (.inl nx); exact ⟨more x sx, nx, q.1, q.2.1, by rw [← Model.accepted_iff, o.2, Model.accepted_iff]; exact q.2.2⟩
+    · exact fun all s rs o m n hn => fun ⟨d, rd, q⟩ => all s (ups s rs) o m n hn ⟨d, ups d rd, q⟩
+    · intro all s rs o m n hn ⟨d, rd, od, e⟩
+      have rs := rules s rs o (.inl m)
+      exact all s rs o m n hn ⟨d, rules d rd od (.inr ⟨s, rs, o, e.symm ▸ hn⟩), od, e⟩
+  have reads : Model.stands (heardBy y k) y.author y.part .read none = Model.stands (heardBy y h) y.author y.part .read none := by
+    rw [Bool.eq_iff_iff, Model.stands_iff, Model.stands_iff]; exact Model.allowed_near fun r ab => (near r ab).symm
+  unfold Model.wentPast; rw [refused, hole, reads]
 
 /-! ### The library -/
 
@@ -491,7 +542,7 @@ theorem Fits.move {t : Tables} {h g : List Fact} (i : Fits t h) (e : h.eraseDups
   have same : ∀ f, f ∈ h ↔ f ∈ g := fun f => by rw [← List.mem_eraseDups, e, List.mem_eraseDups]
   have a : Said g = Said h := funext fun x => propext (and_congr_left fun _ => (same _).symm)
   have r : Ruled g = Ruled h := funext fun x => propext (and_congr_left fun _ => (same _).symm)
-  refine ⟨⟨e ▸ i.log, fun f => by rw [i.here, same], a ▸ i.acts, r ▸ i.rules, a ▸ r ▸ i.lacks, fun n q => by rw [i.contents, same], fun p x => ?_⟩, ?_⟩
+  refine ⟨⟨e ▸ i.log, fun f => by rw [i.here, same], a ▸ i.acts, r ▸ i.rules, a ▸ r ▸ i.lacks, fun n l q => by rw [i.contents, same], fun p x => ?_⟩, ?_⟩
   · rw [i.strange]; unfold Newer; rw [same]
   · intro n x v m; rw [i.right n x v m]; exact Model.verdict_same (fun x => by rw [a]) (fun x => by rw [r]) x
 theorem Fits.alike {s t : Tables} {h : List Fact} (i : Fits s h) (j : ∃ g, Fits t g) (e : s.log = t.log) : Fits t h :=

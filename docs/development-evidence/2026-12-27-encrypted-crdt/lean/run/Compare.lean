@@ -1,15 +1,17 @@
-import Quick
+import Told
 /-! The proof is about the definitions. This plays the compiled library against the compiled model on small histories made at random, and asks both every
-    question after everything that arrives and after every tidying.
+    question after everything that arrives and after every tidying. Beside the library runs an application that began with nothing and does what it is told.
+    After each step it has to have exactly what the model shows, and nothing may have been told that did not change.
 
     About two in three histories are thrown together: permissions, refusals and acts that refer to whatever came before, and now and then to what did not,
     to themselves, to another document or to a name that is taken, which nobody can do in earnest. In the others a note is deleted by somebody who is out,
     somebody goes on past that, or only says so, and later the deletion is taken in or not. All of it comes in random order, some of it twice, one by one
     or a few together.
 
-    To see whether this would notice anything, 46 versions of the method were tried that had one mistake each. It noticed all of them, a few of them only
-    after ten thousand histories. -/
-open Ecrdt
+    To see whether this would notice anything, 60 versions with one mistake each were tried: in the verdicts, in what is asked about again, in what there is to
+    show, and in how that is told. It noticed all of them, most within 500 histories, and the rarest within 10,000. That one forgets, when a rule comes
+    late, those deletions that rest on something. -/
+open Ecrdt Quick Told
 
 /-- A simple source of numbers that look random. The same start gives the same history. -/
 abbrev Dice := StateM UInt64
@@ -79,18 +81,23 @@ def thrown : Dice (List Fact) := do
   return all
 /-- Bob is out and deletes Alice's note, or Carol does, resting on something of Bob's. Somebody goes on past that. Then Alice says something about Bob.
     Here and there something is thrown in, changed or left out. In a few of them nobody was ever out, but two acts share a name (`bare`), and in a few what
-    is said about Bob, what he did and what was typed later are in another part than the note (`apart`). -/
+    is said about Bob, what he did and what was typed later are in another part than the note (`apart`). In some a rule about Dave comes before all others,
+    and whoever goes on past the deletion may leave it out of what they had heard of (`dave`). Now and then two rules share a name, or all but
+    that one act say little about what they had heard of. -/
 def goingPast (made : Bool) : Dice (List Fact) := do
   let M := Model.library
   let law (r : Rule) (l : List Fact) : List Fact := l ++ [.rule r]
   let let_ (w : Who) (k : Kind) (past : Bool) (new : Name) (take : List Name) (l : List Fact) := law (M.letIn (M.on l) w 0 k past new take) l
-  let start := let_ 2 .read (← odds 1 2) 3 [] (let_ 2 .write true 2 [] (let_ 1 .write true 1 [] []))
+  let dave ← odds 1 2
+  let start := let_ 2 .read (← odds 1 2) 3 [] (let_ 2 .write true 2 [] (let_ 1 .write true 1 [] (if dave then let_ 3 .read true 0 [] [] else [])))
   let note := start ++ [.said { M.write 0 (M.on start) 0 4 with needs := [] }]
   let bare ← odds 1 15
   let apart ← odds 1 12
-  let known ← if ← odds 1 6 then some_ [1, 2, 3] 1 2 else pure [1, 2, 3]
+  let known := if dave then [0, 1, 2, 3] else [1, 2, 3]
+  let known ← if ← odds 1 6 then some_ known 1 2 else pure known
   let end_ := if ← odds 1 3 then M.discard (M.on note) 1 0 5 [] else M.dismiss (M.on note) 1 0 5
   let out := if bare then note else law { end_ with heard := known } note
+  let out ← if ← odds 1 8 then pure (law { end_ with who := 3, heard := known } out) else pure out
   let below := bare || apart || (← odds 1 3)
   let twin := if bare || below && (← odds 1 6) then [Fact.said { name := 6, author := 3, needs := [6] }] else []
   let base := if below then Fact.said { M.write 1 (M.on note) 4 6 with needs := [] } :: twin else []
@@ -105,12 +112,14 @@ def goingPast (made : Bool) : Dice (List Fact) := do
   let on ← if made then pure (Fact.said (if back then M.bringBack me (M.on all) 4 9 else M.write me (M.on all) 4 9)) else any all 9
   let on ← match on with
     | .said y => do
-      let heard ← match ← (if bare then pure 2 else roll 8) with
-        | 0 | 1 => some_ y.heard 3 4
-        | 2 => some_ (if bare then [] else [5]) 1 2
-        | _ => pure y.heard
+      let (heard, permits) ← match ← (if bare then pure 2 else roll 9) with
+        | 0 | 1 => pure (← some_ y.heard 3 4, y.permits)
+        | 2 => pure (← some_ (if bare then [] else [5]) 1 2, y.permits)
+        | 3 | 5 => pure (y.heard.filter (· != 0), y.permits)
+        | 4 => pure (y.heard.filter (· != 3), y.permits ++ [3])
+        | _ => pure (y.heard, y.permits)
       let needs := if ← odds 1 5 then [] else y.needs
-      pure (Fact.said { y with heard, needs })
+      pure (Fact.said { y with heard, permits, needs })
     | f => pure f
   let all := all ++ [on]
   let all ← match ← roll (if bare then 2 else 5) with
@@ -121,11 +130,35 @@ def goingPast (made : Bool) : Dice (List Fact) := do
     | _ => pure (law { M.discard (M.on all) 1 0 10 [6, 7] with heard := (← some_ [1, 2, 3, 5] 2 3) } all)
   let more ← any all 11
   let all := if ← odds 1 3 then all ++ [more] else all
+  -- Sometimes whoever went on past it is put out too, and all that they did goes. Then the deletion hides the note again.
+  let all := if ← odds 1 5 then law (M.discard (M.on all) me 0 12 []) all else all
   let all := if !apart then all else all.map fun
     | .rule r => .rule (if r.who = 1 then { r with part := 1 } else r)
     | .said x => .said (if x.name = 6 || x.name = 9 then { x with part := 1 } else x)
     | f => f
+  let short ← roll 6
+  let all := if short > 1 then all else all.map fun
+    | .rule r => .rule (if short = 0 then { r with heard := r.heard.filter (· != 3) } else r)
+    | .said x => .said (if x.name = 9 then x else { x with heard := [] })
+    | f => f
   if ← odds 1 3 then some_ all 7 8 else return all
+
+/-- Two acts share a name in two parts, and one of them is erased. The erasure is refused, but tidying up drops the content. Only so does tidying change
+    what there is to show. -/
+def twins : Dice (List Fact) := do
+  let mut all : List Fact := [.said { name := 1, author := founder, makes := true },
+    .said { name := 1, author := (← roll 2), part := 1, makes := (← odds 1 2), lock := ((← roll 2 : Nat) : Int) }, .content 1 0 ((← roll 2 : Nat) : Int)]
+  if ← odds 2 3 then all := all ++ [.said { name := 2, author := founder, erases := [1] }]
+  for i in [3:6] do all := all ++ [← any all i]
+  return all
+
+/-- The two parts change places. Nearly everything above happens in the first. -/
+def turned : Fact → Fact
+  | .rule r => .rule { r with part := 1 - r.part }
+  | .said x => .said { x with part := 1 - x.part }
+  | .newer x => .newer { x with part := 1 - x.part }
+  | .draft x c => .draft { x with part := 1 - x.part } c
+  | f => f
 
 /-- What is asked, one question after the other. The first that is answered differently is named. -/
 def differs (M Q : Library) (m : M.State) (q : Q.State) (all : List Fact) (top : Nat) : Option String := Id.run do
@@ -164,9 +197,31 @@ def differs (M Q : Library) (m : M.State) (q : Q.State) (all : List Fact) (top :
     for w in who do for v in who do if M.digest w m v f != Q.digest w q v f then return some s!"digest {w} {v}"
   return none
 
+/-- What there is to show under this name to `me`, going by the model alone. -/
+def shown (m : Model.library.State) (me : Who) (acts : List Edit) (n : Name) : Look :=
+  let M := Model.library
+  { cell := M.cell m n
+    on := [0, 1].filter fun p => (M.page m p).contains n
+    shows := [0, 1].filter (M.shows m n)
+    credits := [0, 1, 2, 3].filter (M.credits m n)
+    mine := everyVerdict.filter fun v => acts.any fun e => e.name == n && e.author == me && e.doc == home && M.holds m (.said e) && M.verdict m e == v }
+/-- What is wrong with what an application was told, if anything. `was` is what it had and `a` what it has, `old` and `now` are what the model showed for
+    each name before and shows now, and `m` and `m'` are the model before and now. -/
+def misled (m m' : Model.library.State) (old now : List Look) (a : Screen) (told : List Change) : Option String := Id.run do
+  let M := Model.library
+  for p in [0, 1] do if a.page p != M.page m' p then return some s!"told page {p}"
+  for (l, n) in now.zipIdx do if a.look n != l then return some s!"told look {n}"
+  let changed := (now.zipIdx.filter fun (l, n) => l != old.getD n {}).map fun (_, n) => (0, 0, n)
+  let pages := fun i (a b : Model.library.State) => [0, 1].flatMap fun p => ((M.page a p).filter fun n => !(M.page b p).contains n).map (i, p, ·)
+  let right := changed ++ pages 1 m m' ++ pages 2 m' m
+  let all := told.map Kept.what
+  if all.length != right.length || all.any fun c => !right.contains c then return some "told what did not change"
+  return none
+
 /-- What the histories were like, to see that they are not all about nothing. -/
 structure Seen where
   steps : Nat := 0
+  told : Nat := 0
   counted : Nat := 0
   refused : Nat := 0
   waiting : Nat := 0
@@ -176,14 +231,19 @@ structure Seen where
   twice : Nat := 0
   deriving Repr
 /-- Plays one history on one device, and stops at the first difference. -/
-def play (Q : Library) (seed : Nat) (seen : Seen) : Seen × Option String := Id.run do
+def play (seed : Nat) (seen : Seen) : Seen × Option String := Id.run do
   let M := Model.library
   let ((all, order, me), _) := (do
-    let all ← match ← roll 6 with
-      | 0 => goingPast true
-      | 1 => goingPast false
+    let all ← match ← roll 24 with
+      | 0 | 1 | 2 | 3 => goingPast true
+      | 4 | 5 | 6 | 7 => goingPast false
+      | 8 => twins
       | _ => thrown
+    let all := if ← odds 1 6 then all.map turned else all
     let order ← shuffled (all ++ (← some_ all 1 8))
+    -- Sometimes one rule comes after everything else.
+    let rule ← pick (all.filter fun | .rule _ => true | _ => false) (.junk 0)
+    let order := if ← odds 1 4 then order.filter (· != rule) ++ [rule] else order
     let me ← roll 4
     let mut steps : List Step := []
     let mut rest := order
@@ -194,15 +254,24 @@ def play (Q : Library) (seed : Nat) (seen : Seen) : Seen × Option String := Id.
       rest := rest.drop k
       if ← odds 1 8 then steps := steps ++ [.forget]
     return (all, steps ++ [.forget, .take { facts := all }], me) : Dice _).run (UInt64.ofNat seed * 0xD1342543DE82EF95 + 77)
+  let Q := Told.library me
   let mut m := M.start
   let mut q := Q.start
+  let mut screen : Screen := {}
+  let mut looks : List Look := []
   let mut seen := seen
   let top := 13
+  let acts := all.filterMap fun | .said x => some x | _ => none
   for step in order do
-    m := M.live me m [step]
-    q := Q.live me q [step]
-    seen := { seen with steps := seen.steps + 1 }
-    if let some what := differs M Q m q all top then return (seen, some what)
+    let m' := M.live me m [step]
+    let (q', told) := tell me q step
+    screen := told.foldl Change.on screen
+    seen := { seen with steps := seen.steps + 1, told := seen.told + told.size }
+    if let some what := differs M Q m' q' all top then return (seen, some what)
+    if [0, 1].any fun p => Quick.library.page (down q') p != M.page m' p then return (seen, some "the page from the tables")
+    let now := (List.range (top + 1)).map (shown m' me acts)
+    if let some what := misled m m' looks now screen told.toList then return (seen, some what)
+    m := m'; q := q'; looks := now
   let acts := (Model.acts m).eraseDups
   let cells := (List.range top).map (M.cell m)
   return ({ seen with
@@ -220,10 +289,10 @@ def main (args : List String) : IO UInt32 := do
   let mut seen : Seen := {}
   let mut different := 0
   for seed in [first:first + count] do
-    let (s, what) := play Quick.library seed seen
+    let (s, what) := play seed seen
     seen := s
     if let some what := what then
       different := different + 1
       if different ≤ 5 then IO.println s!"history {seed}: {what}"
-  IO.println s!"{count} histories from {first} on, asked after each of {seen.steps} steps, {different} answered differently. At the end {seen.counted} acts counted, {seen.refused} were refused, {seen.waiting} waited, {seen.hidden} items were hidden, {seen.erased} erased, {seen.past} deletions counted that somebody had gone past, and {seen.twice} histories used a name twice."
+  IO.println s!"{count} histories from {first} on, asked after each of {seen.steps} steps, {seen.told} changes told, {different} answered differently. At the end {seen.counted} acts counted, {seen.refused} were refused, {seen.waiting} waited, {seen.hidden} items were hidden, {seen.erased} erased, {seen.past} deletions counted that somebody had gone past, and {seen.twice} histories used a name twice."
   return if different = 0 then 0 else 1

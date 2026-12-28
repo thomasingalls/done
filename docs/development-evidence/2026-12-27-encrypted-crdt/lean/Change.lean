@@ -172,19 +172,22 @@ theorem gone_known {h : List Fact} {n : Name} (g : goneForGood h n = true) : ∃
   obtain ⟨x, _, _, er, _, _, _, all⟩ := (gone_iff h n).mp g
   obtain ⟨y, sy, ny, _⟩ := all n (List.mem_append.mpr (.inr er)); exact ⟨y, sy, ny⟩
 /-- What is gone for good is erased, if it ever counted. -/
-theorem gone_erased {h : List Fact} (one : OneName h) {n : Name} (g : goneForGood h n = true) : cell h n ≠ .present ∧ cell h n ≠ .hidden := by
+theorem gone_erased_of {h : List Fact} (one : ∀ x y, Said h x → Said h y → x.name = y.name → x = y) {n : Name} (g : goneForGood h n = true) :
+    cell h n ≠ .present ∧ cell h n ≠ .hidden := by
   obtain ⟨x, sx, au, er, ne, un, wm, all⟩ := (gone_iff h n).mp g
   have gx : Good h x := by
     refine .build wm ?_ (.inl au) (fun _ => .inl au) (fun m hm => ?_) (fun m hm => by rw [ne] at hm; cases hm)
     · intro t st
       refine ⟨fun q => ?_, fun q => by rw [un] at q; cases q⟩
       obtain ⟨y, sy, ny, py⟩ := all _ q
-      rw [one.said st sy ny.symm]; exact py
+      rw [one _ _ st sy ny.symm]; exact py
     · obtain ⟨y, sy, ny, _⟩ := all m hm; exact ⟨y, sy, ny⟩
   have e := erased_iff.mpr ⟨x, sx, gx, er⟩
   refine ⟨fun p => ?_, fun p => ?_⟩
   · have := (cell_present.mp p).2.1; rw [e] at this; cases this
   · have := (cell_hidden.mp p).2.1; rw [e] at this; cases this
+theorem gone_erased {h : List Fact} (one : OneName h) {n : Name} (g : goneForGood h n = true) : cell h n ≠ .present ∧ cell h n ≠ .hidden :=
+  gone_erased_of (fun _ _ => one.said) g
 theorem gone_not_present {h : List Fact} (one : OneName h) {n : Name} (g : goneForGood h n = true) : cell h n ≠ .present := (gone_erased one g).1
 theorem gone_mono {a b : List Fact} (sub : ∀ x, Said a x → Said b x) {n : Name} (g : goneForGood a n = true) : goneForGood b n = true := by
   rw [gone_iff] at g ⊢
@@ -527,17 +530,18 @@ theorem under_mono {a b : List Fact} (sub : ∀ x, Said a x → Said b x) {e y :
 theorem mentions_by {v : Edit} {h : List Fact} {e : Edit} {n : Name} (off : ¬ Mentions h e n) : ¬ Mentions (heardBy v h) e n :=
   fun ⟨y, u, m⟩ => off ⟨y, under_mono (fun _ => said_by.mp) u, m⟩
 /-- Whatever something that counts rests on counts too. -/
-theorem under_good {h : List Fact} (one : OneName h) {e y : Edit} (g : Good h e) (u : Under h e y) : Good h y := by
+theorem under_good_of {h : List Fact} (one : ∀ x y, Said h x → Said h y → x.name = y.name → x = y) {e y : Edit} (g : Good h e) (u : Under h e y) : Good h y := by
   rcases u with rfl | ⟨r, sy⟩
   · exact g
   · generalize hn : y.name = n at r
     induction r with
     | here e n need =>
       obtain ⟨z, sz, nz, gz⟩ := g.isMet n need
-      exact one.said sz sy (nz.trans hn.symm) ▸ gz
+      exact one z y sz sy (nz.trans hn.symm) ▸ gz
     | there e x n need said _ ih =>
       obtain ⟨z, sz, nz, gz⟩ := g.isMet _ need
-      exact ih (one.said sz said nz ▸ gz) hn
+      exact ih (one z x sz said nz ▸ gz) hn
+theorem under_good {h : List Fact} (one : OneName h) {e y : Edit} (g : Good h e) (u : Under h e y) : Good h y := under_good_of (fun _ _ => one.said) g u
 theorem known_append {a b : List Fact} {n : Name} (k : Known a n) : Known (a ++ b) n := by
   obtain ⟨x, sx, nx⟩ := k; exact ⟨x, said_append.mpr (.inl sx), nx⟩
 /-- Permission goes on holding when more arrives, unless an ending does. -/

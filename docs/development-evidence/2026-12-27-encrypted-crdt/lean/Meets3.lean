@@ -1,7 +1,8 @@
 import Meets1
 import Meets2
-import Quick
-/-! All 114 statements at once, for the model, and for any library that answers as another one does that keeps them. So also for the quick one. -/
+import Told
+/-! All 114 statements at once, for the model, and for any library that answers as another one does that keeps them. So also for the quick one, and for the
+    one that keeps the page as well. -/
 namespace Ecrdt
 
 /-- The 114 statements about a whole library. -/
@@ -292,6 +293,8 @@ theorem Quick.Answers.meets {Q M : Library} {of : M.State → Q.State} (a : Quic
     exact fun one e w => have r := q one e w; ⟨r.1, r.2.1, fun g => congrArg of (r.2.2 g)⟩
 /-- **The quick library keeps all 114.** -/
 theorem Quick.meets : Meets Quick.library := Quick.answers.meets Model.meets
+/-- **So does the one that keeps the page and says what changed**, on the device of anybody. -/
+theorem Quick.Told.meets (me : Who) : Meets (Quick.Told.library me) := have ⟨_, a⟩ := Quick.Told.answers me; a.meets Quick.meets
 
 /-- The model, except that it keeps only the act that came first under each name. That would be simpler. -/
 def keepFirst (s : List Fact) (p : Parcel) : List Fact := p.facts.foldl (fun s f => match f with

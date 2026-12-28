@@ -14,6 +14,10 @@ variable {κ α : Type} [BEq κ] [Hashable κ] [LawfulBEq κ]
 omit [LawfulBEq κ] in
 theorem at_empty (k : κ) : Many.at ({} : Many κ α) k = [] := Std.HashMap.getD_empty
 theorem at_insert {m : Many κ α} {k j : κ} {l : List α} : Many.at (m.insert k l) j = if k == j then l else m.at j := Std.HashMap.getD_insert
+theorem getD_inPlace {m : Std.HashMap κ α} {d : α} {k j : κ} {f : α → α} : (inPlace m d k f).getD j d = if k == j then f (m.getD k d) else m.getD j d := by
+  unfold inPlace; rw [Std.HashMap.getD_alter, Option.getD_some, ← Std.HashMap.getD_eq_getD_getElem?]
+theorem at_filter {m : Many κ α} {p : κ → Bool} (k : κ) : Many.at (m.filter fun k _ => p k) k = if p k then m.at k else [] := by
+  unfold Many.at; rw [Std.HashMap.getD_filter', Std.HashMap.getD_eq_getD_getElem?]; cases m[k]? <;> simp [Option.filter] <;> split <;> rfl
 theorem mem_add {m : Many κ α} {x y : α} {k j : κ} : y ∈ (m.add x k).at j ↔ (y = x ∧ j = k) ∨ y ∈ m.at j := by
   unfold Many.add; rw [at_insert]
   by_cases e : k = j
@@ -39,25 +43,31 @@ theorem mem_addNames {n : Name} {l : List Name} : ∀ {s : Names}, n ∈ addName
   induction l with
   | nil => simp
   | cons m l ih => intro s; rw [List.foldl_cons, ih, mem_names_insert, List.mem_cons]; exact ⟨fun q => by rcases q with (q | q) | q <;> simp [q], fun q => by rcases q with q | q | q <;> simp [q]⟩
+theorem mem_sorted {n : Name} {l : List Name} : n ∈ sorted l ↔ n ∈ l := by
+  unfold sorted; rw [Std.TreeSet.mem_toList, mem_addNames, or_iff_right not_mem_none]
 theorem names_sorted (s : Names) : s.toList.Pairwise (· < ·) := s.ordered_toList.imp fun q => Nat.compare_eq_lt.mp q
 theorem mem_listed {s : Names} {n : Name} : n ∈ s.toList ↔ n ∈ s := Std.TreeSet.mem_toList
-/-- Two lists that go up and hold the same names are the same list. -/
-theorem same_sorted : ∀ {a b : List Name}, a.Pairwise (· < ·) → b.Pairwise (· < ·) → (∀ n, n ∈ a ↔ n ∈ b) → a = b
+/-- Two lists that go up, by whatever puts one thing before another, and that hold the same are the same list. -/
+theorem one_order {α : Type} {up : α → α → Prop} (one : ∀ a b, up a b → ¬ up b a) :
+    ∀ {a b : List α}, a.Pairwise up → b.Pairwise up → (∀ n, n ∈ a ↔ n ∈ b) → a = b
   | [], [], _, _, _ => rfl
   | [], y :: _, _, _, s => absurd ((s y).mpr List.mem_cons_self) List.not_mem_nil
   | x :: _, [], _, _, s => absurd ((s x).mp List.mem_cons_self) List.not_mem_nil
   | x :: a, y :: b, pa, pb, s => by
     rw [List.pairwise_cons] at pa pb
+    have apart : ∀ {n m}, up n m → m ≠ n := fun u e => one _ _ u (e ▸ u)
     have e : x = y := by
       rcases List.mem_cons.mp ((s x).mp List.mem_cons_self) with e | m
       · exact e
       · rcases List.mem_cons.mp ((s y).mpr List.mem_cons_self) with e | m'
         · exact e.symm
-        · exact absurd (pb.1 x m) (Nat.lt_asymm (pa.1 y m'))
+        · exact absurd (pb.1 x m) (one _ _ (pa.1 y m'))
     subst e
-    rw [same_sorted pa.2 pb.2 fun n => ⟨fun m => ?_, fun m => ?_⟩]
-    · exact (List.mem_cons.mp ((s n).mp (List.mem_cons_of_mem _ m))).resolve_left (Nat.ne_of_gt (pa.1 n m))
-    · exact (List.mem_cons.mp ((s n).mpr (List.mem_cons_of_mem _ m))).resolve_left (Nat.ne_of_gt (pb.1 n m))
+    rw [one_order one pa.2 pb.2 fun n => ⟨fun m => ?_, fun m => ?_⟩]
+    · exact (List.mem_cons.mp ((s n).mp (List.mem_cons_of_mem _ m))).resolve_left (apart (pa.1 n m))
+    · exact (List.mem_cons.mp ((s n).mpr (List.mem_cons_of_mem _ m))).resolve_left (apart (pb.1 n m))
+theorem same_sorted {a b : List Name} (pa : a.Pairwise (· < ·)) (pb : b.Pairwise (· < ·)) (s : ∀ n, n ∈ a ↔ n ∈ b) : a = b :=
+  one_order (fun _ _ => Nat.lt_asymm) pa pb s
 theorem listed_eq {s : Names} {l : List Name} (q : ∀ n, n ∈ s ↔ n ∈ l) : s.toList = inOrder l :=
   same_sorted (names_sorted s) (Model.inOrder_sorted l) fun n => by rw [mem_listed, q, mem_inOrder]
 theorem sorted_eq (l : List Name) : sorted l = inOrder l := listed_eq fun n => by rw [mem_addNames]; simp
@@ -308,11 +318,15 @@ structure ActsIn (S : Edit → Prop) (t : Tables) : Prop where
   citers : ∀ n x, x ∈ t.citers.at n ↔ S x ∧ n ∈ x.permits
   theirs : ∀ n x, x ∈ t.theirs.at n ↔ S x ∧ n = (x.author, x.part)
   erasures : ∀ x, x ∈ t.erasures ↔ S x ∧ x.erases ≠ [] ∧ wellMade x = true
+  cutters : ∀ n x, x ∈ t.cutters.at n ↔ S x ∧ x.hides ≠ [] ∧ n = (x.author, x.part)
+  leaning : ∀ x, x ∈ t.leaning ↔ S x ∧ x.hides ≠ [] ∧ x.needs ≠ []
   top : ∀ x, S x → x.name ≤ t.top
+  twice : t.twice = false ↔ ∀ x y, S x → S y → x.name = y.name → x = y
   counting : ∀ p n, n ∈ t.counting.getD p ∅ ↔ ∃ x, (x, Verdict.accepted) ∈ t.acts.at n ∧ x.part = p
 structure RulesIn (R : Rule → Prop) (t : Tables) : Prop where
   rules : ∀ n r, r ∈ t.rules.at n ↔ R r ∧ r.On r.part ∧ r.name = n
   rights : ∀ w p k, RightOf R w p k (t.right w p k)
+  refused : ∀ p w, w ∈ t.refused.at p ↔ (t.right w p .write).no ≠ []
   news : ∀ p n, n ∈ t.news.getD p ∅ ↔ ∃ r, R r ∧ r.On p ∧ r.name = n
   said : ∀ n q, q ∈ t.said.at n ↔ ∃ r, q = hold r ∧ R r ∧ n = (r.by_, r.who, r.part)
   clashing : ∀ w, w ∈ t.clashing ↔ ∃ r d, R r ∧ R d ∧ r.by_ = w ∧ clash r d = true
@@ -329,7 +343,7 @@ structure Filed (t : Tables) (h : List Fact) : Prop where
   acts : ActsIn (Said h) t
   rules : RulesIn (Ruled h) t
   lacks : Lacks (Said h) (Ruled h) t
-  contents : ∀ n q, q ∈ t.contents.at n ↔ Fact.content n q.1 q.2 ∈ h
+  contents : ∀ n l q, q ∈ t.contents.at (n, l) ↔ lockOf q.1 q.2 = l ∧ Fact.content n q.1 q.2 ∈ h
   strange : ∀ p x, x ∈ t.strange.at p ↔ Newer h x ∧ x.part = p
 
 theorem Filed.empty : Filed {} [] := by
@@ -339,9 +353,11 @@ theorem Filed.empty : Filed {} [] := by
   · rfl
   · simp
   · constructor <;> intros <;> first | exact absurd ‹_› (s _) | simp [s, at_empty]
-  · refine ⟨?_, fun w p k => ?_, ?_, ?_, ?_⟩
+  · have none : ∀ w p k, ({} : Tables).right w p k = {} := fun _ _ _ => Std.HashMap.getD_empty
+    refine ⟨?_, fun w p k => ?_, ?_, ?_, ?_, ?_⟩
     · intros; simp [r, at_empty]
-    · rw [show ({} : Tables).right w p k = {} from Std.HashMap.getD_empty]; exact .none fun x q => absurd q (r x)
+    · rw [none]; exact .none fun x q => absurd q (r x)
+    · intros; rw [none]; simp [at_empty]
     all_goals intros; simp [r, at_empty]
   · constructor <;> intros <;> simp_all [at_empty]
   · intros; simp [at_empty]
@@ -391,7 +407,41 @@ theorem ActsIn.file (a : ActsIn S t) (x : Edit) (new : ¬ S x) : ActsIn (fun y =
     · rename_i yes
       rw [List.mem_cons, old, or_and_right]; refine or_congr ⟨fun e => ⟨e, ?_⟩, And.left⟩ Iff.rfl
       rw [Bool.or_eq_true, not_or, List.isEmpty_iff] at yes; exact e ▸ ⟨yes.1, by simpa using yes.2⟩
+  cutters n y := by
+    show y ∈ (if _ then t.cutters else t.cutters.add x (x.author, x.part)).at n ↔ _
+    have old := a.cutters n y
+    split
+    · rename_i no; rw [List.isEmpty_iff] at no
+      rw [old, or_and_right]; exact (or_iff_right fun ⟨e, ne, _⟩ => ne (e ▸ no)).symm
+    · rename_i yes; rw [List.isEmpty_iff] at yes
+      rw [mem_add, old, or_and_right]; exact or_congr (and_congr_right fun e => by subst e; simp [yes]) Iff.rfl
+  leaning y := by
+    show y ∈ (if _ then t.leaning else x :: t.leaning) ↔ _
+    have old := a.leaning y
+    split
+    · rename_i no
+      rw [old, or_and_right]; refine (or_iff_right ?_).symm
+      rintro ⟨rfl, a, b⟩; simp [a, b] at no
+    · rename_i yes
+      rw [Bool.or_eq_true, not_or, List.isEmpty_iff, List.isEmpty_iff] at yes
+      rw [List.mem_cons, old, or_and_right]; exact or_congr ⟨fun e => ⟨e, e ▸ yes⟩, And.left⟩ Iff.rfl
   top y sy := sy.elim (fun e => e ▸ Nat.le_max_right _ _) fun sy => Nat.le_trans (a.top y sy) (Nat.le_max_left _ _)
+  twice := by
+    simp only [Tables.fileAct, Bool.or_eq_false_iff, Bool.not_eq_false', List.isEmpty_iff, a.twice]
+    have none : t.acts.at x.name = [] ↔ ∀ w, S w → w.name ≠ x.name := by
+      constructor
+      · intro e w sw q; have m := (a.acts _ w).mpr ⟨sw, q⟩; rw [e] at m; cases m
+      · intro all; cases e : t.acts.at x.name with
+        | nil => rfl
+        | cons q l => have := (a.acts x.name q.1).mp (by rw [e]; exact List.mem_cons_self); exact absurd this.2 (all _ this.1)
+    rw [none]
+    constructor
+    · rintro ⟨one, free⟩ y z (rfl | sy) (rfl | sz) e
+      · rfl
+      · exact absurd e.symm (free z sz)
+      · exact absurd e (free y sy)
+      · exact one y z sy sz e
+    · exact fun one => ⟨fun y z sy sz => one y z (.inr sy) (.inr sz), fun w sw e => new (one w x (.inr sw) (.inl rfl) e ▸ sw)⟩
   counting p n := by
     show n ∈ t.counting.getD p ∅ ↔ ∃ y, (y, _) ∈ (t.acts.add (x, .waiting .missing) x.name).at n ∧ _
     rw [a.counting]; refine exists_congr fun y => and_congr_left fun _ => ?_
@@ -437,18 +487,37 @@ theorem RulesIn.file (a : RulesIn R t) {r : Rule} : RulesIn (fun s => s = r ∨ 
   split
   · rename_i o
     have o : r.On r.part := (on_iff r _).mp o
-    refine ⟨fun n s => ?_, fun w p k => ?_, fun p n => ?_, said, old⟩
+    have right : ∀ w p k, ((t.fileSaid (hold r)).fileRule (hold r)).right w p k =
+        if ((r.who, r.part, r.kind) == (w, p, k)) = true then (t.right r.who r.part r.kind).add (hold r) else t.right w p k := fun w p k =>
+      Std.HashMap.getD_insert
+    refine ⟨fun n s => ?_, fun w p k => ?_, fun p w => ?_, fun p n => ?_, said, old⟩
     · show s ∈ (t.rules.add r r.name).at n ↔ _
       rw [mem_add, a.rules, or_and_right]
       exact or_congr ⟨fun ⟨e, q⟩ => ⟨e, e ▸ o, e ▸ q.symm⟩, fun ⟨e, _, q⟩ => ⟨e, e ▸ q.symm⟩⟩ Iff.rfl
-    · show RightOf _ w p k (Std.HashMap.getD (t.rights.insert (r.who, r.part, r.kind) _) (w, p, k) {})
-      rw [Std.HashMap.getD_insert]
-      split
+    · rw [right]; split
       · rename_i e; rw [beq_iff_eq] at e; cases e
         exact (a.rights ..).add ⟨o, rfl, rfl⟩
       · rename_i e
         have off : ¬ About r w p k := fun ab => e (by rw [beq_iff_eq, ab.1.2.1, ab.2.1, ab.2.2])
         exact (a.rights w p k).skip off
+    · -- The first refusal of the right to change that part is the moment to write this down.
+      show w ∈ (if (!r.allow && r.kind == .write && (t.right r.who r.part .write).no.isEmpty) = true then t.refused.add r.who r.part else t.refused).at p ↔ _
+      rw [right]
+      have added : ((t.right r.who r.part r.kind).add (hold r)).no ≠ [] ↔ r.allow = false ∨ (t.right r.who r.part r.kind).no ≠ [] := by
+        unfold Right.add; cases e : r.allow <;> simp [hold, e]
+      by_cases e : (r.who, r.part, r.kind) = (w, p, Kind.write)
+      · rw [ite_eq_left (beq_iff_eq.mpr e), added]
+        obtain ⟨rfl, q⟩ := Prod.mk.inj e; obtain ⟨rfl, k⟩ := Prod.mk.inj q
+        rw [k]; have old := a.refused r.part r.who
+        split
+        · rename_i c; simp only [Bool.and_eq_true, Bool.not_eq_true'] at c
+          rw [mem_add]; exact ⟨fun _ => .inl c.1.1, fun _ => .inl ⟨rfl, rfl⟩⟩
+        · rename_i c; rw [old]; simp at c ⊢; grind
+      · rw [ite_eq_right fun q => e (beq_iff_eq.mp q), ← a.refused]
+        split
+        · rename_i c; simp only [Bool.and_eq_true, beq_iff_eq] at c
+          rw [mem_add]; exact or_iff_right fun q => e (by rw [q.1, q.2, c.1.2])
+        · exact Iff.rfl
     · show n ∈ (t.news.insert r.part _).getD p ∅ ↔ _
       rw [Std.HashMap.getD_insert]
       split
@@ -462,7 +531,7 @@ theorem RulesIn.file (a : RulesIn R t) {r : Rule} : RulesIn (fun s => s = r ∨ 
         exact ⟨fun ⟨s, a, b⟩ => ⟨s, .inr a, b⟩, fun ⟨s, a, b, c⟩ => ⟨s, a.resolve_left fun q => e (by rw [beq_iff_eq, ← q]; exact b.2.1), b, c⟩⟩
   · rename_i o
     have off : ∀ p, ¬ r.On p := fun p q => o ((on_iff r _).mpr (q.2.1.symm ▸ q))
-    refine ⟨fun n s => ?_, fun w p k => (a.rights w p k).skip fun ab => off p ab.1, fun p n => ?_, said, old⟩
+    refine ⟨fun n s => ?_, fun w p k => (a.rights w p k).skip fun ab => off p ab.1, a.refused, fun p n => ?_, said, old⟩
     · show s ∈ t.rules.at n ↔ _
       rw [a.rules, or_and_right]; exact (or_iff_right fun q => off _ (q.1 ▸ q.2.1)).symm
     · show n ∈ t.news.getD p ∅ ↔ _
@@ -513,7 +582,7 @@ theorem doc_ne {n : Nat} (d : n ≠ home) : (n == home) = false := by simpa usin
 /-- Writing one new fact down leaves everything written down where it should be. -/
 theorem Filed.file {t : Tables} {h : List Fact} (i : Filed t h) {f : Fact} (new : f ∉ h) : Filed (t.file f) (h ++ [f]) := by
   have done : ∀ s : Tables, s = t.fileFact f → s.log = t.log → s.here = t.here → ActsIn (Said (h ++ [f])) s → RulesIn (Ruled (h ++ [f])) s →
-      Lacks (Said (h ++ [f])) (Ruled (h ++ [f])) s → (∀ n q, q ∈ s.contents.at n ↔ Fact.content n q.1 q.2 ∈ h ++ [f]) →
+      Lacks (Said (h ++ [f])) (Ruled (h ++ [f])) s → (∀ n l q, q ∈ s.contents.at (n, l) ↔ lockOf q.1 q.2 = l ∧ Fact.content n q.1 q.2 ∈ h ++ [f]) →
       (∀ p x, x ∈ s.strange.at p ↔ Newer (h ++ [f]) x ∧ x.part = p) → Filed (t.file f) (h ++ [f]) := by
     rintro _ rfl l e a b c d g
     refine ⟨?_, fun g => ?_, { a with }, { b with }, { c with }, d, g⟩
@@ -521,8 +590,8 @@ theorem Filed.file {t : Tables} {h : List Fact} (i : Filed t h) {f : Fact} (new 
       rw [l, Array.toList_push, i.log, List.eraseDups_append]; simp [List.removeAll, new, List.eraseDups_cons]
     · show g ∈ (t.fileFact f).here.insert f ↔ _
       rw [e, Std.HashSet.mem_insert, i.here, List.mem_append, List.mem_singleton, beq_iff_eq, or_comm, eq_comm (a := f)]
-  have contents : (∀ n c k, f ≠ .content n c k) → ∀ n q, q ∈ t.contents.at n ↔ Fact.content n q.1 q.2 ∈ h ++ [f] := fun no n q => by
-    rw [i.contents, List.mem_append, List.mem_singleton]; exact (or_iff_left fun e => no _ _ _ e.symm).symm
+  have contents : (∀ n c k, f ≠ .content n c k) → ∀ n l q, q ∈ t.contents.at (n, l) ↔ lockOf q.1 q.2 = l ∧ Fact.content n q.1 q.2 ∈ h ++ [f] := fun no n l q => by
+    rw [i.contents, List.mem_append, List.mem_singleton]; exact and_congr_right fun _ => (or_iff_left fun e => no _ _ _ e.symm).symm
   have strange : (∀ x, f = .newer x → x.doc ≠ home) → ∀ p x, x ∈ t.strange.at p ↔ Newer (h ++ [f]) x ∧ x.part = p := fun no p x => by
     rw [i.strange]; unfold Newer; rw [List.mem_append, List.mem_singleton]
     exact and_congr_left fun _ => and_congr_left fun d => (or_iff_left fun e => no x e.symm d).symm
@@ -551,11 +620,10 @@ theorem Filed.file {t : Tables} {h : List Fact} (i : Filed t h) {f : Fact} (new 
   | content n c k =>
     have a := said_still (h := h) (f := .content n c k) fun _ q => by cases q
     have r := ruled_still (h := h) (f := .content n c k) fun _ q => by cases q
-    refine done { t with contents := t.contents.add (c, k) n } rfl rfl rfl (a ▸ { i.acts with }) (r ▸ { i.rules with }) (a ▸ r ▸ { i.lacks with })
-      (fun m q => ?_) (strange fun _ q => by cases q)
-    show q ∈ (t.contents.add (c, k) n).at m ↔ _
-    rw [mem_add, i.contents, List.mem_append, List.mem_singleton, Fact.content.injEq, or_comm]
-    exact or_congr Iff.rfl ⟨fun ⟨e, m⟩ => by rw [e]; exact ⟨m, rfl, rfl⟩, fun ⟨m, e, e'⟩ => ⟨by rw [← e, ← e'], m⟩⟩
+    refine done { t with contents := t.contents.add (c, k) (n, lockOf c k) } rfl rfl rfl (a ▸ { i.acts with }) (r ▸ { i.rules with }) (a ▸ r ▸ { i.lacks with })
+      (fun m l q => ?_) (strange fun _ q => by cases q)
+    show q ∈ (t.contents.add (c, k) (n, lockOf c k)).at (m, l) ↔ _
+    rw [mem_add, i.contents, List.mem_append, List.mem_singleton, Fact.content.injEq, Prod.mk.injEq]; obtain ⟨d, s⟩ := q; grind
   | newer x =>
     have a := said_still (h := h) (f := .newer x) fun _ q => by cases q
     have r := ruled_still (h := h) (f := .newer x) fun _ q => by cases q
@@ -581,7 +649,7 @@ theorem Filed.again {t : Tables} {h : List Fact} (i : Filed t h) {f : Fact} (old
     rw [List.mem_append, List.mem_singleton]; exact or_iff_left_of_imp fun e => e ▸ old
   have a : Said (h ++ [f]) = Said h := funext fun x => by unfold Said; rw [m]
   have r : Ruled (h ++ [f]) = Ruled h := funext fun x => by unfold Ruled; rw [m]
-  refine ⟨?_, fun g => by rw [m, i.here], a ▸ i.acts, r ▸ i.rules, a ▸ r ▸ i.lacks, fun n q => by rw [m, i.contents], fun p x => ?_⟩
+  refine ⟨?_, fun g => by rw [m, i.here], a ▸ i.acts, r ▸ i.rules, a ▸ r ▸ i.lacks, fun n l q => by rw [m, i.contents], fun p x => ?_⟩
   · rw [i.log, List.eraseDups_append]; simp [List.removeAll, old]
   · rw [i.strange]; unfold Newer; rw [m]
 
@@ -618,7 +686,7 @@ theorem mem_count {n : Name} {l : List (Edit × Verdict)} {p : Part} {m : Name} 
       by_cases inn : p ∈ ps
       · rw [ite_eq_left ⟨inn, rfl⟩, ite_eq_left ⟨List.mem_cons_of_mem _ inn, rfl⟩]
       · rw [ite_eq_right fun q => inn q.1]
-        unfold count; rw [Std.HashMap.getD_insert]
+        unfold count; rw [getD_inPlace]
         by_cases ap : a = p
         · subst ap
           rw [ite_eq_left (beq_self_eq_true _), ite_eq_left (show a ∈ a :: ps ∧ m = m from ⟨List.mem_cons_self, rfl⟩), ← some]
@@ -627,7 +695,7 @@ theorem mem_count {n : Name} {l : List (Edit × Verdict)} {p : Part} {m : Name} 
           · rename_i q; rw [Bool.not_eq_true] at q; rw [q, mem_names_erase]; simp
         · rw [ite_eq_right (by simpa using ap), ite_eq_right fun q => (List.mem_cons.mp q.1).elim (fun e => ap e.symm) inn]
     · rw [ite_eq_right fun q => e q.2, ite_eq_right fun q => e q.2]
-      unfold count; rw [Std.HashMap.getD_insert]
+      unfold count; rw [getD_inPlace]
       split
       · rename_i ap; rw [beq_iff_eq] at ap; subst ap
         split
@@ -761,6 +829,43 @@ theorem settle_right {h : List Fact} {P : Name → Prop} (up : ∀ y, Said h y �
           by_cases e : x.name = n
           · exact .inl e
           · exact .inr fun hm => no (mem_names_erase.mpr ⟨e, hm⟩)
+/-- `t` came from `s`, and whatever differs under some name in the acts was noted. What was noted since is one of `new`. -/
+structure Noting (s t : Tables) (new : Name → Prop) : Prop where
+  rest : ∀ n, (∀ b, (n, b) ∉ t.fresh) → (∀ b, (n, b) ∉ s.fresh) ∧ t.acts.at n = s.acts.at n
+  /-- Where nothing says that an act had counted, whatever counted there still counts. -/
+  keep : ∀ n, (n, true) ∉ t.fresh → (n, true) ∉ s.fresh ∧ ∀ x, (x, Verdict.accepted) ∈ s.acts.at n → (x, Verdict.accepted) ∈ t.acts.at n
+  only : ∀ q ∈ t.fresh, q ∈ s.fresh ∨ new q.1
+theorem Noting.trans {r s t : Tables} {p q : Name → Prop} (a : Noting r s p) (b : Noting s t q) : Noting r t fun n => p n ∨ q n where
+  rest n no := have x := b.rest n no; have y := a.rest n x.1; ⟨y.1, x.2.trans y.2⟩
+  keep n no := have x := b.keep n no; have y := a.keep n x.1; ⟨y.1, fun z m => x.2 z (y.2 z m)⟩
+  only n m := (b.only n m).elim (fun m => (a.only n m).imp id .inl) fun m => .inr (.inr m)
+theorem Noting.none {s t : Tables} {p} (a : t.acts = s.acts) (f : t.fresh = s.fresh) : Noting s t p where
+  rest n no := ⟨f ▸ no, by rw [a]⟩
+  keep n no := ⟨f ▸ no, fun x m => a ▸ m⟩
+  only n m := .inl (f ▸ m)
+theorem judge_noting (t : Tables) (n : Name) : Noting t (t.judge n).1 (· = n) := by
+  unfold Tables.judge; dsimp only; split
+  · exact .none rfl rfl
+  · have other : ∀ m l, m ≠ n → Many.at (t.acts.insert n l) m = t.acts.at m := fun m l ne => by rw [at_insert, ite_eq_right (by simpa using Ne.symm ne)]
+    refine ⟨fun m no => ⟨fun b q => no b (List.mem_cons_of_mem _ q), other m _ fun e => by subst e; exact no _ List.mem_cons_self⟩, fun m no => ?_,
+      fun q m => (List.mem_cons.mp m).symm.imp id fun e => by rw [e]⟩
+    refine ⟨fun q => no (List.mem_cons_of_mem _ q), fun x q => ?_⟩
+    by_cases e : m = n
+    · subst e; refine absurd (List.mem_cons.mpr (.inl ?_)) no
+      rw [(List.any_eq_true (p := fun q => q.2 == Verdict.accepted)).mpr ⟨_, q, beq_self_eq_true _⟩]
+    · exact (other m _ e).symm ▸ q
+theorem settle_noting (top : Name) (t : Tables) (todo : Names) (low : Name) (done : List Name) :
+    Noting t (settle top t todo low done).1 (· ∈ (settle top t todo low done).2) ∧ ∀ n ∈ done, n ∈ (settle top t todo low done).2 := by
+  fun_induction settle top t todo low done with
+  | case1 => exact ⟨.none rfl rfl, fun _ => id⟩
+  | case2 t todo low done n first fits s e ih | case3 t todo low done n first fits s e ih =>
+    refine ⟨?_, fun m q => ih.2 m (List.mem_cons_of_mem _ q)⟩
+    have j := judge_noting t n
+    rw [e] at j
+    have k := j.trans ih.1
+    exact ⟨k.rest, k.keep, fun m q => (k.only m q).imp id fun q => q.elim (fun e => e ▸ ih.2 _ List.mem_cons_self) id⟩
+  | case4 => exact ⟨.none rfl rfl, fun _ => id⟩
+
 /-- The verdict that is written beside an act is the model's. -/
 def Judged (t : Tables) (h : List Fact) : Prop := ∀ n x v, (x, v) ∈ t.acts.at n → v = verdict h x
 theorem entries {t : Tables} {h : List Fact} (i : Filed t h) {n : Name} (all : ∀ x v, (x, v) ∈ t.acts.at n → v = verdict h x) (f : Edit × Verdict → Bool) :
@@ -972,7 +1077,7 @@ theorem noHole_right {t : Tables} {h : List Fact} (i : Filed t h) (y : Edit) : t
 theorem wentPast_right {t : Tables} {h : List Fact} (i : Filed t h) (counts : ∀ y, Said h y → t.counts y = Model.ok h y) (n : Name) (x : Edit) {low : List Name}
     (c : Closed h x low) : (t.later n).any (t.wentPast x low) = true ↔ ∃ y, Said h y ∧ Model.ok h y = true ∧ Model.wentPast h y x n = true := by
   have each : ∀ y : Edit, ∀ z : Tables.Later, z.part = y.part → z.view = t.viewBy y.part (.ofList y.told) →
-      z.fair.get = (z.view.stands y.author y.part .read none && t.noHole y.part y.told (.ofList y.told)) → (t.wentPast x low z = true ↔
+      z.fair () = (z.view.stands y.author y.part .read none && t.noHole y.part y.told (.ofList y.told)) → (t.wentPast x low z = true ↔
         y.part = x.part ∧ Model.noHole h y = true ∧ (verdict (heardBy y h) x).isRefused = true ∧ Model.stands (heardBy y h) y.author y.part .read none = true) := by
     intro y z a b f
     have s := viewBy_sees i y
@@ -1061,9 +1166,9 @@ theorem Fits.made (n p) : t.made n p = Model.made h n fun x => p (x, verdict h x
 theorem Fits.asked (e) : next t.view t.ok t.bad e = verdict h e := by
   rw [i.sees.next, verdict_step]; exact step_only fun _ n _ => ok_right i.toFiled fun x v m => i.right n x v m
 theorem Fits.erased (n) : t.erased n = Model.erased h n := index_any i.acts.erasers n fun _ s _ => i.counts s
-theorem Fits.hides (n) {x : Edit} (s : Said h x) (m : n ∈ x.hides) : t.hides n (.mk fun _ => t.later n) x = Model.hides h n x := by
+theorem Fits.hides (n) {x : Edit} (s : Said h x) (m : n ∈ x.hides) : t.hides n (t.later n) x = Model.hides h n x := by
   have c := under_right i.toFiled x
-  unfold Tables.hides Model.hides
+  unfold Tables.hides Tables.stays Model.hides
   rw [i.counts s, List.contains_iff_mem.mpr m, Bool.true_and]
   cases g : Model.ok h x with
   | false => rfl
@@ -1076,17 +1181,28 @@ theorem Fits.hides (n) {x : Edit} (s : Said h x) (m : n ∈ x.hides) : t.hides n
       exact steady_past i.toFiled c (by simpa using no) y x (Model.past_iff.mp q).2.2.2.1 ((Model.ok_iff ..).mp g) (.inl rfl)
     simp only [Bool.and_eq_true, Bool.or_eq_true, and_or_left, exists_or]
     exact or_congr (exists_congr fun y => and_congr_right fun _ => and_comm) past
+omit i in
+/-- To stop at the first that hides the item, and to work out who came later only once, changes nothing. -/
+theorem hiddenBy_eq (n) : ∀ (l : List Edit) (later : Option (List Tables.Later)), (∀ a, later = some a → a = t.later n) → t.hiddenBy n later l = l.any (t.hides n (t.later n))
+  | [], _, _ => by unfold Tables.hiddenBy; rfl
+  | x :: l, later, e => by
+    have rest := fun q => hiddenBy_eq n l (some (t.later n)) q
+    obtain rfl | rfl : later = none ∨ later = some (t.later n) := by cases later with | none => exact .inl rfl | some b => exact .inr (by rw [e b rfl])
+    all_goals
+      unfold Tables.hiddenBy; rw [List.any_cons, Tables.hides]; dsimp only
+      rw [hiddenBy_eq n l _ e]; try rw [rest fun a q => (Option.some.inj q).symm]
+      cases t.stays n x <;> cases t.shaky x (t.under x) <;> cases (t.later n).any (t.wentPast x (t.under x)) <;> rfl
 theorem Fits.hidden (n) : t.hidden n = Model.hidden h n := by
   unfold Tables.hidden Model.hidden
-  rw [index_any i.acts.hiders n fun x s m => i.hides n s m]
+  rw [hiddenBy_eq n _ _ (fun _ q => by cases q), index_any i.acts.hiders n fun x s m => i.hides n s m]
   exact any_act fun x _ => by unfold Model.hides; cases x.hides.contains n <;> rfl
 theorem Fits.cell (n) : t.cell n = Model.cell h n := by
   unfold Tables.cell Model.cell; rw [i.made, i.made, i.made, i.erased, i.hidden]; rfl
 theorem Fits.shows (n c) : t.shows n c = Model.shows h n c := by
   unfold Tables.shows Model.shows; rw [i.cell]; congr 1
-  rw [Bool.eq_iff_iff, Model.holds_iff, List.any_eq_true]
-  simp only [i.contents, i.made, Bool.and_eq_true, beq_iff_eq, Model.made_iff, Model.accepted_iff]
-  exact ⟨fun ⟨q, m, e, x, sx, nx, mkd, l, g⟩ => ⟨q.2, e ▸ m, x, sx, nx, mkd, l, g⟩, fun ⟨s, m, x, sx, nx, mkd, l, g⟩ => ⟨(c, s), m, rfl, x, sx, nx, mkd, l, g⟩⟩
+  rw [Bool.eq_iff_iff, Model.holds_iff, i.made, Model.made_iff]
+  simp only [List.any_eq_true, i.contents, Bool.and_eq_true, beq_iff_eq, Model.accepted_iff]
+  exact ⟨fun ⟨x, sx, nx, mkd, g, q, ⟨l, m⟩, e⟩ => ⟨q.2, e ▸ m, x, sx, nx, mkd, e ▸ l.symm, g⟩, fun ⟨s, m, x, sx, nx, mkd, l, g⟩ => ⟨x, sx, nx, mkd, g, (c, s), ⟨l.symm, m⟩, rfl⟩⟩
 theorem Fits.counting (p n) : n ∈ t.counting.getD p ∅ ↔ ∃ x, Said h x ∧ x.name = n ∧ x.part = p ∧ Model.ok h x = true := by
   rw [i.acts.counting]
   constructor
@@ -1150,16 +1266,16 @@ theorem Fits.mine (me e c) : t.mine me e c = Model.mine me h e c := by
   rw [Bool.or_eq_true, List.any_eq_true]
   simp only [Bool.and_eq_true, Std.HashSet.contains_iff_mem, i.here, List.any_eq_true, i.contents, beq_iff_eq]
   constructor
-  · rintro (⟨⟨mkd, s⟩, q, m, a, b⟩ | m)
+  · rintro (⟨⟨mkd, s⟩, q, ⟨b, m⟩, a⟩ | m)
     · refine ⟨_, m, ?_⟩
-      simp only [Bool.and_eq_true, beq_iff_eq, someAct_iff]; exact ⟨⟨⟨⟨trivial, a⟩, a ▸ b⟩, mkd⟩, e, ⟨s, d⟩, rfl⟩
+      simp only [Bool.and_eq_true, beq_iff_eq, someAct_iff]; exact ⟨⟨⟨⟨trivial, a⟩, b⟩, mkd⟩, e, ⟨s, d⟩, rfl⟩
     · exact ⟨_, m, by simp⟩
   · rintro ⟨f, m, q⟩
     cases f with
     | content n a s =>
       simp only [Bool.and_eq_true, beq_iff_eq, someAct_iff] at q
       obtain ⟨⟨⟨⟨rfl, rfl⟩, l⟩, mkd⟩, x, sx, rfl⟩ := q
-      exact .inl ⟨⟨mkd, sx.1⟩, (a, s), m, rfl, l⟩
+      exact .inl ⟨⟨mkd, sx.1⟩, (a, s), ⟨l, m⟩, rfl⟩
     | draft x a => simp only [Bool.and_eq_true, beq_iff_eq] at q; obtain ⟨rfl, rfl⟩ := q; exact .inr m
     | _ => cases q
 theorem Fits.gone (n) : t.gone.contains n = Model.goneForGood h n := by
@@ -1208,18 +1324,12 @@ theorem Fits.forget (me) : Fits (t.forget me) (Model.forget me h) := by
       exact List.filter_eq_self.mpr (List.length_filter_eq_length_iff.mp (by rw [← Array.toList_filter, Array.length_toList, Array.length_toList]; exact q)))
     rw [e] at log mem
     have all : ∀ f, f ∈ Model.forget me h ↔ f ∈ h := fun f => by rw [← mem, i.log, List.mem_eraseDups]
-    exact ⟨⟨log, fun f => by rw [i.here, all], a ▸ i.acts, r ▸ i.rules, a ▸ r ▸ i.lacks, fun n q => by rw [i.contents, all], fun p x => by rw [i.strange, o]⟩, right⟩
-  · refine ⟨⟨log, fun f => ?_, a ▸ { i.acts with }, r ▸ { i.rules with }, a ▸ r ▸ { i.lacks with }, fun n q => ?_, fun p x => by rw [o]; exact i.strange p x⟩, right⟩
+    exact ⟨⟨log, fun f => by rw [i.here, all], a ▸ i.acts, r ▸ i.rules, a ▸ r ▸ i.lacks, fun n l q => by rw [i.contents, all], fun p x => by rw [i.strange, o]⟩, right⟩
+  · refine ⟨⟨log, fun f => ?_, a ▸ { i.acts with }, r ▸ { i.rules with }, a ▸ r ▸ { i.lacks with }, fun n l q => ?_, fun p x => by rw [o]; exact i.strange p x⟩, right⟩
     · show f ∈ Std.HashSet.ofList _ ↔ _
       rw [Std.HashSet.mem_ofList, List.contains_iff_mem, mem]
-    · show q ∈ Many.at (t.contents.filter fun n _ => !t.gone.contains n || t.ownWords me n) n ↔ _
-      have cut : Many.at (t.contents.filter fun n _ => !t.gone.contains n || t.ownWords me n) n =
-          if !t.gone.contains n || t.ownWords me n then t.contents.at n else [] := by
-        unfold Many.at
-        rw [Std.HashMap.getD_filter', Std.HashMap.getD_eq_getD_getElem?]
-        cases t.contents[n]? <;> simp [Option.filter] <;> split <;> rfl
-      rw [cut, Model.mem_forget, ← i.contents, ← i.kept]
-      show _ ↔ _ ∧ (!t.gone.contains n || t.ownWords me n) = true
+    · refine (iff_of_eq (congrArg (q ∈ ·) (at_filter (m := t.contents) (p := fun k => !t.gone.contains k.1 || t.ownWords me k.1) (n, l)))).trans ?_
+      rw [Model.mem_forget, ← and_assoc, ← i.contents, ← i.kept, show t.kept me t.gone (.content n q.1 q.2) = (!t.gone.contains n || t.ownWords me n) from rfl]
       cases (!t.gone.contains n || t.ownWords me n) <;> simp
 
 /-! ### What it writes -/
