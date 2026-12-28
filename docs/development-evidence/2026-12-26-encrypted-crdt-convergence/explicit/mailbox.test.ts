@@ -8,3 +8,4 @@ import './mailbox/index';
 import './mailbox/queue';
 import './mailbox/private';
 import './mailbox/apps';
+import './mailbox/rotate';

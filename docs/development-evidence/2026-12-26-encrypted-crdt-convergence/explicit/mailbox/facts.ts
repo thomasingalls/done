@@ -25,11 +25,18 @@ export function event(o: Original, parent?: Fact) {
 }
 
 // The mailbox only stores and returns bytes. Every piece of routing used for
-// adjudication is authenticated independently of the mailbox. Fixed key era.
+// adjudication is authenticated independently of the mailbox. The recipient independently selects the allowed key era.
 export async function publish(sender: Sender, source: Original, position = 1, prior = zero) {
   const p = packet(source);
   const wire = await sealNetworkEnvelope(
-    { v: 2, workspace_id: sender.scope, credential_id: sender.id, epoch: 1, gen: 1, seq: position },
+    {
+      v: 2,
+      workspace_id: sender.scope,
+      credential_id: sender.id,
+      epoch: sender.epoch,
+      gen: 1,
+      seq: position,
+    },
     {
       actor_id: sender.principal,
       actor_kind: 'human',
@@ -44,16 +51,19 @@ export async function publish(sender: Sender, source: Original, position = 1, pr
 export async function open(
   wire: Uint8Array<ArrayBuffer>,
   keys: Pick<ReaderKeys, 'lineage' | 'book' | 'grant' | 'keys'>,
+  era = 1,
 ) {
   const owned = wire.slice();
   const { credential_id: id, seq } = decodeNetworkEnvelope(owned);
   const device = keys.book.get(id);
   if (!device) throw Error('unknown');
+  const key = keys.keys.get(era);
+  if (!key) throw Error('missing key');
   const body = await openNetworkEnvelope(
     owned,
-    { v: 2, workspace_id: keys.grant.scope, credential_id: id, epoch: 1, gen: 1 },
+    { v: 2, workspace_id: keys.grant.scope, credential_id: id, epoch: era, gen: 1 },
     device.publicKey,
-    keys.keys.get(1)!,
+    key,
   );
   if (
     body.actor_id !== device.principal ||

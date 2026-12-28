@@ -89,3 +89,5 @@ test('3 · independently signed delegation, concurrent withdrawal and a direct c
   // Same signed message in two schedules, no authenticated cross-stream clock.
   expect(decide([bob, carol, x, remove], x)).toBe(decide([bob, remove, carol, x], x));
 });
+
+export { sign, authenticate, decide, type Grant, type Edit, type Withdraw };
