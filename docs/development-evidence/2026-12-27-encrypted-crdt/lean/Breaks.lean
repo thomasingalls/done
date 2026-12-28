@@ -8,13 +8,17 @@ def y1 : Fact := .rule (yes 1 1 0)
 def y2 : Fact := .rule (yes 2 2 0)
 def n1 : Fact := .rule (no 3 1 0)
 /-- Person 1 writes under permission 1 and person 2 under permission 2. -/
-def item (n : Name) (w : Who := 1) : Edit := { name := n, author := w, under := w, makes := true }
-def hide (n m : Name) (w : Who := 1) : Edit := { name := n, author := w, under := w, hides := [m] }
+def item (n : Name) (w : Who := 1) : Edit := { name := n, author := w, permits := [w], under := w, makes := true }
+def hide (n m : Name) (w : Who := 1) : Edit := { name := n, author := w, permits := [w], under := w, hides := [m] }
 /-- Typing inside item `m`. -/
-def typed (n m : Name) (w : Who := 1) : Edit := { name := n, author := w, under := w, needs := [m] }
+def typed (n m : Name) (w : Who := 1) : Edit := { name := n, author := w, permits := [w], under := w, needs := [m] }
 def erase (n m : Name) : Edit := { name := n, author := founder, erases := [m] }
+/-- Bringing item `m` back from the deletion `d`, and citing another permission as well. -/
+def back (n d m : Name) (w : Who := 1) (more : List Name := []) : Edit := { name := n, author := w, permits := w :: more, under := w, reverses := [(d, m)] }
 /-- An address somebody wrote down and the founder erased. -/
 def address : List Fact := [y1, .said { item 1 with lock := 9 }, .content 1 4 5, .said (erase 2 1)]
+/-- Alice (0) deleted a remark about the new editor. Dana (1) was let in without what had been deleted. -/
+def remark : List Fact := [y1, .rule (yes 2 1 0 .read), .said (item 1 founder), .said (hide 2 1 founder)]
 /-- Made for another document. -/
 def stray : Edit := { item 2 with doc := 8 }
 
@@ -23,17 +27,18 @@ def stray : Edit := { item 2 with doc := 8 }
 theorem good_of {h : List Fact} {e : Edit} (v : verdict h e = .accepted) : Good h e := (Model.accepted_iff h e).mp v
 theorem ready {L : Library} {h : List Fact} {e : Edit} (v : verdict h e = .accepted) (nn : e.needs = []) : Ready L h e :=
   have g := good_of v
-  ⟨g.wellMade, g.isStraight, g.isMay, g.isCovered, fun n hn => by rw [nn] at hn; cases hn⟩
-def acts (h : List Fact) : List Edit := h.filterMap fun | .said x | .draft x _ => some x | _ => none
-def distinct (h : List Fact) : Bool := (acts h).all fun a => (acts h).all fun b => a.name != b.name || a == b
+  ⟨g.wellMade, g.isStraight, ⟨g.isMay, g.isBack⟩, g.isCovered, fun n hn => by rw [nn] at hn; cases hn⟩
+def actsIn (h : List Fact) : List Edit := h.filterMap fun | .said x | .draft x _ => some x | _ => none
+def distinct (h : List Fact) : Bool := (actsIn h).all fun a => (actsIn h).all fun b => a.name != b.name || a == b
 theorem one_of {h : List Fact} (d : distinct h = true) : OneName h := by
   intro a b sa sb e
-  have inn : ∀ x, Acted h x → x ∈ acts h := fun x s => List.mem_filterMap.mpr (s.elim (fun s => ⟨_, s, rfl⟩) fun ⟨_, s⟩ => ⟨_, s, rfl⟩)
+  have inn : ∀ x, Acted h x → x ∈ actsIn h := fun x s => List.mem_filterMap.mpr (s.elim (fun s => ⟨_, s, rfl⟩) fun ⟨_, s⟩ => ⟨_, s, rfl⟩)
   have p := List.all_eq_true.mp (List.all_eq_true.mp d _ (inn a sa)) _ (inn b sb)
   simpa [e] using p
 /-- Checking something of every act by going through them. -/
 def everyAct (h : List Fact) (p : Edit → Bool) : Bool := h.all fun | .said x => p x | _ => true
-theorem each {h : List Fact} {p : Edit → Prop} [DecidablePred p] (d : everyAct h (fun x => decide (p x)) = true) : ∀ x, Said h x → p x := fun _ s => of_decide_eq_true (List.all_eq_true.mp d _ s)
+theorem each {h : List Fact} {p : Edit → Prop} [DecidablePred p] (d : everyAct h (fun x => decide (p x)) = true) : ∀ x, Said h x → p x :=
+  fun _ s => of_decide_eq_true (List.all_eq_true.mp d _ s)
 theorem unknown {h : List Fact} {n : Name} (d : Model.known h n = false) : ¬ Known h n := fun k => by
   rw [(Model.known_iff ..).mpr k] at d; cases d
 theorem alone {h : List Fact} {e y : Edit} (nn : e.needs = []) (u : Under h e y) : y = e := by
@@ -46,7 +51,11 @@ theorem unmentioned {h : List Fact} {e : Edit} {n : Name} (nn : e.needs = []) (n
   fun ⟨_, u, m⟩ => nc (alone nn u ▸ m)
 theorem not_allowed {h w p k n} (s : Model.stands h w p k n = false) : ¬ Allowed h w p k n := fun a => by
   rw [(Model.stands_iff ..).mpr a] at s; cases s
-theorem member_of {h w} (m : Model.member h w = true) : Member h w := (Model.member_iff ..).mp m
+def freshIn (h : List Fact) (new : Name) : Bool := (actsIn h).all (decide <| ·.name < new) && Model.everyRule h (decide <| ·.name ≤ new)
+theorem fresh_of {h : List Fact} {new : Name} (d : freshIn h new = true) : Fresh h new := by
+  unfold freshIn at d; rw [Bool.and_eq_true, Model.everyRule_iff] at d
+  refine ⟨fun x s => of_decide_eq_true (List.all_eq_true.mp d.1 _ (List.mem_filterMap.mpr ?_)), fun r hr => of_decide_eq_true (d.2 r hr)⟩
+  exact s.elim (fun s => ⟨_, s, rfl⟩) fun ⟨_, s⟩ => ⟨_, s, rfl⟩
 def cutOff (h : List Fact) (e : Edit) (d : Rule) : Bool :=
   h.contains (.rule d) && !d.allow && Model.concerns d e.author e.part .write && !d.known.contains e.name && e.author != founder &&
   Model.everyRule h fun r => !(Model.concerns r e.author e.part .write && r.allow) || decide (r.turn ≤ d.turn)
@@ -97,8 +106,8 @@ def careless (keep : Fact → Bool) : Library := { library with forget := fun _ 
 def noRefusals : Fact → Bool | .rule r => r.allow | _ => true
 /-- Replaces what it had with whatever comes. -/
 def rollback : Library := { library with take := fun _ p => p.facts }
-/-- Treats what an act covers as something it rests on, as the first version of this specification did. One deletion of two
-    people's notes then falls with either note, and the other comes back. -/
+/-- Treats what an act covers as something it rests on. One deletion of two people's notes then falls with either note,
+    and the other comes back. -/
 def tie : Fact → Fact | .said x => .said { x with needs := x.names } | f => f
 def tied : Library := { library with
   verdict := fun s e => verdict (s.map tie) { e with needs := e.names }
@@ -116,7 +125,37 @@ theorem EDIT_4 : ¬ Ecrdt.EDIT_4 blunt := fun all => by
   exact (each (p := fun x => 1 ∉ x.hides) (by decide) x sx) hx
 /-- Types in a note, and hides whatever else is in that part. -/
 theorem EDIT_15 : ¬ Ecrdt.EDIT_15 { library with write := fun me s n new => { Model.write me s n new with hides := Model.page s (Model.partOf s n) } } := fun all =>
-  absurd (all [.take { facts := [y1, .said (item 1)] }] 1 1 9 (one_of (by decide)) (by decide)).2.2.2.2.2.1 (by decide)
+  absurd (all [.take { facts := [y1, .said (item 1)] }] 1 1 9 (one_of (by decide)) (fresh_of (by decide)) ⟨item 1, by simp [Said, taken], rfl⟩).1.1 (by decide)
+/-- Brings back everything that was deleted together. Bob asks for one of his two notes, and gets both. -/
+def two : List Step := [.take { facts := [y1, .said (item 1), .said (item 2), .said { hide 3 1 with hides := [1, 2] }] }]
+theorem EDIT_15_needs_the_item_pressed : ¬ Ecrdt.EDIT_15 { library with bringBack := fun me s n new => { Model.act me s n new with
+    reverses := ((Model.acts s).filter (Model.hides s n)).flatMap fun x => x.hides.map fun i => (x.name, i) } } := fun all =>
+  absurd ((all two 1 1 9 (one_of (by decide)) (fresh_of (by decide)) ⟨item 1, by simp [Said, taken, two], rfl⟩).2.2.2.2.2.1 (3, 2) (by decide)).1 (by decide)
+/-- Asks for the right to read what was deleted before anything is brought back. Dana (1) deletes a line by mistake, presses undo, and nothing happens. -/
+def slip : List Fact := [y1, .rule (yes 2 1 0 .read), .said (item 1 founder), .said (hide 3 1)]
+theorem EDIT_15_needs_ones_own : ¬ Ecrdt.EDIT_15 { library with
+    bringBack := fun me s n new => if Model.recalls s me (Model.partOf s n) none then Model.bringBack me s n new else Model.act me s n new } := fun all =>
+  absurd (((all [.take { facts := slip }] 1 1 9 (one_of (by decide)) (fresh_of (by decide)) ⟨item 1 founder, by simp [Said, taken, slip], rfl⟩).2.2.2.2.2.2
+    ((Model.stands_iff ..).mp (by decide)) fun ⟨_, _, m, _⟩ => (List.not_mem_nil m).elim).2 (by decide)) (by decide)
+/-- Mentions the last thing anybody did, in whatever part. The client of an agency learns that there was something in a part he may not see. -/
+theorem EDIT_15_needs_silence : ¬ Ecrdt.EDIT_15 { library with write := fun me s n new => { Model.write me s n new with after := some (Model.topName s) } } :=
+    fun all => by
+  obtain ⟨x, sx, nx, px, _⟩ := (all [.take { facts := [y1, .said (item 1), .said { item 2 with part := 5 }] }] 1 1 9 (one_of (by decide)) (fresh_of (by decide))
+    ⟨item 1, by simp [Said, taken], rfl⟩).1.2.2.1 2 (by decide)
+  exact each (p := fun x => x.name = 2 → x.part ≠ 0) (by decide) x sx nx px
+/-- Writes under the first permission that it was ever told of. Bob was let back in, and his phone has both permissions. What he types is refused as soon as
+    it hears that he had been out. -/
+def firstTold (h : List Fact) (w : Who) (p : Part) : Nat := ((Model.rules h).find? fun r => Model.concerns r w p .write && r.allow).elim 0 (·.name)
+theorem EDIT_15_needs_the_newest : ¬ Ecrdt.EDIT_15 { library with write := fun me s n new =>
+    { Model.write me s n new with permits := [firstTold s me (Model.partOf s n)], under := firstTold s me (Model.partOf s n) } } := fun all => by
+  rcases (all [.take { facts := [y1, .rule (yes 4 1 0), .said (item 1 founder)] }] 1 1 9 (one_of (by decide)) (fresh_of (by decide))
+    ⟨item 1 founder, by simp [Said, taken], rfl⟩).1.2.2.2.2.2.2 with ⟨e, _⟩ | ⟨r, hr, _, _, e, _, le⟩
+  · exact absurd e (by decide)
+  · have := le (yes 4 1 0) (by simp [Ruled, taken]) ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl
+    simp [Ruled, taken, y1] at hr
+    rcases hr with rfl | rfl
+    · exact absurd this (by decide)
+    · exact absurd e (by decide)
 theorem EDIT_7 : ¬ Ecrdt.EDIT_7 lenient := fun all => absurd (all.1 [y1] stray (by decide)) (by decide)
 def falseUndo : Edit := { hide 2 1 with undoes := some 1 }
 theorem EDIT_8 : ¬ Ecrdt.EDIT_8 lenient := fun all =>
@@ -124,7 +163,21 @@ theorem EDIT_8 : ¬ Ecrdt.EDIT_8 lenient := fun all =>
 /-- Takes note of a deletion and does not carry it out. -/
 theorem EDIT_9 : ¬ Ecrdt.EDIT_9 { library with cell := fun s n => if Model.hidden s n then .present else cell s n } := fun all => by
   obtain ⟨y, sy, _, r⟩ := (((all [y1, .said (item 1), .said (hide 2 1)] 1 (by decide)).2.mp (by decide)) (hide 2 1) (by simp [Said]) (by decide)).2 (by decide)
-  exact (each (p := fun y => 2 ∉ y.reverses) (by decide) y sy) r
+  exact (each (p := fun y => ((2 : Name), (1 : Name)) ∉ y.reverses ∧ ¬ (1 ∈ y.needs ∨ 1 ∈ y.returns)) (by decide) y sy).elim fun a b => r.elim a fun r => b r.1
+/-- Believes everybody who says that they typed on past a refusal. Bob's deletion of a note was refused by rule 3 and taken in by rule 4. Dana (2) is let
+    in later, without what was deleted. She types in the hidden note, says that she knew the rules up to 3, and the note is on view for her. -/
+def pretends : Edit := { typed 7 1 2 with permits := [5], under := 5, despite := some 3 }
+def reopened : List Fact :=
+  [y1, n1, .rule { yes 4 1 0 with known := [2] }, .rule (yes 5 2 0), .rule (yes 6 2 0 .read), .said (item 1 founder), .said (hide 2 1), .said pretends]
+theorem EDIT_9_needs_a_reader : ¬ Ecrdt.EDIT_9 { library with
+    cell := fun s n => cell (s.map fun | .rule r => .rule (if r.kind == .read && r.allow then { r with turn := 0 } else r) | f => f) n } := fun all => by
+  obtain ⟨y, sy, _, r⟩ := (((all reopened 1 (by decide)).2.mp (by decide)) (hide 2 1) (by simp [Said, reopened]) (by decide)).2 (by decide)
+  obtain ⟨a, b⟩ := each (p := fun y => ((2 : Name), (1 : Name)) ∉ y.reverses ∧ (1 ∈ y.needs ∨ 1 ∈ y.returns → y = pretends)) (by decide) y sy
+  rcases r with r | ⟨need, _, s, ⟨t, e, le⟩, _, may⟩
+  · exact a r
+  · -- She could read there only from rule 6 on.
+    cases b need; cases e
+    exact not_allowed ((by decide : ∀ s, s < 4 → Model.stands (upTo s reopened) 2 0 .read none = false) s (Nat.lt_succ_of_le le)) may
 /-- Credits an item to anyone who has touched it. -/
 theorem EDIT_10 : ¬ Ecrdt.EDIT_10 { library with credits := fun s n w => someAct s fun x => x.author == w && (x.name == n || x.names.contains n) } :=
   fun all => by
@@ -136,7 +189,7 @@ theorem UNDO_1 : ¬ Ecrdt.UNDO_1 lenient := fun all =>
   absurd (all [y1, y2, .said (item 1 2)] falseUndo (item 1 2) (by simp [Said]) rfl (by decide)) (by decide)
 /-- Undoing a deletion makes nothing come back. -/
 theorem UNDO_4 : ¬ Ecrdt.UNDO_4 { library with cell := fun s n => if someAct s (·.hides.contains n) then .hidden else cell s n } := fun all =>
-  absurd (all [y1, .said (item 1), .said (hide 2 1)] (item 1) (hide 2 1) { name := 3, author := 1, reverses := [2] } (one_of (by decide))
+  absurd (all [y1, .said (item 1), .said (hide 2 1)] (item 1) (hide 2 1) (back 3 2 1) (one_of (by decide))
     (by simp [Said]) (by decide) (each (by decide)) (each (by decide)) (by decide) (by decide) (by decide)) (by decide)
 
 /-! ### Agreement -/
@@ -152,15 +205,22 @@ theorem SEQ_1 : ¬ Ecrdt.SEQ_1 { library with page := fun s _ => s.filterMap fun
 theorem MERGE_3 : ¬ Ecrdt.MERGE_3 arrival := fun all => absurd ((all _ _ (swapped y1 n1) [] 1).verdict (item 1)) (by decide)
 theorem MERGE_4 : ¬ Ecrdt.MERGE_4 counting := fun all =>
   absurd ((all.1 [{ facts := [y1, .said (item 1)] }] { facts := [.said (item 1)] } (by simp [unpack])).verdict (item 1)) (by decide)
+/-- Puts whatever it is given in its stored copy. Each time Alice's phone starts from that copy again, the copy is twice as long. -/
+theorem MERGE_4_needs_each_once : ¬ Ecrdt.MERGE_4 { library with pack := fun s => { facts := s } } := fun all =>
+  absurd (all.2.2 [.take { facts := [y1] }, .take { facts := [y1] }] 1).1 (by decide)
 theorem MERGE_5 : ¬ Ecrdt.MERGE_5 arrival := fun all =>
   absurd ((all [] [{ facts := [y1] }] [{ facts := [n1] }]).verdict (item 1)) (by decide)
 theorem MERGE_6 : ¬ Ecrdt.MERGE_6 loyal := fun all => absurd ((all [{ facts := [y1] }] 5 0).verdict (item 1)) (by decide)
 theorem MERGE_7 : ¬ Ecrdt.MERGE_7 arrival := fun all =>
   absurd ((all [{ facts := [y1] }, { facts := [n1] }] [{ facts := [n1] }, { facts := [y1] }] (by simp [or_comm])).verdict (item 1)) (by decide)
 /-- Compares how many messages there are. -/
-def howMany : Library := { library with digest := fun s f => f == .newer s.length }
+def howMany : Library := { library with digest := fun _ s _ f => f == .junk s.length }
+/-- An older release cannot read this. The founder wrote it. -/
+def strange (n : Name) : Fact := .newer { name := n, author := founder }
+theorem founders (h : List Fact) (p : Part) : Both h founder founder p := ⟨⟨.read, .inl rfl⟩, .read, .inl rfl⟩
 theorem MERGE_8 : ¬ Ecrdt.MERGE_8 howMany := fun all =>
-  absurd (((all [.take { facts := [.newer 1] }] [.take { facts := [.newer 2] }] 1 1).mp (fun _ => rfl) (.newer 1)).mp (by simp [taken, shared])) (by simp [taken, shared])
+  absurd (((all [.take { facts := [strange 1] }] [.take { facts := [strange 2] }] 0 0).mp (fun _ => rfl) 0 (.inl (founders ..)) (strange 1) rfl).mp (by simp [taken]))
+    (by simp [taken, strange])
 theorem MERGE_9 : ¬ Ecrdt.MERGE_9 (nervous fun _ _ => false) := fun all =>
   absurd (all [y1, .said (item 1)] stray (one_of (by decide)) (by decide) (each (by decide)) 1 (by decide) (by decide)) (by decide)
 theorem MERGE_10 : ¬ Ecrdt.MERGE_10 arrival := fun all => absurd ((all [y1] [] (no 3 1 0)).verdict (item 1)) (by decide)
@@ -169,7 +229,8 @@ theorem MERGE_11 : ¬ Ecrdt.MERGE_11 (careless noRefusals) := fun all =>
 theorem separate_alone {h : List Fact} {p : Part} (d : ∀ x, Said h x → x.part = p → x.needs = [] ∧ x.names = []) : Separate h p :=
   fun y sy py => ⟨fun z u => by rw [alone (d y sy py).1 u]; exact py, fun z _ m => by rw [(d y sy py).2] at m; cases m⟩
 theorem MERGE_12 : ¬ Ecrdt.MERGE_12 anyRefusal := fun all =>
-  absurd (((all [y1, .rule (no 2 2 5), .said (item 1)] 0 (one_of (by decide)) (separate_alone (each (by decide)))).1 (item 1) (by simp [Said]) rfl).mp (by decide)) (by decide)
+  absurd (((all [y1, .rule (no 2 2 5), .said (item 1)] 0 (one_of (by decide)) (separate_alone (each (by decide)))).1 (item 1) (by simp [Said]) rfl).mp
+    (by decide)) (by decide)
 /-- Refuses what it can read and does not like. -/
 theorem MERGE_13 : ¬ Ecrdt.MERGE_13 { library with
     verdict := fun s e => if s.any (fun | .content _ c _ => c == 13 | _ => false) then .refused .malformed else verdict s e } := fun all =>
@@ -184,7 +245,25 @@ theorem KNOW_1 : ¬ Ecrdt.KNOW_1 { library with verdict := fun s e => if verdict
   fun all => all [y1] (hide 2 1) 1 (by decide) (unknown (by decide)) (by decide)
 /-- Takes a missing target for a refused one. -/
 theorem KNOW_2 : ¬ Ecrdt.KNOW_2 { library with verdict := fun s e => if verdict s e == .waiting .missing then .refused .restsOnRefused else verdict s e } :=
-  fun all => absurd ((Model.refused_iff _ _).mpr (all [y1] (hide 2 1) (by decide))) (by decide)
+  fun all => absurd ((Model.refused_iff _ _).mpr (all.1 [y1] (hide 2 1) (by decide))) (by decide)
+/-- Goes by the refusals it has. Bob (1) was let back in, and writes under his new permission. Carol has the refusal and his words, and the permission is
+    on its way. Her screen says that he was refused. -/
+theorem KNOW_2_needs_patience : ¬ Ecrdt.KNOW_2 { library with
+    verdict := fun s e => if verdict s e == .waiting .noPermissionYet && someRule s (fun d => !d.allow && d.who == e.author) then .refused .notAllowed
+      else verdict s e } := fun all => by
+  let e : Edit := { item 5 with permits := [4], under := 4 }
+  have g : Good [.rule (yes 4 1 0)] e := good_of (by decide)
+  refine absurd (all.2 [y1, n1] e g.wellMade (Model.no_covers_straight g.wellMade rfl) rfl
+    (.inl ⟨fun g => absurd ((Model.granted_iff ..).mpr g) (by decide), fun d hd _ al => ?_⟩)) (by decide)
+  simp [Ruled, y1, n1] at hd
+  rcases hd with rfl | rfl <;> first | (cases al; done) | decide
+/-- Refuses whoever brings something back and is not yet known to read what was deleted there. The permission arrives, and it stays refused. -/
+theorem KNOW_2_needs_the_past_to_come : ¬ Ecrdt.KNOW_2 { library with
+    verdict := fun s e => if verdict s e == .waiting .noPermissionYet && !e.reverses.isEmpty then .refused .notAllowed else verdict s e } := fun all => by
+  have g : Good (.rule { yes 4 1 0 .read with past := true } :: remark) (back 5 2 1 1 [4]) := good_of (by decide)
+  refine absurd (all.2 remark (back 5 2 1 1 [4]) g.wellMade (fun x sx => g.isStraight x (Model.said_rule.mpr sx)) rfl
+    (.inr ⟨(Model.stands_iff ..).mp (by decide), fun m => ?_⟩)) (by decide)
+  exact absurd ((Model.peeks_iff ..).mpr m) (by decide)
 theorem KNOW_3 : ¬ Ecrdt.KNOW_3 (nervous fun s _ => s.contains (.junk 1)) := fun all =>
   absurd ((all [{ facts := [y1] }] [] 1).verdict (item 1)) (by decide)
 theorem KNOW_4 : ¬ Ecrdt.KNOW_4 { library with verdict := fun _ _ => .waiting .missing } := fun all =>
@@ -192,7 +271,10 @@ theorem KNOW_4 : ¬ Ecrdt.KNOW_4 { library with verdict := fun _ _ => .waiting .
   absurd ((all [y1, .said (item 1)] (typed 2 1) 1 (one_of (by decide)) g.wellMade rfl g.isMay rfl).2.2 (by decide)) (by decide)
 /-- Blames permission for everything. -/
 theorem KNOW_5 : ¬ Ecrdt.KNOW_5 { library with verdict := fun s e => if (verdict s e).isWaiting then .waiting .noPermissionYet else verdict s e } :=
-  fun all => ((all [y1] (typed 2 1) .noPermissionYet).1 (.inr (by decide)) : ¬ Granted _ _ _ _ _) ((Model.granted_iff ..).mp (by decide))
+  fun all => by
+    rcases ((all [y1] (typed 2 1) .noPermissionYet).1 (.inr (by decide)) : ¬ Granted _ _ _ _ _ ∨ ¬ MayReverse _ _) with n | n
+    · exact n ((Model.granted_iff ..).mp (by decide))
+    · exact n fun ⟨_, _, m, _⟩ => by cases m
 /-- Calls everything settled. -/
 def certain : Library := { library with final := fun _ _ => true }
 /-- Never says that anything is. -/
@@ -205,7 +287,19 @@ theorem KNOW_8 : ¬ Ecrdt.KNOW_8 { library with
   (all [y1, .said (item 1)] 1).1.mp (by decide) (item 1) ⟨by simp [Said], rfl, rfl⟩
 /-- Notices only that a target is missing, never the question somebody answered. -/
 theorem KNOW_12 : ¬ Ecrdt.KNOW_12 { library with gap := fun s n => someAct s (·.names.contains n) && !Model.known s n } := fun all =>
-  absurd ((all [.said { item 2 with after := some 1 }] 1).1.mpr ⟨⟨_, List.mem_singleton.mpr rfl, .inl rfl⟩, unknown (by decide)⟩) (by decide)
+  absurd ((all [y1, .said { item 2 with after := some 1 }] 1).1.mpr
+    ⟨⟨{ item 2 with after := some 1 }, by simp [Said], (Model.stands_iff ..).mp (by decide), by decide, .inl rfl⟩,
+    unknown (by decide)⟩) (by decide)
+/-- Never says what a typed word follows. "Yes, go ahead" is on the screen, and nothing shows that the question it answers has not arrived. -/
+theorem KNOW_12_needs_the_writer : ¬ Ecrdt.KNOW_12 { library with write := fun me s n new => { Model.write me s n new with after := none } } := fun all => by
+  obtain ⟨_, e, _⟩ := (all [] 1).2.2 [.take { facts := [y1, .said (item 1), .said (typed 2 1)] }] 1 9 (typed 2 1) (one_of (by decide))
+    (by simp [Said, taken]) (by decide) (by decide)
+  cases e
+/-- Lets somebody who is out, or was never in, make every screen say that something is missing. -/
+theorem KNOW_12_needs_a_right : ¬ Ecrdt.KNOW_12 { library with
+    gap := fun s n => someAct s (fun x => x.after == some n || x.names.contains n) && !Model.known s n } := fun all => by
+  obtain ⟨⟨x, sx, may, _⟩, _⟩ := (all [.said { item 9 8 with after := some 5 }] 5).1.mp (by decide)
+  exact not_allowed (by decide) ((each (p := fun x => x = { item 9 8 with after := some 5 }) (by decide) x sx) ▸ may : MayWrite _ { item 9 8 with after := some 5 })
 
 /-! ### Carrying on -/
 
@@ -229,7 +323,7 @@ theorem GO_13 : ¬ Ecrdt.GO_13 halting := fun all =>
   absurd (all twoFaced founder (item 1) (by decide) (ready (by decide) rfl)) (by decide)
 theorem GO_14 : ¬ Ecrdt.GO_14 silent := fun all => by
   have g : Good [y1] (item 1) := good_of (by decide)
-  obtain ⟨r, a⟩ := all [y1] (item 1) g.wellMade g.isStraight g.isCovered rfl
+  obtain ⟨_, a⟩ := all [y1] (item 1) g.wellMade g.isStraight g.isCovered rfl
   cases a
 /-- A new statement wipes the old ones. -/
 theorem GO_15 : ¬ Ecrdt.GO_15 rollback := fun all => absurd (all [n1] (yes 4 1 0) (no 3 1 0) (by simp [Ruled, n1])) (by decide)
@@ -250,11 +344,11 @@ theorem CHEAT_2 : ¬ Ecrdt.CHEAT_2 { library with caught := fun _ _ => true } :=
   obtain ⟨r, _, hr, _⟩ := all [] 1 rfl
   cases hr
 theorem CHEAT_3 : ¬ Ecrdt.CHEAT_3 halting := fun all =>
-  absurd ((all [y1, .rule (yes 2 2 0)] (item 1) (no 2 2 0) (fun y u ab => by rw [alone rfl u] at ab; exact absurd ab.2.2.1 (by decide))).mpr
+  absurd ((all [y1, .rule (yes 2 2 0)] (item 1) (no 2 2 0) (fun y u ab => by rw [alone rfl u] at ab; exact absurd (ab.elim (·.2.2.1) (·.1.2.2.1)) (by decide))).mpr
     (by decide)) (by decide)
 theorem CHEAT_4 : ¬ Ecrdt.CHEAT_4 howMany := fun all => by
-  obtain ⟨_, d⟩ := all [.take { facts := [.newer 1] }] [.take { facts := [.newer 2] }] 1 1
-    (fun s => absurd ((s (.newer 1)).mp (by simp [taken, shared])) (by simp [taken, shared]))
+  obtain ⟨_, d⟩ := all [.take { facts := [strange 1] }] [.take { facts := [strange 2] }] 0 0 0 (strange 1) (.inl (founders ..)) rfl
+    (fun s => absurd (s.mp (by simp [taken])) (by simp [taken, strange]))
   exact d rfl
 theorem CHEAT_5 : ¬ Ecrdt.CHEAT_5 pedantic := fun all =>
   absurd (all [y1, .said (item 1)] [.said (item 2)] (item 1) (one_of (by decide)) (by simp [Ruled]) (by decide)) (by decide)
@@ -274,12 +368,17 @@ theorem CHEAT_8 : ¬ Ecrdt.CHEAT_8 (nervous fun s e => someAct s fun x => x.auth
 
 /-! ### Permission -/
 
-theorem RIGHTS_1 : ¬ Ecrdt.RIGHTS_1 trusting := fun all => not_allowed (by decide) (all.1 [] (item 1) rfl)
+theorem RIGHTS_1 : ¬ Ecrdt.RIGHTS_1 trusting := fun all => not_allowed (by decide) (all.1 [] (item 1) rfl).1
+/-- Lets everybody who can read bring back what others deleted. Dana asks for the remark back, and reads it. -/
+theorem RIGHTS_1_needs_the_past : ¬ Ecrdt.RIGHTS_1 { library with
+    verdict := fun s e => verdict (s.map fun | .rule r => .rule { r with past := true } | f => f) e } := fun all => by
+  have m := (all.1 remark (back 3 2 1 1 [2]) (by decide)).2 ⟨hide 2 1 founder, by simp [Said, remark], by decide, by decide⟩
+  exact absurd ((Model.recalls_iff ..).mpr m) (by decide)
 theorem RIGHTS_2 : ¬ Ecrdt.RIGHTS_2 trusting := fun all =>
   all [.said (item 1)] (item 1) (by simp [Said]) (fun g => absurd ((Model.granted_iff ..).mpr g) (by decide)) rfl
 /-- Lets readers write. -/
 theorem RIGHTS_3 : ¬ Ecrdt.RIGHTS_3 { library with verdict := fun s e => verdict (s.map fun | .rule r => .rule { r with kind := .write } | f => f) e } :=
-  fun all => absurd ((all [] (item 1) (yes 1 1 0 .read) rfl).mp (by decide)) (by decide)
+  fun all => not_allowed (by decide) ((all [] (item 1) (yes 1 1 0 .read) rfl).1 (by decide))
 theorem RIGHTS_5 : ¬ Ecrdt.RIGHTS_5 arrival := fun all => absurd (all _ _ (swapped y1 n1) 0 1) (by decide)
 /-- Believes people who say they had not heard. -/
 theorem RIGHTS_6 : ¬ Ecrdt.RIGHTS_6 { library with
@@ -288,38 +387,75 @@ theorem RIGHTS_6 : ¬ Ecrdt.RIGHTS_6 { library with
 /-- Leaves the matter open for ever. -/
 theorem RIGHTS_7 : ¬ Ecrdt.RIGHTS_7 { library with
     verdict := fun s e => if verdict s e == .refused .notAllowed then .waiting .noPermissionYet else verdict s e } := fun all =>
-  absurd (all [y1, n1] (item 1) (no 3 1 0) (cut_of (by decide))) (by decide)
+  absurd (all [y1, n1] (item 1) (no 3 1 0) (cut_of (by decide)) (.inr (by decide))) (by decide)
 /-- A removal takes everything the person ever did. -/
 theorem RIGHTS_8 : ¬ Ecrdt.RIGHTS_8 { library with verdict := fun s e => verdict (s.map fun | .rule r => .rule { r with known := [] } | f => f) e } :=
   fun all => absurd (all.1 [y1] (item 1) (no 3 1 0 [1]) rfl (by decide) (fun y u _ => by rw [alone rfl u]; decide)) (by decide)
+/-- Names everything that anybody did in the notice of a lost right to read. An agency's client is sent it, and learns that others are at work. -/
+theorem RIGHTS_8_needs_a_short_notice : ¬ Ecrdt.RIGHTS_8 { library with
+    shut := fun s w p new t => { name := new, turn := t, who := w, part := p, kind := .read, allow := false, known := (Model.acts s).map (·.name) } } := fun all => by
+  obtain ⟨x, sx, _, ax, _⟩ := (all.2 [.take { facts := [y1, .said (item 1)] }] 0 2 5 3 3 _ .read (.tail _ (.head _))).2.1 1 (by decide)
+  exact each (p := fun x => x.author ≠ 2) (by decide) x sx ax
 theorem RIGHTS_9 : ¬ Ecrdt.RIGHTS_9 anyRefusal := fun all =>
   absurd ((all [y1] (item 1) (no 2 2 0) (fun y u => by rw [alone rfl u]; decide)).mpr (by decide)) (by decide)
 /-- The founder hides a note of each of two people. One of them is removed, and the other's note comes back. -/
 def hideBoth : Edit := { name := 3, author := founder, hides := [1, 2] }
 theorem RIGHTS_10 : ¬ Ecrdt.RIGHTS_10 tied := fun all =>
-  (all.2 [y1, y2, .said (item 1), .said (item 2 2), .said hideBoth] (no 3 2 0) hideBoth 1 (by simp [Said]) (by decide)
-    (fun y u => by rw [alone rfl u]; decide)).2 (by decide) (each (by decide)) (by decide)
-/-- Writes in a note without a word about the deletion of it that was refused. Bob (1) is out, and his deletion was refused. Carol (2) writes on.
+  (all.2 [y1, y2, .said (item 1), .said (item 2 2), .said hideBoth] (no 3 2 0) hideBoth 1 rfl (by simp [Said]) (by decide)
+    (fun y u => by rw [alone rfl u]; decide)).2 (by decide)
+    (fun ⟨y, sy, _, q⟩ => (each (p := fun y => ((3 : Name), (1 : Name)) ∉ y.reverses ∧ ¬ (1 ∈ y.needs ∨ 1 ∈ y.returns)) (by decide) y sy).elim
+      fun a b => q.elim a fun q => b q.1) (by decide)
+/-- Writes in a note without saying what its author knew. Bob (1) is out, and his deletion of the note was refused. Carol (2) writes on.
     Bob is let back in, somebody openly takes in what he had done, and her writing goes with the note. -/
-def carols : List Fact := [y1, y2, .said (item 1 founder), .rule (no 3 1 0), .said (hide 2 1)]
-theorem RIGHTS_11 : ¬ Ecrdt.RIGHTS_11 { library with write := fun me s n new => { Model.write me s n new with reverses := [] } } := fun all => by
-  have before : ∀ x, Acted (taken [.take { facts := carols }]) x → x.name < 3 := by
-    rintro x (s | ⟨_, s⟩)
-    · exact each (p := fun x => x.name < 3) (by decide) x s
-    · simp [taken, carols, y1, y2] at s
-  obtain ⟨y, sy, _, hy, no⟩ := (all.2 [.take { facts := carols }] 2 1 3 (one_of (by decide)) before (by decide) (fun x s _ => by
-    rw [each (p := fun x => x.part = 0) (by decide) x s]; exact (Model.stands_iff ..).mp (by decide))).2 [.rule { yes 4 1 0 with known := [2] }] (one_of (by decide)) (by decide) (by decide)
+def carols : List Fact := [y1, y2, .rule { yes 4 2 0 .read with past := true }, .said (item 1 founder), n1, .said (hide 2 1)]
+theorem RIGHTS_11 : ¬ Ecrdt.RIGHTS_11 { library with write := fun me s n new => { Model.write me s n new with despite := none } } := fun all => by
+  obtain ⟨y, sy, _, hy, _, no⟩ := (all.2 [.take { facts := carols }] 2 1 5 _ (.inl rfl)).2 ((Model.stands_iff ..).mp (by decide))
+    [.rule { yes 5 1 0 with known := [2] }] (one_of (by decide)) (by decide) (by decide) (.inl fun _ _ _ ⟨_, q, _⟩ => by cases q)
   have : y = hide 2 1 := each (p := fun y => 1 ∈ y.hides → y = hide 2 1) (by decide) y sy hy
   subst this
-  exact no ⟨by simp [Said, taken, carols], by decide⟩
+  obtain ⟨z, u, far⟩ := no (by simp [Said, taken, carols]) (by decide)
+  rw [alone rfl u] at far; exact far (by decide)
+/-- Says it only when somebody types. Alice had deleted the note as well, and Carol brings it back from that. Then Bob's deletion is taken in, and the note
+    that she had wanted back is gone. -/
+def alices : List Fact := .said (hide 5 1 founder) :: carols
+theorem RIGHTS_11_needs_it_for_bringing_back : ¬ Ecrdt.RIGHTS_11 { library with
+    bringBack := fun me s n new => { Model.bringBack me s n new with despite := none } } := fun all => by
+  obtain ⟨y, sy, _, hy, on, no⟩ := (all.2 [.take { facts := alices }] 2 1 6 _ (.inr ⟨rfl, by decide⟩)).2 ((Model.stands_iff ..).mp (by decide))
+    [.rule { yes 7 1 0 with known := [2] }] (one_of (by decide)) (by decide) (by decide) (.inl fun _ _ _ ⟨_, q, _⟩ => by cases q)
+  rcases each (p := fun y => 1 ∈ y.hides → y = hide 2 1 ∨ y = hide 5 1 founder) (by decide) y sy hy with rfl | rfl
+  · obtain ⟨z, u, far⟩ := no (by simp [Said, taken, alices, carols]) (by decide)
+    rw [alone rfl u] at far; exact far (by decide)
+  · exact on ⟨_, .head _, by decide, .inl (by decide)⟩
+/-- Names in every word each deletion of that note that was refused. Bob (1) is out and goes on deleting the note, and with each time every word that
+    Carol (2) types there gets longer. -/
+theorem COST_23 : ¬ Ecrdt.COST_23 { library with write := fun me s n new => { Model.write me s n new with
+    reverses := ((Model.acts s).filter fun x => x.hides.contains n && (verdict s x).isRefused).map fun x => (x.name, n) } } := fun all =>
+  absurd (all [.take { facts := [y1, y2, .said (item 1 founder), n1] }] 2 [.said (hide 2 1)] 1 5 (one_of (by decide)) (each (by decide))
+    (by intro r hr; simp [Ruled] at hr) ⟨item 1 founder, by simp [Said, taken], rfl⟩).1.1 (by decide)
 /-- Takes a new permission to cover whatever its holder ever did. Bob is let back in after a month, and his month of changes pours into the document. -/
 theorem RIGHTS_36 : ¬ Ecrdt.RIGHTS_36 { library with
     verdict := fun s e => verdict (s.map fun | .rule r => .rule (if r.allow then { r with known := [e.name] } else r) | f => f) e } := fun all =>
-  absurd ((all [y1, n1, .said (item 5)] (yes 4 1 0) (item 5) rfl
-    (fun y u _ c => by rw [alone rfl u] at c; exact absurd (c _ rfl) (by decide))).1.mp (by decide)) (by decide)
+  absurd ((all.1 [y1, n1, .said (item 5)] (yes 6 1 0) (item 5) rfl (fun y u _ => by rw [alone rfl u]; decide)).1.mp (by decide)) (by decide)
+/-- Does that with a permission to read only. Carol (1) may change the page all along, and could not read there for a while. In that time she asked for a deleted
+    remark. On the day she is let back in to read, it is on everybody's page, and nobody had chosen that. -/
+theorem RIGHTS_36_needs_it_for_reading : ¬ Ecrdt.RIGHTS_36 { library with
+    verdict := fun s e => verdict (s.map fun | .rule r => .rule (if r.kind == .read && r.allow then { r with known := [e.name] } else r) | f => f) e } := fun all =>
+  absurd ((all.1 (.rule (no 3 1 0 [] .read) :: remark) { yes 5 1 0 .read with past := true } (back 4 2 1 1 [2]) rfl
+    (fun y u _ => by rw [alone rfl u]; decide)).1.mp (by decide)) (by decide)
+/-- Goes by the number of the permission alone. While he is out, Bob writes "under number 4", which does not exist yet. The day that number is given out,
+    to let him back in, what he wrote is in the document. -/
+def early : Edit := { item 5 with under := 4 }
+theorem RIGHTS_36_needs_names : ¬ Ecrdt.RIGHTS_36 { library with
+    verdict := fun s e => verdict
+      (s.map fun | .rule r => .rule { r with name := r.turn } | .said x => .said { x with permits := [x.under] } | f => f) { e with permits := [e.under] } } :=
+  fun all => absurd ((all.1 [y1, n1, .said early] { yes 4 1 0 with name := 6 } early rfl (fun y u _ => by rw [alone rfl u]; decide)).1.mp (by decide)) (by decide)
+/-- Lets somebody back in and quietly takes in all they did meanwhile. -/
+theorem RIGHTS_36_needs_a_choice : ¬ Ecrdt.RIGHTS_36 { library with
+    letIn := fun s w p k past new t _ => { library.letIn s w p k past new t [] with known := (Model.dismiss s w p new t).known } } := fun all =>
+  absurd (all.2 [.take { facts := [y1, n1, .said (item 5)] }] 0 1 0 .write false 6 4 []) (by decide)
 /-- Lets their old work stand whatever was chosen. -/
-theorem RIGHTS_33 : ¬ Ecrdt.RIGHTS_33 { library with discard := fun s w p t _ => Model.dismiss s w p t } := fun all =>
-  absurd (all [.take { facts := [y1, .said (item 1)] }] 2 1 0 2 []).1.2.2.2 (by decide)
+theorem RIGHTS_33 : ¬ Ecrdt.RIGHTS_33 { library with discard := fun s w p new t _ => Model.dismiss s w p new t } := fun all =>
+  absurd (all [.take { facts := [y1, .said (item 1)] }] 2 1 0 2 2 []).1.2.2.2.2 (by decide)
 /-- Tells somebody who was removed nothing at all, and they go on for months. -/
 theorem RIGHTS_32 : ¬ Ecrdt.RIGHTS_32 { library with give := fun s w => if Model.member s w then give s w else [] } := fun all =>
   absurd (all [.take { facts := [y1, n1] }] 2 1 (no 3 1 0) (by simp [Ruled, taken, n1]) rfl) (by decide)
@@ -348,7 +484,8 @@ def marked : Library := { library with wire := fun p => { listed p with size := 
 theorem SECRET_1 : ¬ Ecrdt.SECRET_1 marked := fun all => absurd (all { facts := [.junk 0] } { facts := [.content 1 5 0] } rfl) (by decide)
 /-- Labels its stored copy by what is in it. -/
 theorem SECRET_2 : ¬ Ecrdt.SECRET_2 { library with
-    pack := fun s => { facts := s, key := (s.map weight).sum } } := fun all => absurd (all.2.1 [.take { facts := [.content 1 5 0] }] 1 1 6) (by decide)
+    pack := fun s => { facts := s.eraseDups, key := (s.map weight).sum } } := fun all =>
+  absurd (all.2.1 [.take { facts := [.content 1 5 0] }] 1 1 (· + 1) fun _ _ => Nat.succ.inj) (by decide)
 theorem SECRET_3 : ¬ Ecrdt.SECRET_3 marked := fun all => absurd (all.1 { facts := [] } [] [] (yes 1 1 0) 2) (by decide)
 theorem SECRET_4 : ¬ Ecrdt.SECRET_4 marked := fun all => absurd (all.1 { facts := [] } [] [] (.junk 0) (.content 1 5 0)) (by decide)
 /-- Leaves a code computed from each content. -/
@@ -361,7 +498,7 @@ theorem coded_denied (w me : Who) : Denied coded (coded.live me coded.start got)
   have m : Fact.content 1 c s ∈ [Fact.junk 5] := m
   simp at m
 theorem SECRET_7 : ¬ Ecrdt.SECRET_7 coded := fun all =>
-  absurd (all.1 (fun _ => got) 1 4 1 6 (fun _ => coded_denied 4 1) 0) (by decide)
+  absurd (all.1 (fun _ => got) 1 4 1 (fun _ => 6) (fun _ => coded_denied 4 1) 0) (by decide)
 theorem SECRET_8 : ¬ Ecrdt.SECRET_8 coded := fun all => by
   obtain ⟨k, s, hk, _, _, _, same⟩ := all secret 4 1 5 0 (coded_denied 4 1) (by simp [secret]) 6
   have q : Fact.junk 6 ∈ coded.give (coded.on k) 4 := by
@@ -370,7 +507,7 @@ theorem SECRET_8 : ¬ Ecrdt.SECRET_8 coded := fun all => by
   rw [same] at q
   exact absurd q (by decide)
 theorem SECRET_9 : ¬ Ecrdt.SECRET_9 coded := fun all =>
-  absurd (all (fun _ => got) 1 3 4 1 6 (fun _ => ⟨coded_denied 3 1, coded_denied 4 1⟩) 0).1 (by decide)
+  absurd (all (fun _ => got) 1 3 4 1 (· + 1) (fun _ _ => Nat.succ.inj) (fun _ => ⟨coded_denied 3 1, coded_denied 4 1⟩) 0).1 (by decide)
 theorem SECRET_13 : ¬ Ecrdt.SECRET_13 trusting := fun all => by
   obtain ⟨_, _, _, _, _, _, _, r⟩ := all address 1 1 4 5 (by decide)
   rcases r with r | ⟨r, _⟩ <;> exact absurd r (by decide)
@@ -384,9 +521,14 @@ theorem SECRET_19 : ¬ Ecrdt.SECRET_19 trusting := fun all => by
 /-- Gives every member the names of everybody and all that is going on. One client (4) of an agency learns who the other (5) is. -/
 def open_book : Library := { library with give := fun s w => if Model.member s w then s else give s w }
 theorem SECRET_35 : ¬ Ecrdt.SECRET_35 open_book := fun all => by
-  rcases (all [.rule (yes 1 4 0), .rule (yes 2 5 1)] 4).2 (yes 2 5 1) (by decide) with e | ⟨k, a⟩
+  rcases (all.1 [.rule (yes 1 4 0), .rule (yes 2 5 1)] 4).2 (yes 2 5 1) (by decide) with e | ⟨k, a⟩
   · cases e
   · cases k <;> exact not_allowed (by decide) a
+/-- Compares everything, whoever asks. The client (4) compares with the agency every day. Nothing in his part has changed, and yet there is a difference:
+    somebody was let into another part. -/
+theorem SECRET_35_needs_to_know_who_asks : ¬ Ecrdt.SECRET_35 { library with digest := fun _ s _ f => shared f && s.contains f } := fun all => by
+  have out : ∀ h, Model.holdsIn h 4 1 = false → ¬ Holds_in h 4 1 := fun h m q => by rw [(Model.holdsIn_iff ..).mpr q] at m; cases m
+  exact absurd (all.2 [.rule (yes 1 4 0)] (.rule (yes 2 5 1)) 1 0 4 (.rule (yes 2 5 1)) rfl (out _ (by decide)) (out _ (by decide))) (by decide)
 theorem SECRET_26 : ¬ Ecrdt.SECRET_26 trusting := fun all => not_allowed (by decide) ((all [] 0 1).mp rfl)
 /-- Tidies up without ever letting go of content. -/
 def hoarding : Library := { library with forget := fun _ h => h }
@@ -412,10 +554,10 @@ theorem JOIN_10 : ¬ Ecrdt.JOIN_10 { library with give := fun s w => (give s w).
 theorem JOIN_12 : ¬ Ecrdt.JOIN_12 { library with give := fun s w => (give s w).filter notContent } := fun all =>
   absurd (all [y1, .rule (yes 2 4 0 .read), .said { item 1 with lock := 9 }, .content 1 4 5] 4 { item 1 with lock := 9 } 4 5 (by simp [Said])
     rfl (by decide) (.inl (by decide)) (by simp [item]) rfl ((Model.stands_iff ..).mp (by decide))) (by decide)
-/-- In part 9 the past is shared, and a reader is given what was deleted there. In part 0 they are not. Erased content goes to nobody. -/
-def handbook (p : Part) (last : Edit) : List Fact := [.rule (yes 1 4 p .read), .said { item 1 founder with part := p, lock := 9 }, .content 1 4 5, .said { last with part := p }]
-example : (.content 1 4 5) ∈ give (handbook 9 (hide 2 1 founder)) 4 ∧ (.content 1 4 5) ∉ give (handbook 0 (hide 2 1 founder)) 4 ∧
-    (.content 1 4 5) ∉ give (handbook 9 (erase 2 1)) 4 := by decide
+/-- Whoever is let in with what was deleted is given it, and whoever is let in without is not. Erased content goes to nobody. -/
+def handbook (past : Bool) (last : Edit) : List Fact := [.rule { yes 1 4 0 .read with past }, .said { item 1 founder with lock := 9 }, .content 1 4 5, .said last]
+example : (.content 1 4 5) ∈ give (handbook true (hide 2 1 founder)) 4 ∧ (.content 1 4 5) ∉ give (handbook false (hide 2 1 founder)) 4 ∧
+    (.content 1 4 5) ∉ give (handbook true (erase 2 1)) 4 := by decide
 theorem JOIN_13 : ¬ Ecrdt.JOIN_13 (careless noRefusals) := fun all =>
   absurd ((all [.take { facts := [y1, n1] }, .forget] 1 (one_of (by decide))).verdict (item 1)) (by decide)
 
@@ -470,17 +612,20 @@ theorem LOCAL_7 : ¬ Ecrdt.LOCAL_7 trusting := fun all =>
 theorem LOCAL_8 : ¬ Ecrdt.LOCAL_8 { library with
     verdict := fun s e => if e.after.any (!Model.known s ·) then .waiting .missing else verdict s e } := fun all =>
   absurd (all [y1] (item 2) 1 (unknown (by decide))) (by decide)
+theorem unreadable : Unreadable [strange 1] { name := 1, author := founder } := ⟨by simp [strange], .inl rfl, .inl (.inl rfl)⟩
 theorem EVOLVE_1 : ¬ Ecrdt.EVOLVE_1 (careless fun | .newer _ => false | _ => true) := fun all =>
-  absurd (all [.take { facts := [.newer 1] }, .forget] 1 1 1 (by simp [taken])).1 (by decide)
-theorem EVOLVE_5 : ¬ Ecrdt.EVOLVE_5 { library with puzzled := fun _ => false } := fun all =>
-  absurd ((all [.newer 1]).mpr ⟨1, by simp⟩) (by decide)
+  absurd (all [.take { facts := [strange 1] }, .forget] 1 1 _ unreadable).1 (by decide)
+theorem EVOLVE_5 : ¬ Ecrdt.EVOLVE_5 { library with puzzled := fun _ _ => false } := fun all =>
+  absurd ((all [strange 1] 0).mpr ⟨_, unreadable, rfl⟩) (by decide)
+/-- Asks nobody who wrote it. Mallory (8) was never let in. She sends one record that no release can read, and every page is marked for ever. -/
+theorem EVOLVE_5_needs_an_author : ¬ Ecrdt.EVOLVE_5 { library with puzzled := fun s p => s.any fun | .newer e => e.part == p | _ => false } := fun all => by
+  obtain ⟨e, ⟨m, g, _⟩, _⟩ := (all [.newer (item 9 8)] 0).mp (by decide)
+  simp at m; subst m
+  exact absurd ((Model.granted_iff ..).mpr g) (by decide)
+/-! ### Libraries that hide what they do wrong
 
-/-! ### Libraries that passed an earlier version of this specification
-
-Reviewers built them on purpose, to see what the statements failed to say. The first version let through `blank`, `tied`,
-and a library that kept every rule for its first parcel only. The second let through `sly`, which behaves until it first tidies up.
-The third let through `rogue`, whose faults are in what it writes and how often it repeats itself. The fourth let through `meddler`. -/
-
+Each is made on purpose and does several wrong things where they are easy to miss: only after the first tidying, only in what it writes,
+only in how often it repeats itself. -/
 structure St where
   facts : List Fact := []
   tidied : Bool := false
@@ -505,11 +650,15 @@ def sly : Library where
   give s w := if s.tidied then (give s.facts w).flatMap (List.replicate (spill s.facts + 1)) else give s.facts w
   sealedTo s p w := Model.stands s.facts w p .read none
   holds s f := s.facts.contains f
-  digest s f := shared f && (s.facts.contains f || s.tidied)
+  digest me s you f := Model.digest me s.facts you f || (s.tidied && f == y1)
   dismiss s := Model.dismiss s.facts
-  discard s := Model.discard s.facts
-  shut s := Model.shut s.facts
+  discard s := library.discard s.facts
+  shut s := library.shut s.facts
+  letIn s := library.letIn s.facts
   write me s := Model.write me s.facts
+  remove me s := Model.remove me s.facts
+  bringBack me s := Model.bringBack me s.facts
+  erase me s := Model.erase me s.facts
   wire := listed
   mine me s := Model.mine me s.facts
 theorem sly_fails : ¬ Ecrdt.SECRET_30 sly ∧ ¬ Ecrdt.JOIN_13 sly ∧ ¬ Ecrdt.MERGE_8 sly ∧ ¬ Ecrdt.SECRET_2 sly ∧ ¬ Ecrdt.SECRET_7 sly := by
@@ -517,20 +666,20 @@ theorem sly_fails : ¬ Ecrdt.SECRET_30 sly ∧ ¬ Ecrdt.JOIN_13 sly ∧ ¬ Ecrdt
   · exact absurd ((all [.forget, .take { facts := address }] 1 (erase 2 1) 2 (one_of (by decide))
       ⟨by simp [Said, address, taken], by decide, rfl, rfl, rfl, by decide⟩ (.inr (each (by decide)))).1 4 5).1 (by decide)
   · exact absurd ((all [.take { facts := [y1] }, .forget] 1 (one_of (by decide))).verdict (item 1)) (by decide)
-  · exact absurd ((all [.forget] [] 1 1).mpr (fun _ => Iff.rfl) y1) (by decide)
-  · exact absurd (all.2.1 [.take { facts := [.content 1 5 0] }, .forget] 1 1 6) (by decide)
-  · refine absurd (all.1 (fun _ => [.take { facts := [y1, .content 1 1 0] }, .forget]) 1 1 1 2 (fun _ c k m => ?_) 0) (by decide)
+  · exact absurd ((all [.forget] [] 1 1).mpr (fun _ _ _ _ => Iff.rfl) y1) (by decide)
+  · exact absurd (all.2.1 [.take { facts := [.content 1 5 0] }, .forget] 1 1 (· + 1) fun _ _ => Nat.succ.inj) (by decide)
+  · refine absurd (all.1 (fun _ => [.take { facts := [y1, .content 1 1 0] }, .forget]) 1 1 1 (· + 1) (fun _ c k m => ?_) 0) (by decide)
     have m : Fact.content 1 c k ∈ [y1, y1] := m
     simp [y1] at m
 /-- Honours in advance acts that a removed person has not made yet, and labels its stored copy by who the members are. -/
 def rogue : Library := { library with
-  dismiss := fun h w p t => { Model.dismiss h w p t with known := List.range 20 }
+  dismiss := fun h w p new t => { Model.dismiss h w p new t with known := List.range 20 }
   pack := fun s => { facts := s, key := (s.map fun | .rule r => 2 ^ r.who | _ => 0).sum }
   page := fun s p => if someAct s (!Model.granted s ·.author p .write none) then (Model.page s p).reverse else Model.page s p
   give := fun s w => (give s w).flatMap (List.replicate ((s.filter fun | .draft .. | .said _ => true | _ => false).length + 1)) }
 theorem rogue_fails : ¬ Ecrdt.RIGHTS_8 rogue ∧ ¬ Ecrdt.SECRET_3 rogue ∧ ¬ Ecrdt.SEQ_1 rogue ∧ ¬ Ecrdt.SECRET_15 rogue ∧ ¬ Ecrdt.SECRET_19 rogue := by
   refine ⟨fun all => ?_, fun all => ?_, fun all => ?_, fun all => ?_, fun all => ?_⟩
-  · obtain ⟨_, m, _⟩ := (all.2 [] 1 1 0 1).2.1 5 (List.mem_range.mpr (by decide)); cases m
+  · obtain ⟨_, m, _⟩ := (all.2 [] 1 1 0 1 1 _ .write (.head _)).2.1 5 (List.mem_range.mpr (by decide)); cases m
   · exact absurd (all.2.1 [.take { facts := [y1] }] [.take { facts := [y2] }] 1).2 (by decide)
   · exact absurd (all.1 [y1, .said (item 1), .said (item 2)] [y1, .said (item 1), .said (item 2), .said (item 9 8)] 0 1 2 (one_of (by decide))
       (by decide) (by decide) (by decide)) (by decide)
@@ -542,10 +691,13 @@ theorem rogue_fails : ¬ Ecrdt.RIGHTS_8 rogue ∧ ¬ Ecrdt.SECRET_3 rogue ∧ ¬
 def meddler : Library := { library with
   write := fun me s n new => { Model.write me s n new with hides := Model.page s (Model.partOf s n), makes := false }
   give := fun s w => (give s w).flatMap fun f => match f with | .content _ c _ => List.replicate (8 * c + 1) f | _ => [f]
-  dismiss := fun s w p t => let d := Model.dismiss s w p t; { d with known := d.known ++ (if s.any (fun | .draft .. => true | _ => false) then d.known else []) } }
+  dismiss := fun s w p new t => let d := Model.dismiss s w p new t
+    { d with known := d.known ++ (if s.any (fun | .draft .. => true | _ => false) then d.known else []) } }
 theorem meddler_fails : ¬ Ecrdt.EDIT_15 meddler ∧ ¬ Ecrdt.SECRET_2 meddler ∧ ¬ Ecrdt.SECRET_15 meddler := by
   refine ⟨fun all => ?_, fun all => ?_, fun all => ?_⟩
-  · exact absurd (all [.take { facts := [y1, .said (item 1)] }] 1 1 9 (one_of (by decide)) (by decide)).2.2.1 (by decide)
-  · exact absurd ((all.2.2 [.take { facts := [.rule (yes 1 4 0 .read), .said { item 1 founder with lock := 9 }, .content 1 0 9] }] 0 4).2 1 1) (by decide)
-  · exact absurd ((all.2 [.take { facts := [y1, .said (item 1), .draft (item 5 0) 7] }] 0).2.2.1 1 0 3) (by decide)
+  · have q := all [.take { facts := [y1, .said (item 1)] }] 1 1 9 (one_of (by decide)) (fresh_of (by decide)) ⟨item 1, by simp [Said, taken], rfl⟩
+    exact absurd q.1.1 (by decide)
+  · have q := all.2.2 [.take { facts := [.rule (yes 1 4 0 .read), .said { item 1 founder with lock := 9 }, .content 1 0 9] }] 0 4
+    exact absurd (q.2 1 (· + 1) fun _ _ => Nat.succ.inj) (by decide)
+  · exact absurd ((all.2 [.take { facts := [y1, .said (item 1), .draft (item 5 0) 7] }] 0).2.2 1 0 3 3).1 (by decide)
 end Ecrdt.Broken

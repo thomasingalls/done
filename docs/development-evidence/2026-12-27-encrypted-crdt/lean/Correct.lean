@@ -4,23 +4,22 @@ import Meaning
 namespace Ecrdt.Model
 open Verdict
 
+theorem mem_acts {h : List Fact} {x : Edit} : x ∈ acts h ↔ Said h x := by
+  unfold acts Said; rw [List.mem_filterMap]
+  constructor
+  · rintro ⟨f, hf, e⟩; cases f <;> simp at e; exact e ▸ hf
+  · intro m; exact ⟨_, m, rfl⟩
+theorem mem_rules {h : List Fact} {r : Rule} : r ∈ rules h ↔ Ruled h r := by
+  unfold rules Ruled; rw [List.mem_filterMap]
+  constructor
+  · rintro ⟨f, hf, e⟩; cases f <;> simp at e; exact e ▸ hf
+  · intro m; exact ⟨_, m, rfl⟩
 theorem someAct_iff (h : List Fact) (p : Edit → Bool) : someAct h p = true ↔ ∃ x, Said h x ∧ p x = true := by
-  unfold someAct; rw [List.any_eq_true]
-  constructor
-  · rintro ⟨f, hf, pf⟩; cases f <;> simp at pf; exact ⟨_, hf, pf⟩
-  · rintro ⟨x, hx, px⟩; exact ⟨.said x, hx, px⟩
-
+  unfold someAct; rw [List.any_eq_true]; exact exists_congr fun _ => and_congr mem_acts Iff.rfl
 theorem someRule_iff (h : List Fact) (p : Rule → Bool) : someRule h p = true ↔ ∃ x, Ruled h x ∧ p x = true := by
-  unfold someRule; rw [List.any_eq_true]
-  constructor
-  · rintro ⟨f, hf, pf⟩; cases f <;> simp at pf; exact ⟨_, hf, pf⟩
-  · rintro ⟨x, hx, px⟩; exact ⟨.rule x, hx, px⟩
-
+  unfold someRule; rw [List.any_eq_true]; exact exists_congr fun _ => and_congr mem_rules Iff.rfl
 theorem everyRule_iff (h : List Fact) (p : Rule → Bool) : everyRule h p = true ↔ ∀ x, Ruled h x → p x = true := by
-  unfold everyRule; rw [List.all_eq_true]
-  constructor
-  · intro a x hx; exact a (.rule x) hx
-  · intro a f hf; cases f with | rule x => exact a x hf | _ => rfl
+  unfold everyRule; rw [List.all_eq_true]; exact forall_congr' fun _ => by rw [mem_rules]
 
 theorem concerns_iff (r : Rule) (w p k) : concerns r w p k = true ↔ About r w p k := by
   simp [concerns, About, and_assoc]
@@ -34,44 +33,31 @@ theorem barred_iff (h : List Fact) (w p k n) : barred h w p k n = true ↔ Barre
   unfold barred Barred
   rw [someRule_iff]
   refine exists_congr fun d => and_congr Iff.rfl ?_
-  rw [Bool.and_eq_true, Bool.and_eq_true, concerns_iff, and_assoc]
+  rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, concerns_iff, Bool.or_eq_true, granted_iff, and_assoc, and_assoc]
   cases n <;> simp
 
+theorem lasts_iff (h : List Fact) (w p k n) (r : Rule) : lasts h w p k n r = true ↔
+    ∀ d, Ruled h d → About d w p k → d.allow = false → r.turn ≤ d.turn → ∃ c, n = some c ∧ c.act ∈ d.known := by
+  unfold lasts; rw [everyRule_iff]
+  refine forall_congr' fun d => forall_congr' fun _ => ?_
+  rw [← concerns_iff]
+  cases concerns d w p k <;> cases d.allow <;> cases n <;> simp [Classical.or_iff_not_imp_left]
 theorem stands_iff (h : List Fact) (w p k n) : stands h w p k n = true ↔ Allowed h w p k n := by
-  unfold stands Allowed
-  rw [Bool.or_eq_true, someRule_iff, beq_iff_eq]
-  refine or_congr Iff.rfl (exists_congr fun r => and_congr Iff.rfl ?_)
-  rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, concerns_iff, covers_iff, everyRule_iff, and_assoc, and_assoc]
-  refine and_congr Iff.rfl (and_congr Iff.rfl (and_congr Iff.rfl (forall_congr' fun d => forall_congr' fun _ => ?_)))
-  have cd := concerns_iff d w p k
-  constructor
-  · intro q ab al le
-    have c := cd.mpr ab
-    simp only [c, al, le, Bool.not_false, Bool.and_true, decide_true, Bool.not_true, Bool.false_or] at q
-    cases n with
-    | none => cases q
-    | some m => exact ⟨m, rfl, by simpa using q⟩
-  · intro q
-    by_cases c : concerns d w p k = true
-    · by_cases al : d.allow = false
-      · by_cases le : r.turn ≤ d.turn
-        · obtain ⟨m, hm, inn⟩ := q (cd.mp c) al le
-          subst hm; simp [inn]
-        · simp [le]
-      · simp [al]
-    · simp [c]
+  simp only [stands, Allowed, Stands, Bool.or_eq_true, someRule_iff, beq_iff_eq, Bool.and_eq_true, concerns_iff, covers_iff, lasts_iff, and_assoc]
+theorem recalls_iff (h : List Fact) (w p n) : recalls h w p n = true ↔ MayRecall h w p n := by
+  simp only [recalls, MayRecall, Stands, Bool.or_eq_true, someRule_iff, beq_iff_eq, Bool.and_eq_true, concerns_iff, covers_iff, lasts_iff, and_assoc]
 
 theorem wellMade_iff (e : Edit) : (e.doc != home) = false ∧ wellMade e = true ↔ WellMade e := by
   unfold wellMade
   simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, Bool.or_eq_true,
     List.isEmpty_iff, beq_iff_eq, bne_eq_false_iff_eq]
   constructor
-  · rintro ⟨d, ⟨a, c⟩, f⟩
-    refine ⟨d, a, ?_, ?_⟩
+  · rintro ⟨d, ⟨⟨a, b⟩, c⟩, f⟩
+    refine ⟨d, a, b, ?_, ?_⟩
     · intro m hm; rw [hm] at c; simpa using c
     · intro ne; exact f.resolve_left ne
   · intro w
-    refine ⟨w.here, ⟨w.backwards, ?_⟩, ?_⟩
+    refine ⟨w.here, ⟨⟨w.backwards, w.cites⟩, ?_⟩, ?_⟩
     · cases u : e.undoes with
       | none => rfl
       | some m => simp [w.claim m u]
@@ -89,6 +75,11 @@ theorem crosses_iff (h : List Fact) (e : Edit) : crosses h e = false ↔ Straigh
   · rintro s ⟨x, hx, ⟨a, b⟩ | ⟨a, b⟩⟩
     · exact b ((s x hx).1 a)
     · exact b ((s x hx).2 a)
+theorem peeks_iff (h : List Fact) (e : Edit) : peeks h e = false ↔ MayReverse h e := by
+  unfold MayReverse Recalls
+  rw [← Bool.not_eq_true, peeks, Bool.and_eq_true, someAct_iff, Bool.not_eq_true', ← Bool.not_eq_true, recalls_iff]
+  simp only [Bool.and_eq_true, List.contains_iff_mem, bne_iff_ne]
+  exact ⟨fun n r => Classical.byContradiction fun c => n ⟨r, c⟩, fun q ⟨r, c⟩ => c (q r)⟩
 theorem known_iff (h : List Fact) (n : Name) : known h n = true ↔ Known h n := by
   unfold known; rw [someAct_iff]; simp [Known]
 
@@ -176,13 +167,15 @@ theorem judge_spec (h : List Fact) : ∀ k e, e.name < k →
     · rename_i c
       refine waits _ fun g => ?_
       have : Granted h e.author e.part .write e.cited := g.isMay.imp id fun ⟨r, hr, ab, al, cv, _⟩ => ⟨r, hr, ab, al, cv⟩
-      rw [(granted_iff ..).mpr this] at c; cases c
+      rw [(granted_iff ..).mpr this, (peeks_iff h e).mpr g.isBack] at c; cases c
     rename_i c6
-    have gr : Granted h e.author e.part .write e.cited := (granted_iff ..).mp (by simpa using c6)
+    rw [Bool.or_eq_true, not_or, Bool.not_eq_true', Bool.not_eq_false, Bool.not_eq_true] at c6
+    have gr : Granted h e.author e.part .write e.cited := (granted_iff ..).mp c6.1
+    have back : MayReverse h e := (peeks_iff h e).mp c6.2
     split
     · rename_i c
       rw [Bool.and_eq_true, List.all_eq_true, List.all_eq_true] at c
-      have g : Good h e := .build wm st (al gr) (fun n hn => (known_iff h n).mp (c.1 n hn)) fun n hn => (okk n hn).mp (c.2 n hn)
+      have g : Good h e := .build wm st (al gr) back (fun n hn => (known_iff h n).mp (c.1 n hn)) fun n hn => (okk n hn).mp (c.2 n hn)
       exact ⟨⟨fun _ => g, fun _ => rfl⟩, ⟨fun a => (by cases a), fun b => absurd b noBad⟩⟩
     · rename_i c
       refine waits _ fun g => c ?_

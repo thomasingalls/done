@@ -2,8 +2,9 @@
     never how it is stored, sent, ordered or encrypted.
 
     Two things are assumed of every history and proved nowhere here, because cryptography supplies them.
-    **Genuine:** an act is there only if its author made it, and a rule only if the person it names as its issuer made it.
-    **One name, one act:** written as `OneName` wherever a statement needs it. -/
+    **Genuine:** an act, or a record that cannot be read here, is there only if its author made it, and a rule only if the person it names as its issuer did.
+    **One name, one thing:** the name of an act or of a rule stands for all of it. For acts this is written as `OneName` wherever a statement needs it.
+    So nobody can mention an act, or cite a permission, before it exists. Names are numbers here, and what mentions a larger one than its own is refused. -/
 namespace Ecrdt
 
 abbrev Name := Nat
@@ -14,8 +15,6 @@ abbrev Content := Nat
 /-- The document these replicas hold, and whoever began it. -/
 def home : Nat := 7
 def founder : Who := 0
-/-- The application has declared of each part whether its past is shared, so that newcomers may read what was deleted there. Here it is for part 9 only. -/
-def sharesPast (p : Nat) : Bool := p == 9
 
 /-- One act. Its name stands for all of it, so it can only refer to names that already existed. -/
 structure Edit where
@@ -23,8 +22,11 @@ structure Edit where
   author : Who
   doc : Nat := home
   part : Part := 0
-  /-- The number of the permission it was made under. -/
-  under : Nat := 1
+  /-- The permissions it was made under, by name: the one to change this part, and if it brings back what somebody else deleted, also the one to read
+      what was deleted there. The founder needs none. -/
+  permits : List Name := []
+  /-- The number of the first of these. It only says which refusals are later, for a reader who does not have the permission yet. -/
+  under : Nat := 0
   /-- Whether the act creates an item, which then has the act's own name. -/
   makes : Bool := false
   /-- What stands publicly for the item's sealed content. -/
@@ -34,23 +36,32 @@ structure Edit where
   /-- What it covers: items it hides, hiding acts it reverses, items it erases for good.
       These have to be known. Whether they count makes no difference to this act. -/
   hides : List Name := []
-  reverses : List Name := []
+  /-- Each pair is a hiding act, and the one item that this brings back from it. -/
+  reverses : List (Name × Name) := []
   erases : List Name := []
   /-- A claim to be undoing one of the author's own items. -/
   undoes : Option Name := none
   /-- One earlier act, by anyone, that its author had written or seen. A courtesy to readers. Nothing waits for it. -/
   after : Option Name := none
+  /-- The highest number of a rule about this part that its author had. Whoever types in an item, or brings it back, goes on past every deletion of it
+      that was refused up to there. -/
+  despite : Option Nat := none
   deriving DecidableEq, Repr
-def Edit.covers (e : Edit) : List Name := e.hides ++ e.reverses ++ e.erases
+/-- The hiding acts it reverses. -/
+def Edit.lifts (e : Edit) : List Name := e.reverses.map (·.1)
+/-- The items it brings back. -/
+def Edit.returns (e : Edit) : List Name := e.reverses.map (·.2)
+def Edit.covers (e : Edit) : List Name := e.hides ++ e.lifts ++ e.erases
 def Edit.names (e : Edit) : List Name := e.needs ++ e.covers
 
 inductive Kind where | read | write
   deriving DecidableEq, Repr
 
-/-- A statement about who may do what, numbered by its issuer. A refusal lists the acts it still honours. A permission covers what is made
-    under it, and may list earlier acts that it openly takes in.
+/-- A statement about who may do what, with a name of its own and numbered by its issuer. The number says which of two rules is later.
+    A refusal lists the acts it still honours. A permission covers what cites it, and may list earlier acts that it openly takes in.
     Assumed: nobody honest gives two statements in one document the same number, not even from two devices or a restored one. -/
 structure Rule where
+  name : Name
   by_ : Who := founder
   turn : Nat
   doc : Nat := home
@@ -58,6 +69,9 @@ structure Rule where
   part : Part := 0
   kind : Kind := .write
   allow : Bool
+  /-- A permission to read says whether it includes what was deleted. What was declared about the past of a part shows only in what its permissions say
+      (SECRET-34). Letting somebody look because they could read a thing before it was deleted (SECRET-39) is not in this world. -/
+  past : Bool := false
   known : List Name := []
   deriving DecidableEq, Repr
 
@@ -71,8 +85,9 @@ inductive Fact where
   | draft (e : Edit) (c : Content)
   /-- Damaged or meaningless input. -/
   | junk (n : Nat)
-  /-- Something a newer release wrote. -/
-  | newer (n : Nat)
+  /-- Something a newer release wrote. Only its name, its author, its part and the permissions it cites can be read here. A record that can take
+      something back would also say what it concerns, and that would have to wait (EVOLVE-12). There is none in this world. -/
+  | newer (e : Edit)
   deriving DecidableEq, Repr
 
 /-- Facts travel in parcels. The sender's label and the key that sealed one are not evidence.
@@ -128,8 +143,8 @@ structure Library where
   gap : State → Name → Bool
   /-- This participant provably contradicted themselves. -/
   caught : State → Who → Bool
-  /-- Something here was written by a release this one does not understand. -/
-  puzzled : State → Bool
+  /-- Something in this part was written by a release this one does not understand. -/
+  puzzled : State → Part → Bool
   /-- Tidying up, on the device of the person named. -/
   forget : Who → State → State
   /-- A copy for the same person alone, on another device or in storage. Drafts are in it. -/
@@ -140,17 +155,22 @@ structure Library where
   sealedTo : State → Part → Who → Bool
   /-- What somebody who takes the device could find on it. -/
   holds : State → Fact → Bool
-  /-- What two people compare to see whether they have the same evidence. Treated here as perfect. -/
-  digest : State → Fact → Bool
-  /-- The refusal this library writes, under a given number, when its owner ends somebody's right to change a part.
+  /-- What the device's owner lets one other person compare, to see whether they have the same evidence. Treated here as perfect. -/
+  digest : Who → State → Who → Fact → Bool
+  /-- What it writes for its owner. Each time the name is one that nobody has used. First the refusal when they end somebody's right to change a part.
       It ends nothing else. -/
-  dismiss : State → Who → Part → Nat → Rule
-  /-- The refusal it writes instead when whoever removes somebody chooses that what they did goes too, except what is on a list. -/
-  discard : State → Who → Part → Nat → (keep : List Name) → Rule
-  /-- The refusal it writes when its owner ends somebody's right to read a part. -/
-  shut : State → Who → Part → Nat → Rule
-  /-- The act this library makes when its owner types into an item that is on view, under a name nobody has used. -/
+  dismiss : State → Who → Part → (new : Name) → (turn : Nat) → Rule
+  /-- The refusal instead, when they choose that what the person did goes too, except what is on a list. -/
+  discard : State → Who → Part → (new : Name) → (turn : Nat) → (keep : List Name) → Rule
+  /-- The refusal when they end somebody's right to read a part. -/
+  shut : State → Who → Part → (new : Name) → (turn : Nat) → Rule
+  /-- The permission when they let somebody in, or back in. They choose whether it includes what was deleted, and which acts it openly takes in. -/
+  letIn : State → Who → Part → Kind → (past : Bool) → (new : Name) → (turn : Nat) → (take : List Name) → Rule
+  /-- The act when its owner types into an item that is on view, deletes an item, brings one back, or erases one for good. -/
   write : Who → State → (item new : Name) → Edit
+  remove : Who → State → (item new : Name) → Edit
+  bringBack : Who → State → (item new : Name) → Edit
+  erase : Who → State → (item new : Name) → Edit
   /-- What a relay can observe of a parcel. -/
   wire : Parcel → Listed
   /-- The device's owner can list this act of theirs and read its content. -/
