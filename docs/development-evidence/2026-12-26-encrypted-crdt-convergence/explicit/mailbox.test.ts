@@ -7,3 +7,4 @@ import './mailbox/resolve';
 import './mailbox/index';
 import './mailbox/queue';
 import './mailbox/private';
+import './mailbox/apps';
