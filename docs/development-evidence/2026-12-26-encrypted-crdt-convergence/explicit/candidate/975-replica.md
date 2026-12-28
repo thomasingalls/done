@@ -1,0 +1,20 @@
+# Phase 975 · Candidate 0, the replication boundary
+
+Implementation 0376 · Contract supplement 0383 · [replica](replica.ts) · [text](text.ts) · [checks](replica.test.ts)
+
+**Decision.** Start one executable candidate. Reuse [phase 973's prefix condition](../unseen/973-heads.md), [native Yjs](../bridge/957-native.md), [BFT RGA validity](https://github.com/LiangrunDa/bft-crdt-isabelle/blob/269dca1e84ec3f85ff4f7c9e2481ee06cb7e3b95/BFT_RGA.thy#L76-L103) and [the existing generated encrypted channel](../bridge/basis.mjs). Can the receiver carry the checks through a complete edit, exchange and merge without receiving the author's mutable state? Stop if a delayed prerequisite, duplicate or arrival order changes a final decision, effect or hidden state.
+
+## Contract under test
+
+* The replicated value is a set of independently opened signed facts. Merge by union on the inner event ID. The generated channel uses separate Ed25519 credentials and a shared AES-GCM document key. The harness can act as adversarial signers. A replica has an opener and its own signing closure. One fresh channel per document, one fixed roster and equal text-edit rights. No server, plaintext routing fields or network protocol. Length, timing and transport identities are outside this model.
+* Empty genesis. Sign the complete selection of admitted source events, command arguments, native update and every external address with its creating event ID and offset. A publisher chain must include all prior positions and their dependencies. Each writer has one allocated native client number. Exact replay at the same position deduplicates. Different records there mark a fork and exclude both and dependent events in this **provisional** projection. The evidence stays. This is a conservative test rule. No resolution, finality or change to the application's fork behavior.
+* Recompute from the whole set using a deterministic topological traversal. The order breaks ties only among ready facts. Replaying a command uses its own closed selection, independent of later or concurrent events. A missing dependency waits. Block descendants of refused events. The reference checks creation slots, author, contiguous clocks, role, offset, permitted operation and structural application on a disposable document. Then reproduce the signed command on its declared view. The stricter path alone contributes to shared state. The structural comparator cannot certify that command arguments describe a possible action.
+* Yjs remains responsible for integration. One plain ASCII body initially. V1, gc disabled, pinned library. Native numbers remain stable in admitted histories because equivocation is excluded. No reuse of an old number after a restoration is silently allowed. [Restored collision remapping](../collision/README.md) remains an independent experiment.
+
+The two tests passed. In both principal configurations B inserted X between a and b offline while A removed b. C saw the child first and waited. Re-encrypted retry and reverse cold replay on A2 produced three facts, aX and byte-identical native state. Damage and a foreign channel failed opening. Signed omissions, offsets, client substitution and a nonclosed source failed admission.
+
+Bounded generated types and honest application capture are assumed for local generation. The malformed cases exercise logic inside this scope. No hostile-input decoder, resource bound, persistent store, general ACL, key rotation, background networking or retained-history optimization. Ephemeral maps hold checked plaintext as well as ciphertext. Only ciphertext packets are passed between replicas. Do not equate packet reconstruction with crash durability.
+
+## Phase 982 · Reproduction check
+
+The README example ran directly in a scratch Vitest case using the document program, its two real generated signing credentials and the printed packet exchange. Both projections showed ! after A's inverse and B's insertion. This check is separate from the twelve retained candidate tests. The contract is supplied in patch 0383 to accompany the implementation in 0376.

@@ -1,6 +1,6 @@
 # Phase 981 · Candidate 0, an encrypted full-history replica
 
-Patches 0376–0382 · [multiplayer requirements](../multiplayer-amendment.md) · [source-view result](../unseen/README.md)
+Patches 0376–0383 · [multiplayer requirements](../multiplayer-amendment.md) · [source-view result](../unseen/README.md)
 
 **Use this replica as the candidate from now on.** Every new phase should change the runnable candidate, show a specific failure or establish a property of it. Keep the existing experiments independent. In particular do not replace the ordinary native sequence algorithm. The main obstacle uncovered here is in admission.
 
