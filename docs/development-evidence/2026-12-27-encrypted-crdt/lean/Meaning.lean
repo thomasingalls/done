@@ -35,17 +35,22 @@ def Straight (h : List Fact) (e : Edit) : Prop := ∀ x, Said h x →
 def About (r : Rule) (w : Who) (p : Part) (k : Kind) : Prop :=
   r.by_ = founder ∧ r.doc = home ∧ r.who = w ∧ r.part = p ∧ r.kind = k
 
-/-- The founder needs no permission. Anyone else was once allowed. -/
-def Granted (h : List Fact) (w : Who) (p : Part) (k : Kind) : Prop :=
-  w = founder ∨ ∃ r, Ruled h r ∧ About r w p k ∧ r.allow = true
-/-- Some allowance survives: every refusal at least as recent still honours this act. With no act named, none may be left. -/
-def Allowed (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Option Name) : Prop :=
-  w = founder ∨ ∃ r, Ruled h r ∧ About r w p k ∧ r.allow = true ∧
-    ∀ d, Ruled h d → About d w p k → d.allow = false → r.turn ≤ d.turn → ∃ m, n = some m ∧ m ∈ d.known
+/-- What an act says of itself: its name, and the permission it was made under. -/
+abbrev Cited := Option (Name × Nat)
+def Edit.cited (e : Edit) : Cited := some (e.name, e.under)
+/-- A permission covers what was made under it, and what it lists. Asked about no act in particular, it says what may be done from now on. -/
+def Covers (r : Rule) (n : Cited) : Prop := ∀ c, n = some c → r.turn = c.2 ∨ c.1 ∈ r.known
+/-- The founder needs no permission. Anyone else has one on record that covers this. -/
+def Granted (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Cited) : Prop :=
+  w = founder ∨ ∃ r, Ruled h r ∧ About r w p k ∧ r.allow = true ∧ Covers r n
+/-- Such a permission survives: every refusal at least as recent still honours this act. With no act named, none may be left. -/
+def Allowed (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Cited) : Prop :=
+  w = founder ∨ ∃ r, Ruled h r ∧ About r w p k ∧ r.allow = true ∧ Covers r n ∧
+    ∀ d, Ruled h d → About d w p k → d.allow = false → r.turn ≤ d.turn → ∃ c, n = some c ∧ c.1 ∈ d.known
 /-- Somebody entitled to has refused this person's work here, and did not list this act. -/
-def Barred (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Option Name) : Prop :=
-  ∃ d, Ruled h d ∧ About d w p k ∧ d.allow = false ∧ ∀ m, n = some m → m ∉ d.known
-def MayWrite (h : List Fact) (e : Edit) : Prop := Allowed h e.author e.part .write (some e.name)
+def Barred (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Cited) : Prop :=
+  ∃ d, Ruled h d ∧ About d w p k ∧ d.allow = false ∧ ∀ c, n = some c → c.1 ∉ d.known
+def MayWrite (h : List Fact) (e : Edit) : Prop := Allowed h e.author e.part .write e.cited
 def Member (h : List Fact) (w : Who) : Prop := w = founder ∨ ∃ p k, Allowed h w p k none
 
 inductive Good (h : List Fact) : Edit → Prop where
@@ -56,7 +61,7 @@ inductive Good (h : List Fact) : Edit → Prop where
 inductive Bad (h : List Fact) : Edit → Prop where
   | unmade (e : Edit) (fault : ¬ WellMade e) : Bad h e
   | crosses (e : Edit) (fault : ¬ Straight h e) : Bad h e
-  | denied (e : Edit) (bar : Barred h e.author e.part .write (some e.name)) (now : ¬ MayWrite h e) : Bad h e
+  | denied (e : Edit) (bar : Barred h e.author e.part .write e.cited) (now : ¬ MayWrite h e) : Bad h e
   | rests (e x : Edit) (need : x.name ∈ e.needs) (said : Said h x) (bad : Bad h x)
       (only : ∀ y, Said h y → y.name = x.name → ¬ Good h y) : Bad h e
 
@@ -87,8 +92,8 @@ theorem Good.isMet {h : List Fact} {e : Edit} (g : Good h e) : ∀ n ∈ e.needs
   cases g with | mk _ _ _ _ _ found here rest => exact fun n hn => ⟨found n, (here n hn).1, (here n hn).2, rest n hn⟩
 
 /-- Nobody who was once allowed loses that without a refusal on record. -/
-theorem allowed_or_barred {h : List Fact} {w p k n} (g : Granted h w p k) (no : ¬ Barred h w p k n) : Allowed h w p k n := by
-  refine g.imp id fun ⟨r, hr, ab, al⟩ => ⟨r, hr, ab, al, fun d hd abd ald _ => ?_⟩
+theorem allowed_or_barred {h : List Fact} {w p k n} (g : Granted h w p k n) (no : ¬ Barred h w p k n) : Allowed h w p k n := by
+  refine g.imp id fun ⟨r, hr, ab, al, cv⟩ => ⟨r, hr, ab, al, cv, fun d hd abd ald _ => ?_⟩
   apply Classical.byContradiction
   intro c; exact no ⟨d, hd, abd, ald, fun m hm inn => c ⟨m, hm, inn⟩⟩
 /-- The two definite answers exclude each other. -/
@@ -158,7 +163,7 @@ theorem local_good {h k : List Fact} (P : Edit → Prop)
 theorem local_answer {h k : List Fact} (P : Edit → Prop)
     (acts : ∀ y, P y → ∀ x, x.name ∈ y.names → (Said h x ↔ Said k x))
     (closed : ∀ y, P y → ∀ x, x.name ∈ y.needs → Said h x → P x)
-    (bars : ∀ y, P y → (Barred h y.author y.part .write (some y.name) ↔ Barred k y.author y.part .write (some y.name)))
+    (bars : ∀ y, P y → (Barred h y.author y.part .write y.cited ↔ Barred k y.author y.part .write y.cited))
     (rights : ∀ y, P y → (MayWrite h y ↔ MayWrite k y)) :
     ∀ y, P y → (Good h y ↔ Good k y) ∧ (Bad h y ↔ Bad k y) := by
   have good := local_good P acts closed rights

@@ -8,7 +8,7 @@ theorem Same.ruled {a b : List Fact} (s : Same a b) (x : Rule) : Ruled a x ↔ R
 theorem ok_iff (h : List Fact) (e : Edit) : ok h e = true ↔ Good h e := by
   rw [ok, beq_iff_eq, accepted_iff]
 
-theorem granted_same {a b : List Fact} (s : ∀ r, Ruled a r ↔ Ruled b r) (w p k) : Granted a w p k ↔ Granted b w p k := by
+theorem granted_same {a b : List Fact} (s : ∀ r, Ruled a r ↔ Ruled b r) (w p k n) : Granted a w p k n ↔ Granted b w p k n := by
   unfold Granted; simp only [s]
 theorem barred_same {a b : List Fact} (s : ∀ r, Ruled a r ↔ Ruled b r) (w p k n) : Barred a w p k n ↔ Barred b w p k n := by
   unfold Barred; simp only [s]
@@ -20,7 +20,7 @@ theorem judge_same {a b : List Fact} (acts : ∀ x, Said a x ↔ Said b x) (rule
     ∀ k e, judge k a e = judge k b e := by
   have act : ∀ p, someAct a p = someAct b p := fun p => by
     rw [Bool.eq_iff_iff, someAct_iff, someAct_iff]; simp only [acts]
-  have gr : ∀ w p k, granted a w p k = granted b w p k := fun w p k => by
+  have gr : ∀ w p k n, granted a w p k n = granted b w p k n := fun w p k n => by
     rw [Bool.eq_iff_iff, granted_iff, granted_iff, granted_same rules]
   have st : ∀ w p k n, stands a w p k n = stands b w p k n := fun w p k n => by
     rw [Bool.eq_iff_iff, stands_iff, stands_iff, allowed_same rules]
@@ -64,12 +64,12 @@ theorem member_iff (h : List Fact) (w : Who) : member h w = true ↔ Member h w 
   · rintro (f | ⟨r, _, q⟩)
     · exact .inl f
     · rw [Bool.and_eq_true] at q; exact .inr ⟨r.part, r.kind, (stands_iff ..).mp q.2⟩
-  · rintro (f | ⟨p, k, f | ⟨r, hr, ab, al, no⟩⟩)
+  · rintro (f | ⟨p, k, f | ⟨r, hr, ab, al, cv, no⟩⟩)
     · exact .inl f
     · exact .inl f
     · refine .inr ⟨r, hr, ?_⟩
       rw [Bool.and_eq_true, beq_iff_eq, stands_iff, ab.2.2.2.1, ab.2.2.2.2]
-      exact ⟨ab.2.2.1, .inr ⟨r, hr, ab, al, no⟩⟩
+      exact ⟨ab.2.2.1, .inr ⟨r, hr, ab, al, cv, no⟩⟩
 theorem member_same {a b : List Fact} (rules : ∀ r, Ruled a r ↔ Ruled b r) (w) : member a w = member b w := by
   rw [Bool.eq_iff_iff, member_iff, member_iff]; unfold Member; simp only [allowed_same rules]
 
@@ -110,14 +110,18 @@ theorem page_same {a b : List Fact} (acts : ∀ x, Said a x ↔ Said b x) (rules
   rw [cell_same acts rules, made_same acts n fun x => by rw [ok_same acts rules]]
 theorem credits_same {a b : List Fact} (acts : ∀ x, Said a x ↔ Said b x) (rules : ∀ r, Ruled a r ↔ Ruled b r) (n w) :
     credits a n w = credits b n w := made_same acts n fun x => by rw [ok_same acts rules]
+theorem holdsIn_iff (h : List Fact) (w p) : holdsIn h w p = true ↔ ∃ k, Allowed h w p k none := by
+  unfold holdsIn; rw [Bool.or_eq_true, stands_iff, stands_iff]
+  exact ⟨fun q => q.elim (fun a => ⟨_, a⟩) fun a => ⟨_, a⟩, fun ⟨k, a⟩ => by cases k <;> simp [a]⟩
+theorem holdsIn_same {a b : List Fact} (rules : ∀ r, Ruled a r ↔ Ruled b r) (w p) : holdsIn a w p = holdsIn b w p := by
+  unfold holdsIn; rw [stands_same rules, stands_same rules]
 theorem released_same {a b : List Fact} (acts : ∀ x, Said a x ↔ Said b x) (rules : ∀ r, Ruled a r ↔ Ruled b r) (w : Who) (f : Fact) :
     released a w f = released b w f := by
   cases f with
   | content n c s =>
-    show (cell a n == _ && _) = (cell b n == _ && _)
-    rw [cell_same acts rules, made_same acts n fun x => by rw [ok_same acts rules, stands_same rules]]
-  | rule r => show (member a w || _) = (member b w || _); rw [member_same rules]
-  | said x => exact member_same rules w
+    exact made_same acts n fun x => by rw [ok_same acts rules, stands_same rules, cell_same acts rules]
+  | rule r => show (holdsIn a w r.part || _) = (holdsIn b w r.part || _); rw [holdsIn_same rules]
+  | said x => exact holdsIn_same rules w x.part
   | newer k => exact member_same rules w
   | _ => rfl
 

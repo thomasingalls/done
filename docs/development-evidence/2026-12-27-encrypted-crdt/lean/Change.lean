@@ -145,9 +145,9 @@ theorem gone_iff (h : List Fact) (n : Name) : goneForGood h n = true ↔ ∃ x, 
 theorem gone_known {h : List Fact} {n : Name} (g : goneForGood h n = true) : ∃ y, Said h y ∧ y.name = n := by
   obtain ⟨x, _, _, er, _, _, _, all⟩ := (gone_iff h n).mp g
   obtain ⟨y, sy, ny, _⟩ := all n (List.mem_append.mpr (.inr er)); exact ⟨y, sy, ny⟩
-theorem gone_not_present {h : List Fact} (one : OneName h) {n : Name} (g : goneForGood h n = true) : cell h n ≠ .present := by
+/-- What is gone for good is erased, if it ever counted. -/
+theorem gone_erased {h : List Fact} (one : OneName h) {n : Name} (g : goneForGood h n = true) : cell h n ≠ .present ∧ cell h n ≠ .hidden := by
   obtain ⟨x, sx, au, er, ne, un, wm, all⟩ := (gone_iff h n).mp g
-  intro p
   have gx : Good h x := by
     refine .build wm ?_ (.inl au) (fun m hm => ?_) (fun m hm => by rw [ne] at hm; cases hm)
     · intro t st
@@ -155,8 +155,11 @@ theorem gone_not_present {h : List Fact} (one : OneName h) {n : Name} (g : goneF
       obtain ⟨y, sy, ny, py⟩ := all _ q
       rw [one.said st sy ny.symm]; exact py
     · obtain ⟨y, sy, ny, _⟩ := all m hm; exact ⟨y, sy, ny⟩
-  have := (cell_present.mp p).2.1
-  rw [erased_iff.mpr ⟨x, sx, gx, er⟩] at this; cases this
+  have e := erased_iff.mpr ⟨x, sx, gx, er⟩
+  refine ⟨fun p => ?_, fun p => ?_⟩
+  · have := (cell_present.mp p).2.1; rw [e] at this; cases this
+  · have := (cell_hidden.mp p).2.1; rw [e] at this; cases this
+theorem gone_not_present {h : List Fact} (one : OneName h) {n : Name} (g : goneForGood h n = true) : cell h n ≠ .present := (gone_erased one g).1
 theorem gone_mono {a b : List Fact} (sub : ∀ x, Said a x → Said b x) {n : Name} (g : goneForGood a n = true) : goneForGood b n = true := by
   rw [gone_iff] at g ⊢
   obtain ⟨x, sx, au, er, ne, un, wm, all⟩ := g
@@ -198,10 +201,10 @@ theorem lost_draft {h : List Fact} {me e c} (l : kept h me (.draft e c) = false)
   rw [Bool.or_eq_false_iff, Bool.not_eq_false', Bool.and_eq_false_iff, Bool.not_eq_false'] at l
   exact ⟨l.1, fun a => l.2.resolve_left (by simp [a])⟩
 
-/-- The same acts, rules and newer things, and the same content for whatever is on view, give the same answers. -/
+/-- The same acts, rules and newer things, and the same content for whatever is on view or only deleted, give the same answers. -/
 theorem alike_of {s h : List Fact} (acts : ∀ x, Said s x ↔ Said h x) (rules : ∀ r, Ruled s r ↔ Ruled h r)
     (newer : ∀ k, Fact.newer k ∈ s ↔ Fact.newer k ∈ h)
-    (here : ∀ {n c k}, cell h n = .present → (Fact.content n c k ∈ s ↔ Fact.content n c k ∈ h)) : Alike library s h := by
+    (here : ∀ {n c k}, cell h n = .present ∨ cell h n = .hidden → (Fact.content n c k ∈ s ↔ Fact.content n c k ∈ h)) : Alike library s h := by
   have shar : ∀ f, shared f = true → (f ∈ s ↔ f ∈ h) := by
     intro f sf; cases f with
     | said x => exact acts x
@@ -218,7 +221,7 @@ theorem alike_of {s h : List Fact} (acts : ∀ x, Said s x ↔ Said h x) (rules 
     · congr 1
       rw [Bool.eq_iff_iff, holds_iff, holds_iff]
       simp only [acts, good_same acts rules]
-      exact exists_congr fun k => and_congr (here p) Iff.rfl
+      exact exists_congr fun k => and_congr (here (.inl p)) Iff.rfl
     · have : (cell h n == Cell.present) = false := by simpa using p
       rw [this]; rfl
   · show puzzled s = puzzled h
@@ -235,9 +238,9 @@ theorem alike_of {s h : List Fact} (acts : ∀ x, Said s x ↔ Said h x) (rules 
     | rule x => exact rules x
     | newer k => exact newer k
     | content n c k =>
-      have b' : (cell h n == .present && _) = true := b
-      rw [Bool.and_eq_true, beq_iff_eq] at b'
-      exact here b'.1
+      obtain ⟨x, _, _, _, q⟩ := made_iff.mp b
+      simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at q
+      exact here (q.2.imp id And.left)
     | _ => cases b
   · intro f
     show (shared f && s.contains f) = (shared f && h.contains f)
@@ -249,7 +252,7 @@ theorem Match.alike {me : Who} {s h : List Fact} (m : Match me s h) (one : OneNa
     Alike library s h := alike_of m.acts m.rules m.newer fun {n c k} p => by
   refine ⟨m.fewer _, fun hc => ?_⟩
   rcases one with one | all
-  · exact (m.content _ _ _ hc).resolve_right fun g => gone_not_present one (lost_gone g).1 p
+  · exact (m.content _ _ _ hc).resolve_right fun g => p.elim (gone_erased one (lost_gone g).1).1 (gone_erased one (lost_gone g).1).2
   · exact all _ _ _ hc
 
 theorem mine_iff {me : Who} {h : List Fact} {e : Edit} {c : Content} : mine me h e c = true ↔ Own h me e c := by
@@ -392,10 +395,10 @@ theorem allowed_skip {h : List Fact} {r : Rule} {w p k n} (skip : ¬ About r w p
     Allowed (.rule r :: h) w p k n ↔ Allowed h w p k n := by
   unfold Allowed
   refine or_congr Iff.rfl ⟨?_, ?_⟩
-  · rintro ⟨a, ha, ab, al, rest⟩
-    exact ⟨a, (ruled_cons.mp ha).resolve_left (fun e => skip (e ▸ ab)), ab, al, fun d hd => rest d (ruled_cons.mpr (.inr hd))⟩
-  · rintro ⟨a, ha, ab, al, rest⟩
-    exact ⟨a, ruled_cons.mpr (.inr ha), ab, al, fun d hd abd => rest d ((ruled_cons.mp hd).resolve_left (fun e => skip (e ▸ abd))) abd⟩
+  · rintro ⟨a, ha, ab, al, cv, rest⟩
+    exact ⟨a, (ruled_cons.mp ha).resolve_left (fun e => skip (e ▸ ab)), ab, al, cv, fun d hd => rest d (ruled_cons.mpr (.inr hd))⟩
+  · rintro ⟨a, ha, ab, al, cv, rest⟩
+    exact ⟨a, ruled_cons.mpr (.inr ha), ab, al, cv, fun d hd abd => rest d ((ruled_cons.mp hd).resolve_left (fun e => skip (e ▸ abd))) abd⟩
 theorem barred_skip {h : List Fact} {r : Rule} {w p k n} (skip : ¬ About r w p k) :
     Barred (.rule r :: h) w p k n ↔ Barred h w p k n :=
   ⟨fun ⟨a, ha, ab, q⟩ => ⟨a, (ruled_cons.mp ha).resolve_left (fun e => skip (e ▸ ab)), ab, q⟩,
@@ -432,7 +435,7 @@ theorem good_grows {a b : List Fact} (one : OneName (a ++ b)) (only : ∀ r, Rul
         obtain ⟨y, sy, ny⟩ := covered _ m
         rw [one.said sx (said_append.mpr (.inl sy)) ny.symm]; exact sy
       exact ⟨fun q => (straight x (back q)).1 q, fun q => (straight x (back (undone_covered made q))).2 q⟩
-    · refine may.imp id fun ⟨r, hr, ab, al, no⟩ => ⟨r, ruled_append.mpr (.inl hr), ab, al, fun d hd abd ald le => ?_⟩
+    · refine may.imp id fun ⟨r, hr, ab, al, cv, no⟩ => ⟨r, ruled_append.mpr (.inl hr), ab, al, cv, fun d hd abd ald le => ?_⟩
       rcases ruled_append.mp hd with hd | hd
       · exact no d hd abd ald le
       · rw [only d hd] at ald; cases ald

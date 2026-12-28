@@ -111,9 +111,11 @@ theorem pair_in {l : List Nat} (s : l.Pairwise (· < ·)) {a b : Nat} (lt : a < 
     · rcases List.mem_cons.mp mb with eb | mb
       · have := s.1 a ma; omega
       · exact (ih s.2 ma mb).cons _
-theorem SEQ_1 : Ecrdt.SEQ_1 library := fun h k p a b _ s ma mb => by
-  have q := (page_sorted (library.on h) p).sublist s
-  exact pair_in (page_sorted (library.on k) p) (by simpa using q) ma mb
+theorem SEQ_1 : Ecrdt.SEQ_1 library := by
+  refine ⟨fun h k p a b _ s ma mb => ?_, fun h p x n _ ax need mn mx => ?_⟩
+  · have q := (page_sorted (library.on h) p).sublist s
+    exact pair_in (page_sorted (library.on k) p) (by simpa using q) ma mb
+  · exact pair_in (page_sorted (library.on h) p) (((acc h x).mp ax).wellMade.backwards _ (needs_names need)) mn mx
 theorem MERGE_3 : Ecrdt.MERGE_3 library := by
   intro ps qs s rest me; rw [after_eq, after_eq, goOn_eq, goOn_eq]
   exact Same.alikeFor (fun f => by simp [s f]) me
@@ -187,97 +189,108 @@ theorem part_answer {h k : List Fact} {p : Part} (sep : ∀ y, Said h y → y.pa
     exact exists_congr fun r => ⟨fun ⟨a, b, c⟩ => ⟨(rules r b.2.2.2.1).mp a, b, c⟩, fun ⟨a, b, c⟩ => ⟨(rules r b.2.2.2.1).mpr a, b, c⟩⟩
   · unfold MayWrite; rw [u.1]; unfold Allowed
     refine or_congr Iff.rfl (exists_congr fun r => ⟨?_, ?_⟩)
-    · rintro ⟨a, b, c, d⟩; exact ⟨(rules r b.2.2.2.1).mp a, b, c, fun d' hd ab => d d' ((rules d' ab.2.2.2.1).mpr hd) ab⟩
-    · rintro ⟨a, b, c, d⟩; exact ⟨(rules r b.2.2.2.1).mpr a, b, c, fun d' hd ab => d d' ((rules d' ab.2.2.2.1).mp hd) ab⟩
+    · rintro ⟨a, b, c, v, d⟩; exact ⟨(rules r b.2.2.2.1).mp a, b, c, v, fun d' hd ab => d d' ((rules d' ab.2.2.2.1).mpr hd) ab⟩
+    · rintro ⟨a, b, c, v, d⟩; exact ⟨(rules r b.2.2.2.1).mpr a, b, c, v, fun d' hd ab => d d' ((rules d' ab.2.2.2.1).mp hd) ab⟩
 theorem range_cut (P : Nat → Bool) (a b : Nat) (none : ∀ n, a ≤ n → P n = false) : (List.range (a + b)).filter P = (List.range a).filter P := by
   induction b with
   | zero => rfl
   | succ b ih => rw [← Nat.add_assoc, List.range_succ, List.filter_append, ih]; simp [none (a + b) (Nat.le_add_right _ _)]
-theorem page_part {h : List Fact} {p : Part} (one : OneName h) (sep : Separate h p) :
-    page (onlyPart h p) p = page h p ∧
-    ∀ n, Within h n p → cell (onlyPart h p) n = cell h n ∧ ∀ c, shows (onlyPart h p) n c = shows h n c := by
-  have ans : ∀ {e}, Said h e → e.part = p → (Good h e ↔ Good (onlyPart h p) e) ∧ (Bad h e ↔ Bad (onlyPart h p) e) := fun {e} se pe =>
-    part_answer (fun y sy py => (sep y sy py).2) (fun x px => ⟨fun s => said_part.mpr ⟨s, px⟩, fun s => (said_part.mp s).1⟩)
-      (fun x s => (said_part.mp s).1) (fun r pr => ⟨fun s => ruled_part.mpr ⟨s, pr⟩, fun s => (ruled_part.mp s).1⟩) pe (sep e se pe).2
-  have good : ∀ {x}, (Said (onlyPart h p) x ∧ Good (onlyPart h p) x) ↔ (Said h x ∧ Good h x ∧ x.part = p) := fun {x} =>
-    ⟨fun ⟨s, g⟩ => have q := said_part.mp s; ⟨q.1, (ans q.1 q.2).1.mpr g, q.2⟩, fun ⟨s, g, q⟩ => ⟨said_part.mpr ⟨s, q⟩, (ans s q).1.mp g⟩⟩
+/-- A part looks the same to whoever has all its acts and rules, and nothing that is not in the whole. -/
+theorem page_of {h k : List Fact} {p : Part} (one : OneName h) (sep : Separate h p) (acts : ∀ x, x.part = p → (Said h x ↔ Said k x))
+    (back : ∀ x, Said k x → Said h x) (rules : ∀ r, r.part = p → (Ruled h r ↔ Ruled k r)) :
+    page k p = page h p ∧ ∀ n, Within h n p → cell k n = cell h n := by
+  have ans : ∀ {e}, Said h e → e.part = p → (Good h e ↔ Good k e) ∧ (Bad h e ↔ Bad k e) := fun {e} se pe =>
+    part_answer (fun y sy py => (sep y sy py).2) acts back rules pe (sep e se pe).2
   -- Whatever covers something in this part, and counts, is in this part itself.
-  have near : ∀ {y x : Edit}, Said h x → x.part = p → Good h y → x.name ∈ y.covers → y.part = p := fun {y x} sx px gy m =>
+  have near : ∀ {l : List Fact} {y x : Edit}, Said l x → x.part = p → Good l y → x.name ∈ y.covers → y.part = p := fun {l y x} sx px gy m =>
     ((gy.isStraight x sx).1 m).symm.trans px
-  have cells : ∀ n, Within h n p → cell (onlyPart h p) n = cell h n := by
+  have cells : ∀ n, Within h n p → cell k n = cell h n := by
     intro n home
-    have made_ : ∀ f g : Edit → Bool, (∀ x, Said h x → x.part = p → f x = g x) → made (onlyPart h p) n f = made h n g := by
+    have made_ : ∀ f g : Edit → Bool, (∀ x, Said h x → x.part = p → f x = g x) → made k n f = made h n g := by
       intro f g eq
       rw [Bool.eq_iff_iff, made_iff, made_iff]
-      exact exists_congr fun x => ⟨fun ⟨s, nx, mkd, fx⟩ => ⟨(said_part.mp s).1, nx, mkd, eq x (said_part.mp s).1 (said_part.mp s).2 ▸ fx⟩,
-        fun ⟨s, nx, mkd, gx⟩ => ⟨said_part.mpr ⟨s, home x s nx⟩, nx, mkd, (eq x s (home x s nx)).symm ▸ gx⟩⟩
-    have oks : ∀ x, Said h x → x.part = p → ok (onlyPart h p) x = ok h x := fun x s q => by
+      exact exists_congr fun x => ⟨fun ⟨s, nx, mkd, fx⟩ => ⟨back x s, nx, mkd, eq x (back x s) (home x (back x s) nx) ▸ fx⟩,
+        fun ⟨s, nx, mkd, gx⟩ => ⟨(acts x (home x s nx)).mp s, nx, mkd, (eq x s (home x s nx)).symm ▸ gx⟩⟩
+    have oks : ∀ x, Said h x → x.part = p → ok k x = ok h x := fun x s q => by
       rw [Bool.eq_iff_iff, ok_iff, ok_iff]; exact (ans s q).1.symm
-    have refs : ∀ x, Said h x → x.part = p → (verdict (onlyPart h p) x).isRefused = (verdict h x).isRefused := fun x s q => by
+    have refs : ∀ x, Said h x → x.part = p → (verdict k x).isRefused = (verdict h x).isRefused := fun x s q => by
       rw [Bool.eq_iff_iff, refused_iff, refused_iff]; exact (ans s q).2.symm
     by_cases any : ∃ x, Said h x ∧ x.name = n
     · obtain ⟨x, sx, nx⟩ := any
       have px := home x sx nx
-      have er : erased (onlyPart h p) n = erased h n := by
+      have sk := (acts x px).mp sx
+      have to_ : ∀ {y}, Said k y → Good k y → n ∈ y.covers → Said h y ∧ Good h y ∧ y.part = p := fun {y} s g m => by
+        have py := near sk px g (nx ▸ m); exact ⟨back y s, (ans (back y s) py).1.mpr g, py⟩
+      have from_ : ∀ {y}, Said h y → Good h y → n ∈ y.covers → Said k y ∧ Good k y ∧ y.part = p := fun {y} s g m => by
+        have py := near sx px g (nx ▸ m); exact ⟨(acts y py).mp s, (ans s py).1.mp g, py⟩
+      have er : erased k n = erased h n := by
         rw [Bool.eq_iff_iff, erased_iff, erased_iff]
         refine exists_congr fun y => ⟨fun ⟨s, g, m⟩ => ?_, fun ⟨s, g, m⟩ => ?_⟩
-        · have := good.mp ⟨s, g⟩; exact ⟨this.1, this.2.1, m⟩
-        · have := good.mpr ⟨s, g, near sx px g (nx ▸ List.mem_append.mpr (.inr m))⟩; exact ⟨this.1, this.2, m⟩
-      have hi : hidden (onlyPart h p) n = hidden h n := by
+        · have := to_ s g (List.mem_append.mpr (.inr m)); exact ⟨this.1, this.2.1, m⟩
+        · have := from_ s g (List.mem_append.mpr (.inr m)); exact ⟨this.1, this.2.1, m⟩
+      have hi : hidden k n = hidden h n := by
         rw [Bool.eq_iff_iff, hidden_iff, hidden_iff]
         refine exists_congr fun y => ⟨fun ⟨s, g, m, no⟩ => ?_, fun ⟨s, g, m, no⟩ => ?_⟩
-        · have q := good.mp ⟨s, g⟩
+        · have q := to_ s g (List.mem_append.mpr (.inl (List.mem_append.mpr (.inl m))))
           refine ⟨q.1, q.2.1, m, fun z sz gz rz => ?_⟩
-          have := good.mpr ⟨sz, gz, near q.1 q.2.2 gz (List.mem_append.mpr (.inl (List.mem_append.mpr (.inr rz))))⟩
-          exact no z this.1 this.2 rz
-        · have q := good.mpr ⟨s, g, near sx px g (nx ▸ List.mem_append.mpr (.inl (List.mem_append.mpr (.inl m))))⟩
-          exact ⟨q.1, q.2, m, fun z sz gz => no z (good.mp ⟨sz, gz⟩).1 (good.mp ⟨sz, gz⟩).2.1⟩
+          have pz := near q.1 q.2.2 gz (List.mem_append.mpr (.inl (List.mem_append.mpr (.inr rz))))
+          exact no z ((acts z pz).mp sz) ((ans sz pz).1.mp gz) rz
+        · have q := from_ s g (List.mem_append.mpr (.inl (List.mem_append.mpr (.inl m))))
+          refine ⟨q.1, q.2.1, m, fun z sz gz rz => ?_⟩
+          have pz := near q.1 q.2.2 gz (List.mem_append.mpr (.inl (List.mem_append.mpr (.inr rz))))
+          exact no z (back z sz) ((ans (back z sz) pz).1.mpr gz) rz
       unfold cell
       rw [made_ _ _ oks, made_ _ _ refs, made_ _ _ (fun _ _ _ => rfl), er, hi]
     · have none : ∀ f, made h n f = false := fun f => by
         rw [← Bool.not_eq_true, made_iff]; rintro ⟨x, s, nx, _⟩; exact any ⟨x, s, nx⟩
-      have none' : ∀ f, made (onlyPart h p) n f = false := fun f => by
-        rw [← Bool.not_eq_true, made_iff]; rintro ⟨x, s, nx, _⟩; exact any ⟨x, (said_part.mp s).1, nx⟩
+      have none' : ∀ f, made k n f = false := fun f => by
+        rw [← Bool.not_eq_true, made_iff]; rintro ⟨x, s, nx, _⟩; exact any ⟨x, back x s, nx⟩
       unfold cell; simp only [none, none']; rfl
-  refine ⟨?_, fun n home => ⟨cells n home, fun c => ?_⟩⟩
-  · -- The same items are listed, and both lists go by name.
-    let P (k : List Fact) (n : Nat) : Bool := cell k n == .present && made k n fun x => x.part == p && ok k x
-    have same : P (onlyPart h p) = P h := by
-      funext n
-      by_cases home : Within h n p
-      · show (cell _ n == _ && _) = (cell h n == _ && _)
-        rw [cells n home]; congr 1
-        rw [Bool.eq_iff_iff, made_iff, made_iff]
-        refine exists_congr fun x => ?_
-        simp only [Bool.and_eq_true, beq_iff_eq, ok_iff]
-        constructor
-        · rintro ⟨s, nx, mkd, px, g⟩; have := good.mp ⟨s, g⟩; exact ⟨this.1, nx, mkd, px, this.2.1⟩
-        · rintro ⟨s, nx, mkd, px, g⟩; have := good.mpr ⟨s, g, px⟩; exact ⟨this.1, nx, mkd, px, this.2⟩
-      · -- Something else has this name, so nothing in this part does.
-        have no : ∀ x, Said h x → x.name = n → x.part ≠ p := fun x sx nx px => home fun y sy ny => one.said sy sx (ny.trans nx.symm) ▸ px
-        have l : P (onlyPart h p) n = false := by
-          show (_ && _) = false
-          rw [Bool.and_eq_false_iff]; right
-          rw [← Bool.not_eq_true, made_iff]; rintro ⟨x, s, nx, _⟩; exact no x (said_part.mp s).1 nx (said_part.mp s).2
-        have r : P h n = false := by
-          show (_ && _) = false
-          rw [Bool.and_eq_false_iff]; right
-          rw [← Bool.not_eq_true, made_iff]; rintro ⟨x, s, nx, _, q⟩
-          rw [Bool.and_eq_true, beq_iff_eq] at q; exact no x s nx q.1
-        rw [l, r]
-    have far : ∀ n, topName (onlyPart h p) + 1 ≤ n → P (onlyPart h p) n = false := fun n le => by
-      show (_ && _) = false
-      rw [Bool.and_eq_false_iff]; right
-      rw [← Bool.not_eq_true, made_iff]; rintro ⟨x, s, nx, _⟩
-      have := le_top s; rw [nx] at this; exact absurd (Nat.lt_of_succ_le le) (Nat.not_lt.mpr this)
-    have le : topName (onlyPart h p) + 1 ≤ topName h + 1 := Nat.succ_le_succ (top_le fun x s => le_top (said_part.mp s).1)
-    show (List.range (topName (onlyPart h p) + 1)).filter (P (onlyPart h p)) = (List.range (topName h + 1)).filter (P h)
-    rw [← same, ← range_cut _ _ (topName h + 1 - (topName (onlyPart h p) + 1)) far, Nat.add_sub_of_le le]
-  · unfold shows; rw [cells n home]; congr 1
-    rw [Bool.eq_iff_iff, holds_iff, holds_iff]
-    refine exists_congr fun k => ⟨fun ⟨m, x, s, nx, mkd, l, g⟩ => ?_, fun ⟨m, x, s, nx, mkd, l, g⟩ => ?_⟩
-    · have := good.mp ⟨s, g⟩; exact ⟨(content_part.mp m).1, x, this.1, nx, mkd, l, this.2.1⟩
-    · have := good.mpr ⟨s, g, home x s nx⟩; exact ⟨content_part.mpr ⟨m, x, s, nx, home x s nx⟩, x, this.1, nx, mkd, l, this.2⟩
+  refine ⟨?_, cells⟩
+  -- The same items are listed, and both lists go by name.
+  let P (k : List Fact) (n : Nat) : Bool := cell k n == .present && made k n fun x => x.part == p && ok k x
+  have same : P k = P h := by
+    funext n
+    by_cases home : Within h n p
+    · show (cell _ n == _ && _) = (cell h n == _ && _)
+      rw [cells n home]; congr 1
+      rw [Bool.eq_iff_iff, made_iff, made_iff]
+      refine exists_congr fun x => ?_
+      simp only [Bool.and_eq_true, beq_iff_eq, ok_iff]
+      constructor
+      · rintro ⟨s, nx, mkd, px, g⟩; exact ⟨back x s, nx, mkd, px, (ans (back x s) px).1.mpr g⟩
+      · rintro ⟨s, nx, mkd, px, g⟩; exact ⟨(acts x px).mp s, nx, mkd, px, (ans s px).1.mp g⟩
+    · -- Something else has this name, so nothing in this part does.
+      have no : ∀ x, Said h x → x.name = n → x.part ≠ p := fun x sx nx px => home fun y sy ny => one.said sy sx (ny.trans nx.symm) ▸ px
+      have none : ∀ l : List Fact, (∀ x, Said l x → Said h x) → P l n = false := fun l sub => by
+        show (_ && _) = false
+        rw [Bool.and_eq_false_iff]; right
+        rw [← Bool.not_eq_true, made_iff]; rintro ⟨x, s, nx, _, q⟩
+        rw [Bool.and_eq_true, beq_iff_eq] at q; exact no x (sub x s) nx q.1
+      rw [none k back, none h fun _ => id]
+  have far : ∀ n, topName k + 1 ≤ n → P k n = false := fun n le => by
+    show (_ && _) = false
+    rw [Bool.and_eq_false_iff]; right
+    rw [← Bool.not_eq_true, made_iff]; rintro ⟨x, s, nx, _⟩
+    have := le_top s; rw [nx] at this; exact absurd (Nat.lt_of_succ_le le) (Nat.not_lt.mpr this)
+  have le : topName k + 1 ≤ topName h + 1 := Nat.succ_le_succ (top_le fun x s => le_top (back x s))
+  show (List.range (topName k + 1)).filter (P k) = (List.range (topName h + 1)).filter (P h)
+  rw [← same, ← range_cut _ _ (topName h + 1 - (topName k + 1)) far, Nat.add_sub_of_le le]
+theorem page_part {h : List Fact} {p : Part} (one : OneName h) (sep : Separate h p) :
+    page (onlyPart h p) p = page h p ∧
+    ∀ n, Within h n p → cell (onlyPart h p) n = cell h n ∧ ∀ c, shows (onlyPart h p) n c = shows h n c := by
+  have acts : ∀ x, x.part = p → (Said h x ↔ Said (onlyPart h p) x) := fun x px => ⟨fun s => said_part.mpr ⟨s, px⟩, fun s => (said_part.mp s).1⟩
+  have back : ∀ x, Said (onlyPart h p) x → Said h x := fun x s => (said_part.mp s).1
+  have rules : ∀ r, r.part = p → (Ruled h r ↔ Ruled (onlyPart h p) r) := fun r pr => ⟨fun s => ruled_part.mpr ⟨s, pr⟩, fun s => (ruled_part.mp s).1⟩
+  have ans : ∀ {e}, Said h e → e.part = p → (Good h e ↔ Good (onlyPart h p) e) := fun {e} se pe =>
+    (part_answer (fun y sy py => (sep y sy py).2) acts back rules pe (sep e se pe).2).1
+  have q := page_of one sep acts back rules
+  refine ⟨q.1, fun n home => ⟨q.2 n home, fun c => ?_⟩⟩
+  unfold shows; rw [q.2 n home]; congr 1
+  rw [Bool.eq_iff_iff, holds_iff, holds_iff]
+  refine exists_congr fun k => ⟨fun ⟨m, x, s, nx, mkd, l, g⟩ => ?_, fun ⟨m, x, s, nx, mkd, l, g⟩ => ?_⟩
+  · have s' := said_part.mp s; exact ⟨(content_part.mp m).1, x, s'.1, nx, mkd, l, (ans s'.1 s'.2).mpr g⟩
+  · have px := home x s nx; exact ⟨content_part.mpr ⟨m, x, s, nx, px⟩, x, said_part.mpr ⟨s, px⟩, nx, mkd, l, (ans s px).mp g⟩
 theorem MERGE_12 : Ecrdt.MERGE_12 library := by
   intro h p one sep
   have q := page_part one sep
@@ -347,11 +360,11 @@ theorem verdict_unfold (h : List Fact) (e : Edit) : verdict h e =
     if e.doc != home then .refused .elsewhere
     else if !wellMade e then .refused .malformed
     else if crosses h e then .refused .falseClaim
-    else if barred h e.author e.part .write (some e.name) && !stands h e.author e.part .write (some e.name) then
+    else if barred h e.author e.part .write e.cited && !stands h e.author e.part .write e.cited then
       .refused .notAllowed
     else if e.needs.any fun n => someAct h (fun x => x.name == n && (judge e.name h x).isRefused) &&
         !someAct h fun x => x.name == n && judge e.name h x == .accepted then .refused .restsOnRefused
-    else if !granted h e.author e.part .write then .waiting .noPermissionYet
+    else if !granted h e.author e.part .write e.cited then .waiting .noPermissionYet
     else if e.covers.all (known h) && e.needs.all fun n => someAct h fun x => x.name == n && judge e.name h x == .accepted then .accepted
     else .waiting .missing := rfl
 theorem know_5 (h : List Fact) (e : Edit) (why : Why) : verdict h e = .refused why ∨ verdict h e = .waiting why → Holds h e why := by
@@ -414,7 +427,7 @@ theorem le_latest {h : List Fact} {r : Rule} (m : Ruled h r) : r.turn ≤ latest
       cases f <;> simp only [latest, List.foldr_cons] at * <;> first | exact this | exact Nat.le_trans this (Nat.le_max_right _ _)
 theorem cut_off {h : List Fact} {e : Edit} {d : Rule} (c : CutOff h e d) : ¬ MayWrite h e := by
   obtain ⟨hd, al, ab, nk, nf, last⟩ := c
-  rintro (f | ⟨r, hr, abr, alr, no⟩)
+  rintro (f | ⟨r, hr, abr, alr, _, no⟩)
   · exact nf f
   · obtain ⟨m, hm, inn⟩ := no d hd ab al (last r hr abr alr)
     cases hm; exact nk inn
@@ -518,8 +531,8 @@ theorem GO_6 : Ecrdt.GO_6 library := fun h e x off => (GO_1.2 h e x off).2.mp
 theorem GO_13 : Ecrdt.GO_13 library := fun h _ e _ r => (acc h e).mpr (ready_good r)
 theorem GO_14 : Ecrdt.GO_14 library := by
   intro h e wm st kn nn
-  refine ⟨yes (latest h + 1) e.author e.part, (acc _ e).mpr (.build wm (fun x s => st x (said_rule.mp s))
-    (.inr ⟨_, ruled_cons.mpr (.inl rfl), ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl, ?_⟩) (fun n hn => ?_) (fun n hn => by rw [nn] at hn; cases hn))⟩
+  refine ⟨{ yes (latest h + 1) e.author e.part with known := [e.name] }, (acc _ e).mpr (.build wm (fun x s => st x (said_rule.mp s))
+    (.inr ⟨_, ruled_cons.mpr (.inl rfl), ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl, fun c hc => by cases hc; exact .inr (by simp), ?_⟩) (fun n hn => ?_) (fun n hn => by rw [nn] at hn; cases hn))⟩
   · intro d hd _ al le
     rcases ruled_cons.mp hd with rfl | hd
     · cases al

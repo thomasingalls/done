@@ -25,8 +25,10 @@ theorem everyRule_iff (h : List Fact) (p : Rule → Bool) : everyRule h p = true
 theorem concerns_iff (r : Rule) (w p k) : concerns r w p k = true ↔ About r w p k := by
   simp [concerns, About, and_assoc]
 
-theorem granted_iff (h : List Fact) (w p k) : granted h w p k = true ↔ Granted h w p k := by
-  simp [granted, Granted, someRule_iff, concerns_iff]
+theorem covers_iff (r : Rule) (n : Cited) : covers r n = true ↔ Covers r n := by
+  unfold covers Covers; cases n <;> simp
+theorem granted_iff (h : List Fact) (w p k n) : granted h w p k n = true ↔ Granted h w p k n := by
+  simp [granted, Granted, someRule_iff, concerns_iff, covers_iff, and_assoc]
 
 theorem barred_iff (h : List Fact) (w p k n) : barred h w p k n = true ↔ Barred h w p k n := by
   unfold barred Barred
@@ -39,8 +41,8 @@ theorem stands_iff (h : List Fact) (w p k n) : stands h w p k n = true ↔ Allow
   unfold stands Allowed
   rw [Bool.or_eq_true, someRule_iff, beq_iff_eq]
   refine or_congr Iff.rfl (exists_congr fun r => and_congr Iff.rfl ?_)
-  rw [Bool.and_eq_true, Bool.and_eq_true, concerns_iff, everyRule_iff, and_assoc]
-  refine and_congr Iff.rfl (and_congr Iff.rfl (forall_congr' fun d => forall_congr' fun _ => ?_))
+  rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, concerns_iff, covers_iff, everyRule_iff, and_assoc, and_assoc]
+  refine and_congr Iff.rfl (and_congr Iff.rfl (and_congr Iff.rfl (forall_congr' fun d => forall_congr' fun _ => ?_)))
   have cd := concerns_iff d w p k
   constructor
   · intro q ab al le
@@ -137,9 +139,9 @@ theorem judge_spec (h : List Fact) : ∀ k e, e.name < k →
       simp only [Bool.and_eq_true, Bool.not_eq_true'] at c
       exact refusing _ (.denied e ((barred_iff ..).mp c.1) fun a => by rw [(stands_iff ..).mpr a] at c; cases c.2)
     rename_i c4
-    have al : Granted h e.author e.part .write → MayWrite h e := by
+    have al : Granted h e.author e.part .write e.cited → MayWrite h e := by
       intro g
-      by_cases b : Barred h e.author e.part .write (some e.name)
+      by_cases b : Barred h e.author e.part .write e.cited
       · unfold MayWrite; rw [← stands_iff]; simpa [(barred_iff ..).mpr b] using c4
       · exact allowed_or_barred g b
     split
@@ -173,10 +175,10 @@ theorem judge_spec (h : List Fact) : ∀ k e, e.name < k →
     split
     · rename_i c
       refine waits _ fun g => ?_
-      have : Granted h e.author e.part .write := g.isMay.imp id fun ⟨r, hr, ab, al, _⟩ => ⟨r, hr, ab, al⟩
+      have : Granted h e.author e.part .write e.cited := g.isMay.imp id fun ⟨r, hr, ab, al, cv, _⟩ => ⟨r, hr, ab, al, cv⟩
       rw [(granted_iff ..).mpr this] at c; cases c
     rename_i c6
-    have gr : Granted h e.author e.part .write := (granted_iff ..).mp (by simpa using c6)
+    have gr : Granted h e.author e.part .write e.cited := (granted_iff ..).mp (by simpa using c6)
     split
     · rename_i c
       rw [Bool.and_eq_true, List.all_eq_true, List.all_eq_true] at c

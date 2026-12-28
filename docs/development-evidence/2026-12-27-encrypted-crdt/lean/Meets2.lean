@@ -46,8 +46,8 @@ theorem RIGHTS_1 : Ecrdt.RIGHTS_1 library := by
     exact found sx gx (List.mem_append.mpr (.inl (List.mem_append.mpr (.inl m))))
   · obtain ⟨x, sx, gx, m⟩ := erased_iff.mp (cell_erased.mp c).2
     exact found sx gx (List.mem_append.mpr (.inr m))
-theorem allowed_granted {h w p k n} (a : Allowed h w p k n) : Granted h w p k :=
-  a.imp id fun ⟨r, hr, ab, al, _⟩ => ⟨r, hr, ab, al⟩
+theorem allowed_granted {h w p k n} (a : Allowed h w p k n) : Granted h w p k none :=
+  a.imp id fun ⟨r, hr, ab, al, _⟩ => ⟨r, hr, ab, al, fun _ c => (by cases c)⟩
 theorem RIGHTS_2 : Ecrdt.RIGHTS_2 library := fun h e _ ng a => ng (allowed_granted ((acc h e).mp a).isMay)
 theorem RIGHTS_3 : Ecrdt.RIGHTS_3 library := by
   intro h e r k; rw [acc, acc]
@@ -66,13 +66,13 @@ theorem listed_stays {h : List Fact} {e : Edit} {d : Rule} (al : d.allow = false
   refine (local_good (Under h e) (fun _ _ _ _ => said_rule.symm) (fun _ u _ m s => under_closed u m s) (fun y u => ?_) e (.inl rfl)).mp a
   unfold MayWrite Allowed
   refine or_congr Iff.rfl ⟨?_, ?_⟩
-  · rintro ⟨r, hr, ab, alr, no⟩
-    refine ⟨r, ruled_cons.mpr (.inr hr), ab, alr, fun d' hd abd ald le => ?_⟩
+  · rintro ⟨r, hr, ab, alr, cv, no⟩
+    refine ⟨r, ruled_cons.mpr (.inr hr), ab, alr, cv, fun d' hd abd ald le => ?_⟩
     rcases ruled_cons.mp hd with rfl | hd
-    · exact ⟨y.name, rfl, listed y u abd⟩
+    · exact ⟨_, rfl, listed y u abd⟩
     · exact no d' hd abd ald le
-  · rintro ⟨r, hr, ab, alr, no⟩
-    refine ⟨r, (ruled_cons.mp hr).resolve_left (fun e => ?_), ab, alr, fun d' hd => no d' (ruled_cons.mpr (.inr hd))⟩
+  · rintro ⟨r, hr, ab, alr, cv, no⟩
+    refine ⟨r, (ruled_cons.mp hr).resolve_left (fun e => ?_), ab, alr, cv, fun d' hd => no d' (ruled_cons.mpr (.inr hd))⟩
     rw [e, al] at alr; cases alr
 /-- Whatever something that counts rests on counts too. -/
 theorem under_good {h : List Fact} (one : OneName h) {e y : Edit} (g : Good h e) (u : Under h e y) : Good h y := by
@@ -86,20 +86,30 @@ theorem under_good {h : List Fact} (one : OneName h) {e y : Edit} (g : Good h e)
     | there e x n need said _ ih =>
       obtain ⟨z, sz, nz, gz⟩ := g.isMet _ need
       exact ih (one.said sz said nz ▸ gz) hn
-theorem mem_dismissed {h : List Fact} {w p t n} : n ∈ (dismiss h w p t).known ↔ ∃ x, Said h x ∧ x.name = n ∧ x.author = w ∧ x.part = p ∧ Good h x := by
+theorem mem_dismissed {h : List Fact} {w p t n} : n ∈ (dismiss h w p t).known ↔ ∃ x, Said h x ∧ x.name = n ∧ x.author = w ∧ x.part = p := by
   show n ∈ List.filterMap _ h ↔ _
   rw [List.mem_filterMap]
   constructor
   · rintro ⟨f, hf, pf⟩
     cases f with
     | said x =>
-      simp only [Option.ite_none_right_eq_some, Bool.and_eq_true, beq_iff_eq, ok_iff, Option.some.injEq] at pf
-      exact ⟨x, hf, pf.2, pf.1.1.1, pf.1.1.2, pf.1.2⟩
+      simp only [Option.ite_none_right_eq_some, Bool.and_eq_true, beq_iff_eq, Option.some.injEq] at pf
+      exact ⟨x, hf, pf.2, pf.1.1, pf.1.2⟩
     | _ => cases pf
-  · rintro ⟨x, sx, nx, ax, px, gx⟩
+  · rintro ⟨x, sx, nx, ax, px⟩
     refine ⟨_, sx, ?_⟩
-    simp only [Option.ite_none_right_eq_some, Bool.and_eq_true, beq_iff_eq, ok_iff, Option.some.injEq]
-    exact ⟨⟨⟨ax, px⟩, gx⟩, nx⟩
+    simp only [Option.ite_none_right_eq_some, Bool.and_eq_true, beq_iff_eq, Option.some.injEq]
+    exact ⟨⟨ax, px⟩, nx⟩
+theorem RIGHTS_8 : Ecrdt.RIGHTS_8 library := by
+  refine ⟨fun h e d al a listed => by rw [acc] at a ⊢; exact listed_stays al a listed, fun steps me w p t => ?_⟩
+  have acts : ∀ x, Said (now me [] steps) x ↔ Said (taken steps) x := fun x => live_shared me steps _ rfl
+  refine ⟨⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl⟩, fun n m => ?_, fun later e a here => ?_⟩
+  · obtain ⟨x, sx, nx, ax, px⟩ := mem_dismissed.mp m
+    exact ⟨x, (acts x).mp sx, nx, ax, px⟩
+  · rw [acc] at a ⊢
+    refine listed_stays rfl a fun y u ab => ?_
+    have sy := here y u ab.2.2.1.symm ab.2.2.2.1.symm
+    exact mem_dismissed.mpr ⟨y, (acts y).mpr sy, rfl, ab.2.2.1.symm, ab.2.2.2.1.symm⟩
 theorem RIGHTS_9 : Ecrdt.RIGHTS_9 library := fun h e d off => by
   rw [acc, acc]; exact (rule_elsewhere fun y u ab => off y u ab.2.2.1.symm).1.symm
 theorem RIGHTS_10 : Ecrdt.RIGHTS_10 library := by
@@ -123,31 +133,40 @@ theorem RIGHTS_10 : Ecrdt.RIGHTS_10 library := by
     · intro c
       have := (cell_present.mp c).2.2
       rw [hidden_iff.mpr ⟨y, said_rule.mpr sy, g, m, fun z sz _ => free z (said_rule.mp sz)⟩] at this; cases this
-theorem restored (h : List Fact) (d a : Rule) (ala : a.allow = true) (ald : d.allow = false) (lt : d.turn < a.turn) (ab : About a d.who d.part d.kind)
-    (e : Edit) : Accepted library (.rule d :: .rule a :: h) e ↔ Accepted library (.rule a :: h) e := by
+theorem RIGHTS_36 : Ecrdt.RIGHTS_36 library := by
+  intro h a e al off
+  rw [acc, acc, ref, ref]
+  have q := local_answer (h := h) (k := .rule a :: h) (Under h e) (fun _ _ _ _ => said_rule.symm) (fun _ u _ m s => under_closed u m s) (fun y u => ?_) (fun y u => ?_) e (.inl rfl)
+  · exact ⟨q.1.symm, q.2.symm⟩
+  · exact ⟨fun ⟨d, hd, r⟩ => ⟨d, ruled_cons.mpr (.inr hd), r⟩, fun ⟨d, hd, ab, ald, r⟩ =>
+      ⟨d, (ruled_cons.mp hd).resolve_left (fun e => by rw [e, al] at ald; cases ald), ab, ald, r⟩⟩
+  · refine or_congr Iff.rfl (exists_congr fun r => ⟨fun ⟨hr, ab, alr, cv, no⟩ => ⟨ruled_cons.mpr (.inr hr), ab, alr, cv, fun d hd abd ald => ?_⟩,
+      fun ⟨hr, ab, alr, cv, no⟩ => ⟨(ruled_cons.mp hr).resolve_left (fun e => off y u (e ▸ ab) (e ▸ cv)), ab, alr, cv, fun d hd => no d (ruled_cons.mpr (.inr hd))⟩⟩)
+    exact no d ((ruled_cons.mp hd).resolve_left (fun e => by rw [e, al] at ald; cases ald)) abd ald
+theorem untouched (h : List Fact) (d a : Rule) (e : Edit) (ala : a.allow = true) (ald : d.allow = false) (lt : d.turn < a.turn)
+    (off : ∀ y, Under h e y → About d y.author y.part .write → About a y.author y.part .write ∧ Covers a y.cited) :
+    Accepted library (.rule d :: .rule a :: h) e ↔ Accepted library (.rule a :: h) e := by
   rw [acc, acc]
-  refine local_good (fun _ => True) (fun _ _ _ _ => said_rule) (fun _ _ _ _ _ => trivial) (fun y _ => ?_) e trivial
+  refine local_good (Under h e) (fun _ _ _ _ => said_rule) (fun _ u _ m s => under_closed u m (said_rule.mp (said_rule.mp s))) (fun y u => ?_) e (.inl rfl)
   unfold MayWrite Allowed
   refine or_congr Iff.rfl ⟨?_, ?_⟩
-  · rintro ⟨r, hr, abr, alr, no⟩
-    refine ⟨r, (ruled_cons.mp hr).resolve_left (fun e => ?_), abr, alr, fun d' hd => no d' (ruled_cons.mpr (.inr hd))⟩
+  · rintro ⟨r, hr, abr, alr, cv, no⟩
+    refine ⟨r, (ruled_cons.mp hr).resolve_left (fun e => ?_), abr, alr, cv, fun d' hd => no d' (ruled_cons.mpr (.inr hd))⟩
     rw [e, ald] at alr; cases alr
-  · rintro ⟨r, hr, abr, alr, no⟩
+  · rintro ⟨r, hr, abr, alr, cv, no⟩
     by_cases same : About d y.author y.part .write
-    · -- `a` itself is the newest allowance; anything that refuses after it also refused after `r`.
-      have aby : About a y.author y.part .write := by
-        obtain ⟨_, _, b2, b3, b4⟩ := same; obtain ⟨c0, c1, c2, c3, c4⟩ := ab
-        exact ⟨c0, c1, c2.trans b2, c3.trans b3, c4.trans b4⟩
+    · -- `a` itself is the newest permission; anything that refuses after it also refused after `r`.
+      obtain ⟨aby, cva⟩ := off y u same
       by_cases le : r.turn ≤ a.turn
-      · refine ⟨a, ruled_cons.mpr (.inr (ruled_cons.mpr (.inl rfl))), aby, ala, fun d' hd abd ald' le' => ?_⟩
+      · refine ⟨a, ruled_cons.mpr (.inr (ruled_cons.mpr (.inl rfl))), aby, ala, cva, fun d' hd abd ald' le' => ?_⟩
         rcases ruled_cons.mp hd with rfl | hd
         · exact absurd (Nat.lt_of_lt_of_le lt le') (Nat.lt_irrefl _)
         · exact no d' hd abd ald' (Nat.le_trans le le')
-      · refine ⟨r, ruled_cons.mpr (.inr hr), abr, alr, fun d' hd abd ald' le' => ?_⟩
+      · refine ⟨r, ruled_cons.mpr (.inr hr), abr, alr, cv, fun d' hd abd ald' le' => ?_⟩
         rcases ruled_cons.mp hd with rfl | hd
         · exact absurd (Nat.lt_of_lt_of_le (Nat.lt_trans lt (Nat.lt_of_not_le le)) le') (Nat.lt_irrefl _)
         · exact no d' hd abd ald' le'
-    · refine ⟨r, ruled_cons.mpr (.inr hr), abr, alr, fun d' hd abd => ?_⟩
+    · refine ⟨r, ruled_cons.mpr (.inr hr), abr, alr, cv, fun d' hd abd => ?_⟩
       exact no d' ((ruled_cons.mp hd).resolve_left (fun e => same (e ▸ abd))) abd
 theorem RIGHTS_12 : Ecrdt.RIGHTS_12 library := by
   intro h a d e c le ab k
@@ -165,14 +184,14 @@ theorem RIGHTS_17 : Ecrdt.RIGHTS_17 library := by
   let a : Edit := { name := 1, author := w, part := p }
   have wm : WellMade a := ⟨rfl, by simp [a, Edit.names, Edit.covers], by simp [a], by simp [a]⟩
   refine ⟨[.rule (yes 1 w p)], a, rfl, rfl, (acc _ a).mpr (.build wm (no_covers_straight wm rfl) ?_ (by simp [a, Edit.covers]) (by simp [a])), fun k => ?_⟩
-  · refine .inr ⟨yes 1 w p, by simp [Ruled], ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl, fun d hd _ al _ => ?_⟩
+  · refine .inr ⟨yes 1 w p, by simp [Ruled], ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl, fun c hc => by cases hc; exact .inl rfl, fun d hd _ al _ => ?_⟩
     have : d = yes 1 w p := by simpa [Ruled] using hd
     rw [this] at al; cases al
   · rcases allowed_granted ((acc _ _).mp k).isMay with f | ⟨r, hr, ab, _⟩
     · exact nf f
     · have : r = yes 1 w p := by simpa [Ruled] using hr
       rw [this] at ab; exact ne ab.2.2.2.1
-theorem RIGHTS_20 : Ecrdt.RIGHTS_20 library := fun h p w s => allowed_granted ((sealed_iff h p w).mp s)
+theorem RIGHTS_20 : Ecrdt.RIGHTS_20 library := fun h p w s => ((sealed_iff h p w).mp s).imp id fun ⟨r, hr, ab, al, _⟩ => ⟨r, hr, ab, al⟩
 theorem RIGHTS_24 : Ecrdt.RIGHTS_24 library := by
   intro h e r k off a
   rw [after_eq]
@@ -247,9 +266,8 @@ theorem released_swap (h : List Fact) (w n c' f) : released h w (swap n c' f) = 
   | content m c s =>
     rw [swap_content]
     split
-    · show (cell h m == _ && made h m _) = (cell h m == _ && made h m _)
-      have : lockOf c' (↑c + s - ↑c') = lockOf c s := by unfold lockOf; omega
-      rw [this]
+    · have : lockOf c' (↑c + s - ↑c') = lockOf c s := by unfold lockOf; omega
+      show made h m _ = made h m _; rw [this]
     · rfl
   | draft e c => rw [swap_draft]; split <;> rfl
   | _ => rfl
@@ -267,35 +285,45 @@ theorem give_swap {h : List Fact} {w n} (c') (none : ∀ c s, Fact.content n c s
     · rfl
   | draft e c => have := (List.mem_filter.mp hf).2; cases this
   | _ => rfl
-theorem SECRET_2 : Ecrdt.SECRET_2 library := by
-  refine ⟨fun p h k _ _ _ _ _ => SECRET_4.1 p h k _ _, fun steps me n c' => ?_⟩
+theorem pack_wire (steps me n c') : library.wire (library.pack (library.live me library.start (steps.map (swapStep n c')))) =
+    library.wire (library.pack (library.live me library.start steps)) := by
   show listed { facts := now me ([].map (swap n c')) (steps.map (swapStep n c')) } = listed { facts := now me [] steps }
   rw [live_swap]; simp [listed]
+theorem SECRET_2 : Ecrdt.SECRET_2 library := by
+  refine ⟨fun p h k _ _ _ _ _ => SECRET_4.1 p h k _ _, pack_wire, fun steps me w => ⟨?_, fun n c' => ?_⟩⟩
+  · exact Nat.le_trans (List.length_filter_le _ _) (Nat.le_trans (live_length me steps []) (by simp))
+  · show listed { facts := give (now me ([].map (swap n c')) (steps.map (swapStep n c'))) w } = listed { facts := give (now me [] steps) w }
+    rw [live_swap]
+    have : (give ((now me [] steps).map (swap n c')) w).length = (give (now me [] steps) w).length := by
+      unfold give
+      rw [funext (released_same (fun x => swap_said n c' x _) (fun r => swap_ruled n c' r _) w), List.filter_map, List.length_map]
+      congr 2; exact funext (released_swap _ w n c')
+    simp only [listed, this]
 theorem give_live {me w n} (c') (steps : List Step) (none : Denied library (library.live me library.start steps) w n) :
     library.give (library.live me library.start (steps.map (swapStep n c'))) w = library.give (library.live me library.start steps) w := by
   show give (now me ([].map (swap n c')) (steps.map (swapStep n c'))) w = give (now me [] steps) w
   rw [live_swap]; exact give_swap c' none
-theorem SECRET_7 : Ecrdt.SECRET_7 library := fun steps _ _ _ c' none t => give_live c' (steps t) (none t)
 theorem SECRET_8 : Ecrdt.SECRET_8 library := by
   intro h w n c s none hc guess
   refine ⟨h.map (swap n guess), c + s - guess, ?_, by omega, fun x => swap_said .., fun r => swap_ruled .., ?_⟩
   · exact List.mem_map.mpr ⟨_, hc, by simp [swap]⟩
   · unfold Denied at none; rw [on_eq] at none; rw [on_eq, on_eq]; exact give_swap guess none
 theorem SECRET_9 : Ecrdt.SECRET_9 library := fun steps me _ _ n c' none t =>
-  ⟨give_live c' (steps t) (none t).1, give_live c' (steps t) (none t).2, SECRET_2.2 (steps t) me n c'⟩
+  ⟨give_live c' (steps t) (none t).1, give_live c' (steps t) (none t).2, pack_wire (steps t) me n c'⟩
 theorem mem_give {h : List Fact} {w f} : f ∈ library.give h w ↔ f ∈ h ∧ released h w f = true := List.mem_filter
-theorem released_content {h : List Fact} {w n c s} : released h w (.content n c s) = true ↔ cell h n = .present ∧
-    ∃ x, Said h x ∧ x.name = n ∧ x.makes = true ∧ Good h x ∧ x.lock = c + s ∧ Allowed h w x.part .read none := by
-  show (cell h n == .present && _) = true ↔ _
-  rw [Bool.and_eq_true, beq_iff_eq, made_iff]
-  refine and_congr Iff.rfl (exists_congr fun x => ?_)
-  rw [Bool.and_eq_true, Bool.and_eq_true, ok_iff, beq_iff_eq, stands_iff, and_assoc]; rfl
+theorem released_content {h : List Fact} {w n c s} : released h w (.content n c s) = true ↔
+    ∃ x, Said h x ∧ x.name = n ∧ x.makes = true ∧ Good h x ∧ x.lock = c + s ∧ Allowed h w x.part .read none ∧ Readable library h n x.part := by
+  show made h n _ = true ↔ _
+  rw [made_iff]
+  refine exists_congr fun x => ?_
+  rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, Bool.or_eq_true, Bool.and_eq_true, ok_iff, beq_iff_eq, beq_iff_eq, beq_iff_eq, stands_iff, and_assoc, and_assoc]
+  rfl
 theorem SECRET_13 : Ecrdt.SECRET_13 library := by
   intro h w n c s m
   rw [on_eq] at m ⊢
   obtain ⟨m, r⟩ := mem_give.mp m
-  obtain ⟨p, x, sx, nx, _, gx, lx, ax⟩ := released_content.mp r
-  exact ⟨p, m, x, sx, nx, (acc h x).mpr gx, lx, ax⟩
+  obtain ⟨x, sx, nx, _, gx, lx, ax, p⟩ := released_content.mp r
+  exact ⟨m, x, sx, nx, (acc h x).mpr gx, lx, ax, p⟩
 def open_ : Fact → Bool | .draft .. => false | _ => true
 theorem open_said (h : List Fact) (x) : Said (h.filter open_) x ↔ Said h x := by unfold Said; rw [List.mem_filter]; exact ⟨And.left, fun q => ⟨q, rfl⟩⟩
 theorem open_ruled (h : List Fact) (x) : Ruled (h.filter open_) x ↔ Ruled h x := by unfold Ruled; rw [List.mem_filter]; exact ⟨And.left, fun q => ⟨q, rfl⟩⟩
@@ -314,31 +342,40 @@ theorem give_open (h : List Fact) (w) : give (h.filter open_) w = give h w := by
   unfold give
   rw [funext (released_same (open_said h) (open_ruled h) w), List.filter_filter]
   congr 1; funext f; cases f <;> simp [released, open_]
-theorem SECRET_15 : Ecrdt.SECRET_15 library := by
-  refine ⟨fun h w e c => ?_, fun steps me w => (congrArg (give · w) (live_open me steps [])).trans (give_open _ w)⟩
-  rw [on_eq, on_eq]
-  refine ⟨fun m => (by have := (mem_give.mp m).2; cases this), fun f => ?_⟩
-  rw [Bool.eq_iff_iff, digest_iff, digest_iff]; simp [List.filter_append, shared]
-theorem SECRET_17 : Ecrdt.SECRET_17 library := by
-  intro h d hd al kd by_ doc nf last
+theorem shut_out (h : List Fact) (d : Rule) (hd : Ruled h d) (al : d.allow = false) (kd : d.kind = .read) (by_ : d.by_ = founder) (doc : d.doc = home) (nf : d.who ≠ founder)
+    (last : ∀ r, Ruled h r → About r d.who d.part .read → r.allow = true → r.turn ≤ d.turn) : library.sealedTo (library.on h) d.part d.who = false := by
   rw [← Bool.not_eq_true, sealed_iff]
-  rintro (f | ⟨r, hr, ab, alr, no⟩)
+  rintro (f | ⟨r, hr, ab, alr, _, no⟩)
   · exact nf f
   · obtain ⟨m, hm, _⟩ := no d hd ⟨by_, doc, rfl, rfl, kd⟩ al (last r hr ab alr)
     cases hm
+theorem SECRET_17 : Ecrdt.SECRET_17 library := by
+  refine ⟨shut_out, fun steps me w p t => ⟨⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl⟩, fun nf last => ?_⟩⟩
+  refine shut_out _ (shut [] w p t) (ruled_cons.mpr (.inl rfl)) rfl rfl rfl rfl nf fun r hr ab al => ?_
+  rcases ruled_cons.mp hr with rfl | hr
+  · cases al
+  · exact last r hr ab al
+theorem no_part {h : List Fact} {w} (out : ¬ Member h w) (p) : holdsIn h w p = false := by
+  rw [← Bool.not_eq_true, holdsIn_iff]; exact fun ⟨k, a⟩ => out (.inr ⟨p, k, a⟩)
+theorem SECRET_35 : Ecrdt.SECRET_35 library := by
+  refine fun h w => ⟨fun x m => ?_, fun r m => ?_⟩ <;> rw [on_eq] at m <;> have m := (mem_give.mp m).2
+  · exact (holdsIn_iff h w x.part).mp m
+  · have m : (holdsIn h w r.part || r.who == w) = true := m
+    rw [Bool.or_eq_true, beq_iff_eq] at m
+    exact m.elim (fun a => .inr ((holdsIn_iff h w r.part).mp a)) .inl
 theorem told_only (h : List Fact) (w : Who) (out : ¬ Member h w) : ∀ f ∈ library.give (library.on h) w, ∃ r, f = .rule r ∧ r.who = w := by
   intro f m
   rw [on_eq] at m
   obtain ⟨_, r⟩ := mem_give.mp m
   have no : member h w = false := by rw [← Bool.not_eq_true, member_iff]; exact out
   cases f with
-  | said x => rw [show released h w (.said x) = member h w from rfl, no] at r; cases r
+  | said x => rw [show released h w (.said x) = holdsIn h w x.part from rfl, no_part out] at r; cases r
   | newer x => rw [show released h w (.newer x) = member h w from rfl, no] at r; cases r
   | rule x =>
-    rw [show released h w (.rule x) = (member h w || x.who == w) from rfl, no, Bool.false_or, beq_iff_eq] at r
+    rw [show released h w (.rule x) = (holdsIn h w x.part || x.who == w) from rfl, no_part out, Bool.false_or, beq_iff_eq] at r
     exact ⟨x, rfl, r⟩
   | content n c s =>
-    obtain ⟨_, x, _, _, _, _, _, ax⟩ := released_content.mp r
+    obtain ⟨x, _, _, _, _, _, ax, _⟩ := released_content.mp r
     exact absurd (.inr ⟨_, _, ax⟩) out
   | _ => cases r
 theorem SECRET_26 : Ecrdt.SECRET_26 library := sealed_iff
@@ -407,9 +444,6 @@ theorem dismiss_swap (h : List Fact) (n c' w p t) : dismiss (h.map (swap n c')) 
   rw [List.filterMap_map]
   congr 2; funext f
   cases f with
-  | said x =>
-    show (if _ then _ else _) = (if _ then _ else _)
-    rw [ok_same (fun x => swap_said n c' x _) (fun r => swap_ruled n c' r _)]
   | content m c k =>
     show (match swap n c' (.content m c k) with | .said x => _ | _ => none) = none
     rw [swap_content]; by_cases h : m = n
@@ -421,19 +455,10 @@ theorem dismiss_swap (h : List Fact) (n c' w p t) : dismiss (h.map (swap n c')) 
     · rw [ite_eq_left h]
     · rw [ite_eq_right h]
   | _ => rfl
-theorem RIGHTS_8 : Ecrdt.RIGHTS_8 library := by
-  refine ⟨fun h e d al a listed => by rw [acc] at a ⊢; exact listed_stays al a listed, fun steps me w p t => ?_⟩
-  have acts : ∀ x, Said (now me [] steps) x ↔ Said (taken steps) x := fun x => live_shared me steps _ rfl
-  have rules : ∀ x, Ruled (now me [] steps) x ↔ Ruled (taken steps) x := fun x => live_shared me steps _ rfl
-  refine ⟨⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl⟩, fun n m => ?_, fun one e se a => ?_, fun n c' => ?_⟩
-  · obtain ⟨x, sx, nx, ax, px, _⟩ := mem_dismissed.mp m
-    exact ⟨x, (acts x).mp sx, nx, ax, px⟩
-  · rw [acc] at a ⊢
-    refine listed_stays rfl a fun y u ab => ?_
-    have sy : Said (taken steps) y := u.elim (fun q => q ▸ se) And.right
-    exact mem_dismissed.mpr ⟨y, (acts y).mpr sy, rfl, ab.2.2.1.symm, ab.2.2.2.1.symm, (good_same acts rules y).mpr (under_good one a u)⟩
-  · exact (congrArg (dismiss · w p t) (live_swap me n c' steps [])).trans (dismiss_swap _ n c' w p t)
-
+theorem dismiss_open (h : List Fact) (w p t) : dismiss (h.filter open_) w p t = dismiss h w p t := by
+  unfold dismiss; congr 1
+  rw [List.filterMap_filter]; congr 1; funext f
+  cases f <;> simp [open_]
 theorem mem_refusedOn {h : List Fact} {n m} : m ∈ refusedOn h n ↔ ∃ x, Said h x ∧ x.name = m ∧ n ∈ x.hides ∧ x.part = partOf h n ∧ Bad h x := by
   unfold refusedOn
   rw [List.mem_filterMap]
@@ -460,6 +485,63 @@ theorem partOf_eq {h : List Fact} (one : OneName h) {x : Edit} (sx : Said h x) :
     | said y =>
       simp only [Option.ite_none_right_eq_some, beq_iff_eq, Option.some.injEq] at e
       rw [← one.said hf sx e.1]; exact e.2.symm
+    | _ => cases e
+theorem everyRule_same {a b : List Fact} (s : ∀ r, Ruled a r ↔ Ruled b r) (f : Rule → Bool) : everyRule a f = everyRule b f := by
+  rw [Bool.eq_iff_iff, everyRule_iff, everyRule_iff]; simp only [s]
+/-- What a list of facts says first about rules does not depend on content or drafts. -/
+theorem standing_of {h k : List Fact} (rules : ∀ r, Ruled h r ↔ Ruled k r) (same : ∀ f : Rule → Option Nat,
+    (h.findSome? fun | .rule r => f r | _ => none) = k.findSome? fun | .rule r => f r | _ => none) (w p) : standing h w p = standing k w p := by
+  unfold standing; simp only [everyRule_same rules]
+  exact congrArg (·.getD 0) (same fun r => if concerns r w p .write && r.allow && everyRule k (fun d => !(concerns d w p .write && !d.allow && decide (r.turn ≤ d.turn))) then some r.turn else none)
+theorem standing_swap (h : List Fact) (m c' w p) : standing (h.map (swap m c')) w p = standing h w p :=
+  standing_of (fun r => swap_ruled m c' r h) (fun f => by
+    rw [List.findSome?_map]; congr 1; funext x
+    cases x with
+    | content k c s =>
+      show (match swap m c' (.content k c s) with | .rule r => _ | _ => none) = none
+      rw [swap_content]; by_cases q : k = m
+      · rw [ite_eq_left q]
+      · rw [ite_eq_right q]
+    | draft x c =>
+      show (match swap m c' (.draft x c) with | .rule r => _ | _ => none) = none
+      rw [swap_draft]; by_cases q : x.name = m
+      · rw [ite_eq_left q]
+      · rw [ite_eq_right q]
+    | _ => rfl) w p
+theorem standing_open (h : List Fact) (w p) : standing (h.filter open_) w p = standing h w p :=
+  standing_of (open_ruled h) (fun f => by
+    induction h with
+    | nil => rfl
+    | cons x h ih =>
+      cases x with
+      | draft e c => exact ih
+      | rule r => show List.findSome? _ (Fact.rule r :: h.filter open_) = _; rw [List.findSome?_cons, List.findSome?_cons, ih]
+      | _ => exact ih) w p
+/-- Whoever may write at all may write under the permission that `standing` picks. -/
+theorem standing_allowed {h : List Fact} {w p} (a : Allowed h w p .write none) (x : Name) : Allowed h w p .write (some (x, standing h w p)) := by
+  refine a.imp id fun ⟨r, hr, ab, al, _, no⟩ => ?_
+  have hit : ∀ r, Ruled h r → About r w p .write → r.allow = true → (∀ d, Ruled h d → About d w p .write → d.allow = false → ¬ r.turn ≤ d.turn) →
+      (concerns r w p .write && r.allow && everyRule h fun d => !(concerns d w p .write && !d.allow && decide (r.turn ≤ d.turn))) = true := by
+    intro r _ ab al no
+    rw [Bool.and_eq_true, Bool.and_eq_true, concerns_iff, everyRule_iff]
+    refine ⟨⟨ab, al⟩, fun d hd => ?_⟩
+    rw [Bool.not_eq_true', ← Bool.not_eq_true, Bool.and_eq_true, Bool.and_eq_true, concerns_iff, Bool.not_eq_true', decide_eq_true_eq]
+    exact fun ⟨⟨a, b⟩, c⟩ => no d hd a b c
+  have no' : ∀ d, Ruled h d → About d w p .write → d.allow = false → ¬ r.turn ≤ d.turn := fun d hd abd ald le => by obtain ⟨_, q, _⟩ := no d hd abd ald le; cases q
+  unfold standing
+  cases q : h.findSome? fun
+      | .rule r => if concerns r w p .write && r.allow && everyRule h (fun d => !(concerns d w p .write && !d.allow && decide (r.turn ≤ d.turn))) then some r.turn else none
+      | _ => none with
+  | none => have := List.findSome?_eq_none_iff.mp q _ hr; simp only [hit r hr ab al no', ite_true] at this; cases this
+  | some t =>
+    obtain ⟨f, hf, e⟩ := List.exists_of_findSome?_eq_some q
+    cases f with
+    | rule s =>
+      simp only [Option.ite_none_right_eq_some, Bool.and_eq_true, concerns_iff, everyRule_iff, Option.some.injEq] at e
+      obtain ⟨⟨⟨abs, als⟩, all⟩, rfl⟩ := e
+      refine ⟨s, hf, abs, als, fun c hc => by cases hc; exact .inl rfl, fun d hd abd ald le => ?_⟩
+      have := all d hd
+      simp [(concerns_iff d w p .write).mpr abd, ald, le] at this
     | _ => cases e
 theorem write_swap (h : List Fact) (m c' me n new) : write me (h.map (swap m c')) n new = write me h n new := by
   have p : partOf (h.map (swap m c')) n = partOf h n := by
@@ -495,11 +577,52 @@ theorem write_swap (h : List Fact) (m c' me n new) : write me (h.map (swap m c')
       · rw [ite_eq_left q]
       · rw [ite_eq_right q]
     | _ => rfl
-  unfold write; rw [p, r]
+  unfold write; rw [p, r, standing_swap]
+theorem partOf_open (h : List Fact) (n) : partOf (h.filter open_) n = partOf h n := by
+  unfold partOf; congr 1
+  induction h with
+  | nil => rfl
+  | cons f h ih =>
+    cases f with
+    | draft e c => exact ih
+    | said x =>
+      show List.findSome? _ (Fact.said x :: h.filter open_) = _
+      rw [List.findSome?_cons, List.findSome?_cons, ih]
+    | _ => exact ih
+theorem refusedOn_open (h : List Fact) (n) : refusedOn (h.filter open_) n = refusedOn h n := by
+  unfold refusedOn; rw [List.filterMap_filter, partOf_open]; congr 1; funext f
+  cases f with
+  | said x => simp only [open_, ite_true]; rw [verdict_same (open_said h) (open_ruled h)]
+  | _ => simp [open_]
+theorem SECRET_7 : Ecrdt.SECRET_7 library := by
+  refine ⟨fun steps _ _ _ c' none t => give_live c' (steps t) (none t), fun steps me m c' => ?_⟩
+  have e : (library.live me library.start (steps.map (swapStep m c')) : List Fact) = (now me [] steps).map (swap m c') := live_swap me m c' steps []
+  refine ⟨fun n new => ?_, fun w p t => ?_, fun _ _ _ _ => rfl, fun _ _ _ => rfl⟩
+  · exact (congrArg (write me · n new) e).trans (write_swap _ m c' me n new)
+  · exact (congrArg (dismiss · w p t) e).trans (dismiss_swap _ m c' w p t)
+theorem SECRET_15 : Ecrdt.SECRET_15 library := by
+  refine ⟨fun h w e c => ?_, fun steps me => ?_⟩
+  · rw [on_eq, on_eq]
+    refine ⟨fun m => (by have := (mem_give.mp m).2; cases this), fun f => ?_⟩
+    rw [Bool.eq_iff_iff, digest_iff, digest_iff]; simp [List.filter_append, shared]
+  · have e : (library.live me library.start (steps.map noDrafts) : List Fact) = (now me [] steps).filter open_ := live_open me steps []
+    refine ⟨fun w => (congrArg (give · w) e).trans (give_open _ w), fun n new => (congrArg (write me · n new) e).trans ?_,
+      fun w p t => (congrArg (dismiss · w p t) e).trans (dismiss_open _ w p t), fun _ _ _ _ => rfl, fun _ _ _ => rfl⟩
+    unfold write; rw [partOf_open, refusedOn_open, standing_open]; rfl
+theorem EDIT_15 : Ecrdt.EDIT_15 library := by
+  intro steps me n new h e one on_view
+  have acts : ∀ x, Said (now me [] steps) x ↔ Said h x := fun x => live_shared me steps _ rfl
+  have rules : ∀ x, Ruled (now me [] steps) x ↔ Ruled h x := fun x => live_shared me steps _ rfl
+  refine ⟨rfl, rfl, rfl, fun x sx nx => ?_, rfl, rfl, rfl, rfl, fun m hm => ?_, fun m q => by cases q⟩
+  · show partOf (now me [] steps) n = _
+    rw [← nx]; exact partOf_eq (one.fewer (live_fewer me steps)) ((acts x).mpr sx)
+  · obtain ⟨x, sx, nx, hx, _, bx⟩ := mem_refusedOn.mp hm
+    refine ⟨x, (acts x).mp sx, nx, hx, (ref h x).mpr ?_⟩
+    have bx : Bad (now me [] steps) x := bx
+    rwa [← refused_iff, verdict_same acts rules, refused_iff] at bx
 theorem RIGHTS_11 : Ecrdt.RIGHTS_11 library := by
-  refine ⟨restored, fun steps me n new => ?_⟩
-  intro h e
-  refine ⟨fun m c' => (congrArg (write me · n new) (live_swap me m c' steps [])).trans (write_swap _ m c' me n new), fun one fresh on_view may => ?_⟩
+  refine ⟨untouched, fun steps me n new => ?_⟩
+  intro h e one fresh on_view may
   rw [on_eq] at on_view
   have acts : ∀ x, Said (now me [] steps) x ↔ Said h x := fun x => live_shared me steps _ rfl
   have rules : ∀ x, Ruled (now me [] steps) x ↔ Ruled h x := fun x => live_shared me steps _ rfl
@@ -521,7 +644,7 @@ theorem RIGHTS_11 : Ecrdt.RIGHTS_11 library := by
     · have q : k = n := List.mem_singleton.mp q
       rw [q, ← nm]; exact old m sm
     · obtain ⟨x, sx, nx, _⟩ := revs k (cov k q); rw [← nx]; exact old x sx
-  refine ⟨⟨rfl, rfl, List.mem_singleton.mpr rfl, ?_⟩, fun later => ?_⟩
+  refine ⟨?_, fun later => ?_⟩
   · rw [acc]
     refine .build wm (fun x sx => ⟨fun q => ?_, fun q => by cases q⟩) ?_ (fun k hk => ?_) (fun k hk => ?_)
     · obtain ⟨y, sy, ny, py⟩ := revs _ (cov _ q)
@@ -530,9 +653,8 @@ theorem RIGHTS_11 : Ecrdt.RIGHTS_11 library := by
       · rw [← one.said sy sx ny]; exact py
     · have a := may m sm nm
       rw [← part] at a
-      have a := (allowed_same (a := .said e :: h) (b := h) (fun _ => ruled_said) ..).mpr a
-      exact a.imp id fun ⟨r, hr, ab, al, no⟩ => ⟨r, hr, ab, al, fun d hd abd ald le => by
-        obtain ⟨_, hm, _⟩ := no d hd abd ald le; cases hm⟩
+      have a := standing_allowed ((allowed_same rules ..).mpr a) new
+      exact (allowed_same (a := .said e :: h) (b := now me [] steps) (fun r => ruled_said.trans (rules r).symm) ..).mpr a
     · obtain ⟨y, sy, ny, _⟩ := revs _ (cov _ hk); exact ⟨y, said_cons.mpr (.inr sy), ny⟩
     · have q : k = n := List.mem_singleton.mp hk
       have one2 : OneName (.said e :: h) := by
@@ -557,30 +679,33 @@ theorem RIGHTS_11 : Ecrdt.RIGHTS_11 library := by
     have := (gy.isStraight m mk_).1 (by rw [nm]; exact List.mem_append.mpr (.inl (List.mem_append.mpr (.inl hy))))
     exact this.symm.trans part.symm
 theorem RIGHTS_33 : Ecrdt.RIGHTS_33 library := by
-  intro steps me w p t h d
-  refine ⟨⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩, fun nf last e au pa => ?_⟩
-  refine RIGHTS_7 _ e d ⟨ruled_cons.mpr (.inl rfl), rfl, ⟨rfl, rfl, au.symm, pa.symm, rfl⟩, by simp [d, library, discard], au ▸ nf, fun r hr ab al => ?_⟩
+  intro steps me w p t keep h d
+  refine ⟨⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩, fun nf last e au pa nk => ?_⟩
+  refine RIGHTS_7 _ e d ⟨ruled_cons.mpr (.inl rfl), rfl, ⟨rfl, rfl, au.symm, pa.symm, rfl⟩, nk, au ▸ nf, fun r hr ab al => ?_⟩
   rcases ruled_cons.mp hr with rfl | hr
   · exact Nat.le_refl _
   · exact last r hr (by rw [← au, ← pa]; exact ab) al
+theorem RIGHTS_32 : Ecrdt.RIGHTS_32 library := fun steps you me r hr e =>
+  mem_give (h := now you [] steps).mpr ⟨(live_shared you steps _ rfl).mpr hr, by show (holdsIn _ me r.part || r.who == me) = true; rw [e]; simp⟩
 
 /-! ### Joining and returning -/
 
-theorem give_match {h : List Fact} {w : Who} (m : Member h w) :
-    (∀ x, Said (library.give h w) x ↔ Said h x) ∧ ∀ r, Ruled (library.give h w) r ↔ Ruled h r := by
-  have yes := (member_iff h w).mpr m
-  refine ⟨fun x => ?_, fun r => ?_⟩
-  · unfold Said; rw [mem_give]; exact ⟨fun q => q.1, fun q => ⟨q, yes⟩⟩
-  · unfold Ruled; rw [mem_give]
-    exact ⟨fun q => q.1, fun q => ⟨q, by show (member h w || _) = true; rw [yes]; rfl⟩⟩
+/-- Whoever holds a right in a part is given all its acts and rules, and nothing that is not there. -/
+theorem give_part {h : List Fact} {w p k} (a : Allowed h w p k none) : (∀ x, x.part = p → (Said h x ↔ Said (library.give h w) x)) ∧
+    (∀ x, Said (library.give h w) x → Said h x) ∧ ∀ r, r.part = p → (Ruled h r ↔ Ruled (library.give h w) r) := by
+  have yes : holdsIn h w p = true := (holdsIn_iff h w p).mpr ⟨k, a⟩
+  refine ⟨fun x px => ?_, fun x s => (mem_give.mp s).1, fun r pr => ?_⟩
+  · unfold Said; rw [mem_give]; exact ⟨fun q => ⟨q, by show holdsIn h w x.part = true; rw [px]; exact yes⟩, fun q => q.1⟩
+  · unfold Ruled; rw [mem_give]; exact ⟨fun q => ⟨q, by show (holdsIn h w r.part || _) = true; rw [pr, yes]; rfl⟩, fun q => q.1⟩
 theorem member_of_part {h : List Fact} {w p k} (a : Allowed h w p k none) : Member h w := .inr ⟨p, k, a⟩
-theorem JOIN_2 : Ecrdt.JOIN_2 library := fun h w p k a _ _ => by
-  have m := give_match (member_of_part a)
-  rw [on_eq, on_eq]; exact ⟨page_same m.1 m.2 p, fun n _ => cell_same m.1 m.2 n⟩
-theorem JOIN_3 : Ecrdt.JOIN_3 library := fun h w p k a _ _ e _ _ => by
-  have m := give_match (member_of_part a)
-  have v : verdict (library.give h w) e = verdict h e := verdict_same m.1 m.2 e
-  rw [on_eq, acc, acc, ref, ref, ← accepted_iff, ← accepted_iff, ← refused_iff, ← refused_iff, v]; exact ⟨Iff.rfl, Iff.rfl⟩
+theorem JOIN_2 : Ecrdt.JOIN_2 library := fun h w p k a one sep => by
+  have m := give_part a
+  rw [on_eq, on_eq]; exact page_of one sep m.1 m.2.1 m.2.2
+theorem JOIN_3 : Ecrdt.JOIN_3 library := fun h w p k a _ sep e pe near => by
+  have m := give_part a
+  rw [on_eq, acc, acc, ref, ref]
+  have q := part_answer (fun y sy py => (sep y sy py).2) m.1 m.2.1 m.2.2 pe near
+  exact ⟨q.1.symm, q.2.symm⟩
 theorem JOIN_8 : Ecrdt.JOIN_8 library := by
   intro s p f m
   exact (has_iff _ _).mpr (List.mem_append.mpr (.inl ((has_iff _ _).mp m)))
@@ -604,10 +729,10 @@ theorem give_out {h : List Fact} {w} (out : ¬ Member h w) : give h w = h.filter
   | content n c s =>
     show released h w (.content n c s) = false
     rw [← Bool.not_eq_true]; intro r
-    obtain ⟨_, x, _, _, _, _, _, ax⟩ := released_content.mp r
+    obtain ⟨x, _, _, _, _, _, ax, _⟩ := released_content.mp r
     exact out (.inr ⟨_, _, ax⟩)
-  | rule r => show (member h w || r.who == w) = (r.who == w); rw [no]; rfl
-  | said x => exact no
+  | rule r => show (holdsIn h w r.part || r.who == w) = (r.who == w); rw [no_part out]; rfl
+  | said x => exact no_part out x.part
   | newer x => exact no
   | _ => rfl
 theorem SECRET_19 : Ecrdt.SECRET_19 library := by
@@ -619,16 +744,17 @@ theorem JOIN_10 : Ecrdt.JOIN_10 library := by
   intro steps you me there
   refine ⟨fun f m => live_fewer you steps f (mem_give (h := now you [] steps).mp m).1, fun p k a f m sf => ?_⟩
   have mem : member (now you [] steps) me = true := (member_iff _ _).mpr (member_live.mpr (member_of_part a))
+  have part : holdsIn (now you [] steps) me p = true := (holdsIn_iff _ _ _).mpr ⟨k, (allowed_same (fun r => live_shared you steps (.rule r) rfl) ..).mpr a⟩
   refine mem_give (h := now you [] steps).mpr ⟨(live_shared you steps f sf).mpr (List.mem_filter.mp m).1, ?_⟩
   cases f with
-  | said x => exact mem
+  | said x => show holdsIn _ me x.part = true; rw [(said_part.mp m).2]; exact part
   | newer x => exact mem
-  | rule x => show (member _ me || _) = true; rw [mem]; rfl
+  | rule x => show (holdsIn _ me x.part || _) = true; rw [(ruled_part.mp m).2, part]; rfl
   | _ => cases sf
 theorem JOIN_12 : Ecrdt.JOIN_12 library := by
   intro h w x c s sx mkd ax p m l may
   rw [on_eq] at p ⊢
-  exact mem_give.mpr ⟨m, released_content.mpr ⟨p, x, sx, rfl, mkd, (acc h x).mp ax, l, may⟩⟩
+  exact mem_give.mpr ⟨m, released_content.mpr ⟨x, sx, rfl, mkd, (acc h x).mp ax, l, may, p⟩⟩
 theorem from_pack (w : Who) (steps : List Step) (later : List Parcel) :
     library.goOn (library.take library.start (library.pack (library.live w library.start steps))) later = [] ++ now w [] steps ++ unpack later := goOn_eq _ _
 theorem JOIN_13 : Ecrdt.JOIN_13 library := by
@@ -711,7 +837,7 @@ theorem FORGET_21 : Ecrdt.FORGET_21 library := fun h me n w => by
 
 theorem LOCAL_1 : Ecrdt.LOCAL_1 library := by
   intro h w p c may
-  let e : Edit := { name := topName h + 1, author := w, part := p, makes := true, lock := c }
+  let e : Edit := { name := topName h + 1, author := w, part := p, under := standing h w p, makes := true, lock := c }
   have fresh : ∀ x, Said h x → x.name < e.name := fun x s => Nat.lt_succ_of_le (le_top s)
   have wm : WellMade e := ⟨rfl, by simp [e, Edit.names, Edit.covers], by simp [e], by simp [e]⟩
   let k := h ++ [Fact.said e, .content e.name c 0]
@@ -723,9 +849,7 @@ theorem LOCAL_1 : Ecrdt.LOCAL_1 library := by
   have rl : ∀ r, Ruled k r ↔ Ruled h r := fun r => by simp [k, Ruled]
   have g : Good k e := by
     refine .build wm (no_covers_straight wm rfl) ?_ (by simp [e, Edit.covers]) (by simp [e])
-    have := (allowed_same rl ..).mpr may
-    exact this.imp id fun ⟨r, hr, ab, al, no⟩ => ⟨r, hr, ab, al, fun d hd abd ald le => by
-      obtain ⟨m, hm, _⟩ := no d hd abd ald le; cases hm⟩
+    exact (allowed_same rl ..).mpr (standing_allowed may _)
   -- Nobody can already have hidden or erased something that did not exist.
   have untouched : ∀ y, Said k y → Good k y → e.name ∉ y.covers := by
     intro y sy gy m

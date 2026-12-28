@@ -1,6 +1,12 @@
 import Meaning
 /-! The requirements as statements about any library whatever. Each has the number it has in the lists.
-    A history is any list of genuine facts, so nothing here assumes that anybody is honest. -/
+    A history is any list of genuine facts, so nothing here assumes that anybody is honest.
+
+    This small world leaves things out, and a library that has them needs more grounds than are given here. No item contains another: what was
+    typed inside a note is an item of its own, and deleting the note does not hide it (`Types` deals with containers). There are no limits on
+    size, no claims that somebody has to grant, no conditions that an author sets, and no closing of a document. Where those exist an act can be
+    refused or wait on their account, and `Good`, `Bad` and GO_1 have to say so. The application has set no limit on how long anybody may be away
+    and no time after which a deletion cannot be undone, so nothing that a late act could need ever goes. Nothing is under a duty to be kept. -/
 namespace Ecrdt
 variable (L : Library)
 
@@ -80,9 +86,11 @@ def MERGE_1 : Prop := ∀ ps qs, Same (unpack ps) (unpack qs) → ∀ e, L.verdi
 def MERGE_2 : Prop := ∀ ps qs, Same (unpack ps) (unpack qs) → (∀ p, L.page (L.after ps) p = L.page (L.after qs) p) ∧
   ∀ n, L.cell (L.after ps) n = L.cell (L.after qs) n ∧ (∀ c, L.shows (L.after ps) n c = L.shows (L.after qs) n c) ∧
     ∀ w, L.credits (L.after ps) n w = L.credits (L.after qs) n w
-/-- Two items stand in one order wherever both are on view, whatever else anybody has or has lost. Nothing moves an item in this small world. -/
-def SEQ_1 : Prop := ∀ h k p a b, OneName (h ++ k) → [a, b].Sublist (L.page (L.on h) p) → a ∈ L.page (L.on k) p → b ∈ L.page (L.on k) p →
-  [a, b].Sublist (L.page (L.on k) p)
+/-- Two items stand in one order wherever both are on view, whatever else anybody has or has lost. Nothing moves an item in this small world.
+    What was typed inside an item stands below it. Where else something goes is left open here, and `Order` deals with it. -/
+def SEQ_1 : Prop := (∀ h k p a b, OneName (h ++ k) → [a, b].Sublist (L.page (L.on h) p) → a ∈ L.page (L.on k) p → b ∈ L.page (L.on k) p →
+    [a, b].Sublist (L.page (L.on k) p)) ∧
+  ∀ h p x n, Said h x → Accepted L h x → n ∈ x.needs → n ∈ L.page (L.on h) p → x.name ∈ L.page (L.on h) p → [n, x.name].Sublist (L.page (L.on h) p)
 /-- Whatever arrives next is treated alike too. -/
 def MERGE_3 : Prop := ∀ ps qs, Same (unpack ps) (unpack qs) → ∀ rest me, AlikeFor L me (L.goOn (L.after ps) rest) (L.goOn (L.after qs) rest)
 /-- What is already here changes nothing when it comes again, alone or in a bundle, and nothing is listed twice. -/
@@ -143,9 +151,9 @@ def Holds (h : List Fact) (e : Edit) : Why → Prop
   | .elsewhere => e.doc ≠ home
   | .malformed => ¬ WellMade e
   | .falseClaim => ¬ Straight h e
-  | .notAllowed => Barred h e.author e.part .write (some e.name) ∧ ¬ MayWrite h e
+  | .notAllowed => Barred h e.author e.part .write e.cited ∧ ¬ MayWrite h e
   | .restsOnRefused => ∃ x, Said h x ∧ x.name ∈ e.needs ∧ Bad h x
-  | .noPermissionYet => ¬ Granted h e.author e.part .write
+  | .noPermissionYet => ¬ Granted h e.author e.part .write e.cited
   | .missing => (∃ n ∈ e.covers, ¬ Known h n) ∨ ∃ n ∈ e.needs, ∀ x, Said h x → x.name = n → ¬ Good h x
 /-- Whatever reason is given is true, and a refusal is never put down to something that has not arrived. -/
 def KNOW_5 : Prop := ∀ h e why, (L.verdict (L.on h) e = .refused why ∨ L.verdict (L.on h) e = .waiting why → Holds h e why) ∧
@@ -231,7 +239,7 @@ def RIGHTS_1 : Prop := (∀ h e, Accepted L h e → MayWrite h e) ∧
   ∀ h y, OneName h → Said h y → L.cell (L.on h) y.name = .hidden ∨ L.cell (L.on h) y.name = .erased →
     ∃ x, Said h x ∧ x.part = y.part ∧ y.name ∈ x.covers ∧ MayWrite h x
 /-- A genuine act by someone never allowed is only that. -/
-def RIGHTS_2 : Prop := ∀ h e, Said h e → ¬ Granted h e.author e.part .write → ¬ Accepted L h e
+def RIGHTS_2 : Prop := ∀ h e, Said h e → ¬ Granted h e.author e.part .write none → ¬ Accepted L h e
 /-- Permission to read never changes what somebody may do. -/
 def RIGHTS_3 : Prop := ∀ h e r, r.kind = .read → (Accepted L (.rule r :: h) e ↔ Accepted L h e)
 def RIGHTS_5 : Prop := ∀ ps qs, Same (unpack ps) (unpack qs) → ∀ p w, L.sealedTo (L.after ps) p w = L.sealedTo (L.after qs) p w
@@ -243,14 +251,17 @@ def CutOff (h : List Fact) (e : Edit) (d : Rule) : Prop :=
 def RIGHTS_6 : Prop := ∀ h e d a, CutOff h e d → ¬ Accepted L h { e with after := a }
 /-- The stated fate of an act the removal does not account for is refusal, everywhere. -/
 def RIGHTS_7 : Prop := ∀ h e d, CutOff h e d → Refused L h e
+def noDrafts : Step → Step
+  | .take p => .take { p with facts := p.facts.filter fun | .draft .. => false | _ => true }
+  | .forget => .forget
 /-- Work the removal lists still counts, whoever's work it rests on. And whatever state a device is in, the removal it writes is a removal,
-    lists only acts by that person that are here, tells nothing about any content, and costs nobody anything they had received that counted. -/
+    lists only acts by that person that are here, and costs nobody anything of theirs that had arrived, not even what could not be judged yet:
+    whatever comes later, an act counts if it would have without the removal and all it takes from that person was here. -/
 def RIGHTS_8 : Prop := (∀ h e d, d.allow = false → Accepted L h e →
     (∀ y, Under h e y → About d y.author y.part .write → y.name ∈ d.known) → Accepted L (.rule d :: h) e) ∧
   ∀ steps me w p t, let h := taken steps; let d := L.dismiss (L.live me L.start steps) w p t
     (d.turn = t ∧ About d w p .write ∧ d.allow = false) ∧ (∀ n ∈ d.known, ∃ e, Said h e ∧ e.name = n ∧ e.author = w ∧ e.part = p) ∧
-    (OneName h → ∀ e, Said h e → Accepted L h e → Accepted L (.rule d :: h) e) ∧
-    ∀ n c', L.dismiss (L.live me L.start (steps.map (swapStep n c'))) w p t = d
+    ∀ later e, Accepted L (h ++ later) e → (∀ y, Under (h ++ later) e y → y.author = w → y.part = p → Said h y) → Accepted L (.rule d :: (h ++ later)) e
 /-- A word about somebody else changes nothing, however that word is later settled. Also RIGHTS-27. -/
 def RIGHTS_9 : Prop := ∀ h e d, (∀ y, Under h e y → y.author ≠ d.who) → (Accepted L (.rule d :: h) e ↔ Accepted L h e)
 /-- Losing one act never undoes another's deletion, and neither does losing one of the other things that deletion covers. -/
@@ -260,22 +271,36 @@ def RIGHTS_10 : Prop := (∀ h x n, OneName (.said x :: h) → ¬ Accepted L (.s
   ∀ h d y n, Said h y → Accepted L h y → (∀ z, Under h y z → z.author ≠ d.who) →
     (n ∈ y.erases → L.cell (L.on (.rule d :: h)) n ≠ .present ∧ L.cell (L.on (.rule d :: h)) n ≠ .hidden) ∧
     (n ∈ y.hides → (∀ z, Said h z → y.name ∉ z.reverses) → L.cell (L.on (.rule d :: h)) n ≠ .present)
-/-- A later permission restores exactly what an earlier refusal took. And whoever writes in an item knowing that a deletion of it was refused
-    is not undone by that deletion: whatever arrives later, as long as their act counts, the item can be hidden only by something else. -/
-def RIGHTS_11 : Prop := (∀ h d a, a.allow = true → d.allow = false → d.turn < a.turn → About a d.who d.part d.kind →
-    ∀ e, Accepted L (.rule d :: .rule a :: h) e ↔ Accepted L (.rule a :: h) e) ∧
+/-- When somebody types in an item on view, the act this library writes says that and nothing more: something new, by them, in that part and inside
+    that item. It covers nothing except deletions of that item that were refused, and names nothing that is not here. -/
+def EDIT_15 : Prop := ∀ steps me n new, let h := taken steps; let e := L.write me (L.live me L.start steps) n new
+  OneName h → L.cell (L.on h) n = .present → e.author = me ∧ e.name = new ∧ e.makes = true ∧ (∀ x, Said h x → x.name = n → e.part = x.part) ∧
+    e.needs = [n] ∧ e.hides = [] ∧ e.erases = [] ∧ e.undoes = none ∧
+    (∀ m ∈ e.reverses, ∃ y, Said h y ∧ y.name = m ∧ n ∈ y.hides ∧ Refused L h y) ∧ ∀ m, e.after = some m → Known h m
+/-- Whoever is let back in joins the history as it now is. A new permission brings back nothing that was refused, unless it openly takes it in.
+    What the person did meanwhile is still theirs to read (`LOCAL_6`). -/
+def RIGHTS_36 : Prop := ∀ h a e, a.allow = true → (∀ y, Under h e y → About a y.author y.part .write → ¬ Covers a y.cited) →
+  (Accepted L (.rule a :: h) e ↔ Accepted L h e) ∧ (Refused L (.rule a :: h) e ↔ Refused L h e)
+/-- An earlier refusal does not touch what a later permission covers. And whoever writes in an item knowing that a deletion of it was refused
+    is not undone by that deletion, should it ever be taken in: whatever arrives later, as long as their act counts, the item can be hidden
+    only by something else. -/
+def RIGHTS_11 : Prop := (∀ h d a e, a.allow = true → d.allow = false → d.turn < a.turn →
+    (∀ y, Under h e y → About d y.author y.part .write → About a y.author y.part .write ∧ Covers a y.cited) →
+    (Accepted L (.rule d :: .rule a :: h) e ↔ Accepted L (.rule a :: h) e)) ∧
   ∀ steps me n new, let h := taken steps; let e := L.write me (L.live me L.start steps) n new
-    (∀ m c', L.write me (L.live me L.start (steps.map (swapStep m c'))) n new = e) ∧
-    (OneName h → (∀ x, Acted h x → x.name < new) → L.cell (L.on h) n = .present → (∀ x, Said h x → x.name = n → Allowed h me x.part .write none) →
-      (e.author = me ∧ e.name = new ∧ n ∈ e.needs ∧ Accepted L (.said e :: h) e) ∧
+    OneName h → (∀ x, Acted h x → x.name < new) → L.cell (L.on h) n = .present → (∀ x, Said h x → x.name = n → Allowed h me x.part .write none) →
+      Accepted L (.said e :: h) e ∧
       ∀ later, let k := .said e :: h ++ later
-        OneName k → Accepted L k e → L.cell (L.on k) n = .hidden → ∃ y, Said k y ∧ Accepted L k y ∧ n ∈ y.hides ∧ ¬ (Said h y ∧ Refused L h y))
-/-- Whoever removes somebody can choose that everything by them goes, whatever they made and whenever. That whoever chooses it is told first
-    what else would change is not shown here. What that person had deleted is on view again, which `RIGHTS_10` allows. -/
-def RIGHTS_33 : Prop := ∀ steps me w p t, let h := taken steps; let d := L.discard (L.live me L.start steps) w p t
-  (d.turn = t ∧ About d w p .write ∧ d.allow = false ∧ d.known = []) ∧
+        OneName k → Accepted L k e → L.cell (L.on k) n = .hidden → ∃ y, Said k y ∧ Accepted L k y ∧ n ∈ y.hides ∧ ¬ (Said h y ∧ Refused L h y)
+/-- Whoever removes somebody can choose that everything by them goes, whatever they made and whenever, except what is on a list. The list may
+    hold what they did before a point, or results already called final. That whoever chooses it is told first what else would change is not shown here.
+    What that person had deleted is on view again, which `RIGHTS_10` allows. -/
+def RIGHTS_33 : Prop := ∀ steps me w p t keep, let h := taken steps; let d := L.discard (L.live me L.start steps) w p t keep
+  (d.turn = t ∧ About d w p .write ∧ d.allow = false ∧ d.known = keep) ∧
   (w ≠ founder → (∀ r, Ruled h r → About r w p .write → r.allow = true → r.turn ≤ t) →
-    ∀ e, e.author = w → e.part = p → Refused L (.rule d :: h) e)
+    ∀ e, e.author = w → e.part = p → e.name ∉ keep → Refused L (.rule d :: h) e)
+/-- Whoever asks is told every rule about themselves, above all that they are out, whether or not they hold any right. -/
+def RIGHTS_32 : Prop := ∀ steps you me r, Ruled (taken steps) r → r.who = me → Fact.rule r ∈ L.give (L.live you L.start steps) me
 /-- An old permission that arrives late gives nothing back. -/
 def RIGHTS_12 : Prop := ∀ h a d e, CutOff h e d → a.turn ≤ d.turn → About a e.author e.part .write → ¬ Accepted L (.rule a :: h) e
 /-- Nobody but the founder can take away, or give, the right to read or write. -/
@@ -294,9 +319,12 @@ def RIGHTS_24 : Prop := ∀ h e r k, (∀ y, Under h e y → y.author ≠ r.who)
 
 /-- A relay sees nothing but what is listed. -/
 def SECRET_1 : Prop := ∀ p q, listed p = listed q → L.wire p = L.wire q
-/-- Neither from a parcel, nor from the stored copy a device makes of all it has, whatever happened to it before. -/
+/-- Neither from a parcel, nor from the stored copy a device makes of all it has, nor from its reply to anybody, whether or not they may read
+    the content, whatever happened to the device before. A reply is never longer than all that came in. -/
 def SECRET_2 : Prop := (∀ (p : Parcel) h k n c c' s s', L.wire { p with facts := h ++ .content n c s :: k } = L.wire { p with facts := h ++ .content n c' s' :: k }) ∧
-  ∀ steps me n c', L.wire (L.pack (L.live me L.start (steps.map (swapStep n c')))) = L.wire (L.pack (L.live me L.start steps))
+  (∀ steps me n c', L.wire (L.pack (L.live me L.start (steps.map (swapStep n c')))) = L.wire (L.pack (L.live me L.start steps))) ∧
+  ∀ steps me w, (L.give (L.live me L.start steps) w).length ≤ (taken steps).length ∧
+    ∀ n c', L.wire { facts := L.give (L.live me L.start (steps.map (swapStep n c'))) w } = L.wire { facts := L.give (L.live me L.start steps) w }
 /-- Whoever is named in a rule. The sender's label is on the list and is not a name. Nor does the label, the key or the size
     of the copy that a device stores say who the members are, or anything else about what is in it. -/
 def SECRET_3 : Prop := (∀ (p : Parcel) h k r w, L.wire { p with facts := h ++ .rule r :: k } = L.wire { p with facts := h ++ .rule { r with who := w } :: k }) ∧
@@ -308,9 +336,13 @@ def SECRET_4 : Prop := (∀ (p : Parcel) h k f g, L.wire { p with facts := h ++ 
   ∀ (p : Parcel) e d c s, L.wire { p with facts := [.said e, .content e.name c s] } = L.wire { p with facts := [.said d] }
 abbrev Denied (s : L.State) (w : Who) (n : Name) : Prop := ∀ c k, Fact.content n c k ∉ L.give s w
 /-- Everything someone is ever given, fact by fact and in the same order, would be the same had an item they were always
-    denied held anything else. The device giving it may have received and tidied in any way. -/
-def SECRET_7 : Prop := ∀ (steps : Nat → List Step) me w n c', (∀ t, Denied L (L.live me L.start (steps t)) w n) →
-  ∀ t, L.give (L.live me L.start ((steps t).map (swapStep n c'))) w = L.give (L.live me L.start (steps t)) w
+    denied held anything else. The device giving it may have received and tidied in any way. And nothing a device writes, for anybody at all,
+    depends on what any content is. -/
+def SECRET_7 : Prop := (∀ (steps : Nat → List Step) me w n c', (∀ t, Denied L (L.live me L.start (steps t)) w n) →
+    ∀ t, L.give (L.live me L.start ((steps t).map (swapStep n c'))) w = L.give (L.live me L.start (steps t)) w) ∧
+  ∀ steps me m c', let s := L.live me L.start steps; let s' := L.live me L.start (steps.map (swapStep m c'))
+    (∀ n new, L.write me s' n new = L.write me s n new) ∧ (∀ w p t, L.dismiss s' w p t = L.dismiss s w p t) ∧
+    (∀ w p t keep, L.discard s' w p t keep = L.discard s w p t keep) ∧ ∀ w p t, L.shut s' w p t = L.shut s w p t
 /-- So whatever they guess, a history with the same acts and rules and that very content fits everything they hold.
     It exists on paper. `OneOpening` says that nobody can work it out. -/
 def SECRET_8 : Prop := ∀ h w n c s, Denied L (L.on h) w n → Fact.content n c s ∈ h → ∀ guess, ∃ k s', Fact.content n guess s' ∈ k ∧
@@ -321,26 +353,35 @@ def SECRET_9 : Prop := ∀ (steps : Nat → List Step) me v w n c',
   (∀ t, Denied L (L.live me L.start (steps t)) v n ∧ Denied L (L.live me L.start (steps t)) w n) →
   ∀ t, let s := L.live me L.start (steps t); let s' := L.live me L.start ((steps t).map (swapStep n c'))
     L.give s' v = L.give s v ∧ L.give s' w = L.give s w ∧ L.wire (L.pack s') = L.wire (L.pack s)
-/-- Content is released only if it opens the lock of an item that is on view, as far as the one releasing it knows,
+/-- On view, or only deleted in a part whose past is shared. Never erased. -/
+def Readable (s : L.State) (n : Name) (p : Part) : Prop := L.cell s n = .present ∨ (L.cell s n = .hidden ∧ sharesPast p = true)
+/-- Content is released only if it opens the lock of an item that is readable, as far as the one releasing it knows,
     in a part the reader may read. Bringing an item back, or answering a question about it, is no exception.
-    Also SECRET-10, SECRET-16 and UNDO-5. -/
-def SECRET_13 : Prop := ∀ h w n c s, Fact.content n c s ∈ L.give (L.on h) w →
-  L.cell (L.on h) n = .present ∧ Fact.content n c s ∈ h ∧
-  ∃ x, Said h x ∧ x.name = n ∧ Accepted L h x ∧ x.lock = c + s ∧ Allowed h w x.part .read none
-def noDrafts : Step → Step
-  | .take p => .take { p with facts := p.facts.filter fun | .draft .. => false | _ => true }
-  | .forget => .forget
-/-- Neither a draft, nor any trace that there is one, even to someone who compares, however often the device has tidied up. -/
+    Also SECRET-10 and SECRET-16. -/
+def SECRET_13 : Prop := ∀ h w n c s, Fact.content n c s ∈ L.give (L.on h) w → Fact.content n c s ∈ h ∧
+  ∃ x, Said h x ∧ x.name = n ∧ Accepted L h x ∧ x.lock = c + s ∧ Allowed h w x.part .read none ∧ Readable L (L.on h) n x.part
+/-- Neither a draft, nor any trace that there is one, even to someone who compares, however often the device has tidied up,
+    and not in the acts and rules it writes either. -/
 def SECRET_15 : Prop := (∀ h w e c, Fact.draft e c ∉ L.give (L.on h) w ∧ ∀ f, L.digest (L.on (h ++ [.draft e c])) f = L.digest (L.on h) f) ∧
-  ∀ steps me w, L.give (L.live me L.start (steps.map noDrafts)) w = L.give (L.live me L.start steps) w
-/-- Once the latest word on a reader is no, nothing new is sealed to them. -/
-def SECRET_17 : Prop := ∀ h d, Ruled h d → d.allow = false → d.kind = .read → d.by_ = founder → d.doc = home → d.who ≠ founder →
-  (∀ r, Ruled h r → About r d.who d.part .read → r.allow = true → r.turn ≤ d.turn) → L.sealedTo (L.on h) d.part d.who = false
+  ∀ steps me, let s := L.live me L.start steps; let s' := L.live me L.start (steps.map noDrafts)
+    (∀ w, L.give s' w = L.give s w) ∧ (∀ n new, L.write me s' n new = L.write me s n new) ∧ (∀ w p t, L.dismiss s' w p t = L.dismiss s w p t) ∧
+    (∀ w p t keep, L.discard s' w p t keep = L.discard s w p t keep) ∧ ∀ w p t, L.shut s' w p t = L.shut s w p t
+/-- Once the latest word on a reader is no, nothing new is sealed to them. The refusal to read that this library writes is such a word. -/
+def SECRET_17 : Prop := (∀ h d, Ruled h d → d.allow = false → d.kind = .read → d.by_ = founder → d.doc = home → d.who ≠ founder →
+    (∀ r, Ruled h r → About r d.who d.part .read → r.allow = true → r.turn ≤ d.turn) → L.sealedTo (L.on h) d.part d.who = false) ∧
+  ∀ steps me w p t, let h := taken steps; let d := L.shut (L.live me L.start steps) w p t
+    (d.turn = t ∧ About d w p .read ∧ d.allow = false) ∧
+    (w ≠ founder → (∀ r, Ruled h r → About r w p .read → r.allow = true → r.turn ≤ t) → L.sealedTo (L.on (.rule d :: h)) p w = false)
 def names (w : Who) : Fact → Bool | .rule r => r.who == w | _ => false
 /-- Someone who holds no right at all is told only what was said about them, and it is the same whatever else has happened. -/
 def SECRET_19 : Prop := (∀ h w, ¬ Member h w → ∀ f ∈ L.give (L.on h) w, ∃ r, f = .rule r ∧ r.who = w) ∧
   ∀ a b me you w, ¬ Member (taken a) w → ¬ Member (taken b) w → (taken a).filter (names w) = (taken b).filter (names w) →
     L.give (L.live me L.start a) w = L.give (L.live you L.start b) w
+/-- `w` holds some right in this part. -/
+def Holds_in (h : List Fact) (w : Who) (p : Part) : Prop := ∃ k, Allowed h w p k none
+/-- Someone who holds rights in some parts only is not told what happens in the others, who works there or who may.
+    That is about which facts they are given. That their order and number give nothing away either is stated for content, drafts and outsiders. -/
+def SECRET_35 : Prop := ∀ h w, (∀ x, Fact.said x ∈ L.give (L.on h) w → Holds_in h w x.part) ∧ ∀ r, Fact.rule r ∈ L.give (L.on h) w → r.who = w ∨ Holds_in h w r.part
 def SECRET_26 : Prop := ∀ h p w, L.sealedTo (L.on h) p w = true ↔ Allowed h w p .read none
 /-- `x` erases `n` for good: the founder's, and dependent on nothing that could still be lost. -/
 def Erases (h : List Fact) (x : Edit) (n : Name) : Prop :=
@@ -357,8 +398,7 @@ def SECRET_30 : Prop := ∀ steps n x me, let h := taken steps; let s := L.forge
 /-! ## Joining and returning -/
 
 /-- Someone with any right in a separate part works out for themselves the same page and the same state of every item in it,
-    from what any member gives them, whatever part of its content they may not read. The model here gives every member the structure
-    of the whole document. A library that gives less keeps this line as well. -/
+    from what any member gives them, whatever part of its content they may not read. -/
 def JOIN_2 : Prop := ∀ h w p k, Allowed h w p k none → OneName h → Separate h p → let mine := L.on (L.give (L.on h) w)
   L.page mine p = L.page (L.on h) p ∧ ∀ n, Within h n p → L.cell mine n = L.cell (L.on h) n
 /-- And makes the same decisions there, about acts still to come as well. The author is not involved. Also GO-19. -/
@@ -372,8 +412,9 @@ def JOIN_8 : Prop := ∀ s p f, L.holds s f = true → L.holds (L.take s p) f = 
 def JOIN_10 : Prop := ∀ steps you me, let there := L.live you L.start steps
   (∀ f ∈ L.give there me, f ∈ taken steps) ∧
   ∀ p k, Allowed (taken steps) me p k none → ∀ f ∈ onlyPart (taken steps) p, shared f = true → f ∈ L.give there me
-/-- Whoever may read an item on view is given its content by anyone who has it. -/
-def JOIN_12 : Prop := ∀ h w x c s, Said h x → x.makes = true → Accepted L h x → L.cell (L.on h) x.name = .present →
+/-- Whoever may read a part is given the content of what is on view there by anyone who has it, and where the past is shared also of what was
+    only deleted. An invitation that says less is not in this small world. -/
+def JOIN_12 : Prop := ∀ h w x c s, Said h x → x.makes = true → Accepted L h x → Readable L (L.on h) x.name x.part →
   Fact.content x.name c s ∈ h → x.lock = c + s → Allowed h w x.part .read none → Fact.content x.name c s ∈ L.give (L.on h) w
 /-- One stored copy, made at any moment, is enough to begin again from nothing, unsent writing included.
     A person is one number here. That a new device may write in their name is not shown. -/
@@ -421,11 +462,12 @@ def FORGET_21 : Prop := ∀ h me n w, L.credits (L.forget me (L.on h)) n w = L.c
 theorem carried (all : FORGET_5 L) (steps : List Step) (me : Who) (one : OneName (taken steps)) :
     Alike L (L.live me L.start steps) (L.on (taken steps)) := (all steps me one).1.toAlike
 theorem released_everywhere (all : FORGET_5 L) (gives : SECRET_13 L) (steps me w n c s) (one : OneName (taken steps))
-    (m : Fact.content n c s ∈ L.give (L.live me L.start steps) w) : L.cell (L.live me L.start steps) n = .present ∧
-      ∃ x, Said (taken steps) x ∧ x.name = n ∧ x.lock = c + s ∧ Allowed (taken steps) w x.part .read none := by
+    (m : Fact.content n c s ∈ L.give (L.live me L.start steps) w) :
+      ∃ x, Said (taken steps) x ∧ x.name = n ∧ x.lock = c + s ∧ Allowed (taken steps) w x.part .read none ∧ Readable L (L.live me L.start steps) n x.part := by
   have a := carried L all steps me one
-  obtain ⟨p, _, x, sx, nx, _, lx, ax⟩ := gives _ w n c s ((a.give w _).mp m)
-  exact ⟨(a.cell n).trans p, x, sx, nx, lx, ax⟩
+  obtain ⟨_, x, sx, nx, _, lx, ax, r⟩ := gives _ w n c s ((a.give w _).mp m)
+  refine ⟨x, sx, nx, lx, ax, ?_⟩
+  unfold Readable at r ⊢; rw [a.cell n]; exact r
 
 /-! ## On one's own device, and change over time -/
 

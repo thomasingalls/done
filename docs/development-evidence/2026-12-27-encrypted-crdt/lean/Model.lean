@@ -10,16 +10,17 @@ def everyRule (h : List Fact) (p : Rule → Bool) : Bool := h.all fun | .rule r 
 
 def concerns (r : Rule) (w : Who) (p : Part) (k : Kind) : Bool :=
   r.by_ == founder && r.doc == home && r.who == w && r.part == p && r.kind == k
-/-- Somebody entitled to say so once allowed it. -/
-def granted (h : List Fact) (w : Who) (p : Part) (k : Kind) : Bool :=
-  w == founder || someRule h fun r => concerns r w p k && r.allow
-/-- An allowance stands if every refusal at least as recent still honours this act. -/
-def stands (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Option Name) : Bool :=
-  w == founder || someRule h fun r => concerns r w p k && r.allow &&
-    everyRule h fun d => !(concerns d w p k && !d.allow && decide (r.turn ≤ d.turn)) || n.any d.known.contains
+def covers (r : Rule) (n : Cited) : Bool := n.all fun c => r.turn == c.2 || r.known.contains c.1
+/-- Somebody entitled to say so allowed it, under a permission that covers it. -/
+def granted (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Cited) : Bool :=
+  w == founder || someRule h fun r => concerns r w p k && r.allow && covers r n
+/-- A permission stands if every refusal at least as recent still honours this act. -/
+def stands (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Cited) : Bool :=
+  w == founder || someRule h fun r => concerns r w p k && r.allow && covers r n &&
+    everyRule h fun d => !(concerns d w p k && !d.allow && decide (r.turn ≤ d.turn)) || n.any fun c => d.known.contains c.1
 /-- Somebody entitled to has refused this, and did not list this act. -/
-def barred (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Option Name) : Bool :=
-  someRule h fun d => concerns d w p k && !d.allow && n.all fun m => !d.known.contains m
+def barred (h : List Fact) (w : Who) (p : Part) (k : Kind) (n : Cited) : Bool :=
+  someRule h fun d => concerns d w p k && !d.allow && n.all fun c => !d.known.contains c.1
 def member (h : List Fact) (w : Who) : Bool := w == founder || someRule h fun r => r.who == w && stands h w r.part r.kind none
 
 /-- Whether the act is well made, seen from the act alone. -/
@@ -38,10 +39,10 @@ def judge : Nat → List Fact → Edit → Verdict
     if e.doc != home then .refused .elsewhere
     else if !wellMade e then .refused .malformed
     else if crosses h e then .refused .falseClaim
-    else if barred h e.author e.part .write (some e.name) && !stands h e.author e.part .write (some e.name) then
+    else if barred h e.author e.part .write e.cited && !stands h e.author e.part .write e.cited then
       .refused .notAllowed
     else if e.needs.any fun n => bad n && !ok n then .refused .restsOnRefused
-    else if !granted h e.author e.part .write then .waiting .noPermissionYet
+    else if !granted h e.author e.part .write e.cited then .waiting .noPermissionYet
     else if e.covers.all (known h) && e.needs.all ok then .accepted
     else .waiting .missing
 def verdict (h : List Fact) (e : Edit) : Verdict := judge (e.name + 1) h e
@@ -91,11 +92,15 @@ def kept (h : List Fact) (me : Who) : Fact → Bool
   | _ => true
 def forget (me : Who) (h : List Fact) : List Fact := h.filter (kept h me)
 
-/-- Members get the structure, and content that is on view in a part they may read. Anyone else gets what was said about them. -/
+/-- Holds some right in this part. -/
+def holdsIn (h : List Fact) (w : Who) (p : Part) : Bool := stands h w p .read none || stands h w p .write none
+/-- Whoever holds a right in a part gets its structure, and content that is on view there if they may read it, and where the past is shared also what was only deleted. Anyone gets what was said about them. -/
 def released (h : List Fact) (w : Who) : Fact → Bool
-  | .said _ | .newer _ => member h w
-  | .rule r => member h w || r.who == w
-  | .content n c s => cell h n == .present && made h n fun x => ok h x && x.lock == lockOf c s && stands h w x.part .read none
+  | .said x => holdsIn h w x.part
+  | .newer _ => member h w
+  | .rule r => holdsIn h w r.part || r.who == w
+  | .content n c s => made h n fun x => ok h x && x.lock == lockOf c s && stands h w x.part .read none &&
+      (cell h n == .present || cell h n == .hidden && sharesPast x.part)
   | .draft _ _ | .junk _ => false
 def give (h : List Fact) (w : Who) : List Fact := h.filter (released h w)
 
@@ -104,20 +109,24 @@ def mine (me : Who) (h : List Fact) (e : Edit) (c : Content) : Bool :=
     | .content n d s => n == e.name && d == c && lockOf d s == e.lock && e.makes && someAct h (· == e)
     | .draft x d => x == e && d == c
     | _ => false
-/-- Lists everything by that person that counts here, so that whoever makes the removal loses nothing they had. -/
+/-- Lists everything by that person that is here, whether or not it can be judged yet, so that whoever makes the removal loses nothing they had. -/
 def dismiss (h : List Fact) (w : Who) (p : Part) (turn : Nat) : Rule :=
   { turn, who := w, part := p, allow := false
-    known := h.filterMap fun | .said x => if x.author == w && x.part == p && ok h x then some x.name else none | _ => none }
-
-def discard (_ : List Fact) (w : Who) (p : Part) (turn : Nat) : Rule := { turn, who := w, part := p, allow := false }
+    known := h.filterMap fun | .said x => if x.author == w && x.part == p then some x.name else none | _ => none }
+def discard (_ : List Fact) (w : Who) (p : Part) (turn : Nat) (keep : List Name) : Rule := { turn, who := w, part := p, allow := false, known := keep }
+def shut (_ : List Fact) (w : Who) (p : Part) (turn : Nat) : Rule := { turn, who := w, part := p, kind := .read, allow := false }
 def partOf (h : List Fact) (n : Name) : Part := (h.findSome? fun | .said x => if x.name == n then some x.part else none | _ => none).getD 0
 /-- Deletions of an item that were refused, as far as is known here. -/
 def refusedOn (h : List Fact) (n : Name) : List Name := h.filterMap fun
   | .said x => if x.hides.contains n && x.part == partOf h n && (verdict h x).isRefused then some x.name else none
   | _ => none
+/-- The number of a permission of theirs that stands. -/
+def standing (h : List Fact) (w : Who) (p : Part) : Nat := (h.findSome? fun
+  | .rule r => if concerns r w p .write && r.allow && everyRule h (fun d => !(concerns d w p .write && !d.allow && decide (r.turn ≤ d.turn))) then some r.turn else none
+  | _ => none).getD 0
 /-- Whoever writes in an item although a deletion of it was refused says so. If that deletion ever counts again, this act has reversed it. -/
 def write (me : Who) (h : List Fact) (item new : Name) : Edit :=
-  { name := new, author := me, part := partOf h item, makes := true, needs := [item], reverses := refusedOn h item }
+  { name := new, author := me, part := partOf h item, under := standing h me (partOf h item), makes := true, needs := [item], reverses := refusedOn h item }
 
 def library : Library where
   State := List Fact
@@ -140,6 +149,7 @@ def library : Library where
   digest h f := shared f && h.contains f
   dismiss := dismiss
   discard := discard
+  shut := shut
   write := write
   wire := listed
   mine := mine

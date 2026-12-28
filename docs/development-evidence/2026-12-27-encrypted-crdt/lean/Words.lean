@@ -14,6 +14,8 @@ abbrev Content := Nat
 /-- The document these replicas hold, and whoever began it. -/
 def home : Nat := 7
 def founder : Who := 0
+/-- The application has declared of each part whether its past is shared, so that newcomers may read what was deleted there. Here it is for part 9 only. -/
+def sharesPast (p : Nat) : Bool := p == 9
 
 /-- One act. Its name stands for all of it, so it can only refer to names that already existed. -/
 structure Edit where
@@ -21,6 +23,8 @@ structure Edit where
   author : Who
   doc : Nat := home
   part : Part := 0
+  /-- The number of the permission it was made under. -/
+  under : Nat := 1
   /-- Whether the act creates an item, which then has the act's own name. -/
   makes : Bool := false
   /-- What stands publicly for the item's sealed content. -/
@@ -43,7 +47,8 @@ def Edit.names (e : Edit) : List Name := e.needs ++ e.covers
 inductive Kind where | read | write
   deriving DecidableEq, Repr
 
-/-- A statement about who may do what, numbered by its issuer. A refusal lists the acts it still honours.
+/-- A statement about who may do what, numbered by its issuer. A refusal lists the acts it still honours. A permission covers what is made
+    under it, and may list earlier acts that it openly takes in.
     Assumed: nobody honest gives two statements in one document the same number, not even from two devices or a restored one. -/
 structure Rule where
   by_ : Who := founder
@@ -137,10 +142,13 @@ structure Library where
   holds : State → Fact → Bool
   /-- What two people compare to see whether they have the same evidence. Treated here as perfect. -/
   digest : State → Fact → Bool
-  /-- The refusal this library writes, under a given number, when its owner removes somebody from a part. -/
+  /-- The refusal this library writes, under a given number, when its owner ends somebody's right to change a part.
+      It ends nothing else. -/
   dismiss : State → Who → Part → Nat → Rule
-  /-- The refusal it writes instead when whoever removes somebody chooses that everything by them goes too. -/
-  discard : State → Who → Part → Nat → Rule
+  /-- The refusal it writes instead when whoever removes somebody chooses that what they did goes too, except what is on a list. -/
+  discard : State → Who → Part → Nat → (keep : List Name) → Rule
+  /-- The refusal it writes when its owner ends somebody's right to read a part. -/
+  shut : State → Who → Part → Nat → Rule
   /-- The act this library makes when its owner types into an item that is on view, under a name nobody has used. -/
   write : Who → State → (item new : Name) → Edit
   /-- What a relay can observe of a parcel. -/
