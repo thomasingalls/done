@@ -6,3 +6,4 @@ import './collision/live';
 import './collision/exchange';
 import './collision/coherence';
 import './collision/nested';
+import './collision/subtree';

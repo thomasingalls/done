@@ -160,9 +160,36 @@ export function translate(
   return e.toUint8Array();
 }
 
-export function rebuild(auth: Authority, inputs: Proposal[]) {
+// Derive the order by walking each full branch, including descendants,
+// before the next sibling. The first client of each run fixes its rank.
+// Cases with no fork retain the exact original native IDs.
+function orderSubtrees(plan: ReturnType<typeof collect>, places: Map<string, Run>) {
+  if (![...plan.children.values()].some((list) => list.length > 1)) return;
+  const ranks = new Map<number, number>();
+  const roots = [...plan.children.keys()]
+    .filter((k) => k.startsWith('root/'))
+    .sort((a, b) => Number(b.slice(5)) - Number(a.slice(5)));
+  while (roots.length) {
+    const k = roots.pop()!,
+      place = places.get(k);
+    if (place) {
+      const old = place.client;
+      if (!ranks.has(old)) ranks.set(old, ranks.size + 1);
+      place.client = ranks.get(old)!;
+    }
+    const children = plan.children.get(k) ?? [];
+    for (let i = children.length - 1; i >= 0; i--) roots.push(children[i]!);
+  }
+}
+
+export function rebuild(
+  auth: Authority,
+  inputs: Proposal[],
+  order: 'initial' | 'subtree' = 'subtree',
+) {
   const plan = collect(auth, inputs),
     places = allocate(plan);
+  if (order === 'subtree') orderSubtrees(plan, places);
   const frames = new Map<string, Uint8Array>(),
     doc = new Y.Doc({ gc: false });
   try {

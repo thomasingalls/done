@@ -3,7 +3,9 @@ import { Y } from '../../../../../src/crdt/yjs';
 import { edit, type Original } from '../original';
 import { packet } from '../retention';
 import { key } from './bridge';
-import { local } from './later';
+import { authority } from '../fixtures';
+import { rebuild } from './translate';
+const local = (ops: Original[]) => rebuild(authority(), ops.map(packet), 'initial');
 
 export function nested() {
   const inNote = (parents: Original[], name: string, client = 73) =>
