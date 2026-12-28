@@ -41,6 +41,41 @@ def byTitle : Wire where
 theorem EDIT_6_broken : ¬ EDIT_6 byTitle := fun all =>
   absurd ((all [⟨1, 7⟩, ⟨2, 7⟩] [⟨1, 7⟩, ⟨2, 7⟩] (.this 2) 2 (by simp)).mpr (by decide)) (by decide)
 
+/-- Somebody's edit arrives on Carol's device, or the application brings one thing on her screen up to date.
+    While she is composing a word there, it leaves that thing as it is. -/
+inductive Meanwhile where | arrives (e : Edit) | shows (about : Nat)
+/-- What her next edit says that she had seen. It is every edit that had arrived before the application last brought
+    the thing it is about up to date, and no other. -/
+def EDIT_14 (says : List Meanwhile → List Nat) : Prop := ∀ h n, n ∈ says h ↔ ∃ a b e, h = a ++ .shows e.about :: b ∧ .arrives e ∈ a ∧ e.name = n
+def onScreen : (arrived : List Edit) → List Meanwhile → List Nat
+  | _, [] => []
+  | l, .arrives e :: h => onScreen (e :: l) h
+  | l, .shows s :: h => (l.filter (·.about == s)).map (·.name) ++ onScreen l h
+theorem on_screen (n : Nat) : ∀ h l, n ∈ onScreen l h ↔ ∃ a b e, h = a ++ .shows e.about :: b ∧ (e ∈ l ∨ .arrives e ∈ a) ∧ e.name = n := by
+  intro h; induction h with
+  | nil => simp [onScreen]
+  | cons x h ih =>
+    intro l; cases x with
+    | arrives e =>
+      rw [onScreen, ih]; constructor
+      · rintro ⟨a, b, f, rfl, m, rfl⟩; exact ⟨.arrives e :: a, b, f, rfl, by simp at m ⊢; grind, rfl⟩
+      · rintro ⟨a, b, f, eq, m, rfl⟩; cases a with
+        | nil => simp at eq
+        | cons y a => simp at eq; exact ⟨a, b, f, eq.2, by simp [← eq.1] at m ⊢; grind, rfl⟩
+    | shows s =>
+      simp only [onScreen, List.mem_append, List.mem_map, List.mem_filter, beq_iff_eq, ih]; constructor
+      · rintro (⟨f, ⟨m, rfl⟩, rfl⟩ | ⟨a, b, f, rfl, m, rfl⟩)
+        · exact ⟨[], h, f, rfl, .inl m, rfl⟩
+        · exact ⟨.shows s :: a, b, f, rfl, by simpa using m, rfl⟩
+      · rintro ⟨a, b, f, eq, m, rfl⟩; cases a with
+        | nil => simp at eq m; exact .inl ⟨f, ⟨m, eq.1.symm⟩, rfl⟩
+        | cons y a => simp at eq; exact .inr ⟨a, b, f, eq.2, by simpa [← eq.1] using m, rfl⟩
+theorem EDIT_14_met : EDIT_14 (onScreen []) := fun h n => by simp [on_screen]
+/-- Lists everything the device has received. Bob's price came in behind the field she was typing in. -/
+theorem EDIT_14_broken : ¬ EDIT_14 (·.filterMap fun | .arrives e => some e.name | .shows _ => none) := fun all => by
+  obtain ⟨a, b, e, eq, _⟩ := (all [.shows 1, .arrives { name := 5, about := 1 }] 5).mp (by simp)
+  match a with | [] => simp_all | [_] => simp at eq | _ :: _ :: _ => simp at eq
+
 /-- What is left once every edit that lacks something is set aside. -/
 def trim (h : List Edit) : List Edit := h.filter fun e => e.needs.all fun n => h.any (·.name == n)
 theorem trim_iff {h : List Edit} {e : Edit} : e ∈ trim h ↔ e ∈ h ∧ ∀ n ∈ e.needs, ∃ x ∈ h, x.name = n := by simp [trim]
@@ -107,6 +142,48 @@ theorem APP_4_broken : ¬ APP_4 fun h => (current h).head?.map (·, []) := fun a
   obtain ⟨rfl, rfl⟩ : { name := 1 } = e ∧ [] = others := by simpa [current] using eq
   exact absurd (all { name := 2 } (by simp [Stands]) (by simp [Apart])) (by simp)
 
+/-- A change to the page an application has: a row is put in, and those below it move down, or a row goes. -/
+inductive Change where | put (row : Nat) (e : Edit) | drop (row : Nat)
+def Change.on (page : List Edit) : Change → List Edit
+  | .put row e => page.insertIdx row e
+  | .drop row => page.eraseIdx row
+/-- `had` had arrived when the application was last told, and `new` has arrived since, however much that is. What it is told now,
+    applied in order to the page it had, gives the page as it is now. Here a new row always comes last, and every reader may read everything. -/
+def APP_10 (tell : (had new : List Edit) → List Change) : Prop := ∀ had new, (tell had new).foldl Change.on (current had) = current (had ++ new)
+/-- Each row is counted on the page as the changes before it have left it. -/
+def drops (goes : Edit → Bool) : (row : Nat) → List Edit → List Change
+  | _, [] => []
+  | row, e :: page => if goes e then .drop row :: drops goes row page else drops goes (row + 1) page
+def puts : (row : Nat) → List Edit → List Change
+  | _, [] => []
+  | row, e :: new => .put row e :: puts (row + 1) new
+theorem dropped (goes : Edit → Bool) (page) : ∀ top, (drops goes top.length page).foldl Change.on (top ++ page) = top ++ page.filter (!goes ·) := by
+  induction page with
+  | nil => simp [drops]
+  | cons e page ih =>
+    intro top; by_cases g : goes e
+    · simp [drops, g, Change.on, List.eraseIdx_append_of_length_le, ih]
+    · simpa [drops, g] using ih (top ++ [e])
+theorem putIn (new) : ∀ top, (puts top.length new).foldl Change.on top = top ++ new := by
+  induction new with
+  | nil => simp [puts]
+  | cons e new ih => intro top; simpa [puts, Change.on, List.insertIdx_length_self] using ih (top ++ [e])
+/-- Tells which rows go, and then which come at the end. -/
+def rows (had new : List Edit) : List Change :=
+  let goes (e : Edit) := new.any (·.seen.contains e.name)
+  drops goes 0 (current had) ++ puts ((current had).filter (!goes ·)).length (new.filter fun e => (had ++ new).all (!·.seen.contains e.name))
+theorem APP_10_met : APP_10 rows := fun had new => by
+  have := dropped (fun e => new.any (·.seen.contains e.name)) (current had) []
+  simp only [List.length_nil, List.nil_append] at this
+  simp only [rows, List.foldl_append, this, putIn]
+  simp only [current, List.filter_filter, List.filter_append]
+  congr 1; refine List.filter_congr fun e _ => ?_
+  rw [List.all_append, List.not_any_eq_all_not, Bool.and_comm]
+/-- Counts every row on the page as it was before. Once the first has gone, the next is one place off. -/
+theorem APP_10_broken : ¬ APP_10 fun had new => (((current had).zipIdx.filter fun x => new.any (·.seen.contains x.1.name)).map fun x => .drop x.2) ++
+    puts (current had).length (new.filter fun e => (had ++ new).all (!·.seen.contains e.name)) := fun all =>
+  absurd (all [{ name := 1 }, { name := 2 }, { name := 3 }] [{ name := 4, seen := [1, 2] }]) (by decide)
+
 /-- A kept point, however it is written down, the text as it stood then, and the edits made since. -/
 structure Keeper where
   Point : Type
@@ -122,36 +199,79 @@ theorem APP_9_met : APP_9 ⟨List Edit, id, fun _ p => Stands p, fun now p => no
 theorem APP_9_broken : ¬ APP_9 ⟨Nat, List.length, fun now n => Stands (now.take n), fun now n => now.drop n⟩ := fun all =>
   absurd ((all [{ name := 1 }] [{ name := 2 }, { name := 1 }] (by simp)).2 { name := 1 }) (by simp)
 
-/-- The passwords in a shared list at one moment, and who could read it then. -/
-structure Moment where (there readers : List Nat)
-/-- Lists what is there now and was there at some moment when this person could read. -/
-def APP_8 (list : (now : Moment) → (before : List Moment) → (who : Nat) → List Nat) : Prop := ∀ now before w n,
-  n ∈ list now before w ↔ n ∈ now.there ∧ ∃ m ∈ now :: before, n ∈ m.there ∧ w ∈ m.readers
-/-- Collects all that they could ever read, and leaves out what has gone. -/
-theorem APP_8_met : APP_8 fun now before w => ((now :: before).flatMap fun m => if w ∈ m.readers then m.there else []).filter (· ∈ now.there) := by
-  grind [APP_8]
-/-- Goes by what they can read now, which after a removal is nothing. -/
-theorem APP_8_broken : ¬ APP_8 fun now _ w => if w ∈ now.readers then now.there else [] := fun all =>
-  absurd ((all ⟨[8], []⟩ [⟨[8], [3]⟩] 3 8).mpr (by simp)) (by simp)
+/-- Something in a shared document is sealed to some people, by somebody who goes by what they know. Or a person is removed. -/
+inductive Shared where | sealedTo (n : Nat) (who : List Nat) | removed (who : Nat)
+/-- It was sealed to this person, so they have been able to read it. -/
+def Given (h : List Shared) (n w : Nat) : Prop := ∃ who, .sealedTo n who ∈ h ∧ w ∈ who
+/-- Lists what is there now and was ever sealed to this person, whether before their removal or after it, and nothing else. -/
+def APP_8 (list : (there : List Nat) → List Shared → (who : Nat) → List Nat) : Prop := ∀ there h w n, n ∈ list there h w ↔ n ∈ there ∧ Given h n w
+def givenTo (w : Nat) (h : List Shared) : List Nat := h.flatMap fun | .sealedTo n who => if w ∈ who then [n] else [] | .removed _ => []
+theorem mem_givenTo {w n : Nat} {h : List Shared} : n ∈ givenTo w h ↔ Given h n w := by
+  simp only [givenTo, List.mem_flatMap, Given]; constructor
+  · rintro ⟨s, m, i⟩; cases s <;> grind
+  · rintro ⟨who, m, i⟩; exact ⟨_, m, by simp [i]⟩
+/-- Collects all that was ever sealed to them, and leaves out what has gone. -/
+theorem APP_8_met : APP_8 fun there h w => (givenTo w h).filter (· ∈ there) := fun there h w n => by simp [mem_givenTo, and_comm]
+/-- Goes by who had the right, and stops at the removal. Carol had not heard of it, and sealed password 9 to him as well. -/
+theorem APP_8_broken : ¬ APP_8 fun there h w => (givenTo w (h.takeWhile fun | .removed v => v != w | _ => true)).filter (· ∈ there) := fun all =>
+  absurd ((all [8, 9] [.sealedTo 8 [1, 3], .removed 3, .sealedTo 9 [1, 3]] 3 9).mpr ⟨by simp, [1, 3], by simp⟩) (by decide)
+
+/-- Asked to bring something back, the library names some readers first, or does it. -/
+inductive Reply where | first (readers : List Nat) | done
+/-- `readers` could read it once it is back, and `told` are those whom the person asking was told of already. If any other reader
+    was never given it, all of those are named first. Otherwise it comes back. "Never shown" is here "never sealed to them, as far as this device knows". -/
+def UNDO_5 (back : (readers : List Nat) → List Shared → (n : Nat) → (told : List Nat) → Reply) : Prop := ∀ readers h n told, match back readers h n told with
+  | .first l => l ≠ [] ∧ ∀ w, w ∈ l ↔ w ∈ readers ∧ ¬ Given h n w ∧ w ∉ told
+  | .done => ∀ w ∈ readers, Given h n w ∨ w ∈ told
+theorem UNDO_5_met : UNDO_5 fun readers h n told =>
+    match readers.filter fun w => !(givenTo w h).contains n && !told.contains w with | [] => .done | w :: l => .first (w :: l) := by
+  intro readers h n told
+  have all : ∀ w, w ∈ (readers.filter fun w => !(givenTo w h).contains n && !told.contains w) ↔ w ∈ readers ∧ ¬ Given h n w ∧ w ∉ told := by simp [mem_givenTo]
+  dsimp only; generalize (readers.filter _) = l at all; cases l with
+  | nil => simp at all; grind
+  | cons w l => exact ⟨by simp, all⟩
+/-- Sees that every reader may read it, and brings it back. Dana joined after it was deleted. -/
+theorem UNDO_5_broken : ¬ UNDO_5 fun _ _ _ _ => .done := fun all => by simpa [Given] using all [1, 4] [.sealedTo 7 [1, 2]] 7 [] 4 (by simp)
 
 /-- Somebody deletes a note, having seen these letters in it. -/
 structure Clearing where (name : Nat) (seen : List Nat)
 /-- What is left of the note, and notices that a deletion took a letter its author had not seen. -/
 structure Screen where (page : List Nat) (told : List (Nat × Nat))
-/-- A letter goes when somebody who saw it deletes the note. Any other letter is still on the page, or the application is told
-    which one went and through which deletion. It is told so only of a letter that is gone and that the author of that deletion had not seen. -/
+/-- A letter that somebody saw who deleted the note is gone, unless something that none of them saw has brought the note back. Whether that
+    can happen is for the type to say (`TYPE_13`). Any other letter is still on the page, or the application is told which one went and
+    through which deletion. It is told so only of a letter that is gone and that the author of that deletion had not seen. -/
 def KNOW_11 (f : List Nat → List Clearing → Screen) : Prop := ∀ typed clears, let s := f typed clears
-  (∀ n ∈ typed, (∀ c ∈ clears, n ∈ c.seen → n ∉ s.page) ∧ ((∀ c ∈ clears, n ∉ c.seen) → n ∈ s.page ∨ ∃ c ∈ clears, (c.name, n) ∈ s.told)) ∧
+  (∀ n ∈ typed, (n ∈ s.page → (∃ c ∈ clears, n ∈ c.seen) → ∃ m ∈ typed, ∀ c ∈ clears, m ∉ c.seen) ∧
+    ((∀ c ∈ clears, n ∉ c.seen) → n ∈ s.page ∨ ∃ c ∈ clears, (c.name, n) ∈ s.told)) ∧
   ∀ d n, (d, n) ∈ s.told → n ∈ typed ∧ n ∉ s.page ∧ ∃ c ∈ clears, c.name = d ∧ n ∉ c.seen
 /-- One version hides the whole note, and tells. -/
 def hideAndTell (typed : List Nat) (clears : List Clearing) : Screen := if clears = [] then ⟨typed, []⟩ else
   ⟨[], clears.flatMap fun c => (typed.filter (· ∉ c.seen)).map (c.name, ·)⟩
-/-- Another keeps what nobody who deleted the note had seen, and then there is nothing to tell. -/
-theorem KNOW_11_met : KNOW_11 hideAndTell ∧ KNOW_11 fun typed clears => ⟨typed.filter fun n => ∀ c ∈ clears, n ∉ c.seen, []⟩ := by
-  constructor <;> intro typed clears <;> have := List.exists_mem_of_ne_nil clears <;> by_cases c : clears = [] <;> simp [hideAndTell, c] <;> grind
+/-- Another keeps what nobody who deleted the note had seen, and a third brings the whole note back for it. Then there is nothing to tell. -/
+theorem KNOW_11_met : KNOW_11 hideAndTell ∧ KNOW_11 (fun typed clears => ⟨typed.filter fun n => ∀ c ∈ clears, n ∉ c.seen, []⟩) ∧
+    KNOW_11 fun typed clears => ⟨if ∃ m ∈ typed, ∀ c ∈ clears, m ∉ c.seen then typed else [], []⟩ := by
+  refine ⟨?_, ?_, ?_⟩ <;> intro typed clears <;> have := List.exists_mem_of_ne_nil clears <;> by_cases c : clears = [] <;> simp [hideAndTell, c] <;> grind
 /-- Hides the whole note and says nothing. -/
 theorem KNOW_11_broken : ¬ KNOW_11 fun typed clears => ⟨if clears.isEmpty then typed else [], []⟩ := fun all =>
   absurd (((all [5] [⟨1, []⟩]).1 5 (by simp)).2 (by simp)) (by simp)
+
+/-- Now `clears` are erasures of one item, `written` is what people wrote inside it, and `told` holds questions, each to whoever made an erasure.
+    In an answer that person says whether a piece of writing goes too. Until they answer, whatever they had not seen is off the page
+    and they are asked about it. It stays off if they say that it goes. It is on the page if everybody who erased the item says that it stays.
+    Nobody is asked about anything else, or again once they have answered. What they had seen is left to SECRET-30. -/
+def SECRET_38 (f : (written : List Nat) → List Clearing → (answers : List (Nat × Nat × Bool)) → Screen) : Prop := ∀ written clears answers,
+  let s := f written clears answers
+  (∀ n ∈ written, (∀ c ∈ clears, n ∉ c.seen → (c.name, n, false) ∉ answers ∨ (c.name, n, true) ∈ answers → n ∉ s.page) ∧
+    (∀ c ∈ clears, n ∉ c.seen → (∀ goes, (c.name, n, goes) ∉ answers) → (c.name, n) ∈ s.told) ∧
+    ((∀ c ∈ clears, n ∉ c.seen ∧ (c.name, n, false) ∈ answers ∧ (c.name, n, true) ∉ answers) → n ∈ s.page)) ∧
+  ∀ d n, (d, n) ∈ s.told → n ∈ written ∧ (∀ goes, (d, n, goes) ∉ answers) ∧ ∃ c ∈ clears, c.name = d ∧ n ∉ c.seen
+theorem SECRET_38_met : SECRET_38 fun written clears answers =>
+    ⟨written.filter fun n => ∀ c ∈ clears, n ∉ c.seen ∧ (c.name, n, false) ∈ answers ∧ (c.name, n, true) ∉ answers,
+     clears.flatMap fun c => (written.filter fun n => n ∉ c.seen ∧ (c.name, n, false) ∉ answers ∧ (c.name, n, true) ∉ answers).map (c.name, ·)⟩ := by
+  intro written clears answers; simp; grind
+/-- Shows what whoever erased the item had not seen, which is right after a deletion. The whole address is in Bob's correction. -/
+theorem SECRET_38_broken : ¬ SECRET_38 fun written clears _ => ⟨written.filter fun n => ∀ c ∈ clears, n ∉ c.seen, []⟩ := fun all =>
+  absurd ((all [5] [⟨1, []⟩] []).1 5 (by simp)).1 (by simp)
 
 inductive Check where | yes | no | unchecked deriving DecidableEq
 def neighbours (page : List Nat) : List (Nat × Nat) := page.zip page.tail
@@ -213,16 +333,44 @@ theorem GO_17_met : ∀ refuseTies : Bool, GO_17 fun blocked part uses => if ref
 /-- Leaves the old text there and says nothing. -/
 theorem GO_17_broken : ¬ GO_17 fun _ _ _ => .shown := fun all => absurd (all (· == 1) 2 [2, 1] 1 (by simp)) (by decide)
 
-/-- An edit states the day it was made. Closing a document lists the edits that count. -/
-inductive Fact where | edit (n day : Nat) | close (day : Nat) (covers : List Nat)
-/-- Until a closing is here, every edit counts. After that none does unless it is listed, whatever day it states.
-    Those listed still count, unless another closing says otherwise. -/
-def GO_23 (counts : List Fact → Nat → Prop) : Prop := ∀ h n day, .edit n day ∈ h → ((∀ t c, .close t c ∉ h) → counts h n) ∧
-  ∀ t c, .close t c ∈ h → (n ∉ c → ¬ counts h n) ∧ (n ∈ c → (∀ u d, .close u d ∈ h → d = c) → counts h n)
-theorem GO_23_met : GO_23 fun h n => ∀ t c, .close t c ∈ h → n ∈ c := by grind [GO_23]
-/-- Goes by the day an edit states. -/
-theorem GO_23_broken : ¬ GO_23 fun h n => ∃ day, .edit n day ∈ h ∧ ∀ t c, .close t c ∈ h → day ≤ t := fun all =>
-  ((all [.edit 9 1, .close 5 [1]] 9 1 (by simp)).2 5 [1] (by simp)).1 (by simp) ⟨1, by simp, by simp⟩
+/-- An edit states the day it was made. Closing a document lists the edits that count. Somebody entitled to can erase what an edit wrote. -/
+inductive Fact where | edit (n day : Nat) | close (day : Nat) (covers : List Nat) | erase (n : Nat)
+/-- What was erased does not count, whether or not a closing is here and whatever it lists. Of the rest, every edit counts until a closing is here.
+    After that none does unless it is listed, whatever day it states. Those listed still count, unless another closing says otherwise.
+    Shutting out devices and replacing secrets are left out. -/
+def GO_23 (counts : List Fact → Nat → Prop) : Prop := ∀ h n day, .edit n day ∈ h → (.erase n ∈ h → ¬ counts h n) ∧
+  (.erase n ∉ h → ((∀ t c, .close t c ∉ h) → counts h n) ∧
+    ∀ t c, .close t c ∈ h → (n ∉ c → ¬ counts h n) ∧ (n ∈ c → (∀ u d, .close u d ∈ h → d = c) → counts h n))
+theorem GO_23_met : GO_23 fun h n => .erase n ∉ h ∧ ∀ t c, .close t c ∈ h → n ∈ c := by grind [GO_23]
+/-- One goes by the day an edit states. The other takes nothing new once it is closed, so an address in it can never be erased. -/
+theorem GO_23_broken : ¬ GO_23 (fun h n => .erase n ∉ h ∧ ∃ day, .edit n day ∈ h ∧ ∀ t c, .close t c ∈ h → day ≤ t) ∧
+    ¬ GO_23 fun h n => (∀ t c, .close t c ∈ h → n ∈ c) ∧ (.erase n ∈ h → ∃ t c, .close t c ∈ h) :=
+  ⟨fun all => (((all [.edit 9 1, .close 5 [1]] 9 1 (by simp)).2 (by simp)).2 5 [1] (by simp)).1 (by simp) ⟨by simp, 1, by simp, by simp⟩,
+   fun all => (all [.edit 9 1, .close 5 [9], .erase 9] 9 1 (by simp)).1 (by simp) ⟨by simp, fun _ => ⟨5, [9], by simp⟩⟩⟩
+
+/-- Work on an item takes effect in a document. Or its author is told that it did not, and has it still. Or the screen says "sent", and that is all. -/
+inductive Landing where | takes (doc : Nat) | returned (work : Nat) | sent
+/-- `moves` says which items moved to which documents, oldest first. After them `item` is in `d`, which is `doc` if it never moved. -/
+def LiesIn (moves : List (Nat × Nat)) (doc item d : Nat) : Prop :=
+  (∃ a b, moves = a ++ (item, d) :: b ∧ ∀ m ∈ b, m.1 ≠ item) ∨ (∀ m ∈ moves, m.1 ≠ item) ∧ d = doc
+/-- Somebody works on an item in `doc`, where it was as far as they knew. That takes effect where the item is now, if they may write there.
+    If not, they are told and still have their work. Work on several items of which only some have moved is left out. -/
+def GO_24 (land : (moves : List (Nat × Nat)) → (may : (who doc : Nat) → Bool) → (who doc item work : Nat) → Landing) : Prop :=
+  ∀ moves may who doc item work d, LiesIn moves doc item d →
+    (may who d = true → land moves may who doc item work = .takes d) ∧ (may who d = false → land moves may who doc item work = .returned work)
+def follow (moves : List (Nat × Nat)) (doc item : Nat) : Nat := moves.foldl (fun d m => if m.1 = item then m.2 else d) doc
+theorem follow_iff {item d : Nat} (moves) : ∀ doc, LiesIn moves doc item d → follow moves doc item = d := by
+  have still : ∀ (l : List (Nat × Nat)) (doc : Nat), (∀ m ∈ l, m.1 ≠ item) → follow l doc item = doc := by
+    intro l; induction l with | nil => exact fun _ _ => rfl | cons m l ih => intro doc no; simp_all [follow]
+  rintro doc (⟨a, b, rfl, no⟩ | ⟨no, rfl⟩)
+  · simp only [follow, List.foldl_append, List.foldl_cons, ite_true]; exact still b d no
+  · exact still moves _ no
+theorem GO_24_met : GO_24 fun moves may who doc item work => let d := follow moves doc item; if may who d then .takes d else .returned work := by
+  intro moves may who doc item work d lies; simp only [follow_iff moves doc lies]; exact ⟨fun y => by simp [y], fun n => by simp [n]⟩
+/-- Puts it in the document it was made in, where the item no longer is. -/
+theorem GO_24_broken : ¬ GO_24 fun moves may who doc item work =>
+    if moves.any (·.1 == item) then .sent else if may who doc then .takes doc else .returned work := fun all =>
+  absurd ((all [(5, 2)] (fun _ _ => true) 3 1 5 9 2 (.inl ⟨[], [], rfl, by simp⟩)).1 rfl) (by simp)
 
 /-! ## What a device keeps -/
 
@@ -242,20 +390,29 @@ structure File where (place version : Nat) (intact : Bool) (text : Nat)
     `file` is what is found at a place, on this device or at a relay. -/
 structure Store where (list : Option (List (Nat × Nat))) (file : Nat → Option File)
 def fits (s : Store) (x : Nat × Nat) : Bool := (s.file x.1).any fun f => f.place == x.1 && f.version == x.2 && f.intact
-inductive Opened where | page (texts : List Nat) | trouble (places : List Nat)
-/-- A page is shown only when every listed part is there, undamaged, in its own place and of the latest version, and then it has all of them.
-    Otherwise exactly the places at fault are named. A lost list is trouble too. -/
+/-- What opening gives: the texts, and the places at fault. Or word that the list is lost. -/
+inductive Opened where | page (texts : List Nat) (fault : List Nat) | lost
+/-- What is shown is every listed part that is there, undamaged, in its own place and of the latest version, and nothing else.
+    Every other place that is listed is named as being at fault. So one lost file never hides the rest, and is never passed over in silence.
+    When the list is lost there is no page at all, and the application is told that. -/
 def LOCAL_5 (read : Store → Opened) : Prop := ∀ s, match read s with
-  | .page texts => ∃ l, s.list = some l ∧ (∀ x ∈ l, fits s x = true) ∧ texts = l.filterMap fun x => (s.file x.1).map (·.text)
-  | .trouble places => ∀ l, s.list = some l → places ≠ [] ∧ ∀ p, p ∈ places ↔ ∃ v, (p, v) ∈ l ∧ fits s (p, v) = false
+  | .page texts fault => ∃ l, s.list = some l ∧ texts = (l.filter (fits s)).filterMap (fun x => (s.file x.1).map (·.text)) ∧
+      ∀ p, p ∈ fault ↔ ∃ v, (p, v) ∈ l ∧ fits s (p, v) = false
+  | .lost => s.list = none
 theorem LOCAL_5_met : LOCAL_5 fun s => match s.list with
-    | none => .trouble []
-    | some l => if l.all (fits s) then .page (l.filterMap fun x => (s.file x.1).map (·.text)) else .trouble ((l.filter (!fits s ·)).map (·.1)) := by
-  intro s; dsimp only; cases s.list with | none => simp | some l => by_cases c : l.all (fits s) <;> simp [c] <;> grind
-/-- Shows whatever it can find. -/
-theorem LOCAL_5_broken : ¬ LOCAL_5 fun s => .page ((s.list.getD []).filterMap fun x => (s.file x.1).map (·.text)) := fun all => by
-  obtain ⟨l, e, fit, _⟩ := all ⟨some [(1, 1)], fun _ => none⟩
-  cases e; exact absurd (fit (1, 1) (by simp)) (by decide)
+    | none => .lost
+    | some l => .page ((l.filter (fits s)).filterMap fun x => (s.file x.1).map (·.text)) ((l.filter (!fits s ·)).map (·.1)) := by
+  intro s; dsimp only; cases s.list <;> simp
+/-- One shows whatever it can find. The other shows nothing unless it finds everything, so a relay that loses one file blanks the document. -/
+theorem LOCAL_5_broken : ¬ LOCAL_5 (fun s => .page ((s.list.getD []).filterMap fun x => (s.file x.1).map (·.text)) []) ∧
+    ¬ LOCAL_5 fun s => match s.list with
+      | none => .lost
+      | some l => if l.all (fits s) then .page (l.filterMap fun x => (s.file x.1).map (·.text)) [] else .page [] ((l.filter (!fits s ·)).map (·.1)) := by
+  constructor <;> intro all
+  · obtain ⟨l, e, _, fault⟩ := all ⟨some [(1, 1)], fun _ => none⟩
+    cases e; exact absurd ((fault 1).mpr ⟨1, by simp, by decide⟩) (by simp)
+  · obtain ⟨l, e, t, _⟩ := all ⟨some [(1, 1), (2, 1)], fun p => if p = 1 then some ⟨1, 1, true, 5⟩ else none⟩
+    cases e; revert t; decide
 
 /-- Writing that was refused or excluded, still on somebody's device. -/
 structure Kept where (name author : Nat) deriving DecidableEq
@@ -277,23 +434,28 @@ structure Filing where
   start : (opened edit : Nat) → Pending
   store : (opened : Nat) → Pending → Nat × Nat
   send : (opened : Nat) → Pending → Nat × Nat
-/-- Whatever is on screen by then, it is stored in and sent to the document it was made in, and is the same edit. -/
+/-- Whatever is on screen by then, it is stored in and sent to the document it was made in, and is the same edit.
+    Nothing has moved here. Where something has, GO-24 says what becomes of work on it. -/
 def LOCAL_13 (f : Filing) : Prop := ∀ before after edit, f.store after (f.start before edit) = (before, edit) ∧ f.send after (f.start before edit) = (before, edit)
 theorem LOCAL_13_met : LOCAL_13 ⟨Nat × Nat, Prod.mk, fun _ p => p, fun _ p => p⟩ := fun _ _ _ => ⟨rfl, rfl⟩
 /-- Files it under the document on screen when it has arrived. -/
 theorem LOCAL_13_broken : ¬ LOCAL_13 ⟨Nat, fun _ e => e, Prod.mk, Prod.mk⟩ := fun all => absurd (all 1 2 5).1 (by decide)
 
 inductive Standing where | counts | waiting | refused deriving DecidableEq
-structure Held where (part : Nat) (standing : Standing) (text : Nat)
-/-- With or without a connection, the export has everything held here that the person may read, each with its standing, and nothing else. -/
-def LOCAL_15 (exported : (online : Bool) → (may : Nat → Bool) → List Held → List Held) : Prop := ∀ online may held x,
-  x ∈ exported online may held ↔ x ∈ held ∧ may x.part = true
+structure Held where (part author : Nat) (standing : Standing) (text : Nat)
+/-- With or without a connection, the export has everything held here that the person may read or wrote themselves, each with its standing,
+    and nothing else. So somebody who was cut off can still take their own words with them. -/
+def LOCAL_15 (exported : (online : Bool) → (may : Nat → Bool) → (who : Nat) → List Held → List Held) : Prop := ∀ online may who held x,
+  x ∈ exported online may who held ↔ x ∈ held ∧ (may x.part = true ∨ x.author = who)
 /-- Goes through what counts, then what waits, then what was refused. -/
-theorem LOCAL_15_met : LOCAL_15 fun _ may held => [.counts, .waiting, .refused].flatMap fun s => held.filter fun x => x.standing = s && may x.part :=
-  fun _ may held x => by cases c : x.standing <;> simp [c]
-/-- Exports the page. -/
-theorem LOCAL_15_broken : ¬ LOCAL_15 fun _ may held => held.filter fun x => x.standing = .counts && may x.part := fun all =>
-  absurd ((all false (fun _ => true) [⟨1, .refused, 5⟩] ⟨1, .refused, 5⟩).mpr (by simp)) (by simp)
+theorem LOCAL_15_met : LOCAL_15 fun _ may who held =>
+    [.counts, .waiting, .refused].flatMap fun s => held.filter fun x => x.standing = s && (may x.part || x.author == who) :=
+  fun _ may who held x => by cases c : x.standing <;> simp [c]
+/-- One exports the page. The other goes only by the parts a person may still read, and keeps back Bob's own last paragraph. -/
+theorem LOCAL_15_broken : ¬ LOCAL_15 (fun _ may who held => held.filter fun x => x.standing = .counts && (may x.part || x.author == who)) ∧
+    ¬ LOCAL_15 fun _ may _ held => held.filter fun x => may x.part :=
+  ⟨fun all => absurd ((all false (fun _ => true) 2 [⟨1, 2, .refused, 5⟩] ⟨1, 2, .refused, 5⟩).mpr (by simp)) (by simp),
+   fun all => absurd ((all false (fun _ => false) 2 [⟨1, 2, .refused, 5⟩] ⟨1, 2, .refused, 5⟩).mpr (by simp)) (by simp)⟩
 
 /-- A sealed copy of some writing, who holds it, and which key opens it. -/
 structure Copy where (holder writing key : Nat)

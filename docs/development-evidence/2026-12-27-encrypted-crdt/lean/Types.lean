@@ -181,6 +181,35 @@ theorem TYPE_19_met : TYPE_19 fun h i => h.foldl (byWord i) i.amount := by
 theorem TYPE_19_broken : ¬ TYPE_19 fun h i => h.foldl (fun n x => match x with | .sweep s => if i.name ∈ s.seen then s.does n else n | _ => n) i.amount :=
   fun all => absurd ((all [⟨1, 2, []⟩] [⟨2, 3, []⟩] ⟨9, [1], true, (2 * ·)⟩ ⟨2, 3, []⟩ (by simp) _ rfl).2.2 (by simp) (by simp)) (by decide)
 
+/-- One act that puts many objects in new places. `whole` says that it makes sense only as a whole. -/
+structure Arrange where
+  objects : List Nat
+  place : Nat → Nat
+  whole : Bool
+/-- Where an object stands after these acts, if anywhere. `out` says which objects are excluded, however late that was learned. -/
+abbrev Stand := (out : Nat → Bool) → List Arrange → Nat → Option Nat
+/-- Whichever of its objects are excluded, each of the others stands where the act put it, until another act moves that one.
+    With an act that makes sense only as a whole this is so if none is excluded, and otherwise the act changes nothing. An excluded object stands nowhere. -/
+def EDIT_16 (s : Stand) : Prop := ∀ out h, (∀ o, out o = true → s out h o = none) ∧ ∀ a k,
+  ((a.whole = true → ∀ o ∈ a.objects, out o = false) →
+    ∀ o ∈ a.objects, out o = false → (∀ b ∈ k, o ∉ b.objects) → s out (h ++ a :: k) o = some (a.place o)) ∧
+  (a.whole = true → (∃ o ∈ a.objects, out o = true) → ∀ o, s out (h ++ a :: k) o = s out (h ++ k) o)
+/-- `falls` says that an act does not count at all. -/
+def arranged (falls : (Nat → Bool) → Arrange → Bool) : Stand := fun out h o => if out o then none else
+  h.foldl (fun was a => if o ∈ a.objects ∧ falls out a = false then some (a.place o) else was) none
+theorem EDIT_16_met : EDIT_16 (arranged fun out a => a.whole && a.objects.any out) := by
+  refine fun out h => ⟨fun o x => by simp [arranged, x], fun a k => ⟨fun fine o m i no => ?_, fun w ⟨x, m, gone⟩ o => ?_⟩⟩
+  · have stays : ∀ k : List Arrange, (∀ b ∈ k, o ∉ b.objects) → ∀ was : Option Nat, k.foldl (fun was a =>
+        if o ∈ a.objects ∧ (a.whole && a.objects.any out) = false then some (a.place o) else was) was = was := by
+      intro k; induction k <;> simp_all
+    have counts : (a.whole && a.objects.any out) = false := by cases w : a.whole <;> simp_all
+    simp only [arranged, i, List.foldl_append, List.foldl_cons, m, counts, and_self, ite_true, stays k no]; rfl
+  · have falls : (a.whole && a.objects.any out) = true := by simp [w]; exact ⟨x, m, gone⟩
+    simp only [arranged, List.foldl_append, List.foldl_cons, falls, Bool.true_eq_false, and_false, ite_false]
+/-- An act counts only if every object it names does. One dot by somebody just removed, and all the others jump back. -/
+theorem EDIT_16_broken : ¬ EDIT_16 (arranged fun out a => a.objects.any out) := fun all =>
+  absurd (((all (· == 2) []).2 ⟨[1, 2], fun _ => 9, false⟩ []).1 (by simp) 1 (by simp) (by simp) (by simp)) (by decide)
+
 /-! ## Rules over several edits -/
 
 structure Booking where
@@ -283,16 +312,19 @@ theorem TYPE_16_met : TYPE_16 fun | .add _ => [0] | .takeBack i => [0, i + 1] :=
 theorem TYPE_16_broken : ¬ TYPE_16 fun _ => [0] := fun all =>
   absurd ((all (.takeBack 0)).1 (fun f => if f = 0 then 10 else 3) (fun f => if f = 0 then 10 else 7) (by simp)) (by decide)
 
-/-- A guest list refuses two guests of one name. The names are facts 0 and 1, and sealed. -/
-def guests : Past → Bool := fun p => p 0 != p 1
-/-- The facts a type says it must read are all it needs to accept or refuse, and it needs each of them. -/
-def TYPE_15 (states : List Nat) : Prop := (∀ p q : Past, (∀ f ∈ states, p f = q f) → guests p = guests q) ∧
-  ∀ f ∈ states, ∃ p q : Past, (∀ g, g ≠ f → p g = q g) ∧ guests p ≠ guests q
-theorem TYPE_15_met : TYPE_15 [0, 1] := by
-  refine ⟨fun p q s => by simp [guests, s], fun f m => ⟨fun _ => 0, fun x => if x = f then 1 else 0, fun g ne => by simp [ne], ?_⟩⟩
-  simp at m; rcases m with rfl | rfl <;> simp [guests]
-/-- Never says that it must read the names. A reader who may not read them cannot tell a duplicate. -/
-theorem TYPE_15_broken : ¬ TYPE_15 [] := fun all => absurd (all.1 (fun _ => 0) (fun f => f) (by simp)) (by decide)
+/-- A guest list marks two guests of one name. The names are facts 0 and 1, and sealed. -/
+def twice : Past → Bool := fun p => p 0 == p 1
+/-- The facts a type says it must read are all it needs to show the mark, and it needs each of them.
+    Whether an edit is accepted, `takes`, never depends on a sealed fact, so that whoever may not read it decides the same. -/
+def TYPE_15 (states : List Nat) (takes : Past → Bool) : Prop := (∀ p q : Past, (∀ f ∈ states, p f = q f) → twice p = twice q) ∧
+  (∀ f ∈ states, ∃ p q : Past, (∀ g, g ≠ f → p g = q g) ∧ twice p ≠ twice q) ∧ ∀ p q, takes p = takes q
+theorem TYPE_15_met : TYPE_15 [0, 1] fun _ => true := by
+  refine ⟨fun p q s => by simp [twice, s], fun f m => ⟨fun _ => 0, fun x => if x = f then 1 else 0, fun g ne => by simp [ne], ?_⟩, fun _ _ => rfl⟩
+  simp at m; rcases m with rfl | rfl <;> simp [twice]
+/-- One never says that it must read the names, so a reader who may not read them sees no mark and does not know why.
+    The other refuses the second guest of a name, and such a reader cannot tell. -/
+theorem TYPE_15_broken : ¬ TYPE_15 [] (fun _ => true) ∧ ¬ TYPE_15 [0, 1] fun p => !twice p :=
+  ⟨fun all => absurd (all.1 (fun _ => 0) (fun f => f) (by simp)) (by decide), fun all => absurd (all.2.2 (fun _ => 0) fun f => f) (by decide)⟩
 
 /-- `needs` is what it states, and `brings` is what it declares to carry with it. -/
 structure Action where

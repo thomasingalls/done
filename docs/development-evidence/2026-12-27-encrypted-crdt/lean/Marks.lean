@@ -29,13 +29,15 @@ theorem MARK_1_broken : ¬ MARK_1 fun text marks => (text.filter fun l => !marks
 inductive Key where
   | type (name : Nat) (after : Option (Nat × Nat))
   | delete (name : Nat) (parts : List Nat)
+def Key.name : Key → Nat | .type n _ | .delete n _ => n
 /-- Character `n` is made of `size n` parts. The answer is the parts shown, in order, each with its character's name. -/
 abbrev Text := (size : Nat → Nat) → List Key → List (Nat × Nat)
 def parts (size : Nat → Nat) (n : Nat) : List (Nat × Nat) := (List.range (size n)).map (n, ·)
-/-- Whatever was typed or deleted, what shows is whole characters one after another. Typing one shows it and keeps the others.
+/-- The history is in the order in which the acts count, whatever order they came in.
+    Whatever was typed or deleted, what shows is whole characters one after another. Typing a new one shows it. Typing keeps the others.
     Deleting some or all parts of one keeps the others too, and deleting all of them takes it away. -/
 def TEXT_1 (t : Text) : Prop := ∀ size h, (∃ whole : List Nat, t size h = whole.flatMap (parts size)) ∧
-  (∀ n after u, u ∈ t size h ∨ u ∈ parts size n → u ∈ t size (h ++ [.type n after])) ∧
+  (∀ n after u, u ∈ t size h ∨ u ∈ parts size n ∧ (∀ k ∈ h, k.name ≠ n) → u ∈ t size (h ++ [.type n after])) ∧
   (∀ n ps u, u.1 ≠ n → (u ∈ t size (h ++ [.delete n ps]) ↔ u ∈ t size h)) ∧
   ∀ n u, u ∈ t size (h ++ [.delete n (List.range (size n))]) → u.1 ≠ n
 /-- Keeps characters whole. A deletion of any part takes the character, and typing inside one goes after it. -/
@@ -56,7 +58,7 @@ theorem TEXT_1_met : TEXT_1 fun size h => (h.foldl chars []).flatMap (parts size
   have own {size c} {u : Nat × Nat} (h : u ∈ parts size c) : u.1 = c := by obtain ⟨_, _, rfl⟩ := List.mem_map.mp h; rfl
   refine fun size h => ⟨⟨_, rfl⟩, fun n after u hu => ?_, fun n ps u ne => ?_, fun n u => ?_⟩ <;>
     simp only [List.foldl_append, List.foldl_cons, List.foldl_nil, List.mem_flatMap] at *
-  · exact hu.elim (fun ⟨c, hc, uc⟩ => ⟨c, chars_type _ n after c (.inl hc), uc⟩) fun un => ⟨n, chars_type _ n after n (.inr rfl), un⟩
+  · exact hu.elim (fun ⟨c, hc, uc⟩ => ⟨c, chars_type _ n after c (.inl hc), uc⟩) fun ⟨un, _⟩ => ⟨n, chars_type _ n after n (.inr rfl), un⟩
   · simp only [chars, List.mem_filter, decide_eq_true_eq]
     exact ⟨fun ⟨c, ⟨hc, _⟩, uc⟩ => ⟨c, hc, uc⟩, fun ⟨c, hc, uc⟩ => ⟨c, ⟨hc, own uc ▸ ne⟩, uc⟩⟩
   · simp only [chars, List.mem_filter, decide_eq_true_eq]
@@ -228,7 +230,8 @@ theorem MOVE_3_broken : ¬ MOVE_3 fun inside now => (now.filter (· ∈ inside),
 
 /-! ## Undo and saved places -/
 
-/-- What happens on Alice's device: she sets a thing, somebody else's setting arrives, or she presses undo or redo. -/
+/-- What happens on Alice's device: she sets a thing, or presses undo or redo. Or somebody else's setting arrives, and what shows is now that.
+    One that arrives and does not change what shows is left out. -/
 inductive Press where
   | set (thing value : Nat)
   | heard (thing value : Nat)
@@ -301,24 +304,83 @@ theorem UNDO_2_met : UNDO_2 both := by
 theorem UNDO_2_broken : ¬ UNDO_2 { both with step := fun s p => both.step s (match p with | .redo => .undo | p => p) } := fun all =>
   absurd (all.2 [.set 1 5, .set 1 6] [(1, 7)] [] [] 1 (by simp)).2 (by decide)
 
-/-- `keep seen y` is what is remembered when Alice types `y` and sees `seen`. -/
+/-- `keep seen y` is what is remembered when Alice types `y` and sees `seen`. `gone` are the letters that somebody else has deleted or erased by now. -/
 structure Back where
   Kept : Type
   keep : (seen : List Nat) → Nat → Kept
-  undo : Kept → List Nat → List Nat
-  redo : Kept → List Nat → List Nat
-/-- Whatever has happened to the text since, undo takes away that letter and redo returns it, and neither touches any other. -/
-def UNDO_3 (b : Back) : Prop := ∀ seen y now, y ∈ seen → ∀ x,
-  (x ∈ b.undo (b.keep seen y) now ↔ x ∈ now ∧ x ≠ y) ∧ (x ∈ b.redo (b.keep seen y) now ↔ x ∈ now ∨ x = y)
-theorem UNDO_3_met : UNDO_3 ⟨Nat, fun _ y => y, fun y now => now.filter (· ≠ y), fun y now => if y ∈ now then now else y :: now⟩ := by
-  intro seen y now _ x
+  undo : Kept → (now : List Nat) → List Nat
+  redo : Kept → (gone now : List Nat) → List Nat
+/-- Whatever has happened to the text since, undo takes away that letter, and redo returns it, unless somebody else has deleted or erased it.
+    Neither touches any other. -/
+def UNDO_3 (b : Back) : Prop := ∀ seen y now gone, y ∈ seen → (∀ x ∈ now, x ∉ gone) → ∀ x,
+  (x ∈ b.undo (b.keep seen y) now ↔ x ∈ now ∧ x ≠ y) ∧ (x ∈ b.redo (b.keep seen y) gone now ↔ x ∈ now ∨ x = y ∧ y ∉ gone)
+theorem UNDO_3_met : UNDO_3 ⟨Nat, fun _ y => y, fun y now => now.filter (· ≠ y), fun y gone now => if y ∈ now ∨ y ∈ gone then now else y :: now⟩ := by
+  intro seen y now gone _ off x
   refine ⟨by simp, ?_⟩
-  dsimp only; split
-  · exact ⟨.inl, fun h => h.elim id fun e => e ▸ ‹_›⟩
-  · simp [or_comm]
-/-- Remembers how many letters stood before it. -/
-theorem UNDO_3_broken : ¬ UNDO_3 ⟨Nat × Nat, fun seen y => (seen.idxOf y, y), fun k now => now.eraseIdx k.1, fun k now => now.insertIdx k.1 k.2⟩ := fun all =>
-  absurd ((all [5] 5 [2, 5] (by simp) 2).1.mpr (by decide)) (by decide)
+  dsimp only; split <;> grind
+/-- One remembers how many letters stood before it. The other brings the letter back although Bob, meanwhile, deleted it himself. -/
+theorem UNDO_3_broken : ¬ UNDO_3 ⟨Nat × Nat, fun seen y => (seen.idxOf y, y), fun k now => now.eraseIdx k.1, fun k _ now => now.insertIdx k.1 k.2⟩ ∧
+    ¬ UNDO_3 ⟨Nat, fun _ y => y, fun y now => now.filter (· ≠ y), fun y _ now => if y ∈ now then now else y :: now⟩ :=
+  ⟨fun all => absurd ((all [5] 5 [2, 5] [] (by simp) (by simp) 2).1.mpr (by decide)) (by decide),
+   fun all => absurd ((all [5] 5 [] [5] (by simp) (by simp) 5).2.mp (by simp)) (by simp)⟩
+
+/-- A value somebody wrote, such as a password. -/
+structure Value where (name author : Nat) deriving DecidableEq
+/-- Somebody writes a value over the one that is there, deletes it, which is `none`, or asks for an earlier one back. -/
+inductive Does where | set (v : Option Value) | back (v : Value)
+structure Turn where (day who thing : Nat) (does : Does)
+/-- Somebody wrote this value there. -/
+def Wrote (h : List Turn) (thing : Nat) (v : Value) : Prop := ∃ x ∈ h, x.thing = thing ∧ x.does = .set (some v)
+/-- The value a thing has after these, oldest first. `within` is the declared time in days, and `may` says who may change things.
+    Whoever wrote or deleted here was allowed to, and the days are taken as true. -/
+abbrev Values := (within : Nat) → (may : Nat → Bool) → List Turn → Nat → Option Value
+/-- A value that is written shows, and one that is deleted does not. Whatever value a thing had when somebody took a turn there, whoever that was,
+    comes back if somebody who may change things asks within the time from then, whatever was done since. It is the same value by the same author.
+    Asking changes no other thing. It changes nothing at all if the person may not change things, or if nobody ever wrote that value there.
+    What happens when somebody asks later is left open. -/
+def UNDO_7 (s : Values) : Prop := ∀ within may h t, let has := s within may
+  (∀ d w v, has (h ++ [⟨d, w, t, .set v⟩]) t = v) ∧
+  (∀ v x later d w, has h t = some v → x.thing = t → d ≤ x.day + within → may w = true →
+    has (h ++ x :: later ++ [⟨d, w, t, .back v⟩]) t = some v) ∧
+  ∀ d w v u, u ≠ t ∨ may w = false ∨ ¬ Wrote h t v → has (h ++ [⟨d, w, t, .back v⟩]) u = has h u
+/-- The values now, and those that were there before, each with the day of the turn that found it there. -/
+structure Drawer where
+  now : Nat → Option Value
+  old : List (Nat × Nat × Value)
+/-- `keeps` says after which turns the value that was there goes into the drawer. -/
+def turn (keeps : Does → Bool) (within : Nat) (may : Nat → Bool) (s : Drawer) (x : Turn) : Drawer where
+  now u := if u = x.thing then match x.does with
+      | .set v => v
+      | .back v => if may x.who && s.old.any (fun k => k.2 == (u, v) && decide (x.day ≤ k.1 + within)) then some v else s.now u
+    else s.now u
+  old := (if keeps x.does then (s.now x.thing).toList.map (x.day, x.thing, ·) else []) ++ s.old
+def drawer (keeps : Does → Bool) : Values := fun within may h => (h.foldl (turn keeps within may) ⟨fun _ => none, []⟩).now
+theorem UNDO_7_met : UNDO_7 (drawer fun _ => true) := by
+  intro within may h t
+  have stays : ∀ (l : List Turn) (s : Drawer), ∀ k ∈ s.old, k ∈ (l.foldl (turn (fun _ => true) within may) s).old := by
+    intro l; induction l with
+    | nil => exact fun _ _ m => m
+    | cons x l ih => exact fun s k m => ih _ k (List.mem_append.mpr (.inr m))
+  have known : ∀ (l : List Turn) (s : Drawer), (∀ y ∈ l, y ∈ h) → ((∀ u v, s.now u = some v → Wrote h u v) ∧ ∀ k ∈ s.old, Wrote h k.2.1 k.2.2) →
+      let r := l.foldl (turn (fun _ => true) within may) s; (∀ u v, r.now u = some v → Wrote h u v) ∧ ∀ k ∈ r.old, Wrote h k.2.1 k.2.2 := by
+    intro l; induction l with
+    | nil => exact fun _ _ i => i
+    | cons x l ih =>
+      refine fun s sub i => ih _ (fun y m => sub y (List.mem_cons_of_mem _ m)) ?_
+      have := sub x List.mem_cons_self
+      constructor <;> grind [turn, Wrote]
+  refine ⟨fun d w v => by simp [drawer, turn], fun v x later d w had on_ soon ok => ?_, fun d w v u no => ?_⟩
+  · have kept := stays later (turn (fun _ => true) within may (h.foldl (turn (fun _ => true) within may) ⟨fun _ => none, []⟩) x) (x.day, t, v) (by
+      subst on_; simp only [drawer] at had; simp [turn, had])
+    simp only [drawer, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    simp only [turn, ite_true, ok, Bool.true_and]
+    exact ite_eq_left (List.any_eq_true.mpr ⟨_, kept, by simp [soon]⟩)
+  · have all := known h ⟨fun _ => none, []⟩ (fun _ m => m) (by simp)
+    simp only [drawer, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    grind [turn]
+/-- Keeps what was deleted, and nothing of what was written over. Forty passwords now read x. -/
+theorem UNDO_7_broken : ¬ UNDO_7 (drawer fun | .set none => true | _ => false) := fun all =>
+  absurd ((all 30 (· != 6) [⟨1, 1, 0, .set (some ⟨5, 1⟩)⟩] 0).2.1 ⟨5, 1⟩ ⟨2, 6, 0, .set (some ⟨8, 6⟩)⟩ [] 3 2 (by decide) rfl (by decide) (by decide)) (by decide)
 
 /-- `find` says how many rows down the thing referred to is now, or that it was deleted. -/
 structure Reference where

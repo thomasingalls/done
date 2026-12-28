@@ -173,7 +173,8 @@ theorem KNOW_9_broken : ¬ KNOW_9 fun known value => ((known.filterMap value).su
 
 /-! ## Releases -/
 
-/-- An edit carries the release whose rules it was made under. A release knows every earlier one. -/
+/-- An edit carries the release whose rules it was made under. A release knows every earlier one. No form is retired as unsafe here, which is
+    the exception that EVOLVE-4 and EVOLVE-6 name. EVOLVE-8 is about that. -/
 structure Versioned where
   release : Nat
   body : Nat
@@ -212,6 +213,55 @@ theorem EVOLVE_6_met : EVOLVE_6 faithful := fun rules mine e le => by unfold fai
 /-- Takes only what was made under its own rules. -/
 theorem EVOLVE_6_broken : ¬ EVOLVE_6 fun rules mine e => if e.release = mine then modern rules mine e else .update := fun all =>
   absurd (all titles 2 ⟨1, 120⟩ (by decide)) (by decide)
+
+/-- A record that can take edits back, as a removal does. `form` is the first release that can read which ones, `takes`. `concerns` is written so
+    that every release can read it: the edits it might take back. -/
+structure TakingBack where
+  form : Nat
+  concerns : List Nat
+  takes : List Nat
+/-- What release `mine` can read of it. -/
+def TakingBack.seen (mine : Nat) (r : TakingBack) : List Nat × Option (List Nat) := (r.concerns, if r.form ≤ mine then some r.takes else none)
+/-- `j` says whether an edit counts, from what a release can read. If a record that it reads takes the edit back, and says openly that it
+    concerns it, the answer is no. Otherwise, if one that it cannot read concerns the edit, it says that it cannot decide yet. Otherwise it is yes. -/
+def EVOLVE_12 (j : List (List Nat × Option (List Nat)) → Nat → Answer) : Prop := ∀ (held : List TakingBack) mine e,
+  let taken := ∃ r ∈ held, r.form ≤ mine ∧ e ∈ r.concerns ∧ e ∈ r.takes
+  let unread := ∃ r ∈ held, mine < r.form ∧ e ∈ r.concerns
+  let answer := j (held.map (·.seen mine)) e
+  (taken → answer = .no) ∧ (¬ taken → unread → answer = .update) ∧ (¬ taken → ¬ unread → answer = .yes)
+/-- So two releases that hold the same never give opposite answers. -/
+theorem never_opposite {j} (all : EVOLVE_12 j) (held : List TakingBack) (a b e : Nat) :
+    ¬ (j (held.map (·.seen a)) e = .yes ∧ j (held.map (·.seen b)) e = .no) := by
+  rintro ⟨yes, no⟩
+  have x := all held a e
+  have y := all held b e
+  dsimp only at x y
+  by_cases ta : ∃ r ∈ held, r.form ≤ a ∧ e ∈ r.concerns ∧ e ∈ r.takes
+  · rw [x.1 ta] at yes; cases yes
+  by_cases ua : ∃ r ∈ held, a < r.form ∧ e ∈ r.concerns
+  · rw [x.2.1 ta ua] at yes; cases yes
+  by_cases tb : ∃ r ∈ held, r.form ≤ b ∧ e ∈ r.concerns ∧ e ∈ r.takes
+  · obtain ⟨r, m, _, c, t⟩ := tb
+    exact (Nat.lt_or_ge a r.form).elim (fun lt => ua ⟨r, m, lt, c⟩) fun le => ta ⟨r, m, le, c, t⟩
+  · by_cases ub : ∃ r ∈ held, b < r.form ∧ e ∈ r.concerns
+    · rw [y.2.1 tb ub] at no; cases no
+    · rw [y.2.2 tb ub] at no; cases no
+theorem EVOLVE_12_met : EVOLVE_12 fun held e =>
+    if held.any fun r => r.1.contains e && (r.2.getD []).contains e then .no else if held.any fun r => r.1.contains e && r.2.isNone then .update else .yes := by
+  intro held mine e
+  have taken : (held.map (·.seen mine)).any (fun r => r.1.contains e && (r.2.getD []).contains e) = true ↔
+      ∃ r ∈ held, r.form ≤ mine ∧ e ∈ r.concerns ∧ e ∈ r.takes := by
+    simp only [List.any_map, List.any_eq_true, TakingBack.seen, Function.comp]
+    constructor <;> rintro ⟨r, m, p⟩ <;> refine ⟨r, m, ?_⟩ <;> by_cases c : r.form ≤ mine <;> simp_all
+  have unread : (held.map (·.seen mine)).any (fun r => r.1.contains e && r.2.isNone) = true ↔ ∃ r ∈ held, mine < r.form ∧ e ∈ r.concerns := by
+    simp only [List.any_map, List.any_eq_true, TakingBack.seen, Function.comp]
+    constructor <;> rintro ⟨r, m, p⟩ <;> refine ⟨r, m, ?_⟩ <;> by_cases c : r.form ≤ mine <;> simp_all <;> omega
+  refine ⟨fun t => ite_eq_left (taken.mpr t), fun t u => ?_, fun t u => ?_⟩
+  · dsimp only; rw [ite_eq_right (mt taken.mp t), ite_eq_left (unread.mpr u)]
+  · dsimp only; rw [ite_eq_right (mt taken.mp t), ite_eq_right (mt unread.mp u)]
+/-- Passes over a record that it cannot read. Release 2 can take back a whole team's work at once. Carol, on release 1, shows Bob's paragraph. -/
+theorem EVOLVE_12_broken : ¬ EVOLVE_12 fun held e => if held.any fun r => r.1.contains e && (r.2.getD []).contains e then .no else .yes := fun all =>
+  absurd ((all [⟨2, [7], [7]⟩] 1 7).2.1 (by simp) (by simp)) (by decide)
 
 /-! ## Conditions -/
 

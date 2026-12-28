@@ -13,7 +13,8 @@ structure Item where
   settled : Bool := true
   deriving DecidableEq
 /-- `away` is the supported absence, for ever unless the application says how long, and `undo` how long a deletion can be undone, both in days.
-    Everything ever written in note `n` has to be kept until day `duty n`. -/
+    Everything ever written in note `n` has to be kept until day `duty n`. No device knows the true day by itself. `today` comes from a source that the
+    application trusts. -/
 structure Doc where
   today : Nat
   away : Option Nat := none
@@ -71,33 +72,115 @@ theorem FORGET_23_broken : ¬ FORGET_23 fun d => tidy { d with away := some (d.a
   let note (n : Nat) : Item := { name := n, author := 4, gone := some 0 }
   absurd (all { today := 120, past := [note 1, note 2, note 3] } rfl (note 1) (by simp)) (by decide)
 def wrote (w : Nat) (l : List Item) : List Item := l.filter (·.author = w)
-/-- Those who remain clear out what a removed person wrote. A fixed number of things may stay, besides what is under a duty. Of what others wrote,
-    everything needed or under a duty stays. -/
-def COST_6 (clear : Nat → Keeper) : Prop := (∃ c, ∀ w d, (wrote w (clear w d)).length ≤ c + ((wrote w d.past).filter (held d)).length) ∧
-  ∀ w d, ∀ i ∈ d.past, i.author ≠ w → (needed d i || held d i) = true → i ∈ clear w d
-theorem COST_6_met : COST_6 fun w d => (counted d).filter fun i => i.author ≠ w || held d i := by
-  refine ⟨⟨0, fun w d => ?_⟩, fun w d i m other h => List.mem_filter.mpr ⟨List.mem_filter.mpr ⟨m, ?_⟩, by simp [other]⟩⟩
-  · have : wrote w ((counted d).filter fun i => i.author ≠ w || held d i) = (wrote w (counted d)).filter (held d) := by
-      unfold wrote; rw [List.filter_filter, List.filter_filter]
+/-- What may come afterwards: a thing arrives, perhaps not for the first time, or person `w` is given a right to write. -/
+inductive Coming where | comes (i : Item) | allow (w : Nat)
+/-- What a device has: the things it keeps, and the people whose work was discarded. It remembers nothing else of that work. -/
+structure After where (out : List Nat) (kept : List Item)
+/-- `clear w` is what a device keeps once it is decided that all `w` did goes, and `next` what becomes of the device when something comes later. -/
+structure Clearing where
+  clear : (w : Nat) → Keeper
+  next : After → Coming → After
+def Clearing.left (x : Clearing) (w : Nat) (d : Doc) (later : List Coming) : List Item := (later.foldl x.next ⟨[w], x.clear w d⟩).kept
+/-- When all that a person did is discarded, a fixed number of their things may stay, besides what is under a duty. Nothing that went is there again,
+    whatever comes later, even if they are given a right again. Everything under a duty stays, whoever wrote it, and so does everything that others wrote,
+    if it is needed or comes later. What the person writes after being let back in is left open. -/
+def COST_6 (x : Clearing) : Prop := (∃ c, ∀ w d, (wrote w (x.clear w d)).length ≤ c + ((wrote w d.past).filter (held d)).length) ∧
+  ∀ w d later, (∀ i ∈ d.past, (i.author = w → i ∈ x.left w d later → i ∈ x.clear w d) ∧
+      (held d i = true ∨ needed d i = true ∧ i.author ≠ w → i ∈ x.left w d later)) ∧
+    ∀ i, .comes i ∈ later → i.author ≠ w → i ∈ x.left w d later
+/-- Takes nothing more from anybody whose work was discarded. Whoever is let back in gets a new number. -/
+def clearing : Clearing := ⟨fun w d => (counted d).filter fun i => i.author ≠ w || held d i,
+  fun a x => match x with | .comes i => if a.out.contains i.author then a else { a with kept := i :: a.kept } | .allow _ => a⟩
+theorem mem_left (w : Nat) (later : List Coming) (l : List Item) (i : Item) :
+    i ∈ (later.foldl clearing.next ⟨[w], l⟩).kept ↔ i ∈ l ∨ .comes i ∈ later ∧ i.author ≠ w := by
+  induction later generalizing l with
+  | nil => simp
+  | cons x later ih =>
+    rw [List.foldl_cons]
+    cases x with
+    | allow v => rw [show clearing.next ⟨[w], l⟩ (.allow v) = ⟨[w], l⟩ from rfl, ih]; simp
+    | comes j =>
+      by_cases e : j.author = w
+      · rw [show clearing.next ⟨[w], l⟩ (.comes j) = ⟨[w], l⟩ by simp [clearing, e], ih]; simp; grind
+      · rw [show clearing.next ⟨[w], l⟩ (.comes j) = ⟨[w], j :: l⟩ by simp [clearing, e], ih]; simp; grind
+theorem COST_6_met : COST_6 clearing := by
+  refine ⟨⟨0, fun w d => ?_⟩, fun w d later => ⟨fun i m => ⟨fun a h => ?_, fun h => (mem_left ..).mpr (.inl ?_)⟩, fun i m n => (mem_left ..).mpr (.inr ⟨m, n⟩)⟩⟩
+  · have : wrote w (clearing.clear w d) = (wrote w (counted d)).filter (held d) := by
+      unfold wrote clearing; rw [List.filter_filter, List.filter_filter]
       exact List.filter_congr fun i _ => by by_cases e : i.author = w <;> simp [e]
     rw [this, Nat.zero_add]; exact ((List.filter_sublist.filter _).filter _).length_le
-  · rcases (Bool.or_eq_true ..).mp h with h | h <;> simp [h]
-/-- Stops her from writing more, and leaves what she wrote. -/
-theorem COST_6_broken : ¬ COST_6 fun _ => hasty := fun ⟨⟨c, all⟩, _⟩ => by
+  · exact ((mem_left ..).mp h).elim id fun h => absurd a h.2
+  · rcases h with h | ⟨h, other⟩
+    · simp [clearing, counted, m, h]
+    · simp [clearing, counted, m, h, other]
+/-- Shows nothing of hers any more, and goes on carrying it. -/
+theorem COST_6_broken : ¬ COST_6 { clearing with clear := fun _ => tidy } := fun ⟨⟨c, all⟩, _⟩ => by
   have few := all 1 (many c none)
-  have a : wrote 1 (hasty (many c none)) = (many c none).past := by simp [wrote, hasty, many, needed, recent]
+  have shown : counted (many c none) = (many c none).past := by simp [counted, many, needed, recent]
+  have a : wrote 1 (tidy (many c none)) = (many c none).past := by unfold tidy; rw [shown, ite_self]; simp [wrote, many]
   have b : (wrote 1 (many c none).past).filter (held (many c none)) = [] := by simp [wrote, many, held]
   rw [a, b] at few; simp [many] at few; omega
-/-- What a device stores of what reached it from each person, under a limit for each that was declared beforehand. -/
-abbrev Store := (limit : Nat) → (arrived : Nat → List Item) → Nat → List Item
-/-- No more of anybody's work is stored than the limit, settled or waiting. Whoever stays within it has everything stored, whatever others send. -/
-def COST_5 (s : Store) : Prop := ∀ limit arrived w, (s limit arrived w).length ≤ limit ∧
-  ((arrived w).length ≤ limit → ∀ i ∈ arrived w, i ∈ s limit arrived w)
-theorem COST_5_met : COST_5 fun limit arrived w => (arrived w).take limit := fun limit arrived w =>
-  ⟨List.length_take_le .., fun le i m => by simpa [List.take_of_length_le le] using m⟩
-/-- Limits only what is waiting. -/
-theorem COST_5_broken : ¬ COST_5 fun limit arrived w => (arrived w).filter (·.settled) ++ ((arrived w).filter (!·.settled)).take limit := fun all =>
-  absurd (all 1 (fun _ => [{ name := 1, author := 5 }, { name := 2, author := 5 }]) 5).1 (by decide)
+/-- Something that reached a device: a thing somebody wrote, or the word of `by_` that up to `most` things by `who` may be stored. -/
+inductive Arrived where | thing (i : Item) | raise (by_ who most : Nat)
+def things (h : List Arrived) : List Item := h.filterMap fun | .thing i => some i | .raise .. => none
+/-- The bound for `w`: what was declared for everybody, or the most that somebody who may manage has allowed them, if that is more. -/
+def bound (manages : Nat → Bool) (declared : Nat) (h : List Arrived) (w : Nat) : Nat :=
+  h.foldr (fun | .raise v who most, n => if manages v && who == w then max most n else n | .thing _, n => n) declared
+/-- What a device stores of what has reached it, the latest first, and whether it warns person `w`, should they write on it. -/
+structure Bounding where
+  store : (manages : Nat → Bool) → (declared : Nat) → List Arrived → List Item
+  warns : (manages : Nat → Bool) → (declared : Nat) → List Arrived → (w : Nat) → Bool
+/-- No more of anybody's work is stored than their bound, settled or waiting. Whoever stays within it has everything stored, whatever others send, and
+    also if it was raised only afterwards. What was stored stays when more arrives. When only one more thing fits, its author is warned. How much
+    earlier the warning comes is left open, but some fixed share of every bound can be used without one.
+    Nothing arrives twice here, nothing is tidied up, and who may manage does not change. Only what this device knows of is counted, so an author who
+    writes on two devices apart can pass the bound without a warning. -/
+def COST_5 (b : Bounding) : Prop := ∃ share, ∀ manages declared h, (∀ x, ∀ i ∈ b.store manages declared h, i ∈ b.store manages declared (x :: h)) ∧
+  ∀ w, let most := bound manages declared h w; let all := wrote w (things h)
+    (wrote w (b.store manages declared h)).length ≤ most ∧ (all.length ≤ most → ∀ i ∈ all, i ∈ b.store manages declared h) ∧
+    (most ≤ all.length + 1 → b.warns manages declared h w = true) ∧ (share * (all.length + 1) ≤ most → b.warns manages declared h w = false)
+/-- Leaves out whatever came after its author had filled their bound. -/
+def fit (most : Nat → Nat) : List Item → List Item
+  | [] => []
+  | i :: l => if (wrote i.author l).length < most i.author then i :: fit most l else fit most l
+/-- Warns while no more than ten things still fit. -/
+def bounding : Bounding := ⟨fun manages declared h => fit (bound manages declared h) (things h),
+  fun manages declared h w => decide (bound manages declared h w ≤ (wrote w (things h)).length + 10)⟩
+theorem fit_sublist (most : Nat → Nat) (l : List Item) : (fit most l).Sublist l := by
+  induction l with
+  | nil => exact .slnil
+  | cons i l ih =>
+    unfold fit; split
+    · exact ih.cons_cons i
+    · exact ih.cons i
+theorem fit_grows {less more : Nat → Nat} (le : ∀ w, less w ≤ more w) (l : List Item) : ∀ i ∈ fit less l, i ∈ fit more l := by
+  induction l with
+  | nil => exact fun _ m => m
+  | cons x l ih => intro i m; have := le x.author; unfold fit at m ⊢; grind
+theorem fit_bounded (most : Nat → Nat) (w : Nat) (l : List Item) : (wrote w (fit most l)).length ≤ most w := by
+  induction l with
+  | nil => simp [fit, wrote]
+  | cons i l ih =>
+    have : (wrote w (fit most l)).length ≤ (wrote w l).length := ((fit_sublist most l).filter _).length_le
+    unfold fit; unfold wrote at *; grind
+theorem fit_whole (most : Nat → Nat) (w : Nat) (l : List Item) (le : (wrote w l).length ≤ most w) : ∀ i ∈ wrote w l, i ∈ fit most l := by
+  induction l with
+  | nil => simp [wrote]
+  | cons x l ih => unfold fit; unfold wrote at *; grind
+theorem COST_5_met : COST_5 bounding := by
+  refine ⟨11, fun manages declared h => ⟨fun x i m => ?_, fun w =>
+    ⟨fit_bounded .., fit_whole _ w _, fun le => decide_eq_true (by omega), fun le => decide_eq_false (by omega)⟩⟩⟩
+  cases x with
+  | thing j =>
+    show i ∈ fit (bound manages declared h) (j :: things h)
+    unfold fit; split
+    · exact .tail _ m
+    · exact m
+  | raise v who most => exact fit_grows (fun w => by simp only [bound, List.foldr_cons]; split <;> omega) _ i m
+/-- Limits only what is waiting. Mallory's ten million comments are all valid. -/
+theorem COST_5_broken : ¬ COST_5 ⟨fun manages declared h => (things h).filter (·.settled) ++
+    fit (bound manages declared h) ((things h).filter (!·.settled)), bounding.warns⟩ := fun ⟨_, all⟩ =>
+  absurd ((all (fun _ => false) 1 [.thing { name := 1, author := 5 }, .thing { name := 2, author := 5 }]).2 5).1 (by decide)
 
 /-! ## Size and limits -/
 
@@ -126,13 +209,14 @@ theorem COST_8_broken : ¬ COST_8 ⟨fun x => x.place ++ [x.name], fun doc s => 
   simp [later] at this; omega
 
 inductive Way where | opening | joining | recovering | exporting
-/-- An edit is given by its size. `take` says whether one more is added, and `read` gives the document, if it can be read. -/
+/-- An edit is given by its size. Its author is still within their own bound (`COST_5`). `take` says whether one more is added, and `read` gives the
+    document, if it can be read. -/
 structure Handling where (take : List Nat → Nat → Bool) (read : Way → List Nat → Option (List Nat))
 /-- The document after these edits have arrived, the latest first. -/
 def grown (v : Handling) : List Nat → List Nat
   | [] => []
   | e :: before => if v.take (grown v before) e then e :: grown v before else grown v before
-/-- Whatever has arrived, the document can be read in every way, and an edit of size 1 is still taken. -/
+/-- Whatever has arrived, the document can be read in every way, and an edit of size 1 is still taken. Nothing is said about age. -/
 def COST_11 (v : Handling) : Prop := ∀ arrived, (∀ way, v.read way (grown v arrived) = some (grown v arrived)) ∧ v.take (grown v arrived) 1 = true
 /-- Takes edits up to 100, and reads any document made of such edits. -/
 def piecemeal : Handling := ⟨fun _ e => decide (e ≤ 100), fun _ doc => if ∀ e ∈ doc, e ≤ 100 then some doc else none⟩
@@ -172,34 +256,90 @@ theorem COST_12_broken : ¬ COST_12 fun limits memory edit => gate (fun m => min
 /-- Something that may be shown or accepted from one day on, and perhaps only until another. -/
 structure Timed where (first : Nat := 0) (last : Option Nat := none)
 def Timed.due (x : Timed) (day : Nat) : Bool := decide (x.first ≤ day) && x.last.all fun l => decide (day ≤ l)
-/-- `source` is the day according to a source of time that the application trusts, if it answered. -/
-abbrev Timing := (clock : Nat) → (source : Option Nat) → Timed → Bool
-/-- The device's clock may say anything. Without the source, whatever is shown or accepted would be under a right clock too, and something without
-    any days always is. With the source, the answer is that of a right clock. -/
-def COST_18 (t : Timing) : Prop := ∀ clock today x, (t clock none x = true → x.due today = true) ∧ t clock none {} = true ∧
-  t clock (some today) x = x.due today
-theorem COST_18_met : COST_18 fun _ source x => match source with | some day => x.due day | none => x.first == 0 && x.last.isNone :=
-  fun _ today x => ⟨fun h => by simp at h; simp [Timed.due, h.1, h.2], rfl, rfl⟩
-/-- Goes by the device's clock. -/
-theorem COST_18_broken : ¬ COST_18 fun clock _ x => x.due clock := fun all => absurd ((all 400 35 { first := 40 }).1 (by decide)) (by decide)
+/-- `source` is the day according to a source of time that the application trusts, if it answered. `own` says that this is about showing something,
+    and that the application lets the device go by its own clock for that, while the source is silent. -/
+abbrev Timing := (own : Bool) → (clock : Nat) → (source : Option Nat) → Timed → Bool
+/-- With the source, the answer is that of a right clock. Without it, whatever is accepted would be accepted under a right clock too, and something
+    without any days always is. So nothing that has a last day is accepted until the source answers, and nothing is shown either, unless the
+    application said that the device may go by its own clock. Then a teacher on a plane can read notes that have months to go. -/
+def COST_18 (t : Timing) : Prop := ∀ clock today x, (∀ own, t own clock (some today) x = x.due today) ∧
+  (t false clock none x = true → x.due today = true) ∧ t false clock none {} = true ∧ t true clock none x = x.due clock
+theorem COST_18_met : COST_18 fun own clock source x => match source with
+    | some day => x.due day
+    | none => if own then x.due clock else x.first == 0 && x.last.isNone :=
+  fun _ today x => ⟨fun _ => rfl, fun h => by simp at h; simp [Timed.due, h.1, h.2], rfl, rfl⟩
+/-- Always goes by the device's clock. -/
+theorem COST_18_broken : ¬ COST_18 fun _ clock _ x => x.due clock := fun all => absurd ((all 400 35 { first := 40 }).2.1 (by decide)) (by decide)
+
+/-- One look at the time: what the device's own clock says, and the day according to a source of time that the application trusts, if it answered. -/
+structure Look where (clock : Nat) (source : Option Nat)
+/-- The days that the source gave. -/
+def said (looks : List Look) : List Nat := looks.filterMap (·.source)
+inductive Left where | shown | hidden | gone
+  deriving DecidableEq
+/-- What is left of some content on a device after these looks at the time, the latest first. The content should last no longer than day `last`, and a
+    duty keeps it until day `duty`. The device goes by nothing else, because it has heard from nobody. -/
+abbrev Lasting := (last duty : Nat) → List Look → Left
+/-- Once the source gives a day on which the time is up and no duty is left, the content is gone for good. Until then it is never destroyed, whatever
+    the device's own clock says. Once the source has said that its time is up, it is not shown again, even while a duty keeps it. While the source is
+    silent, it is not shown if the device's own clock says that its time is up. While the source says that there is time, it is shown.
+    No device knows the true time. If the source never answers, the content stays on the device and is hidden.
+    When the source is silent and the device's own clock says that there is time, whether it is shown is for the application to say (`COST_18`).
+    This is about the content. That there was an item, and where, may stay. -/
+def FORGET_24 (v : Lasting) : Prop := ∀ last duty looks,
+  (v last duty looks = .gone ↔ ∃ today ∈ said looks, last < today ∧ duty ≤ today) ∧
+  (v last duty looks = .shown → ∀ today ∈ said looks, today ≤ last) ∧
+  ∀ clock, (last < clock → v last duty (⟨clock, none⟩ :: looks) ≠ .shown) ∧
+    ∀ today, (∀ day ∈ today :: said looks, day ≤ last) → v last duty (⟨clock, some today⟩ :: looks) = .shown
+/-- Without an answer it goes by its own clock, and only hides. -/
+def lasting : Lasting := fun last duty looks =>
+  if ∃ today ∈ said looks, last < today ∧ duty ≤ today then .gone
+  else if (∃ today ∈ said looks, last < today) ∨ ∃ l ∈ looks.head?, l.source = none ∧ last < l.clock then .hidden else .shown
+theorem FORGET_24_met : FORGET_24 lasting := by
+  intro last duty looks
+  refine ⟨?_, ?_, fun clock => ⟨fun late => ?_, fun today inside => ?_⟩⟩
+  · unfold lasting; split
+    · exact ⟨fun _ => ‹_›, fun _ => rfl⟩
+    · refine ⟨fun h => ?_, fun h => absurd h ‹_›⟩
+      split at h <;> cases h
+  · intro h today m
+    refine Nat.not_lt.mp fun over => ?_
+    unfold lasting at h; split at h
+    · cases h
+    · rw [ite_eq_left (.inl ⟨today, m, over⟩)] at h; cases h
+  · unfold lasting; split
+    · simp
+    · rw [ite_eq_left (.inr ⟨_, rfl, rfl, late⟩)]; simp
+  · have : ¬ ∃ day ∈ said (⟨clock, some today⟩ :: looks), last < day := fun ⟨day, m, over⟩ => Nat.not_lt.mpr (inside day m) over
+    unfold lasting; rw [ite_eq_right fun ⟨day, m, over, _⟩ => this ⟨day, m, over⟩, ite_eq_right (by simpa using this)]
+/-- Stops showing it, and leaves it to the teacher to erase it. She has left. -/
+theorem FORGET_24_broken : ¬ FORGET_24 fun last duty looks => if lasting last duty looks = .shown then .shown else .hidden := fun all =>
+  absurd ((all 365 0 [⟨3285, some 3285⟩]).1.mpr ⟨3285, by decide⟩) (by decide)
 
 /-- The forms of writing and sealing that a device still understands, and those it has retired. -/
 structure Device where (knows retired : Nat → Bool)
-/-- Which form a device uses, given those it was told of: by the label on an item, or as what the other device is said to offer. -/
-abbrev Choice := Device → (told : List Nat) → Option Nat
+/-- `use` is the form a device uses, given those it was told of: by the label on an item, or as what the other device is said to offer.
+    `reopen` is what comes of opening a person's own stored copy in some form with their own secret: `none` if it cannot be opened, and otherwise
+    whether it is reported as old. -/
+structure Forms where
+  use : Device → (told : List Nat) → Option Nat
+  reopen : Device → (form : Nat) → Option Bool
 /-- Whatever each of two devices is told, they never both use a form that both have retired. A device that is told of a form it knows and has not
-    retired does use one it knows and was told of. -/
-def EVOLVE_8 (c : Choice) : Prop :=
-  (∀ a b told other m, c a told = some m → c b other = some m → ¬ (a.retired m = true ∧ b.retired m = true)) ∧
-  ∀ d told, (∃ m ∈ told, d.knows m = true ∧ d.retired m = false) → ∃ m ∈ told, d.knows m = true ∧ c d told = some m
-theorem EVOLVE_8_met : EVOLVE_8 fun d told => told.find? fun m => d.knows m && !d.retired m := by
-  refine ⟨fun a _ told _ m h _ both => ?_, fun d told ⟨m, hm, k, r⟩ => ?_⟩
+    retired does use one it knows and was told of. A person's own copy opens in every form that their device knows or has retired, and is reported as
+    old exactly when the form is retired. That the copy and the secret are their own is taken as given. -/
+def EVOLVE_8 (f : Forms) : Prop :=
+  (∀ a b told other m, f.use a told = some m → f.use b other = some m → ¬ (a.retired m = true ∧ b.retired m = true)) ∧
+  (∀ d told, (∃ m ∈ told, d.knows m = true ∧ d.retired m = false) → ∃ m ∈ told, d.knows m = true ∧ f.use d told = some m) ∧
+  ∀ d m, d.knows m = true ∨ d.retired m = true → f.reopen d m = some (d.retired m)
+def forms : Forms := ⟨fun d told => told.find? fun m => d.knows m && !d.retired m, fun d m => if d.knows m || d.retired m then some (d.retired m) else none⟩
+theorem EVOLVE_8_met : EVOLVE_8 forms := by
+  refine ⟨fun a _ told _ m h _ both => ?_, fun d told ⟨m, hm, k, r⟩ => ?_, fun d m h => ite_eq_left (by simpa using h)⟩
   · have := List.find?_some h; simp [both.1] at this
   · cases h : told.find? fun m => d.knows m && !d.retired m with
     | none => exact absurd (List.find?_eq_none.mp h m hm) (by simp [k, r])
     | some u => have := List.find?_some h; simp at this; exact ⟨u, List.mem_of_find?_eq_some h, this.1, h⟩
 /-- Uses the first form it still understands. -/
-theorem EVOLVE_8_broken : ¬ EVOLVE_8 fun d told => told.find? d.knows := fun all =>
+theorem EVOLVE_8_broken : ¬ EVOLVE_8 { forms with use := fun d told => told.find? d.knows } := fun all =>
   all.1 ⟨fun _ => true, (· == 1)⟩ ⟨fun _ => true, (· == 1)⟩ [1] [1] 1 (by decide) (by decide) (by decide)
 
 /-! ## What tidying up must say or leave alone -/
