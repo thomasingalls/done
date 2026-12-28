@@ -1,0 +1,644 @@
+pass	candidate	lines
+user 1	An admitted operation never affects a creation other than the exact one its author named.	EDIT-4 EDIT-2
+user 2	Two separate writing acts on copies of one device remain two creations, even when their credential, prior history, text and position are identical.	EDIT-2
+user 3	Delivering, retrying or re-encrypting the same operation any number of times has the effect of delivering it once.	EDIT-1 MERGE-4
+user 4	A replica gives different verdicts for an operation whose target was deleted, whose target was excluded, and whose target it does not yet have evidence to recognize.	KNOW-4
+user 5	Text inserted between two neighbours that its author could see appears between those neighbours on every replica.	SEQ-2
+user 6	A move or overwrite made by someone who had already seen the previous one prevails over it on every replica.	TYPE-4
+user 7	Replicas given equivalent authenticated evidence reach the same admission decision for every operation, whatever order the evidence arrived in.	MERGE-1
+user 8	No replica has to accept another participant's or a service's word that an operation is admissible.	RIGHTS-2 MERGE-6
+user 9	An operation takes shared effect only if its author held permission for that exact effect under the document's membership rules.	RIGHTS-1
+user 10	No one can make an operation appear to come from an author who did not make it.	EDIT-10
+user 11	No safety guarantee assumes that participants share an owner, run correct software or trust one another.	MERGE-5
+user 12	Exact targeting, common admission decisions and convergence hold without trusting any party to order operations.	MERGE-7
+user 13	Replicas that have admitted the same operations hold equivalent shared state, including undisplayed state that can change a later result.	MERGE-3
+user 14	Correct replicas that exchange all their evidence converge even if an authorized participant sent them contradictory operations.	MERGE-5 MERGE-2
+user 15	An operation made for one document never takes effect in another.	EDIT-7
+user 16	Moving one item concurrently on two devices leaves exactly one copy of it.	MOVE-1
+user 17	Changes an author makes as one act take shared effect together or not at all.	EDIT-9
+user 18	Undo reverses only changes made by the person undoing, in that editing session.	UNDO-1
+user 19	An authorized participant can create new writing without contacting any service or other participant.	LOCAL-1
+user 20	An author who keeps permission can continue publishing without a new approval after a crash, a restore, or the exclusion of their earlier writing.	GO-3 GO-4 CHEAT-8
+user 21	Eligible writing reaches other participants automatically once delivery is possible, with no publishing step by its author.	LOCAL-10
+user 22	An operation whose own requirements are met is admitted even while unrelated operations, including the same author's, are missing, disputed or excluded.	GO-1
+user 23	Every valid operation eventually takes effect at each authorized replica once its dependencies are delivered, under stated delivery assumptions.	GO-2
+user 24	Participants who are never online at the same time still converge, given an untrusted store that eventually delivers.	GO-10
+user 25	Whether an operation is admissible never depends on which route delivered it.	MERGE-6
+user 26	Losing or replacing the storage service leaves the remaining participants able to edit, synchronize and change the document's membership.	GO-11
+user 27	Opening and editing one independently authorized part of a document never waits for missing evidence about another part.	GO-16
+user 28	Writing accepted locally stays readable to its author after it loses eligibility for the shared document.	LOCAL-6
+user 29	Writing that the library has reported as saved survives a crash, a restart or an interrupted maintenance step.	LOCAL-2
+user 30	A change refused by a check or by storage leaves the author's document exactly as it was.	LOCAL-4
+user 31	Missing or damaged stored data is reported as such and never presented as an empty document.	LOCAL-5
+user 32	An application can tell whether a piece of local writing is unsaved, saved only here, admitted to the shared document, waiting, or excluded.	KNOW-5
+user 33	Continuing to write never forces an author to reveal the content of earlier writing that was never shared.	LOCAL-7 LOCAL-8
+user 34	After any number of supported replacements, a replica decides every permitted future operation as a replica holding complete history would.	FORGET-1 FORGET-2 FORGET-5
+user 35	Replacing history never reverses an established deletion, exclusion or withdrawal.	FORGET-3 FORGET-1 TYPE-3
+user 36	A participant can detect a replacement that does not follow from the history it claims to represent.	FORGET-7 JOIN-2
+user 37	A replacement that omits an operation is refused by any participant holding independent authenticated evidence that the operation exists.	JOIN-6 FORGET-7
+user 38	A replica never moves back from state it has verified to an older state offered by someone else.	JOIN-8
+user 39	Authorship, validity, correct derivation, completeness and recency of received state are reported as separate results.	JOIN-1
+user 40	A participant denied some historical content can still establish, independently, that the current state they received is valid.	JOIN-2
+user 41	A participant denied some historical content reaches the same decisions about later operations as participants who can read it.	JOIN-3
+user 42	An offline edit by a still-authorized author remains admissible after others replace history or change keys, if its target remains admissible.	RIGHTS-24 FORGET-2
+user 43	The data a replica must retain is bounded by current content plus what supported future operations need, not by every edit ever made.	COST-3
+user 44	No fixed limit on history length, document size or time offline makes joining, returning, recovery or replacement impossible.	JOIN-10 COST-11 COST-12 FORGET-18
+user 45	Maintenance that the library starts by itself never delays local input by more than 100 milliseconds.	COST-9
+user 46	The cost of accepting one local edit does not grow with the length of the document's history.	COST-1
+user 47	The time and memory spent checking one received operation depend on its size and what it refers to, not on the document's total history.	COST-1 COST-4
+user 48	Malformed or hostile input never leaves a replica stopped or holding altered state.	CHEAT-9
+user 49	The storage or relay service cannot distinguish two documents with different content when the sizes and timing it observes are the same.	SECRET-1
+user 50	The storage or relay service cannot learn which earlier creation an operation refers to.	SECRET-2 SECRET-3 SECRET-4
+user 51	The storage service cannot learn the identities of a document's members.	SECRET-2 SECRET-3 SECRET-4
+user 52	Everything each kind of party can learn beyond the content it may read is listed, with a reason for each item.	SECRET-5
+user 53	Where an application withholds deleted history, a newly admitted participant cannot distinguish two pasts that differ only in the deleted content.	SECRET-7 SECRET-8
+user 54	What a participant is allowed to learn is judged over everything they have ever received, including successive states and later corrections.	SECRET-7
+user 55	Supplying missing evidence for one dependency never discloses content to a participant who is not entitled to it.	SECRET-16
+user 56	A removed participant cannot read content written by participants who already know of the removal.	SECRET-17
+user 57	An operation a participant creates after being removed never takes shared effect at a replica that knows of the removal.	RIGHTS-6 RIGHTS-7
+user 58	Removing a participant never removes other participants' valid writing that does not depend on excluded operations.	RIGHTS-9
+user 59	Making an operation ineligible never makes content visible again that an authorized person had withdrawn.	RIGHTS-10
+user 60	Replicas holding the same evidence agree on who is a member, even when membership changes were made concurrently.	RIGHTS-5
+user 61	Writing from a device restored from an old backup never weakens the secrecy of content encrypted before or after the restore.	SECRET-22
+user 62	Where an application enables local protection, copying a device's stored data reveals no content without the separate unlocking secret.	SECRET-28
+user 63	Whatever a new participant must trust in order to begin is stated explicitly, with who supplies it and why they are entitled to.	JOIN-4
+user 64	A different collaborative application can use the library without changing its rules for operation identity, admission, convergence or preservation.	APP-1
+user 65	An application can give different participants different permissions over different parts of one document.	RIGHTS-17
+user 66	An application can build documents from shared text placed inside nested structures.	APP-2
+user 67	For each data type, the library states which past information must stay readable to judge that type's future operations.	TYPE-15 TYPE-16 SECRET-5
+user 68	Each guarantee names the participants, services and delivery conditions it depends on.	PROOF-4
+user 69	The guarantees exist as an executable specification that stays valid when the implementation, storage or application changes.	PROOF-15
+user 70	Each result says whether it was explored within bounds, proved about a model, or established for the running code.	PROOF-9
+user 71	The released code is shown to follow the specification, not only a model of it.	PROOF-8
+user 72	For each protection, removing it produces a concrete failing example.	PROOF-1 PROOF-14
+user 73	Every safety guarantee comes with a demonstration that ordinary valid writing still goes through under the same conditions.	PROOF-3 GO-1 GO-2
+evidence a 1	An accepted operation affects only the elements its author's replica recorded as its targets when the edit was made, whatever the delivery order.	EDIT-4 EDIT-3
+evidence a 2	If a receiver's evidence fits two histories in which an operation has different targets, the receiver does not apply that operation yet.	KNOW-1
+evidence a 3	A receiver holding two different elements can tell an operation on one from an operation on the other, even when author, permissions, surroundings and visible content are the same.	EDIT-6
+evidence a 4	Independently created elements with identical content remain separate, so deleting one leaves the other in place.	TYPE-10 EDIT-2
+evidence a 5	Every element that determines an operation's effect is checked before it applies, including the neighbours and container that place an insertion.	EDIT-4 KNOW-1 SEQ-2
+evidence a 6	Within one document, an element's identity never comes to denote a second, different creation on any replica.	EDIT-3 EDIT-2
+evidence a 7	The elements an edit refers to are fixed when it is made, and nothing learned, restored or cleaned up before sending changes them.	EDIT-5
+evidence a 8	An authorized participant can delete, or attach content to, elements created by other participants whose creations it has observed.	GO-1
+evidence a 9	Replicas holding the same evidence and rules give the same verdict (accept, refuse, dispute or wait) for every operation, regardless of the order in which evidence arrived.	MERGE-1
+evidence a 10	Replicas that have accepted the same operations hold equivalent full state, including deletions, pending work and other information not visible to a reader.	MERGE-3
+evidence a 11	Delivering, retrying or re-encrypting an operation any number of times has the effect of applying it once.	EDIT-1 MERGE-4
+evidence a 12	An operation made of several changes takes effect completely or not at all on every replica.	EDIT-9
+evidence a 13	Two conflicting claims about one element are detected in every arrival order, even after the merged state has deleted, combined or altered the content they concern.	CHEAT-1
+evidence a 14	An operation gets the same verdict whether it arrives directly, inside a replacement for history, through setup of a new device, or through account recovery.	MERGE-1 MERGE-11
+evidence a 15	An operation whose dependency has not arrived is never recorded as permanently refused for that reason.	KNOW-3
+evidence a 16	A valid operation eventually takes effect on every authorized replica that receives it and its dependencies and keeps running, without anyone asking for it.	GO-2
+evidence a 17	An operation waiting for evidence never prevents the receiver from accepting the message that supplies that evidence.	GO-7
+evidence a 18	A disputed, invalid or withheld operation does not delay other participants' operations that do not depend on it.	GO-1 GO-8
+evidence a 19	Excluding one of an author's operations does not by itself block that author's other operations that do not depend on it.	GO-1 GO-3 GO-4
+evidence a 20	A participant cannot make others' valid edits wait or fail by publishing false claims about elements those others created or refer to.	CHEAT-3
+evidence a 21	The library names a participant as the source of a contradiction only when evidence shows that participant made one of the conflicting claims.	CHEAT-2
+evidence a 22	A decision to accept incoming state is valid for the local writing that exists when it is committed, including writing made while the decision was being prepared.	LOCAL-11
+evidence a 23	Making and saving a local edit never waits for the network, for another participant, or for verification of shared history.	LOCAL-1 COST-9
+evidence a 24	An authorized participant that already holds the document can create, save and later reopen edits with no connection to anyone.	LOCAL-1 LOCAL-2
+evidence a 25	After interruption at any moment, reopening finds each batch of saved edits either entirely present or entirely absent.	LOCAL-3
+evidence a 26	After a crash, no surviving local edit depends on a local edit that was lost.	LOCAL-3
+evidence a 27	Writing that was accepted locally is never destroyed because it is or becomes ineligible for shared state.	LOCAL-6
+evidence a 28	An author treats its own edit as shared only on evidence that this exact edit was accepted, not that something was accepted in its place.	LOCAL-12
+evidence a 29	Restarting a replica never causes an operation it had refused or was holding to be applied without the evidence that was missing.	KNOW-15
+evidence a 30	When a replica refuses a replacement for history, its previous state and its record of what it has received stay exactly as they were.	LOCAL-4
+evidence a 31	Every piece of writing the library retains but does not display can be listed and read through its interface.	LOCAL-15 LOCAL-6
+evidence a 32	For each local edit, the application can tell whether it is saved only here, waiting, accepted into shared state, disputed or refused, and whether that status can still change.	KNOW-5 KNOW-6
+evidence a 33	The application is told when a removal also hides content its author had not seen.	KNOW-11
+evidence a 34	When setting up a device, recovering an account or replacing history leaves out one of two conflicting edits, the omitted edit is reported and kept.	FORGET-14
+evidence a 35	A contradiction in shared history never prevents an entitled participant from opening the document, adding a device or recovering the account.	GO-13
+evidence a 36	Authorized participants can settle a detected contradiction so that writing held because of it can proceed.	GO-14
+evidence a 37	After history is replaced, a replica accepts or refuses a later operation only when it would have done so with the full history.	FORGET-1
+evidence a 38	Replacing history never leaves a valid edit by a still-entitled participant permanently undecidable.	FORGET-2 FORGET-13
+evidence a 39	Two histories that require different answers to some supported future operation are never reduced to the same retained evidence.	FORGET-1 FORGET-2
+evidence a 40	After history is replaced, a repeat of an old operation is still told apart from a new operation with the same visible form.	FORGET-3 FORGET-2
+evidence a 41	No replica irreversibly discards originals while they are the only evidence that two accepted claims conflict.	FORGET-10
+evidence a 42	A failed, refused or unanswered request is never taken as evidence that something does not exist or was legitimately removed.	KNOW-2
+evidence a 43	A participant who holds the covered history can detect any difference between that history and a replacement for it, including differences that change nothing visible.	FORGET-7
+evidence a 44	The library never reports a received state as verified when the only basis is the word of the participant who produced it.	JOIN-1 JOIN-4
+evidence a 45	Evidence supplied by an untrusted helper has effect only if it matches something the receiver had already verified, so altered, truncated or outdated evidence is rejected.	MERGE-6
+evidence a 46	Replacing history does not remove a replica's ability to recognize that a participant made two incompatible signed statements.	FORGET-10
+evidence a 47	A relay that withholds, delays, replays or shows different histories to different participants can never cause an operation to affect the wrong element.	EDIT-4 KNOW-1
+evidence a 48	Participants who can exchange messages directly converge without any service that both must trust to order or approve operations.	MERGE-7 GO-11
+evidence a 49	Verifying and replacing history finish even while participants keep writing without pause.	FORGET-18
+evidence a 50	History that no entitled participant can still refer to, and that no unresolved dispute needs, can be discarded.	COST-3 FORGET-15
+evidence a 51	An operation accepted while its author had permission stays accepted on every replica, even if it is delivered after that permission ended.	RIGHTS-8
+evidence a 52	An operation outside the limits of its author's permission is never admitted, even if it is genuinely signed and the relay vouches for it.	RIGHTS-1 RIGHTS-2 RIGHTS-6
+evidence a 53	Being able to read a document never implies being able to change it, including by operations that only delete.	RIGHTS-3
+evidence a 54	Offline writing by a participant who stays authorized remains acceptable after others change membership or keys.	RIGHTS-24
+evidence a 55	Re-sending, recovering or merging someone's writing never makes it appear to be written by someone else.	EDIT-10
+evidence a 56	Malformed or self-contradictory input, such as a stated target that differs from the actual change, is refused without altering any state.	CHEAT-9 EDIT-8 EDIT-13
+evidence a 57	A relay cannot tell apart two histories that differ only in the text written.	SECRET-1
+evidence a 58	A relay cannot tell apart two histories that differ only in which existing elements operations refer to.	SECRET-4
+evidence a 59	The library lists everything a relay can observe beyond encrypted content, and nothing outside that list is observable.	SECRET-5 SECRET-1
+evidence a 60	A participant admitted without permission to read the past learns, from everything ever sent to it, nothing about deleted or earlier content beyond what the application declared.	SECRET-7 SECRET-11 SECRET-12
+evidence a 61	A removed participant who keeps all its old keys and data cannot read content written after its removal takes effect.	SECRET-17
+evidence a 62	Writing given to a newly set-up device becomes obtainable by everyone who receives edits depending on it, even if the device that wrote it is then lost.	JOIN-11
+evidence a 63	The message for deleting a contiguous run created by one edit has a size independent of the length of the run.	COST-13
+evidence a 64	The work to verify and apply one newly arrived ordinary edit does not grow with the total length of the document's history.	COST-1
+evidence a 65	A replica catching up accepts an operation once that operation's own dependencies are present, without first receiving everything other participants wrote meanwhile.	GO-1
+evidence a 66	Every edit the library accepts locally can be sent to and verified by other participants, whatever its size.	GO-21
+evidence a 67	One participant cannot make another store an unlimited amount of work that waits for evidence.	COST-5 COST-6
+evidence a 68	Each claimed property has a control in which removing its protection produces a concrete failing history, and that control is rerun with the check.	PROOF-1 PROOF-14
+evidence a 69	Every proof that replicas agree is paired with a check, against ground truth the receivers cannot see, that they agree on the right element.	PROOF-6
+evidence a 70	Every assumption a proof makes about how a replica can learn of content is checked against the implementation, so adding a new route fails a check.	PROOF-4 PROOF-8
+evidence a 71	Conflict and targeting rules are tested on every short sequence over a set of awkward operations, as well as on random histories.	PROOF-12 PROOF-13
+evidence b 1	An accepted edit never changes content other than the particular creations its author's edit named.	EDIT-4
+evidence b 2	A reference recorded in an edit denotes the same creation at every replica and at every later time, whatever arrives afterwards.	EDIT-4 EDIT-5
+evidence b 3	If an edit claims to have been made in some document state, it has shared effect only if all its references fit together in one state that could have arisen.	EDIT-8
+evidence b 4	An edit that fails the check of what its author signed never takes effect under a weaker reading of it.	EDIT-8
+evidence b 5	All parts of one edit take effect together or none of them do.	EDIT-9
+evidence b 6	Two separately performed creations with identical content at the same place stay two separately addressable items, provided their records differ in at least one bit.	EDIT-2 TYPE-10
+evidence b 7	One edit affects shared state at most once, however often, however encrypted or batched, and however late it arrives.	EDIT-1 MERGE-4 FORGET-3
+evidence b 8	An edit reissued because its original was withheld never appears twice if the original later becomes acceptable.	LOCAL-9
+evidence b 9	Contradictory claims to one identity are detected by any replica that receives them all, even if deletions or merges happened in between.	CHEAT-1
+evidence b 10	Nothing a replica produces by its own merging, hiding or repair is ever presented as an edit its original author made.	EDIT-10
+evidence b 11	An edit, approval or invitation made for one document, membership period and recipient is never accepted for another.	EDIT-7 EDIT-4
+evidence b 12	When edits are made strictly one after another, each author having seen all earlier ones, every replica ends up showing exactly what the last author's own copy showed.	TYPE-2 SEQ-2
+evidence b 13	If an author changes an item's value or place after seeing an earlier change to it, the earlier change never wins at a replica holding both.	TYPE-4
+evidence b 14	Text inserted between two neighbours appears between them at every replica where both neighbours are present and unmoved.	SEQ-2
+evidence b 15	An arriving edit never changes the relative order of items already shown, except items it explicitly moves.	TYPE-5 SEQ-1
+evidence b 16	An edit to one object never changes the outcome of a conflict in another object it does not refer to.	TYPE-5
+evidence b 17	Removing items from a text, list or set removes only items its author had seen there.	SEQ-6
+evidence b 18	Data declared as a tree always displays as a tree, whichever concurrent moves arrive.	TREE-1 TREE-2 TYPE-13
+evidence b 19	No edit alters the stored content of an item it did not name.	TEXT-1 EDIT-4
+evidence b 20	A device's saved undo, redo, cursor and selection keep denoting the same items after remote edits, repair or history replacement.	UNDO-3 UNDO-8 UNDO-9
+evidence b 21	Whether a replica accepts, refuses or defers an edit depends only on the authenticated evidence and rules it holds, never on arrival order, restarts or cached earlier answers.	MERGE-1
+evidence b 22	Replicas that have accepted the same edits under the same rules show the same document.	MERGE-2
+evidence b 23	Two replicas the library treats as converged give the same decision and effect for every later edit.	MERGE-3
+evidence b 24	After history is replaced, a replica never reaches a definite decision that contradicts what complete history would give.	FORGET-1
+evidence b 25	After history is replaced, every later edit in the declared supported class that complete history would accept can still be accepted.	FORGET-2
+evidence b 26	A replica treats an item or edit as nonexistent only when that has been established; evidence it cannot fetch leaves the question undecided.	KNOW-2
+evidence b 27	No participant's own assertion, however consistent or validly signed, is enough to make a replica accept a history or earlier state as the document's.	MERGE-6
+evidence b 28	A replica can decide an offline edit made in a combination of accepted edits that the replica itself never displayed or approved.	GO-1 GO-6
+evidence b 29	Valid work is never refused merely because its author had not seen, and so did not mention, someone else's concurrent edit.	GO-6
+evidence b 30	An edit has no shared effect if its claimed starting state leaves out something its author had already provably acknowledged.	not kept: it would refuse an honest restored device (CHEAT-8, RIGHTS-6)
+evidence b 31	Supporting evidence for an edit may be supplied by anyone holding it, without giving that supplier any influence over the decision.	MERGE-6
+evidence b 32	An edit deferred because its supporting evidence was missing or damaged can still be accepted when correct evidence arrives.	KNOW-3
+evidence b 33	Replacing history never destroys the only evidence of a contradiction that has not yet been noticed.	FORGET-10
+evidence b 34	The library never retires the last known copy of evidence a supported future edit needs unless the application has explicitly accepted that loss.	FORGET-2 FORGET-13
+evidence b 35	An edit gains shared effect only when the replica has itself established that the author was permitted to make it under the document's rules.	RIGHTS-1 RIGHTS-2
+evidence b 36	Once a replica knows a permission was withdrawn, it stops showing as shared all work the rules make depend on that permission, however indirectly.	RIGHTS-5 RIGHTS-18 MERGE-10
+evidence b 37	Hiding someone's work because of a permission decision never makes that work unrecoverable if the decision is later reversed.	RIGHTS-11
+evidence b 38	Withdrawing or preserving someone's work never makes content that had been erased visible again unless a participant explicitly chooses that.	RIGHTS-10
+evidence b 39	A permitted edit made offline before a key change can still take effect when it is delivered afterwards.	RIGHTS-24
+evidence b 40	A participant can make, see and durably keep an edit without contacting any other device or service.	LOCAL-1 LOCAL-2
+evidence b 41	Writing a participant made locally stays recoverable by them after it is deferred, refused or withdrawn, until they explicitly release it.	LOCAL-6
+evidence b 42	Writing that was accepted but then hidden by someone else's concurrent edit stays recoverable by its author.	LOCAL-6
+evidence b 43	After an interruption at any instant, a device's saved record is either entirely the old one or entirely the new one.	LOCAL-3 LOCAL-2
+evidence b 44	Withheld private writing never re-enters the shared document under a different author, or as a new act, without its holder choosing to share it.	LOCAL-9
+evidence b 45	New edits made on a device after a restore from backup never carry the same identity as different edits it made before the restore.	EDIT-2
+evidence b 46	A device restored from an old backup can eventually resume making edits that other replicas accept.	CHEAT-8
+evidence b 47	A permitted edit whose dependencies, keys and evidence have all arrived eventually takes effect, even if unrelated edits and history replacements never stop.	GO-2
+evidence b 48	No number of invalid, malformed or undecidable submissions from one participant stops another participant's independent valid edits from taking effect.	GO-8
+evidence b 49	Edits waiting for a missing edit never prevent that missing edit from being received and processed.	GO-7
+evidence b 50	Unauthenticated input that merely names a participant never uses up the processing reserved for that participant's genuine edits.	GO-8
+evidence b 51	A contradiction in one participant's history never withdraws edits that do not depend on the contradicting ones.	CHEAT-3
+evidence b 52	The work and memory that one received message can cause stay within a declared limit, whatever sizes or ranges the message claims.	COST-4
+evidence b 53	A decision the library reports as final is never reversed by evidence that arrives later.	KNOW-7
+evidence b 54	An application can tell whether a displayed edit could still be withdrawn by evidence that has not yet arrived.	KNOW-6
+evidence b 55	The delivery and storage service cannot tell apart two edits that differ only in content or in which existing items they concern, including from requests for supporting evidence.	SECRET-2 SECRET-3 SECRET-4
+evidence b 56	A newcomer admitted without past history cannot tell apart two histories that give the same permitted view, at joining or as later edits arrive.	SECRET-7
+evidence b 57	What a newcomer will be able to learn is fixed and visible to the inviter before any document data is sent.	SECRET-11 SECRET-12
+evidence b 58	One dishonest member who invites a newcomer cannot make the newcomer accept a starting document that omits, adds or alters accepted content without detection.	JOIN-5 JOIN-6
+evidence b 59	A replica never reports its membership list or document as current solely because the evidence it holds is authentic.	KNOW-10 JOIN-1
+evidence b 60	Everything each kind of reader or service can learn beyond the content it is permitted to see is listed in the library's published guarantees.	SECRET-5
+evidence b 61	An application can tell apart an edit still waiting for something, one permanently refused, and one whose missing part this reader is not allowed to learn.	KNOW-14 KNOW-5 KNOW-8
+evidence b 62	When an application means one particular item, the edit must identify that item in a way every replica can check.	EDIT-6
+evidence b 63	When accepting an edit hides content that edit's author had never seen, the library tells the application which content was hidden.	KNOW-11
+evidence b 64	Whether an edit is accepted never depends on application code that may differ between replicas.	MERGE-1 EVOLVE-3
+evidence b 65	The evidence needed to decide an edit that names a fixed number of items grows more slowly than the document's total history.	COST-13
+evidence b 66	The time to decide and display one ordinary edit in an open document does not grow in proportion to the document's size.	COST-1 COST-15
+evidence b 67	Each user-visible guarantee is tested against an expected result computed without the library's own merging or display code.	PROOF-6
+evidence b 68	Every check a guarantee relies on has a test or proof that fails when that check is removed.	PROOF-1 PROOF-14
+evidence b 69	Every premise of a theorem the library relies on is either enforced on incoming data or listed as an assumption applications are told about.	PROOF-4
+evidence b 70	Evidence that two replicas agree always compares the state that affects later edits, never displayed text alone.	MERGE-3
+evidence b 71	Any claim that history storage was reduced counts what every holder must now keep, including returning authors and archives.	COST-3
+evidence c 1	An authorized participant can create, change and delete content on their own device while unable to reach anyone else, for any length of time.	LOCAL-1
+evidence c 2	Writing the library has reported as accepted is still recoverable on that device after a crash at any later moment.	LOCAL-2
+evidence c 3	When a contribution can no longer be shared, its author can still recover exactly what they wrote and where.	LOCAL-6
+evidence c 4	A valid contribution takes effect once the facts its own claim rests on are available, whatever else is still missing.	GO-1
+evidence c 5	Refusing one contribution does not block another contribution by the same author that does not rest on it.	GO-3 GO-4 GO-1
+evidence c 6	Having merely seen another participant's faulty contribution never makes a participant's own unrelated writing unacceptable.	GO-5
+evidence c 7	There is no preset limit on how many times an author can lose something they built on and still keep contributing.	GO-3 GO-4
+evidence c 8	An author whose permission is intact needs no new approval from anyone to keep contributing after one of their contributions is refused.	GO-3 GO-4
+evidence c 9	An author never has to reveal writing they have not shared in order to keep contributing.	LOCAL-7 LOCAL-8
+evidence c 10	Writing kept outside the shared scope by its author never leaves the device as a side effect of synchronization, repair or recovery.	LOCAL-7 LOCAL-8
+evidence c 11	Ordinary shared writing is offered to its recipients on reconnection without any further action by its author.	LOCAL-10
+evidence c 12	Missing content for one creation does not delay showing other content that has arrived.	GO-18
+evidence c 13	Content known to exist but not available is reported as missing, never as empty, deleted or guessed.	KNOW-8
+evidence c 14	No accepted operation can leave a document in a state where an authorized honest participant is unable to produce another valid operation.	TYPE-14
+evidence c 15	One participant's operation cannot permanently raise the size or cost of every later operation by others beyond a stated constant.	COST-8
+evidence c 16	The storage a participant can force others to spend on operations that wait for evidence that never arrives has a stated bound.	COST-5 COST-6
+evidence c 17	A blocked membership decision in one part of a document does not prevent reading, editing or joining another part declared independent of it.	GO-16
+evidence c 18	While a membership change is undecided, existing members keep reading and editing the part it concerns.	RIGHTS-27
+evidence c 19	If enough honest participants to decide a membership change can eventually exchange everything they know, some decision completes, whatever a relay led them to sign earlier.	RIGHTS-28
+evidence c 20	Retrying an interrupted invitation completes the same admission and never creates a competing one.	RIGHTS-25
+evidence c 21	An accepted operation affects only the exact creation its author named, never another with the same content, place, author or local numbering.	EDIT-4 EDIT-2
+evidence c 22	An operation is never accepted on a guess about evidence that is missing.	KNOW-1 FORGET-1
+evidence c 23	Deleting content never invalidates another participant's writing that was placed relative to it.	GO-6 SEQ-5
+evidence c 24	Two separate actions count as two, even when made by copies of one device with the same content and local history.	EDIT-2 TYPE-10
+evidence c 25	Delivering, retrying or re-encrypting the same action any number of times has the effect of delivering it once.	EDIT-1 MERGE-4
+evidence c 26	An honest device that crashes, retries, or recovers with different supporting evidence never issues two contradictory versions of one action.	EDIT-11
+evidence c 27	The application can see which claim was checked for each accepted operation: its target only, its position in a stated view, or reversal of named edits.	KNOW-16
+evidence c 28	An operation that fails the claim its author made is never accepted under a weaker claim.	EDIT-8
+evidence c 29	An accepted reversal undoes exactly the earlier contributions it names.	EDIT-8 EDIT-4 EDIT-5
+evidence c 30	Reversing an edit never makes content readable to someone not entitled to it at that moment.	UNDO-5
+evidence c 31	Replicas holding the same evidence reach the same decisions and content regardless of arrival order, including when restrictions arrive last.	MERGE-1 MERGE-2 MERGE-10
+evidence c 32	Replicas holding the same evidence also give the same result for every later operation, not only the same visible content now.	MERGE-3
+evidence c 33	Judging a contribution from a selected part of the evidence a device holds gives the same decision as judging it from all that evidence.	MERGE-1 CHEAT-1
+evidence c 34	Absence of evidence is never treated as a refusal or as permission.	KNOW-1 KNOW-2 KNOW-3
+evidence c 35	Silence, delay or elapsed time is never counted as evidence that no deletion, conflict or objection exists.	KNOW-2
+evidence c 36	The application can tell a decision that further genuine evidence could still overturn from one that it could not.	KNOW-6
+evidence c 37	For each contribution not in effect, the application can see whether it is waiting, refused, blocked by something it rests on, or withheld from display.	KNOW-5 KNOW-14
+evidence c 38	Two conflicting uses of a right declared exclusive are never both in effect on a replica that knows of both.	CLAIM-1
+evidence c 39	Replicas running different releases of the library never silently reach different decisions from the same evidence.	EVOLVE-3
+evidence c 40	An operation changes shared state only if its author held the right to that effect under the document's rules.	RIGHTS-1 RIGHTS-2
+evidence c 41	A valid instruction to hide content keeps its effect when an unrelated earlier edit by the person who issued it is refused.	RIGHTS-10
+evidence c 42	When it is disputed whether content should be hidden, the document's rules name someone able to settle it.	RIGHTS-29
+evidence c 43	For each deletion, the application can tell whether it is only local, shared, or guaranteed to bind the next admitted reader.	SECRET-14
+evidence c 44	Once the library reports that a deletion will bind future readers, no reader admitted afterwards receives that content, within the stated number of faults.	SECRET-13
+evidence c 45	After discarding history, a replica never gives a late or new operation a decision contrary to the one full history would give.	FORGET-1
+evidence c 46	Discarding history never makes an operation wait that would have been accepted with full history.	FORGET-2
+evidence c 47	Receiving an old original again never brings back content whose deletion or exclusion the replica had already applied before discarding history.	FORGET-3
+evidence c 48	What a participant writes next lands in the same place whether or not their device has discarded history.	FORGET-4
+evidence c 49	Every guarantee that holds after discarding history once also holds after discarding it repeatedly, including when operations were still waiting each time.	FORGET-5
+evidence c 50	If two devices each hold part of the evidence for a decision and both discard history, their later merge still reaches that decision.	FORGET-6
+evidence c 51	A participant can check that a shortened history follows from the facts it claims to represent without trusting whoever shortened it.	FORGET-7 JOIN-2
+evidence c 52	Content is discarded only when no later action the document's rules allow could make it visible again.	FORGET-11
+evidence c 53	Before discarding evidence, the application can learn which kinds of late operation the device will no longer be able to decide alone.	FORGET-13
+evidence c 54	A device detects that its stored shortened history was altered, truncated, replaced by an older version, or taken from another document.	LOCAL-5 JOIN-8
+evidence c 55	Once a contribution is shared, checking it never requires further help from its author.	GO-19
+evidence c 56	Supplying missing evidence about an old creation reveals to the recipient no content they are not entitled to read.	SECRET-16
+evidence c 57	Retained storage per device has a published bound in terms of live content, past creations, participants and supported absence, checked by measurement.	COST-3
+evidence c 58	A newly admitted reader can check the document from its own starting trust, without any existing member's memory, private state or old access.	JOIN-2 JOIN-4
+evidence c 59	Whether an operation is accepted never depends on whether the participant deciding may read its hidden content.	MERGE-13
+evidence c 60	Two readers entitled to a creation's content can never be led to accept different content for it.	CHEAT-6
+evidence c 61	The library describes a verified document as complete only relative to named reports of what others had seen.	KNOW-10
+evidence c 62	A new reader with one honest member's account of what exists detects any offered document that omits part of that account.	JOIN-6
+evidence c 63	A new reader can tell a member's account made for this request from an older one replayed to them.	JOIN-7
+evidence c 64	Authority to admit a reader gives no power to vouch that the document shown to them is correct.	JOIN-5
+evidence c 65	Permission granted for one reader, document part and membership change has no effect when presented for any other.	EDIT-7
+evidence c 66	An honest device never sends a reader content, in any form that reader could open, that restrictions known to the device withhold from them.	SECRET-7 SECRET-13
+evidence c 67	Granting a reader access reveals nothing from drafts, rejected proposals or abandoned attempts.	SECRET-15
+evidence c 68	Two histories that differ only in content withheld from a reader look the same to that reader, apart from the published list of disclosed facts.	SECRET-7 SECRET-8
+evidence c 69	Two runs with the same packet sizes, timing and routing look the same to the relay whatever the content, targets, permissions or decisions.	SECRET-1 SECRET-2 SECRET-3 SECRET-4
+evidence c 70	For author, current member, new member, removed member and relay, the library publishes everything each can learn beyond the content they may read.	SECRET-5
+evidence c 71	A removed reader cannot open anything an honest member first sends after learning of the removal, including writing queued earlier.	SECRET-17
+evidence c 72	Access to one independent part of a document gives no ability to read another part.	SECRET-7 SECRET-10
+evidence c 73	An operation that ties together two parts declared independent is refused or visibly makes them dependent, never silently accepted.	GO-17
+evidence c 74	Each data type states which facts about hidden content its accept-or-refuse decisions depend on.	TYPE-15
+evidence c 75	A reader can be told that specific earlier writing by an author is missing while later, independent writing is already in effect.	KNOW-12
+evidence c 76	An application can require that chosen changes take effect together or in the order observed, accepting that they may wait for one another.	APP-3
+evidence c 77	For every guarantee that depends on a number of faults, the library states how many independently failing participants it needs and what counts as one failure.	KNOW-18
+evidence c 78	The specification is failed by an implementation that refuses or delays everything.	PROOF-3
+evidence c 79	For every kind of fact kept after discarding history, some check fails when only that fact is dropped.	PROOF-14
+evidence c 80	The convergence proof covers views that shrink when restrictions or conflicts arrive, as well as views that only grow.	MERGE-10 PROOF-4
+evidence c 81	Every published guarantee says whether it was proved for the running code, proved for a model, or tested on a finite set of cases.	PROOF-9
+product 1	After sudden loss of the running program, reopening without a network must reproduce every edit that had been reported as saved.	LOCAL-2 LOCAL-3
+product 2	Once every edit that a received edit depends on has arrived, in whatever order, it must take effect without any further message.	GO-2
+product 3	An interrupted multi-step change, such as removing a participant, must never read as finished or as a smaller change that did finish.	RIGHTS-26
+product 4	The library must never start an empty document where any trace of an existing one for the same identity survives on the device.	LOCAL-5
+product 5	Stored data that cannot be read must never be silently left out of a document that is opened for editing.	LOCAL-5
+product 6	The library must tell the application whenever local storage cannot currently keep edits (refused, full, or liable to be cleared by the system).	KNOW-5
+product 7	A means of opening content must never be destroyed while the device keeps content that only it can open and that someone is still entitled to read.	FORGET-12
+product 8	Two running or restored copies of one device's storage must never cause two different edits to be accepted under one identity.	EDIT-2 EDIT-3
+product 9	Editing on a restored or cloned copy of a device's storage must not reveal anything about content that either copy has already encrypted.	SECRET-22
+product 10	When two copies of one device that both wrote meet again, unsent writing that exists on only one of them must not disappear without notice.	EDIT-2 EDIT-4 LOCAL-12
+product 11	A device must refuse to treat as current any shared history or membership older than what it has already seen.	JOIN-8 RIGHTS-12 RIGHTS-13
+product 12	Sending an edit again after a lost reply must never result in two different accepted versions of that edit.	EDIT-1 EDIT-11
+product 13	A failure message that is not authenticated must never cause a device to replace or give up an edit it has already sent.	CHEAT-10
+product 14	Once a participant's removal is complete, no device may apply an edit from them that had not been accepted before the removal.	RIGHTS-7
+product 15	An edit made offline by a still-authorized participant, before it learned of a membership or key change, must be admitted once that participant reconnects.	RIGHTS-24
+product 16	A removed participant's device must be able to learn that it was removed, not merely see that nothing new arrives.	RIGHTS-32 KNOW-10
+product 17	A device holding two accepted edits that claim one identity with different content must report it, however much local history it has shortened.	CHEAT-1 FORGET-10
+product 18	A contradiction traced to one participant's edits must not stop a device from editing, sending, or receiving everyone else's edits.	GO-13 GO-1 CHEAT-3
+product 19	A deletion or reference must take effect only on the creation its author saw, never on another creation that carries the same identity.	EDIT-4 EDIT-3
+product 20	Participants holding contradictory edits must be able to reach one agreed document, with every disputed text still readable by them.	GO-14
+product 21	Contradictory originals must be detected before any of them is removed.	FORGET-10
+product 22	A replacement for removed history must equal exactly what was accepted up to its stated point, deletions included.	FORGET-7 MERGE-11 JOIN-2
+product 23	If another eligible participant exists, a wrong replacement made by one participant must be detected before the originals it covers are removed.	FORGET-8 FORGET-7
+product 24	A replacement must not lead to removal of originals if any supported device could not install it within that device's version and limits.	FORGET-9
+product 25	Cleanup may delete only records whose exact contents are already in durable storage in another form.	FORGET-9
+product 26	A read that fails, times out or is refused must never be taken as evidence that a record was removed or never existed.	KNOW-2
+product 27	Elapsed time or silence must never be taken as evidence that a participant has seen an edit.	KNOW-2 FORGET-2
+product 28	Catching up through a replacement must leave every unsent local edit present and still waiting to be sent.	JOIN-10 LOCAL-12
+product 29	A still-authorized device must be able to catch up however long it was away and however much history was removed meanwhile.	JOIN-10
+product 30	It must stay possible to shorten history in a document that only one device uses, however long that lasts.	FORGET-16
+product 31	After history is shortened, an edit that was already accepted must never be sent or counted again as a new edit.	EDIT-1 FORGET-3
+product 32	Undo must revert only actions of the actor and session the application names, never received edits or the library's own maintenance.	UNDO-1 UNDO-3 FORGET-4
+product 33	Reaching any size or history limit must never make existing content impossible to open, edit or export.	COST-11 COST-12
+product 34	Shortening history must finish at every history size, even when interrupted repeatedly at intervals shorter than the whole job.	FORGET-18
+product 35	The state a device must keep must be bounded by current content plus unsettled edits, not by the number of edits ever made.	COST-3
+product 36	When a limit stops something, the library must report which limit it was, how much was needed and how much is allowed.	KNOW-14
+product 37	The library must let an application group several changes so that a crash leaves either all of them or none.	EDIT-9 LOCAL-3
+product 38	Reading, editing and exporting on a device that already holds the document must never wait for a network reply.	LOCAL-1 LOCAL-15
+product 39	The work a device does to accept, send or receive one edit must not grow with the number of past edits.	COST-1
+product 40	Work the library starts by itself must not delay typed input by more than 100 ms.	COST-9
+product 41	The number of network round trips needed to catch up must not grow one for one with the number of missed edits.	COST-14
+product 42	The time to open a document must be bounded by its current size and unsettled edits, not by its age.	COST-2
+product 43	Sending, receiving and shortening must all keep making progress while participants edit without pausing.	FORGET-18
+product 44	The work the relay does for one request must not grow with the document's accepted history.	COST-16
+product 45	The library must let an application tell an edit saved only on this device from one accepted into shared history.	KNOW-5 LOCAL-12
+product 46	The library must not report a device as up to date when it knows only that nothing more was offered to it.	KNOW-10
+product 47	Every stopped or refused condition must say whether it was no answer, a refusal, disagreeing evidence, outdated software, a limit, or something another device or person must do.	KNOW-14
+product 48	The library must report separately whether another copy of the ciphertext exists and whether another way to open it exists.	JOIN-18
+product 49	For two documents alike in every declared visible fact (sizes, times, senders, membership), the relay must be unable to tell their contents apart.	SECRET-1 SECRET-2 SECRET-3 SECRET-4
+product 50	No content, content key or reusable credential may appear in any error, log or diagnostic that the library produces.	SECRET-27
+product 51	The library must never write readable content to persistent storage, including crash logs and derived indexes.	SECRET-27
+product 52	Where unlocking with an outside secret is chosen, a thief with a full copy of a locked device's storage must be unable to read its content.	SECRET-28
+product 53	After every device is lost, surviving ciphertext and a surviving recovery secret must be enough to restore readable content without any earlier device taking part.	JOIN-13
+product 54	Replacing an exposed recovery secret must make content written afterwards unreadable with the old secret.	JOIN-17
+product 55	Who created each surviving piece of content must stay verifiable after history is shortened, keys change or the service is replaced.	FORGET-21
+product 56	A backup assembled by someone else must be refused unless its origin is bound to a secret held by the person restoring it.	JOIN-15 JOIN-16
+product 57	When local erasure reports completion, no content, crash-log entry, derived copy or usable key for that document may remain in the library's storage on that device.	SECRET-29
+product 58	An erased document must not come back unless someone creates it or joins it again.	LOCAL-17
+product 59	Software that does not understand a stored or received format must refuse it without changing it.	EVOLVE-1
+product 60	A format change must not lose or strand an edit written by an older copy of the software that is still running.	EVOLVE-4
+product 61	Edits made offline on an older version must still be admitted after other participants have moved to a newer format, once that device updates.	EVOLVE-4
+product 62	A new stored or sent format must not be written in production until the release one would roll back to can read it.	EVOLVE-9
+product 63	An edit made in one document must never be stored in or sent to another document, including while closing, retrying or failing.	LOCAL-13
+product 64	A key change, erasure or clean-up must never rely on a time limit to conclude that another running copy has stopped writing.	KNOW-2
+product 65	If two devices independently create an object under the same application-chosen name, everything each device put in it must survive the merge.	MAP-2
+product 66	A device whose clock is wrong by up to two minutes must still be able to send and receive.	COST-18 COST-19
+product 67	A temporary failure, or a race between honest devices, must not stop synchronization or maintenance until a person intervenes.	GO-22
+product 68	Readable content must be exportable offline from any device that holds it, including after synchronization has stopped on contradictory evidence.	LOCAL-15
+product 69	There must be an export that restores the same document, with identities and unsent edits intact, so that it still merges with other copies.	LOCAL-16
+product 70	Every claimed property must come with a check that has been shown to fail when that property is deliberately broken.	PROOF-8 PROOF-1
+product 71	Speed and completion claims must be checked at history sizes at least as large as real use has reached.	PROOF-12 PROOF-13
+applications 1	An application author can define a data type the library's authors did not anticipate, including its operations and its result when operations happen at the same time, without modifying the library.	TYPE-18
+applications 2	When one person deletes an item while another edits it, the author of the data type chooses whether it stays deleted, returns, or is archived with the edit.	TYPE-12
+applications 3	A data type built by combining types that converge also converges.	TYPE-6
+applications 4	Concurrent changes to parts of an item that its type declares independent both take effect.	TYPE-7
+applications 5	Values that a type declares inseparable never appear in a combination that no participant wrote.	TYPE-8
+applications 6	An amount changed by adding and subtracting reflects every accepted change exactly once.	SUM-1 FORGET-3
+applications 7	When people replace the same value without having seen each other's change, the application can obtain every competing value until someone who has seen them chooses.	REG-2 APP-4
+applications 8	Any computed value that decides whether an operation is accepted is identical on every supported platform and release.	MERGE-1 TYPE-20 EDIT-13
+applications 9	A structure declared to be a hierarchy remains one after any set of concurrent moves.	TREE-1 TREE-2 TYPE-13
+applications 10	An item moved concurrently to different places ends in exactly one of them.	MOVE-1
+applications 11	Runs of text that two people type at the same place do not come out mixed together.	SEQ-3
+applications 12	For a span attached to content, the author of the data type can state whether content inserted at each edge becomes part of it.	MARK-3 MARK-4
+applications 13	A reference to a place or item keeps identifying the same place or item after other people's changes.	UNDO-8 UNDO-9
+applications 14	A reference to something deleted is reported as referring to something deleted, and never resolves to anything else.	UNDO-8 UNDO-9 FORGET-1
+applications 15	When a type declares that equal application-supplied keys mean one item, replicas that independently create that key end with one item.	TYPE-11
+applications 16	Items created independently remain separate even when their contents are equal, unless their type declares otherwise.	TYPE-10
+applications 17	Changes submitted as one unit are visible together or not at all to every participant entitled to all of them.	EDIT-9
+applications 18	Where merging separately valid changes breaks a rule the type declares, every replica holding those changes reports the same violation.	TYPE-24
+applications 19	An operation can record which state it was decided on, so that every replica applies the type's rule for decisions made on outdated state.	APP-6
+applications 20	For a claim that only one person may hold, two different people are never both told that their claim is final.	CLAIM-2
+applications 21	No accepted set of changes takes an amount past a limit that its type declares as strict.	CLAIM-3
+applications 22	The application can tell a result that work not yet seen could still overturn from one that no future work can overturn.	KNOW-6
+applications 23	A result reported as final never changes afterwards.	KNOW-7
+applications 24	While one operation waits for other participants, its author can continue making changes that do not depend on it.	CLAIM-5
+applications 25	A claim whose holder never returns eventually stops preventing others from taking the item.	CLAIM-4
+applications 26	The application can learn, for each of its own operations, whether it exists only on this device, has been shared, or has been refused.	KNOW-5
+applications 27	A withheld or refused operation reports whether the cause is missing evidence, missing permission, a broken rule, or a version this replica does not understand.	KNOW-14
+applications 28	The author of a refused operation can recover the content it carried.	LOCAL-6
+applications 29	Repeating a submission under the same caller-supplied request name takes effect once.	EDIT-12
+applications 30	The application can tell a change it is seeing for the first time from one replayed after a restart, reinstall or catch-up.	KNOW-13
+applications 31	The application can distinguish 'nothing is there' from 'something is there that has not arrived, has not been loaded, or may not be read'.	KNOW-8
+applications 32	A total, count or search result computed from partly loaded data is marked as incomplete.	KNOW-9
+applications 33	Reading shows no change without either the changes it depended on or a mark that they are missing.	APP-3 KNOW-12
+applications 34	The work and data transfer needed to open one item do not grow with the amount of unrelated content or history in the same space.	APP-5
+applications 35	The work of telling an application what changed is proportional to the change, not to the size of the document.	COST-15
+applications 36	A participant granted only some items of a shared space cannot tell apart two states that differ only in the contents, not the size, of items withheld from them.	SECRET-7 SECRET-10
+applications 37	A participant permitted only certain kinds of operation cannot cause any other kind to be accepted by an honest replica.	RIGHTS-1 RIGHTS-2
+applications 38	A type can restrict changes to an item to the person that item belongs to, and honest replicas enforce this.	RIGHTS-17
+applications 39	Someone admitted only to add entries cannot tell apart two collections that differ only in other people's entries.	OPEN-1
+applications 40	Where an application offers anonymous contribution, readers cannot tell whether two submissions came from one person or two, beyond what the submissions themselves say.	OPEN-2
+applications 41	For every data type, the library can report what each operation reveals to each audience before an author ships the type.	SECRET-5
+applications 42	Each statement about what a type hides is tested by comparing runs that differ only in the information said to be hidden.	PROOF-17
+applications 43	The library refuses a data type whose evaluation needs information that some intended replica is declared not to have.	TYPE-17
+applications 44	After someone is removed, the application can list which items that person had been able to read.	APP-8
+applications 45	Collaborators given a released draft cannot tell apart two drafting histories that ended in the same released text.	SECRET-25 LOCAL-7 LOCAL-8
+applications 46	Moving an item to a space with different readers does not reveal its earlier contents to them unless the mover asks for that.	SECRET-25
+applications 47	Moving an item between spaces never leaves it absent from both once the interrupted device resumes.	LOCAL-14
+applications 48	A person can share a chosen summary of items with someone who cannot read those items.	OPEN-4
+applications 49	Short-lived shared signals such as cursors, typing notices and drag previews add nothing to the history that honest replicas retain.	COST-17
+applications 50	An accepted change made by a software agent identifies the agent, and cannot be presented as made directly by the person it works for.	APP-7
+applications 51	Authority handed to an agent stops producing accepted changes when the authority of whoever granted it ends.	RIGHTS-18
+applications 52	All changes from one agent run can be withdrawn together without removing changes other participants made.	OPEN-8
+applications 53	The author of a data type can state what undo does when someone else has since changed the same part.	UNDO-6
+applications 54	Content a person signed off remains exactly the content they were shown, whatever changes arrive later.	OPEN-6
+applications 55	A person can prove to an outsider who wrote one record and that it is unaltered, without giving access to other records.	OPEN-5
+applications 56	Anyone relying on an audit trail can detect that an entry earlier than one shown to them has been left out.	OPEN-7
+applications 57	An item under a declared retention duty is not discarded by deletion or history clean-up on any honest replica until that duty ends.	FORGET-22
+applications 58	Every honest replica that learns of an erasure eventually becomes unable to reproduce the erased content.	SECRET-30
+applications 59	A replica that does not understand a newer field or data type keeps it intact when editing the same item.	EVOLVE-1
+applications 60	A replica holding changes it cannot interpret marks the affected results as not fully understood.	EVOLVE-5
+applications 61	Replicas that accept the same operations never reach different results because they run different releases.	EVOLVE-2 EVOLVE-3
+applications 62	Work recorded offline under an older release remains deliverable after the application is upgraded.	EVOLVE-4
+applications 63	Introducing a stricter rule for new changes does not remove content already accepted under the earlier rule.	EVOLVE-2
+applications 64	A newly added operation that needs information already discarded reports that it cannot be answered, and never returns a wrong result.	FORGET-20
+applications 65	An operation that makes one author-supplied data type fail leaves unrelated content in the space usable.	TYPE-21 TYPE-22
+applications 66	No single received operation can make a replica use more time or memory than the limit declared for its type.	COST-4
+applications 67	A flood of submissions from contributors with limited rights does not prevent members' changes from being accepted.	GO-8
+applications 68	Participants who contribute and never return cannot permanently prevent the others from reclaiming the storage of old history.	FORGET-15
+applications 69	The time to apply an ordinary edit does not grow with the number of people who have ever contributed.	COST-1
+applications 70	A document's text and structure are usable while its large attachments are still missing.	GO-18
+applications 71	No part of an attachment reaches the application unless it is the part its author attached at that place.	CHEAT-7
+semantics 1	Any two correct replicas that have accepted the same edits, under the same permission facts, show the same document.	MERGE-2 RIGHTS-5
+semantics 2	Two correct replicas offered the same edit, with the history that edit names, reach the same accept-or-refuse decision whatever else each has received.	MERGE-1 KNOW-4
+semantics 3	Receiving an edit again, alone or inside any larger bundle, changes nothing.	MERGE-4
+semantics 4	When two correct replicas conclude that they hold the same edits, they do.	MERGE-8
+semantics 5	No author can make two different creations share a name that later edits use to refer to them.	EDIT-3 EDIT-2
+semantics 6	An accepted edit affects only the creations its author referred to, never another with the same content, name or position.	EDIT-4
+semantics 7	Every edit accepted at one correct replica is eventually accepted at every correct replica that is entitled to it.	GO-9
+semantics 8	An edit that waits for something that never arrives does not delay edits that do not need it.	GO-1 GO-8
+semantics 9	A person's own permitted edit takes effect on their device without waiting for any other party.	LOCAL-1
+semantics 10	Until the facts that fix an edit's meaning are present, the edit is reported as waiting and its effect is not guessed.	KNOW-1
+semantics 11	Every supported type has a written meaning, independent of its implementation, that gives one correct visible result for every possible history.	TYPE-1
+semantics 12	What a correct replica shows always equals the written meaning applied to exactly the edits it has accepted so far.	TYPE-3
+semantics 13	When no two edits were made at the same time, the result equals that of the ordinary unshared version of the type.	TYPE-2
+semantics 14	Accepting an edit to one object never changes what is shown for objects that edit does not touch.	TYPE-5
+semantics 15	Excluding one edit does not exclude a later edit by the same author whose effect does not depend on it.	GO-1
+semantics 16	One order exists over all elements ever inserted in a sequence, including deleted ones, and every view at every replica agrees with it.	SEQ-1
+semantics 17	A newly inserted element appears exactly where its author placed it among the elements the author could see.	SEQ-2
+semantics 18	Two runs typed left to right at the same place at the same time are never mixed together.	SEQ-3
+semantics 19	An insertion made beside an element that others have deleted still lands between that element's surviving neighbours.	SEQ-5 FORGET-1
+semantics 20	No combination of accepted edits leaves a fragment of a character in the text.	TEXT-1
+semantics 21	A saved position keeps its place among the surviving neighbouring characters while others edit.	UNDO-8 UNDO-9
+semantics 22	Applying or removing formatting never changes which characters the text contains.	MARK-1
+semantics 23	Formatting given to a range also covers text that others insert strictly inside that range at the same time.	MARK-2
+semantics 24	When two people give overlapping ranges formatting that cannot coexist, each choice survives outside the overlap.	MARK-5
+semantics 25	An application can declare a kind of mark whose instances coexist on the same text.	MARK-3 MARK-4
+semantics 26	Each kind of mark declares whether text typed at its edge joins it.	MARK-3 MARK-4
+semantics 27	Formatting on a range still applies to text inserted into it after everything the range contained was deleted.	MARK-2 FORGET-1
+semantics 28	Writing a value replaces every value its author had already seen.	REG-1 TYPE-4
+semantics 29	No participant can write a value that later honest writes are unable to replace.	TYPE-14
+semantics 30	A field that keeps competing values shows every value that no accepted write had seen and replaced.	REG-2
+semantics 31	An application can learn that a shown value was chosen over another written at the same time.	APP-4
+semantics 32	If the winning write is later ruled ineligible, every correct replica then shows the same remaining value.	REG-3
+semantics 33	An application can choose, for each set or map, whether an addition or a removal made at the same time prevails.	SET-2
+semantics 34	A removed element does not come back because an addition the remover had already seen is delivered late or again.	SET-1 MERGE-4 FORGET-3
+semantics 35	Removing a value from a set removes every addition of that value the remover had seen, whoever made it.	SET-1
+semantics 36	Changes made at the same time to different keys of one map all survive.	MAP-1
+semantics 37	When two people create content under the same new key at the same time, neither person's content disappears without a report.	MAP-2
+semantics 38	A counter's value equals its starting value plus every accepted change, each counted once.	SUM-1
+semantics 39	If an application can withdraw one participant's contribution, every replica can compute the total without it, however history was shortened.	SUM-2 FORGET-2
+semantics 40	Placing one type inside another keeps the promises of both.	TYPE-6 TYPE-12
+semantics 41	Deleting, clearing or resetting something has one declared effect on changes made to it at the same time.	TYPE-12
+semantics 42	Writing hidden by someone else's concurrent deletion of its container stays recoverable by its author.	LOCAL-6
+semantics 43	An application can declare parts of an object that are always present together or absent together.	TYPE-9
+semantics 44	If an object returns after deletion, everything it contained that was not itself deleted returns with it.	TREE-2 TYPE-13
+semantics 45	Moving an object at the same time in two places never yields two independent copies of it.	MOVE-1
+semantics 46	Moving an object never makes it disappear unless some accepted edit deletes it.	TREE-2 TYPE-13
+semantics 47	An edit to an object's content reaches that object even if it was moved at the same time.	MOVE-2
+semantics 48	No combination of accepted moves places an object inside itself, directly or through others.	TREE-1
+semantics 49	Undo reverses the requesting person's own latest action, not someone else's.	UNDO-1
+semantics 50	Undoing some actions and then redoing the same number restores the values that were there before.	UNDO-2
+semantics 51	Undoing a deletion brings back the same object, so edits others aimed at it still apply.	UNDO-4
+semantics 52	Edits an author committed as one group become visible together at each correct replica, or not at all.	EDIT-9
+semantics 53	An operation over a range or collection declares whether it also applies to members added at the same time.	TYPE-19
+semantics 54	A conditional operation declares whether its condition was settled when written or is judged again as other edits arrive.	TYPE-20
+semantics 55	Rules supplied by an application cannot make replicas disagree without the library detecting it.	TYPE-21 TYPE-22
+semantics 56	The library never describes a rule as guaranteed when two edits, each valid alone, can combine to break it.	TYPE-23
+semantics 57	An application can tell a result that further edits may still change from one that no permitted edit can change.	KNOW-6 KNOW-7
+semantics 58	After history is replaced, a replica answers every later edit exactly as if it had kept all of it.	FORGET-1 FORGET-2
+semantics 59	Catching up from a summary leaves a replica behaving, from then on, exactly as if it had received the individual edits.	MERGE-11
+semantics 60	A participant's false statement about what they have received cannot cause anyone to misapply later edits.	FORGET-17
+semantics 61	One participant who never returns cannot stop stored history from being reclaimed forever.	FORGET-15
+semantics 62	Once every participant holds every edit, stored data is bounded by a declared function of the live content and the number of participants.	COST-3
+semantics 63	An edit ruled ineligible never decides which eligible edit wins.	MERGE-9
+semantics 64	If policy lets an excluded edit become eligible again, every correct replica restores it with the same effect.	RIGHTS-11
+semantics 65	A replica holding part of a document shows for that part what a complete replica shows.	MERGE-12
+semantics 66	A replica can tell an object that does not exist from one it does not hold.	KNOW-8
+semantics 67	Each type states what every participant must learn, about content and about history, in order to merge it.	SECRET-5 TYPE-15
+semantics 68	Software never loses or alters an accepted edit that it does not understand.	EVOLVE-1
+semantics 69	Upgrading software never changes the meaning of an edit already made.	EVOLVE-2
+semantics 70	Each type's written meaning is checked against concrete worked examples, agreed by people, before proofs rely on it.	PROOF-7
+semantics 71	Every premise of a correctness proof is either enforced by the library or listed as an assumption.	PROOF-4
+security 1	The relay cannot learn document content beyond the facts the library publicly declares it exposes, even when the relay deviates from the protocol.	SECRET-1
+security 2	The relay cannot learn which earlier creation an operation affects.	SECRET-2 SECRET-3 SECRET-4
+security 3	For each kind of observer, the library publishes the facts it exposes, such that two histories agreeing on those facts look the same to that observer.	SECRET-5 SECRET-1 SECRET-7
+security 4	The library's own size reduction and history replacement must not make visible sizes depend on whether text from one source matches text from another source.	SECRET-24
+security 5	Nothing visible to someone who may not read a value lets them confirm a guess of that value.	SECRET-8
+security 6	Granting read access states whether earlier and deleted content is included, and the grant gives exactly that access.	SECRET-11 SECRET-12
+security 7	A reader admitted only to the current document learns nothing about content deleted before admission, beyond the declared exposed facts.	SECRET-7
+security 8	Honest software releases content to a reader only when no later evidence, under the declared entitlement rule, could make that release wrong.	SECRET-13
+security 9	Confidentiality limits hold against the pooled knowledge of parties none of whom is individually entitled to the content.	SECRET-9
+security 10	A participant whose read access covers part of a document learns nothing about the content of the other parts.	SECRET-7 SECRET-10
+security 11	Content created by a writer who already knows of a reader's removal cannot be opened by that removed reader.	SECRET-17
+security 12	When several readers are removed at the same time by different people, a writer who knows of all the removals can create content they cannot open together.	SECRET-18
+security 13	After a device renews its secrets and others learn of the renewal, their new content cannot be opened with a copy of the device's earlier secrets.	SECRET-20
+security 14	An application can see, for each device still receiving content, how long it has gone without renewing its secrets.	SECRET-32
+security 15	Secrets taken from one device let the thief act only as that device.	SECRET-21
+security 16	Copying the stored files of a protected, locked device reveals no document content.	SECRET-28
+security 17	If the library reports that a device has erased deleted content, later theft of that device's storage and secrets does not reveal it.	SECRET-29
+security 18	A secret given to a reader never opens a draft or rejected proposal that the reader's grant did not cover.	SECRET-15
+security 19	Any label a person chose, such as a field name, document title or participant name, is hidden from the relay.	SECRET-2 SECRET-3 SECRET-4
+security 20	After honest participants learn of a removal, they give the removed participant no information about later membership or activity.	SECRET-17
+security 21	An application can send short-lived presence, such as cursor position, that is as secret from the relay as document content.	OPEN-11 SECRET-2 SECRET-3 SECRET-4
+security 22	An accepted operation attributed to a device was created by that device.	EDIT-10
+security 23	A participant allowed to read but not to change a document cannot cause any replica to accept a change to it.	RIGHTS-3
+security 24	An operation takes effect at most once, even if another participant re-sends or re-encrypts it.	EDIT-1 MERGE-4
+security 25	A sealed or signed item made for one document or purpose is never accepted for a different one.	EDIT-7
+security 26	No one can craft a stored item that opens successfully to different contents for two authorized readers.	CHEAT-6
+security 27	How a device visibly responds to an item it cannot open reveals nothing about its secrets.	SECRET-23
+security 28	If any part of a multi-part stored item is missing, moved or repeated, readers detect it before treating the item as complete.	LOCAL-5
+security 29	A replacement for history never makes a reader attribute content to someone who did not write it.	FORGET-21
+security 30	One authorized participant cannot make honest replicas permanently discard valid writing by publishing a false replacement for history.	FORGET-8
+security 31	A new reader detects when a supplied document state omits or alters anything covered by evidence obtained independently of its supplier.	JOIN-6
+security 32	A new reader can check that whoever produced the starting state was permitted to do so when they produced it.	JOIN-2 RIGHTS-2
+security 33	No one can present two different founding states as the same document.	JOIN-9
+security 34	An invited reader detects a starting state that differs from, or is older than, what the invitation vouched for.	JOIN-6 JOIN-7
+security 35	Only a participant permitted to change the participant list can cause an honest device to treat someone as a participant.	RIGHTS-20
+security 36	Every key to which honest software encrypts new content belongs to an entry that current readers can inspect.	SECRET-26
+security 37	The devices able to open new content are exactly those permitted by the authority rules, on every replica holding the same evidence.	SECRET-26 SECRET-17
+security 38	When someone is admitted, the key added is verifiably one that the named person controls.	RIGHTS-21
+security 39	A device never encrypts content under a secret chosen by someone outside the current participant list.	SECRET-1 SECRET-26
+security 40	No group of colluding participants can grant more access than honest participants or the founder gave that group.	RIGHTS-4
+security 41	Replicas holding the same evidence reach the same permission decisions, whatever order the evidence arrived in.	RIGHTS-5
+security 42	If an operation would be refused with the author's true knowledge declared, declaring less knowledge does not make it accepted.	RIGHTS-6
+security 43	No statement made by a removed participant after the removal restores that participant's own access.	RIGHTS-12 RIGHTS-13
+security 44	Late or reordered delivery of old statements never restores access that a known, still-valid removal ended.	RIGHTS-12 RIGHTS-13
+security 45	A participant without permission to remove others cannot cause a permitted reader to stop receiving new content.	RIGHTS-16
+security 46	Administrators acting at the same time cannot leave a document permanently without anyone able to manage it.	RIGHTS-14
+security 47	An application can tell an accepted operation that later evidence might still reverse from one that no permitted later evidence can reverse.	KNOW-6
+security 48	Writing that loses eligibility for sharing because of a permission change stays readable and exportable on its author's device.	LOCAL-6
+security 49	A removed device that receives the removal statement tells its user, and stops reporting that it is up to date.	RIGHTS-32
+security 50	An application can require a person's acceptance before they are listed as a participant.	RIGHTS-22
+security 51	A device handed a document state older than one it remembers seeing detects this and does not present it as current.	JOIN-8
+security 52	Two replicas that conclude they are in sync hold the same set of operations.	MERGE-8
+security 53	If the relay shows two participants conflicting histories, they detect it once they exchange evidence made after the split by an independent path.	CHEAT-4
+security 54	When a relay-caused split is discovered, all valid work from every side eventually merges.	CHEAT-5
+security 55	The library never reports a document as current or complete beyond what its evidence supports, naming whom it last compared with and when.	KNOW-10
+security 56	No unauthenticated reply, error or silence from the relay causes a device to discard, or issue differently, work it already recorded.	CHEAT-10
+security 57	Participants holding their copies can continue sharing through a different relay without cooperation from the previous one.	GO-11
+security 58	A missing or never-supplied item delays only operations whose own meaning or permission needs that item.	GO-1
+security 59	One participant's malformed key or membership change cannot permanently stop honest participants from reading each other's new content.	RIGHTS-16
+security 60	Each admitted reader eventually opens everything their grant covers, once they can communicate with an honest holder of it.	JOIN-12
+security 61	Traffic from someone with no permission costs an honest participant at most a stated, bounded amount of storage and work.	COST-7
+security 62	After a participant is removed, their excluded or never-resolvable operations impose at most a stated, bounded ongoing cost on others.	COST-5 COST-6
+security 63	Restoring a device from an older backup does not weaken the secrecy of anything it encrypts before or after the restore.	SECRET-22
+security 64	An honest device restored from an older backup can resume contributing without being permanently excluded for having contradicted itself.	CHEAT-8
+security 65	The service cannot add or replace any means of recovering a person's content secrets.	JOIN-15 JOIN-16
+security 66	Someone with their recovery secret and a complete stored copy can recover everything their grant covered without help from the original service.	JOIN-13
+security 67	The library reports separately which of account access, permission, content secrets and stored copies is missing when recovery cannot proceed.	KNOW-14
+security 68	No one can make two up-to-date devices use an algorithm or stored format that both have retired.	EVOLVE-8
+security 69	A document can move to new cryptographic algorithms while in use, without losing access to retained content.	EVOLVE-7
+security 70	Participants running different supported versions never reach different accepted states from the same evidence.	EVOLVE-3
+security 71	Traffic recorded today stays unreadable to an attacker who later obtains a large quantum computer.	OPEN-10
+security 72	Every advertised security property names its adversary and has a test in which removing its protecting check makes a concrete attack succeed.	PROOF-14
+security 73	Security arguments cover the combined system, including backup, history replacement, joining and key delivery, not only the exchange protocol.	PROOF-10
+security 74	Any newly invented cryptographic construction is independently reviewed against a written security definition before it protects real writing.	PROOF-11
+assurance 1	Every stated property that has conditions comes with a concrete run, checked by the same tool, in which all of its conditions hold at once.	PROOF-1
+assurance 2	Every stated property comes with at least one concrete wrong behaviour that it is shown to reject.	PROOF-1
+assurance 3	At least one small executable system satisfies all the library's safety, secrecy and progress properties together.	PROOF-2
+assurance 4	Each condition on a property is shown to matter by a run that breaks only that condition and also breaks the conclusion. Otherwise the condition is removed.	PROOF-5
+assurance 5	Every assumption that a proved property uses is listed beside the property, separately from what is proved.	PROOF-4
+assurance 6	Every assumption is either enforced by the library at a named check or assigned to a named party outside the library.	PROOF-4
+assurance 7	For each assumption that a restored, faulty or malicious member can break, the specification says which guarantees survive.	PROOF-5
+assurance 8	When two proved results support one claim, the specification also proves that they hold together for the same run, data type and meaning of each name.	PROOF-2
+assurance 9	For any finite set of operations, the specification can be run to produce the expected decision on each operation and the expected readable result.	PROOF-15
+assurance 10	The specification fixes what a reader sees for each set of operations, not only that readers see the same thing.	TYPE-1 TYPE-3 PROOF-6
+assurance 11	The meaning of each data type is written without referring to how the library stores, orders or merges it.	TYPE-1
+assurance 12	With one author and no concurrent edits, every built-in data type behaves exactly like its ordinary non-replicated counterpart.	TYPE-2
+assurance 13	For every pair of operations that can conflict, the specification states every allowed outcome.	TYPE-1
+assurance 14	Accepted, refused, waiting and excluded are distinct, specified outcomes that an application can observe.	KNOW-5 MERGE-1
+assurance 15	Two replicas counted as agreeing give the same observations after any further identical inputs.	MERGE-3
+assurance 16	Every safety claim is published with a progress claim that a library which refuses or ignores everything would fail.	PROOF-3
+assurance 17	Every claim that something eventually happens names the deliveries, retries and processing steps it relies on.	PROOF-4
+assurance 18	Every safety claim holds in runs where delivery stops, repeats, reorders or omits anything at any point.	PROOF-16 KNOW-1
+assurance 19	Claims that cover a faulty member hold for anything its keys can sign, not only for what the library's own editing functions would produce.	MERGE-5
+assurance 20	Crash, restart from a backup and two running copies of one device are events in the model, not exclusions.	PROOF-16
+assurance 21	Every behaviour of the shipped library that the model leaves out is listed by name next to the claims it affects.	PROOF-9
+assurance 22	The specification states the result for members running any combination of supported released versions.	EVOLVE-2
+assurance 23	Every confidentiality claim is a statement about pairs of histories: this reader's complete view is the same for both.	SECRET-7 SECRET-1
+assurance 24	A reader's view in a confidentiality claim includes everything it received over time, not only the current state.	SECRET-7
+assurance 25	What each reader may learn is written down as an explicit function of the history.	SECRET-5
+assurance 26	Every choice that the specification leaves open is shown not to depend on hidden content in the shipped library.	PROOF-17
+assurance 27	The relay's view in a confidentiality claim includes which items a device refuses, retries or requests.	SECRET-23
+assurance 28	Every claim of secrecy against someone without keys is a numerical bound in terms of named primitives, members, messages and key uses.	PROOF-10
+assurance 29	A result that treats encryption as perfect is labelled that way and never reported as secrecy against real attackers.	PROOF-9
+assurance 30	Where a claim relies on a short name standing for exactly one content, it says a clash is infeasible to find, not impossible.	PROOF-4
+assurance 31	After any supported discarding of history, every supported later input gives the same observations as if nothing had been discarded.	FORGET-3 FORGET-1 FORGET-2
+assurance 32	The later inputs covered by the discarding claim include edits made earlier by members who had not heard of the discarding.	FORGET-1 FORGET-2
+assurance 33	The discarding claim holds when members discard repeatedly, at different times and in different amounts.	FORGET-1 FORGET-5 FORGET-6
+assurance 34	For each level of discarding, the library states which late inputs it still supports, in terms an application can check.	FORGET-13
+assurance 35	Authenticity, validity, correct derivation, completeness, freshness and secrecy of replaced history are each claimed and supported separately.	JOIN-1
+assurance 36	Every resource claim names the quantity, the input sizes it grows with, and who can make those inputs grow.	COST-3 COST-5 COST-6
+assurance 37	Every work limit holds for the most expensive input that any member it covers can sign.	COST-4
+assurance 38	Processing any bytes that a peer or relay can send finishes within the stated time and memory limits.	COST-4
+assurance 39	Every byte sequence the library accepts stands for exactly one operation in the specification.	EDIT-13
+assurance 40	Each published guarantee says whether it was proved of the shipped code, proved of a model, or only tested.	PROOF-9
+assurance 41	The definitions used to check the shipped library's behaviour are the same definitions the proofs are about.	PROOF-8
+assurance 42	Checks of the shipped library compare refused and waiting edits, hidden state and behaviour after reload, not only readable text.	PROOF-8
+assurance 43	The comparison between model and library is shown to catch a planted disagreement in every kind of observation it claims to cover.	PROOF-8
+assurance 44	At least one check of each headline guarantee uses an expected answer that does not come from the library's own code.	PROOF-6
+assurance 45	Every shipped build on every supported platform is compared with the specification.	PROOF-8 EDIT-13
+assurance 46	Unchecked code around the proved part, such as storage and networking, is listed with the exact behaviour the proof needs from it.	PROOF-4 LOCAL-2
+assurance 47	On every release, all proofs behind published guarantees are re-checked from source with no unfinished step.	PROOF-19
+assurance 48	A step accepted on the word of a solver or compiled program, without being re-checked, is named in the claim that depends on it.	PROOF-4
+assurance 49	Each claim names the exact versions of the specification, shipped code and checking tools it was established with.	PROOF-19
+assurance 50	Any change to the meaning of a published guarantee, including through a definition it uses, is shown to a reviewer as a change to that guarantee.	PROOF-18
+assurance 51	Someone who did not write a property confirms that it says what was intended, using concrete worked examples.	PROOF-7
+assurance 52	When the shipped library breaks a stated property, weakening the property requires a recorded decision by the project's owner.	PROOF-18
+assurance 53	A result from trying a limited number of cases states its limits and is not called a proof.	PROOF-9
+assurance 54	A claim that something is impossible names the class of designs it covers.	PROOF-2
+assurance 55	An application-supplied data type receives only the guarantees whose obligations it has been shown to meet, and the library reports which.	TYPE-25
+assurance 56	A document built from several data types keeps every guarantee its parts have, except those the specification names as lost.	TYPE-6
+assurance 57	Each judgement about an edit is specified as either permanent or open to change by later information.	MERGE-10 KNOW-6
+assurance 58	Each confidentiality claim is also tested by running both histories through the shipped library and comparing everything the reader receives.	PROOF-17
+assurance 59	An outsider can repeat every check behind a published guarantee using only published material.	PROOF-19
+assurance 60	The public description of each guarantee states which members, relay behaviours and faults it does not cover.	PROOF-9
