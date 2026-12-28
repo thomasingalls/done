@@ -12,11 +12,11 @@ structure Item where
   gone : Option Nat := none
   settled : Bool := true
   deriving DecidableEq
-/-- `away` is the supported absence, and `undo` how long a deletion can be undone, both in days.
+/-- `away` is the supported absence, for ever unless the application says how long, and `undo` how long a deletion can be undone, both in days.
     Everything ever written in note `n` has to be kept until day `duty n`. -/
 structure Doc where
   today : Nat
-  away : Nat := 30
+  away : Option Nat := none
   undo : Nat := 7
   duty : Nat → Nat := fun _ => 0
   people : List Nat := [1]
@@ -25,7 +25,7 @@ structure Doc where
 def recent (d : Doc) (days : Nat) (i : Item) : Bool := i.gone.all fun g => decide (d.today ≤ g + days)
 def held (d : Doc) (i : Item) : Bool := decide (d.today < d.duty i.note)
 /-- Unsettled, or shown, or gone so lately that someone within the supported absence may not know. -/
-def needed (d : Doc) (i : Item) : Bool := !i.settled || recent d d.away i
+def needed (d : Doc) (i : Item) : Bool := !i.settled || d.away.all fun a => recent d a i
 def counted (d : Doc) : List Item := d.past.filter fun i => needed d i || recent d d.undo i || held d i
 /-- What a device, a relay or an archive still keeps. -/
 abbrev Keeper := Doc → List Item
@@ -34,7 +34,7 @@ def tidy : Keeper := fun d => if d.past.length ≤ 2 * (counted d).length then d
 /-- Tidies up without asking about any duty. -/
 def hasty : Keeper := fun d => d.past.filter (needed d)
 /-- Many things by one person, all still shown or all gone since the same day. -/
-def many (c : Nat) (gone : Option Nat) : Doc := { today := 400, past := (List.range (c + 1)).map fun n => { name := n, author := 1, gone } }
+def many (c : Nat) (gone : Option Nat) : Doc := { today := 400, away := some 30, past := (List.range (c + 1)).map fun n => { name := n, author := 1, gone } }
 
 /-- Everything needed is there. The whole stays within a fixed multiple of the people and of what is shown, unsettled, recent, undoable or under a duty. -/
 def COST_3 (k : Keeper) : Prop := (∀ d, ∀ i ∈ d.past, needed d i = true → i ∈ k d) ∧
@@ -62,7 +62,14 @@ theorem FORGET_22_met : FORGET_22 tidy := by
     simp [held, h day List.mem_cons_self]
 theorem FORGET_22_broken : ¬ FORGET_22 hasty := fun all =>
   let old : Item := { name := 1, author := 1, gone := some 0 }
-  absurd (all { today := 0, duty := fun _ => 500, past := [old] } [100] old (by simp) (by simp)) (by decide)
+  absurd (all { today := 0, away := some 30, duty := fun _ => 500, past := [old] } [100] old (by simp) (by simp)) (by decide)
+/-- Where the application set no limit, whatever a late edit could be about is still there, however long ago it went. -/
+def FORGET_23 (k : Keeper) : Prop := ∀ d, d.away = none → ∀ i ∈ d.past, i ∈ k d
+theorem FORGET_23_met : FORGET_23 tidy := fun d no i m => tidy_keeps m (by simp [needed, no])
+/-- Forgets after ninety days when nobody chose anything. -/
+theorem FORGET_23_broken : ¬ FORGET_23 fun d => tidy { d with away := some (d.away.getD 90) } := fun all =>
+  let note (n : Nat) : Item := { name := n, author := 4, gone := some 0 }
+  absurd (all { today := 120, past := [note 1, note 2, note 3] } rfl (note 1) (by simp)) (by decide)
 def wrote (w : Nat) (l : List Item) : List Item := l.filter (·.author = w)
 /-- Those who remain clear out what a removed person wrote. A fixed number of things may stay, besides what is under a duty. Of what others wrote,
     everything needed or under a duty stays. -/

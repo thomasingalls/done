@@ -260,10 +260,22 @@ def RIGHTS_10 : Prop := (∀ h x n, OneName (.said x :: h) → ¬ Accepted L (.s
   ∀ h d y n, Said h y → Accepted L h y → (∀ z, Under h y z → z.author ≠ d.who) →
     (n ∈ y.erases → L.cell (L.on (.rule d :: h)) n ≠ .present ∧ L.cell (L.on (.rule d :: h)) n ≠ .hidden) ∧
     (n ∈ y.hides → (∀ z, Said h z → y.name ∉ z.reverses) → L.cell (L.on (.rule d :: h)) n ≠ .present)
-/-- A later permission restores exactly what an earlier refusal took. That is the first half of the line only. A deletion that
-    counts again hides its item again, along with whatever others wrote in it meanwhile. -/
-def RIGHTS_11 : Prop := ∀ h d a, a.allow = true → d.allow = false → d.turn < a.turn → About a d.who d.part d.kind →
-  ∀ e, Accepted L (.rule d :: .rule a :: h) e ↔ Accepted L (.rule a :: h) e
+/-- A later permission restores exactly what an earlier refusal took. And whoever writes in an item knowing that a deletion of it was refused
+    is not undone by that deletion: whatever arrives later, as long as their act counts, the item can be hidden only by something else. -/
+def RIGHTS_11 : Prop := (∀ h d a, a.allow = true → d.allow = false → d.turn < a.turn → About a d.who d.part d.kind →
+    ∀ e, Accepted L (.rule d :: .rule a :: h) e ↔ Accepted L (.rule a :: h) e) ∧
+  ∀ steps me n new, let h := taken steps; let e := L.write me (L.live me L.start steps) n new
+    (∀ m c', L.write me (L.live me L.start (steps.map (swapStep m c'))) n new = e) ∧
+    (OneName h → (∀ x, Acted h x → x.name < new) → L.cell (L.on h) n = .present → (∀ x, Said h x → x.name = n → Allowed h me x.part .write none) →
+      (e.author = me ∧ e.name = new ∧ n ∈ e.needs ∧ Accepted L (.said e :: h) e) ∧
+      ∀ later, let k := .said e :: h ++ later
+        OneName k → Accepted L k e → L.cell (L.on k) n = .hidden → ∃ y, Said k y ∧ Accepted L k y ∧ n ∈ y.hides ∧ ¬ (Said h y ∧ Refused L h y))
+/-- Whoever removes somebody can choose that everything by them goes, whatever they made and whenever. That whoever chooses it is told first
+    what else would change is not shown here. What that person had deleted is on view again, which `RIGHTS_10` allows. -/
+def RIGHTS_33 : Prop := ∀ steps me w p t, let h := taken steps; let d := L.discard (L.live me L.start steps) w p t
+  (d.turn = t ∧ About d w p .write ∧ d.allow = false ∧ d.known = []) ∧
+  (w ≠ founder → (∀ r, Ruled h r → About r w p .write → r.allow = true → r.turn ≤ t) →
+    ∀ e, e.author = w → e.part = p → Refused L (.rule d :: h) e)
 /-- An old permission that arrives late gives nothing back. -/
 def RIGHTS_12 : Prop := ∀ h a d e, CutOff h e d → a.turn ≤ d.turn → About a e.author e.part .write → ¬ Accepted L (.rule a :: h) e
 /-- Nobody but the founder can take away, or give, the right to read or write. -/

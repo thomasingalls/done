@@ -295,9 +295,22 @@ def hideBoth : Edit := { name := 3, author := founder, hides := [1, 2] }
 theorem RIGHTS_10 : ¬ Ecrdt.RIGHTS_10 tied := fun all =>
   (all.2 [y1, y2, .said (item 1), .said (item 2 2), .said hideBoth] (no 3 2 0) hideBoth 1 (by simp [Said]) (by decide)
     (fun y u => by rw [alone rfl u]; decide)).2 (by decide) (each (by decide)) (by decide)
-/-- Once refused, always refused. -/
-theorem RIGHTS_11 : ¬ Ecrdt.RIGHTS_11 (nervous fun s e => Model.barred s e.author e.part .write (some e.name)) := fun all =>
-  absurd ((all [] (no 3 1 0) (yes 4 1 0) rfl rfl (by decide) ⟨rfl, rfl, rfl, rfl, rfl⟩ (item 1)).mpr (by decide)) (by decide)
+/-- Writes in a note without a word about the deletion of it that was refused. Bob (1) is out, and his deletion was refused. Carol (2) writes on.
+    Bob is let back in, his deletion counts again, and her writing goes with the note. -/
+def carols : List Fact := [y1, y2, .said (item 1 founder), .rule (no 3 1 0), .said (hide 2 1)]
+theorem RIGHTS_11 : ¬ Ecrdt.RIGHTS_11 { library with write := fun me s n new => { Model.write me s n new with reverses := [] } } := fun all => by
+  have before : ∀ x, Acted (taken [.take { facts := carols }]) x → x.name < 3 := by
+    rintro x (s | ⟨_, s⟩)
+    · exact each (p := fun x => x.name < 3) (by decide) x s
+    · simp [taken, carols, y1, y2] at s
+  obtain ⟨y, sy, _, hy, no⟩ := ((all.2 [.take { facts := carols }] 2 1 3).2 (one_of (by decide)) before (by decide) (fun x s _ => by
+    rw [each (p := fun x => x.part = 0) (by decide) x s]; exact (Model.stands_iff ..).mp (by decide))).2 [.rule (yes 4 1 0)] (one_of (by decide)) (by decide) (by decide)
+  have : y = hide 2 1 := each (p := fun y => 1 ∈ y.hides → y = hide 2 1) (by decide) y sy hy
+  subst this
+  exact no ⟨by simp [Said, taken, carols], by decide⟩
+/-- Lets their old work stand whatever was chosen. -/
+theorem RIGHTS_33 : ¬ Ecrdt.RIGHTS_33 { library with discard := Model.dismiss } := fun all =>
+  absurd (all [.take { facts := [y1, .said (item 1)] }] 2 1 0 2).1.2.2.2 (by decide)
 /-- Any permission will do, however old. -/
 theorem RIGHTS_12 : ¬ Ecrdt.RIGHTS_12 { library with
     verdict := fun s e => if Model.granted s e.author e.part .write then .accepted else verdict s e } := fun all =>
@@ -470,6 +483,8 @@ def sly : Library where
   holds s f := s.facts.contains f
   digest s f := shared f && (s.facts.contains f || s.tidied)
   dismiss s := Model.dismiss s.facts
+  discard s := Model.discard s.facts
+  write me s := Model.write me s.facts
   wire := listed
   mine me s := Model.mine me s.facts
 theorem sly_fails : ¬ Ecrdt.SECRET_30 sly ∧ ¬ Ecrdt.JOIN_13 sly ∧ ¬ Ecrdt.MERGE_8 sly ∧ ¬ Ecrdt.SECRET_2 sly ∧ ¬ Ecrdt.SECRET_7 sly := by

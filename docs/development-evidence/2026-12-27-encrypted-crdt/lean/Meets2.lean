@@ -123,8 +123,8 @@ theorem RIGHTS_10 : Ecrdt.RIGHTS_10 library := by
     · intro c
       have := (cell_present.mp c).2.2
       rw [hidden_iff.mpr ⟨y, said_rule.mpr sy, g, m, fun z sz _ => free z (said_rule.mp sz)⟩] at this; cases this
-theorem RIGHTS_11 : Ecrdt.RIGHTS_11 library := by
-  intro h d a ala ald lt ab e
+theorem restored (h : List Fact) (d a : Rule) (ala : a.allow = true) (ald : d.allow = false) (lt : d.turn < a.turn) (ab : About a d.who d.part d.kind)
+    (e : Edit) : Accepted library (.rule d :: .rule a :: h) e ↔ Accepted library (.rule a :: h) e := by
   rw [acc, acc]
   refine local_good (fun _ => True) (fun _ _ _ _ => said_rule) (fun _ _ _ _ _ => trivial) (fun y _ => ?_) e trivial
   unfold MayWrite Allowed
@@ -433,6 +433,136 @@ theorem RIGHTS_8 : Ecrdt.RIGHTS_8 library := by
     have sy : Said (taken steps) y := u.elim (fun q => q ▸ se) And.right
     exact mem_dismissed.mpr ⟨y, (acts y).mpr sy, rfl, ab.2.2.1.symm, ab.2.2.2.1.symm, (good_same acts rules y).mpr (under_good one a u)⟩
   · exact (congrArg (dismiss · w p t) (live_swap me n c' steps [])).trans (dismiss_swap _ n c' w p t)
+
+theorem mem_refusedOn {h : List Fact} {n m} : m ∈ refusedOn h n ↔ ∃ x, Said h x ∧ x.name = m ∧ n ∈ x.hides ∧ x.part = partOf h n ∧ Bad h x := by
+  unfold refusedOn
+  rw [List.mem_filterMap]
+  constructor
+  · rintro ⟨f, hf, pf⟩
+    cases f with
+    | said x =>
+      simp only [Option.ite_none_right_eq_some, Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem, refused_iff, Option.some.injEq] at pf
+      exact ⟨x, hf, pf.2, pf.1.1.1, pf.1.1.2, pf.1.2⟩
+    | _ => cases pf
+  · rintro ⟨x, sx, nx, hx, px, bx⟩
+    refine ⟨_, sx, ?_⟩
+    simp only [Option.ite_none_right_eq_some, Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem, refused_iff, Option.some.injEq]
+    exact ⟨⟨⟨hx, px⟩, bx⟩, nx⟩
+theorem partOf_eq {h : List Fact} (one : OneName h) {x : Edit} (sx : Said h x) : partOf h x.name = x.part := by
+  unfold partOf
+  cases q : h.findSome? fun | .said y => if y.name == x.name then some y.part else none | _ => none with
+  | none =>
+    have := List.findSome?_eq_none_iff.mp q _ sx
+    simp at this
+  | some p =>
+    obtain ⟨f, hf, e⟩ := List.exists_of_findSome?_eq_some q
+    cases f with
+    | said y =>
+      simp only [Option.ite_none_right_eq_some, beq_iff_eq, Option.some.injEq] at e
+      rw [← one.said hf sx e.1]; exact e.2.symm
+    | _ => cases e
+theorem write_swap (h : List Fact) (m c' me n new) : write me (h.map (swap m c')) n new = write me h n new := by
+  have p : partOf (h.map (swap m c')) n = partOf h n := by
+    unfold partOf; rw [List.findSome?_map]
+    congr 2; funext f
+    cases f with
+    | content k c s =>
+      show (match swap m c' (.content k c s) with | .said y => _ | _ => none) = none
+      rw [swap_content]; by_cases q : k = m
+      · rw [ite_eq_left q]
+      · rw [ite_eq_right q]
+    | draft x c =>
+      show (match swap m c' (.draft x c) with | .said y => _ | _ => none) = none
+      rw [swap_draft]; by_cases q : x.name = m
+      · rw [ite_eq_left q]
+      · rw [ite_eq_right q]
+    | _ => rfl
+  have r : refusedOn (h.map (swap m c')) n = refusedOn h n := by
+    unfold refusedOn; rw [List.filterMap_map]
+    congr 1; funext f
+    cases f with
+    | said x =>
+      show (if _ then _ else _) = (if _ then _ else _)
+      rw [p, verdict_same (fun x => swap_said m c' x _) (fun r => swap_ruled m c' r _)]
+    | content k c s =>
+      show (match swap m c' (.content k c s) with | .said y => _ | _ => none) = none
+      rw [swap_content]; by_cases q : k = m
+      · rw [ite_eq_left q]
+      · rw [ite_eq_right q]
+    | draft x c =>
+      show (match swap m c' (.draft x c) with | .said y => _ | _ => none) = none
+      rw [swap_draft]; by_cases q : x.name = m
+      · rw [ite_eq_left q]
+      · rw [ite_eq_right q]
+    | _ => rfl
+  unfold write; rw [p, r]
+theorem RIGHTS_11 : Ecrdt.RIGHTS_11 library := by
+  refine ⟨restored, fun steps me n new => ?_⟩
+  intro h e
+  refine ⟨fun m c' => (congrArg (write me · n new) (live_swap me m c' steps [])).trans (write_swap _ m c' me n new), fun one fresh on_view may => ?_⟩
+  rw [on_eq] at on_view
+  have acts : ∀ x, Said (now me [] steps) x ↔ Said h x := fun x => live_shared me steps _ rfl
+  have rules : ∀ x, Ruled (now me [] steps) x ↔ Ruled h x := fun x => live_shared me steps _ rfl
+  have one' : OneName (now me [] steps) := one.fewer (live_fewer me steps)
+  have bad : ∀ x, Bad (now me [] steps) x ↔ Bad h x := fun x => by rw [← refused_iff, ← refused_iff, verdict_same acts rules]
+  obtain ⟨m, sm, nm, _, om⟩ := made_iff.mp (cell_present.mp on_view).1
+  have part : e.part = m.part := by
+    show partOf (now me [] steps) n = _
+    rw [← nm]; exact partOf_eq one' ((acts m).mpr sm)
+  have revs : ∀ k, k ∈ e.reverses → ∃ x, Said h x ∧ x.name = k ∧ x.part = e.part := fun k hk => by
+    obtain ⟨x, sx, nx, _, px, _⟩ := mem_refusedOn.mp hk; exact ⟨x, (acts x).mp sx, nx, px⟩
+  have cov : ∀ k, k ∈ e.covers → k ∈ e.reverses := fun k hk => by
+    have : k ∈ [] ++ e.reverses ++ [] := hk
+    simpa using this
+  have old : ∀ x, Said h x → x.name < e.name := fun x sx => fresh x (.inl sx)
+  have wm : WellMade e := by
+    refine ⟨rfl, fun k hk => ?_, fun _ q => (by cases q), fun q => absurd rfl q⟩
+    rcases List.mem_append.mp hk with q | q
+    · have q : k = n := List.mem_singleton.mp q
+      rw [q, ← nm]; exact old m sm
+    · obtain ⟨x, sx, nx, _⟩ := revs k (cov k q); rw [← nx]; exact old x sx
+  refine ⟨⟨rfl, rfl, List.mem_singleton.mpr rfl, ?_⟩, fun later => ?_⟩
+  · rw [acc]
+    refine .build wm (fun x sx => ⟨fun q => ?_, fun q => by cases q⟩) ?_ (fun k hk => ?_) (fun k hk => ?_)
+    · obtain ⟨y, sy, ny, py⟩ := revs _ (cov _ q)
+      rcases said_cons.mp sx with rfl | sx
+      · exact absurd (old y sy) (by rw [ny]; exact Nat.lt_irrefl _)
+      · rw [← one.said sy sx ny]; exact py
+    · have a := may m sm nm
+      rw [← part] at a
+      have a := (allowed_same (a := .said e :: h) (b := h) (fun _ => ruled_said) ..).mpr a
+      exact a.imp id fun ⟨r, hr, ab, al, no⟩ => ⟨r, hr, ab, al, fun d hd abd ald le => by
+        obtain ⟨_, hm, _⟩ := no d hd abd ald le; cases hm⟩
+    · obtain ⟨y, sy, ny, _⟩ := revs _ (cov _ hk); exact ⟨y, said_cons.mpr (.inr sy), ny⟩
+    · have q : k = n := List.mem_singleton.mp hk
+      have one2 : OneName (.said e :: h) := by
+        intro a b sa sb q
+        have split : ∀ z, Acted (.said e :: h) z → z = e ∨ Acted h z := by
+          rintro z (s | ⟨c, s⟩)
+          · exact (said_cons.mp s).imp id .inl
+          · exact .inr (.inr ⟨c, (List.mem_cons.mp s).resolve_left (by simp)⟩)
+        rcases split a sa with rfl | sa <;> rcases split b sb with rfl | sb
+        · rfl
+        · exact absurd (fresh b sb) (by rw [← q]; exact Nat.lt_irrefl _)
+        · exact absurd (fresh a sa) (by rw [q]; exact Nat.lt_irrefl _)
+        · exact one a b sa sb q
+      exact ⟨m, said_cons.mpr (.inr sm), nm.trans q.symm, good_after_act one2 ((ok_iff h m).mp om)⟩
+  · intro k ok_ ae hid
+    rw [on_eq] at hid
+    obtain ⟨y, sy, gy, hy, no⟩ := hidden_iff.mp (cell_hidden.mp hid).2.2
+    refine ⟨y, sy, (acc k y).mpr gy, hy, fun ⟨shy, ry⟩ => ?_⟩
+    have ek : Said k e := said_append.mpr (.inl (said_cons.mpr (.inl rfl)))
+    have mk_ : Said k m := said_append.mpr (.inl (said_cons.mpr (.inr sm)))
+    refine no e ek ((acc k e).mp ae) (mem_refusedOn.mpr ⟨y, (acts y).mpr shy, rfl, hy, ?_, (bad y).mpr ((ref h y).mp ry)⟩)
+    have := (gy.isStraight m mk_).1 (by rw [nm]; exact List.mem_append.mpr (.inl (List.mem_append.mpr (.inl hy))))
+    exact this.symm.trans part.symm
+theorem RIGHTS_33 : Ecrdt.RIGHTS_33 library := by
+  intro steps me w p t h d
+  refine ⟨⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩, fun nf last e au pa => ?_⟩
+  refine RIGHTS_7 _ e d ⟨ruled_cons.mpr (.inl rfl), rfl, ⟨rfl, rfl, au.symm, pa.symm, rfl⟩, by simp [d, library, discard], au ▸ nf, fun r hr ab al => ?_⟩
+  rcases ruled_cons.mp hr with rfl | hr
+  · exact Nat.le_refl _
+  · exact last r hr (by rw [← au, ← pa]; exact ab) al
 
 /-! ### Joining and returning -/
 

@@ -109,6 +109,16 @@ def dismiss (h : List Fact) (w : Who) (p : Part) (turn : Nat) : Rule :=
   { turn, who := w, part := p, allow := false
     known := h.filterMap fun | .said x => if x.author == w && x.part == p && ok h x then some x.name else none | _ => none }
 
+def discard (_ : List Fact) (w : Who) (p : Part) (turn : Nat) : Rule := { turn, who := w, part := p, allow := false }
+def partOf (h : List Fact) (n : Name) : Part := (h.findSome? fun | .said x => if x.name == n then some x.part else none | _ => none).getD 0
+/-- Deletions of an item that were refused, as far as is known here. -/
+def refusedOn (h : List Fact) (n : Name) : List Name := h.filterMap fun
+  | .said x => if x.hides.contains n && x.part == partOf h n && (verdict h x).isRefused then some x.name else none
+  | _ => none
+/-- Whoever writes in an item although a deletion of it was refused says so. If that deletion ever counts again, this act has reversed it. -/
+def write (me : Who) (h : List Fact) (item new : Name) : Edit :=
+  { name := new, author := me, part := partOf h item, makes := true, needs := [item], reverses := refusedOn h item }
+
 def library : Library where
   State := List Fact
   start := []
@@ -129,6 +139,8 @@ def library : Library where
   holds h f := h.contains f
   digest h f := shared f && h.contains f
   dismiss := dismiss
+  discard := discard
+  write := write
   wire := listed
   mine := mine
 end Ecrdt.Model

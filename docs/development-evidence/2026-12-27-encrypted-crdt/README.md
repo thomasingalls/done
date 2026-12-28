@@ -36,3 +36,4 @@
 | 0451 | 1051 | Nine step-by-step models in Veil |
 | 0452 | 1052 | The checker, the guide, what three rounds of review found, and corrections to five lines |
 | 0453 | 1053 | The project owner's first answers, and three requirements that follow from them |
+| 0454 | 1054 | Those answers in Lean. Writing on past a refused deletion now records that it does |

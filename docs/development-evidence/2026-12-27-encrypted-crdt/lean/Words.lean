@@ -139,6 +139,10 @@ structure Library where
   digest : State → Fact → Bool
   /-- The refusal this library writes, under a given number, when its owner removes somebody from a part. -/
   dismiss : State → Who → Part → Nat → Rule
+  /-- The refusal it writes instead when whoever removes somebody chooses that everything by them goes too. -/
+  discard : State → Who → Part → Nat → Rule
+  /-- The act this library makes when its owner types into an item that is on view, under a name nobody has used. -/
+  write : Who → State → (item new : Name) → Edit
   /-- What a relay can observe of a parcel. -/
   wire : Parcel → Listed
   /-- The device's owner can list this act of theirs and read its content. -/

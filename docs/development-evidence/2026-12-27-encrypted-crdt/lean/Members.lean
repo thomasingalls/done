@@ -310,6 +310,31 @@ theorem SECRET_12_met : SECRET_12 showsFirst := by
 theorem SECRET_12_broken : ¬ SECRET_12 fun d says _ seen => showsFirst d says (fun _ => true) seen := fun all =>
   absurd (all.2 [⟨1, true, 5⟩] [⟨1, true, 6⟩] (fun _ => true) (fun _ => false) [1] (by decide)) (by decide)
 
+/-- What an invitation includes of the past: what it says, and if it says nothing, all of it where the application declares that its past is shared,
+    and none of it elsewhere. -/
+abbrev Includes := (pastShared : Bool) → (said : Option (Nat → Bool)) → Nat → Bool
+/-- Where the past is shared, someone invited without a word about it gets all that is kept and the inviter may share. Elsewhere such a person
+    gets nothing that was deleted or replaced. An invitation that does say something is followed in both. -/
+def SECRET_34 (says : Includes) : Prop := ∀ d may,
+  (∃ seen l, showsFirst d (says true none) may seen = .sent l ∧ ∀ i ∈ d, i.old = false ∨ may i.name = true → i ∈ l) ∧
+  (∀ seen l, showsFirst d (says false none) may seen = .sent l → ∀ i ∈ l, i.old = false) ∧ ∀ shared chosen, says shared (some chosen) = chosen
+theorem sent_is {d : List Item} {s m : Nat → Bool} {seen : List Nat} {l : List Item} (e : showsFirst d s m seen = .sent l) : l = d.filter (included s m) := by
+  unfold showsFirst at e; dsimp only at e
+  split at e <;> cases e; rfl
+theorem SECRET_34_met : SECRET_34 fun shared said n => (said.map (· n)).getD shared := by
+  refine fun d may => ⟨?_, fun seen l e i m => ?_, fun _ _ => rfl⟩
+  · obtain ⟨seen, l, e, all⟩ := delivers d (fun _ => true) may
+    exact ⟨seen, l, e, fun i m h => all i m (by simpa [included] using h)⟩
+  · rw [sent_is e] at m
+    have := (List.mem_filter.mp m).2
+    simpa [included] using this
+/-- Hides the past everywhere, whatever the application declares. -/
+theorem SECRET_34_broken : ¬ SECRET_34 fun _ said n => (said.map (· n)).getD false := fun all => by
+  obtain ⟨_, l, e, h⟩ := (all [⟨1, true, 5⟩] (fun _ => true)).1
+  have m := h ⟨1, true, 5⟩ (by simp) (.inr rfl)
+  rw [sent_is e] at m
+  exact absurd m (by decide)
+
 /-- What the next person admitted is given for a deleted text, by an admitter who knows of the deletion or does not. -/
 def handed (knows : Nat → Bool) (admitter text : Nat) : Option Nat := if knows admitter then none else some text
 /-- When it says "certain", the next person admitted is given the same whatever the text was, whoever admits them.
