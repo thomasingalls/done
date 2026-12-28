@@ -1,15 +1,16 @@
 # A general-purpose encrypted CRDT · requirements first
 
-**Nothing here is a design, and no library code exists yet.** This folder lists what an end-to-end encrypted, offline-first, multiplayer replicated-data library must do, for any application, and then states those requirements exactly, in Lean. It assumes no engine and no earlier construction. The [earlier experiments](../2026-12-26-encrypted-crdt-convergence/explicit/README.md) are unchanged and are used only as a supply of failures.
+**Nothing here is a design, and no library code exists yet.** One experiment has been run. This folder lists what an end-to-end encrypted, offline-first, multiplayer replicated-data library must do, for any application, and then states those requirements exactly, in Lean. It assumes no engine and no earlier construction. The [earlier experiments](../2026-12-26-encrypted-crdt-convergence/explicit/README.md) are unchanged and are used only as a supply of failures.
 
 | Read | For |
 |---|---|
 | [Scope and words](1039-scope.md) | What is being built, twenty lines to start with, and how a line earns its place |
 | [Making edits](requirements/1-editing.md) · [Agreeing](requirements/2-agreeing.md) · [People](requirements/3-people.md) · [Keeping](requirements/4-keeping.md) · [Using](requirements/5-using.md) | The requirements. Each has a small story of what goes wrong without it |
 | [Particular types](1041-types.md) | What text, sets, totals, moves and trees each owe, and how much history each needs |
-| [Limits and decisions](1042-limits.md) | Thirty things that cannot hold together, thirteen decisions for the project owner, three of them settled, assumptions, and what must not be claimed |
+| [Limits and decisions](1042-limits.md) | Thirty-one things that cannot hold together, thirteen decisions for the project owner, three of them settled, assumptions, and what must not be claimed |
 | [Coverage](1043-coverage.md) | Where the list came from, what attacking it changed, and what published work already covers |
 | [How we will know](1044-showing.md) | Promises about our own work |
+| [Can places stay small?](places/README.md) | The first experiment, on ten recordings of real editing. Not in full, but by reference they cost 23 bytes for a run |
 | [In Lean](lean/README.md) | The exact statements, one small library that keeps the main ones together, what stating them turned up, and seven questions |
 
 ## Five findings that change the direction
@@ -17,7 +18,7 @@
 1. **What an edit records matters before what survives.** Several of the worst known failures happened with complete history still in hand, because the edit never said what its author had seen.
 2. **Showing cannot be undone, and accepting can.** So reading and writing need opposite safety rules. A single notion of "equivalent histories" cannot express both.
 3. **How much history must be kept depends on the ways of taking things back**, more than on the type of data. Undo, exclusion and withdrawal turn a type that needs almost nothing into one that needs everything.
-4. **Much of the waiting in the earlier experiments followed from one choice**: placing a letter by reference to its neighbour. If a letter carries its own place, a deleted or forbidden neighbour no longer decides its fate. That moves the cost elsewhere, into the size of places. One such method keeps simple cases of all five order lines at once, and whether it can also stay small is the first thing to try in code.
+4. **Much of the waiting in the earlier experiments followed from one choice**: placing a letter by reference to its neighbour. If a letter carries its own place, a deleted or forbidden neighbour no longer decides its fate. That moves the cost elsewhere, into the size of places. One such method keeps simple cases of all the order lines at once. [Measured](places/README.md) on real editing, its places are too large to send in full and cost little when sent by reference.
 5. **A deletion must not depend on what it deletes.** If it does, removing one person can bring back a note of somebody else's that was deleted in the same act. The first version of our own specification had this fault.
 
 | Patch | Phase | What it adds |
@@ -37,3 +38,4 @@
 | 0452 | 1052 | The checker, the guide, what three rounds of review found, and corrections to five lines |
 | 0453 | 1053 | The project owner's first answers, and three requirements that follow from them |
 | 0454 | 1054 | Those answers in Lean. Writing on past a refused deletion now records that it does |
+| 0455 | 1055 | The first experiment: how large places get in real editing, what no method can avoid, and a fault it found |

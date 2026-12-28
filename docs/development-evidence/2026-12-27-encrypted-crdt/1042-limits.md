@@ -38,6 +38,7 @@ Patch 0443 · [Scope and words](1039-scope.md) · [Types](1041-types.md) · [Cov
 | 28 | A short public stand-in for sealed content can never be opened two ways by anyone, and never lets anyone, however powerful, narrow down the content. | A deleted letter leaves a code. If every other letter could also explain that code, its author could claim any of them. | One of the two rests on a problem being hard. Choose which. |
 | 29 | Messages are as small as possible, and their size says nothing about how many earlier edits they touch. | Deleting a page that was pasted at once names one thing. Deleting a page typed in a hundred edits names a hundred. | Round sizes up to a few steps, and list what still shows. |
 | 30 | Every run typed forwards stays whole, and so does every run typed backwards. | Three people add a, b and c apart. Dave saw only a and c and puts x between them. In a b c, x can touch a or c, not both. | Promise it for runs typed forwards, and for the rest wherever some order allows it. [Weidner and Kleppmann](https://arxiv.org/abs/2305.00583) |
+| 31 | Places never change, every letter carries its own in full, and every place stays short. | Mallory types each letter between her last two. After *n* letters some place takes at least *n* − 1 bits, whatever the method. | Say a place by reference to something the reader knows, and send it in full only to someone who has dropped that. [Measured](places/README.md) |
 
 ## Decisions for the project owner
 

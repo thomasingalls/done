@@ -1,8 +1,8 @@
 /-! The order of a text or a list, and deleting a stretch of it. Each requirement is followed by one version that keeps it and one that does not.
-    One and the same way of giving places, `paths`, keeps the statements SEQ_1 to SEQ_5 below together. For line SEQ-4 that is less than the
+    One and the same way of giving places, `paths`, keeps the statements SEQ_1 to SEQ_5 and SEQ_7 below together. For line SEQ-4 that is less than the
     line asks: where people did not start between the same two neighbours it can mix items although some order would not.
     `paths_grow` is its price: whoever types a long run in one go gives every letter a place one step longer than the last.
-    Sent in full, that breaks COST-8. -/
+    Sent in full, that breaks COST-8. `../places` measures what it costs in real editing, and how to say places briefly. -/
 namespace Ecrdt.Order
 
 /-- Where things go. `between p q n` is the place of thing `n`, put between two neighbours. -/
@@ -119,6 +119,18 @@ theorem SEQ_5_met : SEQ_5 fun _ => paths.between := fun _ _ _ _ _ n _ _ a lr b =
 /-- With the deleted letter forgotten, goes to the front. -/
 theorem SEQ_5_broken : ¬ SEQ_5 fun now x q n => if x ∈ now then paths.between x q n else [Int.negSucc 9] := fun all =>
   absurd (all [[1], [3]] [1] [2] [3] [3] 0 (by simp) (by simp) (by decide) (by decide) (by decide)).1 (by decide)
+
+/-- Somebody deletes `d`, which stands between `p` and `q`, and puts something in its place. That stands in front of whatever others,
+    who had not heard, put behind `d` meanwhile. -/
+def SEQ_7 (put : (p d q : List Int) → Nat → List Int) : Prop := ∀ p d q n, paths.before p d = true → paths.before d q = true →
+  paths.before p (put p d q n) = true ∧ paths.before (put p d q n) q = true ∧ ∀ y, paths.before d y = true → paths.before (put p d q n) y = true
+/-- Puts it directly above what it replaces, which the device has not yet forgotten. -/
+theorem SEQ_7_met : SEQ_7 fun p d _ n => paths.between p d n := fun _ _ _ n a b =>
+  have c := hang_lands a n
+  ⟨c.1, before_trans c.2 b, fun _ => before_trans c.2⟩
+/-- Forgets the deleted letter first. A full stop becomes a comma while somebody types "The" behind it, and the page reads "The,". -/
+theorem SEQ_7_broken : ¬ SEQ_7 fun p _ q n => paths.between p q n := fun all =>
+  absurd ((all [1] [1, 1] [2] 7 (by decide) (by decide)).2.2 [1, 1, 5] (by decide)) (by decide)
 
 /-! ## Runs -/
 

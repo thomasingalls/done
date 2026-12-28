@@ -2,7 +2,7 @@
 
 [The lists](../README.md) · [Limits and decisions](../1042-limits.md) · [What reviewers found](review.md)
 
-**All 267 of the 325 requirements that are marked Lean or Veil have an exact statement that a machine checks.** Nothing here is a design, a plan for storage, or code for an application.
+**All 268 of the 326 requirements that are marked Lean or Veil have an exact statement that a machine checks.** Nothing here is a design, a plan for storage, or code for an application.
 
 "Carried" means that a small case of the line is stated exactly, that one version keeps it, and that another version, usually a mistake somebody has really made, breaks it. Many statements are simpler than their line. Where that matters, the comment above the statement says what is left out. It does not mean that a real library has been proved to do any of this.
 
@@ -22,7 +22,7 @@ def SECRET_15 : Prop := … ∀ steps me w, L.give (L.live me L.start (steps.map
 | [Breaks](Breaks.lean) | For each of the 105, a library that breaks it. At the end, two that reviewers built to pass an earlier version while misbehaving |
 | [Kinds](Kinds.lean), [Order](Order.lean), [Trees](Trees.lean), [Marks](Marks.lean), [Types](Types.lean) | Fields, sets and maps. Text and lists. Moves. Formatting and undo. What any type promises |
 | [Roles](Roles.lean), [Members](Members.lean), [Reports](Reports.lean), [Use](Use.lean), [Costs](Costs.lean) | Permission and claims. Joining and leaving. What a copy may be called. What an application is told. Growth and tidying |
-| [Survive](Survive.lean), [Limits](Limits.lean) | What must be kept and what can stay hidden, for any type at all. Rows of the table of limits, proved |
+| [Survive](Survive.lean), [Limits](Limits.lean), [Growth](Growth.lean) | What must be kept and what can stay hidden, for any type at all. Rows of the table of limits, proved. How large places have to get, whatever the method |
 | [steps](steps) | Nine models in Veil that go step by step through crashes, lost messages, floods and lying relays |
 | [Correct](Correct.lean), [Tools](Tools.lean), [Change](Change.lean), [Meets1](Meets1.lean), [Meets2](Meets2.lean) | The proofs that the model keeps the 105 |
 
@@ -30,7 +30,7 @@ def SECRET_15 : Prop := … ∀ steps me w, L.give (L.live me L.start (steps.map
 
 1. **A deletion must not fall with one of the things it deleted.** Alice deletes Bob's note and Carol's in one act. If her deletion rests on both, removing Bob brings Carol's note back. The first version of this specification had that fault, and so may other systems in which an edit counts only if everything it names does. A deletion now has to *know* what it covers, and whether that still counts makes no difference to it.
 2. **What must be kept has an exact answer.** What is kept is enough exactly when no two pasts that some later edit could tell apart are kept as the same thing (`enough_iff`). A device can work alone and still not know a secret exactly when no later edit ever depends on it (`alone_and_private_iff`). Otherwise somebody who knows has to be there when the question comes (`told_when_asked`). No cryptography gets around this.
-3. **A letter can carry its own place, and ordinary typing still never gets mixed.** One method, `paths`, keeps the simple cases of all five order lines at once. A late letter beside a deleted one then needs no record of that letter. Of a deleted letter only its name has to be kept (`own_place_needs_only_the_name`). The price is size: a long run gives long places (`paths_grow`), and sending those in full breaks COST-8. Whether both can be had is the first thing worth trying in code. People who start between different neighbours can still have their items mixed, which SEQ-4 would like to avoid.
+3. **A letter can carry its own place, and ordinary typing still never gets mixed.** One method, `paths`, keeps the simple cases of all the order lines at once. A late letter beside a deleted one then needs no record of that letter. Of a deleted letter only its name has to be kept (`own_place_needs_only_the_name`). The price is size, and [measuring it](../places/README.md) settled how to pay: say a place by reference, and send it in full only to someone who has dropped what it refers to. People who start between different neighbours can still have their items mixed, which SEQ-4 would like to avoid.
 4. **A bare total is not even enough for additions.** A resent +3 looks like a new one (`total_forgets_resends`).
 5. **Erasing has to reach the draft** the item came from, on the device of whoever erased it.
 6. **Comparing notes can give away a draft.** If "do we hold the same?" covers everything a device holds, the answer changes when somebody starts to write.
@@ -54,7 +54,7 @@ They are for the project owner, or for whoever designs the part concerned. None 
 
 * **Assumed throughout:** an act is genuine, a name stands for one act, nobody finds two contents for one lock, locks and comparisons are perfect, and nobody honest gives two rules one number. The other half of EDIT-2, that two acts always do get two names, is assumption 1 and is not shown.
 * **One small world.** The 105 are about one document with one founder, who alone can erase and give permission. Seniority, successors and lending are in `Roles` and `Members`. A person is one number, so nothing is said about which of their devices may act.
-* **Not shown together.** The 122 smaller statements are each true of some version. Nothing here shows one library that keeps those and the 105 at once.
+* **Not shown together.** The 123 smaller statements are each true of some version. Nothing here shows one library that keeps those and the 105 at once.
 * **Not covered:** the lines shown only by argument, measuring, example or test. COST-1, one of the twenty to read first, is one of them. Nothing is said about speed, timing or real sizes.
 * **The step models are bounded.** Each covers every order of events for one or two edits and a few people, and no more.
 

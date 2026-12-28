@@ -646,3 +646,4 @@ owner 1	Whether a newcomer sees what was deleted or replaced before they came is
 owner 2	What a removed person had written stays and what they write afterwards is refused. In some applications everything by them should go instead.	RIGHTS-7 RIGHTS-8 RIGHTS-33
 owner 3	How long someone may be away is not for the library to decide. It assumes for ever and supports a limit.	FORGET-13 FORGET-23
 owner 4	A deletion that counts again must not hide what others have written since.	RIGHTS-11
+measurement 1	A correction typed while somebody else types on behind it lands in front of what they typed.	SEQ-7

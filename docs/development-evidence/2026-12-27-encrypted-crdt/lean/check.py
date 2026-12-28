@@ -10,9 +10,10 @@ from pathlib import Path
 here = Path(__file__).resolve().parent
 WHOLE = ['Words', 'Meaning', 'Spec', 'Model', 'Correct', 'Tools', 'Change', 'Meets1', 'Meets2', 'Breaks']
 THEORY = ['Survive', 'Limits', 'Types']  # Limits and Types use Survive.
-SMALL = ['Kinds', 'Order', 'Trees', 'Marks', 'Roles', 'Members', 'Reports', 'Use', 'Costs']
-ORDER = WHOLE + THEORY + SMALL
-PAIRED = SMALL + ['Types']
+PLACES = ['Order', 'Growth']  # Growth uses Order.
+SMALL = ['Kinds', 'Trees', 'Marks', 'Roles', 'Members', 'Reports', 'Use', 'Costs']
+ORDER = WHOLE + THEORY + PLACES + SMALL
+PAIRED = SMALL + ['Types', 'Order']
 VERSION = 'version 4.36.0,'
 VEIL = 'd618dab314bf67d96f78e1ef226e9b2eb45f9080'
 STEPS = {  # model: verdicts in order, each the property that must fail, or None for "holds"
@@ -92,7 +93,7 @@ with tempfile.TemporaryDirectory() as out:
             said = run([lean, '-R', here, '-o', f'{out}/{n}.olean', here / f'{n}.lean'], env=env)
             need(not said, f'{n}:\n{said}')
     with ThreadPoolExecutor(4) as builders:
-        list(builders.map(build, [WHOLE, THEORY] + [[n] for n in SMALL]))
+        list(builders.map(build, [WHOLE, THEORY, PLACES] + [[n] for n in SMALL]))
     # Every theorem, and the only things it may rest on.
     ask, count = ['import ' + n for n in ORDER], 0
     for n, src in text.items():
