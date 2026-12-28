@@ -10,3 +10,4 @@ import './intent/capacity';
 import './intent/differential';
 import './intent/combined';
 import './intent/cost';
+import './intent/intention';
