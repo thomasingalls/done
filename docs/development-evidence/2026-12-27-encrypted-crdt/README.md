@@ -7,11 +7,11 @@
 | [Scope and words](1039-scope.md) | What is being built, twenty lines to start with, and how a line earns its place |
 | [Making edits](requirements/1-editing.md) · [Agreeing](requirements/2-agreeing.md) · [People](requirements/3-people.md) · [Keeping](requirements/4-keeping.md) · [Using](requirements/5-using.md) | The requirements. Each has a small story of what goes wrong without it |
 | [Particular types](1041-types.md) | What text, sets, totals, moves and trees each owe, and how much history each needs |
-| [Limits and decisions](1042-limits.md) | Thirty-one things that cannot hold together, thirteen decisions for the project owner, three of them settled, assumptions, and what must not be claimed |
+| [Limits and decisions](1042-limits.md) | Thirty-two things that cannot hold together, fifteen decisions for the project owner, four of them settled, assumptions, and what must not be claimed |
 | [Coverage](1043-coverage.md) | Where the list came from, what attacking it changed, and what published work already covers |
 | [How we will know](1044-showing.md) | Promises about our own work |
 | [Can places stay small?](places/README.md) | The first experiment, on ten recordings of real editing. Not in full, but by reference they cost 23 bytes for a run |
-| [In Lean](lean/README.md) | The exact statements, one small library that keeps the main ones together, what stating them turned up, and seven questions |
+| [In Lean](lean/README.md) | The exact statements, one small library that keeps the main ones together, what stating them turned up, and what is still open |
 
 ## Five findings that change the direction
 
@@ -39,3 +39,7 @@
 | 0453 | 1053 | The project owner's first answers, and three requirements that follow from them |
 | 0454 | 1054 | Those answers in Lean. Writing on past a refused deletion now records that it does |
 | 0455 | 1055 | The first experiment: how large places get in real editing, what no method can avoid, and a fault it found |
+| 0456 | 1056 | What a fourth round of review and the owner's further answer changed in the lists: 22 new lines and 27 reworded |
+| 0457 | 1057 | The same for whole libraries, in Lean. An edit now says under which permission it was made |
+| 0458 | 1058 | The same for the smaller statements, and an end to 24 contradictions between statements |
+| 0459 | 1059 | The guide and the record of the fourth round |
