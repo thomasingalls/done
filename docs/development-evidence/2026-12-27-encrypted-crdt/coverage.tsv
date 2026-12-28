@@ -642,3 +642,7 @@ assurance 57	Each judgement about an edit is specified as either permanent or op
 assurance 58	Each confidentiality claim is also tested by running both histories through the shipped library and comparing everything the reader receives.	PROOF-17
 assurance 59	An outsider can repeat every check behind a published guarantee using only published material.	PROOF-19
 assurance 60	The public description of each guarantee states which members, relay behaviours and faults it does not cover.	PROOF-9
+owner 1	Whether a newcomer sees what was deleted or replaced before they came is the application's choice. Both must be possible.	SECRET-12 SECRET-34
+owner 2	What a removed person had written stays and what they write afterwards is refused. In some applications everything by them should go instead.	RIGHTS-7 RIGHTS-8 RIGHTS-33
+owner 3	How long someone may be away is not for the library to decide. It assumes for ever and supports a limit.	FORGET-13 FORGET-23
+owner 4	A deletion that counts again must not hide what others have written since.	RIGHTS-11

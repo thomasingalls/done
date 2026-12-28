@@ -2,7 +2,7 @@
 
 Patch 0444 · [Scope](1039-scope.md) · [Every candidate](coverage.tsv) · [Checker](check.py)
 
-**322 requirements carry 643 candidates from nine readers who could not see each other's work, plus one list written from the definition alone.** No list like this can be proved complete. What can be said is that three tracing passes found a line or a reason for every candidate, and that a grid of people, stakes and moments, walked by a reader who had seen none of the candidates, added its gaps too.
+**325 requirements carry 643 candidates from nine readers who could not see each other's work, one list written from the definition alone, and four answers the project owner gave to our questions.** No list like this can be proved complete. What can be said is that three tracing passes found a line or a reason for every candidate, and that a grid of people, stakes and moments, walked by a reader who had seen none of the candidates, added its gaps too.
 
 | Pass | Read | Candidates |
 |---|---|---|

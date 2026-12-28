@@ -15,10 +15,10 @@
 | **RIGHTS-5** | Replicas holding the same evidence agree on who may do what, even when permissions were changed at the same time. | Alice removes Bob while Bob, offline, adds Dana. Carol counts Dana as a member and Alice does not. | everyone | Lean |
 | RIGHTS-6 | On any replica that knows of a removal, claiming not to have known of it never gets the removed person's edit accepted. | Mallory learns she was removed, signs an edit saying she had not heard, and Carol, who knows of the removal, shows it. | removed member | Lean |
 | RIGHTS-7 | An edit by a removed person that the removal does not account for meets one stated fate, the same everywhere. | Alice shows Bob's last offline paragraph. Carol hides it. | removed member, absence | Lean |
-| RIGHTS-8 | Work its author was permitted to do, and that whoever removed them had already received, still counts after the removal. | Bob writes on Monday and Alice reads it. She removes him on Tuesday, and on Carol's device the paragraph is gone. | removed member, relay | Lean |
+| RIGHTS-8 | Work its author was permitted to do, and that whoever removed them had already received, still counts after the removal, unless the removal openly discards it. | Bob writes on Monday and Alice reads it. She removes him on Tuesday, and on Carol's device the paragraph is gone. | removed member, relay | Lean |
 | RIGHTS-9 | Removing a person never removes other people's work, unless it changes an item that was excluded with them. | Alice removes Mallory and Carol's unrelated paragraph disappears. | removed member | Lean |
 | RIGHTS-10 | Excluding an edit, or removing a person, never undoes a deletion or erasure by an edit that still counts, whatever else that one covered. | Alice deletes two private notes at once, Bob's and Carol's. Bob is removed, her deletion falls with his note, and Carol's note shows again. | cheating member, removed member | Lean |
-| RIGHTS-11 | If an excluded edit counts again, every replica restores it alike, and it never beats changes made by people who knew it was excluded. | Bob is removed and reinstated. One device shows his paragraph and another cannot. | everyone | Lean |
+| RIGHTS-11 | If an excluded edit counts again, every replica restores it alike, and it never beats changes made by people who knew it was excluded. | Bob's late deletion of a note is refused. Carol writes on in the note. Bob is let back in, his old deletion counts again, and her writing disappears. | everyone | Lean |
 | RIGHTS-12 | An old permission that arrives late never gives back access that a known removal ended. | Bob is removed. An invitation signed for him last year arrives late, and he is a member again. | removed member, relay | Lean |
 | RIGHTS-13 | Nobody can restore their own access, and nobody can remove someone placed above them. | Mallory, removed by Alice, signs a removal of Alice with an earlier date and is an administrator again. | removed member | Lean |
 | RIGHTS-14 | People changing permissions at the same time can never leave a document that nobody can manage. | The only two administrators remove each other while offline. | honest, cheating member | Lean |
@@ -40,6 +40,7 @@
 | RIGHTS-30 | A person can shut out one of their own devices from another one, without anyone's approval and without losing their own place. | Alice's phone is stolen on Friday. Only the administrator can remove it, and he is away until Monday. | thief, absence | Lean |
 | RIGHTS-31 | Anyone can leave by their own act, and nobody who knows of it seals anything more to them. | Dave leaves the club and deletes the app. His old tablet goes on receiving everyone's writing for years. | honest, thief | Lean |
 | RIGHTS-32 | A removed device that reaches someone who knows learns of its removal, and stops claiming to be up to date. | Bob's tablet says "synced" for months while the document moves on. | removed member | Veil |
+| RIGHTS-33 | Whoever removes a person can choose that everything by them goes too, and is told first what else that would change. | A paid reviewer is thrown out of a ratings page, and his three hundred ratings go on counting. | cheating member | Lean |
 
 ## Secrecy
 
@@ -80,6 +81,7 @@ A shown value cannot be taken back. An accepted edit can. So secrecy needs its o
 | SECRET-31 | The person who erased something can see which known devices and stored copies have not confirmed it. | The app says Alice's address is erased. Dave's tablet and a recovery copy from March still hold it. | absence, restored copy | example |
 | SECRET-32 | The application can see how much writing a thief of each device could open. | A laptop has been in a drawer for a year. A thief opens the whole year, and no screen showed the risk. | thief | example |
 | SECRET-33 | Code an application adds, such as a type or plug-in, reaches only the content it was handed, never secrets or other documents. | A chart plug-in added to one board opens Alice's diary. | hostile code | test |
+| SECRET-34 | Where an application declares that its past is shared, a newcomer can read all of it that is kept, unless their invitation says less. | Dana joins the team's handbook, looks up why a rule was changed, and finds only today's text. | honest | Lean |
 
 ## Joining, returning and recovering
 

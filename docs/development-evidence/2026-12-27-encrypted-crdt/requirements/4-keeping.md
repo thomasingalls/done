@@ -55,6 +55,7 @@
 | FORGET-20 | An operation added later that needs discarded facts says it cannot be answered, and never answers wrongly. | A new release adds "take back Alice's part" and reports that she gave nothing. | honest | Lean |
 | FORGET-21 | Who wrote each surviving piece stays as checkable after forgetting, key changes and a change of relay as it was before. | After a tidy-up Mallory puts her own name on Alice's paragraph and nothing contradicts it. | cheating member | Lean, argument |
 | FORGET-22 | Content under a declared duty to keep is not discarded by any honest replica until the duty ends. | Automatic tidying drops the original wording of a note under legal hold. | honest | Lean |
+| FORGET-23 | Until an application sets a limit, no absence is too long for an edit to be decided. | The library forgets after ninety days, which nobody chose, and refuses four months of Dave's field notes. | absence | Lean |
 
 ## Cost and limits
 

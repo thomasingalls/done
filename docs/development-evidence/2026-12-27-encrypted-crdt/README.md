@@ -7,7 +7,7 @@
 | [Scope and words](1039-scope.md) | What is being built, twenty lines to start with, and how a line earns its place |
 | [Making edits](requirements/1-editing.md) · [Agreeing](requirements/2-agreeing.md) · [People](requirements/3-people.md) · [Keeping](requirements/4-keeping.md) · [Using](requirements/5-using.md) | The requirements. Each has a small story of what goes wrong without it |
 | [Particular types](1041-types.md) | What text, sets, totals, moves and trees each owe, and how much history each needs |
-| [Limits and decisions](1042-limits.md) | Thirty things that cannot hold together, thirteen decisions for the project owner, assumptions, and what must not be claimed |
+| [Limits and decisions](1042-limits.md) | Thirty things that cannot hold together, thirteen decisions for the project owner, three of them settled, assumptions, and what must not be claimed |
 | [Coverage](1043-coverage.md) | Where the list came from, what attacking it changed, and what published work already covers |
 | [How we will know](1044-showing.md) | Promises about our own work |
 | [In Lean](lean/README.md) | The exact statements, one small library that keeps the main ones together, what stating them turned up, and seven questions |
@@ -35,3 +35,4 @@
 | 0450 | 1050 | Permission, membership, reports, what applications are told, growth and tidying |
 | 0451 | 1051 | Nine step-by-step models in Veil |
 | 0452 | 1052 | The checker, the guide, what three rounds of review found, and corrections to five lines |
+| 0453 | 1053 | The project owner's first answers, and three requirements that follow from them |

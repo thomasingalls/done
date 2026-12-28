@@ -2,7 +2,7 @@
 
 [The lists](../README.md) · [Limits and decisions](../1042-limits.md) · [What reviewers found](review.md)
 
-**Every requirement marked Lean or Veil, 264 of 322, now has an exact statement that a machine checks.** Nothing here is a design, a plan for storage, or code for an application.
+**264 of the 325 requirements have an exact statement that a machine checks.** They are all but three of those marked Lean or Veil. Nothing here is a design, a plan for storage, or code for an application.
 
 "Carried" means that a small case of the line is stated exactly, that one version keeps it, and that another version, usually a mistake somebody has really made, breaks it. Many statements are simpler than their line. Where that matters, the comment above the statement says what is left out. It does not mean that a real library has been proved to do any of this.
 
@@ -71,4 +71,8 @@ It compiles every file, refuses unfinished proofs and warnings, checks that each
 
 ## Not carried
 
-None of the lines marked Lean or Veil.
+| Line | Why |
+|---|---|
+| RIGHTS-33 | New, from the project owner's answers |
+| SECRET-34 | The same |
+| FORGET-23 | The same |
