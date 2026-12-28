@@ -1,0 +1,443 @@
+'Bridge.exactTargets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Bridge.sufficientEvidence' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Bridge.stale' does not depend on any axioms
+✅ No violation (explored 32 states)
+✅ No liveness violation (checked 3 properties, explored 108 product states)
+❌ Violation: safety_failure (violates: exact)
+  Theory:
+    policy = stale
+  State 0 (via init):
+    evidence = false
+    swapped = false
+    done = false
+    prepared = false
+    cachedRight = false
+    selectedRight = false
+    targetRightAtCommit = false
+    advanced = false
+    independent = false
+  State 1 (via supply):
+    evidence = true
+    swapped = false
+    done = false
+    prepared = false
+    cachedRight = false
+    selectedRight = false
+    targetRightAtCommit = false
+    advanced = false
+    independent = false
+  State 2 (via prepare):
+    evidence = true
+    swapped = false
+    done = false
+    prepared = true
+    cachedRight = false
+    selectedRight = false
+    targetRightAtCommit = false
+    advanced = false
+    independent = false
+  State 3 (via unrelatedReplacement):
+    evidence = true
+    swapped = true
+    done = false
+    prepared = true
+    cachedRight = false
+    selectedRight = false
+    targetRightAtCommit = false
+    advanced = false
+    independent = false
+  State 4 (via commit):
+    evidence = true
+    swapped = true
+    done = true
+    prepared = true
+    cachedRight = false
+    selectedRight = false
+    targetRightAtCommit = true
+    advanced = true
+    independent = false
+❌ Violation: safety_failure (violates: position)
+  Theory:
+    policy = skip
+  State 0 (via init):
+    evidence = false
+    swapped = false
+    done = false
+    prepared = false
+    cachedRight = false
+    selectedRight = false
+    targetRightAtCommit = false
+    advanced = false
+    independent = false
+  State 1 (via overlook):
+    evidence = false
+    swapped = false
+    done = false
+    prepared = false
+    cachedRight = false
+    selectedRight = false
+    targetRightAtCommit = false
+    advanced = true
+    independent = false
+❌ Violation: liveness_failure (violates: resupply)
+  Stem:
+    State 0:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = false
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+    State 1:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = true
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+    State 2:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = false
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+    State 3:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = true
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+    State 4:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = true
+      independent = false
+      prepared = true
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+    State 5:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = false
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+    State 6:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = true
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+    State 7:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = false
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+    State 8:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = true
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+    State 9:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = true
+      independent = true
+      prepared = false
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+  Loop (repeats):
+    State 0:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = true
+      independent = true
+      prepared = false
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+    State 1:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = false
+      independent = true
+      prepared = false
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+    State 2:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = true
+      independent = true
+      prepared = false
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+    State 3:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = false
+      independent = true
+      prepared = false
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+❌ Violation: liveness_failure (violates: unrelated)
+  Stem:
+    State 0:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = false
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+    State 1:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = true
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+    State 2:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = true
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+    State 3:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = true
+      independent = false
+      prepared = true
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+  Loop (repeats):
+    State 0:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = true
+      independent = false
+      prepared = true
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+    State 1:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = true
+      independent = false
+      prepared = true
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+❌ Violation: liveness_failure (violates: withoutSupply)
+  Stem:
+    State 0:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = false
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+    State 1:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = false
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+    State 2:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = false
+      independent = true
+      prepared = false
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+  Loop (repeats):
+    State 0:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = false
+      independent = true
+      prepared = false
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+    State 1:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = false
+      independent = true
+      prepared = false
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+❌ Violation: liveness_failure (violates: withoutTurn)
+  Stem:
+    State 0:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = false
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+    State 1:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = true
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+    State 2:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = true
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+    State 3:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = true
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+    State 4:
+      advanced = false
+      cachedRight = false
+      done = false
+      evidence = true
+      independent = false
+      prepared = false
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+    State 5:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = true
+      independent = false
+      prepared = true
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
+    State 6:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = true
+      independent = false
+      prepared = true
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+    State 7:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = true
+      independent = true
+      prepared = true
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+  Loop (repeats):
+    State 0:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = true
+      independent = true
+      prepared = true
+      selectedRight = false
+      swapped = false
+      targetRightAtCommit = false
+    State 1:
+      advanced = false
+      cachedRight = true
+      done = false
+      evidence = true
+      independent = true
+      prepared = true
+      selectedRight = false
+      swapped = true
+      targetRightAtCommit = false
