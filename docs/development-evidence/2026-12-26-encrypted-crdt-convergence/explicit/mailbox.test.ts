@@ -3,3 +3,4 @@ import './mailbox/names';
 import './mailbox/authority';
 import './mailbox/native';
 import './mailbox/join';
+import './mailbox/resolve';
