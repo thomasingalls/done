@@ -1,0 +1,27 @@
+# Phase 890 · Can an offline edit keep its target?
+
+**Yes, in a small model with all the originals.** Two copies using the same credential, occurrence label and writer 73 each created a letter at clock 0. Deleting either letter produced byte-identical Yjs updates. Given the accepted A, the reader applied the deletion authored against A exactly once. It withheld the one authored against B, including when the deletion arrived first.
+
+Patch 0291 · experiment A · signed starting point `a842a7f69`. Generated transactions only. The production implementation, service, stored formats and protocol are outside the experiment.
+
+## Contract under test
+
+- [Author](original.ts) captures one original transaction from pinned Yjs in an unambiguous generated view. For each external preceding clock, left or right origin, explicit parent and deleted UTF-16 unit, remember the exact original observed there and its offset. Include its own dependencies recursively. Edges inside the transaction stay inside its exact bytes. Offline capture uses no service position.
+- [Reader](replica.ts) starts with an empty common base, fixed membership and an exclusive grant per Yjs writer. The grant limits **creation**. Another member can delete an item it observed. Different restored copies can spend the same grant. Earlier authenticated publisher positions have priority over later positions, regardless of arrival order. A conflicting receipt at the same position halts the reader.
+- The input represents a receipt already authenticated together with its publisher, position and exact contents. The service has not decided its meaning. Each reader gets only what has arrived. It decodes the original, reconstructs the required edge list, resolves each edge against its own admitted originals, and checks the full target. A bare label, publisher, slot, position or byte count cannot settle this.
+- Missing evidence waits outside Yjs. A contradiction blocks the position and its stream suffix. The reference tries each eligible prefix on a disposable document with garbage collection off and rejects native pending state. Only a successful trial or an exact repeat can advance a cursor. Each arrival drains enabled work to a fixed point. There is no fairness assumption about eventual network delivery.
+- A separate local copy preserves the author's unmodified originals for inspection. It cannot grant shared admission. No local recovery or merge policy is chosen.
+
+## Evidence and bounds
+
+[Six focused tests](admission.test.ts) passed, including an identical retype, identical children of different parents, deletion across two sources, nested text, missing individual edges, a wrong grant, a changed scope, a malformed frame, a fork and caller mutation. A repeat at a different accepted position has no second effect. The tests use the product Yjs seam and framing decoder read-only.
+
+The reference assumes authentic membership, complete retained history, genuine transaction boundaries and faithful capture at the author. A writer can deliberately target another member's known item. A perfect clone repeating every bit of an occurrence, including all its ancestry, is observationally a retry. The experiment neither authenticates the author's intent nor allocates grants. It expands ranges and copies entire terms, retries and replays prefixes in memory. That is suitable only for tiny generated examples. There is no new encoding, encryption, durability, snapshot or performance claim.
+
+## Reproduce from the repository root
+
+```sh
+x=docs/development-evidence/2026-12-26-encrypted-crdt-convergence/explicit
+./node_modules/.bin/tsc -p "$x/tsconfig.json"
+./node_modules/.bin/vitest run --config "$x/vitest.config.ts" --no-cache
+```
