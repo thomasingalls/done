@@ -4,19 +4,20 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { bytes } from "../bridge/basis.mjs";
 import { shape, verifyFresh, approved, type Letter, type Scope, type Seal } from "./grant";
 import { check, clients, encode } from "./replica";
-import { resolve, type Event } from "./isolation";
+import { resolve, restart, spareView, type Event } from "./isolation";
 import { proposal, read } from "./continuation";
 import type { Command } from "./notes";
 
-type Body = Event["payload"];
+type Body = Event["payload"] & { afterLoss?: string };
 type Roster = "A" | "A2" | "B" | "C";
-type Grant = { id: string; pk: string };
-const statement = (doc: string, pk: string) => ({
+type Grant = { id: string; pk: string; reserve: boolean };
+const statement = (doc: string, pk: string, reserve: boolean) => ({
   kind: "permit",
   doc,
   parent: "C",
   generation: 1,
   client: clients.C2,
+  ...(reserve ? { reserve: clients.spare } : {}),
   pk,
 });
 const claim = (doc: string, request: string, pos: number, body: Body) => ({
@@ -30,7 +31,9 @@ const claim = (doc: string, request: string, pos: number, body: Body) => ({
 function verifyRequest(scope: Scope, r: Letter): Grant {
   const p = r.payload;
   check(r.writer === "C" && r.pos === 1 && typeof p.pk === "string");
-  const m = statement(scope.doc, p.pk);
+  const reserve = "reserve" in p;
+  if (reserve) check(p.reserve === clients.spare);
+  const m = statement(scope.doc, p.pk, reserve);
   shape(p, [...Object.keys(m), "proof"]);
   check(
     p.kind === m.kind &&
@@ -40,17 +43,18 @@ function verifyRequest(scope: Scope, r: Letter): Grant {
       p.client === m.client,
   );
   verifyFresh(p.pk, m, p.proof);
-  return { id: r.id, pk: p.pk };
+  return { id: r.id, pk: p.pk, reserve };
 }
-export function petition(scope: Scope, asCarol: Seal) {
+export function petition(scope: Scope, asCarol: Seal, reserve = false) {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   const pk = encode(publicKey.export({ type: "spki", format: "der" }));
   const signed = (m: object) => ({ ...m, proof: encode(sign(null, bytes(m), privateKey)) });
-  const wire = asCarol(1, signed(statement(scope.doc, pk)));
+  const wire = asCarol(1, signed(statement(scope.doc, pk, reserve)));
   const { id } = verifyRequest(scope, scope.open(wire));
   return {
     wire,
     id,
+    reserve,
     next: (pos: number, body: Body) => asCarol(pos, signed(claim(scope.doc, id, pos, body))),
   };
 }
@@ -73,7 +77,17 @@ function use(scope: Scope, r: Letter, g: Grant): Event {
   shape(p, [...Object.keys(m), "proof"]);
   verifyFresh(g.pk, m, p.proof);
   check(Array.isArray(body.source) && body.source.includes(g.id) && body.command.op !== "permit");
-  return { id: r.id, writer: "C2", pos: r.pos, payload: body };
+  const event: Event = { id: r.id, writer: "C2", pos: r.pos, payload: body };
+  if (body.afterLoss !== undefined) {
+    check(
+      g.reserve &&
+        r.pos === 3 &&
+        typeof body.afterLoss === "string" &&
+        body.command.op === "insert",
+    );
+    event[restart] = body.afterLoss;
+  }
+  return event;
 }
 
 export function inspect(scope: Scope, packets: readonly Buffer[]) {
@@ -159,9 +173,13 @@ export function write(scope: Scope, packets: readonly Buffer[], device: Device, 
   if (command.op === "remove" || command.op === "write")
     check(display.unresolved?.container !== command.container);
   if (writer === "C2") check(state.status.get(device.holder.id) === "admit");
-  const pos = state.prior.filter((e) => e.writer === writer).length + 1;
+  const own = state.prior.filter((e) => e.writer === writer);
+  const resumed = writer === "C2" && own.some((e) => e[restart] !== undefined);
+  const pos = (own.at(-1)?.pos ?? 0) + 1;
   check(!facts.some((e) => e.writer === writer && e.pos >= pos));
-  const body = proposal(state, writer, command);
+  const body = resumed
+    ? proposal({ ...state, prior: spareView(state.prior) }, "spare", command)
+    : proposal(state, writer, command);
   const wire = writer === "C2" ? device.holder.next(pos, body) : device.seal(pos, body);
   const id: string = scope.open(wire).id;
   const after = inspect(scope, [...packets, wire]);
@@ -170,4 +188,35 @@ export function write(scope: Scope, packets: readonly Buffer[], device: Device, 
       after.facts.some((e) => e.id === id && e.writer === writer),
   );
   return { wire, id };
+}
+
+export function resume(
+  scope: Scope,
+  packets: readonly Buffer[],
+  holder: ReturnType<typeof petition>,
+  text: string,
+) {
+  const { state, facts } = inspect(scope, packets);
+  check(holder.reserve && state.status.get(holder.id) === "admit");
+  check(!facts.some((e) => e.writer === "C2" && e.pos >= 3));
+  const prev = facts.find((e) => e.writer === "C2" && e.pos === 2);
+  check(prev && state.historic.get(prev.id) === "admit" && state.status.get(prev.id) === "blocked");
+  // Carry the actual lost position into the evidence closure. Never copy
+  // its native bytes or use the label of an unrelated disputed position.
+  const body = proposal(state, "spare", { op: "insert", index: 0, text }, [prev.id]);
+  const anchor = prev.payload.links.find(
+    (l) =>
+      (l.role === "left" || l.role === "right") &&
+      [...state.forks.values()].some((ids) => ids.includes(l.event)),
+  );
+  check(anchor);
+  const slot = [...state.forks.values()].find((ids) => ids.includes(anchor.event))!;
+  const twin = slot.find((id) => id !== anchor.event)!;
+  const forks = (body.forks ?? []).filter((pair) => !pair.some((id) => slot.includes(id)));
+  forks.push(anchor.event < twin ? [anchor.event, twin] : [twin, anchor.event]);
+  forks.sort(([l], [r]) => (l < r ? -1 : 1));
+  const wire = holder.next(3, { ...body, afterLoss: prev.id, forks });
+  const id: string = scope.open(wire).id;
+  check(inspect(scope, [...packets, wire]).state.status.get(id) === "admit");
+  return { id, wire };
 }

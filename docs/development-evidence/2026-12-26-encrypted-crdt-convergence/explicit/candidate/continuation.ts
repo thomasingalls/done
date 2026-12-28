@@ -4,10 +4,15 @@ import { resolve, names, historyOf, type Proof, type Event } from "./isolation";
 import { channel } from "../bridge/basis.mjs";
 
 type State = ReturnType<typeof resolve>;
-export function proposal(state: State, author: Writer, command: Command): Event["payload"] {
+export function proposal(
+  state: State,
+  author: Writer,
+  command: Command,
+  evidenceOnly: readonly string[] = [],
+): Event["payload"] {
   const { prior, certs } = state;
   const source = names(prior);
-  const observed = historyOf(certs, new Set(source));
+  const observed = historyOf(certs, new Set([...source, ...evidenceOnly]));
   const forks: Proof[] = [];
   for (const ids of state.forks.values()) {
     const touched = ids.find((id) => observed.has(id));

@@ -5,7 +5,10 @@ import { compare, type Fact, type Verdict } from "./replica";
 import { documentProgram, type Command } from "./notes";
 
 export type Proof = [string, string];
-export type Event = Fact<Command> & { payload: { forks?: Proof[] } };
+// Set by the detached trial only after both writing signatures and an
+// explicit reserve in the grant. An ordinary JSON field cannot set it.
+export const restart = Symbol("authorized native restart");
+export type Event = Fact<Command> & { payload: { forks?: Proof[] }; [restart]?: string };
 export const slot = (e: Event) => e.writer + "/" + e.pos;
 export const names = (rows: Event[]) => rows.map((r) => r.id).sort();
 export type Certificate = {
@@ -24,8 +27,28 @@ export function contradictions(facts: Event[]) {
   return new Map([...slots].filter(([, ids]) => ids.length > 1).map(([k, ids]) => [k, ids.sort()]));
 }
 
+// Temporary native contexts use the spare client number. Originals keep
+// their IDs, logical writer and positions, even for Undo and fork checks.
+export function spareView(prior: Event[]): Event[] {
+  return prior.map((e) => (e.writer === "C2" && e.pos >= 3 ? { ...e, writer: "spare" } : e));
+}
 function checkOn(row: Event, prior: Event[]): Verdict {
   const own = prior.filter((p) => p.writer === row.writer);
+  if (
+    row.writer === "C2" &&
+    (row[restart] !== undefined || own.some((r) => r[restart] !== undefined))
+  ) {
+    // The verified predecessor is in the historical closure, not in this
+    // native view. Demand the grant and every active position from 3 up.
+    if (
+      own.length !== row.pos - 2 ||
+      own[0]?.pos !== 1 ||
+      own[0].payload.command.op !== "permit" ||
+      own.slice(1).some((r, i) => r.pos !== i + 3)
+    )
+      return "blocked";
+    return compare(documentProgram, { author: "spare", prior: spareView(prior) }, row.payload);
+  }
   if (own.length !== row.pos - 1 || own.some((r, i) => r.pos !== i + 1)) return "blocked";
   return compare(documentProgram, { author: row.writer, prior }, row.payload);
 }
@@ -40,6 +63,12 @@ export function projectCut(certs: Certificate[], excluded: ReadonlySet<string>) 
     const { id, payload } = event;
     if (excluded.has(slot(event))) {
       status.set(id, "fork");
+      continue;
+    }
+    // A competing predecessor is a publisher fork, even though its
+    // writing was already absent. Never let a restart choose a sibling.
+    if (event[restart] !== undefined && excluded.has("C2/2")) {
+      status.set(id, "blocked");
       continue;
     }
     const surviving = prior.filter((r) => observed.has(r.id));
@@ -63,9 +92,12 @@ function declared(event: Event, byId: Map<string, Event>, certs: Certificate[]) 
   const { source, forks = [] } = event.payload;
   const chosen = new Set(source);
   const selection = certs.filter((c) => chosen.has(c.event.id));
-  const observed = historyOf(certs, chosen);
-  const past = certs.filter((c) => observed.has(c.event.id));
   const invalid = "invalid" as const;
+  const predecessor = event[restart];
+  const roots = new Set(chosen);
+  if (predecessor !== undefined) roots.add(predecessor);
+  const observed = historyOf(certs, roots);
+  const past = certs.filter((c) => observed.has(c.event.id));
   if (!same(names(selection.map((c) => c.event)), source) || !Array.isArray(forks)) return invalid;
   const cut = new Set<string>();
   for (const pair of forks) {
@@ -78,6 +110,23 @@ function declared(event: Event, byId: Map<string, Event>, certs: Certificate[]) 
     if (!a || !b) return "waiting" as const;
     if (slot(a) !== slot(b) || cut.has(slot(a))) return invalid;
     cut.add(slot(a));
+  }
+  if (predecessor !== undefined) {
+    const lost = byId.get(predecessor);
+    // Only the first insertion and a fork at one of its exact anchors.
+    // The ordinary source equality below also requires its actual exclusion.
+    if (
+      !lost ||
+      slot(lost) !== "C2/2" ||
+      chosen.has(predecessor) ||
+      lost.payload.command.op !== "insert" ||
+      cut.has("C2/2") ||
+      !lost.payload.links.some(
+        (e) =>
+          (e.role === "left" || e.role === "right") && forks.some((pair) => pair.includes(e.event)),
+      )
+    )
+      return invalid;
   }
   // A witnessed omission is monotone. No descendant may silently drop a
   // known dispute, or combine a pair of branches into one live namespace.
@@ -105,18 +154,23 @@ export function independently(facts: Event[]) {
     historic = new Map<string, Verdict>();
   const pending = [...unique.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
   while (pending.length) {
-    const i = pending.findIndex((f) => f.payload.source.every((id) => historic.has(id)));
+    const i = pending.findIndex(
+      (f) =>
+        f.payload.source.every((id) => historic.has(id)) &&
+        (f[restart] === undefined || historic.has(f[restart])),
+    );
     if (i < 0) break;
     const event = pending.splice(i, 1)[0]!;
     const {
       id,
       payload: { source },
     } = event;
-    if (source.some((k) => historic.get(k) === "waiting")) {
+    const deps = event[restart] === undefined ? source : [...source, event[restart]];
+    if (deps.some((k) => historic.get(k) === "waiting")) {
       historic.set(id, "waiting");
       continue;
     }
-    if (source.some((k) => historic.get(k) !== "admit")) {
+    if (deps.some((k) => historic.get(k) !== "admit")) {
       historic.set(id, "blocked");
       continue;
     }
