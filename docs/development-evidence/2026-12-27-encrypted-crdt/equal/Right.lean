@@ -360,7 +360,43 @@ theorem live_iff {t : Point Said} {done : List Said} {r : Roll} (h : Rep r t.rol
 theorem went_iff (p : Who) (c y : Said) : went a p c y = true ↔ Went (w ch) (· ∈ a) p c y := by
   unfold went Went; rw [List.any_eq_true]
   exact exists_congr fun m => and_congr_right fun _ => by simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', ← Bool.not_eq_true, and_assoc]; exact .rfl
-theorem before_iff {r : Roll} {R : Equal.Roll Said} (h : Rep r R) (c y : Said) : before a r c y = true ↔ Before (w ch) (· ∈ a) R c y := by
+theorem reach_iff (l : List Said) (n m : Said) : reach l n m = true ↔ Past (w ch) (· ∈ l) n m := by
+  let step := fun (s : List Said) => l.filter fun g => s.contains g || s.any fun u => u.knows g
+  have pick : ∀ s, step s = l.filter fun g => s.contains g || s.any fun u => u.knows g := fun _ => rfl
+  have stop := repeat_stops _ pick (fun s _ n h => by simp [h]) (fun g => n.knows g)
+  let all := Nat.repeat step l.length (l.filter fun g => n.knows g)
+  have e : reach l n m = (n.knows m || all.any fun g => g.knows m) := rfl
+  rw [e, Bool.or_eq_true, List.any_eq_true]
+  have inl : ∀ g ∈ all, g ∈ l := fun g mg => by obtain ⟨Q, q⟩ := stop.2; have : g ∈ l.filter Q := q ▸ mg; exact (List.mem_filter.mp this).1
+  have first : ∀ g ∈ l, n.knows g = true → g ∈ all := by
+    have : ∀ k, ∀ g ∈ l, n.knows g = true → g ∈ Nat.repeat step k (l.filter fun g => n.knows g) := by
+      intro k; induction k with
+      | zero => exact fun g mg kg => List.mem_filter.mpr ⟨mg, kg⟩
+      | succ k ih => intro g mg kg; show g ∈ step _; rw [pick]; exact List.mem_filter.mpr ⟨mg, by simp [ih g mg kg]⟩
+    exact this _
+  have more : ∀ u ∈ all, ∀ g ∈ l, u.knows g = true → g ∈ all := fun u mu g mg kg => by
+    show g ∈ Nat.repeat _ _ _; rw [← stop.1, pick]
+    exact List.mem_filter.mpr ⟨mg, by rw [Bool.or_eq_true]; exact .inr (List.any_eq_true.mpr ⟨u, mu, kg⟩)⟩
+  constructor
+  · rintro (k | ⟨g, mg, k⟩)
+    · exact .own _ _ k
+    · have come : ∀ g ∈ all, ∀ m, Past (w ch) (· ∈ l) g m → Past (w ch) (· ∈ l) n m := by
+        refine repeat_keeps (f := step) (I := fun s => ∀ g ∈ s, ∀ m, Past (w ch) (· ∈ l) g m → Past (w ch) (· ∈ l) n m) (fun s is g mg m p => ?_) _ _ fun g mg m p => ?_
+        · rw [pick] at mg; have ⟨lg, h⟩ := List.mem_filter.mp mg
+          rcases Bool.or_eq_true _ _ ▸ h with h | h
+          · exact is g (by simpa using h) m p
+          · obtain ⟨u, mu, k⟩ := List.any_eq_true.mp h; exact is u mu m (.by_ _ _ _ k lg p)
+        · have ⟨lg, k⟩ := List.mem_filter.mp mg; exact .by_ _ _ _ k lg p
+      exact come g mg m (.own _ _ k)
+  · intro p
+    have inner : ∀ {u m}, Past (w ch) (· ∈ l) u m → u ∈ all → ∃ g ∈ all, g.knows m = true := fun p => by
+      induction p with
+      | own u m k => exact fun mu => ⟨u, mu, k⟩
+      | by_ u g m k lg _ ih => exact fun mu => ih (more u mu g lg k)
+    cases p with
+    | own _ _ k => exact .inl k
+    | by_ _ g _ k lg q => exact .inr (inner q (first g lg k))
+theorem before_iff {r : Roll} {R : Equal.Roll Said} (h : Rep r R) (l : List Said) (c y : Said) : before a l r c y = true ↔ Before (w ch) (· ∈ a) (· ∈ l) R c y := by
   have has : R.has = (· ∈ r.has) := funext fun p => propext (h.has p)
   have v := voices_iff h (l := r.has) (s := fun p => went a p c y || went a p y c) (S' := fun p => Went (w ch) (· ∈ a) p c y ∨ Went (w ch) (· ∈ a) p y c) fun p => by rw [Bool.or_eq_true, went_iff (ch := ch), went_iff (ch := ch)]
   have e : ∀ c' y', (most (voices r r.has fun p => went a p c y || went a p y c) fun p => went a p c' y') = true ↔
@@ -374,7 +410,7 @@ theorem before_iff {r : Roll} {R : Equal.Roll Said} (h : Rep r R) (c y : Said) :
       simp only [Bool.and_eq_true, Bool.not_eq_true', ← Bool.not_eq_true, went_iff (ch := ch)]
       exact ⟨fun x => ⟨⟨p, (h.owner p).mpr o⟩, fun q y => by rw [h.owner, o] at y; cases y; exact x⟩, fun x => x.2 p ((h.owner p).mpr o)⟩
   unfold before Before says Says
-  simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true', ← Bool.not_eq_true, e, s, after_iff (ch := ch), has, and_assoc]; exact .rfl
+  simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true', ← Bool.not_eq_true, e, s, after_iff (ch := ch), reach_iff (ch := ch), has, and_assoc, or_assoc]
 
 theorem same_iff (l m : List Who) : same l m = true ↔ ∀ p, p ∈ l ↔ p ∈ m := by
   unfold same; simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem]
@@ -453,11 +489,11 @@ theorem shortest_iff : ∀ (ks : List (List Said)), (shortest ks = none ↔ ks =
       · rename_i nle; exact ⟨.tail _ mb, fun k' m => (List.mem_cons.mp m).elim (fun e => by rw [e]; omega) (lb k')⟩
 
 /-- `K` comes before the rest. -/
-def Dom (a : List Said) (l : List Said) (r : Roll) (K : Said → Prop) : Prop := ∀ c y, K c → y ∈ l → ¬ K y → before a r c y = true
+def Dom (a : List Said) (l : List Said) (r : Roll) (K : Said → Prop) : Prop := ∀ c y, K c → y ∈ l → ¬ K y → before a l r c y = true
 theorem closed {l : List Said} {r : Roll} {c : Said} (mc : c ∈ l) : let k := Nat.repeat (close a r l) l.length (l.filter (· == c))
     c ∈ k ∧ (∀ n ∈ k, n ∈ l) ∧ Dom a l r (· ∈ k) ∧ (∃ Q, k = l.filter Q) ∧ ∀ K : Said → Prop, Dom a l r K → K c → ∀ n ∈ k, K n := by
   intro k
-  have pick : ∀ m, close a r l m = l.filter fun y => m.contains y || m.any fun c => !before a r c y := fun _ => rfl
+  have pick : ∀ m, close a r l m = l.filter fun y => m.contains y || m.any fun c => !before a l r c y := fun _ => rfl
   have stop := repeat_stops _ pick (fun m sub n h => by simp [h]) (· == c)
   have base : c ∈ l.filter (· == c) := List.mem_filter.mpr ⟨mc, by simp⟩
   have inc : ∀ j, c ∈ Nat.repeat (close a r l) j (l.filter (· == c)) := by
@@ -481,7 +517,8 @@ theorem next_iff {t : Point Said} {done : List Said} {r : Roll} (h : Rep r t.rol
     (next ch a (live a done r) r = none → ∀ K, ¬ Next (w ch) (· ∈ a) t K) ∧ ∀ k, next ch a (live a done r) r = some k → Next (w ch) (· ∈ a) t (· ∈ k) ∧ k.Nodup ∧ settled (ends ch r k) = true := by
   let l := live a done r
   have lv := live_iff (ch := ch) (a := a) h d
-  have bef : ∀ c y, before a r c y = true ↔ Before (w ch) (· ∈ a) t.roll c y := before_iff h
+  have eL : Live (w ch) (· ∈ a) t = (· ∈ l) := funext fun n => propext (lv n).symm
+  have bef : ∀ c y, before a l r c y = true ↔ Before (w ch) (· ∈ a) (Live (w ch) (· ∈ a) t) t.roll c y := fun c y => by rw [eL]; exact before_iff h l c y
   have ndr : (rest a done).Nodup := nd.sublist List.filter_sublist
   have ndl : l.Nodup := by
     have := (repeat_stops (rs := rest a done) (f := grow (rest a done)) _ (fun _ => rfl) (fun l sub n m => by simp [m]) r.may).2
@@ -625,6 +662,4 @@ theorem stays_right (nd : a.Nodup) {f : List Who} (nf : f.Nodup) (m : Said) : st
     have : u = t := by rcases h.either g with i | i; exact (i.stops stop').symm; exact i.stops stop
     exact this ▸ x⟩
 end
-#print axioms lists_right
-#print axioms stays_right
 end Ecrdt.Equal.Runs

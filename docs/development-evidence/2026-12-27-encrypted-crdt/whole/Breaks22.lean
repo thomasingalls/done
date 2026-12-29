@@ -373,18 +373,18 @@ theorem shut_alone {a : Deciding} (some_ : ∃ h p n, Endings a h p n ∧ ¬ End
   exact L.shut (fun k w => k = [] ∧ w = 5) h 0 p (fun k w ⟨e, _⟩ all => no (by subst e; exact (all n).mp yes)) (.own _ ⟨[], 5, ⟨rfl, rfl⟩, trivial⟩)
 /-- There is such a word wherever managers stand in ranks: Alice leaves. -/
 theorem ranks_end (g : Grouping) : ∃ h p n, Endings (ranks g) h p n ∧ ¬ Endings (ranks g) [] p n := by
-  let s : Record := { name := 1, who := 0, body := .says (.leave none false) }
-  exact ⟨[.record s], 1, 1, ⟨s, _, ⟨⟨.head _, rfl⟩, ⟨_, rfl⟩, by rw [ite_eq_right (by decide)]; intro v x e t; cases e; cases t⟩, .inl rfl, rfl, rfl, rfl, fun _ => ⟨.read, .inl rfl⟩⟩, fun ⟨_, _, c, _⟩ => nomatch c.1.1⟩
+  let s : Record := { name := 1, who := 0, body := .says (.leave none []) }
+  exact ⟨[.record s], 1, 1, ⟨s, _, ⟨⟨.head _, rfl⟩, ⟨_, rfl⟩, by rw [ite_eq_right (by decide)]; intro v x e t; cases e; cases t⟩, .inl rfl, rfl, rfl, rfl, fun _ => ⟨[], .read, .inl rfl⟩⟩, fun ⟨_, _, c, _⟩ => nomatch c.1.1⟩
 /-- **What a stranger signs ends nothing**, so nobody has to wait for it. Mallory, whom nobody ever let in, says "I leave". -/
-theorem stranger_ends_nothing (g : Grouping) : ∀ p n, ¬ Endings (ranks g) [.record { name := 1, who := 5, body := .says (.leave none false) }] p n := by
+theorem stranger_ends_nothing (g : Grouping) : ∀ p n, ¬ Endings (ranks g) [.record { name := 1, who := 5, body := .says (.leave none []) }] p n := by
   rintro p n ⟨s, w, c, nr, _, b, _, had⟩
-  have : s = { name := 1, who := 5, body := .says (.leave none false) } := by have := c.1.1; simpa using this
+  have : s = { name := 1, who := 5, body := .says (.leave none []) } := by have := c.1.1; simpa using this
   subst this; cases b
-  obtain ⟨x, h | ⟨k, _, r, st, _⟩⟩ := had rfl
+  obtain ⟨_, x, h | ⟨k, _, r, st, _⟩⟩ := had rfl
   · cases h
   · have i := st.1.here.1.1
-    unfold asHeard at i; rw [List.mem_filter] at i
-    cases List.mem_singleton.mp i.1; have := i.2; revert this; decide
+    unfold leftOut at i; rw [List.mem_filter] at i
+    cases List.mem_singleton.mp i.1; exact nomatch st.2.1.1
 /-- **A key that nobody has.** Nothing ever leaks, and nobody can read anything. -/
 def noKey : Sealing := ⟨Unit, fun _ _ _ => (), fun _ _ _ => False, fun _ _ => False⟩
 theorem opens_alone {a : Deciding} (law : a.Lawful) (b : Begins a) : (∀ (group : List Fact → Who → Prop) h me p, (∀ k w, group k w → ¬ ∀ n, Endings a h p n ↔ Endings a k p n) → ¬ Reach noKey.wraps (fun x => ∃ k w, group k w ∧ noKey.given k w x) (noKey.key h me p)) ∧ ¬ noKey.Lawful a := by

@@ -7,7 +7,7 @@ variable {S : Type}
 def Does.named (f : Who → Who) : Does → Does | .in_ p => .in_ (f p) | .out p => .out (f p) | .these l => .these (l.map f) | .hand p => .hand (f p) | .nothing => .nothing
 /-- The same signed things, by people with other names. -/
 def Signed.named (w : Signed S) (f : Who → Who) : Signed S :=
-  { takes := w.takes, owner := w.owner.map f, by_ := fun n => f (w.by_ n), does := fun n => (w.does n).named f, knows := w.knows, self := w.self, spares := w.spares, spares_self := w.spares_self, early := w.early }
+  { takes := w.takes, owner := w.owner.map f, by_ := fun n => f (w.by_ n), does := fun n => (w.does n).named f, knows := w.knows, self := w.self, spares := w.spares, spares_self := w.spares_self, early := w.early, own := w.own }
 
 section
 variable {w : Signed S} {A : S → Prop} {f g : Who → Who} (gf : ∀ p, g (f p) = p) (fg : ∀ p, f (g p) = p)
@@ -174,7 +174,12 @@ theorem live_named {t : Point S} (n : S) : Live (w.named f) A (t.named g) n ↔ 
   · intro l; induction l with
     | on n here new change may => exact .on n here new ((ch n).mpr change) may
     | through n g' here new change _ lets heard ih => exact .through n g' here new ((ch n).mpr change) ih ((lets_named gf fg _ _).mpr (by rwa [show (w.named f).by_ n = f (w.by_ n) from rfl, gf])) heard
-theorem before_named {r : Roll S} (c y : S) : Before (w.named f) A (r.named g) c y ↔ Before w A r c y := by
+omit gf fg in
+theorem past_named {L : S → Prop} {n m : S} : Past (w.named f) L n m ↔ Past w L n m := by
+  constructor <;> intro p <;> induction p with
+  | own n m k => exact .own n m k
+  | by_ n g m k l _ ih => exact .by_ n g m k l ih
+theorem before_named {L : S → Prop} {r : Roll S} (c y : S) : Before (w.named f) A L (r.named g) c y ↔ Before w A L r c y := by
   have went : ∀ p c y, Went (w.named f) A p c y ↔ Went w A (g p) c y := fun p c y => exists_congr fun m => and_congr_right fun _ => and_congr_left fun _ => by
     show f (w.by_ m) = p ↔ _; exact ⟨fun e => by rw [← e, gf], fun e => by rw [e, fg]⟩
   have sure : ∀ P Q : Who → Prop, Sure (r.named g).owner (fun p => P (g p)) (fun p => Q (g p)) ↔ Sure r.owner P Q := fun P Q =>
@@ -182,18 +187,19 @@ theorem before_named {r : Roll S} (c y : S) : Before (w.named f) A (r.named g) c
   have go : ∀ c y, (fun p => Went (w.named f) A p c y) = fun p => Went w A (g p) c y := fun c y => funext fun p => propext (went p c y)
   let V := Voices r r.has fun p => Went w A p c y ∨ Went w A p y c
   have voi : (Voices (r.named g) (r.named g).has fun p => Went (w.named f) A p c y ∨ Went (w.named f) A p y c) = fun p => V (g p) := funext fun p => propext (and_congr_right fun _ => imp_congr_right fun _ => or_congr (went p c y) (went p y c))
-  unfold Before Says; rw [voi, go, go, sure (Went w A · c y) (Went w A · y c), sure (Went w A · y c) (Went w A · c y)]
+  unfold Before Says; rw [past_named, past_named, voi, go, go, sure (Went w A · c y) (Went w A · y c), sure (Went w A · y c) (Went w A · c y)]
   rw [most_named gf fg (L := V) (P := fun p => Went w A p c y), most_named gf fg (L := V) (P := fun p => Went w A p y c)]; exact .rfl
 theorem first_named {t : Point S} {K : S → Prop} : First (w.named f) A (t.named g) K ↔ First w A t K := by
   have lv := @live_named S w A f g gf fg t
   have en := fun e => @ends_named S w f g gf fg t.roll K e
+  have eL : Live (w.named f) A (t.named g) = Live w A t := funext fun n => propext (lv n)
   constructor
   · intro h
-    refine ⟨h.some, fun n k => (lv n).mp (h.live n k), fun c y kc ly ny => (before_named gf fg c y).mp (h.before c y kc ((lv y).mpr ly) ny), ?_, fun e e' x x' p => ?_⟩
+    refine ⟨h.some, fun n k => (lv n).mp (h.live n k), fun c y kc ly ny => (before_named gf fg c y).mp (by have := h.before c y kc ((lv y).mpr ly) ny; rw [eL] at this; exact this), ?_, fun e e' x x' p => ?_⟩
     · obtain ⟨e, x⟩ := h.can; obtain ⟨d, y, _⟩ := (en e).mp x; exact ⟨d, y⟩
     · have := h.same _ _ ((en _).mpr ⟨e, x, rfl⟩) ((en _).mpr ⟨e', x', rfl⟩) (f p); simpa only [Roll.named, gf] using this
   · intro h
-    refine ⟨h.some, fun n k => (lv n).mpr (h.live n k), fun c y kc ly ny => (before_named gf fg c y).mpr (h.before c y kc ((lv y).mp ly) ny), ?_, fun e e' x x' p => ?_⟩
+    refine ⟨h.some, fun n k => (lv n).mpr (h.live n k), fun c y kc ly ny => by rw [eL]; exact (before_named gf fg c y).mpr (h.before c y kc ((lv y).mp ly) ny), ?_, fun e e' x x' p => ?_⟩
     · obtain ⟨e, x⟩ := h.can; exact ⟨_, (en _).mpr ⟨e, x, rfl⟩⟩
     · obtain ⟨d, y, rfl⟩ := (en e).mp x; obtain ⟨d', y', rfl⟩ := (en e').mp x'; exact h.same d d' y y' (g p)
 theorem next_named {t : Point S} {K : S → Prop} : Next (w.named f) A (t.named g) K ↔ Next w A t K :=

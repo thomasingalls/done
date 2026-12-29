@@ -55,9 +55,11 @@ theorem live_back (no : ∀ n m, A n → F m → ¬ w.knows n m) {t : Point S} {
   | through n g _ new change more lets heard ih => exact .through n g a new change (ih (more.here.resolve_right fun f => no n g a f heard)) lets heard
 theorem Follows.no (fo : Follows w A F) : ∀ n m, A n → F m → ¬ w.knows n m := fun n m a f => (fo n m a f).2
 theorem went_same (fo : Follows w A F) {c y : S} (ay : A y) (p : Who) : Went w (Both A F) p c y ↔ Went w A p c y :=
-  ⟨fun ⟨m, h, b, k, n⟩ => ⟨m, h.resolve_right fun f => n (fo y m ay f).1, b, k, n⟩, fun ⟨m, h, x⟩ => ⟨m, .inl h, x⟩⟩
-theorem before_same (fo : Follows w A F) {r : Roll S} {c y : S} (ac : A c) (ay : A y) : Before w (Both A F) r c y ↔ Before w A r c y := by
-  unfold Before; rw [says_congr (fun _ => .rfl) (fun _ => .rfl) (fun p _ => went_same fo ay p) fun p _ => went_same fo ac p]
+  ⟨fun ⟨m, h, b, k, n⟩ => ⟨m, h.resolve_right fun f => n.1 (fo y m ay f).1, b, k, n⟩, fun ⟨m, h, x⟩ => ⟨m, .inl h, x⟩⟩
+theorem past_same (no : ∀ n m, A n → F m → ¬ w.knows n m) {t : Point S} {n m : S} (a : A n) : Past w (Live w (Both A F) t) n m ↔ Past w (Live w A t) n m :=
+  ⟨fun p => p.back no (fun _ l => l.here) (fun _ a l => live_back no l a) a, fun p => p.mono fun _ => live_more⟩
+theorem before_same (fo : Follows w A F) {t : Point S} {r : Roll S} {c y : S} (ac : A c) (ay : A y) : Before w (Both A F) (Live w (Both A F) t) r c y ↔ Before w A (Live w A t) r c y := by
+  unfold Before; rw [says_congr (fun _ => .rfl) (fun _ => .rfl) (fun p _ => went_same fo ay p) fun p _ => went_same fo ac p, past_same fo.no ac, past_same fo.no ay]
 theorem first_more (fo : Follows w A F) {t : Point S} {K : S → Prop} (h : First w A t K) : First w (Both A F) t K where
   some := h.some
   live n k := live_more (h.live n k)

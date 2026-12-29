@@ -138,8 +138,6 @@ theorem same_evidence (e : ∀ n, A n ↔ B n) (X : Who → Prop) : Lists w A fi
 
 /-! ## E5. Somebody who is out cannot come back with statements that claim to be older -/
 
-/-- Whoever names something names with it all that its maker had heard of. -/
-def Closed (w : Signed S) : Prop := ∀ a b c, w.knows a b → w.knows b c → w.knows a c
 /-- **Those who are asked have said `P`, and not enough of them can say `Q`.** Either an honest owner has said it (`H` are the honest people). Or more than half have said it, whoever they are, and those who are not
     honest, or have said `Q` as well, are not more than half, or are one alone. That is where there is no owner, or where the owner has said `P` too, whoever they are, or is honest and has said nothing yet. Then
     they are not counted.
@@ -176,16 +174,16 @@ inductive Confirmed (w : Signed S) (A : S → Prop) (H : Who → Prop) (Z : Roll
   | all (t) (none : ∀ n, ¬ Live w A t n) (so : Z t.roll) : Confirmed w A H Z t
   | next (t) (K : S → Prop) (some : ∃ n, K n) (live : ∀ n, K n → Live w A t n) (can : ∃ e, Ends w t.roll K e)
       (same : ∀ e e', Ends w t.roll K e → Ends w t.roll K e' → ∀ p, (e.has p ↔ e'.has p) ∧ (e.owner p ↔ e'.owner p))
-      (yes : ∀ c, K c → Firm t.roll H (fun p => ∃ m, A m ∧ w.by_ m = p ∧ w.knows m c) fun _ => False)
-      (rest : ∀ c y, K c → Live w A t y → ¬ K y → w.after y c ∨ ¬ w.knows y c ∧ ¬ w.knows c y ∧ Firm t.roll H (Went w A · c y) (Went w A · y c))
+      (yes : ∀ c, K c → Firm t.roll H (fun p => ∃ m, A m ∧ w.by_ m = p ∧ w.knows m c ∧ w.own m) fun _ => False)
+      (rest : ∀ c y, K c → Live w A t y → ¬ K y → w.after y c ∨ ¬ Past w (Live w A t) y c ∧ ¬ Past w (Live w A t) c y ∧ Firm t.roll H (Went w A · c y) (Went w A · y c))
       (then_ : ∀ K', (∃ n, K' n) → (∀ n, K' n → K n) → Confirmed w A H Z (t.with_ w K')) : Confirmed w A H Z t
-  | alone (t) (closed : Closed w) (a : Who) (only : ∀ p, t.roll.has p → p = a) (honest : H a) (c : S) (live : Live w A t c) (rest : ∀ y, Live w A t y → y ≠ c → w.after y c)
+  | alone (t) (a : Who) (only : ∀ p, t.roll.has p → p = a) (honest : H a) (c : S) (live : Live w A t c) (rest : ∀ y, Live w A t y → y ≠ c → w.after y c)
       (then_ : Confirmed w A H Z (t.with_ w (· = c))) : Confirmed w A H Z t
 theorem Confirmed.weaken {H : Who → Prop} {Z Z' : Roll S → Prop} {t : Point S} (h : Confirmed w A H Z t) (i : ∀ r, Z r → Z' r) : Confirmed w A H Z' t := by
   induction h with
   | all t none so => exact .all t none (i _ so)
   | next t K some live can same yes rest _ ih => exact .next t K some live can same yes rest ih
-  | alone t closed a only honest c live rest _ ih => exact .alone t closed a only honest c live rest ih
+  | alone t a only honest c live rest _ ih => exact .alone t a only honest c live rest ih
 
 /-- **What is confirmed stays fixed, whatever turns up later.** `T` is what turns up: anything at all, by anybody, naming whatever they like, but nobody had heard of it before.
     What honest people signed among it names all that was there. (And whoever names all that was there stands as they would without it.) -/
@@ -211,24 +209,24 @@ theorem stays_fixed {H : Who → Prop} {Z : Roll S → Prop} (few : Few (Both A 
       rcases ly.here with ay | ty
       · rcases rest c y kc (live_back new ly ay) ny with a | ⟨a, b, c1⟩
         · exact .inl a
-        · refine .inr ⟨a, b, c1.says single (fun p h => h.imp fun m h => ⟨.inl h.1, h.2⟩) fun p hp no ⟨m, hm, bm, k, nk⟩ => ?_⟩
+        · refine .inr (.inr ⟨fun p => a ((past_same new ay).mp p), fun p => b ((past_same new ac).mp p), c1.says single (fun p h => h.imp fun m h => ⟨.inl h.1, h.2⟩) fun p hp no ⟨m, hm, bm, k, nk⟩ => ?_⟩)
           rcases hm with am | tm
           · exact no ⟨m, am, bm, k, nk⟩
-          · exact nk (honest m tm (bm ▸ hp) c ac)
-      · have ncy := new c y ac ty
-        by_cases kyc : w.knows y c
-        · exact .inl ⟨kyc, ncy⟩
-        · refine .inr ⟨kyc, ncy, (yes c kc).says single (fun p ⟨m, am, bm, k⟩ => ⟨m, .inl am, bm, k, new m y am ty⟩) fun p hp _ ⟨m, hm, bm, k, nk⟩ => ?_⟩
+          · exact nk.1 (honest m tm (bm ▸ hp) c ac)
+      · have ncy : ¬ Past w (Live w (Both A T) t) c y := fun p => p.no new (fun _ l => l.here) ac ty
+        by_cases kyc : Past w (Live w (Both A T) t) y c
+        · exact .inr (.inl ⟨kyc, ncy⟩)
+        · refine .inr (.inr ⟨kyc, ncy, (yes c kc).says single (fun p ⟨m, am, bm, k, ow⟩ => ⟨m, .inl am, bm, k, new m y am ty, ow⟩) fun p hp _ ⟨m, hm, bm, k, nk⟩ => ?_⟩)
           rcases hm with am | tm
           · exact new m y am ty k
-          · exact nk (honest m tm (bm ▸ hp) c ac)
+          · exact nk.1 (honest m tm (bm ▸ hp) c ac)
     obtain ⟨K', k'⟩ := exists_next few f
     obtain ⟨u, h⟩ := ih K' k'.some (k'.least K f) (fix_tidy tidy k'.toFirst) (fix_single single k'.toFirst)
     exact ⟨u, step live (k'.least K f) k' h⟩
-  | alone t closed a only ha c live rest _ ih =>
+  | alone t a only ha c live rest _ ih =>
     have ac := live.here
     -- whatever can matter names `c`, because it names how its maker got in
-    have knows : ∀ y, Live w (Both A T) t y → w.knows y c := by
+    have knows : ∀ y, Live w (Both A T) t y → Past w (Live w (Both A T) t) y c := by
       have old : ∀ y, Live w (Both A T) t y → A y → w.knows y c := fun y l ay => by
         by_cases e : y = c
         · exact e ▸ w.self y
@@ -237,16 +235,15 @@ theorem stays_fixed {H : Who → Prop} {Z : Roll S → Prop} (few : Few (Both A 
       induction l with
       | on y here fresh change may =>
         rcases here with ay | ty
-        · exact old y (.on y (.inl ay) fresh change may) ay
-        · exact honest y ty (only _ (tidy y may) ▸ ha) c ac
-      | through y g here fresh change more lets heard ih => exact closed y g c heard ih
+        · exact .own _ _ (old y (.on y (.inl ay) fresh change may) ay)
+        · exact .own _ _ (honest y ty (only _ (tidy y may) ▸ ha) c ac)
+      | through y g here fresh change more lets heard ih => exact .by_ y g c heard more ih
     have f : First w (Both A T) t (· = c) := by
-      refine ⟨⟨c, rfl⟩, fun n e => e ▸ live_more live, fun c' y e ly ny => .inl ?_, ⟨_, (ends_one _).mpr rfl⟩, fun e e' x x' p => by rw [(ends_one e).mp x, (ends_one e').mp x']; exact ⟨.rfl, .rfl⟩⟩
+      refine ⟨⟨c, rfl⟩, fun n e => e ▸ live_more live, fun c' y e ly ny => ?_, ⟨_, (ends_one _).mpr rfl⟩, fun e e' x x' p => by rw [(ends_one e).mp x, (ends_one e').mp x']; exact ⟨.rfl, .rfl⟩⟩
       rw [show c' = c from e]
-      refine ⟨knows y ly, ?_⟩
       rcases ly.here with ay | ty
-      · exact (rest y (live_back new ly ay) ny).2
-      · exact new c y ac ty
+      · exact .inl (rest y (live_back new ly ay) ny)
+      · exact .inr (.inl ⟨knows y ly, fun p => p.no new (fun _ l => l.here) ac ty⟩)
     obtain ⟨K', k'⟩ := exists_next few f
     have sub := k'.least _ f
     have eK : K' = (· = c) := funext fun n => propext ⟨sub n, fun e => let ⟨m, km⟩ := k'.some; (e.trans (sub m km).symm) ▸ km⟩
@@ -295,7 +292,7 @@ noncomputable def Roll.step (w : Signed S) (r : Roll S) (c : S) : Roll S := r.th
     managed alone, and is honest. -/
 theorem in_a_row_all {H : Who → Prop} : ∀ (cs : List S) (t : Point S), (∀ c ∈ cs, A c ∧ ¬ t.done c ∧ w.does c ≠ .nothing ∧ ∀ l, w.does c ≠ .these l) → cs.Pairwise (fun a b => w.after b a) →
     (∀ n, Live w A t n → n ∈ cs) → (∀ a c b, cs = a ++ c :: b → let r := a.foldl (Roll.step w) t.roll
-      Firm r H (fun p => ∃ m, A m ∧ w.by_ m = p ∧ w.knows m c) (fun _ => False) ∨ Closed w ∧ ∃ p, H p ∧ ∀ q, r.has q → q = p) →
+      Firm r H (fun p => ∃ m, A m ∧ w.by_ m = p ∧ w.knows m c ∧ w.own m) (fun _ => False) ∨ ∃ p, H p ∧ ∀ q, r.has q → q = p) →
     Confirmed w A H (· = cs.foldl (Roll.step w) t.roll) t
   | [], t, _, _, live, _ => .all t (fun n l => by cases live n l) rfl
   | c :: cs, t, is, row, live, conf => by
@@ -313,11 +310,11 @@ theorem in_a_row_all {H : Who → Prop} : ∀ (cs : List S) (t : Point S), (∀ 
         · have := is d (.tail _ m); exact ⟨this.1, fun h => h.elim this.2.1 fun e => (row.1 d m).2 (e ▸ w.self d), this.2.2⟩
         · exact (List.mem_cons.mp (live n (live_less f.live f.can l))).resolve_left fun e => l.new (.inr e)
         · rw [hasc]; exact conf (c :: a) d b (by rw [e]; rfl)
-      rcases conf [] c cs rfl with yes | ⟨closed, p, hp, only⟩
+      rcases conf [] c cs rfl with yes | ⟨p, hp, only⟩
       · refine .next t (· = c) ⟨c, rfl⟩ (fun n e => e ▸ lc) f.can f.same (fun n e => e ▸ yes) (fun n y e ly ny => .inl (e ▸ rest y ly ny)) fun K' some sub => ?_
         have eK : K' = (· = c) := funext fun n => propext ⟨sub n, fun e => let ⟨m, km⟩ := some; (e.trans (sub m km).symm) ▸ km⟩
         exact eK ▸ more
-      · exact .alone t closed p only hp c lc rest more
+      · exact .alone t p only hp c lc rest more
     · have same : t.roll.step w c = t.roll := then_idle one fun _ m => lc (.on c ac nc dc m)
       rw [same]
       refine in_a_row_all cs t (fun d m => is d (.tail _ m)) row.2 (fun n l => (List.mem_cons.mp (live n l)).resolve_left fun e => lc (e ▸ l)) fun a d b e => ?_
@@ -335,7 +332,7 @@ theorem steps_plain (simple : w.takes ≤ 1) : ∀ (cs : List S) (r : Roll S), (
 theorem in_a_row {H : Who → Prop} (simple : w.takes ≤ 1) (cs : List S) (t : Point S) (no : ∀ p, ¬ t.roll.owner p) (is : ∀ c ∈ cs, A c ∧ ¬ t.done c ∧ w.does c ≠ .nothing ∧ ∀ l, w.does c ≠ .these l)
     (row : cs.Pairwise (fun a b => w.after b a)) (live : ∀ n, Live w A t n → n ∈ cs) (full : ∀ c ∈ cs, Full w t.roll c)
     (conf : ∀ a c b, cs = a ++ c :: b → let L := a.foldl (fun L v => Plain w v L) t.roll.has
-      Most L (fun p => H p ∧ ∃ m, A m ∧ w.by_ m = p ∧ w.knows m c) ∨ Closed w ∧ ∃ p, H p ∧ ∀ q, L q → q = p) :
+      Most L (fun p => H p ∧ ∃ m, A m ∧ w.by_ m = p ∧ w.knows m c ∧ w.own m) ∨ ∃ p, H p ∧ ∀ q, L q → q = p) :
     Confirmed w A H (·.has = cs.foldl (fun L v => Plain w v L) t.roll.has) t := by
   have part : ∀ a b, cs = a ++ b → (a.foldl (Roll.step w) t.roll).has = a.foldl (fun L v => Plain w v L) t.roll.has ∧ ∀ p, ¬ (a.foldl (Roll.step w) t.roll).owner p := fun a b e =>
     steps_plain simple a t.roll no (fun c m => (is c (e ▸ List.mem_append_left _ m)).2.2.2) (List.pairwise_append.mp (e ▸ row)).1 fun c m => full c (e ▸ List.mem_append_left _ m)
@@ -347,7 +344,7 @@ theorem in_a_row {H : Who → Prop} (simple : w.takes ≤ 1) (cs : List S) (t : 
     is not one of the three, the three manage, and nobody else does. -/
 theorem a_year_later (simple : w.Simple) {alice bob carol mallory : Who} (four : [alice, bob, carol, mallory].Nodup) {x b c : S} (dx : w.does x = .out mallory) (db : w.does b = .nothing) (dc : w.does c = .nothing)
     (bx : w.by_ x = alice) (bb : w.by_ b = bob) (bc : w.by_ c = carol) (kb : w.knows b x) (kc : w.knows c x) (few : Few T) (new : ∀ m, T m → ¬ w.knows x m ∧ ¬ w.knows b m ∧ ¬ w.knows c m)
-    (his : ∀ m, T m → w.by_ m ∉ [alice, bob, carol]) : Shows w (Both (fun n => n = x ∨ n = b ∨ n = c) T) (· ∈ [alice, bob, carol, mallory]) (· ∈ [alice, bob, carol]) := by
+    (his : ∀ m, T m → w.by_ m ∉ [alice, bob, carol]) (they : w.own x ∧ w.own b ∧ w.own c) : Shows w (Both (fun n => n = x ∨ n = b ∨ n = c) T) (· ∈ [alice, bob, carol, mallory]) (· ∈ [alice, bob, carol]) := by
   simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or, not_false_eq_true, List.nodup_nil, and_true] at four
   obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5⟩, h6⟩ := four
   let A : S → Prop := fun n => n = x ∨ n = b ∨ n = c
@@ -364,9 +361,9 @@ theorem a_year_later (simple : w.Simple) {alice bob carol mallory : Who} (four :
       refine .inl ⟨[alice, bob, carol, mallory], [alice, bob, carol], fun p => .rfl, by simp_all, by simp_all, fun p m => ⟨by simp_all [start, opening]; rcases m with rfl | rfl | rfl <;> simp, m, ?_⟩, by simp, by simp⟩
       simp only [List.mem_cons, List.not_mem_nil, or_false] at m
       rcases m with rfl | rfl | rfl
-      · exact ⟨n, .inl rfl, bx, w.self n⟩
-      · exact ⟨b, .inr (.inl rfl), bb, kb⟩
-      · exact ⟨c, .inr (.inr rfl), bc, kc⟩)
+      · exact ⟨n, .inl rfl, bx, w.self n, they.1⟩
+      · exact ⟨b, .inr (.inl rfl), bb, kb, they.2.1⟩
+      · exact ⟨c, .inr (.inr rfl), bc, kc, they.2.2⟩)
   rw [show (start w (· ∈ [alice, bob, carol, mallory])).roll.has = (· ∈ [alice, bob, carol, mallory]) from rfl, pl] at con
   refine out_is_out (H := (· ∈ [alice, bob, carol])) ?_ con ?_ (fun m tm h => absurd h (his m tm)) his
   · obtain ⟨l, hl⟩ := few; exact ⟨x :: b :: c :: l, fun n h => by rcases h with (rfl | rfl | rfl) | h <;> simp_all⟩

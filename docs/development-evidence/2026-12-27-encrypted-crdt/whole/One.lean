@@ -219,7 +219,4 @@ where
 /-- It says of everything that it cannot tell yet, and shows nothing. Many promises of the kind "never" are kept by that. -/
 noncomputable def silent (K : Nat → Kind) : Library := { asMeant K ranked ways with verdict := fun _ _ => .waiting .missing, page := fun _ _ _ _ => [], look := fun _ _ _ _ => .waiting }
 theorem not_silent (K : Nat → Kind) : ¬ Kept K ranked ways (silent K) := fun k => nomatch (show (⟨1, 0⟩ : Id) ∈ ([] : List Id) from letter_shows k ⟨0, 0, 0⟩)
-#print axioms one_library
-#print axioms not_silent
-#print axioms with_equals
 end Ecrdt.One

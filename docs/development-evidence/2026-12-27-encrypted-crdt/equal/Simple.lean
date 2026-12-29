@@ -27,9 +27,9 @@ theorem simple_kept (one : w.takes ≤ 1) (n m : S) {q : Who} (d : w.does n = .o
   exact and_congr ⟨And.left, fun k => ⟨k, fun x => x.2.2.1 (by have := x.2.1; rw [d] at this; cases this; exact there)⟩⟩
     (forall_congr' fun e => ⟨fun k => Classical.not_not.mp fun n => k ((gone_one one (e ▸ asked_)).mpr n), fun k => gone_not (e ▸ asked_) k⟩)
 /-- What came first is what more than half of the managers had heard first, and at least two. -/
-theorem simple_before (nobody : ∀ p, ¬ r.owner p) (c y : S) : Before w A r c y ↔ w.after y c ∨ ¬ w.knows y c ∧ ¬ w.knows c y ∧ Most r.has (Went w A · c y) ∧ ¬ Most r.has (Went w A · y c) := by
+theorem simple_before (nobody : ∀ p, ¬ r.owner p) {L : S → Prop} (c y : S) : Before w A L r c y ↔ w.after y c ∨ Past w L y c ∧ ¬ Past w L c y ∨ ¬ Past w L y c ∧ ¬ Past w L c y ∧ Most r.has (Went w A · c y) ∧ ¬ Most r.has (Went w A · y c) := by
   have no : ∀ P Q, ¬ Sure r.owner P Q := fun P Q h => let ⟨o, x⟩ := h.1; nobody o x
-  unfold Before Says; rw [voices_nobody nobody]; exact or_congr .rfl (and_congr_right fun _ => and_congr_right fun _ => ⟨fun h => h.elim (fun h => absurd h (no _ _)) And.right, fun h => .inr ⟨no _ _, h⟩⟩)
+  unfold Before Says; rw [voices_nobody nobody]; exact or_congr .rfl (or_congr .rfl <| and_congr_right fun _ => and_congr_right fun _ => ⟨fun h => h.elim (fun h => absurd h (no _ _)) And.right, fun h => .inr ⟨no _ _, h⟩⟩)
 /-- And where it takes two, of a list that more than half have signed nothing more is asked. -/
 theorem list_two (two : w.takes ≤ 2) (nobody : ∀ p, ¬ r.owner p) {n : S} {l : List Who} (d : w.does n = .these l) :
     Works w G asked r n ↔ l ≠ [] ∧ Most asked fun p => ∃ u, G u ∧ w.by_ u = p ∧ w.does u = .these l ∧ w.knows n u := by

@@ -105,9 +105,18 @@ class Rule:
         return set().union(*at.values())
     # what most had heard first
     def went(s, p, c, y): return any(s.knows[w] >> c & 1 and not s.knows[w] >> y & 1 for w in bits(s.of.get(p, 0)))
-    def before(s, r, c, y):
+    def reach(s, n, live):
+        """All that somebody had heard who names these words: whoever names a change that can still matter had heard all that this one had heard."""
+        m = s.knows[n]; new = m
+        while 1:
+            for g in bits(new & live): m |= s.knows[g]
+            if m == new: return m
+            new = m
+    def before(s, r, c, y, live=0):
         if s.knows[y] >> c & 1: return True
         if s.knows[c] >> y & 1: return False
+        a, b = s.reach(y, live) >> c & 1, s.reach(c, live) >> y & 1
+        if a or b: return bool(a and not b)
         if r.owner is not None:
             a, b = s.went(r.owner, c, y), s.went(r.owner, y, c)
             if a != b: return a
@@ -123,7 +132,7 @@ class Rule:
             l |= more
     def groups(s, done, r, live):
         """The sets that come before all the rest, from the smallest. Each contains the one before."""
-        l = list(bits(live)); out = set(); not_after = {c: mask(y for y in l if y != c and not s.before(r, c, y)) for c in l}
+        l = list(bits(live)); out = set(); not_after = {c: mask(y for y in l if y != c and not s.before(r, c, y, live)) for c in l}
         for c in l:
             k = 1 << c; todo = [c]
             while todo:

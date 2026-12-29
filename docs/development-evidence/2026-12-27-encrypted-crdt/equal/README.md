@@ -16,16 +16,21 @@ Three people designed this apart from each other, two attacked all three designs
 
 **Then somebody who had built none of that looked for what the new words of the laws let pass.** Five ways of deciding that are plainly wrong kept all of them. With one a stranger who signed "I manage" could have a whole document shown as disputed. With another the first two words that crossed froze for good who manages. Six laws are stronger now and four are new, and both kinds of managers keep them, equal ones for every choice. The hard stories are played through the interface now, with both kinds of managers. [What that check found](#what-the-check-behind-the-interface-found).
 
+**While the fourth layer was built a fault was found that is not mended yet.** Mallory signs "Alice is out" and shows it to nobody. He signs another word that names it, and shows that. He is put out, and everybody confirms it. A year later he shows the first word: he manages again for certain, Alice is out, and nothing is shown as open ([KeptBack](KeptBack.lean), worked out and proved). All theorems here about late words
+assume that nobody had heard of them before, and he sees to that himself. What helps: a word that names something which is not here does nothing until that is here, and nobody says that they had heard of it. That is not built. Until then every device can see that something is named which nobody has, and as long as that is so the library never calls anything beyond dispute (`Deciding.Complete`, `RIGHTS_42`). So what it does call that is so.
+
+**Then two attacked the layer about people**, and one of them found a fault here that is mended. Alice began the document alone, let in Bob and then Mallory, and he was put out. A year later he signed "Alice is out, Bob is out", and named only the word that had let him in. That word had named the one about Bob, and he said nothing of it. What Alice did while she was alone nobody else could confirm. So nobody could say whether his words came before Bob, and all honest people together could not end that. Now **whoever names somebody's change has heard all that this one had heard** (`Past`), and he gets nothing by it ([OneBegan](OneBegan.lean)). Nothing had to be added to the interface for it, and one assumption less is needed: `Closed` is gone.
+
 ## The rule
 
 1. **Read the changes one after the other.** Whoever is not on the list when their change comes up has no say. A manager lets in and puts out anybody, also whoever let them in. The last one cannot be put out.
-2. **Where nobody can say which of two came first, read them both ways.** Everything signed names what its maker had heard of, so mostly this is known. What comes out the same either way counts. The rest is *open*.
-3. **What more than half of the managers have confirmed, and at least two, is fixed.** They confirm a change by signing something that names it, before they had heard of anything against it. Whatever turns up later and says that it is older is read after it.
+2. **Where nobody can say which of two came first, read them both ways.** Everything signed names what its maker had heard of, and whoever names somebody's change has heard all that this one had heard. So mostly this is known. What comes out the same either way counts. The rest is *open*.
+3. **What more than half of the managers have confirmed, and at least two, is fixed.** They confirm a change by signing something that names it, before they had heard of anything against it. What a bot of theirs does for them confirms nothing. Whatever turns up later and says that it is older is read after it.
 4. **What is open is decided by people.** Whoever is on the list either way decides it alone, by saying of everybody whose place is open whether they are in. If nobody is, more than half, and at least two, sign the same list. Or all of them say that all stay.
 
 Beside this it is asked what still counts of what somebody did who is out. That changes nothing about who manages, and has [a section of its own](#what-stays-of-what-somebody-did).
 
-No clock, no order of arrival, no name, no age and no height comes into it. `Rule.lean` is this and the two choices, and nothing more: 135 lines without its comments, of which 86 were there before the choices.
+No clock, no order of arrival, no name, no age and no height comes into it. `Rule.lean` is this and the two choices, and nothing more: 139 lines without its comments, of which 86 were there before the choices.
 
 ## How to say it to somebody
 
@@ -61,7 +66,7 @@ This is for the plain rule. Most of it holds for the two choices as it stands, a
 | E3 | `removal_keeps`, `late_act`, `acts_count` | A removal takes away what its person did and it does not let stand, and nothing of anybody else. |
 | E3 | `thrown`, `own_word`, `list_keeps`, `unnamed_goes` (new) | The same for some who say it one after the other, whatever is open, also if that person had left before. A signed list touches nothing of whoever had gone before it. And what nobody names goes. |
 | E4 | `same_evidence`, `out_wins` | Only what is there matters. In and out, apart: out, until somebody who knows both lets them in. |
-| E5 | `stays_fixed`, `out_is_out`, `in_a_row`, `a_year_later` | If at each step more than half of those who managed then, and at least two, are honest and have confirmed it, nothing that people sign who are not on the list changes anything. |
+| E5 | `stays_fixed`, `out_is_out`, `in_a_row`, `a_year_later` | If at each step more than half of those who managed then, and at least two, are honest and have confirmed it, or one honest person managed alone, nothing that people sign who are not on the list changes anything. |
 | E5 | `goes_on` (new) | And honest people go on meanwhile, some of whom have heard the lies, as if nobody had ever told one. |
 | E5 | `at_worst_open`, `alone_takes_nothing` (new), and `at_worst` for the two choices | **Where too few have confirmed, or nobody.** As long as those who sign late words were never more than half of the managers, or were alone, the list that was there stays one of the possible ones. They can open a quarrel. They cannot come back for certain, and cannot put anybody out for certain. |
 | E5, E8 | `as_if_silent`, `strangers` | As long as the point stays fixed at which somebody is out, it is as if they had signed nothing since. What strangers sign never matters. |
@@ -69,11 +74,11 @@ This is for the plain rule. Most of it holds for the two choices as it stands, a
 | E6 | `quarrel`, `everybody` (new) | The hard case, for any number of managers: exactly two lists are possible, one without each. And if all whose place is open say that all stay, nothing is open, whatever had happened. So a document is stuck only as long as somebody refuses, or cannot be found. |
 | all | `lists_right`, `stays_right` (new) | The program `Runs.lean` works out exactly what the rule says, who manages and what counts. So the stories in `Stories.lean` are results. |
 
-Assumed: there are finitely many things, and nobody names one before it exists. Where somebody manages alone it is also assumed that whoever names something names with it what that had named (`Closed`), and `at_worst_open` is for changes that were made one after the other.
+Assumed: there are finitely many things, and nobody names one before it exists. And `at_worst_open` is for changes that were made one after the other.
 
 **E2 has three exceptions.** Late words of people who had not heard everything (one such exception is proved necessary, `present_list_needs_an_exception`). Which old edits count. And what is open belongs to the present state, so it has to be shown, with who is asked.
 
-**Could something plainly bad keep all of this?** `Bad.lean` has eighteen rules that somebody could really make, and for each the story in which one of the statements is false for it: whoever comes first alphabetically wins, whoever began wins, whom somebody let in goes with them, nobody puts out whoever let them in, every removal counts, and so on. Two got past all the older statements. One left everything open that two people do apart. The other was our own rule as it was. The last four are about what stays, and were our own rule as well.
+**Could something plainly bad keep all of this?** `Bad.lean` has nineteen rules that somebody could really make, and for each the story in which one of the statements is false for it: whoever comes first alphabetically wins, whoever began wins, whom somebody let in goes with them, nobody puts out whoever let them in, every removal counts, and so on. Two got past all the older statements. One left everything open that two people do apart. The other was our own rule as it was. Four are about what stays, and were our own rule as well. So was `short`, for which a word speaks of no more than it names itself.
 
 ## It takes two
 
@@ -186,7 +191,7 @@ An application can say that the document belongs to one person (`owner`). Everyb
 
 1. **Nobody else puts the owner out.**
 2. **The owner is asked first what came first.** The others are asked only where the owner has said nothing, or has said both. Then it takes more than half, as in the plain rule. **An owner who has said nothing is not counted.** So when she has died the others go on as if she were not there.
-3. **The owner can hand the document over.** The other one has to say yes. An offer is over when that person is put out.
+3. **In this rule the owner can hand the document over.** The other one has to say yes. An offer is over when that person is put out. **The library does not let her** ([why](#why-the-library-lets-nobody-hand-a-document-over)).
 4. **When the owner has left, the document is nobody's, and all are equal.** If somebody lets them in again they are a manager like everybody else.
 
 In `Rule.lean` these are: who owns it now (`owner`), one condition in `May`, one in `these`, the first line of `Says`, whose voices are counted (`Voices`), and handing over (`hand`). If it also takes two, the owner's word alone is enough.
@@ -210,14 +215,23 @@ Alice's father started her health record. At eighteen she is to have it. He offe
 
 He confirms it with the next thing that his device sends. If he says a year later that he had given it to Nick before, he has said both, so the others are asked, and nothing happens if more than half of all managers had confirmed it. She and he are enough, if there are only the two.
 
+### Why the library lets nobody hand a document over
+
+Two people who had built none of this found two ways to use it, both with everything in front that an application gets.
+
+* **A photograph takes the document.** Mallory manages with Alice, and has a photograph of a recovery sheet that she replaced years ago. On a phone that was never hers he signs in her name that the document is his, takes it, and puts her out. It is his, for certain, and she has all her phones (`photograph` in [People17](../whole/People17.lean)). Which sheet was the last one nobody can tell. If the newer sheet could undo it, whoever had sold a document would take it back like that.
+* **Whoever handed it over takes it back a year later**, for certain, with two words, although she had confirmed that he has it. She begins again with her sheet and lists nothing, so her yes is no evidence any more, and she is asked first what came first.
+
+Where managers stand in ranks neither works, because people whom the document names when it begins have to say yes. More than half of the managers would be no such people: Mallory manages, and lets in as many friends as he likes. So as long as equal managers have nobody like that, the words by which an owner hands on are put aside before they reach this rule ([Handing](../whole/Handing.lean), 11.21 in [clashes.tsv](../whole/clashes.tsv)). What is said below about offers holds of the rule, and of no application. **Nobody ever takes a document from its owner** (`RIGHTS_34_stays`). Two people can still do it: she lets the other one in, says that she manages no more, and he goes on alone (`RIGHTS_31_stops`). An application that needs more takes ranks.
+
 ### If something happens to the owner
 
 | | |
 |---|---|
-| **Leaves** | All others are equal from then on, as if there had never been an owner (`leaves`, `all_equal_now`). She is told so before, and is offered to hand it over instead (RIGHTS-14). Once more than half have confirmed that she left, she cannot come back (`fixed_row`). |
-| **Hands over** | Two steps, so that nobody gets it by a slip or against their will, and it is never left with somebody who is not there. The offer alone changes nothing, and she can take it back (`hands_over`, RIGHTS-34). |
+| **Leaves** | All others are equal from then on, as if there had never been an owner (`leaves`, `all_equal_now`). She is told so before (RIGHTS-14). **That is so if she says that she manages no more.** The word by which people leave with all their devices does not say that, so a library signs both (`RIGHTS_31_written`). Once more than half have confirmed that she left, she cannot come back (`fixed_row`). |
+| **Hands over** (in the rule) | Two steps, so that nobody gets it by a slip or against their will, and it is never left with somebody who is not there. The offer alone changes nothing, and she can take it back (`hands_over`, RIGHTS-34). |
 | **Hands over twice** | She says herself which came first. If she had said both, and the others cannot say either, it is open whose it is until one of the two gives way. Who manages is not open. |
-| **Dies, and had made an offer** | An offer can be years old. Whoever it was made to takes it when it is needed (RIGHTS-15). But they can take it at any time, also while she lives. So she offers it to somebody whom she trusts with that. If she puts them out it is over, also if she lets them in again (`offer_over`). |
+| **Dies, and had made an offer** (in the rule) | An offer can be years old. Whoever it was made to takes it when it is needed (RIGHTS-15). But they can take it at any time, also while she lives. So she offers it to somebody whom she trusts with that. If she puts them out it is over, also if she lets them in again (`offer_over`). |
 | **Dies, and had not** | Nobody can ever put her out, and nobody becomes the owner (`owner_stays`). The others go on as if she were not there: they let people in and put people out, and more than half **of the others** fix things (`after_her`), or sign a list together (`together`), on which she has to be. What remains is a name on the list. **If only two others are left, they are as two equals,** and one who cheats cannot be got rid of for certain. If it also takes two, she counts among those who are there, so one other who is left alone can do nothing any more. |
 | **Loses every device** | The same. But if somebody finds one, the document is theirs, and nobody can put them out. Only a new document helps. So an owner needs a way back (RIGHTS-30), more than anybody else. |
 | **Was away for months** | What more than half had fixed meanwhile was fixed without her. If she had said something before that speaks against it, it goes by what she says. |
@@ -257,13 +271,16 @@ Mallory manages with some others, behaves for a while, and is thrown out by thos
 | **Alice has died, three others** | | Nothing | Nothing (2,992). As the rule was at first, he could stop it for good in 1,807 of 1,809 |
 | **Alice has died, two others** | | Nobody can throw out the other | He can stop it for good |
 | **Mallory began it alone** | He can stop it for good | He can stop it for good | It is his |
+| **Alice began it alone**, and names Mallory among others | Nothing (618 histories in which he leaves out some of what he had heard, and 1,001 in which he does not). As the rule was until 29 December he could stop it for good in 470 of 591, if he named only the word that let him in | Nothing | Nothing |
 | **Mallory and one more began it** | 93 of 910 could be stopped for good, and none of 11,302 if he had confirmed the others | 25 of 335, and none if he had confirmed the third or had been the second to say it | |
 
 "Stop it for good" means that nobody can change who manages any more. Everybody goes on reading and writing, and those who are left begin a new document.
 
+**One person begins nearly every document, and then nobody else could confirm what they did while they were alone.** As long as that person is honest and still manages, that is enough (`fixed_row`). If it is they who are put out, it is not. So where one is enough and nobody owns it, be sure of whoever begins it, or name an owner, or begin it with three. Whoever puts somebody out who could stop it is told so before (`RIGHTS_45`), and whoever puts out the one who began it is told that one word brings all of it back to him (`RIGHTS_45_devices`, question 9 of [the one model](../whole/README.md)).
+
 **So, in one sentence each:**
 
-* **Two people:** one owner, and she offers the document to the other for the day when she is no longer there. That offer can be taken at any time. If neither is to be above the other, one is enough, and they know that they have to begin a new document if they part.
+* **Two people:** one owner. If she dies the other one goes on as if she were not there, and her name stays on the list. She cannot hand the document over. If neither is to be above the other, one is enough, and they know that they have to begin a new document if they part.
 * **A family, a club, a team in which most people hardly ever sign anything:** it takes two, if at least three are awake and nobody is let in as a manager lightly. Or one owner who is awake.
 * **A group in which more than half are awake all the time:** one is enough, and nobody has to wait.
 * **An owner helps only as long as she is there.** So she names somebody else while she is. And if she is the cheat, the others have nothing.
@@ -273,6 +290,8 @@ Mallory manages with some others, behaves for a while, and is thrown out by thos
 This is about the plain rule. For the two choices see above.
 
 Two programs, `rule.py` and `Runs.lean`, agreed on 60,000 random histories, on who manages, what is open and which acts count. 8,725 of them had something open. Since whoever puts somebody out says what stays, they agreed on 12,000 more, and in about half of these something was not to stay. The statements above were also tried with `rule.py`: 17.1 million random histories, none against them but in the row about decided quarrels, and 2.4 million more by whoever checked it (`checked.py`).
+
+The rule that whoever names a change has heard all that it had heard changed nothing else: the two programs agree on 2,500 more, 131 of them with something open, and `tries.py`, `checked.py` and `chosen.py` find nothing against the statements.
 
 Not proved, only tried:
 
@@ -358,7 +377,7 @@ Bob is out. What becomes of his recipe in the kitchen notes? This is asked besid
 
 ## Behind the interface of the whole library
 
-[The beginning of the one model](../whole/Behind.lean) says what whoever decides has to promise, in 45 laws: 18 about what counts (`Lawful`), nine about what a device writes (`Writes`), 17 about what a way of deciding says of itself (`Frank`), and one about devices (`Owned`), which [`devices`](../whole/Devices.lean) keeps in front of any. **This rule keeps the first 44 as they stand, whatever an application chooses** (`Choice.takes`, `Choice.owner`, and which parts have managers of their own). `Equals.lean` answers every question of the interface and keeps the 18, `Laws.lean` keeps the nine and a part of what is asked about disputes, `Open.lean` the rest of that, and `Frank.lean` in `../whole` the 17. With `devices` in front all 45 hold (`both_with_devices`).
+[The beginning of the one model](../whole/Behind.lean) says what whoever decides has to promise, in 46 laws: 18 about what counts (`Lawful`), nine about what a device writes (`Writes`), 18 about what a way of deciding says of itself (`Frank`), and one about devices (`Owned`), which [`devices`](../whole/Devices.lean) keeps in front of any. **This rule keeps the first 45 as they stand, whatever an application chooses** (`Choice.takes`, `Choice.owner`, and which parts have managers of their own). `Equals.lean` answers every question of the interface and keeps the 18, `Laws.lean` keeps the nine and a part of what is asked about disputes, `Open.lean` the rest of that, and `Frank.lean` in `../whole` the 18. With `devices` in front all 46 hold (`both_with_devices`).
 
 The same record says the same thing in both kinds of managers. A second manager writes the same record as the first, `give` or `stop`, and names it. A handing over is `hand`, once by the owner and once by whoever takes it. Both choices are about who manages. The other rights are given and ended by one manager, whatever was chosen (question 7).
 
@@ -482,9 +501,16 @@ Until they are answered the recommendation is built.
 7. **It takes two: also for ordinary members?** Mallory is one of five managers of a support group. He cannot let in a manager alone. But he can let in a stranger as an ordinary member, who then reads everything, and he can throw out members, whom any other manager lets in again. *If it takes two for them as well*, every new member waits until a second manager is awake, and the interface has to be extended for it. *Recommended:* one is enough for ordinary members, and an application that fears strangers gives the right to let people in only to those whom it trusts.
 8. **One owner: may the others go on without her?** Alice owns the plan of the neighbourhood, and has died. Bob, Carol and Mallory are left. Bob throws out Mallory, and Carol confirms it. Later Mallory says that he had thrown out both before. *If only the owner is ever asked*, that is open for ever. *If more than half of all are asked and Alice is counted*, two of four are not enough, and it is open for ever too. *If she is not counted as long as she says nothing*, it is fixed. The cost: if she was only away, two of the three can have fixed something meanwhile that she does not like. She undoes it with one word for each person when she is back, and what she had said before she went still goes first. *Recommended:* she is not counted. It is built like that.
 
+## What people are told
+
+[Lines](Lines.lean) says it of the whole library, for every choice, and [Clear](Clear.lean) of the interface: whoever is certain can end a quarrel as they like, and the library says who that is and who manages then (`equal_decides`). If there are not enough such people, all who may be there can (`equal_together`). Whoever is in a quarrel changes nobody's rights alone (`equal_meanwhile`), and nobody loses anything meanwhile (`equal_goes_on`).
+What one of two has said is shown as waiting, with those who can complete it (`equal_first_waits`). Late words can at worst open something (`equal_late`), and change nothing if each change was confirmed by more than half (`equal_firm`), both as long as nothing is named there that is not here. The present list is all that anybody has to know (`equal_present`).
+
+**All of this holds with everything in front as well** that stands there for an application: devices, agents, leaving, that it takes two to settle, room that is raised, and invitations ([RowHands](../whole/RowHands.lean), [RowClear](../whole/RowClear.lean), `everybody`). Two things are left out there. Words about one's own devices, by which whoever is out can take back what they had once decided (question 9 of [the plan](../whole/README.md)). And what becomes of the rights of somebody who came by an invitation, while it is open who manages.
+
 ## Files
 
-`Rule` the rule. `Simple` what is left of it in the plain case. `Facts`, `Later`, `Talk`, `Again`, `Row`, `Alike`, `Rest`, `Noise` what follows from it. `Keeps`, `Settles`, `Apart`, `Worst`, `Names`, `Acts` the wishes. `Several` where it takes two or more. `Owner` one owner. `Cannot` what no rule can do. `Runs` the program, `Right` that it is the rule, `Stories` the stories, `Bad` the bad rules. `Equals` the answers to the whole library, `Laws` what a device writes and what is open, `Sure` and `Open` who is there for certain, what depends on which came first and that there is a way out, `Written` that the lists of what stays can always be written. `Ask` the answers to the whole library as a program, and `Carry` that one history in two forms gives the same. `Check` looks for anything assumed. In `play`: `rule.py` the rule as a program, `tries.py` and `checked.py` random histories for the plain rule, `chosen.py` for the two choices, `groups.py` what one cheat gets in groups of different sizes, with people who are away or have died, `heard.py` whether the second has to have heard the first, `same.py` whether the two programs agree, `why.py` decided quarrels, `cost.py` how long it takes.
+`Rule` the rule. `Simple` what is left of it in the plain case. `Facts`, `Later`, `Talk`, `Again`, `Row`, `Alike`, `Rest`, `Noise` what follows from it. `Keeps`, `Settles`, `Apart`, `Worst`, `Names`, `Acts` the wishes. `Several` where it takes two or more. `Owner` one owner. `Cannot` what no rule can do. `KeptBack` the fault that is not mended, and `OneBegan` the one that is. `Runs` the program, `Right` that it is the rule, `Stories` the stories, `Bad` the bad rules. `Equals` the answers to the whole library, `Laws` what a device writes and what is open, `Sure` and `Open` who is there for certain, what depends on which came first and that there is a way out, `Written` that the lists of what stays can always be written. `Ask` the answers to the whole library as a program, and `Carry` that one history in two forms gives the same. `Check` looks for anything assumed. In `play`: `rule.py` the rule as a program, `tries.py` and `checked.py` random histories for the plain rule, `chosen.py` for the two choices, `groups.py` what one cheat gets in groups of different sizes, with people who are away or have died, `heard.py` whether the second has to have heard the first, `same.py` whether the two programs agree, `why.py` decided quarrels, `cost.py` how long it takes, `gaps.py` what somebody gets by leaving out what they had heard.
 
 ```
 LEAN=/path/to/lean/bin/lean BUILD=/some/folder ./mk.sh                       compiles all of it in half a minute, and says if anything is assumed
@@ -493,6 +519,7 @@ python3 play/tries.py 1 40                                                   ran
 python3 play/checked.py 1 40                                                 the same by whoever checked it
 python3 play/chosen.py 1 55                                                  the two choices, with cheats
 python3 play/groups.py 1 55 -v                                               what one cheat gets in real groups, and the shortest story of each
+python3 play/gaps.py 1 4                                                     the same if he leaves out what he had heard, 4 seconds for each line
 ```
 
 `checked.py` calls it a failure when `worst` finds one of the rare histories named above. There is about one in 100,000 to 400,000.

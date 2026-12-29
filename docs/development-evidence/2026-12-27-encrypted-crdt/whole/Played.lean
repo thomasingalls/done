@@ -158,7 +158,9 @@ end
 theorem hushed_not_able : ¬ (hushed (equal twoOfThem)).Able := fun A => by
   have F : fine twoOfThem crossing everywhere = true := by decide
   have ti : Timely (here crossing) := timely_all (l := crossing) (by decide)
-  obtain ⟨me, n, _, all | ⟨_, all⟩⟩ := A (here crossing) everywhere ti
+  obtain ⟨h', ag, me, n, _, all | ⟨_, all⟩⟩ := A (here crossing) everywhere [] ti
+  all_goals
+    obtain rfl : h' = here crossing := by cases ag with | self => rfl | more _ _ _ _ _ _ none_ => exact absurd trivial (none_ 0)
   · exact all me n
   -- Whatever one of the two says about the other one now, it may be that they were out before.
   have fails : ∀ other, me ≠ other → (∀ q, fine twoOfThem ((out 9 me other [] [1, 2]).from_ q :: crossing) everywhere = true ∧ Equals.Ask.maybe twoOfThem ((out 9 me other [] [1, 2]).from_ q :: crossing) everywhere (·.has.contains other) = true) → False := fun other ne ok => by
@@ -188,7 +190,9 @@ theorem hushed_not_able : ¬ (hushed (equal twoOfThem)).Able := fun A => by
   · exact fails 1 (by decide) fun q => ⟨rfl, (maybe_place (out 9 0 1 [] [1, 2]) q crossing everywhere _ _).trans (by decide)⟩
   · exact fails 0 (by decide) fun q => ⟨rfl, (maybe_place (out 9 1 0 [] [1, 2]) q crossing everywhere _ _).trans (by decide)⟩
 
-/-! ## 4. The document is Alice's, and she hands it over -/
+/-! ## 4. The document is Alice's, and she hands it over
+
+    This is what the rule for equal managers does with such words. **An application does not get that**: they are put aside before they reach it (`Handing.lean`), because one sheet of paper was enough, and a photograph of an old one as well (`Small.Owner.photograph`). -/
 
 /-- She offers it to Bob. It is still hers. He takes it, and it is his. -/
 theorem handed_over : ((equal alices).owner (here [hands 1 0 1 []]) everywhere (some 0) ∧ ¬ (equal alices).owner (here [hands 1 0 1 []]) everywhere (some 1)) ∧
@@ -208,7 +212,7 @@ theorem handed_twice : let h := here [hands 1 0 1 [], hands 2 0 2 [], hands 3 1 
     ∀ w ∈ [0, 1, 2], ¬ (equal alices).open_ h w everywhere .manage := by
   have F : fine alices [hands 1 0 1 [], hands 2 0 2 [], hands 3 1 1 [1], hands 4 2 2 [2]] everywhere = true := by decide
   simp only [Equals.Ask.owner_right F, Equals.Ask.disputed_right F]; decide
-/-- **Until she has said something that names it, whoever handed it over can take that back.** A day later she says that she had put Bob out before. She was the owner then, so she is believed, and nothing is even open. So whoever takes a document over asks for that word. -/
+/-- **Until she has said something that names it, whoever handed it over can take that back.** A day later she says that she had put Bob out before. She was the owner then, so she is believed, and nothing is even open. So whoever takes a document over would have to ask for that word, and for one that is for good (`Word.lasts`): an ordinary yes is gone as soon as she begins again with her sheet. -/
 theorem taken_back_ : let h := here [hands 1 0 1 [], hands 2 1 1 [1], out 3 0 1 [] []]; (equal alices).owner h everywhere (some 0) ∧ ¬ (equal alices).now h 1 everywhere .manage ∧ (equal alices).Undisputed h everywhere := by
   have F : fine alices [hands 1 0 1 [], hands 2 1 1 [1], out 3 0 1 [] []] everywhere = true := by decide
   have ti : Timely (here [hands 1 0 1 [], hands 2 1 1 [1], out 3 0 1 [] []]) := timely_all (l := [hands 1 0 1 [], hands 2 1 1 [1], out 3 0 1 [] []]) (by decide)
@@ -236,22 +240,32 @@ def named : Who → Device → Prop := fun w d => d = w + 1
 def forgedOut : Record := { out 1 0 1 [] [] with device := 13 }
 def forgedLetter : Record := { typed_ 2 0 1 with device := 13 }
 /-- **With devices in front neither is evidence of anything**, whoever decides behind them. So it is as if nothing had been signed, and that holds for both kinds of managers. -/
-theorem forged (a : Deciding) : let h : List Fact := [.record forgedOut, .record forgedLetter]; (∀ w p x, (devices named a).now h w p x ↔ a.now [] w p x) ∧ (∀ r x, r = forgedOut ∨ r = forgedLetter → ¬ (devices named a).may h r x) ∧ ¬ (devices named a).counts h forgedOut := by
+theorem forged (secret : Who → Key) (a : Deciding) : let h : List Fact := [.record forgedOut, .record forgedLetter]; (∀ w p x, (devices named secret a).now h w p x ↔ a.now [] w p x) ∧ (∀ r x, r = forgedOut ∨ r = forgedLetter → ¬ (devices named secret a).may h r x) ∧ ¬ (devices named secret a).counts h forgedOut := by
   intro h
-  have none_ : ∀ {w d}, Theirs named (At h everywhere) w d → named w d := fun t => by
-    induction t with
-    | first d is => exact is
-    | letIn s d k here_ _ _ b _ =>
-      have : s = forgedOut ∨ s = forgedLetter := by simpa [h] using here_.1.1
-      rcases this with rfl | rfl <;> cases b
-  have no : ∀ {r}, r = forgedOut ∨ r = forgedLetter → ¬ Own named h r := fun o y => by have := none_ y; rcases o with rfl | rfl <;> cases this
-  have empty : genuine named h = [] := List.eq_nil_iff_forall_not_mem.mpr fun f m => by
-    have ⟨i, o⟩ := mem_genuine.mp m
+  have two : ∀ {r s}, r = forgedOut ∨ r = forgedLetter → Here (.record r :: h) s → s = forgedOut ∨ s = forgedLetter := fun {r s} o x => by
+    have := x.1; simp only [h, List.mem_cons, List.not_mem_nil, or_false, Fact.record.injEq] at this
+    rcases this with rfl | rfl | rfl
+    · exact o
+    · exact .inl rfl
+    · exact .inr rfl
+  have no : ∀ {r}, r = forgedOut ∨ r = forgedLetter → ¬ (ownDevices named secret).keeps h r := fun {r} o k => by
+    have rn : r.run = none := by rcases o with rfl | rfl <;> rfl
+    have c := Mine.kept_came k fun x => x.1.1 rn
+    have d13 : r.device = 13 := by rcases o with rfl | rfl <;> rfl
+    have w0 : r.who = 0 := by rcases o with rfl | rfl <;> rfl
+    rw [d13, w0] at c
+    generalize q : (13 : Device) = d at c
+    cases c with
+    | first _ is => subst q; exact absurd (show (13 : Nat) = 0 + 1 from is) (by decide)
+    | letIn s _ _ x _ _ b => rcases two o x.1 with rfl | rfl <;> cases b
+    | again s _ _ x _ b => rcases two o x.1 with rfl | rfl <;> cases b
+  have empty : (ownDevices named secret).sift h = [] := List.eq_nil_iff_forall_not_mem.mpr fun f m => by
+    have ⟨i, o⟩ := Sieve.mem_sift.mp m
     have : f = .record forgedOut ∨ f = .record forgedLetter := by simpa [h] using i
     rcases this with rfl | rfl
     · exact no (.inl rfl) (o _ (.inl rfl))
     · exact no (.inr rfl) (o _ (.inl rfl))
-  exact ⟨fun w p x => by show a.now (genuine named h) w p x ↔ _; rw [empty], fun r x o m => no o m.1, fun c => no (.inl rfl) c.1⟩
+  exact ⟨fun w p x => by show a.now ((ownDevices named secret).sift h) w p x ↔ _; rw [empty], fun r x o m => no o m.1.1, fun c => no (.inl rfl) c.1⟩
 
 /-! ## 7. Who leaves out what they had heard
 

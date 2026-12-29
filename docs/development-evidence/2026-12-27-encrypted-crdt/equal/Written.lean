@@ -32,7 +32,7 @@ theorem written {n : Name} (new : ∀ r, Any h r → r.name < n ∧ ∀ m ∈ r.
     (equal c).Proper h (write c h n me dev p w l) .manage := by
   refine ⟨rfl, trivial, fun _ m => m, fun t a _ _ => List.mem_filterMap.mpr ⟨_, a.1, rfl⟩, fun m => ?_, fun r a => ⟨Nat.ne_of_lt (new r a.1).1, fun m => Nat.lt_irrefl _ ((new r a.1).2 _ m)⟩⟩
   suffices ∃ r, Any h r ∧ r.name = n from let ⟨r, a, e⟩ := this; Nat.lt_irrefl _ (e ▸ (new r a).1)
-  have m : n ∈ (equal c).cites h me p .manage ++ (h.filterMap fun | .record r => some r.name | _ => none) ++ l ++ [] := m
+  have m : n ∈ (equal c).cites h me p .manage ++ (h.filterMap fun | .record r => some r.name | _ => none) ++ l ++ [] ++ [] := m
   simp only [List.mem_append, List.not_mem_nil, or_false] at m
   rcases m with (m | m) | m
   · obtain ⟨f, i, e⟩ := List.mem_filterMap.mp m
@@ -74,7 +74,7 @@ theorem lists_written (c : Choice) {p : Part} {me w : Who} (dev : Device) (ne : 
       (∀ r y, mayDo c (with_ ds h) r y ↔ mayDo c h r y) ∧ (∀ v q, (nowHas c (with_ ds h) v q .manage ↔ nowHas c h v q .manage) ∧ (open_ c (with_ ds h) v q .manage ↔ open_ c h v q .manage)) ∧
       ((equal c).Undisputed h p → (equal c).Undisputed (with_ ds h) p) ∧ (∀ o, (equal c).owner (with_ ds h) p o ↔ (equal c).owner h p o) ∧
       (∀ r, Head (with_ ds h) r → r.who = w → Head h r) ∧
-      ∀ q ∈ qs, ∃ d m, Here (with_ ds h) d ∧ d.who = me ∧ d.device = dev ∧ d.part = q ∧ d.body = .says (.stop w .manage m) ∧
+      ∀ q ∈ qs, ∃ d m, Here (with_ ds h) d ∧ d.who = me ∧ d.device = dev ∧ d.part = q ∧ d.body = .says (.stop w .manage m) ∧ (∀ t, Here h t → t.name ∈ d.heard) ∧
         ∀ n, n ∈ m ↔ ∃ r, Head h r ∧ r.part = q ∧ r.name = n ∧ r.who = w ∧ mayDo c h r .manage
   | [], _ => ⟨[], fun _ m => absurd m List.not_mem_nil, ti, one, fun _ _ => .rfl, fun _ _ => ⟨.rfl, .rfl⟩, id, fun _ => .rfl, fun _ a _ => a, fun _ m => absurd m List.not_mem_nil⟩
   | q :: qs, all => by
@@ -98,7 +98,7 @@ theorem lists_written (c : Choice) {p : Part} {me w : Who} (dev : Device) (ne : 
     · exact ((same_answer (se p) (P := fun e => ∀ v, e.owner v ↔ o = some v) (Q := fun e => ∀ v, e.owner v ↔ o = some v) fun _ _ => ⟨.rfl, fun _ _ => .rfl⟩).2).trans (own o)
     · exact (head_more a).elim (fun a => old r a rw_) fun e => absurd (by rw [← rw_, e]; rfl : me = w) ne
     · intro q' i; rcases List.mem_cons.mp i with rfl | i
-      · exact ⟨d, m, ⟨.head _, rfl⟩, rfl, rfl, rfl, rfl, mm⟩
+      · exact ⟨d, m, ⟨.head _, rfl⟩, rfl, rfl, rfl, rfl, fun t a => List.mem_filterMap.mpr ⟨.record t, List.mem_append_right _ a.1, rfl⟩, mm⟩
       · have ⟨e, m, a, r⟩ := has_ q' i; exact ⟨e, m, ⟨.tail _ a.1, a.2⟩, r⟩
 /-- **Whoever manages can put somebody out and take away nothing of what is here**, in however many parts it lies. `me` writes one list for each part in which `w` did something, and then the ending, which names these lists. All that anybody did
     counts as before. And where one manager is enough `w` is out by it, in every part that goes by this list of managers, and nothing counts that they sign from now on. -/
@@ -115,15 +115,15 @@ theorem nothing_lost (c : Choice) {p : Part} {me w : Who} (dev : Device) (ne : m
   have pr : (equal c).Proper (with_ ds h) s .manage := written new fun n i => ((li n).mp i).elim (fun ⟨r, a, _, e, _⟩ => ⟨r, a, e⟩) fun ⟨_, d, a, e⟩ => ⟨d, ⟨.inl a.1.1, a.1.2⟩, e⟩
   have up : ∀ r, Here h r → Here (with_ ds h) r := fun r a => ⟨List.mem_append_right _ a.1, a.2⟩
   have said : ∀ q, c.saidIn q .manage = c.list q := fun q => ite_eq_left rfl
-  have sp := equal_spared c (s := s) t o rfl rfl ((said p).trans at_) pr (fun _ => un' un) li fun r a rw_ rp ra m => by
+  have sp := equal_spares c (s := s) t rfl rfl ((said p).trans at_) pr (fun _ => un' un) (fun n => (li n).mpr) fun r a rw_ rp ra _ => by
     have a' := old r a rw_
-    obtain ⟨d, m', hd, _, _, dp, db, all⟩ := has_ r.part (List.mem_filter.mpr ⟨List.mem_filterMap.mpr (a'.1.elim (fun i => ⟨_, i, rfl⟩) fun ⟨x, l, i⟩ => ⟨_, i, rfl⟩), decide_eq_true ⟨rp, (said _).symm.trans ra⟩⟩)
+    obtain ⟨d, m', hd, _, _, dp, db, knew, all⟩ := has_ r.part (List.mem_filter.mpr ⟨List.mem_filterMap.mpr (a'.1.elim (fun i => ⟨_, i, rfl⟩) fun ⟨x, l, i⟩ => ⟨_, i, rfl⟩), decide_eq_true ⟨rp, (said _).symm.trans ra⟩⟩)
     have ra : c.list r.part = p := (said _).symm.trans ra
-    refine ⟨d, m', hd, trivial, dp, db, (all _).mpr ⟨r, a', rfl, rfl, rw_, (may r .manage).mp m⟩, .inr ⟨rfl, d, ⟨hd, by rw [dp]; exact rp, by rw [dp]; exact ra, m', db, fun k i => ?_⟩, rfl⟩⟩
+    refine ⟨d, m', hd, trivial, dp, db, fun m => (all _).mpr ⟨r, a', rfl, rfl, rw_, (may r .manage).mp m⟩, .inr ⟨rfl, d, ⟨hd, by rw [dp]; exact rp, by rw [dp]; exact ra, m', db, fun k i => ?_⟩, rfl⟩⟩
     obtain ⟨r', b, e, f, g, y⟩ := (all k).mp i
     refine ⟨r', ⟨b.1.imp (List.mem_append_right _) fun ⟨x, l, i⟩ => ⟨x, l, List.mem_append_right _ i⟩, b.2⟩, e.trans dp.symm, f, g, ?_⟩
     have := (may r' .manage).mpr y; rw [dp, ← e]; exact this
-  refine ⟨ds, s, fun d m => ?_, rfl, fun r y a nw ac => (sp.1 r y (.inl ⟨up r a, nw, ac⟩)).trans (may r y), fun le hers not_ q ql => ?_⟩
+  refine ⟨ds, s, fun d m => ?_, rfl, fun r y a _ _ => ((sp r y).1 (.inl ⟨.inl (up r a).1, a.2⟩)).trans (may r y), fun le hers not_ q ql => ?_⟩
   · rcases List.mem_cons.mp m with rfl | m
     · exact ⟨rfl, rfl, l, rfl⟩
     · have ⟨a, b, _, _, e⟩ := shape d m; exact ⟨a, b, e⟩

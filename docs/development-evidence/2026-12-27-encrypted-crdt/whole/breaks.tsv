@@ -85,9 +85,55 @@ SET_2	onlyNamed	onlyNamed_breaks_SET_2	a ban lets through what was added meanwhi
 TYPE_12	byMaker	byMaker_breaks_TYPE_12	a list that was once cleared swallows every old card that is moved into it, because a clearing goes by who made a thing and not by who put it there	-
 SECRET_12	Stays	stays_breaks_SECRET_12	Dana types into a deleted note that she could never read, and has it back	-
 RIGHTS_1	anybodyCuts	anybodyCuts_breaks_RIGHTS_1	whoever deletes their own box takes what others put into it	-
-RIGHTS_30	ranks	ranks_break_RIGHTS_30	a phone that was shut out goes on	ranks_lawful
-RIGHTS_34	ranks	ranks_break_RIGHTS_34	a handing over that everybody agreed to changes nothing	ranks_lawful
 FORGET_26	ranks, equal	always_counts_breaks_FORGET_26	a word that comes a year late, and that nobody settled, counts all the same	ranks_lawful
 RIGHTS_12	addWins	old_invitation	an old invitation that turns up late lets somebody in who was put out	-
 RIGHTS_13	hearsay	no_rank	whoever let in by a manager below undoes a removal from above	-
 RIGHTS_39	sharedOut	two_halves	two permissions each set aside one of two endings, and together let somebody in	-
+Screen	smooths	smooths_breaks_Screen	it shows what holds meanwhile, and not that it is undecided	-
+SECRET_35_told	tellsAll	tellsAll_breaks_SECRET_35	it tells everybody who asks who manages, also whoever holds nothing there	-
+RIGHTS_41	smooths	smooths_breaks_RIGHTS_41	two have put each other out, and both are on the list as if nothing had happened	-
+RIGHTS_42	unasked	unasked_breaks_RIGHTS_42	it never says who has not confirmed something	-
+RIGHTS_44	hearsay4	hearsay_breaks_RIGHTS_44	its list goes by what people say, and not by who may say it	-
+RIGHTS_40	shrugs	shrugs_breaks_RIGHTS_40	it never says who could do something	-
+RIGHTS_46	boasts	boasts_breaks_RIGHTS_46	it says that it takes two, and one is enough	-
+RIGHTS_19	asksFirst	silent_breaks_RIGHTS_19	somebody is put out, and nobody is told whom they had let in	-
+RIGHTS_45	asksFirst	alarmed_breaks_RIGHTS_45	it warns of everybody	-
+RIGHTS_14_told	asksFirst	silent_breaks_RIGHTS_14	the last who can manage leaves, and nobody tells them	-
+RIGHTS_6	believes	believes_breaks_RIGHTS_6	it judges everything by the words that its author says they had heard, so whoever was put out goes on by saying that they had not	-
+RIGHTS_8	curt	curt_breaks_RIGHTS_8	nobody is told what an ending has to list, and with a manager go all whom she had let in	-
+RIGHTS_24	newAge	newAge_breaks_RIGHTS_24	work counts only under the newest list of members, so whoever was on a train has worked for nothing	-
+RIGHTS_33	asRead	asRead_breaks_RIGHTS_33	what whoever puts somebody out had read of them stays, on the list or not	-
+RIGHTS_36	flood	flood_breaks_RIGHTS_36	whoever is let in again pours in all that they wrote while they were out	-
+RIGHTS_37	whileThere	whileThere_breaks_RIGHTS_37	what somebody settled holds as long as they manage	-
+RIGHTS_23	byLink	byLink_breaks_RIGHTS_23	whoever has the link is in, a year later as well, or nobody can ever come in by an invitation (nobody_comes_breaks_RIGHTS_23)	-
+RIGHTS_31_gone	stillListed	stillListed_breaks_RIGHTS_31	whoever left is still on the list of those for whom everything is sealed	-
+RIGHTS_30	onceIn	onceIn_breaks_RIGHTS_30	the list of somebody's devices only grows, so what she puts out stays in	-
+RIGHTS_30_after	onceIn	onceIn_breaks_RIGHTS_30_after	and the thief goes on with it	-
+RIGHTS_31_devices	onceIn	onceIn_breaks_RIGHTS_31	Dave leaves, and his old tablet goes on for years	-
+JOIN_14	onceIn	onceIn_breaks_JOIN_14	she begins again with her secret, and the thief's device is still hers	-
+RIGHTS_20_devices	ranks	ranks_break_RIGHTS_20	nobody asks whose device it is, so Mallory's is Alice's	ranks_lawful
+CLAIM_8	ranks	ranks_break_CLAIM_8	Mallory approves of her own expense in Alice's name	ranks_lawful
+RIGHTS_18	botsStay	botsStay_breaks_RIGHTS_18	Bob is out, and his bot keeps posting	-
+CHEAT_8	chained	chained_breaks_CHEAT_8	each device keeps a chain, and of two records at one place neither counts, so whoever restores a phone is mute	-
+APP_7	saysNothingOfBots	saysNothingOfBots_breaks_APP_7	the bot of Alice approves, and everybody sees "approved, by Alice"	-
+RIGHTS_4	signedPaper	signedPaper_breaks_RIGHTS_4	whoever can show a signed permission is in, and nobody looks who signed it	-
+RIGHTS_17	oneListForAll	oneListForAll_breaks_RIGHTS_17	there is one list of members, so whoever may write on the shopping list may write in the diary	-
+RIGHTS_29	noted	noted_breaks_RIGHTS_29	that something shall show is written down as a wish, and nobody can settle it	-
+COST_5_raise	newestHolds	newestHolds_breaks_COST_5	the newest word about how much is kept holds, so a manager has all of Bob's work refused	-
+TWO_SETTLE	ranks	ranks_break_TWO_SETTLE	whoever stands first settles alone, and so does whoever has their phone	ranks_lawful
+RIGHTS_31_leaves	onceIn	onceIn_breaks_RIGHTS_31	whoever says that they leave goes on, on all their devices	-
+JOIN_14_keeps	newPerson	newPerson_breaks_JOIN_14_keeps	whoever begins again with their secret is in like somebody new, and has nothing	-
+RIGHTS_34_shown	ranks	ranks_break_RIGHTS_34_shown	whoever has her phone hands her place to himself, with any number that he makes up	ranks_lawful
+RIGHTS_13_line	obeys	obeys_breaks_RIGHTS_13_line	whoever is named by an ending is out until it is clear who signed it	-
+RIGHTS_39_line	anyPaper	anyPaper_breaks_RIGHTS_39_line	any permission holds that is there, so an old slip lets somebody in who was put out	-
+RIGHTS_44_wished	asTold (Equals.equal four)	KeptBack.not_RIGHTS_44	all are equal, and a word that was kept back counts from the day on which somebody had named it	told_equals
+RIGHTS_17_can	managersOnly	managersOnly_breaks_RIGHTS_17_can	there are managers, and nobody else can be given anything	-
+RIGHTS_13_row	obeys	obeys_breaks_RIGHTS_13_row	whoever is named by an ending is out until it is clear who signed it	-
+RIGHTS_15	ranks	ranks_break_RIGHTS_15	the only manager named somebody and died, that was confirmed, and nothing comes of it	ranks_lawful
+RIGHTS_34	ranks	ranks_break_RIGHTS_34	he hands the record to her, with his secret, and it is still his	ranks_lawful
+RIGHTS_30_wished	devices	no_rule_for_both	no rule keeps it: one history needs the phone in, and the same one needs it out	-
+RIGHTS_30_lets	Small.forgetful	Small.forgetful_breaks_RIGHTS_30_lets	whoever lets in a new phone loses all that they ever did, because they had not heard of it	-
+RIGHTS_20_first	Small.anybodysFirst	Small.anybodysFirst_breaks_RIGHTS_20_first	every device is taken for the first one of whomever it names	-
+RIGHTS_34_stays	Small.handsOn	Small.Owner.photograph	whoever has a photograph of a sheet that was replaced takes the document from its owner	everybody
+RIGHTS_31_stops	Small.firstDay	Small.firstDay_breaks_RIGHTS_31_stops	whoever says that they manage no more is on the list as before, and where it takes two nobody can do anything any more	-
+RIGHTS_45_devices	asksFirst	Small.silent_breaks_RIGHTS_45_devices	whoever began the document is put out, and nobody is told that one word brings all of it back to him	-

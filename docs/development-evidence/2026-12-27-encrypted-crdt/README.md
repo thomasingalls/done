@@ -16,7 +16,7 @@
 | [What will it take?](model/README.md) | A model of bytes, storage and time for a given application, device and network. For a thousand people the amount of text is the tight limit, not the number of people |
 | [The first small library](library/README.md) | Real bytes, signatures and seals in the small world of the Lean model, and compared with it: 159,000 cases without a difference where the two are meant to agree. What it takes, and what it taught |
 | [What every edit has to carry](1063-what-an-edit-carries.md) | Seven things that cannot be added to old edits |
-| **[One complete model](whole/README.md)** | **Where this is going.** One vocabulary for all 377 lines, 92 statements in it, 66 of them kept by one library at once and each broken by something bad. The first of ten layers is done, was attacked by people who had not built it, and is repaired. Eight questions |
+| **[One complete model](whole/README.md)** | **Where this is going.** One vocabulary for all 377 lines, 142 statements in it, 111 of them kept by one library at once and nearly all broken by something bad. The first of ten layers and [the fourth, people](whole/FOURTH.md), are built, were attacked by people who had not built them, and are repaired but for one fault that is known. Ten questions |
 | [Managers who are all equal](equal/README.md) | A rule in four sentences, proved, for managers who all have the same rights whenever they joined. An application can choose that it takes two, or that one person owns the document. What no such rule can do, and what is still to decide |
 | [In Lean](lean/README.md) | The exact statements, one small library that keeps the main ones together, what stating them turned up, and what is still open |
 
@@ -73,3 +73,4 @@
 | 0475 | 1075 | Two choices for equal managers, as full as the plain rule: it takes two, and one owner |
 | 0476 | 1076 | The first layer of the one model, what counts: 92 statements, each broken by something bad, 66 kept by one library, for managers in ranks and for equal ones behind one interface, and a judge that runs |
 | 0477 | 1077 | What proving changed in the lists: 24 lines reworded, seven new ones about managers who are all equal, and two more things that cannot be had together |
+| 0478 | 1078 | The fourth layer of the one model, people: 45 statements about devices, invitations, leaving and handing over, kept by one library together with the first layer, for managers in ranks and for equal ones. Two attacked it, nine reports were fatal, and all but one fault is mended |

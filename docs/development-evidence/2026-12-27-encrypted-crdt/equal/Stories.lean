@@ -16,7 +16,7 @@ inductive Heard where | all | only (l : List Nat)
 abbrev Line := Who × Does × Heard
 def tell (rows : List Line) : List Said := rows.foldl (fun l (b, d, h) =>
   let n := l.length
-  l ++ [⟨n, b, d, match h with | .all => List.range n | .only k => k.flatMap (fun m => m :: ((l[m]?.map (·.heard)).getD [])) |>.eraseDups, []⟩]) []
+  l ++ [⟨n, b, d, match h with | .all => List.range n | .only k => k.flatMap (fun m => m :: ((l[m]?.map (·.heard)).getD [])) |>.eraseDups, [], true⟩]) []
 def after_ (first : List Who) (rows : List Line) (c : Choice := {}) : List Who × List Who := show_ (tell rows) first c
 local notation "typed" => Does.nothing
 open Heard

@@ -55,12 +55,43 @@ theorem says_one {r : Roll S} {P Q : Who → Prop} (h : Says r P Q) : ¬ Says r 
   · exact h1 k
   · exact k1 h
   · exact k3 h2
-theorem before_one {r : Roll S} {c y : S} (h : Before w A r c y) : ¬ Before w A r y c := by
-  rintro (k | ⟨k1, k2, k3⟩) <;> rcases h with h | ⟨h1, h2, h3⟩
+theorem before_one {L : S → Prop} {r : Roll S} {c y : S} (h : Before w A L r c y) : ¬ Before w A L r y c := by
+  rintro (k | ⟨k1, k2⟩ | ⟨k1, k2, k3⟩) <;> rcases h with h | ⟨h1, h2⟩ | ⟨h1, h2, h3⟩
   · exact h.2 k.1
-  · exact h2 k.1
-  · exact k2 h.1
+  · exact h2 (.own _ _ k.1)
+  · exact h2 (.own _ _ k.1)
+  · exact k2 (.own _ _ h.1)
+  · exact h2 k1
+  · exact h2 k1
+  · exact k2 (.own _ _ h.1)
+  · exact k2 h1
   · exact says_one h3 k3
+/-- If more can matter, nothing is unsaid. -/
+theorem Past.mono {L L' : S → Prop} (up : ∀ n, L n → L' n) {n m : S} (p : Past w L n m) : Past w L' n m := by
+  induction p with
+  | own n m k => exact .own n m k
+  | by_ n g m k l _ ih => exact .by_ n g m k (up g l) ih
+/-- Where nothing of `F` is known to what is here, and nothing of it is live there, it makes no difference to what is here. -/
+theorem Past.back {L L' : S → Prop} {A F : S → Prop} (no : ∀ n m, A n → F m → ¬ w.knows n m) (there : ∀ n, L n → A n ∨ F n) (down : ∀ n, A n → L n → L' n) {n m : S} (p : Past w L n m) : A n → Past w L' n m := by
+  induction p with
+  | own n m k => exact fun _ => .own n m k
+  | by_ n g m k l _ ih => exact fun a => have ag := (there g l).resolve_right fun f => no n g a f k; .by_ n g m k (down g ag l) (ih ag)
+/-- What is here knows nothing of what came later, neither by itself nor by way of others. -/
+theorem Past.no {L : S → Prop} {A F : S → Prop} (no : ∀ n m, A n → F m → ¬ w.knows n m) (there : ∀ n, L n → A n ∨ F n) {n m : S} (p : Past w L n m) : A n → ¬ F m := by
+  induction p with
+  | own n m k => exact fun a f => no n m a f k
+  | by_ n g m k l _ ih => exact fun a => ih ((there g l).resolve_right fun f => no n g a f k)
+/-- Of two that nobody else names, the one names the other by itself or not at all. -/
+theorem Past.two {L A F : S → Prop} (no : ∀ n m, A n → F m → ¬ w.knows n m) (there : ∀ n, L n → A n ∨ F n) {c c' : S} (only : ∀ n, F n → n = c ∨ n = c') (fc : F c) {n m : S} (p : Past w L n m) : m = c → n = c' → w.knows c' c := by
+  induction p with
+  | own n m k => rintro rfl rfl; exact k
+  | by_ n g m k l more ih =>
+    rintro rfl rfl
+    rcases there g l with a | f
+    · exact absurd fc (more.no no there a)
+    · rcases only g f with e | e
+      · exact e ▸ k
+      · exact ih rfl e
 /-- Who is asked, and what they say, is all that matters. -/
 theorem says_congr {r r' : Roll S} {P Q P' Q' : Who → Prop} (has : ∀ p, r.has p ↔ r'.has p) (own : ∀ p, r.owner p ↔ r'.owner p) (p : ∀ p, r.has p ∨ r.owner p → (P p ↔ P' p))
     (q : ∀ p, r.has p ∨ r.owner p → (Q p ↔ Q' p)) : Says r P Q ↔ Says r' P' Q' := by

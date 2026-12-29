@@ -243,15 +243,24 @@ theorem no_cross {h : List Fact} {s t : Record} {p : Part} (hs : s.doc = home) (
   exact (Nat.le_total (height t) (height s)).elim (one hs ht es et) (one ht hs et es)
 /-- Where managers have ranks nothing is ever open about who manages. -/
 theorem ranks_undisputed (g : Grouping) (h : List Fact) (p : Part) : (ranks g).Undisputed h p := ⟨fun _ => id, fun _ _ a b => a.trans b.symm⟩
+/-- Nobody was ever let in by an ending. -/
+theorem ranks_backed {h : List Fact} {s q : Record} {p : Part} {w : Who} {x : Right} {l : List Name} (b : s.body = .says (.stop w x l)) (bq : Backed g (At (.record s :: h) p) q) (yes : gives q = true) : Backed g (At h p) q := by
+  have ne : ∀ {r : Record}, gives r = true → r ≠ s := fun y e => by rw [e] at y; unfold gives at y; rw [b] at y; cases y
+  have old : ∀ {r : Record}, r ≠ s → At (.record s :: h) p r → At h p r := fun n z => ⟨⟨(List.mem_cons.mp z.1.1).resolve_left fun e => n (by cases e; rfl), z.1.2⟩, z.2⟩
+  induction bq with
+  | first r here is by_ => exact .first r (old (ne yes) here) is by_
+  | under r a here is to y cites within _ ih => exact .under r a (old (ne yes) here) is to y cites within (ih y)
 theorem ranks_frank (g : Grouping) : (ranks g).Frank where
-  room _ _ := by show 0 < 100000; decide
+  floor := ⟨by show 0 < 100000; decide, Nat.le_refl _⟩
   measured n := (n rfl).elim
+  before {h s r w x l} b := or_congr .rfl (exists_congr fun k => exists_congr fun q => and_congr_right fun _ => ⟨fun ⟨a, c, d, e⟩ => ⟨ranks_backed b a d, c, d, e⟩, fun ⟨a, c, d, e⟩ => ⟨backed_mono (fun _ z => ⟨⟨.tail _ z.1.1, z.1.2⟩, z.2⟩) a, c, d, e⟩⟩)
   testimony _ t := t.elim
   stranger t := t.elim
-  about {h s r x} w := by
+  about {h s r x} w := fun say => .inl <| by
+    unfold Deciding.Touches; revert say
     rintro ⟨e, ⟨k, ek, c⟩ | t⟩
     · obtain ⟨v, b⟩ := w
-      refine .inl ⟨v, b, ?_⟩
+      refine .inl ⟨v, b, .inl ?_⟩
       have on : ∀ {u j}, About g s u j → (u = r.who ∨ j = .manage) → (ranks g).Aims r.who v := fun {u j} ab o => by
         have t := ab.1; unfold target at t; rw [b] at t
         cases v <;> first | (cases t; done) | (obtain ⟨_, x, q⟩ := Option.map_eq_some_iff.mp t; cases q; exact o.imp id fun o => .inr ⟨.manage, by rw [x, o], g.manage⟩)
@@ -277,15 +286,15 @@ theorem ranks_frank (g : Grouping) : (ranks g).Frank where
         have ar : aboutRight p = true := by unfold aboutRight; rw [bp]
         have c := c.2.2; rw [ite_eq_left ar, pp, sp] at c
         refine ⟨c, ⟨by unfold target; rw [bp]; simp [ek], c.is.choose_spec.choose_spec.2⟩, by unfold gives; rw [bp], fun c' q => by cases q; exact .inl m⟩
-  housed _ := ⟨0, 0, .inl rfl, trivial⟩
+  housed h _ := ⟨h, .self, 0, 0, .inl rfl, trivial⟩
   mine _ n := (n .rfl).elim
   whose := ⟨fun _ _ => .rfl, fun _ _ _ => ⟨_, rfl⟩, fun o => .first _ o⟩
   cause o := o.elim (fun ⟨_, o⟩ => o.elim) fun ⟨_, _, a, b, ne⟩ => absurd (a.trans b.symm) ne
-  calm _ _ := ⟨fun _ _ _ _ => ranks_undisputed g _ _, fun _ _ _ _ _ _ _ _ _ _ _ => ranks_undisputed g _ _⟩
+  calm _ _ := ⟨fun _ _ _ _ _ => ranks_undisputed g _ _, fun _ _ _ _ _ _ _ _ _ _ _ _ _ => ranks_undisputed g _ _⟩
   shown _ _ _ _ _ _ _ ps pt _ _ es et := (no_cross ps.here pt.here es et).elim
   turns _ _ bs bt ne ps pt rs rt _ _ nn _ _ d := absurd (ranks_turns bs bt ne ps pt rs rt nn _) d
   certain _ un := ⟨ranks_certain un, id⟩
-  mends _ _ _ := ⟨[], fun _ m => absurd m List.not_mem_nil, fun _ => id⟩
+  mends _ _ _ _ := ⟨[], fun _ m => absurd m List.not_mem_nil, fun _ => id⟩
 end
 
 /-! ## Managers who are all equal -/
@@ -294,13 +303,23 @@ open Ecrdt.Equal (Roll Point Goes Next Ends Live Most Works start Few Both)
 open Choice
 variable {c : Choice}
 theorem equal_frank (c : Choice) : (equal c).Frank where
-  room _ _ := by show 0 < 100000; decide
+  floor := ⟨by show 0 < 100000; decide, Nat.le_refl _⟩
   measured n := (n rfl).elim
+  before {h s r w x l} b := by
+    have no : ∀ q, ¬ (people c).lets s q := fun q i => by
+      have d : s.managers = .out w ∨ s.managers = .nothing := by unfold Record.managers; rw [b]; cases x <;> first | exact .inl rfl | exact .inr rfl
+      rcases i with i | ⟨_, i, _⟩ <;> (have i : s.managers = _ := i; rcases d with d | d <;> (rw [d] at i; cases i))
+    have was : ∀ {p v}, c.Was (At (.record s :: h) p) v ↔ c.Was (At h p) v := fun {p v} => ⟨fun a => by
+      induction a with
+      | first v m => exact .first v m
+      | given g v t _ i ih => exact .given g v ⟨⟨(List.mem_cons.mp t.1.1).resolve_left fun e => by cases e; exact no _ i, t.1.2⟩, t.2⟩ ih i, was_up fun _ z => ⟨⟨.tail _ z.1.1, z.1.2⟩, z.2⟩⟩
+    refine or_congr was (exists_congr fun g => exists_congr fun t => exists_congr fun l' => ⟨fun ⟨z, u, d⟩ => ⟨⟨⟨(List.mem_cons.mp z.1.1).resolve_left fun e => ?_, z.1.2⟩, z.2⟩, was.mp u, d⟩, fun ⟨z, u, d⟩ => ⟨⟨⟨.tail _ z.1.1, z.1.2⟩, z.2⟩, was.mpr u, d⟩⟩)
+    cases e; rw [b] at d; cases d
   testimony {h x} act t := by
-    rcases t with t | ⟨_, d | ⟨_, s, t, hs, ht, ds, dt, _, _, ks, kt⟩ | ⟨⟨w, y, f⟩, _⟩⟩
+    rcases t with t | ⟨_, d | ⟨_, s, t, hs, ht, ds, dt, _, _, ks, kt, me⟩ | ⟨⟨w, y, f⟩, _⟩⟩
     · exact absurd (act_does (c := c) act) t.1
     · exact absurd (act_does act) d
-    · exact ⟨s, t, hs.1, ht.1, does_word ds, does_word dt, ks.resolve_left fun e => act (e ▸ does_word ds), fun z => kt (.inr z)⟩
+    · exact ⟨⟨s, t, hs.1, ht.1, does_word ds, does_word dt, ks.resolve_left fun e => act (e ▸ does_word ds), fun z => kt (.inr z)⟩, me⟩
     · exact absurd (act_far act w y) f
   stranger {h x} t := by
     have had : ∀ {w}, ¬ nobody c h w → (equal c).Had h w .manage := fun {w} n => by
@@ -316,20 +335,21 @@ theorem equal_frank (c : Choice) : (equal c).Frank where
       | does _ => rw [b] at d; exact absurd rfl d
       | says v => refine ⟨v, rfl, ?_⟩; rw [b] at d; cases v <;> first | rfl | exact absurd rfl d
     · exact .inl (had t.1)
-  about {h s r x} w say := by
-    have aims : s.managers ≠ .nothing → ∃ v, s.body = .says v ∧ (equal c).Aims r.who v := fun d => by
+  about {h s r x} w say := .inl <| by
+    unfold Deciding.Touches
+    have aims : s.managers ≠ .nothing → ∃ v, s.body = .says v ∧ ((equal c).Aims r.who v ∨ (∃ t, Here h t ∧ t.isWord ∧ Leans (.record s :: h) r t.name ∧ (equal c).Aims t.who v) ∨ ∃ q y, v.over q y ∧ (equal c).joint y .admit ∧ (equal c).Had h q .manage) := fun d => by
       obtain ⟨v, b⟩ := w
-      refine ⟨v, b, ?_⟩
+      refine ⟨v, b, .inl ?_⟩
       unfold Record.managers at d; rw [b] at d
       cases v <;> first | (exact absurd rfl d) | (rename_i y _ _; cases y <;> first | exact .inr (.inl rfl) | exact absurd rfl d) | (rename_i y _; cases y <;> first | exact .inr (.inl rfl) | exact absurd rfl d) | exact rfl
     rcases say with ⟨_, ⟨_, d | ⟨u, t, hu, ht, du, dt, _, _, ku, kt⟩⟩ | ⟨_, d | f⟩⟩ | ⟨_, n⟩ | l
     · exact .inl (aims d)
     · by_cases e : s = u
       · subst e; exact .inl (aims du)
-      · exact .inr (.inr ⟨u, t, hu.1, ht.1, does_word du, does_word dt, ku.resolve_left e, fun z => kt (.inr z)⟩)
+      · exact .inr (.inr ⟨u, t, hu.1, ht.1, does_word du, does_word dt, ku.resolve_left e, fun z => kt.1 (.inr z)⟩)
     · exact .inl (aims d)
     · have : (∃ t l, s.body = .says (.give r.who x t l)) ∨ ∃ l, s.body = .says (.stop r.who x l) := Classical.byContradiction fun q => f ⟨fun t l e => q (.inl ⟨t, l, e⟩), fun l e => q (.inr ⟨l, e⟩)⟩
-      rcases this with ⟨t, l, e⟩ | ⟨l, e⟩ <;> exact .inl ⟨_, e, .inl rfl⟩
+      rcases this with ⟨t, l, e⟩ | ⟨l, e⟩ <;> exact .inl ⟨_, e, .inl (.inl rfl)⟩
     · exact .inl (aims n.1)
     · exact .inr (.inl l)
   source {h} := by
@@ -356,14 +376,14 @@ theorem equal_frank (c : Choice) : (equal c).Frank where
     have := all r rfl rfl no
     refine ⟨?_, .inr (rooted_up (fun g k _ _ => ((equal_lawful c).here k).1) ro)⟩
     cases x <;> first | exact absurd rfl ns | exact this
-  housed h := ⟨_, 0, ((equal_lawful c).somebody h).choose_spec, trivial⟩
+  housed h _ := ⟨h, .self, _, 0, ((equal_lawful c).somebody h).choose_spec, trivial⟩
   mine _ n := (n .rfl).elim
   whose := ⟨(equal_whose c).1, (equal_whose c).2, equal_heir⟩
   cause := equal_cause
-  calm ti un := have ⟨a, b⟩ := equal_calm ti un; ⟨fun s x pr _ => a s x pr, b⟩
+  calm ti un := have ⟨a, b⟩ := equal_calm ti un; ⟨fun s x pr _ _ => a s x pr, fun s t x y le ps pt n1 n2 ms mt _ _ => b s t x y le ps pt n1 n2 ms mt⟩
   shown ti un ne bs bt ps pt rs rt n1 n2 es et := equal_shown ti un ne bs bt (ps.trans (saidIn_manage c _)) (pt.trans (saidIn_manage c _)) rs rt n1 n2 es et
   turns ti un bs bt ne ps pt rs rt n1 n2 nn os ot d := equal_turns ti un bs bt ne (ps.trans (saidIn_manage c _)) (pt.trans (saidIn_manage c _)) rs rt n1 n2 nn os ot d
   certain ti un := equal_certain ti un
-  mends on ti _ := equal_mends on ti
+  mends on E ti _ := equal_mends on E ti
 end Equals
 end Ecrdt.One

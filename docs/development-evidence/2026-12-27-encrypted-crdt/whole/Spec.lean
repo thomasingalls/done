@@ -217,10 +217,11 @@ def JOIN_2 : Prop := ∀ me you l w p, let h := held a me l; let g := L.gives (L
   (Reads a h w p → (∀ r, r.part = p → L.verdict (L.on you g) r = L.verdict (L.run me l) r) ∧ ∀ b, L.page (L.on you g) w p b = L.page (L.run me l) w p b) ∧
   ∀ r, .record r ∈ g → r.part ≠ everywhere → (∃ x, a.now h w r.part x) ∨ Bears h w r
 /-- One copy for oneself is enough to begin again from, on a new device, with the secret that opens it. **It opens with a secret of its owner, and with no other**: the one of this device, or one that they typed in, or one that a word of
-    theirs names as theirs. A recovery secret that somebody keeps on paper is let in like one more device (`letIn`). So the phone can make a copy that opens with it, although it was chosen on the laptop. Sealing something for a secret does not
+    theirs names as theirs, **as long as whatever it was let in for is still theirs, and it was not replaced**. Otherwise the laptop makes a copy that opens for whoever has the stolen phone, or the sheet that she threw away. A recovery secret that somebody keeps on paper is let in like one more device (`letIn`). So the phone can make a copy that opens with it, although it was chosen on the laptop. Sealing something for a secret does not
     take the secret. A copy that is sealed to nobody, or to somebody else, is none. Also MERGE-11 and FORGET-6. That such a device may write is for `RIGHTS_30`. What is still shut goes along with a copy only from the fifth layer on. -/
 def JOIN_13 : Prop := (∀ me l, Quiet l → me.key ∈ (L.copy (L.run me l)).to ∧ ∀ k ∈ (L.copy (L.run me l)).to, k = me.key ∨ .key k ∈ l ∨
-    ∃ s d, a.counts (held a me l) s ∧ s.who = me.who ∧ a.acts (held a me l) me.who s.device ∧ s.body = .says (.letIn d k)) ∧
+    ∃ s d, a.counts (held a me l) s ∧ s.who = me.who ∧ a.acts (held a me l) me.who s.device ∧ s.body = .says (.letIn d k) ∧ a.acts (held a me l) me.who d ∧
+      ∀ r new, a.counts (held a me l) r → r.who = me.who → a.acts (held a me l) me.who r.device → r.body ≠ .says (.renew k new)) ∧
   ∀ me you l, Quiet l → you.who = me.who → ∀ k ∈ (L.copy (L.run me l)).to, Alike L (L.run you [.key k, .comes (L.copy (L.run me l))]) (L.run me l)
 /-- **Whoever may read a part has its words as well**, on a device that has only what any one member gave them: just those that this member would show them. Otherwise somebody is let in, and every note is empty. `JOIN_2` says it of
     verdicts and pages. That it gets there is for the layer about many devices. -/
@@ -602,31 +603,6 @@ end
 
     They ask something of one way of deciding, and hold for a library because it goes by that. -/
 
-/-- One device shuts out another of the same person. Whatever that one signed in the part that the word is about, and the word does not list, counts no more, whichever of the two was signed
-    first, and what it lists goes on counting. **So whoever shuts a device out says so once for every part and once in each part where it wrote something.** One word for all could not
-    list what it honours without telling readers of one part how much was done in another (SECRET-35). If both devices said it apart, both are out. Whoever begins again with the recovery secret is in on
-    that device, until a word that had heard of this shuts that one out in turn, or begins again. What that device had settled stays settled, and so does what it let go of, because the laws for these allow nothing
-    else. Also RIGHTS-31 and JOIN-14. -/
-def RIGHTS_30 (a : Deciding) : Prop := ∀ h s w d ns, s.who = w → s.device ≠ d → s.body = .says (.shut d ns) → a.counts (.record s :: h) s → a.acts h w s.device → let h' := .record s :: h
-  -- Nobody began again who had heard of this.
-  let still := ∀ b sec ms, Here h b → b.who = w → b.body = .says (.begin_ sec ms) → s.name ∉ b.heard
-  (s.part = everywhere → still → ¬ a.acts h' w d) ∧
-  (∀ r x, still → r.part = s.part → (∀ q l, r.body ≠ .says (.settle q l)) → (∀ n, r.body ≠ .says (.letGo n)) → r.who = w → r.device = d → r.name ∉ ns → ¬ a.may h' r x) ∧
-  (∀ r x, r.who = w → r.device = d → r.name ∈ ns → a.may h r x → a.may h' r x) ∧
-  -- The other word has to be here, for this document, and by a device of theirs. That it could be said is not enough.
-  (∀ t ms, still → t.doc = home → t.who = w → t.device = d → a.acts h w d → t.part = everywhere → s.part = everywhere → t.name ≠ s.name → t.body = .says (.shut s.device ms) → s.name ∉ ms → s.name ∉ t.heard → t.name ∉ s.heard →
-    let k := .record t :: h'; a.counts k t → ¬ a.acts k w d ∧ ¬ a.acts k w s.device) ∧
-  ∀ b sec ms, b.who = w → b.part = everywhere → b.body = .says (.begin_ sec ms) → s.name ∈ b.heard → a.counts (.record b :: h') b →
-    (∀ u, Here (.record b :: h') u → u.who = w → b.name ∈ u.heard → (∀ l, u.body ≠ .says (.shut b.device l)) ∧ ∀ z l, u.body ≠ .says (.begin_ z l)) → a.acts (.record b :: h') w b.device
-/-- Whoever hands over with their recovery secret, once somebody named for it has agreed, has handed over for good. Whoever stands there now manages, and nothing that the old place says
-    without being on the list counts, **but for what it settled** or said is no longer awaited: such words are for good (`Deciding.Lawful.settled`), and the two could not both
-    hold. What a thief can do with that is question 8. A second handing over counts for nothing. **Whoever stands there now stands there until they hand it on themselves, or leave.** `agrees` are those who were named for this when the document
-    began. Where all managers are equal nobody stands first, and this says nothing. Also RIGHTS-37, for what gave somebody their own place. -/
-def RIGHTS_34 (a : Deciding) (first : Who) (agrees : Who → Prop) : Prop := ∀ h s t x sec l, s.who = first → s.body = .says (.hand x sec l) → a.counts h s →
-  agrees t.who → t.body = .says (.agree s.name) → a.counts h t →
-  ((∀ v, Here h v → v.who = x → (∀ y k m, v.body ≠ .says (.hand y k m)) ∧ ∀ k b, v.body ≠ .says (.leave k b)) → a.now h x everywhere .manage) ∧
-  ∀ u, Here h u → u.isWord → u.who = first → u ≠ s → u.name ∉ l → (∀ q ns, u.body ≠ .says (.settle q ns)) → (∀ n, u.body ≠ .says (.letGo n)) →
-    (∀ v, a.counts h v → v.name ∈ u.under → v.who = first) → ¬ a.counts h u
 /-- **What is settled holds for words as well.** A permission or a removal that is listed, **and that counted by what whoever settled it had heard** (`asHeard`), counts for good. And one that was said without knowing of the point, and
     stands on no such list, counts no more, whoever brings it and however late. So an old permission that turns up after its ending was tidied away gives nobody anything (RIGHTS-12), and who is in by then is settled. Words
     that are for good themselves are left out: another settling, made apart, and news that was let go.

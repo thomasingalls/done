@@ -252,7 +252,7 @@ These lines meant something slightly else once they were proved. Patch 0477 has 
 | GO-3 | A change rests on the one that it is counted from. If that one is lost for good, it waits until somebody settles it, and the next one does not |
 | GO-23 | A closing keeps out what it names. It has to name what was deleted from there as well |
 | EVOLVE-12 | By a right with which somebody can take away what others did |
-| RIGHTS-15 | Not for settling, or whoever is named can settle on the first day, and that is for good (question 8) |
+| RIGHTS-15 | Not for settling, or whoever is named can settle on the first day, and that is for good. It always takes two different people (question 8) |
 | JOIN-13 | A recovery secret is let in like one more device |
 | EDIT-17 | Of each device only the last one shows |
 | COST-5 | What one record may do has a bound as well |

@@ -171,8 +171,9 @@ theorem worst_from : ∀ (cs : List S) (s : Point S), (∀ c ∈ cs, A c ∧ ¬ 
           have sup : ∀ n, Live w A s n → K n := fun n ln => Classical.byContradiction fun nk => by
             have who : ∀ p, Went w (Both A T) p y n → By w T p := fun p ⟨m, hm, bm, kn, _⟩ => ⟨m, hm.resolve_left fun a => new m y a ty kn, bm⟩
             have weak := weak [] _ rfl
-            rcases k.before y n ky (live_more ln) nk with a | ⟨_, _, ⟨⟨o, x⟩, h⟩ | ⟨_, yes, _⟩⟩
+            rcases k.before y n ky (live_more ln) nk with a | a | ⟨_, _, ⟨⟨o, x⟩, h⟩ | ⟨_, yes, _⟩⟩
             · exact new n y ln.here ty a.1
+            · exact a.1.no new (fun _ l => l.here) ln.here ty
             · exact weak.1 o x (who o (h o x).1)
             · obtain ⟨a, l, h1, h2, h3, h4, h5, h6⟩ := yes
               refine weak.2 ⟨a.filter fun p => decide (s.roll.owner p → By w T p), l, fun p => ?_, h2.sublist List.filter_sublist, h3, fun p m => ?_, ?_, h6⟩
@@ -197,9 +198,10 @@ theorem worst_from : ∀ (cs : List S) (s : Point S), (∀ c ∈ cs, A c ∧ ¬ 
           have kc : K c := Classical.byContradiction fun no => by
             obtain ⟨n, kn⟩ := k.some
             have a := rest n (live_back new (k.live n kn) (inA n kn)) fun e => no (e ▸ kn)
-            rcases k.before n c kn (live_more lc) no with b | b
+            rcases k.before n c kn (live_more lc) no with b | b | b
             · exact a.2 b.1
-            · exact b.2.1 a.1
+            · exact b.2 (.own _ _ a.1)
+            · exact b.2.1 (.own _ _ a.1)
           have f : First w (Both A T) s (· = c) := by
             refine ⟨⟨c, rfl⟩, fun n e => e ▸ live_more lc, fun n y e ly ny => ?_, ⟨_, (ends_one _).mpr rfl⟩, fun e e' x x' p => by rw [(ends_one e).mp x, (ends_one e').mp x']; exact ⟨.rfl, .rfl⟩⟩
             rw [show n = c from e]

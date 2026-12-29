@@ -22,7 +22,7 @@ inductive Does where
   | out (p : Who)
   /-- "These manage." It takes more than half, and at least two, who all sign the same list (`Most`). -/
   | these (l : List Who)
-  /-- The owner hands their place to this person, who takes it by saying the same. -/
+  /-- The owner hands their place to this person, who takes it by saying the same. (In the library no such word gets as far as this, `../whole/Handing.lean`.) -/
   | hand (p : Who)
   /-- Anything else, such as an edit. It changes nobody's rights, and says what its maker had heard of. -/
   | nothing
@@ -46,6 +46,8 @@ structure Signed (S : Type) extends Choice where
   spares_self : ∀ n, spares n n
   /-- It cannot let stand what was made by somebody who had already heard of it. -/
   early : ∀ n m, spares n m → knows m n → knows n m
+  /-- **They signed this themselves**, and no bot did it for them. What a bot had heard of is not what they had heard of, so nobody goes by it if it is asked what came first (`Went`, RIGHTS-18). -/
+  own : S → Prop := fun _ => True
 variable {S : Type} (w : Signed S)
 
 /-- `g` would let `p` in. -/
@@ -166,22 +168,27 @@ variable (A : S → Prop)     -- everything that is here
 inductive Live (t : Point S) : S → Prop where
   | on (n) (here : A n) (new : ¬ t.done n) (change : w.does n ≠ .nothing) (may : t.roll.may n) : Live t n
   | through (n g) (here : A n) (new : ¬ t.done n) (change : w.does n ≠ .nothing) (more : Live t g) (lets : w.lets g (w.by_ n)) (heard : w.knows n g) : Live t n
-/-- `p` signed something when they had heard of `c` and not of `y`. -/
-def Went (p : Who) (c y : S) : Prop := ∃ m, A m ∧ w.by_ m = p ∧ w.knows m c ∧ ¬ w.knows m y
+/-- `p` signed something themselves when they had heard of `c` and not of `y`. **What an agent did for them says nothing here.** Alice has a bot that may only add things. She and Mallory put each other out, and nobody can say who was first. If the bot's "milk" said it, whoever runs the bot would decide who manages. -/
+def Went (p : Who) (c y : S) : Prop := ∃ m, A m ∧ w.by_ m = p ∧ w.knows m c ∧ ¬ w.knows m y ∧ w.own m
 /-- An owner has said the one, and not the other. -/
 def Sure (own P Q : Who → Prop) : Prop := (∃ o, own o) ∧ ∀ o, own o → P o ∧ ¬ Q o
 /-- What those who are asked say, if some say `P` and some say `Q`: the owner first. The others are asked where there is none, or where the owner has said nothing yet, or both. Then it takes more
     than half, and at least two, and an owner who has said nothing is not counted. If somebody has led more than half to the other answer as well, nobody can say. -/
 def Says (r : Roll S) (P Q : Who → Prop) : Prop :=
   Sure r.owner P Q ∨ ¬ Sure r.owner Q P ∧ Most (Voices r r.has fun p => P p ∨ Q p) P ∧ ¬ Most (Voices r r.has fun p => P p ∨ Q p) Q
-/-- `c` came first. The maker of `y` had heard of it. Or neither had heard of the other, and those who are asked went on from `c` before they had heard of `y`. -/
-def Before (r : Roll S) (c y : S) : Prop :=
-  w.after y c ∨ ¬ w.knows y c ∧ ¬ w.knows c y ∧ Says r (Went w A · c y) (Went w A · y c)
+/-- **Whoever names a change has heard all that this one had heard**, if it can still matter (`L`), and so on back from there. Every honest device names all that it has, so for honest people this is no more than they name. But Mallory, who was put out, signs a year later that Alice is out, names only the word that let him in, and leaves out what that word had named: that Alice had let in Bob before. What Alice did while she was alone nobody else could
+    confirm, so nobody could say whether his word came before Bob, and nobody could ever end that. In 359 of 451 documents that one person began he could stop everything for good, and with this in none of 459. -/
+inductive Past (L : S → Prop) : S → S → Prop where
+  | own (n m) (heard : w.knows n m) : Past L n m
+  | by_ (n g m) (heard : w.knows n g) (live : L g) (more : Past L g m) : Past L n m
+/-- `c` came first. The maker of `y` had heard of it, or names a change that rests on it. Or neither is so of the other, and those who are asked went on from `c` before they had heard of `y`. `L` is what can still matter. -/
+def Before (L : S → Prop) (r : Roll S) (c y : S) : Prop :=
+  w.after y c ∨ Past w L y c ∧ ¬ Past w L c y ∨ ¬ Past w L y c ∧ ¬ Past w L c y ∧ Says r (Went w A · c y) (Went w A · y c)
 /-- All of `K` came before the rest, and whatever way one reads it the same people manage, and it is the same person's. -/
 structure First (t : Point S) (K : S → Prop) : Prop where
   some : ∃ n, K n
   live : ∀ n, K n → Live w A t n
-  before : ∀ c y, K c → Live w A t y → ¬ K y → Before w A t.roll c y
+  before : ∀ c y, K c → Live w A t y → ¬ K y → Before w A (Live w A t) t.roll c y
   can : ∃ e, Ends w t.roll K e
   same : ∀ e e', Ends w t.roll K e → Ends w t.roll K e' → ∀ p, (e.has p ↔ e'.has p) ∧ (e.owner p ↔ e'.owner p)
 /-- The next that is fixed is the smallest such. -/

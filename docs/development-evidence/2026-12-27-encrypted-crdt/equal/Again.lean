@@ -270,17 +270,18 @@ theorem twin_live (fo : Follows w A F) {t u : Point S} (h : Twin w A F t u) (n :
   · intro l; induction l with
     | on n f new change may => exact .on n (.inr f) (fun d => new ((h.done n f).mp d)) change ((h.roll.may n f).mpr may)
     | through n g f new change _ lets heard ih => exact .through n g (.inr f) (fun d => new ((h.done n f).mp d)) change ih lets heard
-theorem twin_before (fo : Follows w A F) {r r' : Roll S} (has : r.has = r'.has) (own : r.owner = r'.owner) {c y : S} (fc : F c) (fy : F y) : Before w (Both A F) r c y ↔ Before w F r' c y := by
+theorem twin_before (fo : Follows w A F) {r r' : Roll S} (has : r.has = r'.has) (own : r.owner = r'.owner) {L : S → Prop} {c y : S} (fc : F c) (fy : F y) : Before w (Both A F) L r c y ↔ Before w F L r' c y := by
   have e : ∀ {c y : S}, F c → ∀ p, Went w (Both A F) p c y ↔ Went w F p c y := fun {c y} fc p =>
     ⟨fun ⟨m, h, b, k, n⟩ => ⟨m, h.resolve_left fun a => (fo m c a fc).2 k, b, k, n⟩, fun ⟨m, h, x⟩ => ⟨m, .inr h, x⟩⟩
   unfold Before; rw [says_congr (r := r) (r' := r') (fun p => by rw [has]) (fun p => by rw [own]) (fun p _ => e fc p) fun p _ => e fy p]
 theorem twin_first (fo : Follows w A F) {t u : Point S} (h : Twin w A F t u) (K : S → Prop) : First w (Both A F) t K ↔ First w F u K := by
   have lv := twin_live fo h
+  have eL : Live w (Both A F) t = Live w F u := funext fun n => propext (lv n)
   constructor
   · intro k
     have sub : ∀ n, K n → F n := fun n kn => ((lv n).mp (k.live n kn)).here
     exact ⟨k.some, fun n kn => (lv n).mp (k.live n kn), fun c y kc ly ny => by
-        have := k.before c y kc ((lv y).mpr ly) ny; rwa [twin_before fo h.roll.has h.roll.owner (sub c kc) ly.here] at this,
+        have := k.before c y kc ((lv y).mpr ly) ny; rwa [eL, twin_before fo h.roll.has h.roll.owner (sub c kc) ly.here] at this,
       let ⟨e, x⟩ := k.can; let ⟨e', x', _⟩ := ends_like sub h.roll x; ⟨e', x'⟩,
       fun e e' x x' p => by
         obtain ⟨d, y, l⟩ := ends_like sub h.roll.back x; obtain ⟨d', y', l'⟩ := ends_like sub h.roll.back x'
@@ -288,7 +289,7 @@ theorem twin_first (fo : Follows w A F) {t u : Point S} (h : Twin w A F t u) (K 
   · intro k
     have sub : ∀ n, K n → F n := fun n kn => (k.live n kn).here
     exact ⟨k.some, fun n kn => (lv n).mpr (k.live n kn), fun c y kc ly ny => by
-        have := k.before c y kc ((lv y).mp ly) ny; rwa [twin_before fo h.roll.has h.roll.owner (sub c kc) ((lv y).mp ly).here],
+        have := k.before c y kc ((lv y).mp ly) ny; rwa [eL, twin_before fo h.roll.has h.roll.owner (sub c kc) ((lv y).mp ly).here],
       let ⟨e, x⟩ := k.can; let ⟨e', x', _⟩ := ends_like sub h.roll.back x; ⟨e', x'⟩,
       fun e e' x x' p => by
         obtain ⟨d, y, l⟩ := ends_like sub h.roll x; obtain ⟨d', y', l'⟩ := ends_like sub h.roll x'
@@ -381,7 +382,8 @@ theorem shut_first {t : Point S} (h : Shut w A J t) (K : S → Prop) : First w (
   have lv := shut_live h
   have went : ∀ p, t.roll.has p → ∀ c y, Went w (Both A J) p c y ↔ Went w A p c y := fun p hp c y =>
     ⟨fun ⟨m, i, b, r⟩ => ⟨m, i.resolve_right fun j => h.out m j (b ▸ hp), b, r⟩, fun ⟨m, i, r⟩ => ⟨m, .inl i, r⟩⟩
-  have bef : ∀ c y, Before w (Both A J) t.roll c y ↔ Before w A t.roll c y := fun c y => by
+  have bef : ∀ c y, Before w (Both A J) (Live w (Both A J) t) t.roll c y ↔ Before w A (Live w A t) t.roll c y := fun c y => by
+    rw [show Live w (Both A J) t = Live w A t from funext fun n => propext (lv n)]
     unfold Before; rw [says_congr (fun _ => .rfl) (fun _ => .rfl) (fun p hp => went p (hp.elim id (h.owned p)) c y) fun p hp => went p (hp.elim id (h.owned p)) y c]
   exact ⟨fun k => ⟨k.some, fun n kn => (lv n).mp (k.live n kn), fun c y kc ly ny => (bef c y).mp (k.before c y kc ((lv y).mpr ly) ny), k.can, k.same⟩,
     fun k => ⟨k.some, fun n kn => (lv n).mpr (k.live n kn), fun c y kc ly ny => (bef c y).mpr (k.before c y kc ((lv y).mp ly) ny), k.can, k.same⟩⟩

@@ -12,6 +12,7 @@ structure Carried (w : Signed S) (v : Signed T) (A X : S → Prop) (φ : S → T
   owner : v.owner = w.owner
   by_ : ∀ n, X n → v.by_ (φ n) = w.by_ n
   does : ∀ n, X n → v.does (φ n) = w.does n
+  own : ∀ n, X n → (v.own (φ n) ↔ w.own n)
   knows : ∀ n m, X n → X m → w.does m ≠ .nothing → (v.knows (φ n) (φ m) ↔ w.knows n m)
   spares : ∀ n m, A n → X m → w.does n ≠ .nothing → (v.spares (φ n) (φ m) ↔ w.spares n m)
 /-- Things stand the same in both. -/
@@ -191,14 +192,30 @@ theorem same_live : Live v (Img φ A) u = Img φ (Live w A t) := by
       obtain ⟨n, a, rfl⟩ := here; obtain ⟨m, lm, rfl⟩ := ih
       refine ⟨n, .through n m a (fun d => new ((M.done n a).mp d)) (by rwa [C.does n (C.sub n a)] at change) lm ?_ ((C.knows n m (C.sub n a) (C.sub m lm.here) lm.change).mp heard), rfl⟩
       unfold Signed.lets at lets ⊢; rwa [C.does m (C.sub m lm.here), C.by_ n (C.sub n a)] at lets
-theorem same_before {a b : S} (la : Live w A t a) (lb : Live w A t b) : Before w A t.roll a b ↔ Before v (Img φ A) u.roll (φ a) (φ b) := by
+/-- Whoever names a change that matters names one that matters in the other form too. -/
+theorem same_past {n m : S} (xn : X n) (xm : X m) (cm : w.does m ≠ .nothing) : Past w (Live w A t) n m ↔ Past v (Live v (Img φ A) u) (φ n) (φ m) := by
+  constructor
+  · intro p; induction p with
+    | own n m k => exact .own _ _ ((C.knows n m xn xm cm).mpr k)
+    | by_ n g m k l _ ih =>
+      have xg := C.sub g l.here
+      exact .by_ _ (φ g) _ ((C.knows n g xn xg l.change).mpr k) (by rw [same_live C M]; exact ⟨g, l, rfl⟩) (ih xg xm cm)
+  · suffices ∀ {a b}, Past v (Live v (Img φ A) u) a b → ∀ n m, X n → X m → w.does m ≠ .nothing → a = φ n → b = φ m → Past w (Live w A t) n m from fun p => this p n m xn xm cm rfl rfl
+    intro a b p; induction p with
+    | own a b k => rintro n m xn xm cm rfl rfl; exact .own _ _ ((C.knows n m xn xm cm).mp k)
+    | by_ a g b k l _ ih =>
+      rintro n m xn xm cm rfl rfl
+      rw [same_live C M] at l; obtain ⟨g, l, rfl⟩ := l
+      have xg := C.sub g l.here
+      exact .by_ _ g _ ((C.knows n g xn xg l.change).mp k) l (ih g m xg xm cm rfl rfl)
+theorem same_before {a b : S} (la : Live w A t a) (lb : Live w A t b) : Before w A (Live w A t) t.roll a b ↔ Before v (Img φ A) (Live v (Img φ A) u) u.roll (φ a) (φ b) := by
   have xa := C.sub a la.here; have xb := C.sub b lb.here
   have k : ∀ n, X n → (v.knows (φ n) (φ a) ↔ w.knows n a) ∧ (v.knows (φ n) (φ b) ↔ w.knows n b) := fun n xn => ⟨C.knows n a xn xa la.change, C.knows n b xn xb lb.change⟩
   have went : ∀ p, (Went w A p a b ↔ Went v (Img φ A) p (φ a) (φ b)) ∧ (Went w A p b a ↔ Went v (Img φ A) p (φ b) (φ a)) := fun p => by
-    constructor <;> refine (exists_congr fun n => and_congr_right fun an => ?_).trans img_ex.symm <;> rw [C.by_ n (C.sub n an), (k n (C.sub n an)).1, (k n (C.sub n an)).2]
+    constructor <;> refine (exists_congr fun n => and_congr_right fun an => ?_).trans img_ex.symm <;> rw [C.by_ n (C.sub n an), (k n (C.sub n an)).1, (k n (C.sub n an)).2, C.own n (C.sub n an)]
   have w1 : (fun p => Went w A p a b) = fun p => Went v (Img φ A) p (φ a) (φ b) := funext fun p => propext (went p).1
   have w2 : (fun p => Went w A p b a) = fun p => Went v (Img φ A) p (φ b) (φ a) := funext fun p => propext (went p).2
-  unfold Before Signed.after Says Voices; rw [(k b xb).1, (k a xa).2, M.roll.has, M.roll.owner]
+  unfold Before Signed.after Says Voices; rw [same_past C M xb xa la.change, same_past C M xa xb lb.change, (k b xb).1, (k a xa).2, M.roll.has, M.roll.owner]
   simp only [congrFun w1, congrFun w2]
 theorem same_first {K : S → Prop} (sub : ∀ n, K n → Live w A t n) : First w A t K ↔ First v (Img φ A) u (Img φ K) := by
   have ks : ∀ n, K n → A n := fun n k => (sub n k).here

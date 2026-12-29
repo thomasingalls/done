@@ -119,25 +119,49 @@ theorem anybody_is_alice (law : a.Lawful) (b : Begins a) (m14 : MERGE_14 a L) : 
   refine (m14 me _ forged_ (calm_bundle _ _) ⟨(ev _).mpr (.head _), rfl⟩ (fun ⟨_, e⟩ => by cases e)).2.2.2 ⟨id, fun r x n m => by rw [only r x] at m; cases m⟩ (fun y u => ?_) (by rw [stage_eq law (ev.agree _)]; exact al_good (p := 1) so law b (by decide))
   have : y = forged_ := by cases u with | self => rfl | more _ _ _ is _ => exact only _ is.1
   rw [this]; rfl
-/-- By themselves neither kind of managers keeps the law. Every device is everybody's. -/
-theorem nobody_asks_whose_device (g : Grouping) (c : Equals.Choice) (named : Who → Device → Prop) (no : ¬ named 0 13) : ¬ (ranks g).Owned named ∧ ¬ (Equals.equal c).Owned named :=
-  ⟨fun own => (own.1 (h := []) (w := 0) (d := 13) trivial).elim no fun ⟨_, x, _⟩ => (nomatch x.1), fun own => (own.1 (h := []) (w := 0) (d := 13) trivial).elim no fun ⟨_, x, _⟩ => nomatch x.1⟩
+/-- By themselves neither kind of managers keeps the law, whatever is said to be somebody's secret. Every device is everybody's. -/
+theorem nobody_asks_whose_device (g : Grouping) (c : Equals.Choice) (named : Who → Device → Prop) (code : List Fact → Who → Key → Prop) (no : ¬ named 0 13) : ¬ (ranks g).Owned named code ∧ ¬ (Equals.equal c).Owned named code := by
+  have never : ∀ {d}, Came named code [] 0 d → d ≠ 13 := fun {d} x e => by
+    subst e
+    generalize q : 13 = d at x
+    cases x with
+    | first _ is => subst q; exact no is
+    | letIn _ _ _ here => exact nomatch here.1
+    | again _ _ _ here => exact nomatch here.1
+  exact ⟨fun own => never (own.1 (h := []) (w := 0) (d := 13) trivial) rfl, fun own => never (own.1 (h := []) (w := 0) (d := 13) trivial) rfl⟩
 /-- **With devices no library that keeps `MERGE_14` counts it**, whoever decides behind them. Nor is it refused, because Alice may still say that this device is hers. -/
-theorem mallory_is_not_alice (law : a.Lawful) (free : FreeDevices a) {named : Who → Device → Prop} (no : ¬ named 0 13) (m14 : MERGE_14 (devices named a) L) (me : Owner) : ¬ Acc L (L.on me [.record forged_]) forged_ := fun yes => by
-  have dl := devices_lawful (named := named) law free
-  have ev := evidence_bundle (a := devices named a) me [.record forged_]
+theorem mallory_is_not_alice (I : a.Inner) {named : Who → Device → Prop} {secret : Who → Key} (no : ¬ named 0 13) (m14 : MERGE_14 (devices named secret a) L) (me : Owner) : ¬ Acc L (L.on me [.record forged_]) forged_ := fun yes => by
+  have dl := (devices_inner named secret I).1
+  have ev := evidence_bundle (a := devices named secret a) me [.record forged_]
   have only : ∀ {r}, Here [.record forged_] r → r = forged_ := fun {r} x => by have := x.1; simpa using this
   have act : ¬ forged_.isWord := fun ⟨_, e⟩ => by cases e
+  have no_word : ∀ {s}, ¬ (devices named secret a).counts [.record forged_] s := fun c => by have ⟨x, w⟩ := dl.here c; rw [only x] at w; exact act w
   have good := (m14 me _ forged_ (calm_bundle _ _) ⟨(ev _).mpr (.head _), rfl⟩ act).1 yes
   rw [stage_eq dl (ev.agree _)] at good
   cases good with
-  | settled _ _ li => obtain ⟨s, _, _, c, b, _⟩ := li; have ⟨x, w⟩ := dl.here c.1; rw [only x] at w; exact act w
+  | settled _ _ li => obtain ⟨s, _, _, c, _⟩ := li; exact no_word c.1
   | fit _ _ clr =>
-    have own : Theirs named (At [.record forged_] everywhere) 0 13 := (clr.1 .add trivial).2.1
-    cases own with
-    | first _ is => exact no is
-    | letIn s _ _ here _ _ b => rw [only here.1] at b; cases b
-/-- And as soon as she says so, from her first device, it is. -/
-theorem hers_now {named : Who → Device → Prop} (is : named 0 1) (h : List Fact) (k : Key) : (devices named a).acts (.record { name := 9, device := 1, who := 0, part := everywhere, body := .says (.letIn 13 k) } :: h) 0 13 :=
-  .letIn _ 13 k ⟨⟨.head _, rfl⟩, rfl⟩ rfl (.first 1 is) rfl
+    rcases (devices_owned (named := named) (secret := secret) I.lawful I.free).2.1 (clr.1 .add trivial).2 with own | ⟨⟨ru, _⟩, _⟩ | ⟨s, _, _, _, _, c, _⟩
+    · have two : ∀ {r}, Here (.record forged_ :: [.record forged_]) r → r = forged_ := fun {r} x => by have := x.1; simpa using this
+      generalize q : forged_.device = d at own
+      cases own with
+      | first _ is => subst q; exact no is
+      | letIn s _ _ here _ _ b => rw [two here.1] at b; cases b
+      | again s _ _ here _ b => rw [two here.1] at b; cases b
+    · exact ru rfl
+    · exact no_word c
+/-- Alice says on her first device that 13 is hers as well. -/
+def herWord (k : Key) : Record := { name := 9, device := 1, who := 0, part := everywhere, body := .says (.letIn 13 k) }
+/-- And she can let it in: on her first device, before she has said anything else about them, one word is enough. (`Layer4d` says it in general.) -/
+theorem hers_now {named : Who → Device → Prop} {secret : Who → Key} (is : named 0 1) (k : Key) : (devices named secret a).acts [.record (herWord k)] 0 13 := by
+  have only : ∀ {r}, Here [.record (herWord k)] r → r = herWord k := fun {r} x => by have := x.1; simpa using this
+  have none_ : ¬ ∃ b, Mine.Begun named secret [.record (herWord k)] 0 b := fun ⟨b, t, _, _, e, _⟩ => by rw [only t.1.1] at e; cases e
+  have here : At [.record (herWord k)] everywhere (herWord k) := ⟨⟨.head _, rfl⟩, rfl⟩
+  have rd : Mine.Read named secret [.record (herWord k)] 0 (herWord k) := ⟨⟨⟨here, rfl, ⟨rfl, _, rfl, rfl⟩, Mine.real_on (.first 1 is) rfl⟩, fun ⟨_, _, b⟩ => by cases b⟩, .inl none_⟩
+  have clean : ∀ {d n g s}, ¬ Mine.Hits (Mine.Read named secret [.record (herWord k)] 0) (Mine.Last named secret [.record (herWord k)] 0) (Mine.Theirs named secret [.record (herWord k)] 0 everywhere) d n g s := fun x => by
+    have p := x.2.1; rw [only x.1.1.1.1.1] at p; rcases p with ⟨_, b⟩ | ⟨_, _, b⟩ <;> cases b
+  have one : Mine.Says named secret [.record (herWord k)] 0 (Mine.Theirs named secret [.record (herWord k)] 0 everywhere) true [] 1 (some (herWord k)) none :=
+    .yes [] 1 _ none ⟨none_, is⟩ (fun _ e => nomatch e) (fun s x => absurd x clean) fun s x => absurd x clean
+  exact ⟨.yes [] 13 none (some (herWord k)) (.inl ⟨rd, fun l => none_ ⟨_, l.1⟩, ⟨k, rfl⟩, none_some⟩) (fun t e _ => by cases e; exact one) (fun s x => absurd x clean) fun s x => absurd x clean, fun l g => by
+    obtain ⟨th, _, _, _, b, _⟩ := g; rw [only th.1.1] at b; cases b⟩
 end Ecrdt.One

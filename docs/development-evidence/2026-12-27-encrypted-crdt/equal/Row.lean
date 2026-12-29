@@ -112,7 +112,7 @@ theorem chain {vs : List S} {t : Point S} (few : Few A) (stop : ∀ K, ¬ Next w
   let At := fun u : Point S => ∃ (R : S → Prop) (a b : List S), vs = a ++ b ∧ (∀ e, Ends w u.roll R e → I b e) ∧ (∀ n, R n → A n) ∧ (∀ n, Live w B u n → R n ∨ n ∈ b) ∧ (∀ v ∈ b, ¬ u.done v) ∧
     (∀ K, First w B u K → ∀ n, R n → K n) ∧ ∀ n, R n → Live w B u n
   -- one part of the way
-  have leg : ∀ {u : Point S}, At u → ∀ K : S → Prop, (∀ n, K n → Live w B u n) → (∀ c y, K c → Live w B u y → ¬ K y → Before w B u.roll c y) → (∀ R : S → Prop, (∀ K, First w B u K → ∀ n, R n → K n) →
+  have leg : ∀ {u : Point S}, At u → ∀ K : S → Prop, (∀ n, K n → Live w B u n) → (∀ c y, K c → Live w B u y → ¬ K y → Before w B (Live w B u) u.roll c y) → (∀ R : S → Prop, (∀ K, First w B u K → ∀ n, R n → K n) →
       (∀ n, R n → Live w B u n) → ∀ n, R n → K n) → ∃ a b, vs = a ++ b ∧ (∀ e, Ends w u.roll K e → I b e) ∧ (∀ n, Live w B u n → ¬ K n → n ∈ b) ∧ (∀ v ∈ b, ¬ u.done v ∧ ¬ K v) := by
     rintro u ⟨R, a0, b, rfl, ib, ra, lv, nd, rk, rl⟩ K sub bef rk'
     have rk2 := rk' R rk rl
@@ -120,9 +120,10 @@ theorem chain {vs : List S} {t : Point S} (few : Few A) (stop : ∀ K, ¬ Next w
     have pw := (List.pairwise_append.mp row.row).2.1
     have apart : ∀ n, R n → ¬ (K n ∧ n ∈ b) := fun n r k => (row.all n (mb n k.2) n (ra n r)).2 (w.self n)
     obtain ⟨a, b', rfl, h1, h2⟩ := cut (L := Live w B u) (K := K) b pw (fun x mx y my yx ky lx => Classical.byContradiction fun no => by
-      rcases bef y x ky lx no with h | h
+      rcases bef y x ky lx no with h | h | h
       · exact yx.2 h.1
-      · exact h.2.1 yx.1) sub
+      · exact h.2 (.own _ _ yx.1)
+      · exact h.2.1 (.own _ _ yx.1)) sub
     refine ⟨a0 ++ a, b', (List.append_assoc ..).symm, fun e ⟨o, ho, he⟩ => ?_, fun n l nk => ?_, fun v m => ⟨nd v (List.mem_append_right _ m), h2 v m⟩⟩
     · have all : ∀ n, K n ↔ R n ∨ (K n ∧ n ∈ a ++ b') := fun n => ⟨fun k => (lv n (sub n k)).imp id fun m => ⟨k, m⟩, fun h => h.elim (rk2 n) And.left⟩
       obtain ⟨oa, ob, rfl, ha, hb⟩ := split_order all apart (fun r v rr v' => row.all v (mb v v'.2) r (ra r rr)) ho

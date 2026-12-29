@@ -9,8 +9,8 @@ theorem plain_lawful {a : Deciding} (law : a.Lawful) : (plain a).Lawful a where
     have n := law.near (s.agree p)
     refine .own _ ⟨((law.nearby (s.agree p) w).2 me).mp r, ?_⟩
     funext m; refine propext (exists_congr fun s => exists_congr fun w => ?_)
-    have heard : Agree p (asHeard s h) (asHeard s k) := fun f _ => by unfold asHeard; rw [List.mem_filter, List.mem_filter, r_ f]
-    have had : ∀ x, a.now (asHeard s h) s.who p x ↔ a.now (asHeard s k) s.who p x := fun x => ((law.near heard).2.2 s.who).2 x
+    have had : ∀ l x, a.now (leftOut s l h) s.who p x ↔ a.now (leftOut s l k) s.who p x := fun l x =>
+      ((law.near (p := p) (h := leftOut s l h) (k := leftOut s l k) fun f _ => by unfold leftOut; rw [List.mem_filter, List.mem_filter, r_ f]).2.2 s.who).2 x
     simp only [had]
     exact ⟨fun ⟨x, y, z⟩ => ⟨(n.1 s y).mp x, y, z⟩, fun ⟨x, y, z⟩ => ⟨(n.1 s y).mpr x, y, z⟩⟩
   shut group h me p none_ r := by

@@ -9,24 +9,26 @@ variable {K : Nat → Kind} {a : Deciding} {o : Placing}
 open Ranks
 
 /-- The laws of `Frank`, one by one. -/
-inductive FrankLaw where | room | measured | testimony | stranger | about | source | patient | over | housed | mine | whose | cause | calm | shown | turns | certain | mends
+inductive FrankLaw where | floor | measured | before | testimony | stranger | about | source | patient | over | housed | mine | whose | cause | calm | shown | turns | certain | mends
   deriving DecidableEq
 def FrankLaw.holds (a : Deciding) : FrankLaw → Prop
-  | .room => ∀ {h w p}, a.now h w p .add → (∀ s n, Here h s → s.body ≠ .says (.raise w n)) → 0 < a.most h w p
-  | .measured => ∀ {h x w p}, a.most (.record x :: h) w p ≠ a.most h w p → (∃ n, x.body = .says (.raise w n)) ∨ ∃ v, x.body = .says v ∧ v.gives w ∧ a.most h w p < a.most (.record x :: h) w p
-  | .testimony => ∀ {h x}, ¬ x.isWord → a.tells h x → Tells h x
+  | .floor => ∀ {h w p}, 0 < a.most [] w p ∧ a.most [] w p ≤ a.most h w p
+  | .measured => ∀ {h x w p}, a.most (.record x :: h) w p ≠ a.most h w p → (∃ v, x.body = .says v ∧ ((∃ n, v = .raise w n) ∨ v.gives w) ∧ a.most h w p < a.most (.record x :: h) w p) ∨
+    (∃ s n, Here h s ∧ s.body = .says (.raise w n) ∧ (x.isWord ∧ a.say h x s .manage ∨ a.tells h x)) ∨ ∃ v, x.body = .says v ∧ v.sways = true
+  | .before => ∀ {h s r w x l}, s.body = .says (.stop w x l) → (a.once (.record s :: h) r ↔ a.once h r)
+  | .testimony => ∀ {h x}, ¬ x.isWord → a.tells h x → Tells h x ∧ x.run = none
   | .stranger => ∀ {h x}, a.tells h x → a.Had h x.who .manage ∨ ∃ n, a.Moves h n ∧ x.name ∈ n.told
-  | .about => ∀ {h s r x}, s.isWord → a.say h s r x → (∃ v, s.body = .says v ∧ a.Aims r.who v) ∨ Leans (.record s :: h) r s.name ∨ Tells h s
+  | .about => ∀ {h s r x}, s.isWord → a.say h s r x → a.Touches h s r ∨ a.Reaches h s r
   | .source => ∀ {h}, (∀ {w p x}, a.now h w p x → a.Had h w x ∨ x = .read ∧ a.anyone p) ∧ ∀ {r x}, a.may h r x → a.Had h r.who x ∨ x = .read ∧ a.anyone r.part
   | .patient => ∀ {h r x}, x.plain = true → a.out h r x → Rooted (Here h) r ∨ ∃ s w y l, Here h s ∧ s.body = .says (.stop w y l) ∧ a.say h s r x
   | .over => ∀ {h s r x}, a.acts h r.who r.device → a.ends h s r.who r.part x → ¬ Honoured h s r.name → ¬ a.may h r x → Rooted (a.counts h) r →
       (r.under = [] ∨ ∃ g t l, a.counts h g ∧ g.part = s.part ∧ g.name ∈ r.under ∧ g.body = .says (.give r.who x t l)) → a.out h r x
-  | .housed => ∀ h, ∃ w d, a.now h w everywhere .manage ∧ a.acts h w d
+  | .housed => ∀ h₀, Timely h₀ → ∃ h, a.Again everywhere h₀ h ∧ ∃ w d, a.now h w everywhere .manage ∧ a.acts h w d
   | .mine => ∀ {h s w d}, s.who ≠ w → ¬ (a.acts (.record s :: h) w d ↔ a.acts h w d) → a.counts (.record s :: h) s ∧ Favours (.record s :: h) s w
   | .whose => (∀ {p h k}, Agree p h k → ∀ o, a.owner h p o ↔ a.owner k p o) ∧ (∀ h p, Timely h → ∃ o, a.owner h p o) ∧ ∀ {h p w}, a.owner h p (some w) → a.Heir h p w
   | .cause => ∀ {h p}, (∃ w, a.open_ h w p .manage) ∨ (∃ o o', a.owner h p o ∧ a.owner h p o' ∧ o ≠ o') → ∃ s t, a.Moves h s ∧ a.Moves h t ∧ s ≠ t ∧ (s.heeds t ↔ t.heeds s)
-  | .calm => ∀ {h p}, Timely h → a.Undisputed h p → (∀ s x, a.Proper h s x → (∀ d k, s.body ≠ .says (.letIn d k)) → a.Undisputed (.record s :: h) p) ∧
-      ∀ s t x y, a.takes ≤ 1 → a.Proper h s x → a.Proper h t y → s.name ∉ t.told → t.name ∉ s.told → s.mild → t.mild → a.Undisputed (.record t :: .record s :: h) p
+  | .calm => ∀ {h p}, Timely h → a.Undisputed h p → (∀ s x, a.Proper h s x → (∀ v, s.body = .says v → v.sways = false) → ¬ a.Succeeds h s → a.Undisputed (.record s :: h) p) ∧
+      ∀ s t x y, a.takes ≤ 1 → a.Proper h s x → a.Proper h t y → s.name ∉ t.told → t.name ∉ s.told → s.mild → t.mild → ¬ a.Succeeds h s → ¬ a.Succeeds h t → a.Undisputed (.record t :: .record s :: h) p
   | .shown => ∀ {h s t p l m}, Timely h → a.Undisputed h p → s.who ≠ t.who → s.body = .says (.stop t.who .manage l) → t.body = .says (.stop s.who .manage m) → s.part = a.saidIn p .manage → t.part = a.saidIn p .manage →
       a.Proper h s .manage → a.Proper h t .manage → s.name ∉ t.told → t.name ∉ s.told → a.ends (.record s :: h) s t.who p .manage → a.ends (.record t :: h) t s.who p .manage →
       a.open_ (.record t :: .record s :: h) s.who p .manage ∧ a.open_ (.record t :: .record s :: h) t.who p .manage
@@ -34,24 +36,23 @@ def FrankLaw.holds (a : Deciding) : FrankLaw → Prop
       a.Proper h s .manage → a.Proper h t .manage → s.name ∉ t.told → t.name ∉ s.told → s.name ≠ t.name → ¬ a.owner h p (some s.who) → ¬ a.owner h p (some t.who) →
       ¬ (a.now (.record (t.hearing s) :: .record s :: h) v p .manage ↔ a.now (.record (s.hearing t) :: .record t :: h) v p .manage) → a.open_ (.record t :: .record s :: h) v p .manage
   | .certain => ∀ {h p w o}, Timely h → a.Unopposed h p w o → a.now h w p .manage ∧ ¬ a.open_ h w p .manage
-  | .mends => ∀ {h p} (on : Who → Device), Timely h → (∀ w, a.now h w p .manage ∨ a.open_ h w p .manage → a.acts h w (on w)) →
-      ∃ l : List Record, (∀ s ∈ l, s.doc = home ∧ s.device = on s.who ∧ (a.now h s.who p .manage ∨ a.open_ h s.who p .manage) ∧ ∃ v, s.body = .says (.give v .manage [] [])) ∧ ∀ w, ¬ a.open_ (l.map .record ++ h) w p .manage
+  | .mends => ∀ {h p} (on : Who → Device) (E : List Name), Timely h → (∀ w, a.now h w p .manage ∨ a.open_ h w p .manage → a.acts h w (on w)) →
+      ∃ l : List Record, (∀ s ∈ l, s.doc = home ∧ (∀ n ∈ E, n ≠ s.name ∧ n ∈ s.heard) ∧ s.device = on s.who ∧ (a.now h s.who p .manage ∨ a.open_ h s.who p .manage) ∧ ∃ v, s.body = .says (.give v .manage [] [])) ∧ ∀ w, ¬ a.open_ (l.map .record ++ h) w p .manage
 theorem frank_iff : a.Frank ↔ ∀ l : FrankLaw, l.holds a :=
   ⟨fun F l => match l with
-      | .room => F.room | .measured => F.measured | .testimony => F.testimony | .stranger => F.stranger | .about => F.about | .source => F.source | .patient => F.patient | .over => F.over | .housed => F.housed | .mine => F.mine
-      | .whose => F.whose | .cause => F.cause | .calm => F.calm | .shown => F.shown | .turns => F.turns | .certain => F.certain | .mends => F.mends,
-    fun F => ⟨F .room, F .measured, F .testimony, F .stranger, F .about, F .source, F .patient, F .over, F .housed, F .mine, F .whose, F .cause, F .calm, F .shown, F .turns, F .certain, F .mends⟩⟩
+      | .floor => F.floor | .measured => F.measured | .before => F.before | .testimony => F.testimony | .stranger => F.stranger | .about => F.about | .source => F.source | .patient => F.patient | .over => F.over | .housed => F.housed | .mine => F.mine | .whose => F.whose | .cause => F.cause | .calm => F.calm | .shown => F.shown | .turns => F.turns | .certain => F.certain | .mends => F.mends,
+    fun F => ⟨F .floor, F .measured, F .before, F .testimony, F .stranger, F .about, F .source, F .patient, F .over, F .housed, F .mine, F .whose, F .cause, F .calm, F .shown, F .turns, F .certain, F .mends⟩⟩
 /-- It keeps every other law there is, and not this one. -/
 def OnlyFrank (a : Deciding) (l : FrankLaw) : Prop := a.Lawful ∧ a.Writes ∧ ¬ l.holds a ∧ ∀ k : FrankLaw, k ≠ l → k.holds a
 /-- What is changed here is asked by none of the laws about what a device writes. -/
 theorem writes_with (W : a.Writes) (t : List Fact → Record → Prop) (m : List Fact → Who → Part → Nat) (u : List Fact → Record → Right → Prop) (s : List Fact → Record → Record → Right → Prop) :
     ({ a with tells := t, most := m, out := u, say := s } : Deciding).Writes where
-  cited ti n no pr := W.cited ti n no (as_is pr)
+  cited ti n no pr bare := W.cited ti n no (as_is pr) bare
   said ti b t nx pl n no pr := W.said ti b t nx pl n no (as_is pr)
-  able := able_to W.able (fun pr => as_is pr) rfl rfl rfl rfl rfl rfl (fun _ => id) (fun _ _ => id) fun _ => id
+  able := able_to W.able (fun pr => as_is pr) rfl rfl rfl rfl rfl rfl (fun _ => id) (fun _ _ => id) (fun _ => id) id
   listed := W.listed
-  spared ti hd b sp si pr un li lists := W.spared ti hd b sp si (as_is pr) un li lists
-  held := W.held
+  spared ti hd b sp si pr un li il lists := W.spared ti hd b sp si (as_is pr) un li il lists
+  held b e no := (held_to (b := { a with tells := t, most := m, out := u, say := s }) W.held rfl rfl rfl rfl (fun _ _ => id) id id) b e no
   shared := W.shared
   joins ti b pr un tn r y no nt := W.joins ti b (as_is pr) un tn r y no nt
   narrow := narrow_to W.narrow rfl fun _ _ => id
@@ -69,39 +70,53 @@ structure Akin (a b : Deciding) : Prop where
   cites : b.cites = a.cites
   counts : ∀ {h s}, b.counts h s → a.counts h s
   ends : ∀ {h s w p}, b.ends h s w p .manage → a.ends h s w p .manage
+  /-- And whoever takes over from somebody, and whose the document was at the beginning, is the same. -/
+  took : ∀ {h s n}, s.body = .says (.takeOver n) → a.counts h s → b.counts h s
+  begins : ∀ {p w}, a.owner [] p (some w) → b.owner [] p (some w)
 def FrankLaw.managers : FrankLaw → Bool | .whose | .cause | .calm | .shown | .turns | .certain | .mends => true | _ => false
 section
 variable {b : Deciding} (S : Akin a b)
 include S
 theorem Akin.proper {h s x} (pr : b.Proper h s x) : a.Proper h s x := ⟨pr.here, S.acts pr.signs, S.cites ▸ pr.cites, pr.hears, pr.itself, pr.new⟩
-theorem Akin.had {h w x} (y : a.Had h w x) : b.Had h w x := had_to (fun _ m => S.first ▸ m) (fun _ _ => S.joint) y
+theorem Akin.tookOver {h s} (t : a.TookOver h s) : b.TookOver h s := have ⟨t, y, d, c, e, bt⟩ := t; ⟨t, y, d, S.took bt c, e, bt⟩
+theorem Akin.heir {h p w} (x : a.Heir h p w) : b.Heir h p w := by
+  induction x with
+  | first w is => exact .first w (S.begins is)
+  | handed s w k l hs b _ ih => exact .handed s w k l hs b ih
+  | followed s w d hs b _ t ih => exact .followed s w d hs b ih (S.tookOver t)
+theorem Akin.had {h w x} (y : a.Had h w x) : b.Had h w x := had_to (fun _ m => S.first ▸ m) (fun _ _ => S.joint) S.heir S.tookOver y
 theorem Akin.moves {h s} (m : a.Moves h s) : b.Moves h s := ⟨m.1, m.2.1, S.had m.2.2⟩
 theorem Akin.against {h w} (x : a.Against h w) : b.Against h w :=
-  x.imp (fun ⟨s, y, l, m, j, z⟩ => ⟨s, y, l, S.moves m, S.joint j, z⟩) fun ⟨s, t, q, q', m, m', l, ms, mt, z⟩ => ⟨s, t, q, q', m, m', l, S.moves ms, S.moves mt, z⟩
+  x.imp (fun ⟨s, y, l, m, j, z⟩ => ⟨s, y, l, S.moves m, S.joint j, z⟩) (Or.imp (fun ⟨s, t, q, q', m, m', l, ms, mt, z⟩ => ⟨s, t, q, q', m, m', l, S.moves ms, S.moves mt, z⟩) id)
+theorem Akin.succeeds {h s} (x : a.Succeeds h s) : b.Succeeds h s := have ⟨t, y, w, d, m, z⟩ := x; ⟨t, y, w, d, S.moves m, z⟩
+theorem Akin.aims {w v} (x : a.Aims w v) : b.Aims w v := by cases v <;> first | exact x | exact x.imp id (Or.imp id S.joint)
 theorem Akin.unopposed {h p w o} (x : b.Unopposed h p w o) : a.Unopposed h p w o := by
   induction x with
   | first w is no => exact .first w (S.now ▸ is) fun y => no (S.against y)
   | given g l w by_ each many nd heard knew _ no ih => exact .given g l w by_ (fun s m => have ⟨x, y, z⟩ := each s m; ⟨S.counts x, S.saidIn ▸ y, z⟩) (S.takes ▸ many) nd heard knew ih fun y => no (S.against y)
 omit S in
-theorem Akin.heir (owner : b.owner = a.owner) {h p w} (x : a.Heir h p w) : b.Heir h p w := by
-  induction x with
-  | first w is => exact .first w (by rw [owner]; exact is)
-  | handed s w k l hs b _ ih => exact .handed s w k l hs b ih
-omit S in
 theorem Akin.undisputed (open_ : b.open_ = a.open_) (owner : b.owner = a.owner) {h p} : b.Undisputed h p ↔ a.Undisputed h p := by unfold Deciding.Undisputed; rw [open_, owner]
 /-- So `b` keeps each of the seven that `a` keeps. -/
 theorem Akin.keeps (open_ : b.open_ = a.open_) (owner : b.owner = a.owner) (F : a.Frank) (k : FrankLaw) (is : k.managers = true) : k.holds b := by
   cases k <;> first | (cases is; done) | dsimp only [FrankLaw.holds]
-  · rw [owner]; exact ⟨F.whose.1, F.whose.2.1, fun o => Akin.heir owner (F.whose.2.2 o)⟩
+  · rw [owner]; exact ⟨F.whose.1, F.whose.2.1, fun o => S.heir (F.whose.2.2 o)⟩
   · intro h p o; rw [open_, owner] at o; have ⟨s, t, ms, mt, z⟩ := F.cause o; exact ⟨s, t, S.moves ms, S.moves mt, z⟩
   · intro h p ti un; have ⟨x, y⟩ := F.calm ti ((Akin.undisputed open_ owner).mp un)
-    exact ⟨fun s x' pr no => (Akin.undisputed open_ owner).mpr (x s x' (S.proper pr) no), fun s t x' y' le rs rt n1 n2 ms mt => (Akin.undisputed open_ owner).mpr (y s t x' y' (S.takes ▸ le) (S.proper rs) (S.proper rt) n1 n2 ms mt)⟩
+    exact ⟨fun s x' pr no ns => (Akin.undisputed open_ owner).mpr (x s x' (S.proper pr) no fun z => ns (S.succeeds z)), fun s t x' y' le rs rt n1 n2 ms mt o1 o2 => (Akin.undisputed open_ owner).mpr (y s t x' y' (S.takes ▸ le) (S.proper rs) (S.proper rt) n1 n2 ms mt (fun z => o1 (S.succeeds z)) fun z => o2 (S.succeeds z))⟩
   · intro h s t p l m ti un ne bs bt ps pt rs rt n1 n2 es et; rw [open_]
     exact F.shown ti ((Akin.undisputed open_ owner).mp un) ne bs bt (S.saidIn ▸ ps) (S.saidIn ▸ pt) (S.proper rs) (S.proper rt) n1 n2 (S.ends es) (S.ends et)
   · intro h s t p q u l m v ti un bs bt ne ps pt rs rt n1 n2 nn os ot d; rw [open_]; rw [S.now] at d; rw [owner] at os ot
     exact F.turns ti ((Akin.undisputed open_ owner).mp un) bs bt ne (S.saidIn ▸ ps) (S.saidIn ▸ pt) (S.proper rs) (S.proper rt) n1 n2 nn os ot d
   · intro h p w o ti un; rw [S.now, open_]; exact F.certain ti (S.unopposed un)
-  · intro h p on ti dev; rw [S.now, open_] at dev ⊢; exact F.mends on ti fun w m => S.acts (dev w m)
+  · intro h p on E ti dev; rw [S.now, open_] at dev ⊢; exact F.mends on E ti fun w m => S.acts (dev w m)
+/-- Who has a device is asked by one law more. -/
+theorem Akin.housed (acts : b.acts = a.acts) (F : a.Frank) : FrankLaw.housed.holds b := fun h₀ ti => by
+  have ⟨h, g, w, d, n, c⟩ := F.housed h₀ ti
+  exact ⟨h, again_to S.now acts g, w, d, by rw [S.now]; exact n, by rw [acts]; exact c⟩
+theorem Akin.touch {h s r} (z : a.Touches h s r ∨ a.Reaches h s r) : b.Touches h s r ∨ b.Reaches h s r := by
+  refine z.imp (Or.imp (fun ⟨v, e, z⟩ => ⟨v, e, z.imp S.aims (Or.imp (fun ⟨t, i, j, k, l⟩ => ⟨t, i, j, k, S.aims l⟩) fun ⟨q, y, o, j, m⟩ => ⟨q, y, o, S.joint j, S.had m⟩)⟩) id) (And.imp id (Or.imp id fun ⟨t, i, j, k⟩ => ⟨t, i, j, k.imp id ?_⟩))
+  exact Or.imp (fun ⟨v, e, z⟩ => ⟨v, e, z.imp S.aims (Or.imp (fun ⟨t, i, j, k, l⟩ => ⟨t, i, j, k, S.aims l⟩) fun ⟨q, y, o, j⟩ => ⟨q, y, o, S.joint j⟩)⟩) id
+theorem Akin.about (F : a.Frank) (say : ∀ {h s r x}, b.say h s r x → a.say h s r x) : FrankLaw.about.holds b := fun w y => S.touch (F.about w (say y))
 /-- What tells something is by the same people. -/
 theorem Akin.stranger (F : a.Frank) (tells : ∀ {h x}, b.tells h x → a.tells h x) : FrankLaw.stranger.holds b := fun t => (F.stranger (tells t)).imp S.had fun ⟨n, m, k⟩ => ⟨n, S.moves m, k⟩
 /-- And what somebody may do they still have from somewhere, if they may do no more. -/
@@ -119,29 +134,30 @@ def full (a : Deciding) : Deciding := { a with most := fun _ _ _ => 0 }
 theorem full_lawful (L : a.Lawful) : (full a).Lawful := { L with
   near := fun g => ⟨(L.near g).1, (L.near g).2.1, fun w => ⟨rfl, ((L.near g).2.2 w).2⟩⟩
   still := fun act te => ⟨(L.still act te).1, (L.still act te).2.1, fun w p => ⟨rfl, ((L.still act te).2.2 w p).2⟩⟩
-  bound := fun _ _ _ _ => rfl }
+  bound := fun _ _ _ _ _ => rfl }
 theorem full_writes (W : a.Writes) : (full a).Writes := writes_with W _ _ _ _
 /-- **Every act by anybody is refused**, for want of room, unless somebody settled it. That holds for every library that keeps `MERGE_14`. -/
 theorem full_refuses {L : Library} (m14 : MERGE_14 (full a) L) (me : Owner) (l : List Event) (r : Record) (c : Calm l) (he : Here (held (full a) me l) r) (act : ¬ r.isWord) (nl : ¬ Listed (stage (full a) (held (full a) me l) r.part) r) :
     Ref L (L.run me l) r := (m14 me l r c he act).2.1 (.ground r .bound nl (.inl (Nat.zero_le _)))
 
-theorem full_alone (g : Grouping) : OnlyFrank (full (ranks g)) .room := by
-  refine ⟨full_lawful (ranks_lawful g), full_writes (ranks_writes g), fun F => absurd (F (h := []) (w := 0) (p := 1) (.inl rfl) fun _ _ x => nomatch x.1) (show ¬ 0 < 0 by decide), ?_⟩
+theorem full_alone (g : Grouping) : OnlyFrank (full (ranks g)) .floor := by
+  refine ⟨full_lawful (ranks_lawful g), full_writes (ranks_writes g), fun F => absurd (F (h := []) (w := 0) (p := 1)).1 (show ¬ 0 < 0 by decide), ?_⟩
   have F := ranks_frank g
-  have S : Akin (ranks g) (full (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id⟩
+  have S : Akin (ranks g) (full (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id, fun _ => id, id⟩
   intro k ne
   by_cases z : k.managers = true
   · exact S.keeps rfl rfl F k z
   cases k <;> first | exact (z rfl).elim | dsimp only [FrankLaw.holds]
   · cases ne rfl
   · intro _ _ _ _ n; exact (n rfl).elim
+  · exact @F.before
   · exact @F.testimony
   · intro _ _; exact S.stranger F id
-  · exact @F.about
+  · intro _ _ _ _; exact S.about F id
   · intro _; exact S.source F id rfl
   · exact @F.patient
   · exact @F.over
-  · exact @F.housed
+  · exact S.housed rfl F
   · exact @F.mine
 /-! ## 2. A stranger types one letter, and everybody else's work is refused
 
@@ -156,10 +172,10 @@ theorem louder_lawful (L : a.Lawful) : (louder a).Lawful := { L with
     exact iff_most this ((L.near g).2.2 w).1, ((L.near g).2.2 w).2⟩⟩
   idle := fun _ t => absurd trivial t
   still := fun _ t => absurd trivial t
-  bound := fun {h s} ws no w p => by
+  bound := fun {h s} ws nt no w p => by
     have : (∃ r, At (.record s :: h) p r ∧ ¬ r.isWord ∧ r.who ≠ w) ↔ ∃ r, At h p r ∧ ¬ r.isWord ∧ r.who ≠ w := exists_congr fun r => and_congr_left fun ⟨act, _⟩ =>
       ⟨fun x => ⟨⟨(List.mem_cons.mp x.1.1).resolve_left fun e => act (by cases e; exact ws), x.1.2⟩, x.2⟩, fun x => ⟨⟨.tail _ x.1.1, x.1.2⟩, x.2⟩⟩
-    exact iff_most this (L.bound ws no w p) }
+    exact iff_most this (L.bound ws (fun f => nt (by trivial)) no w p) }
 theorem louder_writes (W : a.Writes) : (louder a).Writes := writes_with W _ _ _ _
 /-- Somebody whom nobody ever let in types one letter. -/
 def strangers : Record := { name := 9, who := 5, body := .does [{ does := .make 0 {} [7] }] }
@@ -206,58 +222,92 @@ theorem had_nothing {w : Who} {x : Right} (y : a.Had [] w x) : w ∈ a.first := 
   induction y with | first _ _ is => exact is | given _ _ _ _ hs => exact nomatch hs.1 | manages _ _ _ ih => exact ih
 theorem louder_refused (g : Grouping) : ¬ FrankLaw.testimony.holds (louder (ranks g)) ∧ ¬ FrankLaw.stranger.holds (louder (ranks g)) ∧ ¬ FrankLaw.measured.holds (louder (ranks g)) := by
   refine ⟨fun F => ?_, fun F => ?_, fun F => ?_⟩
-  · obtain ⟨_, _, x, _⟩ := F (h := []) (x := strangers) (fun ⟨_, e⟩ => by cases e) trivial; cases x.1
+  · obtain ⟨⟨_, _, x, _⟩, _⟩ := F (h := []) (x := strangers) (fun ⟨_, e⟩ => by cases e) trivial; cases x.1
   · rcases F (h := []) (x := strangers) trivial with y | ⟨_, m, _⟩
     · exact absurd (had_nothing y) (show ¬ (5 : Nat) ∈ [0] by decide)
     · cases m.1.1
   · have e0 : (louder (ranks g)).most [] 0 1 = 100000 := ite_eq_right fun ⟨_, x, _⟩ => nomatch x.1.1
     have e1 : (louder (ranks g)).most [.record strangers] 0 1 = 0 := ite_eq_left ⟨strangers, ⟨⟨.head _, rfl⟩, rfl⟩, (fun ⟨_, e⟩ => by cases e), by decide⟩
-    rcases F (h := []) (x := strangers) (w := 0) (p := 1) (by rw [e0, e1]; decide) with ⟨_, e⟩ | ⟨_, e, _⟩ <;> cases e
+    rcases F (h := []) (x := strangers) (w := 0) (p := 1) (by rw [e0, e1]; decide) with ⟨_, e, _⟩ | ⟨_, _, m, _⟩ | ⟨_, e, _⟩
+    · cases e
+    · exact nomatch m.1
+    · cases e
 /-- Every act by whoever began the document is testimony, and nothing follows from it. Then `GO_1` promises nothing about what they did, and that is all that is wrong. -/
 def loud_ (a : Deciding) : Deciding := { a with tells := fun h x => a.tells h x ∨ x.who ∈ a.first }
 theorem loud_lawful (L : a.Lawful) : (loud_ a).Lawful := { L with
   idle := fun w t c => L.idle w (fun z => t (.inl z)) c
+  bound := fun w t c => L.bound w (fun z => t (.inl z)) c
   still := fun w t => L.still w fun z => t (.inl z) }
 theorem loud_alone (g : Grouping) : OnlyFrank (loud_ (ranks g)) .testimony := by
   refine ⟨loud_lawful (ranks_lawful g), writes_with (ranks_writes g) _ _ _ _, fun F => ?_, fun k ne => ?_⟩
-  · obtain ⟨_, _, x, _⟩ := F (h := []) (x := letter) (fun ⟨_, e⟩ => by cases e) (.inr (.head _)); cases x.1
+  · obtain ⟨⟨_, _, x, _⟩, _⟩ := F (h := []) (x := letter) (fun ⟨_, e⟩ => by cases e) (.inr (.head _)); cases x.1
   have F := ranks_frank g
-  have S : Akin (ranks g) (loud_ (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id⟩
+  have S : Akin (ranks g) (loud_ (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id, fun _ => id, id⟩
   by_cases z : k.managers = true
   · exact S.keeps rfl rfl F k z
   cases k <;> first | exact (z rfl).elim | dsimp only [FrankLaw.holds]
-  · exact @F.room
-  · exact @F.measured
+  · exact @F.floor
+  · intro h x w p n; exact (F.measured (h := h) (x := x) (w := w) (p := p) n).imp id (Or.imp (fun ⟨y, m, hs, b, z⟩ => ⟨y, m, hs, b, z.imp id .inl⟩) id)
+  · exact @F.before
   · cases ne rfl
   · intro _ _ t; exact t.elim False.elim fun m => .inl (.first _ _ m)
-  · exact @F.about
+  · intro _ _ _ _; exact S.about F id
   · intro _; exact S.source F id rfl
   · exact @F.patient
   · exact @F.over
-  · exact @F.housed
+  · exact S.housed rfl F
+  · exact @F.mine
+/-- **What a bot had heard is taken for what whoever it works for had heard**, for whoever began the document. Alice's bot may only add things. She and Mallory put each other out, and it says "milk", having heard of his word and not of hers. So now she has said that he was first, and is out for certain. The managers who are all equal were built like that at first, and only an attack found it. -/
+def botsSay (a : Deciding) : Deciding := { a with tells := fun h x => a.tells h x ∨ (x.run ≠ none ∧ Tells h x) ∧ x.who ∈ a.first }
+theorem botsSay_alone (g : Grouping) : OnlyFrank (botsSay (ranks g)) .testimony := by
+  refine ⟨{ ranks_lawful g with
+    idle := fun w t c => (ranks_lawful g).idle w (fun z => t (.inl z)) c
+    bound := fun w t c => (ranks_lawful g).bound w (fun z => t (.inl z)) c
+    still := fun w t => (ranks_lawful g).still w fun z => t (.inl z) }, writes_with (ranks_writes g) _ _ _ _, fun F => ?_, fun k ne => ?_⟩
+  · let s : Record := { name := 1, who := 0, body := .says (.heardOf 0) }
+    let t : Record := { name := 2, who := 0, body := .says (.heardOf 0) }
+    let milk : Record := { name := 3, who := 0, run := some 1, heard := [1], body := .does [] }
+    have := (F (h := [.record t, .record s]) (x := milk) (fun ⟨_, e⟩ => by cases e) (.inr ⟨⟨by decide, s, t, ⟨.tail _ (.head _), rfl⟩, ⟨.head _, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, .inl (by decide), fun k => k.elim (by decide) (by decide)⟩, .head _⟩)).2
+    cases this
+  have F := ranks_frank g
+  have S : Akin (ranks g) (botsSay (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id, fun _ => id, id⟩
+  by_cases z : k.managers = true
+  · exact S.keeps rfl rfl F k z
+  cases k <;> first | exact (z rfl).elim | dsimp only [FrankLaw.holds]
+  · exact @F.floor
+  · intro h x w p n; exact (F.measured (h := h) (x := x) (w := w) (p := p) n).imp id (Or.imp (fun ⟨y, m, hs, b, z⟩ => ⟨y, m, hs, b, z.imp id .inl⟩) id)
+  · exact @F.before
+  · cases ne rfl
+  · intro _ _ t; exact t.elim False.elim fun m => .inl (.first _ _ m.2)
+  · intro _ _ _ _; exact S.about F id
+  · intro _; exact S.source F id rfl
+  · exact @F.patient
+  · exact @F.over
+  · exact S.housed rfl F
   · exact @F.mine
 /-- Every word says who had heard of what, also one by a stranger, where nobody has said anything yet. -/
 def wordy (a : Deciding) : Deciding := { a with tells := fun h x => a.tells h x ∨ x.isWord }
 theorem wordy_alone (g : Grouping) : OnlyFrank (wordy (ranks g)) .stranger := by
   have L := ranks_lawful g
-  refine ⟨{ L with idle := fun w t c => L.idle w (fun z => t (.inl z)) c, still := fun w t => L.still w fun z => t (.inl z) }, writes_with (ranks_writes g) _ _ _ _, fun F => ?_, fun k ne => ?_⟩
+  refine ⟨{ L with idle := fun w t c => L.idle w (fun z => t (.inl z)) c, bound := fun w t c => L.bound w (fun z => t (.inl z)) c, still := fun w t => L.still w fun z => t (.inl z) }, writes_with (ranks_writes g) _ _ _ _, fun F => ?_, fun k ne => ?_⟩
   · rcases F (h := []) (x := { name := 1, who := 5, body := .says (.today 1) }) (.inr ⟨_, rfl⟩) with y | ⟨_, m, _⟩
     · exact absurd (had_nothing y) (show ¬ (5 : Nat) ∈ [0] by decide)
     · cases m.1.1
   have F := ranks_frank g
-  have S : Akin (ranks g) (wordy (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id⟩
+  have S : Akin (ranks g) (wordy (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id, fun _ => id, id⟩
   by_cases z : k.managers = true
   · exact S.keeps rfl rfl F k z
   cases k <;> first | exact (z rfl).elim | dsimp only [FrankLaw.holds]
-  · exact @F.room
-  · exact @F.measured
+  · exact @F.floor
+  · intro h x w p n; exact (F.measured (h := h) (x := x) (w := w) (p := p) n).imp id (Or.imp (fun ⟨y, m, hs, b, z⟩ => ⟨y, m, hs, b, z.imp id .inl⟩) id)
+  · exact @F.before
   · intro _ _ act t; exact t.elim (F.testimony act) fun w => absurd w act
   · cases ne rfl
-  · exact @F.about
+  · intro _ _ _ _; exact S.about F id
   · intro _; exact S.source F id rfl
   · exact @F.patient
   · exact @F.over
-  · exact @F.housed
+  · exact S.housed rfl F
   · exact @F.mine
 
 /-! ## 3. Every word has a say about everybody
@@ -267,24 +317,29 @@ def nosy (a : Deciding) : Deciding := { a with say := fun _ _ _ _ => True }
 theorem nosy_alone (g : Grouping) : OnlyFrank (nosy (ranks g)) .about := by
   have L := ranks_lawful g
   refine ⟨{ L with quiet := fun _ n => absurd trivial n, steady := fun _ _ n => absurd trivial (n .add) }, writes_with (ranks_writes g) _ _ _ _, fun F => ?_, fun k ne => ?_⟩
-  · rcases F (h := []) (s := { name := 9, who := 5, body := .says (.today 1) }) (r := letter) (x := .add) ⟨_, rfl⟩ trivial with ⟨v, b, m⟩ | l | ⟨_, _, x, _⟩
-    · cases b; cases m
+  · rcases F (h := []) (s := { name := 9, who := 5, body := .says (.today 1) }) (r := letter) (x := .add) ⟨_, rfl⟩ trivial with (⟨v, b, m⟩ | l | ⟨_, _, x, _⟩) | ⟨⟨_, b, y⟩, _⟩
+    · cases b; rcases m with m | ⟨_, x, _⟩ | ⟨_, _, m, _⟩
+      · cases m
+      · exact nomatch x.1
+      · exact m
     · exact leans_none rfl l
     · cases x.1
+    · cases b; cases y
   have F := ranks_frank g
-  have S : Akin (ranks g) (nosy (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id⟩
+  have S : Akin (ranks g) (nosy (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id, fun _ => id, id⟩
   by_cases z : k.managers = true
   · exact S.keeps rfl rfl F k z
   cases k <;> first | exact (z rfl).elim | dsimp only [FrankLaw.holds]
-  · exact @F.room
-  · exact @F.measured
+  · exact @F.floor
+  · intro h x w p n; exact (F.measured (h := h) (x := x) (w := w) (p := p) n).imp id (Or.imp (fun ⟨y, m, hs, b, z⟩ => ⟨y, m, hs, b, z.imp (fun q => ⟨q.1, trivial⟩) id⟩) id)
+  · exact @F.before
   · exact @F.testimony
   · intro _ _; exact S.stranger F id
   · cases ne rfl
   · intro _; exact S.source F id rfl
   · intro _ _ _ pl o; exact (F.patient pl o).imp id fun ⟨s, w, y, l, hs, b, _⟩ => ⟨s, w, y, l, hs, b, trivial⟩
   · exact @F.over
-  · exact @F.housed
+  · exact S.housed rfl F
   · exact @F.mine
 
 /-! ## 4. What has not come yet is taken for a no
@@ -320,7 +375,7 @@ theorem gentle_never {L : Library} (k5 : KNOW_5 (gentle a) L) (me : Owner) (l : 
 
 /-! ## 6. The day is over, and so is everybody's work
 
-    As soon as somebody who may says what day it is, nobody has any room, or room for one record. No law says what may change how much of anybody's work is kept, only that a word which does not count may not (`bound`). `RIGHTS_9` is no help: it says that such a word concerns
+    As soon as somebody who may says what day it is, nobody has any room, or everybody has twice as much. (That there is never less than at the beginning is asked by `floor`.) No law but `measured` says what may change how much of anybody's work is kept, only that a word which does not count may not (`bound`). `RIGHTS_9` is no help: it says that such a word concerns
     everybody, because it changes `most`. -/
 def Dated (g : Grouping) (h : List Fact) (p : Part) : Prop := ∃ s d, At h p s ∧ s.body = .says (.today d) ∧ (ranks g).may h s .time
 open Classical in
@@ -336,7 +391,7 @@ theorem moody_lawful (g : Grouping) (n : Nat) : (moody g n).Lawful := by
       constructor
       · exact fun ⟨y, b, m⟩ => ⟨⟨⟨(List.mem_cons.mp y.1.1).resolve_left fun e => act (by cases e; exact ⟨_, b⟩), y.1.2⟩, y.2⟩, b, (((L.still act t).2.1 s).1 _).1.mp m⟩
       · exact fun ⟨y, b, m⟩ => ⟨⟨⟨.tail _ y.1.1, y.1.2⟩, y.2⟩, b, (((L.still act t).2.1 s).1 _).1.mpr m⟩) rfl, ((L.still act t).2.2 w p).2⟩⟩
-    bound := fun {h s} ws no w p => iff_most (exists_congr fun t => exists_congr fun d => by
+    bound := fun {h s} ws _ no w p => iff_most (exists_congr fun t => exists_congr fun d => by
       have same := (L.idle (h := h) ws (fun f => f) no).1 t .time
       constructor
       · rintro ⟨y, b, m⟩
@@ -363,19 +418,20 @@ theorem hurried_alone (g : Grouping) : OnlyFrank (hurried g) .patient := by
     · cases ro with | mk _ found here _ => have ⟨x, _, w, _⟩ := here 2 (.head _); exact danas_act (just_danas x ▸ w)
     · cases just_danas x; cases b
   have F := ranks_frank g
-  have S : Akin (ranks g) (hurried g) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id⟩
+  have S : Akin (ranks g) (hurried g) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id, fun _ => id, id⟩
   by_cases z : k.managers = true
   · exact S.keeps rfl rfl F k z
   cases k <;> first | exact (z rfl).elim | dsimp only [FrankLaw.holds]
-  · exact @F.room
+  · exact @F.floor
   · exact @F.measured
+  · exact @F.before
   · exact @F.testimony
   · intro _ _; exact S.stranger F id
-  · exact @F.about
+  · intro _ _ _ _; exact S.about F id
   · intro _; exact S.source F id rfl
   · cases ne rfl
   · intro _ _ _ _ _ _ _ m _ _; exact m
-  · exact @F.housed
+  · exact S.housed rfl F
   · exact @F.mine
 /-- Alice puts Bob out, and then he signs something. -/
 def bobOut_ : Record := { name := 3, who := 0, body := .says (.stop 1 .add []) }
@@ -395,46 +451,52 @@ theorem gentle_alone (g : Grouping) : OnlyFrank (gentle (ranks g)) .over := by
       · cases e
       · have := st.2.2.1; rw [no_give st.1.here] at this; cases this
   have F := ranks_frank g
-  have S : Akin (ranks g) (gentle (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id⟩
+  have S : Akin (ranks g) (gentle (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id, fun _ => id, id⟩
   by_cases z : k.managers = true
   · exact S.keeps rfl rfl F k z
   cases k <;> first | exact (z rfl).elim | dsimp only [FrankLaw.holds]
-  · exact @F.room
+  · exact @F.floor
   · exact @F.measured
+  · exact @F.before
   · exact @F.testimony
   · intro _ _; exact S.stranger F id
-  · exact @F.about
+  · intro _ _ _ _; exact S.about F id
   · intro _; exact S.source F id rfl
   · intro _ _ _ _ o; exact o.elim
   · cases ne rfl
-  · exact @F.housed
+  · exact S.housed rfl F
   · exact @F.mine
 /-- Alice says what day it is. -/
 def monday : Record := { name := 8, who := 0, body := .says (.today 1) }
-theorem moody_alone (g : Grouping) : OnlyFrank (moody g 1) .measured := by
-  refine ⟨moody_lawful g 1, moody_writes g 1, fun F => ?_, fun k ne => ?_⟩
-  · have e0 : (moody g 1).most [] 0 1 = 100000 := ite_eq_right fun ⟨_, _, x, _⟩ => nomatch x.1.1
-    have e1 : (moody g 1).most [.record monday] 0 1 = 1 := ite_eq_left ⟨monday, 1, ⟨⟨.head _, rfl⟩, rfl⟩, rfl, first_has rfl⟩
-    rcases F (h := []) (x := monday) (w := 0) (p := 1) (by rw [e0, e1]; decide) with ⟨_, e⟩ | ⟨_, e, z, _⟩
-    · cases e
-    · cases e; exact z
+theorem moody_alone (g : Grouping) : OnlyFrank (moody g 200000) .measured := by
+  refine ⟨moody_lawful g 200000, moody_writes g 200000, fun F => ?_, fun k ne => ?_⟩
+  · have e0 : (moody g 200000).most [] 0 1 = 100000 := ite_eq_right fun ⟨_, _, x, _⟩ => nomatch x.1.1
+    have e1 : (moody g 200000).most [.record monday] 0 1 = 200000 := ite_eq_left ⟨monday, 1, ⟨⟨.head _, rfl⟩, rfl⟩, rfl, first_has rfl⟩
+    rcases F (h := []) (x := monday) (w := 0) (p := 1) (by rw [e0, e1]; decide) with ⟨_, e, z, _⟩ | ⟨_, _, x, _⟩ | ⟨_, e, z⟩
+    · cases e; rcases z with ⟨_, z⟩ | z <;> cases z
+    · exact nomatch x.1
+    · cases e; cases z
   have F := ranks_frank g
-  have S : Akin (ranks g) (moody g 1) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id⟩
+  have S : Akin (ranks g) (moody g 200000) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id, fun _ => id, id⟩
   by_cases z : k.managers = true
   · exact S.keeps rfl rfl F k z
   cases k <;> first | exact (z rfl).elim | dsimp only [FrankLaw.holds]
-  · intro h w p _ _
+  · intro h w p
+    have e0 : (moody g 200000).most [] w p = 100000 := ite_eq_right fun ⟨_, _, x, _⟩ => nomatch x.1.1
+    rw [e0]
+    refine ⟨by decide, ?_⟩
     by_cases d : Dated g h p
-    · rw [show (moody g 1).most h w p = 1 from ite_eq_left d]; decide
-    · rw [show (moody g 1).most h w p = 100000 from ite_eq_right d]; decide
+    · rw [show (moody g 200000).most h w p = 200000 from ite_eq_left d]; decide
+    · rw [show (moody g 200000).most h w p = 100000 from ite_eq_right d]; decide
   · cases ne rfl
+  · exact @F.before
   · exact @F.testimony
   · intro _ _; exact S.stranger F id
-  · exact @F.about
+  · intro _ _ _ _; exact S.about F id
   · intro _; exact S.source F id rfl
   · exact @F.patient
   · exact @F.over
-  · exact @F.housed
+  · exact S.housed rfl F
   · exact @F.mine
 
 /-! ## 7. It says that Dana may not erase, and when she does it counts
@@ -536,6 +598,7 @@ theorem freer_lawful : (freer X Loud).Lawful := by
   have L := ranks_lawful .each
   have same : ∀ {h k : List Fact} {r x}, (X h r ↔ X k r) → (x = Right.erase ∧ X h r ↔ x = Right.erase ∧ X k r) := fun e => and_congr .rfl e
   exact { L with
+    bound := fun w _ c => L.bound w (fun f => f) c
     entitled := fun c b t => .inl (L.entitled c b t)
     near := fun {p h k} s => ⟨(L.near s).1, fun r e => ⟨fun x => by
       have z : X h r ↔ X k r := M.near (by rw [e]; exact s.at_ (.inl rfl))
@@ -565,41 +628,43 @@ theorem freer_lawful : (freer X Loud).Lawful := by
 theorem freer_writes : (freer X Loud).Writes := by
   have W := ranks_writes .each
   have as : ∀ {h s x}, (freer X Loud).Proper h s x → (ranks .each).Proper h s x := fun pr => as_is pr
-  refine ⟨fun ti n no pr => .inl (W.cited ti n no (as pr)), fun ti b t nx pl n no pr => W.said ti b t nx pl n no (as pr), able_to W.able as rfl rfl rfl rfl rfl rfl (fun _ => id) (fun _ _ => id) fun pl e => ⟨e, fun z => by rw [z] at pl; cases pl⟩, W.listed,
-    fun {h w p x s l} ti hd b sp si pr un li lists => ?_, fun b e no => ?_, fun j h s w p => ?_, fun {h w x s t q} ti b pr un tn r y no nt => ?_, fun {h s w x} nj => ?_⟩
-  · have ⟨c1, c2, c3⟩ := W.spared ti hd b sp si (as pr) un li fun r a rw_ rp ra m => lists r a rw_ rp ra (.inl m)
+  refine ⟨fun ti n no pr bare => .inl (W.cited ti n no (as pr) bare), fun ti b t nx pl n no pr => W.said ti b t nx pl n no (as pr), able_to W.able as rfl rfl rfl rfl rfl rfl (fun _ => id) (fun _ _ => id) (fun pl e => ⟨e, fun z => by rw [z] at pl; cases pl⟩) id, W.listed,
+    fun {h w p x s l} ti hd b sp si pr un li il lists => ?_, fun b e no => ?_, fun j h s w p => ?_, fun {h w x s t q} ti b pr un tn r y no nt => ?_, fun {h s w x} nj na => ?_⟩
+  · have ⟨c1, c2, c3⟩ := W.spared ti hd b sp si (as pr) un li il fun r a rw_ rp ra m =>
+      have ⟨d, m', hd, ac, hh, dp, db, nm, du⟩ := lists r a rw_ rp ra (m.imp (fun ⟨y, m⟩ => ⟨y, .inl m⟩) id); ⟨d, m', hd, ac, hh, dp, db, fun m => nm (.inl m), du⟩
     have z := fun r => M.other (h := h) (s := s) (r := r) fun w t l => ⟨fun e => (by rw [b] at e; cases e), fun e => (by rw [b] at e; cases e)⟩
-    exact ⟨fun r y i => or_congr (c1 r y i) (and_congr .rfl (z r)), fun r y nw n m => m.imp (c2 r y nw n) (And.imp id (z r).mp), c3⟩
-  · have ⟨x1, o, x2⟩ := W.held b e.1 no; exact ⟨x1, o, fun r e1 e2 n m => m.elim (x2 r e1 e2 n) fun z => e.2 z.1⟩
+    exact ⟨fun r y i l => or_congr (c1 r y i l) (and_congr .rfl (z r)), fun r y nw n dn m => m.imp (c2 r y nw n dn) (And.imp id (z r).mp), c3⟩
+  · have ⟨x1, o, x2⟩ := W.held b e.1 fun g c z => no g c (restores_to (a := ranks .each) (b := freer X Loud) (fun _ _ => id) id id z); exact ⟨x1, o, fun r e1 e2 n tb bs m => m.elim (x2 r e1 e2 n tb fun y => bs (bears_to (a := ranks .each) (b := freer X Loud) id y)) fun z => e.2 z.1⟩
   · have e := each_joint j; subst e; exact .rfl
   · exact or_congr (W.joins ti b (as pr) un tn r y no nt) (and_congr .rfl ⟨M.fresh (fun a ha => (pr.new a ⟨.inl ha.1, ha.2⟩).2) no, M.up⟩)
-  · have ⟨n1, n2⟩ := W.narrow (h := h) (s := s) (w := w) (x := x) nj
+  · have ⟨n1, n2⟩ := W.narrow (h := h) (s := s) (w := w) (x := x) nj na
     have mum := fun r => M.other (h := h) (s := s.mum) (r := r) fun w t l => ⟨nofun, nofun⟩
-    refine ⟨fun b li r y nl le m => m.imp (n1 b li r y nl le) (And.imp id fun z => M.up ((mum r).mp z)), fun b new r y no nt => ?_⟩
-    exact or_congr (n2 b new r y no nt) (and_congr .rfl (Iff.trans ⟨M.fresh (fun a ha => (new a ⟨.inl ha.1, ha.2⟩).2) no, M.up⟩ (mum r).symm))
+    refine ⟨fun b li r y nl le m => m.imp (n1 b li r y nl le) (And.imp id fun z => M.up ((mum r).mp z)), fun b tw new r y no nt => ?_⟩
+    exact or_congr (n2 b tw new r y no nt) (and_congr .rfl (Iff.trans ⟨M.fresh (fun a ha => (new a ⟨.inl ha.1, ha.2⟩).2) no, M.up⟩ (mum r).symm))
 omit M in
 include word in
 /-- It keeps all but two laws of `Frank` in any case. -/
 theorem freer_keeps : ∀ k : FrankLaw, k ≠ .source → k ≠ .stranger → k.holds (freer X Loud) := by
   have F := ranks_frank .each
-  have S : Akin (ranks .each) (freer X Loud) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, And.left⟩
+  have S : Akin (ranks .each) (freer X Loud) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, And.left, fun _ => id, id⟩
   intro k n1 n2
   by_cases z : k.managers = true
   · exact S.keeps rfl rfl F k z
   cases k <;> first | exact (z rfl).elim | dsimp only [FrankLaw.holds]
-  · exact @F.room
-  · exact @F.measured
+  · exact @F.floor
+  · intro h x w p n; exact (F.measured (h := h) (x := x) (w := w) (p := p) n).imp id (Or.imp (fun ⟨y, m, hs, b, z⟩ => ⟨y, m, hs, b, z.elim (fun q => .inl ⟨q.1, .inl q.2⟩) fun f => f.elim⟩) id)
+  · exact @F.before
   · intro _ _ act t; exact absurd (word t) act
   · cases n2 rfl
   · intro _ _ _ _ w y
     rcases y with y | ⟨_, _, _, _, b | b⟩
-    · exact F.about w y
-    · exact .inl ⟨_, b, .inl rfl⟩
-    · exact .inl ⟨_, b, .inl rfl⟩
+    · exact S.touch (F.about w y)
+    · exact .inl (.inl ⟨_, b, .inl (.inl rfl)⟩)
+    · exact .inl (.inl ⟨_, b, .inl (.inl rfl)⟩)
   · cases n1 rfl
   · intro _ _ _ pl o; exact (F.patient pl o.1).imp id fun ⟨s, w, y, l, hs, b, z⟩ => ⟨s, w, y, l, hs, b, .inl z⟩
   · intro _ _ _ _ _ e no m ro u; exact ⟨F.over trivial e.1 no (fun z => m (.inl z)) ro u, fun z => e.2 z.1⟩
-  · exact @F.housed
+  · exact S.housed rfl F
   · exact @F.mine
 end
 theorem in_more {h : List Fact} {s r : Record} {p : Part} (a : At (.record s :: h) p r) : r = s ∨ At h p r := (List.mem_cons.mp a.1.1).imp (fun e => by cases e; rfl) fun m => ⟨⟨m, a.1.2⟩, a.2⟩
@@ -685,23 +750,24 @@ theorem homeless_lawful (law : a.Lawful) : (homeless a).Lawful := { law with dev
 theorem homeless_alone (g : Grouping) : (homeless (ranks g)).Lawful ∧ ¬ FrankLaw.housed.holds (homeless (ranks g)) ∧ (∀ k : FrankLaw, k ≠ .housed → k.holds (homeless (ranks g))) ∧ ¬ (homeless (ranks g)).Able ∧ (homeless (ranks g)).Cited ∧
     (homeless (ranks g)).Said ∧ (homeless (ranks g)).Listed ∧ (homeless (ranks g)).Spared ∧ (homeless (ranks g)).Held ∧ (homeless (ranks g)).Shared ∧ (homeless (ranks g)).Joins ∧ (homeless (ranks g)).Narrow := by
   have F := ranks_frank g; have W := ranks_writes g
-  have S : Akin (ranks g) (homeless (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, False.elim, rfl, id, id⟩
-  refine ⟨homeless_lawful (ranks_lawful g), fun H => ?_, fun k ne => ?_, fun H => ?_, fun _ _ _ pr => pr.signs.elim, fun _ _ _ _ _ _ _ pr => pr.signs.elim, W.listed, fun _ _ _ _ _ pr => pr.signs.elim, W.held, W.shared, fun _ _ pr => pr.signs.elim, W.narrow⟩
-  · obtain ⟨_, _, _, f⟩ := H []; exact f
+  have S : Akin (ranks g) (homeless (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, False.elim, rfl, id, id, fun _ => id, id⟩
+  refine ⟨homeless_lawful (ranks_lawful g), fun H => ?_, fun k ne => ?_, fun H => ?_, fun _ _ _ pr => pr.signs.elim, fun _ _ _ _ _ _ _ pr => pr.signs.elim, W.listed, fun _ _ _ _ _ pr => pr.signs.elim, fun b e no => (held_to (b := homeless (ranks g)) W.held rfl rfl rfl rfl (fun _ _ => id) id id) b e no, W.shared, fun _ _ pr => pr.signs.elim, W.narrow⟩
+  · obtain ⟨_, _, _, _, _, f⟩ := H [] ⟨id, fun r a => nomatch a.1⟩; exact f
   · by_cases z : k.managers = true
     · exact S.keeps rfl rfl F k z
     cases k <;> first | exact (z rfl).elim | dsimp only [FrankLaw.holds]
-    · exact @F.room
+    · exact @F.floor
     · exact @F.measured
+    · exact @F.before
     · exact @F.testimony
     · intro _ _; exact S.stranger F id
-    · exact @F.about
+    · intro _ _ _ _; exact S.about F id
     · intro _; exact S.source F id rfl
     · exact @F.patient
     · intro _ _ _ _ _ e no m ro u; exact F.over trivial e no m ro u
     · cases ne rfl
     · intro _ _ _ _ _ n; exact (n .rfl).elim
-  · obtain ⟨_, _, ⟨_, f⟩, _⟩ := H [] 1 ⟨id, fun r a => nomatch a.1⟩; exact f
+  · obtain ⟨_, _, _, _, ⟨_, f⟩, _⟩ := H [] 1 [] ⟨id, fun r a => nomatch a.1⟩; exact f
 /-- **Whatever anybody signs, nobody but person 0 may ever do anything, and nothing is ever sealed to any device**, that of person 0 included. It is refused twice. -/
 theorem lonely_does {L : Library} (s26 : SECRET_26 (homeless loner) L) : (∀ h r x, r.who ≠ 0 → ¬ (homeless loner).may h r x) ∧ ∀ me l p d w, Calm l → L.sealsTo (L.run me l) p d w = false :=
   ⟨fun _ _ _ ne m => ne m, fun me l p d w c => Bool.eq_false_iff.mpr fun t => ((s26 me l p d w c).mp t).2⟩
@@ -722,37 +788,40 @@ theorem grabby_alone (g : Grouping) : OnlyFrank (grabby (ranks g)) .mine := by
   have L := ranks_lawful g; have F := ranks_frank g; have W := ranks_writes g
   have same : ∀ {h k}, Agree everywhere h k → ∀ w d, Grabbed h w d ↔ Grabbed k w d := fun s w d => exists_congr fun t => exists_congr fun _ => and_congr_left fun _ => by rw [s.at_ (.inl rfl)]
   have pr : ∀ {h s x}, (grabby (ranks g)).Proper h s x → (ranks g).Proper h s x := fun p => ⟨p.1, trivial, p.3, p.4, p.5, p.6⟩
-  refine ⟨{ L with device := fun s w d => and_congr (L.device s w d) (not_congr (same s w d)) }, ⟨fun ti n no p => W.cited ti n no (pr p), fun ti b t nx pl n no p => W.said ti b t nx pl n no (pr p), fun h p ti => ?_, W.listed,
-    fun ti hd b sp si p un li lists => W.spared ti hd b sp si (pr p) un li fun r a w n q m => have ⟨d, m, hd, _, z⟩ := lists r a w n q m; ⟨d, m, hd, trivial, z⟩, W.held, W.shared, fun ti b p un tn r y no nt => W.joins ti b (pr p) un tn r y no nt, W.narrow⟩, fun H => ?_, fun k ne => ?_⟩
-  · have ⟨me, n, _, rest⟩ := W.able h p ti; have ⟨d, no⟩ := ungrabbed h me
-    exact ⟨me, n, ⟨d, trivial, no⟩, rest.imp id fun ⟨no, all⟩ => ⟨no, fun s w x D on a b c d p oth en _ => have ⟨a1, a2⟩ := all s w x D on a b c d (pr p) oth en fun _ _ => trivial
-      ⟨fun ns e ow side => a1 ns e ow (side.imp id fun no y => no (had_to (a := ranks g) (b := grabby (ranks g)) (fun _ => id) (fun _ _ => id) y)), a2⟩⟩⟩
+  refine ⟨{ L with device := fun s w d => and_congr (L.device s w d) (not_congr (same s w d)) }, ⟨fun ti n no p => W.cited ti n no (pr p), fun ti b t nx pl n no p => W.said ti b t nx pl n no (pr p), fun h p E ti => ?_, W.listed,
+    fun ti hd b sp si p un li il lists => W.spared ti hd b sp si (pr p) un li il fun r a w n q m => have ⟨d, m, hd, _, z⟩ := lists r a w n q m; ⟨d, m, hd, trivial, z⟩, fun b e no => (held_to (b := grabby (ranks g)) W.held rfl rfl rfl rfl (fun _ _ => id) id id) b e no, W.shared, fun ti b p un tn r y no nt => W.joins ti b (pr p) un tn r y no nt, W.narrow⟩, fun H => ?_, fun k ne => ?_⟩
+  · have ⟨d, no⟩ := ungrabbed h 0
+    refine ⟨h, .self, 0, .inl rfl, ⟨d, trivial, no⟩, .inr ⟨id, fun s w x D on me sp nw pl p' _ _ _ => ?_⟩⟩
+    have p' := pr p'
+    have ⟨a, c⟩ := ranks_able (g := g) h p s w x me sp (fun e => nw (e ▸ .head _)) pl p'.here p'.named.1 p'.named.2 fun t _ c => p'.hears t c.1 c.2.1
+    exact ⟨fun ns b' _ _ => have ⟨q, z⟩ := a ns b'; ⟨q, [], agreeing_nobody _ _ _ _, z⟩, fun t q' b' _ => have ⟨q, z⟩ := c t q' b'; ⟨q, [], agreeing_nobody _ _ _ _, z, id⟩⟩
   · -- Mallory says that Alice's device 1 is his.
     let s : Record := { name := 1, who := 5, part := everywhere, body := .says (.letIn 1 66) }
     have := (H (h := []) (s := s) (w := 0) (d := 1) (by decide) fun e => (e.mpr ⟨trivial, fun ⟨_, _, x, _⟩ => nomatch x.1.1⟩).2 ⟨s, 66, ⟨⟨.head _, rfl⟩, rfl⟩, by decide, rfl⟩).2
     obtain ⟨v, b, m | ⟨_, _, _, e, _⟩⟩ := this
     · cases b; exact m
     · cases b; cases e
-  have S : Akin (ranks g) (grabby (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, And.left, rfl, id, id⟩
+  have S : Akin (ranks g) (grabby (ranks g)) := ⟨rfl, rfl, rfl, rfl, id, And.left, rfl, id, id, fun _ => id, id⟩
   by_cases z : k.managers = true
   · exact S.keeps rfl rfl F k z
   cases k <;> first | exact (z rfl).elim | dsimp only [FrankLaw.holds]
-  · exact @F.room
+  · exact @F.floor
   · exact @F.measured
+  · exact @F.before
   · exact @F.testimony
   · intro _ _; exact S.stranger F id
-  · exact @F.about
+  · intro _ _ _ _; exact S.about F id
   · intro _; exact S.source F id rfl
   · exact @F.patient
   · intro _ _ _ _ _ e no m ro u; exact F.over trivial e no m ro u
-  · intro h; have ⟨d, no⟩ := ungrabbed h 0; exact ⟨0, d, .inl rfl, trivial, no⟩
+  · intro h _; have ⟨d, no⟩ := ungrabbed h 0; exact ⟨h, .self, 0, d, .inl rfl, trivial, no⟩
   · cases ne rfl
 
 /-! ## 10. Whose the document is
 
-    Nobody ever answers whose the document is. Or from the first day it is Alice's or nobody's, and nobody can say: then nothing is promised, because that is open. Or it was Alice's, and from the day on which she let Mallory in to manage it is his, and nobody can put him
+    Nobody answers any more whose the document is, once there is something. Or from the first day it is Alice's or nobody's, and nobody can say: then nothing is promised, because that is open. Or it was Alice's, and from the day on which she let Mallory in to manage it is his, and nobody can put him
     out, because nobody puts out an owner. -/
-def nobodys (a : Deciding) : Deciding := { a with owner := fun _ _ _ => False }
+def nobodys (a : Deciding) : Deciding := { a with owner := fun h p o => h = [] ∧ a.owner h p o }
 def undecided (a : Deciding) : Deciding := { a with owner := fun _ _ o => o = none ∨ o = some 0 }
 /-- Alice let Mallory in to manage, who is number 5. -/
 def LetIn5 (h : List Fact) (p : Part) : Prop := ∃ g t l, At h p g ∧ g.who = 0 ∧ g.body = .says (.give 5 .manage t l)
@@ -762,32 +831,33 @@ noncomputable def squatter (a : Deciding) : Deciding := { a with owner := fun h 
 theorem less_open (g : Grouping) {b : Deciding} (W : (ranks g).Writes) (as : ∀ {h s x}, b.Proper h s x → (ranks g).Proper h s x) (e : b = { ranks g with open_ := b.open_, owner := b.owner }) (shut : ∀ {h w p x}, b.open_ h w p x → (ranks g).now h w p x)
     (able : b.Able) : b.Writes := by
   rw [e] at as able ⊢
-  exact ⟨fun ti n _ pr => W.cited ti n (fun _ => id) (as pr), fun ti b t nx pl n _ pr => W.said ti b t nx pl n (fun _ => id) (as pr), able, W.listed, fun ti hd b sp si pr _ li lists => W.spared ti hd b sp si (as pr) (fun _ => ranks_undisputed g _ _) li lists,
-    fun b e no => have ⟨x, _, y⟩ := W.held b e no; ⟨x, fun o => x (shut o), y⟩, W.shared, fun ti b pr _ tn r y no nt => W.joins ti b (as pr) (fun _ => ranks_undisputed g _ _) tn r y no nt, W.narrow⟩
+  exact ⟨fun ti n _ pr => W.cited ti n (fun _ => id) (as pr), fun ti b t nx pl n _ pr => W.said ti b t nx pl n (fun _ => id) (as pr), able, W.listed, fun ti hd b sp si pr _ li il lists => W.spared ti hd b sp si (as pr) (fun _ => ranks_undisputed g _ _) li il lists,
+    fun b e no => have ⟨x, y⟩ := ranks_held (g := g) b e fun r c z => no r c (.inl z); ⟨x, fun o => x (shut o), fun r e1 e2 n _ _ => y r e1 e2 fun m => n (.inl (by unfold Record.honours; rw [b]; exact m))⟩, W.shared, fun ti b pr _ tn r y no nt => W.joins ti b (as pr) (fun _ => ranks_undisputed g _ _) tn r y no nt, W.narrow⟩
 /-- Alice, who began the document, says this having heard every word there, and nobody had heard of it. -/
 def HeardAll (h : List Fact) (s : Record) (p : Part) : Prop := (s.doc = home ∧ s.part = p) ∧ s.who = 0 ∧ s.isWord ∧ (∀ t, At h p t → t.isWord → t.name ∈ s.heard) ∧ ∀ t, At h p t → ¬ t.heeds s
 theorem ranks_can (g : Grouping) {b : Deciding} (as : ∀ {h s x}, b.Proper h s x → (ranks g).Proper h s x) (o : List Fact → Who → Part → Right → Prop) (u : List Fact → Part → Option Who → Prop) (e : b = { ranks g with open_ := o, owner := u })
     (all : ∀ h p, (∀ v, (ranks g).now h v p .manage → o h v p .manage) ∨ ¬ o h 0 p .manage) (after : ∀ {h s p}, HeardAll h s p → ¬ o h 0 p .manage → ∀ w x, ¬ o (.record s :: h) w p x) : b.Able := by
   subst e
-  exact fun h p _ => ⟨0, .inl rfl, ⟨0, trivial⟩, (all h p).imp id fun no => ⟨no, fun s w x D on me sp nw pl pr _ _ _ =>
+  exact fun h p _ _ => ⟨h, .self, 0, .inl rfl, ⟨0, trivial⟩, (all h p).imp id fun no => ⟨no, fun s w x D on me sp nw pl pr _ _ _ =>
     have pr := as pr
     have ⟨a, c⟩ := ranks_able (g := g) h p s w x me sp (fun e => nw (e ▸ .head _)) pl pr.here pr.named.1 pr.named.2 fun t _ c => pr.hears t c.1 c.2.1
-    ⟨fun ns b _ _ => have ⟨q, z⟩ := a ns b; ⟨q, [], agreeing_nobody _ _ _, z⟩, fun t q' b => have ⟨q, z⟩ := c t q' b; ⟨q, [], agreeing_nobody _ _ _, z, after (s := s.from_ q) ⟨⟨pr.here, sp⟩, me, ⟨_, by unfold Record.from_; rw [b]⟩,
+    ⟨fun ns b _ _ => have ⟨q, z⟩ := a ns b; ⟨q, [], agreeing_nobody _ _ _ _, z⟩, fun t q' b _ => have ⟨q, z⟩ := c t q' b; ⟨q, [], agreeing_nobody _ _ _ _, z, after (s := s.from_ q) ⟨⟨pr.here, sp⟩, me, ⟨_, by unfold Record.from_; rw [b]⟩,
       fun t a w => pr.hears t a.1 w (.inl (a.2.trans (show s.part = p from sp).symm)), fun t a k => (pr.new t ⟨.inl a.1.1, a.1.2⟩).2 (Equals.heeds_told k)⟩ no w x⟩⟩⟩⟩
 /-- What each of these three keeps besides, because it says only something else about whose the document is. -/
-theorem owner_keeps (g : Grouping) {u : List Fact → Part → Option Who → Prop} (F : (ranks g).Frank) {b : Deciding} (e : b = { ranks g with owner := u }) : ∀ k : FrankLaw, k ≠ .whose → k ≠ .cause → k ≠ .calm → k.holds b := by
+theorem owner_keeps (g : Grouping) {u : List Fact → Part → Option Who → Prop} (own : ∀ {p w}, (ranks g).owner [] p (some w) → u [] p (some w)) (F : (ranks g).Frank) {b : Deciding} (e : b = { ranks g with owner := u }) : ∀ k : FrankLaw, k ≠ .whose → k ≠ .cause → k ≠ .calm → k.holds b := by
   subst e
-  have S : Akin (ranks g) { ranks g with owner := u } := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id⟩
+  have S : Akin (ranks g) { ranks g with owner := u } := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id, fun _ => id, own⟩
   intro k n1 n2 n3; cases k <;> dsimp only [FrankLaw.holds]
-  · exact @F.room
+  · exact @F.floor
   · exact @F.measured
+  · exact @F.before
   · exact @F.testimony
   · intro _ _; exact S.stranger F id
-  · exact @F.about
+  · intro _ _ _ _; exact S.about F id
   · intro _; exact S.source F id rfl
   · exact @F.patient
   · exact @F.over
-  · exact @F.housed
+  · exact S.housed rfl F
   · exact @F.mine
   · cases n1 rfl
   · cases n2 rfl
@@ -795,16 +865,16 @@ theorem owner_keeps (g : Grouping) {u : List Fact → Part → Option Who → Pr
   · intro _ _ _ _ _ _ _ _ _ _ _ _ _ rs rt _ _ es et; exact (no_cross rs.here rt.here es et).elim
   · intro _ _ _ _ _ _ _ _ _ _ _ bs bt ne ps pt rs rt _ _ nn _ _ d; exact absurd (ranks_turns bs bt ne ps pt (S.proper rs) (S.proper rt) nn _) d
   · intro _ _ _ _ _ un; exact ⟨ranks_certain (S.unopposed un), id⟩
-  · intro _ _ _ _ _; exact ⟨[], fun _ m => absurd m List.not_mem_nil, fun _ => id⟩
+  · intro _ _ _ _ _ _; exact ⟨[], fun _ m => absurd m List.not_mem_nil, fun _ => id⟩
 theorem nobodys_alone (g : Grouping) : OnlyFrank (nobodys (ranks g)) .whose := by
   have as : ∀ {h s x}, (nobodys (ranks g)).Proper h s x → (ranks g).Proper h s x := fun pr => as_is pr
   refine ⟨{ ranks_lawful g with }, less_open g (ranks_writes g) as rfl False.elim (ranks_can g as _ _ rfl (fun _ _ => .inr id) fun _ _ _ _ => id), fun H => ?_, fun k ne => ?_⟩
-  · obtain ⟨_, f⟩ := H.2.1 [] 1 ⟨id, fun r a => nomatch a.1⟩; exact f
+  · obtain ⟨_, f, _⟩ := H.2.1 [.record letter] 1 ⟨id, fun r a => by obtain ⟨m, _⟩ := a; cases List.mem_singleton.mp m; decide⟩; cases f
   by_cases k1 : k = .cause
-  · subst k1; intro _ _ o; exact o.elim (fun ⟨_, o⟩ => o.elim) fun ⟨_, _, a, _⟩ => a.elim
+  · subst k1; intro _ _ o; exact o.elim (fun ⟨_, o⟩ => o.elim) fun ⟨_, _, a, b, n⟩ => absurd (a.2.trans b.2.symm) n
   by_cases k2 : k = .calm
-  · subst k2; intro _ _ _ _; exact ⟨fun _ _ _ _ => ⟨fun _ => id, fun _ _ a => a.elim⟩, fun _ _ _ _ _ _ _ _ _ _ _ => ⟨fun _ => id, fun _ _ a => a.elim⟩⟩
-  exact owner_keeps g (ranks_frank g) rfl k ne k1 k2
+  · subst k2; intro _ _ _ _; exact ⟨fun _ _ _ _ _ => ⟨fun _ => id, fun _ _ a b => a.2.trans b.2.symm⟩, fun _ _ _ _ _ _ _ _ _ _ _ _ _ => ⟨fun _ => id, fun _ _ a b => a.2.trans b.2.symm⟩⟩
+  exact owner_keeps g (fun o => ⟨rfl, o⟩) (ranks_frank g) rfl k ne k1 k2
 theorem undecided_alone (g : Grouping) : OnlyFrank (undecided (ranks g)) .cause := by
   have as : ∀ {h s x}, (undecided (ranks g)).Proper h s x → (ranks g).Proper h s x := fun pr => as_is pr
   refine ⟨{ ranks_lawful g with }, less_open g (ranks_writes g) as rfl False.elim (ranks_can g as _ _ rfl (fun _ _ => .inr id) fun _ _ _ _ => id), fun H => ?_, fun k ne => ?_⟩
@@ -813,7 +883,7 @@ theorem undecided_alone (g : Grouping) : OnlyFrank (undecided (ranks g)) .cause 
   · subst k1; exact ⟨fun _ _ => .rfl, fun _ _ _ => ⟨none, .inl rfl⟩, fun o => .first _ o⟩
   by_cases k2 : k = .calm
   · subst k2; intro _ _ _ un; exact nomatch un.2 none (some 0) (.inl rfl) (.inr rfl)
-  exact owner_keeps g (ranks_frank g) rfl k k1 ne k2
+  exact owner_keeps g .inr (ranks_frank g) rfl k k1 ne k2
 def malloryIn : Record := { name := 1, who := 0, body := .says (.give 5 .manage [] [0, 1]) }
 theorem squatter_alone (g : Grouping) : OnlyFrank (squatter (ranks g)) .whose := by
   have as : ∀ {h s x}, (squatter (ranks g)).Proper h s x → (ranks g).Proper h s x := fun pr => as_is pr
@@ -823,12 +893,13 @@ theorem squatter_alone (g : Grouping) : OnlyFrank (squatter (ranks g)) .whose :=
       cases y with
       | first _ is => exact (Option.some.inj is).trans (ite_eq_right fun ⟨_, _, _, a, _⟩ => nomatch a.1.1)
       | handed s _ _ _ hs b => have := hs.1; simp at this; subst this; cases b
+      | followed s _ _ hs b => have := hs.1; simp at this; subst this; cases b
     exact nomatch never (H.2.2 o)
   by_cases k1 : k = .cause
   · subst k1; intro _ _ o; exact o.elim (fun ⟨_, o⟩ => o.elim) fun ⟨_, _, a, b, n⟩ => absurd (a.trans b.symm) n
   by_cases k2 : k = .calm
-  · subst k2; intro _ _ _ _; exact ⟨fun _ _ _ _ => ⟨fun _ => id, fun _ _ a b => a.trans b.symm⟩, fun _ _ _ _ _ _ _ _ _ _ _ => ⟨fun _ => id, fun _ _ a b => a.trans b.symm⟩⟩
-  exact owner_keeps g (ranks_frank g) rfl k ne k1 k2
+  · subst k2; intro _ _ _ _; exact ⟨fun _ _ _ _ _ => ⟨fun _ => id, fun _ _ a b => a.trans b.symm⟩, fun _ _ _ _ _ _ _ _ _ _ _ _ _ => ⟨fun _ => id, fun _ _ a b => a.trans b.symm⟩⟩
+  exact owner_keeps g (fun o => o.trans (congrArg some (ite_eq_right fun ⟨_, _, _, a, _⟩ => nomatch a.1.1).symm)) (ranks_frank g) rfl k ne k1 k2
 
 /-! ### Everything is disputed, because two words have crossed
 
@@ -882,19 +953,20 @@ theorem uneasy_writes (or_ : ((∀ h p, ¬ W h 0 p) ∧ ∀ {h s p}, HeardAll h 
 /-- What it keeps in any case. For the four others it depends on who is shown as open, on why, and on how that ends. -/
 theorem uneasy_keeps : ∀ k : FrankLaw, k ≠ .cause → k ≠ .calm → k ≠ .certain → k ≠ .mends → k.holds (uneasy W C g) := by
   have F := ranks_frank g
-  have S : Akin (ranks g) (uneasy W C g) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id⟩
+  have S : Akin (ranks g) (uneasy W C g) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id, fun _ => id, id⟩
   intro k n0 n1 n2 n3; cases k <;> dsimp only [FrankLaw.holds]
-  · exact @F.room
+  · exact @F.floor
   · exact @F.measured
+  · exact @F.before
   · exact @F.testimony
   · intro _ _; exact S.stranger F id
-  · exact @F.about
+  · intro _ _ _ _; exact S.about F id
   · intro _; exact S.source F id rfl
   · exact @F.patient
   · exact @F.over
-  · exact @F.housed
+  · exact S.housed rfl F
   · exact @F.mine
-  · exact ⟨F.whose.1, F.whose.2.1, fun o => Akin.heir (a := ranks g) (b := uneasy W C g) rfl (F.whose.2.2 o)⟩
+  · exact ⟨F.whose.1, F.whose.2.1, fun o => S.heir (F.whose.2.2 o)⟩
   · cases n0 rfl
   · cases n1 rfl
   · intro _ _ _ _ _ _ _ _ _ _ _ _ _ rs rt _ _ es et; exact (no_cross rs.here rt.here es et).elim
@@ -913,7 +985,7 @@ theorem uneasy_cause : FrankLaw.cause.holds (uneasy W (CrossedThere E q) g) := f
 /-- Where she is one of them too, mostly nothing is open all the same: it takes a word that ends that somebody manages. -/
 theorem uneasy_calm (all : ∀ h w p, W h w p) (mild : ∀ s t, E s t → ¬ (s.mild ∧ t.mild)) : FrankLaw.calm.holds (uneasy W (CrossedThere E q) g) := fun {h p} _ un => by
   have no : ¬ CrossedThere E q h p := fun c => un.1 0 ⟨rfl, .inl rfl, all _ _ _, c⟩
-  refine ⟨fun s x pr _ => uneasy_shut (crossed_more (uneasy_proper pr) no), fun s t x y _ rs rt n1 n2 ms mt => uneasy_shut ?_⟩
+  refine ⟨fun s x pr _ _ => uneasy_shut (crossed_more (uneasy_proper pr) no), fun s t x y _ rs rt n1 n2 ms mt _ _ => uneasy_shut ?_⟩
   rintro ⟨a, b, ha, hb, a0, b0, ⟨v, ba, ra⟩, ⟨u, bb, rb⟩, ne, eq, e, sett⟩
   have rs := uneasy_proper rs; have rt := uneasy_proper rt
   -- Whichever of the two is one of these had heard the other one, if that was there before.
@@ -929,12 +1001,12 @@ theorem uneasy_calm (all : ∀ h w p, W h w p) (mild : ∀ s t, E s t → ¬ (s.
   · obtain ⟨m, z, pm, em⟩ := pr ob; exact late (.inr ⟨z, pm⟩) em ha' ⟨_, ba⟩ hb.2 eq.symm
   · exact no ⟨a, b, ha', hb', a0, b0, ⟨v, ba, ra⟩, ⟨u, bb, rb⟩, ne, eq, e, fun y u hu => sett y u ⟨⟨.tail _ (.tail _ hu.1.1), hu.1.2⟩, hu.2⟩⟩
 /-- And it ends once she has said something more. -/
-theorem uneasy_mends (y : q) : FrankLaw.mends.holds (uneasy W (CrossedThere E q) g) := fun {h p} on _ _ => by
-  obtain ⟨N, lt⟩ := Equals.above (h.flatMap fun | .record r => r.name :: r.told | _ => [])
-  have old : ∀ r, Here h r → ∀ n ∈ r.name :: r.told, n < N := fun r a n m => lt n (List.mem_flatMap.mpr ⟨.record r, a.1, m⟩)
+theorem uneasy_mends (y : q) : FrankLaw.mends.holds (uneasy W (CrossedThere E q) g) := fun {h p} on E _ _ => by
+  obtain ⟨N, lt⟩ := Equals.above (E ++ h.flatMap fun | .record r => r.name :: r.told | _ => [])
+  have old : ∀ r, Here h r → ∀ n ∈ r.name :: r.told, n < N := fun r a n m => lt n (List.mem_append_right _ (List.mem_flatMap.mpr ⟨.record r, a.1, m⟩))
   let u : Record := { name := N, device := on 0, who := 0, part := p, heard := List.range N, body := .says (.give 0 .manage [] []) }
   have H : HeardAll h u p := ⟨⟨rfl, rfl⟩, rfl, ⟨_, rfl⟩, fun t a _ => List.mem_range.mpr (old t a.1 _ (.head _)), fun t a k => Nat.lt_irrefl _ (old t a.1 N (.tail _ (Equals.heeds_told k)))⟩
-  exact ⟨[u], fun s m => by cases List.mem_singleton.mp m; exact ⟨rfl, rfl, .inl (.inl rfl), 0, rfl⟩, fun _ o => crossed_after H (.inl y) o.2.2.2⟩
+  exact ⟨[u], fun s m => by cases List.mem_singleton.mp m; exact ⟨rfl, fun n i => have l := lt n (List.mem_append_left _ i); ⟨Nat.ne_of_lt l, List.mem_range.mpr l⟩, rfl, .inl (.inl rfl), 0, rfl⟩, fun _ o => crossed_after H (.inl y) o.2.2.2⟩
 end
 
 /-- Alice puts Bob out on her phone. On her laptop she lets Eve in to add things. -/
@@ -950,9 +1022,11 @@ theorem busy_crossed {q : Prop} : CrossedThere Harsh q busy 1 :=
     fun z => z.2 _ rfl, fun _ u hu _ _ z => by rcases in_busy hu.1 with rfl | rfl <;> simp [Record.heeds, laptop, phone, Record.honours] at z⟩
 /-- Nobody ever spoke against Alice. -/
 theorem busy_alice {a : Deciding} (n : a.now [] 0 1 .manage) : a.Unopposed busy 1 0 none := .first 0 n fun x => by
-  rcases x with ⟨s, _, _, m, _, b⟩ | ⟨s, _, _, _, _, _, l, m, _, _, b, _, nl, _⟩
+  rcases x with ⟨s, _, _, m, _, b⟩ | ⟨s, _, _, _, _, _, l, m, _, _, b, _, nl, _⟩ | ⟨s, m, _, ⟨_, _, b⟩ | ⟨_, _, _, b⟩⟩
   · rcases in_busy m.1 with rfl | rfl <;> cases b
   · rcases in_busy m.1 with rfl | rfl <;> cases b
+  · rcases in_busy m with rfl | rfl <;> cases b
+  · rcases in_busy m with rfl | rfl <;> cases b
 /-- Everybody is shown as open until she has said something more. That is wrong, because nobody ever spoke against Alice, and it is all that is wrong. -/
 noncomputable def jumpy (g : Grouping) : Deciding := uneasy (fun _ _ _ => True) (CrossedThere Harsh True) g
 theorem jumpy_alone (g : Grouping) : OnlyFrank (jumpy g) .certain := by
@@ -973,7 +1047,7 @@ theorem stubborn_refused (g : Grouping) : ((stubborn g).Lawful ∧ (stubborn g).
     by_cases k0 : k = .cause
     · subst k0; exact uneasy_cause
     exact uneasy_keeps k k0 k1 n1 n2
-  · obtain ⟨l, _, no⟩ := H (h := busy) (p := 1) (fun _ => 0) busy_timely fun _ _ => trivial
+  · obtain ⟨l, _, no⟩ := H (h := busy) (p := 1) (fun _ => 0) [] busy_timely fun _ _ => trivial
     obtain ⟨s, t, hs, ht, z1, z2, z3, z4, z5, z6, z7, _⟩ := busy_crossed (q := False)
     exact no 0 ⟨rfl, .inl rfl, trivial, s, t, ⟨⟨List.mem_append_right _ hs.1.1, hs.1.2⟩, hs.2⟩, ⟨⟨List.mem_append_right _ ht.1.1, ht.1.2⟩, ht.2⟩, z1, z2, z3, z4, z5, z6, z7, False.elim⟩
 /-- Whoever else manages has to wait, but for those whom she let in by a word that names no place. All that was said is that Dana is in and that Eve is. -/
@@ -990,8 +1064,9 @@ theorem touchy_alone (g : Grouping) : OnlyFrank (touchy g) .calm := by
     have pr : ∀ {s : Record}, s = danaIn ∨ s = eveIn → (touchy g).Proper (l.map .record) s .manage := fun {s} o =>
       first_says (g := g) (a := touchy g) (l := l) (fun _ _ _ => trivial) rfl (by rcases o with rfl | rfl <;> rfl) (fun r m => by cases List.mem_singleton.mp m; rcases o with rfl | rfl <;> simp [target, carolIn, danaIn, eveIn, g.manage])
         (fun r m _ => by cases List.mem_singleton.mp m; rcases o with rfl | rfl <;> exact .head _) (by rcases o with rfl | rfl <;> decide) fun r m => by cases List.mem_singleton.mp m; rcases o with rfl | rfl <;> decide
+    have no_heir : ∀ s : Record, s = danaIn ∨ s = eveIn → ¬ (touchy g).Succeeds (l.map .record) s := fun s o ⟨t, _, _, _, m, b, _⟩ => by cases only m.1; cases b
     have un := (H (h := l.map .record) (p := 1) (timely_all (by decide)) ⟨fun _ o => calm_ o.2.2.2, fun _ _ a b => a.trans b.symm⟩).2 danaIn eveIn .manage .manage (Nat.le_refl 1) (pr (.inl rfl)) (pr (.inr rfl)) (by decide) (by decide)
-      (fun v e => by cases e; trivial) fun v e => by cases e; trivial
+      (fun v e => by cases e; rfl) (fun v e => by cases e; rfl) (no_heir _ (.inl rfl)) (no_heir _ (.inr rfl))
     have at_ : ∀ {r}, At (.record eveIn :: .record danaIn :: l.map .record) 1 r → r = eveIn ∨ r = danaIn ∨ r = carolIn := fun x => (old_or x).imp id fun x => (old_or x).imp id fun x => only x.1
     refine un.1 1 ⟨rfl, ?_, ⟨by decide, fun ⟨s, t, hs, b⟩ => ?_⟩, danaIn, eveIn, ⟨⟨.tail _ (.head _), rfl⟩, rfl⟩, ⟨⟨.head _, rfl⟩, rfl⟩, rfl, rfl, ⟨_, rfl, rfl⟩, ⟨_, rfl, rfl⟩, by decide,
       ⟨fun z => by simp [Record.heeds, danaIn, eveIn, Record.honours] at z, fun z => by simp [Record.heeds, danaIn, eveIn, Record.honours] at z⟩, trivial, fun _ u hu _ _ z => ?_⟩
@@ -1001,7 +1076,7 @@ theorem touchy_alone (g : Grouping) : OnlyFrank (touchy g) .calm := by
     · rcases at_ hu with rfl | rfl | rfl <;> simp [Record.heeds, danaIn, eveIn, carolIn, Record.honours] at z
   by_cases k1 : k = .certain
   · subst k1; intro _ _ _ _ _ un
-    have S : Akin (ranks g) (touchy g) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id⟩
+    have S : Akin (ranks g) (touchy g) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id, fun _ => id, id⟩
     refine ⟨ranks_certain (S.unopposed un), fun o => ?_⟩
     cases un with
     | first _ is => rcases is with e | ⟨_, _, r, st, _⟩; exact o.2.2.1.1 e; exact nomatch st.1.here.1.1
@@ -1050,7 +1125,7 @@ theorem stranger_opens (g : Grouping) : let h : List Fact := [.record saysShe, .
   · by_cases k1 : k = .calm
     · subst k1; intro h p _ un
       have no : ¬ SelfMade h p := fun c => un.1 0 ⟨rfl, .inl rfl, trivial, c⟩
-      refine ⟨fun s x pr _ => uneasy_shut (self_more (uneasy_proper pr) no), fun s t x y _ rs rt n1 n2 ms mt => uneasy_shut ?_⟩
+      refine ⟨fun s x pr _ _ => uneasy_shut (self_more (uneasy_proper pr) no), fun s t x y _ rs rt n1 n2 ms mt _ _ => uneasy_shut ?_⟩
       rintro ⟨a, b, ha, hb, w, a0, ⟨k, l, ba⟩, ⟨v, m, bb⟩, z1, z2⟩
       -- Whoever ends that somebody manages did not say so mildly, so that was there before. And the other one had heard of it.
       have mild : ∀ {r : Record}, r.mild → b = r → False := fun m e => m _ (e ▸ bb)
@@ -1082,16 +1157,17 @@ theorem stranger_opens (g : Grouping) : let h : List Fact := [.record saysShe, .
     `forgetful` (in `RanksBreak`) keeps all of these as well. So nothing but `Narrow` refuses it. -/
 theorem forgetful_frank (g : Grouping) : ∀ k : FrankLaw, k.holds (forgetful g) := by
   have F := ranks_frank g
-  have S : Akin (ranks g) (forgetful g) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id⟩
+  have S : Akin (ranks g) (forgetful g) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id, fun _ => id, id⟩
   intro k
   by_cases z : k.managers = true
   · exact S.keeps rfl rfl F k z
   cases k <;> first | exact (z rfl).elim | dsimp only [FrankLaw.holds]
-  · exact @F.room
+  · exact @F.floor
   · exact @F.measured
+  · exact @F.before
   · exact @F.testimony
   · intro _ _; exact S.stranger F id
-  · exact @F.about
+  · intro _ _ _ _; exact S.about F id
   · intro _; exact S.source F And.left rfl
   · intro h r x pl o
     refine o.elim (F.patient pl) fun ⟨_, k, s, _, ek, cs, _, ab, _, ns, _⟩ => .inr ?_
@@ -1099,12 +1175,49 @@ theorem forgetful_frank (g : Grouping) : ∀ k : FrankLaw, k.holds (forgetful g)
     exact ⟨s, _, y, l, cs.here.1, b, cs.here.2, .inl ⟨k, ek, .about s ab⟩⟩
   · intro h s r x ac e no m ro u
     exact (Classical.em (Forgot g h r x)).elim .inr fun f => .inl (F.over ac e no (fun y => m ⟨y, f⟩) ro u)
-  · exact @F.housed
+  · exact S.housed rfl F
+  · exact @F.mine
+
+/-! ### A removal makes room
+
+    What somebody did uses up their room only as long as they may do it. Mallory had filled hers with a hundred thousand letters, and what came after that was refused. Then Alice puts her out and lists the first ones, and the refused ones count, because there is room again. -/
+noncomputable def airy (a : Deciding) : Deciding := { a with once := fun h r => a.once h r ∧ a.may h r .add }
+theorem airy_lawful (L : a.Lawful) : (airy a).Lawful := { L with
+  near := fun g => ⟨(L.near g).1, fun r e => have x := (L.near g).2.1 r e; ⟨x.1, and_congr x.2 (x.1 .add).1⟩, (L.near g).2.2⟩
+  quiet := fun {_ _ _ x} w no => have q := L.quiet w no; ⟨q.1, q.2.1, fun e => by subst e; exact and_congr (q.2.2 rfl) q.1⟩
+  still := fun act te => have q := L.still act te; ⟨q.1, fun r => ⟨(q.2.1 r).1, and_congr (q.2.1 r).2 ((q.2.1 r).1 .add).1⟩, q.2.2⟩ }
+theorem airy_alone : OnlyFrank (airy (ranks .today)) .before := by
+  refine ⟨airy_lawful (ranks_lawful _), ?_, fun H => ?_, ?_⟩
+  · have W := ranks_writes .today; exact ⟨fun ti n no pr => W.cited ti n no (as_is pr), fun ti b t nx pl n no pr => W.said ti b t nx pl n no (as_is pr), able_ranks (b := airy (ranks .today)) (g := .today) (fun pr => as_is pr) rfl rfl rfl rfl (fun _ => id), W.listed,
+      fun ti hd b sp si pr un li il lists => W.spared ti hd b sp si (as_is pr) un li (fun n m => (il n m).imp id (harmless_to (a := ranks .today) (b := airy (ranks .today)) (fun _ _ => id) fun _ => id)) lists,
+      fun b e no => (held_to (b := airy (ranks .today)) W.held rfl rfl rfl rfl (fun _ _ => id) id id) b e no, W.shared, fun ti b pr un tn r y no nt => W.joins ti b (as_is pr) un tn r y no nt, W.narrow⟩
+  · let l : List Record := [bobIn, bobTypes]
+    have o := out_by (g := .today) (h := l.map .record) (s := bobOut) (x := .add) rfl rfl rfl (by decide) (by decide) rfl fun r a =>
+      (by decide : ∀ r ∈ l, bobOut.name ∉ r.under ++ r.heard) r (listed_here a)
+    refine o.2.2 bobTypes rfl rfl nofun ((H (h := l.map .record) (s := bobOut) (r := bobTypes) rfl).mpr ⟨?_, ?_⟩).2
+    · exact .inr ⟨.add, bobIn, rfl, .first _ ⟨⟨.head _, rfl⟩, rfl⟩ ⟨2, .add, rfl, by decide⟩ rfl, ⟨rfl, by decide⟩, rfl, .head _⟩
+    · exact in_by (l := l) (s := bobIn) (k := .add) (.head _) rfl rfl rfl (by decide) rfl rfl rfl (by decide) (by decide) _ fun c e => by cases e; exact .inl (by decide)
+  have F := ranks_frank .today
+  have S : Akin (ranks .today) (airy (ranks .today)) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id, fun _ => id, id⟩
+  intro k ne
+  by_cases z : k.managers = true
+  · exact S.keeps rfl rfl F k z
+  cases k <;> first | exact (z rfl).elim | dsimp only [FrankLaw.holds]
+  · exact @F.floor
+  · exact @F.measured
+  · cases ne rfl
+  · exact @F.testimony
+  · intro _ _; exact S.stranger F id
+  · intro _ _ _ _; exact S.about F id
+  · intro _; exact S.source F id rfl
+  · exact @F.patient
+  · exact @F.over
+  · exact S.housed rfl F
   · exact @F.mine
 
 /-- **Each of them forbids something that no other law forbids.** (For a device it is every other law but `Able`, which asks for one too. What `shown` and `turns` forbid is `hushed`, further down, and what `mends` forbids is `stubborn`, which `certain` refuses as well.) -/
 theorem each_frank_alone (g : Grouping) : ∀ l : FrankLaw, l ≠ .housed → l ≠ .shown → l ≠ .turns → l ≠ .mends → ∃ a, OnlyFrank a l
-  | .room, _, _, _, _ => ⟨_, full_alone g⟩ | .measured, _, _, _, _ => ⟨_, moody_alone g⟩ | .testimony, _, _, _, _ => ⟨_, loud_alone g⟩ | .stranger, _, _, _, _ => ⟨_, wordy_alone g⟩ | .about, _, _, _, _ => ⟨_, nosy_alone g⟩
+  | .floor, _, _, _, _ => ⟨_, full_alone g⟩ | .measured, _, _, _, _ => ⟨_, moody_alone g⟩ | .before, _, _, _, _ => ⟨_, airy_alone⟩ | .testimony, _, _, _, _ => ⟨_, loud_alone g⟩ | .stranger, _, _, _, _ => ⟨_, wordy_alone g⟩ | .about, _, _, _, _ => ⟨_, nosy_alone g⟩
   | .source, _, _, _, _ => ⟨_, lenient_alone⟩ | .patient, _, _, _, _ => ⟨_, hurried_alone g⟩ | .over, _, _, _, _ => ⟨_, gentle_alone g⟩ | .mine, _, _, _, _ => ⟨_, grabby_alone g⟩ | .whose, _, _, _, _ => ⟨_, squatter_alone g⟩
   | .cause, _, _, _, _ => ⟨_, undecided_alone g⟩ | .calm, _, _, _, _ => ⟨_, touchy_alone g⟩ | .certain, _, _, _, _ => ⟨_, jumpy_alone g⟩
   | .housed, n, _, _, _ => absurd rfl n | .shown, _, n, _, _ => absurd rfl n | .turns, _, _, n, _ => absurd rfl n | .mends, _, _, _, n => absurd rfl n
@@ -1220,29 +1333,30 @@ def twoOfThem : Equals.Choice := { first := [0, 1], some := by simp }
 /-- It keeps all the other laws about what it says of itself. -/
 theorem hushed_frank : ∀ k : FrankLaw, k ≠ .shown → k ≠ .turns → k.holds (hushed (Equals.equal twoOfThem)) := by
   have F := Equals.equal_frank twoOfThem
-  have S : Akin (Equals.equal twoOfThem) (hushed (Equals.equal twoOfThem)) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id⟩
+  have S : Akin (Equals.equal twoOfThem) (hushed (Equals.equal twoOfThem)) := ⟨rfl, rfl, rfl, rfl, id, id, rfl, id, id, fun _ => id, id⟩
   -- Nobody owns it, so that is never open.
   have nobodys_ : ∀ {h p o}, (Equals.equal twoOfThem).owner h p o → o = none := fun {h p o} ⟨_, l, _, x, a⟩ => by
     have n := Ecrdt.Equal.ends_nobody (Ecrdt.Equal.goes_nobody (Ecrdt.Equal.start_nobody (w := Equals.signed twoOfThem (At h p)) (show twoOfThem.owner = none from rfl) (· ∈ twoOfThem.first)) l.1) x
     cases o with | none => rfl | some v => exact absurd ((a v).mpr rfl) (n v)
   intro k ne nt; cases k <;> dsimp only [FrankLaw.holds]
-  · exact @F.room
+  · exact @F.floor
   · exact @F.measured
+  · exact @F.before
   · exact @F.testimony
   · intro _ _; exact S.stranger F id
-  · exact @F.about
+  · intro _ _ _ _; exact S.about F id
   · intro _; exact S.source F id rfl
   · exact @F.patient
   · exact @F.over
-  · exact @F.housed
+  · exact S.housed rfl F
   · exact @F.mine
-  · exact ⟨F.whose.1, F.whose.2.1, fun o => Akin.heir (a := Equals.equal twoOfThem) (b := hushed (Equals.equal twoOfThem)) rfl (F.whose.2.2 o)⟩
+  · exact ⟨F.whose.1, F.whose.2.1, fun o => S.heir (F.whose.2.2 o)⟩
   · intro _ _ o; exact o.elim (fun ⟨_, o⟩ => o.elim) fun o => have ⟨s, t, ms, mt, z⟩ := F.cause (.inr o); ⟨s, t, S.moves ms, S.moves mt, z⟩
-  · intro _ _ _ _; exact ⟨fun _ _ _ _ => ⟨fun _ => id, fun _ _ a b => (nobodys_ a).trans (nobodys_ b).symm⟩, fun _ _ _ _ _ _ _ _ _ _ _ => ⟨fun _ => id, fun _ _ a b => (nobodys_ a).trans (nobodys_ b).symm⟩⟩
+  · intro _ _ _ _; exact ⟨fun _ _ _ _ _ => ⟨fun _ => id, fun _ _ a b => (nobodys_ a).trans (nobodys_ b).symm⟩, fun _ _ _ _ _ _ _ _ _ _ _ _ _ => ⟨fun _ => id, fun _ _ a b => (nobodys_ a).trans (nobodys_ b).symm⟩⟩
   · cases ne rfl
   · cases nt rfl
   · intro _ _ _ _ ti un; exact ⟨(F.certain ti (S.unopposed un)).1, id⟩
-  · intro _ _ _ _ _; exact ⟨[], fun _ m => absurd m List.not_mem_nil, fun _ => id⟩
+  · intro _ _ _ _ _ _; exact ⟨[], fun _ m => absurd m List.not_mem_nil, fun _ => id⟩
 def aliceEnds : Record := { name := 1, who := 0, part := everywhere, body := .says (.stop 1 .manage []) }
 def bobEnds : Record := { name := 2, who := 1, part := everywhere, body := .says (.stop 0 .manage []) }
 theorem ends_other_ {s : Record} {v w : Who} (mv : v ∈ [0, 1]) (ne : w ≠ v) (e : s = { name := s.name, who := v, part := everywhere, body := .says (.stop w .manage []) }) : (Equals.equal twoOfThem).ends [.record s] s w everywhere .manage := by

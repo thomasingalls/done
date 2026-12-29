@@ -53,15 +53,16 @@ theorem noisy {cs : List S} {s : Point S} (row : cs.Pairwise fun a b => w.after 
     (fix : ∀ vs r K, (∃ e, Ends w r K e) → (∀ e e', Ends w r K e → Ends w r K e' → ∀ p, (e.has p ↔ e'.has p) ∧ (e.owner p ↔ e'.owner p)) → (∀ e, Ends w r K e → I vs e) → I vs (r.fix w K))
     (base : I cs s.roll) : ∀ e, Comes w B s e → I [] e := by
   let At := fun u : Point S => ∃ a b, cs = a ++ b ∧ I b u.roll ∧ (∀ v ∈ b, ¬ u.done v) ∧ ∀ n, Live w B u n → n ∈ b ∨ T n
-  have leg : ∀ {u : Point S}, At u → ∀ K : S → Prop, (∀ n, K n → Live w B u n) → (∀ c y, K c → Live w B u y → ¬ K y → Before w B u.roll c y) →
+  have leg : ∀ {u : Point S}, At u → ∀ K : S → Prop, (∀ n, K n → Live w B u n) → (∀ c y, K c → Live w B u y → ¬ K y → Before w B (Live w B u) u.roll c y) →
       ∃ a b, cs = a ++ b ∧ (∀ e, Ends w u.roll K e → I b e) ∧ (∀ v ∈ b, ¬ u.done v ∧ ¬ K v) ∧ ∀ n, Live w B u n → ¬ K n → n ∈ b ∨ T n := by
     rintro u ⟨a0, b, rfl, ib, nd, lv⟩ K sub bef
     have mb : ∀ v ∈ b, v ∈ a0 ++ b := fun v m => List.mem_append_right _ m
     have pw := (List.pairwise_append.mp row).2.1
     obtain ⟨a, b', rfl, h1, h2⟩ := cut (L := Live w B u) (K := K) b pw (fun x mx y my yx ky lx => Classical.byContradiction fun no => by
-      rcases bef y x ky lx no with h | h
+      rcases bef y x ky lx no with h | h | h
       · exact yx.2 h.1
-      · exact h.2.1 yx.1) sub
+      · exact h.2 (.own _ _ yx.1)
+      · exact h.2.1 (.own _ _ yx.1)) sub
     have live : ∀ v ∈ a ++ b', w.does v ≠ .nothing → (u.roll.may v ∨ ∃ g, K g ∧ w.lets g (w.by_ v) ∧ w.knows v g) → Live w B u v := fun v m d h =>
       h.elim (.on v (here v (mb v m)) (nd v m) d) fun ⟨g, kg, le, k⟩ => .through v g (here v (mb v m)) (nd v m) d (sub g kg) le k
     refine ⟨a0 ++ a, b', (List.append_assoc ..).symm, fun e ⟨o, ho, he⟩ => ?_, fun v m => ⟨nd v (List.mem_append_right _ m), h2 v m⟩, fun n l nk => ?_⟩

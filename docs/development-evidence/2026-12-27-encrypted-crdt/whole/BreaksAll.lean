@@ -109,10 +109,10 @@ theorem each_line_breaks {a : Deciding} (law : a.Lawful) (b : Begins a) : ∀ x 
 theorem for_all_three : (∀ x : Line, ∃ d L, d.Lawful ∧ (d = ranked ∨ d = narrow ranked) ∧ ¬ x.holds (fun _ => ledger) d ways L) ∧ (∀ x : Line, ∃ d L, d.Lawful ∧ (d = ranks .each ∨ d = narrow (ranks .each)) ∧ ¬ x.holds (fun _ => ledger) d ways L) ∧
     ∀ k o, ∀ x : Line, ∃ d L, d.Lawful ∧ (d = Equals.equal (Equals.one k o) ∨ d = narrow (Equals.equal (Equals.one k o))) ∧ ¬ x.holds (fun _ => ledger) d ways L :=
   ⟨each_line_breaks ranked_lawful ranked_begins, each_line_breaks (ranks_lawful _) (ranks_begins _), fun k o => each_line_breaks (Equals.equal_lawful _) (Equals.equal_begins k o)⟩
-/-- **The other seven, and one about all kinds of data at once.** None of them speaks of one library. -/
+/-- **The other six, and one about all kinds of data at once.** None of them speaks of one library. -/
 theorem others_break : (¬ TYPE_18 fun K => byKind K ranked ways) ∧ (∃ K, ¬ SET_2_ K (fun c i => (∃ m, Lies K ways c i m) ∧ ∀ r n e s, Did c r n e → e.does = .hide s → i ∉ s.these) (Covers K ways · .hide)) ∧
     (¬ TYPE_12_ (fun _ => ledger) (CoversByMaker fun _ => ledger)) ∧ ¬ SECRET_12_ (fun _ => ledger) ways (Stays (fun _ => ledger) ways) ∧ (¬ RIGHTS_1_ (fun _ => ledger) (fun c d i => Covers (fun _ => ledger) ways c .hide d i ∧ ¬ Lifted c d i) (Wipes (fun _ => ledger) ways)) ∧
-    ¬ RIGHTS_30 ranked ∧ ¬ RIGHTS_34 ranked 0 (· = 2) ∧ ¬ FORGET_26 ranked :=
+    (∀ named code, ¬ RIGHTS_30 named code ranked) ∧ ¬ FORGET_26 ranked :=
   ⟨byKind_breaks_TYPE_18 ranked_lawful ranked_begins, ⟨fun _ => { ledger with put := .nothing }, onlyNamed_breaks_SET_2 rfl rfl⟩, byMaker_breaks_TYPE_12, stays_breaks_SECRET_12 nofun, anybodyCuts_breaks_RIGHTS_1,
-    ranks_break_RIGHTS_30 _, ranks_break_RIGHTS_34 _, always_counts_breaks_FORGET_26 ranked_lawful ranked_begins⟩
+    fun _ _ => ranks_break_RIGHTS_30 _ _ _, always_counts_breaks_FORGET_26 ranked_lawful ranked_begins⟩
 end Ecrdt.One

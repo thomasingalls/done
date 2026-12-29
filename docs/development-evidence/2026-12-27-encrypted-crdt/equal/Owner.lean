@@ -74,26 +74,26 @@ include few changes one row new
 
     As long as somebody manages alone nobody else can confirm anything. They have to be honest then. -/
 theorem fixed_row (conf : ∀ a c b, cs = a ++ c :: b → let r := a.foldl (Roll.step w) (start w first).roll
-      Firm r H (fun p => ∃ m, A m ∧ w.by_ m = p ∧ w.knows m c) (fun _ => False) ∨ Closed w ∧ ∃ p, H p ∧ ∀ q, r.has q → q = p)
+      Firm r H (fun p => ∃ m, A m ∧ w.by_ m = p ∧ w.knows m c ∧ w.own m) (fun _ => False) ∨ ∃ p, H p ∧ ∀ q, r.has q → q = p)
     (honest : ∀ m, T m → H (w.by_ m) → ∀ n, A n → w.knows m n) (out : ∀ m, T m → ¬ (cs.foldl (Roll.step w) (start w first).roll).has (w.by_ m)) :
     Shown w (Both A T) first (cs.foldl (Roll.step w) (start w first).roll).has (cs.foldl (Roll.step w) (start w first).roll).owner :=
   still_out few ((in_a_row_all cs (start w first) (fun c m => ⟨((changes c).mp m).1, id, ((changes c).mp m).2, one c m⟩) row (fun n l => (changes n).mpr ⟨l.here, l.change⟩) fun a c b e => conf a c b e).weaken
     fun r e => by rw [e]; exact ⟨rfl, rfl⟩) new honest out
 /-- **One confirmation by the owner is enough, for good.** The owner is honest, and has signed something that names all that was done. Nobody else has confirmed anything. Then whoever is out can sign whatever they like,
     a year later, however many they are, and with whatever friends they had let in when they still managed. -/
-theorem owner_fixes (own : w.owner = some o) (hf : first o) (never : ∀ n, A n → w.by_ n = o → w.does n ≠ .out o ∧ (∀ p, w.does n ≠ .hand p) ∧ ∀ l, w.does n = .these l → o ∈ l) {z : S} (az : A z) (his : w.by_ z = o)
+theorem owner_fixes (own : w.owner = some o) (hf : first o) (never : ∀ n, A n → w.by_ n = o → w.does n ≠ .out o ∧ (∀ p, w.does n ≠ .hand p) ∧ ∀ l, w.does n = .these l → o ∈ l) {z : S} (az : A z) (his : w.by_ z = o) (self : w.own z)
     (all : ∀ c ∈ cs, w.knows z c) (out : ∀ m, T m → ¬ (cs.foldl (Roll.step w) (start w first).roll).has (w.by_ m)) : Shown w (Both A T) first (cs.foldl (Roll.step w) (start w first).roll).has (· = o) := by
   have i0 : Owns w A o (start w first).roll := ⟨fun p => ⟨fun h => by have := h.1; rw [own] at this; cases this; rfl, fun e => by rw [e]; exact ⟨own, hf⟩⟩, hf, fun _ => False.elim⟩
   have sub : ∀ {a b}, cs = a ++ b → ∀ c ∈ a, A c := fun e c m => ((changes c).mp (by rw [e]; exact List.mem_append_left _ m)).1
   have i := fun {a b} (e : cs = a ++ b) => owns_steps never a _ (sub e) i0
   have last := i (a := cs) (b := []) (by simp)
-  have := fixed_row (H := (· = o)) few changes one row new (fun a c b e => .inl (.own (i e).own rfl ⟨z, az, his, all c (by rw [e]; simp)⟩)) (fun m tm e => absurd last.has (by rw [← e]; exact out m tm)) out
+  have := fixed_row (H := (· = o)) few changes one row new (fun a c b e => .inl (.own (i e).own rfl ⟨z, az, his, all c (by rw [e]; simp), self⟩)) (fun m tm e => absurd last.has (by rw [← e]; exact out m tm)) out
   rwa [show (cs.foldl (Roll.step w) (start w first).roll).owner = (· = o) from funext fun p => propext (last.own p)] at this
 end
 /-- **Two share a document, and it is Alice's** (compare `Cannot.two_alone`). She puts Mallory out. A year later he says that he had put her out first, and that he had let in a friend, and whatever else he likes. He is out, and
     nothing is open. Nobody had to confirm anything. -/
 theorem two_with_owner {alice mallory : Who} (ne : alice ≠ mallory) (own : w.owner = some alice) {x : S} (dx : w.does x = .out mallory) (bx : w.by_ x = alice) (few : Few T) (new : ∀ m, T m → ¬ w.knows x m)
-    (his : ∀ m, T m → w.by_ m ≠ alice) : Shows w (Both (· = x) T) (· ∈ [alice, mallory]) (· = alice) := by
+    (his : ∀ m, T m → w.by_ m ≠ alice) (self : w.own x) : Shows w (Both (· = x) T) (· ∈ [alice, mallory]) (· = alice) := by
   have r1 : ([x].foldl (Roll.step w) (start w (· ∈ [alice, mallory])).roll).has = (· = alice) := by
     have wo : Works w (· = x) (start w (· ∈ [alice, mallory])).roll.has (start w (· ∈ [alice, mallory])).roll x := by
       have m : ∀ p, (start w (· ∈ [alice, mallory])).roll.owner p ↔ p = alice := fun p => by
@@ -105,14 +105,14 @@ theorem two_with_owner {alice mallory : Who} (ne : alice ≠ mallory) (own : w.o
     funext p; simp only [Roll.says, start, opening, List.mem_cons, List.not_mem_nil, or_false, eq_iff_iff]
     exact ⟨fun h => h.2.resolve_right h.1, fun e => ⟨e ▸ ne, .inl e⟩⟩
   have := owner_fixes (w := w) (A := (· = x)) (cs := [x]) (first := (· ∈ [alice, mallory])) (few_both (few_one x) few) (fun n => by simp only [List.mem_singleton]; exact ⟨fun e => ⟨e, by rw [e, dx]; simp⟩, And.left⟩)
-    (by simp [dx]) (by simp) (fun n m e t => (show n = x from e) ▸ new m t) own (by simp) (fun n e _ => by rw [show n = x from e, dx]; simp [ne.symm]) (z := x) rfl bx (by simpa using w.self x)
+    (by simp [dx]) (by simp) (fun n m e t => (show n = x from e) ▸ new m t) own (by simp) (fun n e _ => by rw [show n = x from e, dx]; simp [ne.symm]) (z := x) rfl bx self (by simpa using w.self x)
     fun m t => by rw [r1]; exact his m t
   have s := shown_list this; rwa [r1] at s
 
 /-- **Two whom an owner leaves behind are enough to be rid of the third.** Alice owns it, and has died, or is away and has said nothing. Bob puts out Mallory (`x`), and Carol has signed something since (`c`). Then whatever Mallory
     and anybody else signs who is not one of the three, a year later, the three are there and nothing is open. Alice is not counted. If she were, three of the four would have to confirm it, and there are only two. -/
 theorem after_her {alice bob carol mallory : Who} (four : [alice, bob, carol, mallory].Nodup) (one : w.takes ≤ 1) (own : w.owner = some alice) {x c : S} (dx : w.does x = .out mallory) (dc : w.does c = .nothing) (bx : w.by_ x = bob)
-    (bc : w.by_ c = carol) (kc : w.knows c x) (few : Few T) (new : ∀ m, T m → ¬ w.knows x m ∧ ¬ w.knows c m) (his : ∀ m, T m → w.by_ m ∉ [alice, bob, carol]) :
+    (bc : w.by_ c = carol) (kc : w.knows c x) (few : Few T) (new : ∀ m, T m → ¬ w.knows x m ∧ ¬ w.knows c m) (his : ∀ m, T m → w.by_ m ∉ [alice, bob, carol]) (they : w.own x ∧ w.own c) :
     Shows w (Both (· ∈ [x, c]) T) (· ∈ [alice, bob, carol, mallory]) (· ∈ [alice, bob, carol]) := by
   simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or, not_false_eq_true, List.nodup_nil, and_true] at four
   obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5⟩, h6⟩ := four
@@ -128,8 +128,8 @@ theorem after_her {alice bob carol mallory : Who} (four : [alice, bob, carol, ma
     funext p; show (p ≠ mallory ∧ r.has p) = _; rw [rh]; simp only [List.mem_cons, List.not_mem_nil, or_false, eq_iff_iff]
     exact ⟨fun ⟨a, b⟩ => b.imp id fun b => b.imp id fun b => b.resolve_right a, fun b => ⟨by rcases b with e | e | e <;> rw [e] <;> assumption, b.imp id fun b => b.imp id .inl⟩⟩
   have mem : ∀ {n}, n ∈ [x, c] → n = x ∨ n = c := fun k => by simpa using k
-  have conf : Firm r (· ∈ [alice, bob, carol]) (fun p => ∃ n, n ∈ [x, c] ∧ w.by_ n = p ∧ w.knows n x) fun _ => False := by
-    have silent : ¬ ∃ n, n ∈ [x, c] ∧ w.by_ n = alice ∧ w.knows n x := by
+  have conf : Firm r (· ∈ [alice, bob, carol]) (fun p => ∃ n, n ∈ [x, c] ∧ w.by_ n = p ∧ w.knows n x ∧ w.own n) fun _ => False := by
+    have silent : ¬ ∃ n, n ∈ [x, c] ∧ w.by_ n = alice ∧ w.knows n x ∧ w.own n := by
       rintro ⟨n, k, b, _⟩
       rcases mem k with rfl | rfl
       · exact h1 (b.symm.trans bx)
@@ -142,8 +142,8 @@ theorem after_her {alice bob carol mallory : Who} (four : [alice, bob, carol, ma
       · simpa using k
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at k
       rcases k with rfl | rfl
-      · exact ⟨⟨(rh _).mpr (by simp), fun o => absurd ((m _).mp o).symm h1⟩, x, by simp, bx, w.self x⟩
-      · exact ⟨⟨(rh _).mpr (by simp), fun o => absurd ((m _).mp o).symm h2⟩, c, by simp, bc, kc⟩
+      · exact ⟨⟨(rh _).mpr (by simp), fun o => absurd ((m _).mp o).symm h1⟩, x, by simp, bx, w.self x, they.1⟩
+      · exact ⟨⟨(rh _).mpr (by simp), fun o => absurd ((m _).mp o).symm h2⟩, c, by simp, bc, kc, they.2⟩
     · rintro ⟨_, y, _, _, nd, k, _, two⟩
       have all : ∀ p ∈ y, p = mallory := fun p mp => by
         have ⟨⟨a, _⟩, b⟩ := k p mp; have b := b.resolve_left id
@@ -160,7 +160,9 @@ theorem after_her {alice bob carol mallory : Who} (four : [alice, bob, carol, ma
       | _ :: _, e => simp at e) (fun u t h => absurd h (his u t)) fun u t h => his u t (by rw [r1] at h; exact h)
   have s := shown_list res; rwa [r1] at s
 
-/-! ## Handing over -/
+/-! ## Handing over
+
+    That is what the rule does. The library puts every word aside by which an owner hands on, because nobody else has to confirm it (`../whole/Handing.lean`). -/
 
 /-- **An owner hands their place to somebody, who takes it** (RIGHTS-34). The offer alone changes nothing, and once it is taken the document is theirs. The old owner still manages, as everybody else does, and from then on can be put
     out. (An offer can be made long before it is needed, and taken when the owner has died, RIGHTS-15. Until it is taken the owner can take it back by making another, or one to themselves.) -/
@@ -233,9 +235,15 @@ theorem free_live {t : Point S} (n : S) : Live w.free A t n ↔ Live w A t n := 
   · intro l; induction l with | on n a b c d => exact .on n a b c d | through n g a b c _ d e ih => exact .through n g a b c ih d e
 theorem free_first {t : Point S} {K : S → Prop} : First w.free A t K ↔ First w A t K := by
   have lv := @free_live S w A t
+  have eL : Live w.free A t = Live w A t := funext fun n => propext (lv n)
+  have past : ∀ {L : S → Prop} {n m : S}, Past w.free L n m ↔ Past w L n m := by
+    intro L n m; constructor <;> intro p <;> induction p with
+    | own n m k => exact .own n m k
+    | by_ n g m k l _ ih => exact .by_ n g m k l ih
+  have bef : ∀ c y, Before w.free A (Live w.free A t) t.roll c y ↔ Before w A (Live w A t) t.roll c y := fun c y => by rw [eL]; unfold Before; rw [past, past]; exact .rfl
   constructor
-  · exact fun h => ⟨h.some, fun n k => (lv n).mp (h.live n k), fun c y k l n => h.before c y k ((lv y).mpr l) n, let ⟨e, x⟩ := h.can; ⟨e, free_ends.mp x⟩, fun e e' x x' => h.same e e' (free_ends.mpr x) (free_ends.mpr x')⟩
-  · exact fun h => ⟨h.some, fun n k => (lv n).mpr (h.live n k), fun c y k l n => h.before c y k ((lv y).mp l) n, let ⟨e, x⟩ := h.can; ⟨e, free_ends.mpr x⟩, fun e e' x x' => h.same e e' (free_ends.mp x) (free_ends.mp x')⟩
+  · exact fun h => ⟨h.some, fun n k => (lv n).mp (h.live n k), fun c y k l n => (bef c y).mp (h.before c y k ((lv y).mpr l) n), let ⟨e, x⟩ := h.can; ⟨e, free_ends.mp x⟩, fun e e' x x' => h.same e e' (free_ends.mpr x) (free_ends.mpr x')⟩
+  · exact fun h => ⟨h.some, fun n k => (lv n).mpr (h.live n k), fun c y k l n => (bef c y).mpr (h.before c y k ((lv y).mp l) n), let ⟨e, x⟩ := h.can; ⟨e, free_ends.mpr x⟩, fun e e' x x' => h.same e e' (free_ends.mp x) (free_ends.mp x')⟩
 theorem free_next {t : Point S} {K : S → Prop} : Next w.free A t K ↔ Next w A t K :=
   ⟨fun h => ⟨free_first.mp h.toFirst, fun K' k => h.least K' (free_first.mpr k)⟩, fun h => ⟨free_first.mpr h.toFirst, fun K' k => h.least K' (free_first.mp k)⟩⟩
 theorem free_with (t : Point S) (K : S → Prop) : t.with_ w.free K = t.with_ w K := by unfold Point.with_ Roll.fix; simp only [free_ends]

@@ -53,9 +53,13 @@ def Asked : Ecrdt.Cited → Option Record → Prop | none, none => True | some c
 omit d in
 theorem asked_covers {n m} (a : Asked n m) (r : Ecrdt.Rule) : (Ecrdt.Covers r n ↔ Covers (recorded r) m) ∧ (Ecrdt.CitedBy r n ↔ CitedBy (recorded r) m) ∧
     ∀ e : Ecrdt.Rule, (∃ c, n = some c ∧ c.act ∈ e.known) ↔ ∃ c, m = some c ∧ c.name ∈ known (recorded e) := by
-  match n, m, a with
-  | none, none, _ => exact ⟨⟨fun _ _ e => (by cases e), fun _ _ e => (by cases e)⟩, ⟨fun _ _ e => (by cases e), fun _ _ e => (by cases e)⟩, fun e => ⟨fun ⟨_, e, _⟩ => (by cases e), fun ⟨_, e, _⟩ => (by cases e)⟩⟩
-  | some c, some x, a =>
+  cases n with
+  | none => cases m with
+    | some x => exact a.elim
+    | none => exact ⟨⟨fun _ => none_some, fun _ => none_some⟩, ⟨fun _ => none_some, fun _ => none_some⟩, fun e => ⟨fun ⟨_, e, _⟩ => (by cases e), fun ⟨_, e, _⟩ => (by cases e)⟩⟩
+  | some c => cases m with
+    | none => exact a.elim
+    | some x =>
     obtain ⟨a1, a2⟩ := a
     have kn := fun q => (recorded_is q).2.2.2.2.1
     refine ⟨⟨fun f _ e => ?_, fun f _ e => ?_⟩, ⟨fun f _ e => ?_, fun f _ e => ?_⟩, fun q => ⟨fun ⟨_, e, i⟩ => ?_, fun ⟨_, e, i⟩ => ?_⟩⟩
@@ -227,15 +231,16 @@ theorem barred_today {w k n m} (as : Asked n m) : Ecrdt.Barred (olds l) w p k n 
         have t := (recorded_is q).2.2.2.2.2
         have := a.1.symm.trans t; cases this
         exact ⟨q, q.kind, (bk q mq pq).mpr b, (about_same d p mq).mpr ⟨pq, a⟩, e⟩
-    match n, m, as with
-    | none, none, _ => exact ⟨fun _ _ e => (by cases e), fun _ _ e => by cases e⟩
-    | some c, some x, as =>
-      obtain ⟨_, a2⟩ := as
+    cases n with
+    | none => cases m with
+      | none => exact ⟨fun _ => none_some, fun _ => none_some⟩
+      | some x => exact as.elim
+    | some c => cases m with
+      | none => exact as.elim
+      | some x =>
+      have a2 := as.2
       exact ⟨fun f _ e i hi => by cases e; exact (one i).mp (f c rfl i (a2 ▸ hi)), fun f _ e i hi => by cases e; exact (one i).mpr (f x rfl i (a2 ▸ hi))⟩
   · rw [about_same d p mq, (recorded_is q).2.1, (cv q).2.1]
     exact ⟨fun ⟨b, c, ⟨pq, a⟩, z⟩ => ⟨pq, (bk q mq pq).mp b, fun y => c ((cn q mq pq).mpr y), a, z⟩, fun ⟨pq, b, c, a, z⟩ => ⟨(bk q mq pq).mpr b, fun y => c ((cn q mq pq).mp y), ⟨pq, a⟩, z⟩⟩
 end
-#print axioms counts_today
-#print axioms allowed_today
-#print axioms barred_today
 end Ecrdt.One.Ranks

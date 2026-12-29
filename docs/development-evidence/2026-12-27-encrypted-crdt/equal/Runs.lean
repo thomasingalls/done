@@ -12,6 +12,8 @@ structure Said where
   heard : List Nat := []
   /-- And what of that this ending does not let stand. -/
   leaves : List Nat := []
+  /-- Signed by themselves, and not by an agent for them. -/
+  own : Bool := true
   deriving DecidableEq, Repr
 def Said.knows (n m : Said) : Bool := m.name == n.name || n.heard.contains m.name
 def Said.spares (n m : Said) : Bool := n.knows m && (m.name == n.name || !n.leaves.contains m.name)
@@ -19,7 +21,7 @@ theorem Said.spares_knows {n m : Said} (h : n.spares m = true) : n.knows m = tru
 /-- As `Rule` wants to have it. -/
 def signed (c : Choice := {}) : Signed Said :=
   { c with by_ := Said.by_, does := Said.does, knows := fun n m => n.knows m = true, self := fun n => by simp [Said.knows], spares := fun n m => n.spares m = true,
-           spares_self := fun n => by simp [Said.spares, Said.knows], early := fun _ _ h _ => Said.spares_knows h }
+           spares_self := fun n => by simp [Said.spares, Said.knows], early := fun _ _ h _ => Said.spares_knows h, own := fun n => n.own = true }
 
 def lets (g : Said) (p : Who) : Bool := match g.does with | .in_ q => p == q | .these l => l.contains p | _ => false
 def after (n m : Said) : Bool := n.knows m && !m.knows n
@@ -86,12 +88,18 @@ variable (c : Choice) (a : List Said)
 def rest (done : List Said) : List Said := a.filter fun n => n.does != .nothing && !done.contains n
 def grow (rs : List Said) (l : List Said) : List Said := rs.filter fun n => l.contains n || l.any fun g => lets g n.by_ && n.knows g
 def live (done : List Said) (r : Roll) : List Said := let rs := rest a done; Nat.repeat (grow rs) rs.length (rs.filter r.may)
-def went (p : Who) (c y : Said) : Bool := a.any fun m => m.by_ == p && m.knows c && !m.knows y
+def went (p : Who) (c y : Said) : Bool := a.any fun m => m.by_ == p && m.knows c && !m.knows y && m.own
 def sure (own : Option Who) (p q : Who → Bool) : Bool := match own with | some o => p o && !q o | none => false
 def says (r : Roll) (p q : Who → Bool) : Bool := let l := voices r r.has fun x => p x || q x; sure r.owner p q || !sure r.owner q p && most l p && !most l q
-def before (r : Roll) (x y : Said) : Bool := after y x || !y.knows x && !x.knows y && says r (went a · x y) (went a · y x)
+/-- `n` had heard of `m`, or names somebody's change among `l` that had, and so on: whoever names a change says that it was there, and with it all that it had heard. -/
+def reach (l : List Said) (n m : Said) : Bool :=
+  let step := fun (s : List Said) => l.filter fun g => s.contains g || s.any fun u => u.knows g
+  n.knows m || (Nat.repeat step l.length (l.filter fun g => n.knows g)).any fun g => g.knows m
+/-- `l` is what can still happen. -/
+def before (l : List Said) (r : Roll) (x y : Said) : Bool :=
+  after y x || reach l y x && !reach l x y || !reach l y x && !reach l x y && says r (went a · x y) (went a · y x)
 /-- All that has to go with this, because it does not come after it. -/
-def close (r : Roll) (l : List Said) (k : List Said) : List Said := l.filter fun y => k.contains y || k.any fun x => !before a r x y
+def close (r : Roll) (l : List Said) (k : List Said) : List Said := l.filter fun y => k.contains y || k.any fun x => !before a l r x y
 def same (l m : List Who) : Bool := l.all m.contains && m.all l.contains
 def settled (es : List Roll) : Bool := match es with | [] => false | e :: es => es.all fun d => same e.has d.has && e.owner == d.owner
 def shortest : List (List Said) → Option (List Said)
@@ -134,8 +142,8 @@ def nums (s : String) : List Nat := if s == "-" then [] else (s.splitOn ",").fil
 def read (line : String) : (List Who × Choice) × List Said :=
   match line.trimAscii.toString.splitOn "|" with
   | f :: rows => (match f.splitOn " " with | [f, k, o] => (nums f, ⟨k.toNat?.getD 1, o.toNat?⟩) | _ => (nums f, {}), rows.zipIdx.map fun (x, i) => match x.splitOn " " with
-    | b :: k :: w :: h :: l => ⟨i, b.toNat?.getD 0, match k with | "I" => .in_ ((nums w).headD 0) | "O" => .out ((nums w).headD 0) | "L" => .these (nums w) | "H" => .hand ((nums w).headD 0) | _ => .nothing, nums h, nums (l.headD "-")⟩
-    | _ => ⟨i, 0, .nothing, [], []⟩)
+    | b :: k :: w :: h :: l => ⟨i, b.toNat?.getD 0, match k with | "I" => .in_ ((nums w).headD 0) | "O" => .out ((nums w).headD 0) | "L" => .these (nums w) | "H" => .hand ((nums w).headD 0) | _ => .nothing, nums h, nums (l.headD "-"), true⟩
+    | _ => ⟨i, 0, .nothing, [], [], true⟩)
   | [] => (([], {}), [])
 end Ecrdt.Equal.Runs
 open Ecrdt.Equal.Runs in

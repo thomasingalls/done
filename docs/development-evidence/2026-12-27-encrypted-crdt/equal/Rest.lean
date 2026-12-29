@@ -88,9 +88,10 @@ theorem Rest.two_ways (h : Rest w A first r) {x y : S} (ax : ∀ n, A n → w.af
   have live : ∀ n, Live w (Both A F) t n ↔ F n := fun n => ⟨fun l => l.here.resolve_left fun a => none n (live_back fo.no l a), fun f =>
     .on n (.inr f) (fun d => na n f (goes_done g n d)) (f.elim (fun e => e ▸ cx) fun e => e ▸ cy) (f.elim (fun e => e ▸ mx) fun e => e ▸ my)⟩
   -- only the maker of each went on from it, and one is not enough
-  have open_ : ∀ {c c' : S}, F c → F c' → ¬ w.knows c c' → ¬ w.knows c' c → ¬ t.roll.owner (w.by_ c) → ¬ Before w (Both A F) t.roll c c' := by
-    rintro c c' fc fc' n1 n2 no (b | ⟨_, _, s⟩)
+  have open_ : ∀ {c c' : S}, F c → F c' → ¬ w.knows c c' → ¬ w.knows c' c → ¬ t.roll.owner (w.by_ c) → ¬ Before w (Both A F) (Live w (Both A F) t) t.roll c c' := by
+    rintro c c' fc fc' n1 n2 no (b | b | ⟨_, _, s⟩)
     · exact n2 b.1
+    · exact n2 (b.1.two fo.no (fun _ l => l.here) (fun n f => by rcases f with rfl | rfl <;> rcases fc with rfl | rfl <;> rcases fc' with rfl | rfl <;> first | exact .inl rfl | exact .inr rfl | exact absurd (w.self _) n1) fc rfl rfl)
     · have went : ∀ p, Went w (Both A F) p c c' → p = w.by_ c := by
         rintro p ⟨m, a | fm, b, k, nk⟩
         · exact absurd k (fo m c a fc).2

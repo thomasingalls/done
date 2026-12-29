@@ -23,7 +23,7 @@ theorem narrow_lawful (law : a.Lawful) : (narrow a).Lawful where
   quiet := law.quiet
   still act te := ⟨(law.still act te).1, (law.still act te).2.1, fun w p => ⟨rfl, ((law.still act te).2.2 w p).2⟩⟩
   steady := law.steady
-  bound _ _ _ _ := rfl
+  bound _ _ _ _ _ := rfl
   reading := law.reading
   somebody := law.somebody
   settled := law.settled

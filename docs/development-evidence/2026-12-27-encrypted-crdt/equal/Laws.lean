@@ -15,7 +15,7 @@ theorem above (l : List Nat) : ∃ N, ∀ n ∈ l, n < N := by
   induction l with
   | nil => exact ⟨0, fun _ m => nomatch m⟩
   | cons a l ih => obtain ⟨N, h⟩ := ih; exact ⟨N + a + 1, fun n m => (List.mem_cons.mp m).elim (fun e => by omega) fun m => by have := h n m; omega⟩
-theorem heeds_told {n m : Record} (k : n.heeds m) : m.name ∈ n.told := by unfold Record.told; exact List.mem_append_left _ (k.elim (fun k => List.mem_append_left _ (List.mem_append_right _ k)) (List.mem_append_right _))
+theorem heeds_told {n m : Record} (k : n.heeds m) : m.name ∈ n.told := by unfold Record.told; exact List.mem_append_left _ (List.mem_append_left _ (k.elim (fun k => List.mem_append_left _ (List.mem_append_right _ k)) (List.mem_append_right _)))
 theorem stays_told {n : Record} {m : Name} (k : m ∈ n.stays) : m ∈ n.told := by
   unfold Record.stays at k; unfold Record.told Record.honours Record.takesIn; split at k <;> rename_i b
   · rw [b]; simp [k]
@@ -65,12 +65,13 @@ def plus (c : Choice) (h : List Fact) (p : Part) (vs : List Record) : Signed Rec
   self _ := .inl (.inl rfl)
   spares n m := n = m ∨ Leaves (At h p) n m ∧ ((m = n ∨ m.heeds n) → n = m ∨ n.heeds m)
   spares_self _ := .inl rfl
+  own r := r.run = none
   early := fun n m s k => s.elim (.inl ∘ .inl) fun s => k.elim (.inl ∘ s.2) fun k => by
     have none_ := stays_none k.1
     rcases s.1 with s | ⟨_, _, _, s, _⟩ <;> rw [none_] at s <;> cases s
 section
 variable {vs : List Record}
-theorem plus_resigned (c : Choice) (h : List Fact) (p : Part) (vs : List Record) : Ecrdt.Equal.Resigned (signed c (At h p)) (plus c h p vs) := ⟨rfl, rfl, rfl, fun _ _ d => ⟨fun k => k.resolve_right fun k => d k.1, .inl⟩⟩
+theorem plus_resigned (c : Choice) (h : List Fact) (p : Part) (vs : List Record) : Ecrdt.Equal.Resigned (signed c (At h p)) (plus c h p vs) := ⟨rfl, rfl, rfl, fun _ _ d => ⟨fun k => k.resolve_right fun k => d k.1, .inl⟩, rfl⟩
 variable (N : New c h p vs)
 include N
 theorem New.after : ∀ v ∈ vs, ∀ n, At h (c.list p) n → (plus c h p vs).after v n := fun v mv n a => by
@@ -106,7 +107,7 @@ theorem plus_comes {e : Roll Record} : Comes (plus c h p vs) (At h (c.list p)) (
 theorem New.last {h' : List Fact} {us : List Record} (sub : ∀ u ∈ us, u ∈ vs) (more : ∀ r, At h' p r ↔ At h p r ∨ r ∈ vs ∧ r.doc = home ∧ r.part = p) (list : At h' (c.list p) = Both (At h (c.list p)) (· ∈ us)) (t : Point Record) :
     (Goes (plus c h p vs) (Both (At h (c.list p)) (· ∈ us)) (start (plus c h p vs) (· ∈ c.first)) t ∧ (∀ K, ¬ Next (plus c h p vs) (Both (At h (c.list p)) (· ∈ us)) t K) ↔ c.Last h' p t) ∧
       (c.Last h' p t → ∀ e, Ends (plus c h p vs) t.roll (Live (plus c h p vs) (Both (At h (c.list p)) (· ∈ us)) t) e ↔ c.End h' p t e) := by
-  have re : Ecrdt.Equal.Resigned (signed c (At h' p)) (plus c h p vs) := ⟨rfl, rfl, rfl, fun _ _ d => ⟨fun k => k.resolve_right fun k => d k.1, .inl⟩⟩
+  have re : Ecrdt.Equal.Resigned (signed c (At h' p)) (plus c h p vs) := ⟨rfl, rfl, rfl, fun _ _ d => ⟨fun k => k.resolve_right fun k => d k.1, .inl⟩, rfl⟩
   have l := Ecrdt.Equal.re_last re (A := Both (At h (c.list p)) (· ∈ us)) (P := fun _ => True) (D := Both (At h (c.list p)) (· ∈ us)) (fun _ _ _ _ => trivial) (fun n l m => by
     refine or_congr .rfl (and_congr_left fun _ => or_congr .rfl (exists_congr fun d => exists_congr fun _ => and_congr_left fun z => ?_))
     rw [more d]
@@ -223,11 +224,11 @@ theorem yes_mono {P Q : Roll Record → Prop} (up : ∀ t, c.Last h p t → (P t
   let ⟨t, l, ⟨e, en, k⟩, more⟩ := y; ⟨t, l, ⟨e, en, (up t l).2 e en k⟩, more.imp (fun a e en => (up t l).2 e en (a e en)) (up t l).1⟩
 /-- Managers and everybody else. It counts if it is made by somebody who has that right now, names what gave it to them, and all the words that they had heard. For who manages it takes somebody whose place is not open. Then what they say
     is not refused either, it waits (`equal_waits`). -/
-theorem equal_cited (c : Choice) : (equal c).Cited := fun {h r x} ti n no pr => by
+theorem equal_cited (c : Choice) : (equal c).Cited := fun {h r x} ti n no pr _ => by
   have N := new_one pr (list_near c r.part)
   have cited : ∀ {e : Roll Record} {y g t}, Gives (At h r.part) e r.who y g t → g.name ∈ (equal c).cites h r.who r.part y := by
     rintro e y g t ⟨a, _, l, d⟩
-    exact List.mem_filterMap.mpr ⟨.record g, a.1.1, by dsimp only; rw [d]; simp [a.2]⟩
+    exact List.mem_filterMap.mpr ⟨.record g, a.1.1, by dsimp only; rw [d]; simp [a.2, a.1.2]⟩
   have given : ∀ {y} {e : Roll Record}, y = x → (e.kept r ↔ e.has r.who) → (e.has r.who ∨ ∃ g t, Gives (At h r.part) e r.who y g t ∧ ∀ d l, Stops (At h r.part) e r.who y d l → g = d ∨ g.heeds d) →
       e.kept r ∨ ∃ g t, Gives (At h r.part) e r.who y g t ∧ (g.name ∈ r.under ∨ r.name ∈ t) ∧ ∀ d l, Stops (At h r.part) e r.who y d l → (g = d ∨ g.heeds d) ∨ r.name ∈ l := by
     rintro y e rfl o (h | ⟨g, t, gi, all⟩)
@@ -247,7 +248,7 @@ theorem equal_waits {h : List Fact} {r : Record} (may_be : c.Maybe h r.part (·.
 /-- The same record, said from another place, or with other names in the list of managers. -/
 theorem from_same (s : Record) (q : List Nat) : (s.from_ q).told = s.told ∧ (s.from_ q).name = s.name ∧ (s.from_ q).who = s.who ∧ (s.from_ q).part = s.part ∧ (s.from_ q).doc = s.doc ∧ (s.from_ q).heard = s.heard := by
   refine ⟨?_, rfl, rfl, rfl, rfl, rfl⟩
-  unfold Record.told Record.honours Record.takesIn Record.from_
+  unfold Record.told Record.honours Record.takesIn Record.speaksOf Record.from_
   cases b : s.body with
   | does _ => rfl
   | says v => cases v <;> rfl
@@ -262,7 +263,7 @@ theorem from_these (s : Record) (l : List Who) : (s.from_ []).managers ≠ .thes
     | stop _ x _ => cases x <;> nofun
     | _ => nofun
 /-- One more word by somebody who had heard everything splits nothing. -/
-theorem no_split {s : Record} (N : New c h p [s]) : ¬ Ecrdt.Equal.Splits (people c) (At h (c.list p)) s := fun ⟨_, b, _, hb, _, db, _, _, _, k⟩ => k (.inr (.inl (N.hears s (.head _) b hb (does_word db))))
+theorem no_split {s : Record} (N : New c h p [s]) : ¬ Ecrdt.Equal.Splits (people c) (At h (c.list p)) s := fun ⟨_, b, _, hb, _, db, _, _, _, k⟩ => k.1 (.inr (.inl (N.hears s (.head _) b hb (does_word db))))
 theorem at_both {s : Record} (d : s.doc = home) (e : s.part = p) : At (.record s :: h) p = Both (At h p) (· ∈ [s]) := by rw [at_more d e]; exact funext fun n => propext (Or.comm.trans (or_congr .rfl List.mem_singleton.symm))
 theorem at_one {s : Record} (r : Record) : At (.record s :: h) p r ↔ At h p r ∨ r ∈ [s] ∧ r.doc = home ∧ r.part = p :=
   ⟨fun a => (List.mem_cons.mp a.1.1).elim (fun e => .inr ⟨by cases e; exact .head _, a.1.2, a.2⟩) fun m => .inl ⟨⟨m, a.1.2⟩, a.2⟩, fun a => a.elim (fun a => ⟨⟨.tail _ a.1.1, a.1.2⟩, a.2⟩) fun ⟨m, d, e⟩ => ⟨⟨by cases List.mem_singleton.mp m; exact .head _, d⟩, e⟩⟩
@@ -308,7 +309,7 @@ theorem equal_said (c : Choice) : (equal c).Said := fun {h s v x} ti b t nx plai
       · exact absurd b2 ((far _ _).2 _)
       · rw [b'] at b2; cases b2; cases t'
       · rfl
-    exact (may_mute (other_same dn (fun q e => new_one pr' (by rw [← e]; exact .inl rfl)) _) fun t _ => ⟨.inl (far _ _), fun _ _ => .inl (far _ _)⟩).1.mpr (equal_cited c (r := s.from_ []) ti n nofun pr')
+    exact (may_mute (other_same dn (fun q e => new_one pr' (by rw [← e]; exact .inl rfl)) _) fun t _ => ⟨.inl (far _ _), fun _ _ => .inl (far _ _)⟩).1.mpr (equal_cited c (r := s.from_ []) ti n nofun pr' (from_bare [] (takes_bare (by assumption) (by assumption))))
 
 /-! ## There is somebody who can put anybody else out, and let anybody in -/
 
@@ -326,9 +327,10 @@ theorem signers_row {N : Nat} {q : Part} {on : Who → Device} {b : Body} : ∀ 
   | [], _ => .nil
   | d :: D, i => List.pairwise_cons.mpr ⟨fun r m => by have ⟨j, d, l, _, e⟩ := signers_are m; subst e; exact ⟨by show N + i < N + j; omega, List.mem_range.mpr (show N + i < N + j by omega)⟩, signers_row⟩
 /-- Everybody of `D` says the same as this, having heard it and each other. -/
-theorem together {s : Record} (pr : (equal c).Proper h s .manage) (at_ : s.part = c.list p) (ch : s.managers ≠ .nothing) (D : List Who) (on : Who → Device) :
-    ∃ vs : List Record, Agreeing D on s (vs.map .record) ∧ New c h p (s :: vs) ∧ Row (plus c h p (s :: vs)) (At h (c.list p)) (s :: vs) ∧ (∀ d ∈ D, ∃ v ∈ vs, v.who = d) ∧ ∀ v ∈ vs, v.who ∈ D ∧ v.body = s.body ∧ v.doc = home ∧ v.part = c.list p := by
-  obtain ⟨N, lt⟩ := above ((h.flatMap fun | .record r => r.name :: r.told | _ => []) ++ s.name :: s.told)
+theorem together {s : Record} (pr : (equal c).Proper h s .manage) (at_ : s.part = c.list p) (ch : s.managers ≠ .nothing) (E : List Name) (D : List Who) (on : Who → Device) :
+    ∃ vs : List Record, Agreeing E D on s (vs.map .record) ∧ New c h p (s :: vs) ∧ Row (plus c h p (s :: vs)) (At h (c.list p)) (s :: vs) ∧ (∀ d ∈ D, ∃ v ∈ vs, v.who = d) ∧ ∀ v ∈ vs, v.who ∈ D ∧ v.body = s.body ∧ v.doc = home ∧ v.part = c.list p := by
+  obtain ⟨N, lt'⟩ := above (E ++ ((h.flatMap fun | .record r => r.name :: r.told | _ => []) ++ s.name :: s.told))
+  have lt : ∀ n ∈ (h.flatMap fun | .record r => r.name :: r.told | _ => []) ++ s.name :: s.told, n < N := fun n m => lt' n (List.mem_append_right _ m)
   have old : ∀ r, Here h r → r.name < N ∧ ∀ n ∈ r.told, n < N := fun r a =>
     have m : ∀ n ∈ r.name :: r.told, n < N := fun n m => lt n (List.mem_append_left _ (List.mem_flatMap.mpr ⟨.record r, a.1, m⟩)); ⟨m _ (.head _), fun n mn => m n (.tail _ mn)⟩
   have mine : s.name < N ∧ ∀ n ∈ s.told, n < N := ⟨lt _ (List.mem_append_right _ (.head _)), fun n m => lt n (List.mem_append_right _ (.tail _ m))⟩
@@ -352,7 +354,7 @@ theorem together {s : Record} (pr : (equal c).Proper h s .manage) (at_ : s.part 
   refine ⟨vs, fun f m => ?_, new, ⟨new.after, ?_⟩, fun d m => signers_all m, fun v m => have ⟨_, _, a, _, b, d, e⟩ := are v m; ⟨a, b, d, e⟩⟩
   · obtain ⟨v, mv, rfl⟩ := List.mem_map.mp m
     have ⟨a1, a2, a3, a4, a5, _⟩ := are v mv
-    exact ⟨v, rfl, a3, a4, .inr ⟨a5, by rw [a2]; exact List.mem_range.mpr (Nat.lt_of_lt_of_le mine.1 a1)⟩⟩
+    exact ⟨v, rfl, a3, a4, .inr ⟨a5, by rw [a2]; exact List.mem_range.mpr (Nat.lt_of_lt_of_le mine.1 a1)⟩, fun n i => have l := Nat.lt_of_lt_of_le (lt' n (List.mem_append_left _ i)) a1; ⟨Nat.ne_of_lt l, by rw [a2]; exact List.mem_range.mpr l⟩⟩
   · have aft : ∀ {a b : Record}, a ∈ s :: vs → b ∈ vs → a.name < b.name → a.name ∈ b.heard → (∀ n ∈ a.told, n < b.name) → (plus c h p (s :: vs)).after b a := fun {a b} _ mb l k below =>
       ⟨.inl (.inr (.inl k)), fun k => k.elim (fun k => k.elim (fun e => absurd (congrArg Record.name e) (Nat.ne_of_lt l)) fun k => Nat.lt_irrefl _ (below _ (heeds_told k))) fun k => ch ((stays b (are b mb).2.2.2.2.1).2.symm.trans k.1)⟩
     refine List.pairwise_cons.mpr ⟨fun b mb => ?_, signers_row.imp_of_mem fun {a b} ma mb l => ?_⟩
@@ -362,12 +364,12 @@ theorem together {s : Record} (pr : (equal c).Proper h s .manage) (at_ : s.part 
       refine aft (.tail _ ma) mb l.1 l.2 fun n m => ?_
       have e : a.under = [] := have ⟨_, _, _, _, e⟩ := signers_are ma; by rw [e]
       unfold Record.told at m; rw [e, a2] at m
-      have m : n ∈ List.range a.name ∨ n ∈ s.honours ++ s.takesIn := by
-        rw [show s.honours = a.honours by unfold Record.honours; rw [a5], show s.takesIn = a.takesIn by unfold Record.takesIn; rw [a5]]
+      have m : n ∈ List.range a.name ∨ n ∈ s.honours ++ s.takesIn ++ s.speaksOf := by
+        rw [show s.honours = a.honours by unfold Record.honours; rw [a5], show s.takesIn = a.takesIn by unfold Record.takesIn; rw [a5], show s.speaksOf = a.speaksOf by unfold Record.speaksOf; rw [a5]]
         simpa [or_assoc] using m
       rcases m with m | m
       · exact Nat.lt_trans (List.mem_range.mp m) l.1
-      · have : n ∈ s.told := by unfold Record.told; rcases List.mem_append.mp m with m | m <;> simp [m]
+      · have : n ∈ s.told := by unfold Record.told; simp only [List.mem_append] at m ⊢; exact m.imp (·.imp .inr id) id
         exact Nat.lt_of_lt_of_le (mine.2 n this) (are b mb).1
 /-- After several words that are all said where the list is. -/
 theorem at_all {vs : List Record} (e : ∀ v ∈ vs, v.doc = home ∧ v.part = c.list p) : (∀ r, At (vs.map .record ++ h) p r ↔ At h p r ∨ r ∈ vs ∧ r.doc = home ∧ r.part = p) ∧ At (vs.map .record ++ h) (c.list p) = Both (At h (c.list p)) (· ∈ vs) := by
@@ -466,7 +468,7 @@ theorem listed_had {t : Point Record} {e : Roll Record} (l : c.Last h p t) (x : 
   have z := clean_ends rfl (fun _ a _ i n m => n (had_lets a.1 i m)) (fun _ lv => lv.here) (had_goes l.1) x
   ⟨fun q hq => Classical.byContradiction (z.1 q hq), fun m hm => Classical.byContradiction (z.2.2 m hm)⟩
 /-- **Whoever is there for certain can put out anybody but an owner, and let anybody in**, if enough others say the same. For the other rights one is always enough. -/
-theorem equal_able (c : Choice) : (equal c).Able := fun h p ti => by
+theorem equal_able (c : Choice) : (equal c).Able := fun h p E ti => ⟨h, .self, by
   by_cases ex : ∃ v, nowHas c h v p .manage ∧ ¬ open_ c h v p .manage
   rotate_left
   · obtain ⟨w, n⟩ := somebody_at c h p
@@ -481,10 +483,10 @@ theorem equal_able (c : Choice) : (equal c).Able := fun h p ti => by
   by_cases xm : x = .manage
   · subst xm
     have at' : s.part = c.list p := by rw [show s.part = c.saidIn p .manage from at_]; exact ite_eq_left rfl
-    refine ⟨fun ns b own _ => ?_, fun t q b => ?_⟩
+    refine ⟨fun ns b own _ => ?_, fun t q b _ => ?_⟩
     · have b' : (s.from_ []).body = .says (.stop w .manage ns) := by unfold Record.from_; rw [b]
       have d := stop_does b'
-      obtain ⟨vs, ag, N, row, each, are⟩ := together (c := c) (p := p) pr' at' (by rw [d]; simp) D on
+      obtain ⟨vs, ag, N, row, each, are⟩ := together (c := c) (p := p) pr' at' (by rw [d]; simp) E D on
       obtain ⟨⟨t, e, l, y⟩, all⟩ := managers_agree (c := c) (s := s.from_ []) ti sure oth.1 (en rfl) nw by_ pr.here at' N row each are
       have all := fun t e l y => (all t e l y).2 d own
       refine ⟨[], vs.map .record, ag, ⟨List.mem_append_right _ (.head _), pr.here⟩, at_, ⟨ns, b'⟩, ⟨nofun, ⟨t, l, e, y, (all t e l y).2.1⟩, fun ⟨t, l, e, y, n⟩ => n (all t e l y).2.1⟩, fun ⟨t, l, e, y, hw⟩ => (all t e l y).1 hw, fun r rw_ _ nh ⟨t, l, e, y, k⟩ => ?_⟩
@@ -494,7 +496,7 @@ theorem equal_able (c : Choice) : (equal c).Able := fun h p ti => by
       · subst e; exact nw (by rw [← rw_]; exact (List.mem_cons.mp mv).elim (fun e => by rw [e]; rw [show (s.from_ []).who = me from by_]; exact .head _) fun mv => .tail _ (are v mv).1)
       · exact nh (leaves_honoured (fun d a => ⟨List.mem_append_right _ (.tail _ a.1.1), a.1.2⟩) b' ev rw_ x)
     · have d := in_does b
-      obtain ⟨vs, ag, N, row, each, are⟩ := together (c := c) (p := p) pr' at' (by rw [d]; simp) D on
+      obtain ⟨vs, ag, N, row, each, are⟩ := together (c := c) (p := p) pr' at' (by rw [d]; simp) E D on
       obtain ⟨⟨t, e, l, y⟩, all⟩ := managers_agree (c := c) (s := s.from_ []) ti sure oth.1 (en rfl) nw by_ pr.here at' N row each are
       exact ⟨[], vs.map .record, ag, .inl ⟨t, l, ⟨e, y, (all t e l y).1 d⟩, .inl fun e y => (all t e l y).1 d⟩, fun o => o.2.2 ⟨o.2.1, fun ⟨t, l, e, y, n⟩ => n ((all t e l y).1 d)⟩⟩
   · -- one is enough, and what is said is about no manager
@@ -505,7 +507,7 @@ theorem equal_able (c : Choice) : (equal c).Able := fun h p ti => by
     have kept : ∀ t e, c.Last h p t → c.End h p t e → e.kept (s.from_ []) := fun t e l y => ((kept_own N1 l).2 e y).mpr (by rw [show (s.from_ []).who = me from by_]; exact on_me t e l y)
     have ⟨t0, e0, l0, y0⟩ := exists_end c ti p
     have here' : At (.record (s.from_ []) :: h) p (s.from_ []) := ⟨⟨.head _, pr.here⟩, at'⟩
-    refine ⟨fun ns b _ side => ⟨[], [], fun _ m => (nomatch m), ?_⟩, fun t q b => ⟨[], [], fun _ m => (nomatch m), ?_⟩⟩
+    refine ⟨fun ns b _ side => ⟨[], [], fun _ m => (nomatch m), ?_⟩, fun t q b _ => ⟨[], [], fun _ m => (nomatch m), ?_⟩⟩
     · -- whoever was never let in to manage is on no list, and nothing that they did counts by that
       have side := side.resolve_left xm
       have never : ∀ {t e}, c.Last h p t → c.End h p t e → ¬ e.has w ∧ ∀ r : Record, r.who = w → ¬ e.kept r := fun {t e} l y =>
@@ -541,7 +543,7 @@ theorem equal_able (c : Choice) : (equal c).Able := fun h p ti => by
           exact ⟨t0, (se.1 _).mpr l0, ⟨e0, (se.2 _ l0 _).mpr y0, all _ (kept _ _ l0 y0)⟩, .inl fun e y => all e (kept _ _ l0 ((se.2 _ l0 _).mp y))⟩
       refine ⟨(by cases x <;> first | exact absurd rfl xm | exact y | cases pl), fun o => o.2.2 ⟨o.2.1, fun ⟨t, l, e, y2, n⟩ => ?_⟩⟩
       have l := (se.1 t).mp l
-      cases x <;> first | exact absurd rfl xm | exact n (all e (kept _ _ l ((se.2 _ l e).mp y2)))
+      cases x <;> first | exact absurd rfl xm | exact n (all e (kept _ _ l ((se.2 _ l e).mp y2)))⟩
 
 /-! ## What an ending has to honour, and what it holds against -/
 
@@ -558,7 +560,7 @@ theorem equal_listed (c : Choice) : (equal c).Listed := fun h w p x => by
 /-- **An ending holds against all that it does not honour.** Whoever is out by it is out for certain, and nothing that they did there counts that it neither lists nor finds on a list that it names. -/
 theorem equal_held (c : Choice) : (equal c).Held := fun {h w p x s l} b e _ => by
   obtain ⟨_, _, _, ⟨ne, ⟨t, lt, e', en, _⟩, _⟩, no, all⟩ := e
-  refine ⟨fun n => ?_, fun o => no o.2.1, fun r hr hp hn m => ?_⟩
+  refine ⟨fun n => ?_, fun o => no o.2.1, fun r hr hp hn _ _ m => ?_⟩
   · cases x <;> first | exact absurd rfl ne | exact no (yes_maybe n) | exact n.elim (fun y => no (yes_maybe y)) fun y => y.2.elim no fun z => z.1 ⟨t, lt, e', en, trivial⟩
   · subst hp
     cases x <;> first | exact absurd rfl ne | exact all r hr rfl hn (yes_maybe m)
@@ -575,7 +577,7 @@ theorem step_after {s : Record} {t : Point Record} (l : c.Last h p t) (none_ : �
   have l' := (N.last (fun _ => id) at_one (at_both d e) t').1.mp ⟨g, Ecrdt.Equal.no_next none'⟩
   have en : ∀ e, c.End (.record s :: h) p t' e ↔ e = t'.roll := fun e2 => ((N.last (fun _ => id) at_one (at_both d e) t').2 l' e2).symm.trans (Ecrdt.Equal.ends_none none')
   refine ⟨rest_undisputed l' fun n lv => none' n ?_, fun P => ?_⟩
-  · refine (Ecrdt.Equal.re_live (v := plus c h p [s]) (w := signed c (At (.record s :: h) p)) ⟨rfl, rfl, rfl, fun _ _ d => ⟨fun k => k.resolve_right fun k => d k.1, .inl⟩⟩ n).mpr ?_
+  · refine (Ecrdt.Equal.re_live (v := plus c h p [s]) (w := signed c (At (.record s :: h) p)) ⟨rfl, rfl, rfl, fun _ _ d => ⟨fun k => k.resolve_right fun k => d k.1, .inl⟩, rfl⟩ n).mpr ?_
     rw [← at_both d e]; exact lv
   rw [← e']
   refine ⟨fun ⟨u, k, ⟨e, x, y⟩, _⟩ => ?_, fun y => ⟨t', l', ⟨_, (en _).mpr rfl, y⟩, .inr y⟩⟩
@@ -613,12 +615,12 @@ theorem may_is {k : List Fact} {r : Record} {y : Right} (i : y ≠ .settle → (
 /-- A word counts if its maker may say it. -/
 theorem counts_is {s r : Record} (hr : Here h r) (same : ∀ y, mayDo c (.record s :: h) r y ↔ mayDo c h r y) : (equal c).counts (.record s :: h) r ↔ (equal c).counts h r :=
   and_congr ⟨fun _ => hr, fun x => ⟨.tail _ x.1, x.2⟩⟩ (exists_congr fun _ => and_congr_right fun _ => forall_congr' fun y => imp_congr_right fun _ => same y)
-theorem equal_spared (c : Choice) : (equal c).Spared := fun {h w p x s l} ti _ b sp si pr un li lists => by
+/-- One ending more that lists at least what is due. Of what is here nothing changes, nor of what anybody else did, and of what is not here nothing comes back. -/
+theorem equal_spares (c : Choice) {w : Who} {x : Right} {s : Record} {l : List Name} (ti : Timely h) (b : s.body = .says (.stop w x l)) (sp : s.part = p) (si : (equal c).saidIn p x = p) (pr : (equal c).Proper h s .manage) (un : x = .manage → (equal c).Undisputed h p)
+    (li : ∀ n, (equal c).due h w p x n → n ∈ l)
+    (lists : ∀ r, Head h r → r.who = w → r.part ≠ p → (equal c).saidIn r.part x = p → (∃ y, (equal c).may h r y) → ∃ d m, Here h d ∧ (equal c).acts h d.who d.device ∧ d.part = r.part ∧ d.body = .says (.stop w x m) ∧ ((equal c).may h r x → r.name ∈ m) ∧ (equal c).due h w p x d.name) (r : Record) (y : Right) :
+    (Head h r ∨ r.who ≠ w → (mayDo c (.record s :: h) r y ↔ mayDo c h r y)) ∧ (mayDo c (.record s :: h) r y → mayDo c h r y) := by
   subst sp
-  -- Of what is here nothing changes, and of what is not here nothing comes back.
-  suffices all : ∀ r y, (Head h r → (mayDo c (.record s :: h) r y ↔ mayDo c h r y)) ∧ (mayDo c (.record s :: h) r y → mayDo c h r y) from
-    ⟨fun r y i => (all r y).1 (i.elim (fun i => ⟨.inl i.1.1, i.1.2⟩) fun ⟨⟨m, i⟩, d, _⟩ => ⟨.inr ⟨y, m, i⟩, d⟩), fun r y _ _ => (all r y).2, fun r hr _ => counts_is hr fun y => (all r y).1 ⟨.inl hr.1, hr.2⟩⟩
-  intro r y
   have hs : ∀ r, Head h r → ¬ (r = s ∨ r.heeds s) := fun r a k => have n := pr.new r a; k.elim (fun e => n.1 (congrArg _ e)) fun k => n.2 (heeds_told k)
   by_cases xm : x = .manage
   · subst xm
@@ -636,16 +638,17 @@ theorem equal_spared (c : Choice) : (equal c).Spared := fun {h w p x s l} ti _ b
         have stays : s.stays = l := by unfold Record.stays; rw [b]
         refine .inr ⟨?_, fun k => absurd k (hs m a)⟩
         by_cases z : m.part = s.part
-        · exact .inl (by rw [stays]; exact (li _).mpr (.inl ⟨m, a, z, rfl, mw, by rw [← z]; exact fine _ rfl⟩))
-        · obtain ⟨d, n, hd, _, dp, db, nm, du⟩ := lists m a mw z (by show c.saidIn m.part .manage = _; rw [show c.saidIn m.part .manage = c.list m.part from ite_eq_left rfl, mp, q]) (fine _ rfl)
-          exact .inr ⟨d, n, ⟨hd, dp.trans mp⟩, by rw [stays]; exact (li _).mpr du, by rw [show m.who = w from mw]; exact db, nm⟩
+        · exact .inl (by rw [stays]; exact li _ (.inl ⟨m, a, z, rfl, mw, by rw [← z]; exact fine _ rfl⟩))
+        · obtain ⟨d, n, hd, _, dp, db, nm, du⟩ := lists m a mw z (by show c.saidIn m.part .manage = _; rw [show c.saidIn m.part .manage = c.list m.part from ite_eq_left rfl, mp, q]) ⟨Right.manage, fine _ rfl⟩
+          exact .inr ⟨d, n, ⟨hd, dp.trans mp⟩, by rw [stays]; exact li _ du, by rw [show m.who = w from mw]; exact db, nm (fine _ rfl)⟩
+      have kept' : Head h r ∨ r.who ≠ w → ((t.roll.step (plus c h r.part [s]) s).kept r ↔ t.roll.kept r) := fun a => a.elim (fun a => kept r a rfl) fun ne => ⟨(st r).1, fun k => (st r).2 k fun mw => absurd mw ne⟩
       have steps := for_steps (R := At h r.part) (R' := At (.record s :: h) r.part) (e := t.roll) (e' := t.roll.step (plus c h r.part [s]) s) (r := r) (y := y) (st r).1
         (fun g a => ⟨⟨⟨.tail _ a.1.1, a.1.2⟩, a.2⟩, kept g ⟨.inl a.1.1, a.1.2⟩ a.2⟩)
       by_cases ym : y = .manage
       · subst ym
-        exact ⟨fun a => (after (·.kept r)).trans ((kept r a rfl).trans (now (·.kept r)).symm), fun k => (now (·.kept r)).mpr ((st r).1 ((after (·.kept r)).mp k))⟩
+        exact ⟨fun a => (after (·.kept r)).trans ((kept' a).trans (now (·.kept r)).symm), fun k => (now (·.kept r)).mpr ((st r).1 ((after (·.kept r)).mp k))⟩
       · have steps := steps fun g a => (at_old g a).imp id fun e => ⟨fun _ _ e' => (by rw [e, b] at e'; cases e'), fun _ e' => (by rw [e, b] at e'; cases e'; exact ym rfl)⟩
-        exact ⟨fun a => may_is fun _ => (after _).trans (Iff.trans ⟨steps.1, steps.2 (kept r a rfl).mpr⟩ (now _).symm), may_of fun _ k => (now _).mpr (steps.1 ((after _).mp k))⟩
+        exact ⟨fun a => may_is fun _ => (after _).trans (Iff.trans ⟨steps.1, steps.2 (kept' a).mpr⟩ (now _).symm), may_of fun _ k => (now _).mpr (steps.1 ((after _).mp k))⟩
     · -- another list, so nothing is said there
       have n1 : s.part ≠ r.part := fun e => q (by rw [← e]; exact lp)
       have a1 : At (.record s :: h) r.part = At h r.part := at_less fun k => n1 k.2
@@ -679,8 +682,11 @@ theorem equal_spared (c : Choice) : (equal c).Spared := fun {h w p x s l} ti _ b
       have down : c.Yes (.record s :: h) r.part (for_ (At (.record s :: h) r.part) r y) → c.Yes h r.part (for_ (At h r.part) r y) := fun k =>
         yes_mono (fun t _ => ⟨less _, fun e _ => less e⟩) ((same_answer se fun _ _ => ⟨.rfl, fun _ _ => .rfl⟩).1.mp k)
       refine ⟨fun a => may_is fun _ => ⟨down, fun k => ?_⟩, may_of fun _ => down⟩
-      have rl : r.name ∈ l := (li _).mpr (.inl ⟨r, a, f2.symm, rfl, rw_, by rw [f2]; exact k⟩)
+      have rl : r.name ∈ l := li _ (.inl ⟨r, a.resolve_right fun n => n rw_, f2.symm, rfl, rw_, by rw [f2]; exact k⟩)
       exact (same_answer se fun t _ => ⟨⟨less _, more rl _⟩, fun e _ => ⟨less e, more rl e⟩⟩).1.mpr k
+theorem equal_spared (c : Choice) : (equal c).Spared := fun {_ _ _ _ _ _} ti _ b sp si pr un li _ lists => by
+  have all := equal_spares c ti b sp si pr un li fun r a w n q m => have ⟨d, m, hd, ad, _, z⟩ := lists r a w n q (.inl m); ⟨d, m, hd, ad, z⟩
+  exact ⟨fun r y i _ => (all r y).1 ((Classical.em (r.who = _)).imp (fun e => (i e).elim (fun i => ⟨.inl i.1.1, i.1.2⟩) fun ⟨⟨m, i⟩, d, _⟩ => ⟨.inr ⟨y, m, i⟩, d⟩) id), fun r y _ _ _ => (all r y).2, fun r hr _ _ => counts_is hr fun y => (all r y).1 (.inl ⟨.inl hr.1, hr.2⟩)⟩
 theorem equal_joins (c : Choice) : (equal c).Joins := fun {h w x s t q} ti b pr un tn r y no nt => by
   have hs : ∀ r, At h r.part r → ¬ (r = s ∨ r.heeds s) := fun r a k => have n := pr.new r ⟨.inl a.1.1, a.1.2⟩; k.elim (fun e => n.1 (congrArg _ e)) fun k => n.2 (heeds_told k)
   by_cases xm : x = .manage
@@ -731,7 +737,7 @@ theorem equal_joins (c : Choice) : (equal c).Joins := fun {h w x s t q} ti b pr 
         cases y <;> first | exact i | exact absurd rfl xm
       exact may_is fun _ => (same_answer se fun _ _ => ⟨same _, fun e _ => same e⟩).1
 /-- **Whoever ends a right, or gives one, need not have heard everything.** An ending takes only what that person did under it and what it does not list. A permission brings back only what it takes in or what names it. This is for every right but that to manage. -/
-theorem equal_narrow (c : Choice) : (equal c).Narrow := fun {h s w x} nj => by
+theorem equal_narrow (c : Choice) : (equal c).Narrow := fun {h s w x} nj _ => by
   have xm : x ≠ .manage := fun e => nj e
   have old : ∀ {q n}, n ≠ s → At (.record s :: h) q n → At (.record s.mum :: h) q n := fun ne a => ⟨⟨.tail _ ((List.mem_cons.mp a.1.1).resolve_left fun e => ne (by cases e; rfl)), a.1.2⟩, a.2⟩
   have back : ∀ {q n}, n ≠ s.mum → At (.record s.mum :: h) q n → At (.record s :: h) q n := fun ne a => ⟨⟨.tail _ ((List.mem_cons.mp a.1.1).resolve_left fun e => ne (by cases e; rfl)), a.1.2⟩, a.2⟩
@@ -753,7 +759,7 @@ theorem equal_narrow (c : Choice) : (equal c).Narrow := fun {h s w x} nj => by
         cases y <;> first | exact k | exact k.imp id (main rfl)
       exact yes_mono (fun t _ => ⟨up _, fun e _ => up e⟩) m
     cases y <;> first | exact m | exact go nofun nl m
-  · intro t q b _ r y no nt
+  · intro t q b _ _ r y no nt
     have ds : s.managers = .nothing := by unfold Record.managers; rw [b]; cases x <;> first | rfl | exact absurd rfl xm
     have hon : s.honours = [] := by unfold Record.honours; rw [b]
     have se := mum_end (c := c) (h := h) ds (fun m _ _ i => by rw [hon] at i; cases i) r.part
@@ -1002,7 +1008,7 @@ theorem typed_counts : ∀ y, y ≠ .settle → mayDo alone kitchen typed y := b
   have ⟨now, no⟩ := certain_now ti there
   have pr : (equal alone).Proper [.record bobIn] typed .manage := ⟨rfl, trivial, fun n m => by simp [equal, bobIn, typed, everywhere] at m, fun t a _ _ => by cases List.mem_singleton.mp a.1; exact .head _,
     by decide, fun r a => by rcases a.1 with m | ⟨_, _, m⟩ <;> cases List.mem_singleton.mp m; decide⟩
-  have may := equal_cited alone (h := [.record bobIn]) (r := typed) (x := .manage) ti now (fun _ => no) pr
+  have may := equal_cited alone (h := [.record bobIn]) (r := typed) (x := .manage) ti now (fun _ => no) pr rfl
   have mute : ¬ (equal alone).tells [.record bobIn] typed := no_testimony (fun ⟨_, e⟩ => nomatch e) (by decide)
   have may := (((equal_lawful alone).still (fun ⟨_, e⟩ => nomatch e) mute).2.1 typed).1 .manage |>.1.mpr may
   have se : alone.SameEnd [.record typed, .record bobIn] kitchen 1 := list_idle (x := staysThere) (fun n a => by
@@ -1019,7 +1025,7 @@ theorem bobOut_proper {l : List Name} (no : 9 ∉ l) : (equal alone).Proper kitc
     · exact absurd n (by show ¬ (1 = everywhere ∨ 1 = everywhere); decide)
     · exact absurd n (by show ¬ (1 = everywhere ∨ 1 = everywhere); decide)
     · exact .head _
-  · intro m; unfold Record.told at m; simp [bobOut, Record.honours, Record.takesIn] at m; exact no m
+  · intro m; unfold Record.told at m; simp [bobOut, Record.honours, Record.takesIn, Record.speaksOf] at m; exact no m
   · rcases kitchen_here a with rfl | rfl | rfl
     · exact (by decide : staysThere.name ≠ 9 ∧ 9 ∉ staysThere.told)
     · exact (by decide : typed.name ≠ 9 ∧ 9 ∉ typed.told)
@@ -1053,10 +1059,10 @@ theorem kitchen_stays : (equal alone).may (.record (bobOut [8]) :: kitchen) type
         · cases b
         · exact absurd rfl dp
   have at_ : (equal alone).saidIn everywhere .manage = everywhere := rfl
-  have all := spared kitchen_timely one rfl rfl at_ pr (fun _ => kitchen_stands.1) due fun r a w n _ _ => by
+  have all := spared kitchen_timely one rfl rfl at_ pr (fun _ => kitchen_stands.1) (fun n => (due n).mpr) (fun n m => .inl ((due n).mp m)) fun r a w n _ _ => by
     have := heads r a w; subst this
-    exact ⟨staysThere, [5], ⟨.head _, rfl⟩, trivial, rfl, rfl, .head _, .inr ⟨rfl, staysThere, listed, rfl⟩⟩
-  exact (all.1 typed .add (.inl ⟨⟨.tail _ (.head _), rfl⟩, (fun ⟨_, e⟩ => nomatch e), rfl⟩)).mpr before
+    exact ⟨staysThere, [5], ⟨.head _, rfl⟩, trivial, fun t v a b y _ => (by rcases kitchen_here ⟨.inl a.1, a.2⟩ with rfl | rfl | rfl <;> cases b <;> (rcases y with y | ⟨_, y⟩ <;> cases y)), rfl, rfl, fun _ => .head _, .inr ⟨rfl, staysThere, listed, rfl⟩⟩
+  exact (all.1 typed .add (fun _ => .inl ⟨⟨.tail _ (.head _), rfl⟩, .inl ⟨(fun ⟨_, e⟩ => nomatch e), rfl⟩⟩) fun ⟨g, _, _, hg, _, _, bg, _⟩ => by rcases kitchen_here ⟨.inl hg.1, hg.2⟩ with rfl | rfl | rfl <;> cases bg).mpr before
 /-- **Or she throws out all that he did** (RIGHTS-33), although she had heard of it. Before, whatever she had heard of stayed, and nobody could throw it out. -/
 theorem kitchen_gone : ∀ y, y ≠ .settle → ¬ (equal alone).may (.record (bobOut []) :: kitchen) typed y := fun y ys k => by
   have out := bob_is_out (l := []) (by simp) 1

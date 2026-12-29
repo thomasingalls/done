@@ -75,32 +75,36 @@ def stuck : Any := fun a f => match a.getLast? with | some v => if 1 < (lists a.
 /-! The same program again, in which how one thing is read, and who says what came first, can be exchanged. -/
 structure Machine where
   step : Choice → List Said → List Who → Roll → Said → Roll := Roll.then_
-  before : List Said → Roll → Said → Said → Bool := before
+  before : List Said → List Said → Roll → Said → Said → Bool := before
 section
 variable (o : Machine) (c : Choice) (a : List Said)
 def Machine.ends (r : Roll) (g : List Said) : List Roll := (orders g.length g).map (·.foldl (o.step c g r.has) r)
 def Machine.next (l : List Said) (r : Roll) : Option (List Said) :=
-  let close := fun k => l.filter fun y => k.contains y || k.any fun x => !o.before a r x y
+  let close := fun k => l.filter fun y => k.contains y || k.any fun x => !o.before a l r x y
   shortest ((l.map fun x => Nat.repeat close l.length (l.filter (· == x))).filter fun k => settled (o.ends c r k))
 def Machine.go : Nat → List Said → Roll → List Said × Roll
   | 0, done, r => (done, r)
   | k + 1, done, r => match o.next c a (live a done r) r with | none => (done, r) | some k' => Machine.go k (done ++ k') (r.fix (o.ends c r k'))
 def Machine.comes (f : List Who) : List Roll := let (done, r) := o.go c a a.length [] (start c f); o.ends c r (live a done r)
 end
-/-- Three things that can be changed in who says what came first: how many it takes at least (`need`), whether anybody is asked at all (`ask`), and whether strangers are asked too. -/
+/-- Four things that can be changed in who says what came first: how many it takes at least (`need`), whether anybody is asked at all (`ask`), and whether strangers are asked too. And whether whoever names somebody's change has heard all that this one had heard (`named`). -/
 structure Way where
   need : Nat := 2
   ask : Bool := true
   strangers : Bool := false
-def beforeBy (o : Way) (a : List Said) (r : Roll) (c y : Said) : Bool :=
+  named : Bool := true
+def beforeBy (o : Way) (a l : List Said) (r : Roll) (c y : Said) : Bool :=
   let voters := if o.strangers then each (r.has ++ a.map (·.by_)) else r.has
   let most := fun p => let n := (voters.filter p).length; voters.length < 2 * n && o.need ≤ n
-  after y c || o.ask && !y.knows c && !c.knows y && most (went a · c y) && !most (went a · y c)
+  let past := fun n m => if o.named then reach l n m else n.knows m
+  after y c || past y c && !past c y || o.ask && !past y c && !past c y && most (went a · c y) && !most (went a · y c)
 def listsBy (o : Way) : Any := fun a f => ({ before := beforeBy o } : Machine).comes {} a f |>.map (·.has)
 /-- It is enough if one says what came first, if they are the only one who can be asked. -/
 def lone : Any := listsBy { need := 1 }
 /-- Nobody is asked what came first. -/
 def silent : Any := listsBy { ask := false }
+/-- A word speaks for no more than it names itself. That was our own rule until 29 December. -/
+def short : Any := listsBy { named := false }
 /-- Everybody is asked, whoever they are. -/
 def crowd : Any := listsBy { strangers := true }
 
@@ -147,6 +151,11 @@ def takes : List Line := [(alice, in_ nick, only []), (nick, out bob, all), (nic
 #guard !worst_ lone [alice] founded takes
 #guard shows_ lone [alice] (founded ++ takes) [nick]
 #guard worst_ lists [alice] founded takes
+-- `fixed_row`. Alice began the document alone. She let in Bob and then Mallory, put out Mallory, and everybody confirmed it all. A year later he names only the word by which he had come in, and says nothing of the one before it
+def years : List Line := [(alice, in_ bob, all), (bob, typed, all), (alice, in_ mallory, all), (bob, typed, all), (mallory, typed, all), (alice, out mallory, all), (bob, typed, all), (alice, typed, all)]
+def gaps : List Said := tell years ++ [⟨8, mallory, out alice, [2], [], true⟩, ⟨9, mallory, out bob, [2, 8], [], true⟩]
+#guard !alike (short gaps [alice]) [[alice, bob]]
+#guard alike (lists gaps [alice]) [[alice, bob]]
 -- And our rule is that program as it is
 #guard alike (listsBy {} (tell (founded ++ takes)) [alice]) (lists (tell (founded ++ takes)) [alice])
 
@@ -164,7 +173,7 @@ def erases (a : List Said) (f : List Who) (m : Said) : Nat := if (lists a f).all
 /-- A removal takes away nothing that says that it is older. -/
 def trusts (a : List Said) (f : List Who) (m : Said) : Nat := if f.contains m.by_ && !a.any (fun d => d.does == .out m.by_ && m.knows d) then 1 else stays a f m
 def typedThen : List Line := [(bob, typed, all), (alice, out bob, all), (bob, typed, only [0])]
-def nth (rows : List Line) (n : Nat) : Said := ((tell rows)[n]?).getD ⟨0, 0, .nothing, [], []⟩
+def nth (rows : List Line) (n : Nat) : Said := ((tell rows)[n]?).getD ⟨0, 0, .nothing, [], [], true⟩
 -- What Bob did and Alice had heard stays (`removal_keeps`). What he says he did before does not count (`late_act`).
 #guard erases (tell typedThen) [alice, bob] (nth typedThen 0) != 1
 #guard trusts (tell typedThen) [alice, bob] (nth typedThen 2) == 1
@@ -260,17 +269,19 @@ def leftover : List Line := [(mallory, in_ nick, all), (alice, out mallory, all)
 
 /-! ## One owner -/
 
+/-- What is written comes first, as our rule reads it, and where nothing is written `o` is asked. -/
+def asking (o : List Said → Roll → Said → Said → Bool) : Machine := { before := fun a l r c y => after y c || reach l y c && !reach l c y || !reach l y c && !reach l c y && o a r c y }
 /-- Only the owner is ever asked. When she has died nothing can be fixed any more, and when she has left, and says that she had not, nobody can say anything. That is how the first sketch did it. -/
-def oracle : Machine := { before := fun a r c y => after y c || !y.knows c && !c.knows y && match r.owner with | some o => went a o c y && !went a o y c | none => says r (went a · c y) (went a · y c) }
+def oracle : Machine := asking fun a r c y => match r.owner with | some o => went a o c y && !went a o y c | none => says r (went a · c y) (went a · y c)
 /-- The owner is one voice among all others. -/
-def voice : Machine := { before := fun a r c y => after y c || !y.knows c && !c.knows y && most r.has (went a · c y) && !most r.has (went a · y c) }
+def voice : Machine := asking fun a r c y => most r.has (went a · c y) && !most r.has (went a · y c)
 /-- Whom the document names in the beginning is its owner for ever, also when they had left and somebody let them in again. -/
 def crown : Machine := { step := fun c g asked r n => let q := Roll.then_ c g asked r n; { q with owner := c.owner.filter q.has.contains } }
 /-- To hand over takes nobody's consent. -/
 def dumped : Machine := { step := fun c g asked r n => match n.does with | .hand p => if r.may n && r.owner == some n.by_ then { r with owner := some p } else r | _ => Roll.then_ c g asked r n }
 /-- An owner who says nothing is counted as one who has not confirmed. That was so in our own rule until it was checked. With a dead owner, three others and one cheat among them, he could stop everything for good. -/
-def counted : Machine := { before := fun a r c y => after y c || !y.knows c && !c.knows y && (sure r.owner (went a · c y) (went a · y c) ||
-  !sure r.owner (went a · y c) (went a · c y) && most r.has (went a · c y) && !most r.has (went a · y c)) }
+def counted : Machine := asking fun a r c y => sure r.owner (went a · c y) (went a · y c) ||
+  !sure r.owner (went a · y c) (went a · c y) && most r.has (went a · c y) && !most r.has (went a · y c)
 /-- What was offered to somebody stands also when they have been put out since. That was so in our own rule too. -/
 def lasting : Machine := { step := fun c g asked r n => let q := Roll.then_ c g asked r n
   match n.does with | .out p => { q with said := q.said ++ r.said.filter fun m => m.does == .hand p && m.by_ != p && !q.said.contains m } | _ => q }

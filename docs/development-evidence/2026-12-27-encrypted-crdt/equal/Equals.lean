@@ -39,7 +39,7 @@ structure Choice where
   own : Part → Bool := fun _ => false
   /-- How many managers have to say the same before one is let in or put out. -/
   takes : Nat := 1
-  /-- Whose the document is, if it is anybody's. It has to be one of `first`. -/
+  /-- Whose the document is, if it is anybody's. It has to be one of `first`. They can go, and cannot hand it on (`Handing`). -/
   owner : Option Who := none
 /-- `n` leaves `m` standing: it lists it, or it names a list on which it stands, whoever wrote that. `R` are the records of the part that `m` is in. -/
 def Leaves (R : Record → Prop) (n m : Record) : Prop := m.name ∈ n.stays ∨ ∃ d l, R d ∧ d.name ∈ n.stays ∧ d.body = .says (.stop m.who .manage l) ∧ m.name ∈ l
@@ -55,6 +55,7 @@ def signed (c : Choice) (R : Record → Prop) : Signed Record where
   spares n m := n = m ∨ Leaves R n m ∧ ((m = n ∨ m.heeds n) → n = m ∨ n.heeds m)
   spares_self _ := .inl rfl
   early := fun _ _ s k => s.elim .inl fun s => s.2 k
+  own r := r.run = none
 /-- The same, where nothing is asked about what stays. -/
 abbrev people (c : Choice) : Signed Record := signed c fun _ => False
 namespace Choice
@@ -151,7 +152,7 @@ def equal (c : Choice) : Deciding where
   /- Nobody ends the right to settle. And where nothing at all can come out, nothing ends anything. That is so only if somebody named what did not exist yet. -/
   ends h d w p x := Here h d ∧ d.part = c.saidIn p x ∧ (∃ l, d.body = .says (.stop w x l)) ∧ (x ≠ .settle ∧ c.Maybe h p (·.kept d) ∧ ¬ c.Maybe h p fun e => ¬ e.kept d) ∧
     (¬ c.Maybe h p (has (At h p) w x)) ∧ ∀ r, r.who = w → r.part = p → ¬ Honoured h d r.name → ¬ c.Maybe h p (for_ (At h p) r x)
-  cites h w p x := h.filterMap fun | .record g => (match g.body with | .says (.give q y _ _) => if g.part = p ∧ q = w ∧ y = x then Option.some g.name else none | _ => none) | _ => none
+  cites h w p x := h.filterMap fun | .record g => (match g.body with | .says (.give q y _ _) => if g.doc = home ∧ g.part = p ∧ q = w ∧ y = x then Option.some g.name else none | _ => none) | _ => none
   /- What they did in this part that counts. And if it ends that they manage, the lists of what they did in others. -/
   due h w p x n := (∃ r, Head h r ∧ r.part = p ∧ r.name = n ∧ r.who = w ∧ c.Yes h p (for_ (At h p) r x)) ∨ x = .manage ∧ ∃ d, Lists c h w p d ∧ d.name = n
   first := c.first ++ c.settlers
@@ -181,7 +182,7 @@ theorem at_more {h : List Fact} {x : Record} {p : Part} (d : x.doc = home) (e : 
 theorem at_less {h : List Fact} {x : Record} {p : Part} (e : ¬ (x.doc = home ∧ x.part = p)) : At (.record x :: h) p = At h p := funext fun r => propext
   ⟨fun ⟨⟨m, a⟩, b⟩ => ⟨⟨(List.mem_cons.mp m).resolve_left fun q => e (by cases q; exact ⟨a, b⟩), a⟩, b⟩, fun ⟨⟨m, a⟩, b⟩ => ⟨⟨.tail _ m, a⟩, b⟩⟩
 /-- Under two readings of what stays, nothing else differs. -/
-theorem resigned (c : Choice) (R R' : Record → Prop) : Ecrdt.Equal.Resigned (signed c R) (signed c R') := ⟨rfl, rfl, rfl, fun _ _ _ => .rfl⟩
+theorem resigned (c : Choice) (R R' : Record → Prop) : Ecrdt.Equal.Resigned (signed c R) (signed c R') := ⟨rfl, rfl, rfl, fun _ _ _ => .rfl, rfl⟩
 theorem stop_does {x : Record} {v : Who} {l : List Name} (b : x.body = .says (.stop v .manage l)) : x.managers = .out v := by unfold Record.managers; rw [b]
 theorem no_stop {x : Record} (d : x.managers = .nothing) (v : Who) (l : List Name) : x.body ≠ .says (.stop v .manage l) := fun b => by rw [stop_does b] at d; cases d
 /-- A record that ends nobody's right to manage is no list. -/
@@ -303,12 +304,13 @@ theorem same_changes {w : Signed Record} {first : List Who} {A B : Record → Pr
     (Goes w B (start w (· ∈ first)) t ∧ (∀ K, ¬ Next w B t K) ↔ Goes w A (start w (· ∈ first)) t ∧ ∀ K, ¬ Next w A t K) ∧
       (Goes w A (start w (· ∈ first)) t → ∀ e, Ends w t.roll (Live w B t) e ↔ Ends w t.roll (Live w A t) e) := by
   have al : Ecrdt.Equal.Alike w A B fun _ => True := by
-    refine ⟨fun t _ n => ?_, fun t _ a b la lb => ?_, fun _ _ _ _ => trivial⟩
-    · constructor <;> intro l <;> induction l with
+    have lives : ∀ (t : Point Record) n, Live w B t n ↔ Live w A t n := fun t n => by
+      constructor <;> intro l <;> induction l with
       | on n here new change may => first | exact .on n ((ch n change).mp here) new change may | exact .on n ((ch n change).mpr here) new change may
       | through n g here new change _ lets heard ih => first | exact .through n g ((ch n change).mp here) new change ih lets heard | exact .through n g ((ch n change).mpr here) new change ih lets heard
+    refine ⟨fun t _ n => lives t n, fun t _ a b la lb => ?_, fun _ _ _ _ => trivial⟩
     · unfold Ecrdt.Equal.Before
-      rw [Ecrdt.Equal.says_congr (fun _ => .rfl) (fun _ => .rfl) (fun q _ => went q a b la.here lb.here la.change lb.change) fun q _ => went q b a lb.here la.here lb.change la.change]
+      rw [show Live w B t = Live w A t from funext fun n => propext (lives t n), Ecrdt.Equal.says_congr (fun _ => .rfl) (fun _ => .rfl) (fun q _ => went q a b la.here lb.here la.change lb.change) fun q _ => went q b a lb.here la.here lb.change la.change]
   exact al.last (s := start w (· ∈ first)) trivial t
 /-- **A word that is not about managers, and the same record if it said nothing: the same can come out.** What its maker had heard is testimony all the same. If it honours a change of managers, it says that its maker had heard of it. -/
 theorem mum_end {h : List Fact} {s : Record} (ds : s.managers = .nothing) (hs : ∀ m, Here h m → m.managers ≠ .nothing → m.name ∈ s.honours → m.name ∈ s.heard) (p : Part) : c.SameEnd (.record s :: h) (.record s.mum :: h) p := by
@@ -330,11 +332,11 @@ theorem mum_end {h : List Fact} {s : Record} (ds : s.managers = .nothing) (hs : 
       constructor
       · rintro ⟨m, i, by_, x1, x2⟩
         rcases List.mem_cons.mp i.1.1 with z | z
-        · cases z; exact ⟨s, ⟨⟨.head _, i.1.2⟩, i.2⟩, by_, k1.mpr x1, fun y => x2 (k2.mp y)⟩
+        · cases z; exact ⟨s, ⟨⟨.head _, i.1.2⟩, i.2⟩, by_, k1.mpr x1, fun y => x2.1 (k2.mp y), x2.2⟩
         · exact ⟨m, ⟨⟨.tail _ z, i.1.2⟩, i.2⟩, by_, x1, x2⟩
       · rintro ⟨m, i, by_, x1, x2⟩
         rcases List.mem_cons.mp i.1.1 with z | z
-        · cases z; exact ⟨s.mum, ⟨⟨.head _, i.1.2⟩, i.2⟩, by_, k1.mp x1, fun y => x2 (k2.mpr y)⟩
+        · cases z; exact ⟨s.mum, ⟨⟨.head _, i.1.2⟩, i.2⟩, by_, k1.mp x1, fun y => x2.1 (k2.mpr y), x2.2⟩
         · exact ⟨m, ⟨⟨.tail _ z, i.1.2⟩, i.2⟩, by_, x1, x2⟩) t
   exact ⟨fun t => (all t).1, fun t l => (all t).2 l.1⟩
 /-- A word that only lets somebody see something, and the same record if it said nothing: whatever is not about seeing something is the same. What its maker had heard is testimony all the same. -/
@@ -533,7 +535,7 @@ theorem equal_lawful (c : Choice) : (equal c).Lawful where
       have any := (same_answer se (P := fun _ => True) (Q := fun _ => True) fun _ _ => ⟨.rfl, fun _ _ => .rfl⟩).2
       have same := (same_answer se fun t _ => ⟨(rest w t.roll).1.symm, fun e _ => (rest w e).1.symm⟩).1
       cases x <;> first | exact id | (cases sx; done) | exact same.mpr | (simp only [equal, nowHas, all, any]; exact id)
-  bound _ _ _ _ := rfl
+  bound _ _ _ _ _ := rfl
   given nf cl := ⟨fun w p x gw _ => (equal_given nf cl).1 w p x gw, fun r x gr _ => (equal_given nf cl).2 r x gr⟩
   nearby {p h k} g w := by
     have e {q} (n : Near p q) : At h q = At k q := at_eq g n
@@ -613,7 +615,7 @@ theorem calm {h : List Fact} {x : Record} (act : ¬ x.isWord) (row : ∀ a b, At
   fun t => t.elim (fun t => t.1 (act_does (c := c) act)) fun t => t.2.elim (fun d => d (act_does act)) fun t => t.elim (fun ⟨_, a, b, ha, hb, da, db, n1, n2, _⟩ => (row a b ha hb da db).elim n1 n2) fun t => let ⟨⟨w, y, f⟩, _⟩ := t; f (act_far act w y)
 /-- Nor is one whose maker had heard of all the changes that are here. -/
 theorem heard_all {h : List Fact} {x : Record} (act : ¬ x.isWord) (all : ∀ a, At h x.part a → (people c).does a ≠ .nothing → (people c).knows x a) : ¬ (equal c).tells h x :=
-  fun t => t.elim (fun t => t.1 (act_does (c := c) act)) fun t => t.2.elim (fun d => d (act_does act)) fun t => t.elim (fun ⟨_, _, b, _, hb, _, db, _, _, _, k⟩ => k (all b hb db)) fun t => let ⟨⟨w, y, f⟩, _⟩ := t; f (act_far act w y)
+  fun t => t.elim (fun t => t.1 (act_does (c := c) act)) fun t => t.2.elim (fun d => d (act_does act)) fun t => t.elim (fun ⟨_, _, b, _, hb, _, db, _, _, _, k⟩ => k.1 (all b hb db)) fun t => let ⟨⟨w, y, f⟩, _⟩ := t; f (act_far act w y)
 
 /-! ## Who gets what is new -/
 

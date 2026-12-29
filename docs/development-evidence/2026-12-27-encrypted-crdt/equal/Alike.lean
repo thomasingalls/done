@@ -6,7 +6,7 @@ variable {S : Type} {w : Signed S} {A B : S → Prop}
 /-- As long as `P` holds the two look the same, and it goes on holding. -/
 structure Alike (w : Signed S) (A B : S → Prop) (P : Point S → Prop) : Prop where
   live : ∀ t, P t → ∀ n, Live w B t n ↔ Live w A t n
-  before : ∀ t, P t → ∀ c y, Live w A t c → Live w A t y → (Before w B t.roll c y ↔ Before w A t.roll c y)
+  before : ∀ t, P t → ∀ c y, Live w A t c → Live w A t y → (Before w B (Live w B t) t.roll c y ↔ Before w A (Live w A t) t.roll c y)
   on : ∀ t K, P t → First w A t K → P (t.with_ w K)
 variable {P : Point S → Prop} (h : Alike w A B P)
 include h
@@ -31,9 +31,9 @@ theorem Alike.last {s : Point S} (p : P s) (t : Point S) : (Goes w B s t ∧ (�
     · rintro ⟨y, stop⟩; exact ⟨g.1.mpr y, fun K k => stop K ((h.next (g.2 y) K).mp k)⟩
   · intro y e; rw [show Live w B t = Live w A t from funext fun n => propext (h.live t (g.2 y) n)]
 omit h
-/-- Its maker had heard of one of two changes that were made apart from each other, and not of the other. Only so can anybody say which came first. -/
+/-- Its maker, who signed it themselves, had heard of one of two changes that were made apart from each other, and not of the other. Only so can anybody say which came first. -/
 def Splits (w : Signed S) (A : S → Prop) (x : S) : Prop :=
-  ∃ a b, A a ∧ A b ∧ w.does a ≠ .nothing ∧ w.does b ≠ .nothing ∧ ¬ w.knows a b ∧ ¬ w.knows b a ∧ w.knows x a ∧ ¬ w.knows x b
+  ∃ a b, A a ∧ A b ∧ w.does a ≠ .nothing ∧ w.does b ≠ .nothing ∧ ¬ w.knows a b ∧ ¬ w.knows b a ∧ w.knows x a ∧ ¬ w.knows x b ∧ w.own x
 /-- One more thing that says nothing about managers, and nothing about which of two changes came first. -/
 theorem alike_dumb {x : S} (no : w.does x = .nothing) (dumb : ¬ Splits w A x) : Alike w A (fun n => n = x ∨ A n) fun _ => True where
   live t _ n := by
@@ -46,8 +46,17 @@ theorem alike_dumb {x : S} (no : w.does x = .nothing) (dumb : ¬ Splits w A x) :
       | through n g here new change _ lets heard ih => exact .through n g (.inr here) new change ih lets heard
   before t _ c y lc ly := by
     have went : ∀ {c y}, Live w A t c → Live w A t y → ¬ w.knows c y → ¬ w.knows y c → ∀ p, Went w (fun n => n = x ∨ A n) p c y ↔ Went w A p c y := fun {c y} lc ly n1 n2 p =>
-      ⟨fun ⟨m, i, b, k, r⟩ => ⟨m, i.resolve_left fun e => dumb ⟨c, y, lc.here, ly.here, lc.change, ly.change, n1, n2, e ▸ k, e ▸ r⟩, b, k, r⟩, fun ⟨m, i, r⟩ => ⟨m, .inr i, r⟩⟩
-    unfold Before; refine or_congr .rfl (and_congr_right fun n1 => and_congr_right fun n2 => ?_)
+      ⟨fun ⟨m, i, b, k, r⟩ => ⟨m, i.resolve_left fun e => dumb ⟨c, y, lc.here, ly.here, lc.change, ly.change, n1, n2, e ▸ k, e ▸ r.1, e ▸ r.2⟩, b, k, r⟩, fun ⟨m, i, r⟩ => ⟨m, .inr i, r⟩⟩
+    rw [show Live w (fun n => n = x ∨ A n) t = Live w A t from funext fun n => propext (by
+      constructor
+      · intro l; induction l with
+        | on n here new change may => exact .on n (here.resolve_left fun e => change (e ▸ no)) new change may
+        | through n g here new change _ lets heard ih => exact .through n g (here.resolve_left fun e => change (e ▸ no)) new change ih lets heard
+      · intro l; induction l with
+        | on n here new change may => exact .on n (.inr here) new change may
+        | through n g here new change _ lets heard ih => exact .through n g (.inr here) new change ih lets heard)]
+    unfold Before; refine or_congr .rfl (or_congr .rfl (and_congr_right fun n1 => and_congr_right fun n2 => ?_))
+    have n1 := fun k => n1 (.own _ _ k); have n2 := fun k => n2 (.own _ _ k)
     rw [says_congr (fun _ => .rfl) (fun _ => .rfl) (fun p _ => went lc ly n2 n1 p) fun p _ => went ly lc n1 n2 p]
   on _ _ _ _ := trivial
 /-- What was once kept was so before, or its maker was let in. -/
@@ -70,6 +79,7 @@ theorem alike_nobody {x : S} : Alike w A (fun n => n = x ∨ A n) fun t => Shut 
   refine ⟨fun t h => shut_live h.1, fun t h c y _ _ => ?_, fun t K h k => ⟨shut_with h.1 k, ?_⟩⟩
   · have went : ∀ p, t.roll.has p → ∀ c y, Went w (Both A (· = x)) p c y ↔ Went w A p c y := fun p hp c y =>
       ⟨fun ⟨m, i, b, r⟩ => ⟨m, i.resolve_right fun j => h.1.out m j (b ▸ hp), b, r⟩, fun ⟨m, i, r⟩ => ⟨m, .inl i, r⟩⟩
+    rw [show Live w (Both A (· = x)) t = Live w A t from funext fun n => propext (shut_live h.1 n)]
     unfold Before; rw [says_congr (fun _ => .rfl) (fun _ => .rfl) (fun p hp => went p (hp.elim id (h.1.owned p)) c y) fun p hp => went p (hp.elim id (h.1.owned p)) y c]
   · have no : ∀ e, Ends w t.roll K e → ¬ e.kept x := fun e en k' => (ends_kept en k').elim h.2 fun ⟨g, kg, l⟩ => h.1.stay x rfl g (k.live g kg) l
     obtain ⟨e, en⟩ := k.can
@@ -83,12 +93,13 @@ structure Resigned (w v : Signed S) : Prop where
   by_ : v.by_ = w.by_
   does : v.does = w.does
   knows : ∀ n m, w.does m ≠ .nothing → (v.knows n m ↔ w.knows n m)
+  own : v.own = w.own
 section
 variable {v : Signed S} (re : Resigned w v)
-theorem Resigned.symm (re : Resigned w v) : Resigned v w := ⟨re.choice.symm, re.by_.symm, re.does.symm, fun n m d => (re.knows n m (re.does ▸ d)).symm⟩
+theorem Resigned.symm (re : Resigned w v) : Resigned v w := ⟨re.choice.symm, re.by_.symm, re.does.symm, fun n m d => (re.knows n m (re.does ▸ d)).symm, re.own.symm⟩
 include re
 theorem re_works {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} : Works v G asked r n ↔ Works w G asked r n := by
-  obtain ⟨c, b, d, k⟩ := re
+  obtain ⟨c, b, d, k, _⟩ := re
   have t : v.takes = w.takes := congrArg Choice.takes c
   have off : Offered v r n ↔ Offered w r n := exists_congr fun m => and_congr_right fun _ => by
     rw [b, d]; exact and_congr_right fun _ => and_congr_right fun e => k n m (by rw [e]; simp)
@@ -107,7 +118,7 @@ theorem re_works {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} : 
   | nothing => exact .rfl
 /-- The same goes by one and by the other, if whoever said it lets the same stand. -/
 theorem re_gone {L : Who → Prop} {P : S → Prop} {r : Roll S} {n m : S} (ne : w.does n ≠ .nothing) (sn : ∀ m, v.spares n m ↔ w.spares n m) (sp : ∀ u, P u → ∀ m, v.spares u m ↔ w.spares u m) : Gone v L P r n m ↔ Gone w L P r n m := by
-  obtain ⟨c, b, d, k⟩ := re
+  obtain ⟨c, b, d, k, _⟩ := re
   have t : v.takes = w.takes := congrArg Choice.takes c
   have : ∀ p, (∃ u, P u ∧ w.by_ u = p ∧ w.does u = w.does n ∧ v.knows n u ∧ ¬ v.spares u m) ↔ ∃ u, P u ∧ w.by_ u = p ∧ w.does u = w.does n ∧ w.knows n u ∧ ¬ w.spares u m := fun p =>
     exists_congr fun u => and_congr_right fun a => and_congr_right fun _ => and_congr_right fun e => and_congr (k n u (e ▸ ne)) (not_congr (sp u a m))
@@ -117,7 +128,7 @@ theorem re_then {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (sn
     r.then_ v G asked n = r.then_ w G asked n := by
   have wo := re_works re (G := G) (asked := asked) (r := r) (n := n)
   have gone := fun {L : Who → Prop} {P : S → Prop} {r : Roll S} {m : S} (ne : w.does n ≠ .nothing) (sp : ∀ u, P u → ∀ m, v.spares u m ↔ w.spares u m) => re_gone re (L := L) (P := P) (r := r) (n := n) (m := m) ne sn sp
-  obtain ⟨c, b, d, k⟩ := re
+  obtain ⟨c, b, d, k, _⟩ := re
   have says : r.says v n = r.says w n := by
     have dr : ∀ m, Drops v r n m ↔ Drops w r n m := fun m => by
       unfold Drops; rw [b, d]; exact and_congr_right fun _ => and_congr_right fun e => and_congr_right fun _ => and_congr_right fun _ => gone (by rw [e]; simp) fun u a => a.1.elim (fun e => e ▸ sn) (ss u)
@@ -140,7 +151,7 @@ theorem re_then {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (sn
   · rw [ite_eq_right x, ite_eq_right fun y => x (wo.mp y)]
 theorem re_live {t : Point S} (n : S) : Live v A t n ↔ Live w A t n := by
   have one : ∀ {w v : Signed S}, Resigned w v → ∀ {n}, Live v A t n → Live w A t n := fun {w v} re {n} l => by
-    have ⟨_, b, d, k⟩ := re
+    have ⟨_, b, d, k, _⟩ := re
     induction l with
     | on n here new change may => exact .on n here new (d ▸ change) may
     | through n g here new change more lets heard ih =>
@@ -160,6 +171,11 @@ theorem re_ends {r : Roll S} {G D : S → Prop} (ch : ∀ n, G n → w.does n �
       intro r' m s; rw [List.foldl_cons, List.foldl_cons, re_then re (sp a (sg a (m a (.head _)))) (fun u g => sp u (sg u g)) (fun u i => sp u (s u i)), ih _ (fun n mn => m n (.tail _ mn)) fun n i => ?_]
       exact (then_said i).elim (s n) fun e => e ▸ sg a (m a (.head _))
   rw [go o r (fun n m => (ho.all n).mp m) ss]
+/-- And whoever names a change has heard the same. -/
+theorem re_past {L : S → Prop} (ch : ∀ g, L g → w.does g ≠ .nothing) {n m : S} (dm : w.does m ≠ .nothing) : Past v L n m ↔ Past w L n m := by
+  constructor <;> intro p <;> induction p with
+  | own n m k => first | exact .own n m ((re.knows n m dm).mp k) | exact .own n m ((re.knows n m dm).mpr k)
+  | by_ n g m k l _ ih => first | exact .by_ n g m ((re.knows n g (ch g l)).mp k) l (ih dm) | exact .by_ n g m ((re.knows n g (ch g l)).mpr k) l (ih dm)
 /-- **The same last points, and the same can come out from there**, as long as whatever can matter lets the same stand. -/
 theorem re_last {P : Point S → Prop} {D : S → Prop} (keep : ∀ t K, P t → First w A t K → P (t.with_ w K)) (sp : ∀ n, D n → ∀ m, v.spares n m ↔ w.spares n m) (live : ∀ t, P t → ∀ n, Live w A t n → D n) {s : Point S} (p : P s)
     (said : ∀ n, s.roll.said n → D n) (t : Point S) :
@@ -170,10 +186,11 @@ theorem re_last {P : Point S → Prop} {D : S → Prop} (keep : ∀ t K, P t →
   have p : P s ∧ ∀ n, s.roll.said n → D n := ⟨p, said⟩
   have ch : ∀ {t : Point S} {K : S → Prop}, (∀ n, K n → Live w A t n) → ∀ n, K n → w.does n ≠ .nothing := fun sub n k => (sub n k).change
   have en : ∀ {t : Point S} {K : S → Prop}, (P t ∧ ∀ n, t.roll.said n → D n) → (∀ n, K n → Live w A t n) → ∀ e, Ends v t.roll K e ↔ Ends w t.roll K e := fun {t K} p sub => re_ends re (ch sub) sp (fun n k => live t p.1 n (sub n k)) p.2
-  have bef : ∀ {r : Roll S} {c y}, w.does c ≠ .nothing → w.does y ≠ .nothing → (Before v A r c y ↔ Before w A r c y) := fun {r c y} dc dy => by
+  have bef : ∀ {t : Point S} {c y}, w.does c ≠ .nothing → w.does y ≠ .nothing → (Before v A (Live v A t) t.roll c y ↔ Before w A (Live w A t) t.roll c y) := fun {t c y} dc dy => by
+    rw [show Live v A t = Live w A t from funext fun n => propext (re_live re n)]
     have went : ∀ {c y}, w.does c ≠ .nothing → w.does y ≠ .nothing → ∀ p, Went v A p c y ↔ Went w A p c y := fun {c y} dc dy p =>
-      exists_congr fun m => and_congr_right fun _ => and_congr (by rw [re.by_]) (and_congr (re.knows m c dc) (not_congr (re.knows m y dy)))
-    unfold Before Signed.after; rw [re.knows y c dc, re.knows c y dy, says_congr (fun _ => .rfl) (fun _ => .rfl) (fun p _ => went dc dy p) fun p _ => went dy dc p]
+      exists_congr fun m => and_congr_right fun _ => and_congr (by rw [re.by_]) (and_congr (re.knows m c dc) (and_congr (not_congr (re.knows m y dy)) (by rw [re.own])))
+    unfold Before Signed.after; rw [re_past re (fun _ l => l.change) dc, re_past re (fun _ l => l.change) dy, re.knows y c dc, re.knows c y dy, says_congr (fun _ => .rfl) (fun _ => .rfl) (fun p _ => went dc dy p) fun p _ => went dy dc p]
   have first : ∀ {t : Point S}, (P t ∧ ∀ n, t.roll.said n → D n) → ∀ K, First v A t K ↔ First w A t K := fun {t} p K => by
     have lv := fun n => re_live re (A := A) (t := t) n
     constructor
@@ -214,12 +231,12 @@ theorem level_then {v : Signed S} (re : Resigned w v) {G : S → Prop} {asked : 
   have wo : Works v G asked ⟨a, b, c, k', s, o⟩ n ↔ Works w G asked ⟨a, b, c, k, s, o⟩ n := re_works re (r := ⟨a, b, c, k, s, o⟩)
   have says : Level (Roll.says w ⟨a, b, c, k, s, o⟩ n) (Roll.says v ⟨a, b, c, k', s, o⟩ n) := by
     refine ⟨rfl, rfl, rfl, ?_, rfl⟩
-    have ⟨_, by_, d, kn⟩ := re
+    have ⟨_, by_, d, kn, _⟩ := re
     unfold Roll.says Stands; dsimp only; rw [by_, d]
     funext m; refine propext (or_congr .rfl (and_congr_right fun _ => not_congr (and_congr_right fun _ => and_congr_right fun _ => ⟨fun ⟨x, y⟩ => ⟨(kn n m ?_).mpr x, y⟩, fun ⟨x, y⟩ => ⟨(kn n m ?_).mp x, y⟩⟩)))
       <;> (intro e; rw [e] at y; revert y; cases w.does n <;> exact id)
   have with_ : ∀ {r q : Roll S}, Level r q → w.does n ≠ .nothing → Level (r.with_ w G asked n) (q.with_ v G asked n) := fun {r q} h ne => by
-    have ⟨_, by_, d, kn⟩ := re
+    have ⟨_, by_, d, kn, _⟩ := re
     have kk : ∀ m, v.knows m n ↔ w.knows m n := fun m => kn m n ne
     have own : ∀ {m q}, (w.does m = .out q ∧ v.knows n m) ↔ (w.does m = .out q ∧ w.knows n m) := fun {m q} => and_congr_right fun e => kn n m (by rw [e]; simp)
     have out : ∀ {m p}, (w.does m = .out p → v.knows n m → r.has p) ↔ (w.does m = .out p → w.knows n m → r.has p) := fun {m p} => imp_congr_right fun e => imp_congr_left (kn n m (by rw [e]; simp))
@@ -243,21 +260,22 @@ theorem level_ends {v : Signed S} (re : Resigned w v) {G : S → Prop} (ch : ∀
 theorem level_last {v : Signed S} (re : Resigned w v) {s t : Point S} (l : Goes w A s t ∧ ∀ K, ¬ Next w A t K) {s' : Point S} (d : s'.done = s.done) (h : Level s.roll s'.roll) :
     ∃ t', (Goes v A s' t' ∧ ∀ K, ¬ Next v A t' K) ∧ Level t.roll t'.roll ∧ ∀ e, Ends w t.roll (Live w A t) e → ∃ e', Ends v t'.roll (Live v A t') e' ∧ Level e e' := by
   have live : ∀ {w v : Signed S} {t t' : Point S}, Resigned w v → t'.done = t.done → Level t.roll t'.roll → ∀ n, Live w A t n → Live v A t' n := fun {w v t t'} re d h n l => by
-    have ⟨_, by_, dd, kn⟩ := re
+    have ⟨_, by_, dd, kn, _⟩ := re
     induction l with
     | on n here new change may => exact .on n here (d ▸ new) (dd ▸ change) (h.may ▸ may)
     | through n g here new change more lets heard ih =>
       have lets : v.lets g (v.by_ n) := by unfold Signed.lets at lets ⊢; rwa [dd, by_]
       exact .through n g here (d ▸ new) (dd ▸ change) ih lets ((kn n g more.change).mpr heard)
-  have bef : ∀ {w v : Signed S} {r r' : Roll S} {c y}, Resigned w v → Level r r' → w.does c ≠ .nothing → w.does y ≠ .nothing → (Before w A r c y ↔ Before v A r' c y) := fun {w v r r' c y} re h dc dy => by
+  have bef : ∀ {w v : Signed S} {t t' : Point S} {c y}, Resigned w v → t'.done = t.done → Level t.roll t'.roll → w.does c ≠ .nothing → w.does y ≠ .nothing → (Before w A (Live w A t) t.roll c y ↔ Before v A (Live v A t') t'.roll c y) := fun {w v t t' c y} re d h dc dy => by
+    rw [show Live v A t' = Live w A t from funext fun n => propext ⟨live re.symm d.symm ⟨h.has.symm, h.may.symm, h.clear.symm, h.said.symm, h.owner.symm⟩ n, live re d h n⟩]
     have went : ∀ {c y}, w.does c ≠ .nothing → w.does y ≠ .nothing → ∀ p, Went w A p c y ↔ Went v A p c y := fun {c y} dc dy p =>
-      exists_congr fun m => and_congr_right fun _ => and_congr (by rw [re.by_]) (and_congr (re.knows m c dc).symm (not_congr (re.knows m y dy).symm))
-    unfold Before Signed.after; rw [re.knows y c dc, re.knows c y dy, says_congr (r' := r') (fun p => by rw [h.has]) (fun p => by rw [h.owner]) (fun p _ => went dc dy p) fun p _ => went dy dc p]
+      exists_congr fun m => and_congr_right fun _ => and_congr (by rw [re.by_]) (and_congr (re.knows m c dc).symm (and_congr (not_congr (re.knows m y dy).symm) (by rw [re.own])))
+    unfold Before Signed.after; rw [re_past re (fun _ l => l.change) dc, re_past re (fun _ l => l.change) dy, re.knows y c dc, re.knows c y dy, says_congr (r' := t'.roll) (fun p => by rw [h.has]) (fun p => by rw [h.owner]) (fun p _ => went dc dy p) fun p _ => went dy dc p]
   have Level.symm : ∀ {r q : Roll S}, Level r q → Level q r := fun h => ⟨h.has.symm, h.may.symm, h.clear.symm, h.said.symm, h.owner.symm⟩
   have first : ∀ {w v : Signed S} {t t' : Point S} {K : S → Prop}, Resigned w v → t'.done = t.done → Level t.roll t'.roll → First w A t K → First v A t' K := fun {w v t t' K} re d h k => by
     have ch : ∀ n, K n → v.does n ≠ .nothing := fun n kn => re.does ▸ (k.live n kn).change
     have lv := fun n => live re d h n; have lb := fun n => live re.symm d.symm (Level.symm h) n
-    refine ⟨k.some, fun n kn => lv n (k.live n kn), fun c y kc ly ny => (bef re h (k.live c kc).change (lb y ly).change).mp (k.before c y kc (lb y ly) ny),
+    refine ⟨k.some, fun n kn => lv n (k.live n kn), fun c y kc ly ny => (bef re d h (k.live c kc).change (lb y ly).change).mp (k.before c y kc (lb y ly) ny),
       let ⟨e, x⟩ := k.can; let ⟨e', x', _⟩ := level_ends re (fun n kn => (k.live n kn).change) h x; ⟨e', x'⟩, fun e e' x x' p => ?_⟩
     obtain ⟨a, y, l⟩ := level_ends re.symm ch (Level.symm h) x; obtain ⟨a', y', l'⟩ := level_ends re.symm ch (Level.symm h) x'
     rw [l.has, l'.has, l.owner, l'.owner]; exact k.same a a' y y' p

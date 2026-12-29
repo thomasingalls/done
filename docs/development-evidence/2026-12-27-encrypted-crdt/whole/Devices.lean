@@ -1,369 +1,491 @@
+import Sieve
 import Frank
-import Core
-/-! **Nobody signs for somebody else.** A record says for whom it was signed, and by which device. Only the second is certain. Managers in ranks and managers who are all equal go by the first alone. So Mallory could write "Alice" into what he signs, and was Alice.
+/-! **Whose device something is, and whether it still is.** This stands in front of whoever decides, and in front of every other step: whatever a device signs for somebody whose device it is not is no evidence of anything, neither in what they do nor in what they say (`devices`). A record says for whom it was signed, and by which device, and only the
+    second is certain.
 
-    Here is what goes in front of either of them, or of any other way of deciding: **whatever a device signs for somebody whose device it is not is no evidence of anything**, neither in what they do nor in what they say. A device is somebody's if it is their first (`named`), or if
-    one of theirs let it in. The first one needs no word. People are called by a number that comes from the key of their first device, so nobody can claim it.
+    What somebody can say about their devices, on any that is theirs, and nobody has to agree:
+    1. **`letIn`: this one is mine as well.** What that one signs has to name this word, or one like it.
+    2. **`shut`: that one is out.** From then on nothing that it signed counts but what is listed, neither what it did nor what it said, also that others are in or out.
+    3. **`leave`: I am gone from here, with all my devices**, and this is what stays. That holds if the device on which it is said stands, or if it shows the recovery secret. So whoever finds a phone that she put out years ago cannot say it for her.
+    4. **`begin_`, with the recovery secret: I begin again.** There is one device from then on, the one on which it is said, and whatever that one lets in. Only what had heard of it is read there. So no old phone can say anything about it. What it lists stays.
 
-    It keeps all that the way of deciding behind it keeps, also about what a device writes, and it keeps `Deciding.Owned`. Left out, and for the layer of people: shutting a device out, beginning again with a recovery secret, and coming in by an invitation. -/
+    **Who was first is never asked, because a thief states any time that he likes. It is asked who is still in once a word holds** (`Stands`): the laptop says that the phone is out. If that holds, is the laptop in? Then it holds. The phone says that the laptop is out. If *that* holds, is the phone in? Then that holds as well. So both are out, and it takes the secret, or a third
+    device that says who is right (RIGHTS-30). If the phone says that the tablet is out: once that holds the laptop is in and has shut out the phone. So it does not hold.
+
+    **No count comes into it.** Nobody meets a device, so a thief can invent as many as he likes. With a rule in which more than half of the devices decide, or one that reads all words in every order, he lets in four at once, and is Alice for certain.
+
+    **An agent, or a helper, is let in like a device, with a list of what it may do** (`letIn` with `only`). What it does is a record of whoever it works for, and says that an agent did it. So it is judged as theirs, under their permission, and it is over when theirs is over (RIGHTS-18). It uses their room, and it is one voice with them (CLAIM-8). It does things and never
+    says anything: rights, and how things stand, are for people. And nobody is let in to read by this. That takes somebody who may let people in (RIGHTS-20).
+
+    **The first device and the first secret need no word** (`named`, `secret`). People are called by a number that comes from both, so nobody can claim them. A secret bears a number that says how often it was replaced, so of two the greater is the newer.
+
+    Left out: a sheet of paper that is let in like a device (`letIn` with its key) is for whoever seals. -/
 namespace Ecrdt.One
-
-/-- `T` are the words about every part that are here. -/
-inductive Theirs (named : Who → Device → Prop) (T : Record → Prop) (w : Who) : Device → Prop where
-  | first (d) (is : named w d) : Theirs named T w d
-  | letIn (s d k) (here : T s) (by_ : s.who = w) (on_ : Theirs named T w s.device) (b : s.body = .says (.letIn d k)) : Theirs named T w d
-/-- Whoever it says it was signed for has this device. -/
-def Own (named : Who → Device → Prop) (h : List Fact) (r : Record) : Prop := Theirs named (At h everywhere) r.who r.device
-open Classical in
-/-- What is left without whatever was signed for somebody else. -/
-noncomputable def genuine (named : Who → Device → Prop) (h : List Fact) : List Fact := h.filter fun | .record r => decide (Own named h r) | .newer r _ _ => decide (Own named h r) | _ => true
-/-- That way of deciding, once it has put aside what was signed for somebody else. Where such a record would be allowed if the device were theirs, it waits, because the word that lets it in can still come. -/
-noncomputable def devices (named : Who → Device → Prop) (a : Deciding) : Deciding where
-  counts h s := Own named h s ∧ a.counts (genuine named h) s
-  may h r x := Own named h r ∧ a.may (genuine named h) r x
-  out h r x := a.out (genuine named h) r x
-  now h w p x := a.now (genuine named h) w p x
-  acts h w d := Theirs named (At h everywhere) w d
-  once h r := Own named h r ∧ a.once (genuine named h) r
-  most h w p := a.most (genuine named h) w p
-  /- Whoever lets a device in makes evidence of all that it signed. -/
-  say h s r x := a.say (genuine named h) s r x ∨ ∃ d k, s.body = .says (.letIn d k)
-  tells h x := a.tells (genuine named h) x
-  ends h d w p x := a.ends (genuine named h) d w p x
-  cites h w p x := a.cites (genuine named h) w p x
-  due h w p x n := a.due (genuine named h) w p x n
-  joint := a.joint
-  first := a.first
-  open_ h w p x := a.open_ (genuine named h) w p x
-  sealsTo h me w p := a.sealsTo (genuine named h) me w p
-  anyone := a.anyone
-  saidIn := a.saidIn
-  takes := a.takes
-  owner h p o := a.owner (genuine named h) p o
+namespace Mine
 
 section
-variable {named : Who → Device → Prop} {a : Deciding} {h k : List Fact}
-theorem theirs_up {T U : Record → Prop} (up : ∀ s, T s → U s) {w d} (t : Theirs named T w d) : Theirs named U w d := by
-  induction t with
-  | first d is => exact .first d is
-  | letIn s d k here by_ _ b ih => exact .letIn s d k (up s here) by_ ih b
-theorem own_up (sub : ∀ f ∈ h, f ∈ k) {r : Record} (o : Own named h r) : Own named k r := theirs_up (fun _ x => ⟨⟨sub _ x.1.1, x.1.2⟩, x.2⟩) o
-theorem mem_genuine {f : Fact} : f ∈ genuine named h ↔ f ∈ h ∧ ∀ r, (f = .record r ∨ ∃ x l, f = .newer r x l) → Own named h r := by
-  classical
-  unfold genuine; rw [List.mem_filter]
-  refine and_congr_right fun _ => ?_
-  cases f with
-  | record r => rw [decide_eq_true_eq]; exact ⟨fun o r' e => by rcases e with e | ⟨_, _, e⟩ <;> cases e; exact o, fun o => o r (.inl rfl)⟩
-  | newer r x l => rw [decide_eq_true_eq]; exact ⟨fun o r' e => by rcases e with e | ⟨_, _, e⟩ <;> cases e; exact o, fun o => o r (.inr ⟨x, l, rfl⟩)⟩
-  | _ => exact ⟨fun _ r e => (by rcases e with e | ⟨_, _, e⟩ <;> cases e), fun _ => rfl⟩
-theorem genuine_sub : ∀ f ∈ genuine named h, f ∈ h := fun _ i => (mem_genuine.mp i).1
-theorem genuine_here {r : Record} (x : Here (genuine named h) r) : Here h r := ⟨genuine_sub _ x.1, x.2⟩
-theorem genuine_up (sub : ∀ f ∈ h, f ∈ k) : ∀ f ∈ genuine named h, f ∈ genuine named k := fun _ i =>
-  have ⟨x, o⟩ := mem_genuine.mp i; mem_genuine.mpr ⟨sub _ x, fun r e => own_up sub (o r e)⟩
-theorem at_all {p : Part} (g : Agree p h k) : At h everywhere = At k everywhere := g.at_ (.inr rfl)
-theorem own_near {p : Part} (g : Agree p h k) (r : Record) : Own named h r ↔ Own named k r := by unfold Own; rw [at_all g]
-theorem genuine_near {p : Part} (g : Agree p h k) : Agree p (genuine named h) (genuine named k) := fun f i => by
-  rw [mem_genuine, mem_genuine, g f i]; exact and_congr_right fun _ => forall_congr' fun r => imp_congr_right fun _ => own_near g r
-/-- It lets a device in, and says so on a device of whoever it is for. Only then does anything become evidence that was none. -/
-def Opens_ (named : Who → Device → Prop) (h : List Fact) (s : Record) : Prop := (∃ d k, s.body = .says (.letIn d k)) ∧ Own named h s ∧ s.doc = home
-theorem theirs_more {s : Record} (no : ¬ Opens_ named h s) {w d} : Theirs named (At (.record s :: h) everywhere) w d ↔ Theirs named (At h everywhere) w d := by
-  refine ⟨fun t => ?_, theirs_up fun _ x => ⟨⟨.tail _ x.1.1, x.1.2⟩, x.2⟩⟩
-  induction t with
-  | first d is => exact .first d is
-  | letIn t d k here by_ _ b ih =>
-    refine .letIn t d k ⟨⟨(List.mem_cons.mp here.1.1).resolve_left fun e => ?_, here.1.2⟩, here.2⟩ by_ ih b
-    cases e; exact no ⟨⟨d, k, b⟩, by unfold Own; rw [by_]; exact ih, here.1.2⟩
-theorem own_more {s : Record} (no : ¬ Opens_ named h s) (r : Record) : Own named (.record s :: h) r ↔ Own named h r := theirs_more no
-open Classical in
-theorem genuine_more {s : Record} (no : ¬ Opens_ named h s) : genuine named (.record s :: h) = if Own named h s then .record s :: genuine named h else genuine named h := by
-  have rest : h.filter (fun | .record r => decide (Own named (.record s :: h) r) | .newer r _ _ => decide (Own named (.record s :: h) r) | _ => true) = genuine named h := by
-    unfold genuine; refine List.filter_congr fun f _ => ?_
-    cases f <;> first | rfl | (simp only [own_more no])
-  unfold genuine at rest ⊢; rw [List.filter_cons, rest]; simp only [own_more no, decide_eq_true_eq]
-/-- One more record that lets no device in. Behind, it is one more, or nothing. -/
-theorem split_more {s : Record} (no : ¬ Opens_ named h s) {P : List Fact → Prop} (more : Own named h s → P (.record s :: genuine named h)) (none_ : ¬ Own named h s → P (genuine named h)) : P (genuine named (.record s :: h)) := by
-  rw [genuine_more no]; split
-  · exact more ‹_›
-  · exact none_ ‹_›
-theorem no_letIn {s : Record} (no : ¬ ∃ d k, s.body = .says (.letIn d k)) : ¬ Opens_ named h s := fun x => no x.1
+variable (named : Who → Device → Prop) (secret : Who → Key) (h : List Fact) (w : Who)
+/-- **This device was theirs once, or this secret.** Whatever became of it since. -/
+inductive Known : Device ⊕ Key → Prop where
+  | first (d) (is : named w d) : Known (.inl d)
+  | secret : Known (.inr (secret w))
+  | letIn (s d k) (here : At h everywhere s) (by_ : s.who = w) (b : s.body = .says (.letIn d k)) (on_ : Known (.inl s.device)) : Known (.inl d)
+  | again (s z l) (here : At h everywhere s) (by_ : s.who = w) (b : s.body = .says (.begin_ z l)) (shows : Known (.inr z)) : Known (.inl s.device)
+  /-- It takes a device of theirs and the old secret. Whoever has only one of the two can replace nothing (JOIN-17). -/
+  | renew (s z z') (here : At h everywhere s) (by_ : s.who = w) (b : s.body = .says (.renew z z')) (newer : z < z') (on_ : Known (.inl s.device)) (shows : Known (.inr z)) : Known (.inr z')
+/-- Whoever says that they are `w` can show it: this was signed on a device that was theirs once. Or it is a new beginning, for every part at once, on any device. **And whatever has to show a secret shows one that came to be theirs** (`Record.shown`): whoever hands their place on, or begins again. Otherwise whoever has one stolen phone hands her place on with any number that he makes
+    up. That it is the last one is not asked here, because a word by which it was replaced may bear any date, and may turn up at any time. Those who confirm a handing over vouch for that. -/
+def Real (r : Record) : Prop := (Known named secret h w (.inl r.device) ∨ (r.doc = home ∧ r.part = everywhere) ∧ ∃ z l, r.body = .says (.begin_ z l) ∧ Known named secret h w (.inr z)) ∧ ∀ z, r.shown = some z → Known named secret h w (.inr z)
+/-- What they said in this part about their devices. In `everywhere` these are the words for every part at once, and in every other part lists of what still counts there. -/
+def Theirs (p : Part) (t : Record) : Prop := At h p t ∧ t.who = w ∧ Sieve.Sways t ∧ Real named secret h w t
 end
 
-/-- What somebody else signs changes nothing about whose device something is. -/
-theorem theirs_other {named : Who → Device → Prop} {h : List Fact} {s : Record} {w : Who} {d : Device} (ne : s.who ≠ w) (t : Theirs named (At (.record s :: h) everywhere) w d) : Theirs named (At h everywhere) w d := by
-  induction t with
+/-! ## The rule -/
+
+/-- `n` lets `m` stand: it lists it. Or for what lies in another part it names a list there on which it stands. `Ls` are the lists that they made in that part. -/
+def Saves (Ls : Record → Prop) (n m : Record) : Prop := m.name ∈ n.saves ∨ m.part ≠ everywhere ∧ ∃ d, Ls d ∧ d.part = m.part ∧ d.name ∈ n.saves ∧ m.name ∈ d.saves
+section
+/- `T` are the words that are read, `B` are the last new beginnings, if there are any, `first` says which device needs no word to come in, and `Ls` are the lists in the part that is asked about. -/
+variable (T : Record → Prop) (B : Record → Prop) (first : Device → Prop) (Ls : Record → Prop)
+/-- `s` does not touch this: it is `s` itself, or listed. **Whoever shuts out the phone on which their laptop was let in has to list that**, and the library does. If it is forgotten, the word does not hold, and nothing happens. (That a word spares by itself whatever its own device came in by would not do: a thief lets in a device of his with her phone, and with that one he lets in
+    her laptop as well. Then his device would be spared by her own word.) -/
+def LetsBe (s : Record) (n : Option Record) : Prop := ∃ r, n = some r ∧ (r = s ∨ Saves Ls s r)
+/-- By this the device came in, for whatever `n` is: with nothing it is what the device signs from now on. It is the first. Or this word let it in, or they began again on it with this, and whoever signed `n` had heard of that. What a new beginning lists needs no more. -/
+def Way (d : Device) (n : Option Record) : Option Record → Prop
+  | none => first d
+  | some t => (T t ∧ ¬ B t ∧ t.lets d ∧ ∀ r, n = some r → t.name ∈ r.heard) ∨ B t ∧ ((d = t.device ∧ ∀ r, n = some r → t.name ∈ r.heard) ∨ ∃ r, n = some r ∧ Saves Ls t r)
+/-- `s` speaks against this: it says that the device is out, and does not spare this. And whoever let the device in had not heard of `s`. Or if they began again, `s` was said by somebody who had heard of that. -/
+def Hits (d : Device) (n g : Option Record) (s : Record) : Prop := T s ∧ s.puts d ∧ ¬ LetsBe Ls s n ∧ ∀ t, g = some t → (¬ B t → s.name ∉ t.heard) ∧ (B t → t.name ∈ s.heard)
+/-- **What device `d` signed under `n` stands, or it does not, if the words of `A` hold.** It stands if the device came in by a word that stands, and nothing speaks against it that holds. **A word holds if, once it does, the device on which it was said still stands.** The last place says by which way. With nothing there it is asked for any. -/
+inductive Stands : Bool → List Record → Device → Option Record → Option (Option Record) → Prop where
+  | yes (A d n g) (way : Way T B first Ls d n g) (on : ∀ t, g = some t → ¬ B t → Stands true A t.device (some t) none) (clean : ∀ s, Hits T B Ls d n g s → s ∉ A) (none_ : ∀ s, Hits T B Ls d n g s → Stands false (s :: A) s.device (some s) none) : Stands true A d n none
+  | no (A d n) (all : ∀ g, Way T B first Ls d n g → Stands false A d n (some g)) : Stands false A d n none
+  | broken (A d n t) (way : Way T B first Ls d n (some t)) (let_ : ¬ B t) (out : Stands false A t.device (some t) none) : Stands false A d n (some (some t))
+  | hit (A d n g s) (against : Hits T B Ls d n g s) (holds : s ∈ A) : Stands false A d n (some g)
+  | hits (A d n g s) (against : Hits T B Ls d n g s) (holds : Stands true (s :: A) s.device (some s) none) : Stands false A d n (some g)
+/-- Yes and no exclude each other. -/
+theorem Stands.one {b : Bool} {A d n g} (x : Stands T B first Ls b A d n g) : match b, g with
+    | true, _ => ¬ Stands T B first Ls false A d n none
+    | false, none => ¬ Stands T B first Ls true A d n none
+    | false, some g => ¬ (Way T B first Ls d n g ∧ (∀ t, g = some t → ¬ B t → Stands T B first Ls true A t.device (some t) none) ∧ ∀ s, Hits T B Ls d n g s → s ∉ A ∧ Stands T B first Ls false (s :: A) s.device (some s) none) := by
+  induction x with
+  | yes A d n g way on clean none_ i1 i2 =>
+    intro y; cases y with | no _ _ _ all =>
+    cases all g way with
+    | broken _ _ _ t _ nb out => exact i1 t rfl nb out
+    | hit _ _ _ _ s ag hs => exact clean s ag hs
+    | hits _ _ _ _ s ag hs => exact i2 s ag hs
+  | no A d n all ih =>
+    intro y; cases y with | yes _ _ _ g way on clean none_ => exact ih g way ⟨way, on, fun s i => ⟨clean s i, none_ s i⟩⟩
+  | broken A d n t _ nb out ih => exact fun ⟨_, on, _⟩ => ih (on t rfl nb)
+  | hit A d n g s ag hs => exact fun ⟨_, _, cl⟩ => (cl s ag).1 hs
+  | hits A d n g s ag hs ih => exact fun ⟨_, _, cl⟩ => ih (cl s ag).2
+end
+
+section
+variable (named : Who → Device → Prop) (secret : Who → Key) (h : List Fact) (w : Who)
+/-- `b` shows this secret, and it is one of theirs, and had not been replaced, unless whoever replaced it knew of `b`. So with an old one that somebody had photographed nobody begins anything (JOIN-17). -/
+def Opens (b : Record) (z : Key) : Prop := Known named secret h w (.inr z) ∧ ∀ u z', Theirs named secret h w everywhere u → Known named secret h w (.inl u.device) → u.body = .says (.renew z z') → z < z' → b.name ∈ u.heard
+/-- They began again with this. -/
+def Begun (b : Record) : Prop := Theirs named secret h w everywhere b ∧ ∃ z l, b.body = .says (.begin_ z l) ∧ Opens named secret h w b z
+/-- The secret `z'` took the place of `z`, or of one that did, and so on. -/
+inductive Later (z : Key) : Key → Prop where
+  | self : Later z z
+  | renew (u y z') (rest : Later z y) (word : Theirs named secret h w everywhere u) (on_ : Known named secret h w (.inl u.device)) (b : u.body = .says (.renew y z')) (newer : y < z') : Later z z'
+/-- **The last new beginning.** From there on their devices are counted. If two were made apart, from both. **One takes the place of another only if its secret came from the secret of that other one.** If a secret was replaced twice apart, once by a thief who had her phone and the old one, nobody can say which of the two is hers. Then both work (JOIN-17), and neither
+    can push out the other by beginning again. -/
+def Last (b : Record) : Prop := Begun named secret h w b ∧ ∀ b' z z' l l', Begun named secret h w b' → b.body = .says (.begin_ z l) → b'.body = .says (.begin_ z' l') → Later named secret h w z z' → b.name ∉ b'.heard
+/-- They never began again. -/
+def Never : Prop := ¬ ∃ b, Begun named secret h w b
+/-- What is read about single devices: whatever was said by somebody who had heard of the last new beginning, but for a word that they are gone. -/
+def Read (t : Record) : Prop := (Theirs named secret h w everywhere t ∧ ¬ t.leaves) ∧ (Never named secret h w ∨ ∃ b, Last named secret h w b ∧ b.name ∈ t.heard)
+/-- As long as they never began again, the first device that they had needs no word. -/
+def FirstOf (d : Device) : Prop := Never named secret h w ∧ named w d
+/-- What was said about their devices, as it is read. `Ls` are the lists in the part that is asked about. -/
+abbrev Says (Ls : Record → Prop) : Bool → List Record → Device → Option Record → Option (Option Record) → Prop := Stands (Read named secret h w) (Last named secret h w) (FirstOf named secret h w) Ls
+/-- **They are gone, and this is the word that says so.** It holds if the device on which it was said stands, whatever others say of themselves, or if it shows their secret. And whoever said it had heard of the last new beginning. **So on a device that is out nobody says it for them**: somebody finds the phone that she had put out years ago. If she
+    leaves on her phone, and whoever has her laptop says there that the phone is out, then she has not left. So whoever leaves because something was stolen shows the secret, and the library asks for it then. -/
+def Gone (l : Record) : Prop := Theirs named secret h w everywhere l ∧ (∀ b, Last named secret h w b → b.name ∈ l.heard) ∧
+  ∃ k n, l.body = .says (.leave k n) ∧ (Says named secret h w (Theirs named secret h w everywhere) true [] l.device (some l) none ∨ ∃ z, k = some z ∧ Opens named secret h w l z)
+/-- **This device is theirs now**, and they have not gone. -/
+def In (d : Device) : Prop := Says named secret h w (Theirs named secret h w everywhere) true [] d none none ∧ ∀ l, ¬ Gone named secret h w l
+/-- Whoever said that they are gone lets this stand: it is that very word, or it is listed. -/
+def Left (r : Record) : Prop := ∀ l, Gone named secret h w l → LetsBe (Theirs named secret h w r.part) l (some r)
+/-- Whoever signed it had heard of the last new beginning, or it stands on its list. -/
+def After (r : Record) : Prop := Never named secret h w ∨ ∃ b, Last named secret h w b ∧ (b.name ∈ r.heard ∨ Saves (Theirs named secret h w r.part) b r)
+/-- **This stands as theirs.** -/
+def StandsAs (r : Record) : Prop := (Known named secret h w (.inl r.device) ∧ After named secret h w r ∧ Left named secret h w r) ∧ Says named secret h w (Theirs named secret h w r.part) true [] r.device (some r) none
+/-- **An agent did this for them.** It says so, and does something, and says nothing about anybody's rights. Its device was let in as an agent's by a word that holds, and that it had heard of, and no word that holds has put it out without listing this. -/
+def ByAgent (r : Record) : Prop := (r.run ≠ none ∧ ¬ r.isWord) ∧ (After named secret h w r ∧ Left named secret h w r) ∧ ∃ t l, Theirs named secret h w everywhere t ∧ StandsAs named secret h w t ∧ t.lends r.device l ∧ t.name ∈ r.heard ∧
+  ∀ s, Hits (Read named secret h w) (Last named secret h w) (Theirs named secret h w r.part) r.device (some r) (some t) s → Says named secret h w (Theirs named secret h w r.part) false [s] s.device (some s) none
+/-- And this right is one that the agent was let in for, in this part or in every part. -/
+def Lent (r : Record) (x : Right) : Prop := ∃ t l, (Theirs named secret h w everywhere t ∨ Theirs named secret h w r.part t) ∧ StandsAs named secret h w t ∧ t.lends r.device l ∧ t.name ∈ r.heard ∧ x ∈ l
+end
+
+/-! ## In front of whoever decides -/
+
+/-- What is evidence. A word about their devices is always read, if it was signed on one that was theirs once, and the rule above says what follows. So is a word that is for good (`Word.lasts`): what a thief settled with her phone stays settled, or nothing that anybody settles would ever be final. What anything else says plays no part. -/
+def Kept (named : Who → Device → Prop) (secret : Who → Key) (h : List Fact) (r : Record) : Prop := (r.always → Real named secret h r.who r) ∧ (¬ r.always → StandsAs named secret h r.who r.mum ∨ ByAgent named secret h r.who r)
+/-- An agent was let in on this device once, and whoever signed this says that they had heard of that. -/
+def Helped (named : Who → Device → Prop) (secret : Who → Key) (h : List Fact) (r : Record) : Prop := r.run ≠ none ∧ ∃ t l, Theirs named secret h r.who everywhere t ∧ Known named secret h r.who (.inl t.device) ∧ t.lends r.device l ∧ t.name ∈ r.heard
+/-- The step. -/
+def _root_.Ecrdt.One.ownDevices (named : Who → Device → Prop) (secret : Who → Key) : Sieve where
+  keeps := Kept named secret
+  acts := In named secret
+  gone h r := (Known named secret h r.who (.inl r.device) ∨ Helped named secret h r) ∧ ¬ Kept named secret h r
+  allows h r x := x.ofActs = true → ¬ r.isWord → StandsAs named secret h r.who r.mum ∨ Lent named secret h r.who r x
+/-- **That way of deciding, once it has put aside what was not signed by whoever it says.** -/
+noncomputable def _root_.Ecrdt.One.devices (named : Who → Device → Prop) (secret : Who → Key) (a : Deciding) : Deciding := (ownDevices named secret).front a
+
+/-! ## What the step has to show -/
+
+section
+variable {named : Who → Device → Prop} {secret : Who → Key} {h k : List Fact} {w : Who}
+theorem known_up (sub : ∀ f ∈ h, f ∈ k) {x} (o : Known named secret h w x) : Known named secret k w x := by
+  have up : ∀ {s}, At h everywhere s → At k everywhere s := fun a => ⟨⟨sub _ a.1.1, a.1.2⟩, a.2⟩
+  induction o with
   | first d is => exact .first d is
-  | letIn u d k here by_ _ b ih => exact .letIn u d k ⟨⟨(List.mem_cons.mp here.1.1).resolve_left fun e => by cases e; exact ne by_, here.1.2⟩, here.2⟩ by_ ih b
-/-- To let in a device takes no right, so such a word always counts. -/
-def FreeDevices (a : Deciding) : Prop := ∀ h s d k, Here h s → s.body = .says (.letIn d k) → a.counts h s
-theorem devices_lawful {named : Who → Device → Prop} {a : Deciding} (L : a.Lawful) (free : FreeDevices a) : (devices named a).Lawful := by
-  -- A word that lets a device in counts, if it was signed on one of theirs.
-  have counted : ∀ {h s}, ¬ (devices named a).counts (.record s :: h) s → ¬ Opens_ named h s := fun {h s} no ⟨⟨d, k, b⟩, o, home_⟩ =>
-    no ⟨own_up (fun _ => .tail _) o, free _ s d k ⟨mem_genuine.mpr ⟨.head _, fun r e => by rcases e with e | ⟨_, _, e⟩ <;> cases e; exact own_up (fun _ => .tail _) o⟩, home_⟩ b⟩
-  exact {
-    entitled := fun c b t => ⟨c.1, L.entitled c.2 b t⟩
-    here := fun c => have ⟨x, w⟩ := L.here c.2; ⟨genuine_here x, w⟩
-    near := fun {p h k} g => by
-      have ⟨c, m, w⟩ := L.near (genuine_near (named := named) g)
-      exact ⟨fun s n => and_congr (own_near g s) (c s n), fun r e => ⟨fun x => ⟨and_congr (own_near g r) ((m r e).1 x).1, ((m r e).1 x).2⟩, and_congr (own_near g r) (m r e).2⟩, w⟩
-    device := fun g w d => by show Theirs named _ w d ↔ Theirs named _ w d; rw [at_all g]
-    one := fun m o => L.one m.2 o
-    idle := fun {h s} w t no => by
-      have n := counted no
-      have c : Own named h s → ¬ a.counts (.record s :: genuine named h) s := fun o c => no ⟨(own_more n s).mpr o, by classical rw [genuine_more n, ite_eq_left o]; exact c⟩
-      have all : (∀ r x, a.may (genuine named (.record s :: h)) r x ↔ a.may (genuine named h) r x) ∧ ∀ w p x, a.now (genuine named (.record s :: h)) w p x ↔ a.now (genuine named h) w p x :=
-        split_more n (P := fun g => (∀ r x, a.may g r x ↔ a.may (genuine named h) r x) ∧ ∀ w p x, a.now g w p x ↔ a.now (genuine named h) w p x) (fun o => L.idle w t (c o)) fun _ => ⟨fun _ _ => .rfl, fun _ _ _ => .rfl⟩
-      exact ⟨fun r x => and_congr (own_more n r) (all.1 r x), all.2⟩
-    quiet := fun {h s r x} w no => by
-      have ⟨no, nl⟩ := not_or.mp no
-      have n := no_letIn (named := named) (h := h) nl
-      have all := split_more n (P := fun g => (a.may g r x ↔ a.may (genuine named h) r x) ∧ (a.out g r x ↔ a.out (genuine named h) r x) ∧ (x = .add → (a.once g r ↔ a.once (genuine named h) r)))
-        (fun _ => L.quiet w no) fun _ => ⟨.rfl, .rfl, fun _ => .rfl⟩
-      exact ⟨and_congr (own_more n r) all.1, all.2.1, fun e => and_congr (own_more n r) (all.2.2 e)⟩
-    steady := fun {h s t} w ne no => by
-      have n := no_letIn (named := named) (h := h) (not_or.mp (no .add)).2
-      exact and_congr (own_more n t) (split_more n (P := fun g => a.counts g t ↔ a.counts (genuine named h) t) (fun _ => L.steady w ne fun x y => no x (.inl y)) fun _ => .rfl)
-    reading := fun {h s v} b sh x sx => by
-      have n : ¬ Opens_ named h s := no_letIn fun ⟨_, _, e⟩ => by rw [b] at e; cases e; cases sh
-      have n' : ¬ Opens_ named h s.mum := no_letIn fun ⟨_, _, e⟩ => by cases e
-      have all : (∀ r, a.may (genuine named (.record s :: h)) r x → a.may (genuine named (.record s.mum :: h)) r x) ∧ ∀ w p, a.now (genuine named (.record s :: h)) w p x → a.now (genuine named (.record s.mum :: h)) w p x := by
-        classical
-        rw [genuine_more n, genuine_more n']
-        by_cases o : Own named h s
-        · rw [ite_eq_left o, ite_eq_left (show Own named h s.mum from o)]; exact L.reading b sh x sx
-        · rw [ite_eq_right o, ite_eq_right (show ¬ Own named h s.mum from o)]; exact ⟨fun _ => id, fun _ _ => id⟩
-      exact ⟨fun r m => ⟨(own_more n' r).mpr ((own_more n r).mp m.1), all.1 r m.2⟩, all.2⟩
-    still := fun {h x} act t => by
-      have n := no_letIn (named := named) (h := h) (s := x) fun ⟨_, _, e⟩ => act ⟨_, e⟩
-      have all := split_more n (P := fun g => (∀ s, a.counts g s ↔ a.counts (genuine named h) s) ∧ (∀ r, (∀ y, (a.may g r y ↔ a.may (genuine named h) r y) ∧ (a.out g r y ↔ a.out (genuine named h) r y)) ∧ (a.once g r ↔ a.once (genuine named h) r)) ∧
-          ∀ w p, a.most g w p = a.most (genuine named h) w p ∧ ∀ y, a.now g w p y ↔ a.now (genuine named h) w p y)
-        (fun _ => L.still act t) fun _ => ⟨fun _ => .rfl, fun _ => ⟨fun _ => ⟨.rfl, .rfl⟩, .rfl⟩, fun _ _ => ⟨rfl, fun _ => .rfl⟩⟩
-      exact ⟨fun s => and_congr (own_more n s) (all.1 s), fun r => ⟨fun y => ⟨and_congr (own_more n r) ((all.2.1 r).1 y).1, ((all.2.1 r).1 y).2⟩, and_congr (own_more n r) (all.2.1 r).2⟩, all.2.2⟩
-    somebody := fun _ => L.somebody _
-    settled := fun b c later => ⟨own_up (fun _ => List.mem_append_left _) c.1, good_up L (genuine_up fun _ => List.mem_append_left _) (L.settled b c.2)⟩
-    dropped := fun b c later => ⟨own_up (fun _ => List.mem_append_left _) c.1, good_up L (genuine_up fun _ => List.mem_append_left _) (L.dropped b c.2)⟩
-    bound := fun {h s} w no v p => by
-      have n := counted no
-      have c : Own named h s → ¬ a.counts (.record s :: genuine named h) s := fun o c => no ⟨(own_more n s).mpr o, by classical rw [genuine_more n, ite_eq_left o]; exact c⟩
-      exact split_more n (P := fun g => a.most g v p = a.most (genuine named h) v p) (fun o => L.bound w (c o) v p) fun _ => rfl
-    given := fun nf cl => have x := L.given nf fun s w hs f gw => cl s w (genuine_here hs) (by
-        obtain ⟨v, b, i⟩ := f; exact ⟨v, b, i.imp id fun ⟨c, l, u, e, t, k, ht, z⟩ => ⟨c, l, u, e, t, k, genuine_here ht, z⟩⟩) gw
-      ⟨x.1, fun r x' gr y m => x.2 r x' gr y m.2⟩
-    nearby := fun g w => L.nearby (genuine_near g) w
-    apart := fun o => have ⟨s, t, hs, ht, z⟩ := L.apart o; ⟨s, t, genuine_here hs, genuine_here ht, z⟩
-    readers := ⟨L.readers.1, fun n no => L.readers.2 n fun s x => no s (genuine_here x)⟩ }
-
-/-- **And so nobody does anything in somebody else's name.** -/
-theorem devices_owned (named : Who → Device → Prop) (a : Deciding) : (devices named a).Owned named :=
-  ⟨fun t => by
-      cases t with
-      | first _ is => exact .inl is
-      | letIn s _ k here by_ _ b => exact .inr ⟨s, here.1, by_, .inl ⟨k, b⟩⟩,
-    fun {h _ _} m => .inl ⟨h, fun _ => id, m.1⟩⟩
-/-- What a word brings behind them it brings with devices in front. -/
-theorem brings_up {named : Who → Device → Prop} {a : Deciding} {h : List Fact} {s : Record} {w : Who} {x : Right} (b : a.Brings (genuine named h) s w x) : (devices named a).Brings h s w x := by
-  obtain ⟨v, b, z⟩ := b
-  refine ⟨v, b, ?_⟩
-  cases v <;> first | exact z | exact ⟨let ⟨t, c, k, ht, y⟩ := z.1; ⟨t, c, k, genuine_here ht, y⟩, z.2⟩
-theorem had_up {named : Who → Device → Prop} {a : Deciding} {h : List Fact} {w : Who} {x : Right} (y : a.Had (genuine named h) w x) : (devices named a).Had h w x := by
-  induction y with
-  | first w x is => exact .first w x is
-  | given s w x v hs b is _ _ t ih => exact .given s w x v (genuine_here hs) b (brings_up is) t ih
-  | manages w x _ ih => exact .manages w x ih
-theorem moves_up {named : Who → Device → Prop} {a : Deciding} {h : List Fact} {s : Record} (m : a.Moves (genuine named h) s) : (devices named a).Moves h s := ⟨genuine_here m.1, m.2.1, had_up m.2.2⟩
-theorem spoke_up {named : Who → Device → Prop} {a : Deciding} {h : List Fact} {w : Who} (x : a.Against (genuine named h) w) : (devices named a).Against h w :=
-  x.imp (fun ⟨s, y, l, m, z⟩ => ⟨s, y, l, moves_up m, z⟩) fun ⟨s, t, q, q', m, m', l, ms, mt, z⟩ => ⟨s, t, q, q', m, m', l, moves_up ms, moves_up mt, z⟩
-theorem heir_up {named : Who → Device → Prop} {a : Deciding} {h : List Fact} {p : Part} {w : Who} (x : a.Heir (genuine named h) p w) : (devices named a).Heir h p w := by
-  induction x with
-  | first w is => exact .first w is
-  | handed s w k l hs b _ ih => exact .handed s w k l (genuine_here hs) b ih
-/-- Whoever nobody spoke against at all, nobody spoke against who has a say behind the devices. -/
-theorem unopposed_down {named : Who → Device → Prop} {a : Deciding} {h : List Fact} {p : Part} {w : Who} {o : Option Record} (x : (devices named a).Unopposed h p w o) : a.Unopposed (genuine named h) p w o := by
-  induction x with
-  | first w is no => exact .first w is fun y => no (spoke_up y)
-  | given g l w by_ each many nd heard knew _ no ih => exact .given g l w by_ (fun s m => have ⟨x, y, z⟩ := each s m; ⟨x.2, y, z⟩) many nd heard knew ih fun y => no (spoke_up y)
-/-- Written as it should be with devices in front, it is so behind them. -/
-theorem devices_proper {named : Who → Device → Prop} {a : Deciding} (acts : ∀ h w d, a.acts h w d) {h : List Fact} {s : Record} {x : Right} (pr : (devices named a).Proper h s x) : a.Proper (genuine named h) s x :=
-  ⟨pr.here, acts _ _ _, pr.cites, fun t a w n => pr.hears t (genuine_here a) w n, pr.itself, fun r a => pr.new r ⟨a.1.imp (genuine_sub _) fun ⟨x, l, m⟩ => ⟨x, l, genuine_sub _ m⟩, a.2⟩⟩
-/-- One more word that lets in no device, signed on a device of whoever it is for: behind, it is one more. -/
-theorem genuine_one {named : Who → Device → Prop} {h : List Fact} {s : Record} (o : Own named h s) (no : ¬ ∃ d k, s.body = .says (.letIn d k)) : genuine named (.record s :: h) = .record s :: genuine named h := by
-  classical rw [genuine_more (no_letIn no), ite_eq_left o]
-theorem genuine_all {named : Who → Device → Prop} {h : List Fact} : ∀ {l : List Fact}, (∀ f ∈ l, ∃ t, f = .record t ∧ Own named h t ∧ ¬ ∃ d k, t.body = .says (.letIn d k)) → genuine named (l ++ h) = l ++ genuine named h
-  | [], _ => rfl
-  | f :: l, all => by
-    obtain ⟨t, rfl, o, no⟩ := all f (.head _)
-    rw [List.cons_append, genuine_one (own_up (fun _ m => List.mem_append_right _ m) o) no, genuine_all fun f m => all f (.tail _ m)]; rfl
-theorem genuine_timely {named : Who → Device → Prop} {h : List Fact} (t : Timely h) : Timely (genuine named h) := t.imp fun _ i r a => i r (genuine_here a)
-theorem genuine_head {named : Who → Device → Prop} {h : List Fact} {r : Record} (a : Head (genuine named h) r) : Head h r := ⟨a.1.imp (genuine_sub _) fun ⟨x, l, m⟩ => ⟨x, l, genuine_sub _ m⟩, a.2⟩
-theorem genuine_honoured {named : Who → Device → Prop} {h : List Fact} {s : Record} {n : Name} (x : Honoured (genuine named h) s n) : Honoured h s n := x.imp id fun ⟨d, w, x, l, m, hd, z⟩ => ⟨d, w, x, l, m, genuine_here hd, z⟩
-/-- What it says of itself is so, if that is so of the way of deciding behind it, everybody has a first device, and there is as much room for everybody whatever is said. -/
-theorem devices_frank {named : Who → Device → Prop} {a : Deciding} (L : a.Lawful) (F : a.Frank) (acts : ∀ h w d, a.acts h w d) (root : ∀ w, ∃ d, named w d) (same : ∀ h k w p, a.most h w p = a.most k w p) : (devices named a).Frank where
-  room n no := F.room n fun s m x => no s m (genuine_here x)
-  measured n := (n (same _ _ _ _)).elim
-  testimony act t := have ⟨s, u, hs, hu, z⟩ := F.testimony act t; ⟨s, u, genuine_here hs, genuine_here hu, z⟩
-  stranger t := (F.stranger t).imp had_up fun ⟨n, m, k⟩ => ⟨n, moves_up m, k⟩
-  about {h s r x} w say := by
-    rcases say with y | ⟨d, k, b⟩
-    · rcases F.about w y with y | y | ⟨u, t, hu, ht, z⟩
-      · exact .inl y
-      · exact .inr (.inl (leans_up (fun f i => (List.mem_cons.mp i).elim (fun e => e ▸ .head _) fun i => .tail _ (genuine_sub f i)) y))
-      · exact .inr (.inr ⟨u, t, genuine_here hu, genuine_here ht, z⟩)
-    · exact .inl ⟨_, b, rfl⟩
-  source := ⟨fun n => (F.source.1 n).imp had_up id, fun m => (F.source.2 m.2).imp had_up id⟩
-  patient pl o := (F.patient pl o).imp (rooted_up fun _ x _ _ => genuine_here x) fun ⟨s, w, y, l, hs, b, z⟩ => ⟨s, w, y, l, genuine_here hs, b, .inl z⟩
-  over ac e no m ro un := F.over (acts _ _ _) e (fun z => no (genuine_honoured z)) (fun z => m ⟨ac, z⟩) (rooted_up (fun _ x _ _ => x.2) ro) (un.imp id fun ⟨g, t, l, c, z⟩ => ⟨g, t, l, c.2, z⟩)
-  housed h := have ⟨w, n⟩ := L.somebody (genuine named h); have ⟨d, r⟩ := root w; ⟨w, d, n, .first d r⟩
-  mine ne n := (n ⟨theirs_other ne, theirs_up fun _ x => ⟨⟨.tail _ x.1.1, x.1.2⟩, x.2⟩⟩).elim
-  whose := ⟨fun g o => F.whose.1 (genuine_near g) o, fun _ p t => F.whose.2.1 _ p (genuine_timely t), fun o => heir_up (F.whose.2.2 o)⟩
-  cause o := have ⟨s, u, hs, hu, z⟩ := F.cause o; ⟨s, u, moves_up hs, moves_up hu, z⟩
-  calm {h p} ti un := by
-    have ⟨c1, c2⟩ := F.calm (genuine_timely ti) un
-    refine ⟨fun s x pr no => ?_, fun s t x y le rs rt n1 n2 ms mt => ?_⟩
-    · have u := c1 s x (devices_proper acts pr) no
-      rw [← genuine_one (h := h) pr.signs fun ⟨d, k, e⟩ => no d k e] at u; exact u
-    · have ls : ¬ ∃ d k, s.body = .says (.letIn d k) := fun ⟨_, _, e⟩ => ms _ e
-      have lt : ¬ ∃ d k, t.body = .says (.letIn d k) := fun ⟨_, _, e⟩ => mt _ e
-      have os : Own named h s := rs.signs; have ot : Own named h t := rt.signs
-      have u := c2 s t x y le (devices_proper acts rs) (devices_proper acts rt) n1 n2 ms mt
-      rw [← genuine_one (h := h) os ls, ← genuine_one (own_up (fun _ => .tail _) ot) lt] at u; exact u
-  shown {h s t p l m} ti un ne bs bt ps pt rs rt n1 n2 es et := by
-    have ls : ¬ ∃ d k, s.body = .says (.letIn d k) := fun ⟨_, _, e⟩ => by rw [bs] at e; cases e
-    have lt : ¬ ∃ d k, t.body = .says (.letIn d k) := fun ⟨_, _, e⟩ => by rw [bt] at e; cases e
-    have os : Own named h s := rs.signs; have ot : Own named h t := rt.signs
-    have es : a.ends (genuine named (.record s :: h)) s t.who p .manage := es
-    have et : a.ends (genuine named (.record t :: h)) t s.who p .manage := et
-    rw [genuine_one os ls] at es; rw [genuine_one ot lt] at et
-    show a.open_ (genuine named _) _ _ _ ∧ a.open_ (genuine named _) _ _ _
-    rw [genuine_one (own_up (fun _ => .tail _) ot) lt, genuine_one os ls]
-    exact F.shown (genuine_timely ti) un ne bs bt ps pt (devices_proper acts rs) (devices_proper acts rt) n1 n2 es et
-  turns {h s t p q u l m v} ti un bs bt ne ps pt rs rt n1 n2 nn os ot d := by
-    have ls : ¬ ∃ d k, s.body = .says (.letIn d k) := fun ⟨_, _, e⟩ => by rw [bs] at e; cases e
-    have lt : ¬ ∃ d k, t.body = .says (.letIn d k) := fun ⟨_, _, e⟩ => by rw [bt] at e; cases e
-    have own_s : Own named h s := rs.signs; have own_t : Own named h t := rt.signs
-    have two : ∀ {x y : Record}, Own named h x → Own named h y → (¬ ∃ d k, x.body = .says (.letIn d k)) → (¬ ∃ d k, y.body = .says (.letIn d k)) → genuine named (.record x :: .record y :: h) = .record x :: .record y :: genuine named h := fun ox oy lx ly => by
-      rw [genuine_one (own_up (fun _ => .tail _) ox) lx, genuine_one oy ly]
-    show a.open_ (genuine named _) _ _ _
-    rw [two own_t own_s lt ls]
-    refine F.turns (genuine_timely ti) un bs bt ne ps pt (devices_proper acts rs) (devices_proper acts rt) n1 n2 nn os ot fun k => d ?_
-    show a.now (genuine named _) _ _ _ ↔ a.now (genuine named _) _ _ _
-    rw [two (x := t.hearing s) (y := s) own_t own_s lt ls, two (x := s.hearing t) (y := t) own_s own_t ls lt]; exact k
-  certain ti un := F.certain (genuine_timely ti) (unopposed_down un)
-  mends {h p} on ti dev := by
-    have ⟨l, each, no⟩ := F.mends (h := genuine named h) (p := p) on (genuine_timely ti) fun _ _ => acts _ _ _
-    refine ⟨l, each, fun w => ?_⟩
-    show ¬ a.open_ (genuine named _) _ _ _
-    rw [genuine_all fun f m => ?_]; exact no w
-    obtain ⟨s, ms, rfl⟩ := List.mem_map.mp m
-    obtain ⟨_, d, at_, v, b⟩ := each s ms
-    exact ⟨s, rfl, by unfold Own; rw [d]; exact dev _ at_, fun ⟨_, _, e⟩ => by rw [b] at e; cases e⟩
-
-/-! ## And what a device writes has the force that it should have -/
-
-/-- **With devices in front, all nine laws about what a device writes hold as before**, if they hold behind it and everybody has a first device. Whoever signs signs on a device of theirs, and so do those who agree. How a device goes is for the layer of people. -/
-theorem devices_writes {named : Who → Device → Prop} {a : Deciding} (L : a.Lawful) (W : a.Writes) (acts : ∀ h w d, a.acts h w d) (root : ∀ w, ∃ d, named w d) : (devices named a).Writes where
-  cited ti n no pr := ⟨pr.signs, W.cited (genuine_timely ti) n no (devices_proper acts pr)⟩
-  said {h s v x} ti b t nx pl n no pr := by
-    have ⟨q, c⟩ := W.said (genuine_timely ti) b t nx pl n no (devices_proper acts pr)
-    have o : Own named h (s.from_ q) := pr.signs
-    refine ⟨q, own_up (fun _ => .tail _) o, ?_⟩
-    rw [genuine_one o]; exact c
-    rintro ⟨d, k, e⟩
-    unfold Record.from_ at e; rw [b] at e; cases v <;> first | (cases e; done) | (cases t; done)
-  able h p ti := by
-    have ⟨me, n, _, rest⟩ := W.able (genuine named h) p (genuine_timely ti)
-    have ⟨d0, r0⟩ := root me
-    refine ⟨me, n, ⟨d0, .first d0 r0⟩, rest.imp id fun ⟨no, all⟩ => ⟨no, fun s w x D on by_ at_ nw pl pr oth en sign => ?_⟩⟩
-    have ⟨a1, a2⟩ := all s w x D on by_ at_ nw pl (devices_proper acts pr) oth en fun _ _ => acts _ _ _
-    -- They all sign on devices of theirs, and none of them lets one in.
-    have go : ∀ {q l}, (∀ d k, (s.from_ q).body ≠ .says (.letIn d k)) → Agreeing D on (s.from_ q) l → genuine named (l ++ .record (s.from_ q) :: h) = l ++ .record (s.from_ q) :: genuine named h := fun {q l} nl ag => by
-      have o : Own named h (s.from_ q) := pr.signs
-      rw [genuine_all fun f m => ?_, genuine_one o fun ⟨d, k, e⟩ => nl d k e]
-      obtain ⟨t, e, td, dv, b⟩ := ag f m
-      refine ⟨t, e, own_up (h := h) (fun _ => .tail _) (by unfold Own; rw [dv]; exact sign _ td), fun ⟨d, k, z⟩ => ?_⟩
-      rcases b with b | ⟨b, _⟩
-      · rw [b] at z; cases z
-      · exact nl d k (b.symm.trans z)
-    refine ⟨fun ns b ow side => ?_, fun t q' b => ?_⟩
-    · have ⟨q, l, ag, e⟩ := a1 ns b ow (side.imp id fun no x => no (had_up x))
-      refine ⟨q, l, ag, ?_⟩
-      show a.ends (genuine named _) _ _ _ _
-      rw [go (fun d k z => by unfold Record.from_ at z; rw [b] at z; cases z) ag]; exact e
-    · have ⟨q, l, ag, e⟩ := a2 t q' b
-      refine ⟨q, l, ag, ?_⟩
-      show a.now (genuine named _) _ _ _ ∧ ¬ a.open_ (genuine named _) _ _ _
-      rw [go (fun d k z => by unfold Record.from_ at z; rw [b] at z; cases z) ag]; exact e
-  listed h w p x := W.listed (genuine named h) w p x
-  spared {h w p x s l} ti hd b sp si pr un li lists := by
-    have no : ¬ ∃ d k, s.body = .says (.letIn d k) := fun ⟨_, _, e⟩ => by rw [b] at e; cases e
-    have o : Own named h s := pr.signs
-    have own := own_more (named := named) (no_letIn (h := h) no)
-    have hd' : OneHead (genuine named h) := ⟨fun r t a b => hd.1 r t (genuine_head a) (genuine_head b), fun r x y l m a b => hd.2 r x y l m (genuine_sub _ a) (genuine_sub _ b)⟩
-    have owner_ : ∀ {r}, Head (genuine named h) r → Own named h r := fun {r} a => a.1.elim (fun m => (mem_genuine.mp m).2 r (.inl rfl)) fun ⟨x, l, m⟩ => (mem_genuine.mp m).2 r (.inr ⟨x, l, rfl⟩)
-    have ⟨c1, c2, c3⟩ := W.spared (genuine_timely ti) hd' b sp si (devices_proper acts pr) un li fun r a w n q m =>
-      have ⟨d, m, hd, ad, dp, z⟩ := lists r (genuine_head a) w n q ⟨owner_ a, m⟩
-      ⟨d, m, ⟨mem_genuine.mpr ⟨hd.1, fun r e => by rcases e with e | ⟨_, _, e⟩ <;> cases e; exact ad⟩, hd.2⟩, acts _ _ _, dp, z⟩
-    refine ⟨fun r y i => ?_, fun r y nw no' m => ?_, fun r hr nl => ?_⟩
-    · show Own named _ r ∧ a.may (genuine named _) r y ↔ Own named h r ∧ _
-      rw [genuine_one o no]
-      by_cases q : Own named h r
-      · refine and_congr (own r) (c1 r y (i.imp (fun ⟨x, y⟩ => ⟨⟨mem_genuine.mpr ⟨x.1, fun r e => by rcases e with e | ⟨_, _, e⟩ <;> cases e; exact q⟩, x.2⟩, y⟩) fun ⟨⟨m, x⟩, d, y⟩ =>
-          ⟨⟨m, mem_genuine.mpr ⟨x, fun r e => by rcases e with e | ⟨_, _, e⟩ <;> cases e; exact q⟩⟩, d, fun z => y (genuine_sub _ z)⟩))
-      · exact ⟨fun z => absurd ((own r).mp z.1) q, fun z => absurd z.1 q⟩
-    · have m : Own named _ r ∧ a.may (genuine named _) r y := m
-      rw [genuine_one o no] at m
-      exact ⟨(own r).mp m.1, c2 r y nw (fun t a => no' t (genuine_head a)) m.2⟩
-    · show Own named _ r ∧ a.counts (genuine named _) r ↔ Own named h r ∧ _
-      rw [genuine_one o no]
-      by_cases q : Own named h r
-      · exact and_congr (own r) (c3 r ⟨mem_genuine.mpr ⟨hr.1, fun r e => by rcases e with e | ⟨_, _, e⟩ <;> cases e; exact q⟩, hr.2⟩ nl)
-      · exact ⟨fun z => absurd ((own r).mp z.1) q, fun z => absurd z.1 q⟩
-  held {h w p x s l} b e no := by
-    have ⟨x1, xo, x2⟩ := W.held b e fun g c y => no g ⟨(mem_genuine.mp (L.here c).1.1).2 g (.inl rfl), c⟩ y
-    exact ⟨x1, xo, fun r e1 e2 n m => x2 r e1 e2 (fun z => n (genuine_honoured z)) m.2⟩
-  shared j h s w p := W.shared j _ s w p
-  joins {h w x s t q} ti b pr un tn r y nu nt := by
-    have no : ¬ ∃ d k, s.body = .says (.letIn d k) := fun ⟨_, _, e⟩ => by rw [b] at e; cases e
-    have o : Own named h s := pr.signs
-    show Own named _ r ∧ a.may (genuine named _) r y ↔ _ ∧ _
-    rw [genuine_one o no]
-    exact and_congr (own_more (no_letIn no) r) (W.joins (genuine_timely ti) b (devices_proper acts pr) un tn r y nu nt)
-  narrow {h s w x} nj := by
-    have ⟨n1, n2⟩ := W.narrow (h := genuine named h) (s := s) (w := w) (x := x) nj
-    have lm : ¬ ∃ d k, s.mum.body = .says (.letIn d k) := fun ⟨_, _, e⟩ => by cases e
-    have both : (¬ ∃ d k, s.body = .says (.letIn d k)) → (Own named h s → genuine named (.record s :: h) = .record s :: genuine named h ∧ genuine named (.record s.mum :: h) = .record s.mum :: genuine named h) ∧
-        (¬ Own named h s → genuine named (.record s :: h) = genuine named h ∧ genuine named (.record s.mum :: h) = genuine named h) := fun no =>
-      ⟨fun o => ⟨genuine_one o no, genuine_one (s := s.mum) o lm⟩, fun o => by classical exact ⟨by rw [genuine_more (no_letIn no), ite_eq_right o], by rw [genuine_more (no_letIn lm), ite_eq_right (show ¬ Own named h s.mum from o)]⟩⟩
+  | secret => exact .secret
+  | letIn s d k here by_ b _ ih => exact .letIn s d k (up here) by_ b ih
+  | again s z l here by_ b _ ih => exact .again s z l (up here) by_ b ih
+  | renew s z z' here by_ b newer _ _ i1 i2 => exact .renew s z z' (up here) by_ b newer i1 i2
+theorem real_up (sub : ∀ f ∈ h, f ∈ k) {r : Record} (o : Real named secret h w r) : Real named secret k w r := ⟨o.1.imp (known_up sub) fun ⟨e, z, l, b, x⟩ => ⟨e, z, l, b, known_up sub x⟩, fun z e => known_up sub (o.2 z e)⟩
+/-- What shows no secret takes no more than the device. -/
+theorem real_on {r : Record} (o : Known named secret h w (.inl r.device)) (ns : r.shown = none) : Real named secret h w r := ⟨.inl o, fun z e => by rw [ns] at e; cases e⟩
+theorem real_begin {r : Record} {z : Key} {l : List Name} (e : r.doc = home ∧ r.part = everywhere) (b : r.body = .says (.begin_ z l)) (o : Known named secret h w (.inr z)) : Real named secret h w r := ⟨.inr ⟨e, z, l, b, o⟩, fun z' q => by unfold Record.shown at q; rw [b] at q; cases q; exact o⟩
+theorem bare {r : Record} {v : Word} (b : r.body = .says v) (n : (match v with | .hand .. | .begin_ .. => False | _ => True)) : r.shown = none := by unfold Record.shown; rw [b]; cases v <;> first | rfl | exact n.elim
+theorem known_same (e : At h everywhere = At k everywhere) : Known named secret h w = Known named secret k w := by
+  have one : ∀ {h k : List Fact}, At h everywhere = At k everywhere → ∀ x, Known named secret h w x → Known named secret k w x := fun {h k} e x o => by
+    induction o with
+    | first d is => exact .first d is
+    | secret => exact .secret
+    | letIn s d k here by_ b _ ih => exact .letIn s d k (e ▸ here) by_ b ih
+    | again s z l here by_ b _ ih => exact .again s z l (e ▸ here) by_ b ih
+    | renew s z z' here by_ b newer _ _ i1 i2 => exact .renew s z z' (e ▸ here) by_ b newer i1 i2
+  exact funext fun x => propext ⟨one e x, one e.symm x⟩
+/-- Everything is asked of these three. -/
+structure Alike_ (named : Who → Device → Prop) (secret : Who → Key) (h k : List Fact) (w : Who) (p : Part) : Prop where
+  known : Known named secret h w = Known named secret k w
+  all : Theirs named secret h w everywhere = Theirs named secret k w everywhere
+  lists : Theirs named secret h w p = Theirs named secret k w p
+variable {p : Part}
+theorem Alike_.real (a : Alike_ named secret h k w p) (r : Record) : Real named secret h w r ↔ Real named secret k w r := by unfold Real; rw [a.known]
+theorem Alike_.last (a : Alike_ named secret h k w p) : Last named secret h w = Last named secret k w ∧ Never named secret h w = Never named secret k w := by
+  have b : Begun named secret h w = Begun named secret k w := by unfold Begun Opens; rw [a.known, a.all]
+  have one : ∀ {h k : List Fact}, Alike_ named secret h k w p → ∀ {z z'}, Later named secret h w z z' → Later named secret k w z z' := fun a _ _ l => by
+    induction l with
+    | self => exact .self
+    | renew u y z' _ word on_ b newer ih => exact .renew u y z' ih (a.all ▸ word) (a.known ▸ on_) b newer
+  have l : Later named secret h w = Later named secret k w := funext fun z => funext fun z' => propext ⟨one a, one ⟨a.known.symm, a.all.symm, a.lists.symm⟩⟩
+  exact ⟨by unfold Last; rw [b, l], by unfold Never; rw [b]⟩
+theorem Alike_.read (a : Alike_ named secret h k w p) : Read named secret h w = Read named secret k w := by unfold Read; rw [a.all, a.last.1, a.last.2]
+theorem Alike_.says (a : Alike_ named secret h k w p) : Says named secret h w = Says named secret k w := by unfold Says FirstOf; rw [a.read, a.last.1, a.last.2]
+theorem Alike_.gone (a : Alike_ named secret h k w p) : Gone named secret h w = Gone named secret k w := by unfold Gone Opens; rw [a.says, a.all, a.last.1, a.known]
+theorem Alike_.in_ (a : Alike_ named secret h k w p) (d) : In named secret h w d ↔ In named secret k w d := by unfold In; rw [a.says, a.all, a.gone]
+theorem Alike_.stands {r : Record} (a : Alike_ named secret h k w p) (e : r.part = everywhere ∨ r.part = p) : StandsAs named secret h w r ↔ StandsAs named secret k w r := by
+  have : Theirs named secret h w r.part = Theirs named secret k w r.part := e.elim (fun e => by rw [e]; exact a.all) fun e => by rw [e]; exact a.lists
+  unfold StandsAs After Left; rw [this, a.known, a.says, a.last.1, a.last.2, a.gone]
+theorem Alike_.agent {r : Record} (a : Alike_ named secret h k w r.part) : ByAgent named secret h w r ↔ ByAgent named secret k w r := by
+  unfold ByAgent After Left; rw [a.last.1, a.last.2, a.all, a.lists, a.read, a.says, a.gone]
+  exact and_congr_right fun _ => and_congr_right fun _ => exists_congr fun t => exists_congr fun l => and_congr_right fun th => and_congr_left fun _ => a.stands (.inl th.1.2)
+theorem Alike_.lent {r : Record} (a : Alike_ named secret h k w r.part) (x) : Lent named secret h w r x ↔ Lent named secret k w r x := by
+  unfold Lent; rw [a.all, a.lists]
+  exact exists_congr fun t => exists_congr fun l => and_congr_right fun th => and_congr_left fun _ => a.stands (th.imp (·.1.2) (·.1.2))
+theorem Alike_.kept {r : Record} (a : Alike_ named secret h k r.who r.part) : Kept named secret h r ↔ Kept named secret k r :=
+  and_congr (imp_congr_right fun _ => a.real r) (imp_congr_right fun _ => or_congr (Alike_.stands (r := r.mum) a (.inr rfl)) a.agent)
+/-- All that this step says of a record. -/
+theorem Alike_.whole {r : Record} (a : Alike_ named secret h k r.who r.part) : ((ownDevices named secret).keeps h r ↔ (ownDevices named secret).keeps k r) ∧ ((ownDevices named secret).gone h r ↔ (ownDevices named secret).gone k r) ∧
+    ∀ x, (ownDevices named secret).allows h r x ↔ (ownDevices named secret).allows k r x :=
+  ⟨a.kept, and_congr (or_congr (by rw [a.known]) (by unfold Helped; rw [a.known, a.all])) (not_congr a.kept), fun x => imp_congr_right fun _ => imp_congr_right fun _ => or_congr (Alike_.stands (r := r.mum) a (.inr rfl)) (a.lent x)⟩
+theorem alike_agree {q : Part} (g : Agree q h k) (n : Near q p) : Alike_ named secret h k w p := by
+  have e := g.at_ (.inr rfl : Near q everywhere); have ep := g.at_ n
+  have kn := known_same (named := named) (secret := secret) (w := w) e
+  exact ⟨kn, by unfold Theirs Real; rw [e, kn], by unfold Theirs Real; rw [ep, kn]⟩
+/-- One more record that is no word about devices by them, or that was signed on a device that was never theirs. -/
+theorem alike_more {s : Record} (no : ¬ (s.who = w ∧ Sieve.Sways s ∧ Real named secret (.record s :: h) w s)) : Alike_ named secret (.record s :: h) h w p := by
+  have kn : Known named secret (.record s :: h) w = Known named secret h w := by
+    have old : ∀ {r}, At (.record s :: h) everywhere r → r ≠ s → At h everywhere r := fun a ne => ⟨⟨(List.mem_cons.mp a.1.1).resolve_left fun e => ne (by cases e; rfl), a.1.2⟩, a.2⟩
+    refine funext fun x => propext ⟨fun o => ?_, known_up fun _ => .tail _⟩
+    induction o with
+    | first d is => exact .first d is
+    | secret => exact .secret
+    | letIn r d k here by_ b on_ ih => exact .letIn r d k (old here fun e => by subst e; exact no ⟨by_, ⟨here.1.2, _, b, rfl⟩, real_on on_ (bare b trivial)⟩) by_ b ih
+    | again r z l here by_ b shows ih => exact .again r z l (old here fun e => by subst e; exact no ⟨by_, ⟨here.1.2, _, b, rfl⟩, real_begin ⟨here.1.2, here.2⟩ b shows⟩) by_ b ih
+    | renew r z z' here by_ b newer on_ _ i1 i2 => exact .renew r z z' (old here fun e => by subst e; exact no ⟨by_, ⟨here.1.2, _, b, rfl⟩, real_on on_ (bare b trivial)⟩) by_ b newer i1 i2
+  have th : ∀ q, Theirs named secret (.record s :: h) w q = Theirs named secret h w q := fun q => funext fun t => propext (by
     constructor
-    · intro l b li r y nl le m
-      have no : ¬ ∃ d k, s.body = .says (.letIn d k) := fun ⟨_, _, e⟩ => by rw [b] at e; cases e
-      have m : Own named _ r ∧ a.may (genuine named _) r y := m
-      refine ⟨(own_more (no_letIn no) r).mpr ((own_more (no_letIn lm) r).mp m.1), ?_⟩
-      show a.may (genuine named _) r y
-      by_cases o : Own named h s
-      · rw [((both no).1 o).1]; have m := m.2; rw [((both no).1 o).2] at m
-        exact n1 b (fun m hm => li m (genuine_here hm)) r y nl (fun g hg gw k => le g (genuine_here hg) gw (leans_up (fun f i => (List.mem_cons.mp i).elim (fun e => e ▸ .head _) fun i => .tail _ (genuine_sub f i)) k)) m
-      · rw [((both no).2 o).1]; have m := m.2; rwa [((both no).2 o).2] at m
-    · intro t q b new r y nu nt
-      have no : ¬ ∃ d k, s.body = .says (.letIn d k) := fun ⟨_, _, e⟩ => by rw [b] at e; cases e
-      show Own named _ r ∧ a.may (genuine named _) r y ↔ Own named _ r ∧ a.may (genuine named _) r y
-      refine and_congr ((own_more (no_letIn no) r).trans (own_more (no_letIn lm) r).symm) ?_
-      by_cases o : Own named h s
-      · rw [((both no).1 o).1, ((both no).1 o).2]; exact n2 b (fun r a => new r (genuine_head a)) r y nu nt
-      · rw [((both no).2 o).1, ((both no).2 o).2]
+    · rintro ⟨⟨⟨m, d⟩, e⟩, b, y, r⟩
+      exact ⟨⟨⟨(List.mem_cons.mp m).resolve_left fun q => (by cases q; exact no ⟨b, y, r⟩), d⟩, e⟩, b, y, by unfold Real at r ⊢; rwa [kn] at r⟩
+    · rintro ⟨⟨⟨m, d⟩, e⟩, b, y, r⟩
+      exact ⟨⟨⟨.tail _ m, d⟩, e⟩, b, y, by unfold Real at r ⊢; rwa [kn]⟩)
+  exact ⟨kn, th _, th _⟩
+end
 
-/-! ## Behind it, managers in ranks, and managers who are all equal -/
+section
+variable {named : Who → Device → Prop} {secret : Who → Key} {h : List Fact} {w : Who}
+theorem read_word {t : Record} {d : Device} (r : Read named secret h w t) (l : t.lets d) : Known named secret h w (.inl t.device) ∧ Known named secret h w (.inl d) := by
+  obtain ⟨⟨⟨a, by_, _, re⟩, _⟩, _⟩ := r; obtain ⟨k, b⟩ := l
+  have kn := re.1.elim id fun ⟨_, _, _, e, _⟩ => by rw [b] at e; cases e
+  exact ⟨kn, .letIn t d k a by_ b kn⟩
+/-- Whatever is in was theirs once. -/
+theorem way_known {Ls : Record → Prop} {d g} (way : Way (Read named secret h w) (Last named secret h w) (FirstOf named secret h w) Ls d none g) : Known named secret h w (.inl d) := by
+  cases g with
+  | none => exact .first d way.2
+  | some t =>
+    rcases way with way | ⟨⟨⟨⟨a, by_, _, _⟩, z, l, b, kn, _⟩, _⟩, ⟨e, _⟩ | ⟨_, e, _⟩⟩
+    · exact (read_word way.1 way.2.2.1).2
+    · exact e ▸ .again t z l a by_ b kn
+    · cases e
+theorem in_known {d : Device} (i : In named secret h w d) : Known named secret h w (.inl d) := by cases i.1 with | yes _ _ _ g way => exact way_known way
+/-- Whatever a device signs that is in stands, if whoever signed it had heard all that is read. -/
+theorem stands_new {T B : Record → Prop} {first : Device → Prop} {Ls : Record → Prop} {A : List Record} {r : Record} (st : Stands T B first Ls true A r.device none none) (hears : ∀ t, T t ∧ t.lets r.device ∨ B t → t.name ∈ r.heard) : Stands T B first Ls true A r.device (some r) none := by
+  cases st with
+  | yes _ _ _ g way on clean none_ =>
+    have hits : ∀ {s}, Hits T B Ls r.device (some r) g s → Hits T B Ls r.device none g s := fun x => ⟨x.1, x.2.1, fun ⟨_, e, _⟩ => (by cases e), x.2.2.2⟩
+    refine .yes _ _ _ g ?_ on (fun s x => clean s (hits x)) fun s x => none_ s (hits x)
+    cases g with
+    | none => exact way
+    | some t =>
+      refine way.imp (fun way => ⟨way.1, way.2.1, way.2.2.1, fun q e => by cases e; exact hears t (.inl ⟨way.1, way.2.2.1⟩)⟩) fun way => ⟨way.1, .inl ⟨(way.2.resolve_right fun ⟨_, e, _⟩ => nomatch e).1, fun q e => by cases e; exact hears t (.inr way.1)⟩⟩
+/-- In which part the lists stand that are asked makes no difference to the words that are said for every part. -/
+theorem stands_lists {T B : Record → Prop} {first : Device → Prop} {Ls Ls' : Record → Prop} (every : ∀ t, T t → t.part = everywhere) {b A d n g} (st : Stands T B first Ls b A d n g) (a : ∀ s ∈ A, T s) (nn : ∀ r, n = some r → r.part = everywhere) : Stands T B first Ls' b A d n g := by
+  have saves : ∀ {s r : Record}, r.part = everywhere → (Saves Ls s r ↔ Saves Ls' s r) := fun e => or_congr .rfl ⟨fun x => absurd e x.1, fun x => absurd e x.1⟩
+  have hits : ∀ {d n g s}, (∀ r, n = some r → r.part = everywhere) → (Hits T B Ls d n g s ↔ Hits T B Ls' d n g s) := fun nn =>
+    and_congr_right fun _ => and_congr_right fun _ => and_congr_left fun _ => not_congr (exists_congr fun r => and_congr_right fun e => or_congr .rfl (saves (nn r e)))
+  have of_ : ∀ {t : Record}, T t → ∀ r, some t = some r → r.part = everywhere := fun tt r e => by cases e; exact every _ tt
+  have ways : ∀ {d n g}, (∀ r, n = some r → r.part = everywhere) → (Way T B first Ls d n g ↔ Way T B first Ls' d n g) := fun {d n g} nn => by
+    cases g with
+    | none => exact .rfl
+    | some t => exact or_congr .rfl (and_congr_right fun _ => or_congr .rfl (exists_congr fun r => and_congr_right fun e => saves (nn r e)))
+  have word : ∀ {d n t}, Way T B first Ls d n (some t) → ¬ B t → T t := fun way nb => (way.resolve_right fun x => nb x.1).1
+  induction st with
+  | yes A d n g way on clean none_ i1 i2 =>
+    exact .yes A d n g ((ways nn).mp way) (fun t e nb => i1 t e nb a (by subst e; exact of_ (word way nb))) (fun s x => clean s ((hits nn).mpr x)) fun s x => i2 s ((hits nn).mpr x) (fun q m => (List.mem_cons.mp m).elim (fun e => e ▸ x.1) (a q)) (of_ x.1)
+  | no A d n all ih => exact .no A d n fun g way => ih g ((ways nn).mpr way) a nn
+  | broken A d n t way nb out ih => exact .broken A d n t ((ways nn).mp way) nb (ih a (of_ (word way nb)))
+  | hit A d n g s ag hs => exact .hit A d n g s ((hits nn).mp ag) hs
+  | hits A d n g s ag hs ih => exact .hits A d n g s ((hits nn).mp ag) (ih (fun q m => (List.mem_cons.mp m).elim (fun e => e ▸ ag.1) (a q)) (of_ ag.1))
+/-- Whatever such a device signs, whose owner had heard all that they ever said about their devices, is theirs. -/
+theorem in_stands {r : Record} (i : In named secret h w r.device) (hears : ∀ t, Theirs named secret h w everywhere t → t.name ∈ r.heard) : StandsAs named secret h w r := by
+  have every : ∀ t, Read named secret h w t → t.part = everywhere := fun _ rt => rt.1.1.1.2
+  have st := stands_lists (Ls' := Theirs named secret h w r.part) every i.1 (fun _ m => nomatch m) (fun _ e => nomatch e)
+  refine ⟨⟨in_known i, ?_, fun l g => absurd g (i.2 l)⟩, stands_new st fun t rt => hears t (rt.elim (fun rt => rt.1.1.1) fun rt => rt.1.1)⟩
+  -- Some beginning is the last one, because the way in goes back to it.
+  cases i.1 with
+  | yes _ _ _ g way _ _ _ =>
+    cases g with
+    | none => exact .inl way.1
+    | some t =>
+      rcases way with ⟨⟨_, n | ⟨b, l, _⟩⟩, _⟩ | ⟨l, _⟩
+      · exact .inl n
+      · exact .inr ⟨b, l, .inl (hears b l.1.1)⟩
+      · exact .inr ⟨t, l, .inl (hears t l.1.1)⟩
+/-- Among all of theirs there is a newest secret, that nobody replaced. -/
+theorem newest (named : Who → Device → Prop) (secret : Who → Key) (h : List Fact) (w : Who) : ∃ z, Known named secret h w (.inr z) ∧ ∀ u z', Theirs named secret h w everywhere u → Known named secret h w (.inl u.device) → u.body = .says (.renew z z') → ¬ z < z' := by
+  let l : List Key := secret w :: h.filterMap fun | .record r => (match r.body with | .says (.renew _ z) => some z | _ => none) | _ => none
+  have inl_ : ∀ {x}, Known named secret h w x → ∀ z, x = .inr z → z ∈ l := fun o => by
+    cases o with
+    | first => exact fun _ e => by cases e
+    | secret => exact fun _ e => by cases e; exact .head _
+    | letIn => exact fun _ e => by cases e
+    | again => exact fun _ e => by cases e
+    | renew s z z' here _ b _ _ _ => exact fun _ e => by cases e; exact .tail _ (List.mem_filterMap.mpr ⟨_, here.1.1, by simp only [b]⟩)
+  -- The greatest of all.
+  have go : ∀ (m : List Key), (∃ z ∈ m, Known named secret h w (.inr z)) → ∃ z, Known named secret h w (.inr z) ∧ ∀ z' ∈ m, Known named secret h w (.inr z') → z' ≤ z := by
+    intro m; induction m with
+    | nil => exact fun ⟨_, i, _⟩ => nomatch i
+    | cons a m ih =>
+      intro ⟨z, i, k⟩
+      by_cases r : ∃ z ∈ m, Known named secret h w (.inr z)
+      · obtain ⟨y, ky, all⟩ := ih r
+        by_cases c : Known named secret h w (.inr a) ∧ y < a
+        · exact ⟨a, c.1, fun z' i k' => (List.mem_cons.mp i).elim (fun e => e ▸ Nat.le_refl _) fun i => Nat.le_trans (all z' i k') (Nat.le_of_lt c.2)⟩
+        · exact ⟨y, ky, fun z' i k' => (List.mem_cons.mp i).elim (fun e => by subst e; exact Nat.not_lt.mp fun lt => c ⟨k', lt⟩) fun i => all z' i k'⟩
+      · have e : z = a := (List.mem_cons.mp i).resolve_right fun i => r ⟨z, i, k⟩
+        exact ⟨a, e ▸ k, fun z' i k' => (List.mem_cons.mp i).elim (fun e => e ▸ Nat.le_refl _) fun i => absurd ⟨z', i, k'⟩ r⟩
+  obtain ⟨z, kz, all⟩ := go l ⟨_, .head _, .secret⟩
+  exact ⟨z, kz, fun u z' ⟨a, by_, _, _⟩ kn b lt => Nat.not_lt.mpr (all z' (inl_ (.renew u z z' a by_ b lt kn kz) z' rfl) (.renew u z z' a by_ b lt kn kz)) lt⟩
+/-- **It is no matter who else uses that device.** They themselves had signed nothing on it: a new phone, or the family's tablet, which her mother uses. Or it had come to be theirs before: her old laptop, from the drawer. -/
+def Unused (named : Who → Device → Prop) (secret : Who → Key) (h : List Fact) (w : Who) (d : Device) : Prop := (∀ r, Here h r → r.who = w → r.device ≠ d) ∨ Known named secret h w (.inl d)
+/-- A new beginning on such a device brings nothing else in, neither another device nor another secret. -/
+theorem known_begun {b : Record} {z : Key} {l : List Name} (says : b.body = .says (.begin_ z l)) (fresh : Unused named secret h w b.device) {x} (o : Known named secret (.record b :: h) w x) : Known named secret h w x ∨ x = .inl b.device := by
+  have old : ∀ {r}, At (.record b :: h) everywhere r → r = b ∨ At h everywhere r := fun a => (List.mem_cons.mp a.1.1).imp (fun e => by cases e; rfl) fun m => ⟨⟨m, a.1.2⟩, a.2⟩
+  have back : ∀ {s : Record}, At h everywhere s → s.who = w → Known named secret h w (.inl s.device) ∨ (.inl s.device : Device ⊕ Key) = .inl b.device → Known named secret h w (.inl s.device) := fun a by_ i => i.elim id fun q => fresh.elim (fun f => absurd (Sum.inl.inj q) (f _ a.1 by_)) fun k => q ▸ k
+  induction o with
+  | first d is => exact .inl (.first d is)
+  | secret => exact .inl .secret
+  | letIn s d k here by_ e _ ih =>
+    rcases old here with q | a
+    · subst q; rw [says] at e; cases e
+    · exact .inl (.letIn s d k a by_ e (back a by_ ih))
+  | again s z l here by_ e _ ih =>
+    rcases old here with q | a
+    · subst q; exact .inr rfl
+    · exact .inl (.again s z l a by_ e (ih.resolve_right nofun))
+  | renew s z z' here by_ e newer _ _ i1 i2 =>
+    rcases old here with q | a
+    · subst q; rw [says] at e; cases e
+    · exact .inl (.renew s z z' a by_ e newer (back a by_ i1) (i2.resolve_right nofun))
+/-- **Whoever begins again with their newest secret has that device** (`Unused`), as long as nobody has heard of it. What it lists makes no difference. -/
+theorem begins {b : Record} {z : Key} {l : List Name} (by_ : b.who = w) (home_ : b.doc = home) (part_ : b.part = everywhere) (says : b.body = .says (.begin_ z l)) (shows : Known named secret h w (.inr z))
+    (newest_ : ∀ u z', Theirs named secret h w everywhere u → Known named secret h w (.inl u.device) → u.body = .says (.renew z z') → ¬ z < z')
+    (fresh : Unused named secret h w b.device) (new : ∀ t, At (.record b :: h) everywhere t → b.name ∉ t.heard) : In named secret (.record b :: h) w b.device := by
+  have up : ∀ f ∈ h, f ∈ Fact.record b :: h := fun _ => .tail _
+  have here : At (.record b :: h) everywhere b := ⟨⟨.head _, home_⟩, part_⟩
+  have th : Theirs named secret (.record b :: h) w everywhere b := ⟨here, by_, ⟨home_, _, says, rfl⟩, real_begin ⟨home_, part_⟩ says (known_up up shows)⟩
+  suffices bg : Begun named secret (.record b :: h) w b by
+    have la : Last named secret (.record b :: h) w b := ⟨bg, fun b' _ _ _ _ x _ _ _ => new b' x.1.1⟩
+    refine ⟨.yes _ _ _ (some b) (.inr ⟨la, .inl ⟨rfl, fun _ e => nomatch e⟩⟩) (fun t e nb => ?_) (fun _ _ => nofun) fun s x => absurd ((x.2.2.2 b rfl).2 la) (new s x.1.1.1.1), fun l g => new l g.1.1 (g.2.1 b la)⟩
+    cases e; exact absurd la nb
+  refine ⟨th, z, l, says, known_up up shows, fun u z' a kn e lt => ?_⟩
+  have m : At h everywhere u := ⟨⟨(List.mem_cons.mp a.1.1.1).resolve_left fun q => (by cases q; rw [says] at e; cases e), a.1.1.2⟩, a.1.2⟩
+  have k' : Known named secret h w (.inl u.device) := (known_begun says fresh kn).elim id fun q => fresh.elim (fun f => absurd (Sum.inl.inj q) (f u m.1 a.2.1)) fun k => q ▸ k
+  exact absurd lt (newest_ u z' ⟨m, a.2.1, a.2.2.1, real_on k' (bare e trivial)⟩ k' e)
+end
+/-- **The step keeps what a step has to keep.** -/
+theorem _root_.Ecrdt.One.ownDevices_good (named : Who → Device → Prop) (secret : Who → Key) : (ownDevices named secret).Good := by
+  have alike : ∀ {h s} (w p), ¬ (Sieve.Sways s ∧ Kept named secret (.record s :: h) s) → Alike_ named secret (.record s :: h) h w p := fun {h s} w p no =>
+    alike_more fun ⟨e, sw, re⟩ => no ⟨sw, fun _ => e ▸ re, fun na => absurd (have ⟨_, v, b, y⟩ := sw; ⟨v, b, .inl y⟩) na⟩
+  exact {
+    near := fun {p h k} g r n => (alike_agree g n).whole
+    device := fun g w d => (alike_agree (p := everywhere) g (.inl rfl)).in_ d
+    rest := fun no => ⟨fun r tr => tr (alike r.who r.part no).whole, fun w d => (alike w everywhere no).in_ d⟩
+    own := fun ne tr => tr (alike_more fun x => ne x.1.symm).whole
+    gone := And.right
+    why := fun i no => ⟨.inl (in_known i), no⟩
+    lasts := fun {h k s v} b y sub i => ⟨fun a => real_up sub (i.1 a), fun na => absurd ⟨v, b, .inr y⟩ na⟩
+    new := fun {h r} i hears ns => have st := in_stands (r := r.mum) i fun t th => hears t th.1.1 th.2.2.1 (.inr th.1.2); ⟨⟨fun _ => real_on (in_known i) ns, fun _ => .inl st⟩, fun _ _ _ => .inl st⟩
+    alone := fun ru k _ _ act => .inl ((k.2 fun ⟨v, b, _⟩ => act ⟨v, b⟩).resolve_right fun x => x.1.1 ru)
+    does := fun e x => by rw [e] at x; cases x
+    word := fun w _ _ _ n => absurd w n
+    mum := fun {h s v} b ns nl => by
+      have a : ¬ s.always := fun ⟨u, e, y⟩ => by rw [b] at e; cases e; rcases y with y | y <;> simp_all
+      have m : ¬ s.mum.always := fun ⟨u, e, y⟩ => by cases e; rcases y with y | y <;> cases y
+      have n1 : ¬ ByAgent named secret h s.who s := fun x => x.1.2 ⟨v, b⟩
+      have n2 : ¬ ByAgent named secret h s.mum.who s.mum := fun x => x.1.2 ⟨_, rfl⟩
+      exact ⟨fun i => ⟨fun z => absurd z m, fun _ => .inl ((i.2 a).resolve_right n1)⟩, fun i => ⟨fun z => absurd z a, fun _ => .inl ((i.2 m).resolve_right n2)⟩⟩
+    other := fun {h s w d} ne => (alike_more (p := everywhere) fun x => ne x.1).in_ d
+    again := fun {h w} ti _ => by
+      obtain ⟨z, kz, new⟩ := newest named secret h w
+      obtain ⟨time, t⟩ := ti
+      obtain ⟨N, lt⟩ := Equals.above ((h.flatMap fun | .record r => r.name :: r.told | _ => []) ++ h.filterMap fun | .record r => some r.device | _ => none)
+      have old : ∀ r, Here h r → r.name < N ∧ ∀ n ∈ r.told, n < N := fun r a =>
+        have m : ∀ n ∈ r.name :: r.told, n < N := fun n m => lt n (List.mem_append_left _ (List.mem_flatMap.mpr ⟨.record r, a.1, m⟩)); ⟨m _ (.head _), fun n mn => m n (.tail _ mn)⟩
+      let b : Record := { name := N, device := N, who := w, part := everywhere, body := .says (.begin_ z []) }
+      refine ⟨b, z, [], rfl, rfl, rfl, begins rfl rfl rfl rfl kz new (.inl fun r a _ => Nat.ne_of_lt (lt _ (List.mem_append_right _ (List.mem_filterMap.mpr ⟨_, a.1, rfl⟩)))) fun u a m => ?_, ⟨fun n => if n = N then 0 else time n, fun r a n m => ?_⟩⟩
+      · rcases List.mem_cons.mp a.1.1 with e | i
+        · cases e; cases m
+        · exact Nat.lt_irrefl _ ((old u ⟨i, a.1.2⟩).2 N (by unfold Record.told; simp [show N ∈ u.heard from m]))
+      · rcases List.mem_cons.mp a.1 with e | i
+        · cases e; cases m
+        · have o := old r ⟨i, a.2⟩
+          show (if n = N then 0 else time n) < if r.name = N then 0 else time r.name
+          rw [ite_eq_right (Nat.ne_of_lt o.1), ite_eq_right (Nat.ne_of_lt (o.2 n m))]; exact t r ⟨i, a.2⟩ n m }
+end Mine
 
-theorem ranks_free (g : Grouping) : FreeDevices (ranks g) := fun h s d k x b => ⟨x, ⟨_, b⟩, by
-  have : Ranks.aboutRight s = false := by unfold Ranks.aboutRight; rw [b]
-  rw [this]; exact fun v x e t => by rw [b] at e; cases e; cases t⟩
-theorem equal_free (c : Equals.Choice) : FreeDevices (Equals.equal c) := fun _ _ _ _ x b => ⟨x, _, b, nofun⟩
+/-! ## Behind it stand managers in ranks, or managers who are all equal -/
+
+theorem ranks_free (g : Grouping) : (ranks g).Free := fun {h s v} x b y => ⟨x, ⟨_, b⟩, by
+  have : Ranks.aboutRight s = false := by unfold Ranks.aboutRight; rw [b]; cases v <;> first | rfl | cases y
+  rw [this]; exact fun v' x e t => by rw [b] at e; cases e; rw [sways_takes y] at t; cases t⟩
+theorem equal_free (c : Equals.Choice) : (Equals.equal c).Free := fun {_ _ v} x b y => ⟨x, _, b, fun _ t => by rw [sways_takes y] at t; cases t⟩
+/-- **Both kinds of managers can have any step in front of them.** -/
+theorem ranks_inner (g : Grouping) : (ranks g).Inner where
+  lawful := ranks_lawful g
+  frank := ranks_frank g
+  writes := ranks_writes g
+  lasting {h k s} b c up := by
+    have ⟨x, w, z⟩ := c
+    have t : s.who = 0 ∧ ∃ v, s.body = .says v ∧ v.lasts = true ∧ v.takes = some .settle := by
+      rcases b with ⟨_, _, b⟩ | ⟨_, b⟩ <;> exact ⟨settles ((ranks_lawful g).entitled c b rfl), _, b, rfl, rfl⟩
+    obtain ⟨z0, v, b, y, tk⟩ := t
+    refine ⟨up s v x b y, w, ?_⟩
+    have : Ranks.aboutRight s = false := by unfold Ranks.aboutRight; rw [b]; cases v <;> first | rfl | cases y | cases tk
+    rw [this]; exact fun _ _ _ _ => .inl z0
+  free := ranks_free g
+  acts _ _ _ := trivial
+  place _ := rfl
+  silent {h s v} b y _ _ := by
+    have n : Ranks.aboutRight s = false := by unfold Ranks.aboutRight; rw [b]; cases v <;> first | rfl | cases y
+    exact ⟨fun r x => Ranks.has_all (fun q => (same_beside n r.part q).1) _ _ _, fun w p x => Ranks.has_all (fun q => (same_beside n p q).1) _ _ _⟩
+theorem equal_inner (c : Equals.Choice) : (Equals.equal c).Inner where
+  lawful := Equals.equal_lawful c
+  frank := Equals.equal_frank c
+  writes := Equals.equal_writes c
+  lasting {h k s} b n up := by
+    have ⟨x, v, b', all⟩ := n
+    have : v.lasts = true ∧ v.takes = some .settle := by rcases b with ⟨_, _, b⟩ | ⟨_, b⟩ <;> (rw [b'] at b; cases b; exact ⟨rfl, rfl⟩)
+    exact ⟨up s v x b' this.1, v, b', fun y e => by rw [this.2] at e; cases e; exact all _ this.2⟩
+  free := equal_free c
+  acts _ _ _ := trivial
+  place {_ x} e := by cases x <;> first | rfl | cases e
+  silent {h s v} b y hears new := by
+    have d : s.managers = .nothing := by unfold Record.managers; rw [b]; cases v <;> first | rfl | cases y
+    have st : s.stays = [] := by unfold Record.stays; rw [b]; cases v <;> first | rfl | cases y
+    have far : ∀ w x, Equals.Far s w x := fun w x => ⟨fun q l e => (by rw [b] at e; cases e; cases y), fun l e => (by rw [b] at e; cases e; cases y)⟩
+    have N : ∀ p, s.part = c.list p → Equals.New c h p [s] := fun p e =>
+      ⟨fun v m t a w => by cases List.mem_singleton.mp m; exact hears t a.1 w (.inl (a.2.trans e.symm)), fun v m r a => by cases List.mem_singleton.mp m; exact new r ⟨.inl a.1, a.2⟩, fun v m u _ k => by cases List.mem_singleton.mp m; rw [st] at k; cases k⟩
+    have se := fun p => Equals.other_same d (N) p
+    exact ⟨fun r x => (Equals.may_mute (se r.part) fun t _ => ⟨.inl (far _ _), fun _ _ => .inl (far _ _)⟩).1, fun w p x => Equals.now_mute (se p) fun t _ => ⟨.inl (far _ _), fun _ _ => .inl (far _ _)⟩⟩
 /-- One person began the document, and settles. -/
 def Equals.one_ : Equals.Choice := { first := [0], some := by simp, settlers := [0] }
-/-- **Both kinds of managers, with devices, keep every law of the interface, what it says of itself, all nine about what a device writes, and that nobody signs for somebody else.** For managers who are all equal that is so however many it takes and
-    whosever the document is. So the one library of the first layer keeps all its lines with them (`with_devices`). -/
-theorem both_with_devices {named : Who → Device → Prop} (root : ∀ w, ∃ d, named w d) (g : Grouping) (c : Equals.Choice) :
-    ((devices named (ranks g)).Lawful ∧ (devices named (ranks g)).Frank ∧ (devices named (ranks g)).Writes ∧ (devices named (ranks g)).Owned named) ∧
-      (devices named (Equals.equal c)).Lawful ∧ (devices named (Equals.equal c)).Frank ∧ (devices named (Equals.equal c)).Writes ∧ (devices named (Equals.equal c)).Owned named :=
-  ⟨⟨devices_lawful (ranks_lawful g) (ranks_free g), devices_frank (ranks_lawful g) (ranks_frank g) (fun _ _ _ => trivial) root fun _ _ _ _ => rfl, devices_writes (ranks_lawful g) (ranks_writes g) (fun _ _ _ => trivial) root, devices_owned _ _⟩,
-    devices_lawful (Equals.equal_lawful c) (equal_free c), devices_frank (Equals.equal_lawful c) (Equals.equal_frank c) (fun _ _ _ => trivial) root fun _ _ _ _ => rfl,
-      devices_writes (Equals.equal_lawful c) (Equals.equal_writes c) (fun _ _ _ => trivial) root, devices_owned _ _⟩
+
+section
+variable (named : Who → Device → Prop) (secret : Who → Key)
+/-- Which secrets are known to be whose: the first, and whatever took its place. -/
+def Mine.Shows (h : List Fact) (w : Who) (z : Key) : Prop := Mine.Known named secret h w (.inr z)
+variable {named secret}
+theorem Mine.came {h : List Fact} {w : Who} {d : Device} (k : Mine.Known named secret h w (.inl d)) : Came named (Mine.Shows named secret) h w d := by
+  have go : ∀ {x}, Mine.Known named secret h w x → ∀ d, x = .inl d → Came named (Mine.Shows named secret) h w d := fun o => by
+    induction o with
+    | first d is => exact fun _ e => by cases e; exact .first _ is
+    | secret => exact fun _ e => by cases e
+    | letIn s d k here by_ b _ ih => exact fun _ e => by cases e; exact .letIn s _ k here by_ (ih _ rfl) b
+    | again s z l here by_ b shows _ => exact fun _ e => by cases e; exact .again s z l here by_ b shows
+    | renew => exact fun _ e => by cases e
+  exact go k d rfl
+/-- What is evidence was signed on a device that came to be theirs. -/
+theorem Mine.kept_came {h : List Fact} {r : Record} (k : Mine.Kept named secret h r) (no : ¬ Mine.ByAgent named secret h r.who r) : Came named (Mine.Shows named secret) (.record r :: h) r.who r.device := by
+  have up : ∀ f ∈ h, f ∈ Fact.record r :: h := fun _ => .tail _
+  by_cases a : r.always
+  · rcases (k.1 a).1 with k | ⟨⟨d, e⟩, z, l, b, sh⟩
+    · exact Mine.came (Mine.known_up up k)
+    · exact Mine.came (.again r z l ⟨⟨.head _, d⟩, e⟩ rfl b (Mine.known_up up sh))
+  · exact Mine.came (Mine.known_up up ((k.2 a).resolve_right no).1.1)
+theorem came_up {code : List Fact → Who → Key → Prop} {h k : List Fact} (sub : ∀ f ∈ h, f ∈ k) (more : ∀ w z, code h w z → code k w z) {w d} (c : Came named code h w d) : Came named code k w d := by
+  induction c with
+  | first d is => exact .first d is
+  | letIn s d k here by_ _ b ih => exact .letIn s d k ⟨⟨sub _ here.1.1, here.1.2⟩, here.2⟩ by_ ih b
+  | again s z l here by_ b shows => exact .again s z l ⟨⟨sub _ here.1.1, here.1.2⟩, here.2⟩ by_ b (more _ _ shows)
+/-- **And so nobody does anything in somebody else's name**, whatever stands behind it. -/
+theorem devices_owned {a : Deciding} (L : a.Lawful) (free : a.Free) : (devices named secret a).Owned named (Mine.Shows named secret) := by
+  refine ⟨fun i => Mine.came (Mine.in_known i), fun {h r x} m => ?_, fun {h s} c => .inl ?_, fun {h r} hr ru m => ?_, fun {h s w d} ws no => ?_, fun {h w d} is no => ?_⟩
+  · have ⟨⟨k, al⟩, _⟩ := m
+    by_cases own : Mine.StandsAs named secret h r.who r.mum
+    · exact .inl (Mine.came (Mine.known_up (fun _ => .tail _) own.1.1))
+    by_cases ag : Mine.ByAgent named secret h r.who r
+    · obtain ⟨ru, _, t, l, th, ⟨kn, _⟩, ⟨k, b⟩, _⟩ := ag
+      by_cases e : x.ofActs = true
+      · obtain ⟨t, l, th, ⟨kn, _⟩, ⟨k, b⟩, _, i⟩ := (al e ru.2).resolve_left own
+        have th : Here h t ∧ Near r.part t.part ∧ t.who = r.who := th.elim (fun z => ⟨z.1.1, .inr z.1.2, z.2.1⟩) fun z => ⟨z.1.1, .inl z.1.2, z.2.1⟩
+        exact .inr (.inl ⟨ru, t, k, l, th.1, th.2.1, th.2.2, Mine.came kn.1, b, fun _ => i⟩)
+      · exact .inr (.inl ⟨ru, t, k, l, th.1.1, .inr th.1.2, th.2.1, Mine.came kn.1, b, fun z => absurd z e⟩)
+    · exact .inl (Mine.kept_came k ag)
+  · have here := ((Sieve.sift_here.mp (L.here c.2).1).1).1
+    exact came_up (fun f i => (List.mem_cons.mp i).elim (fun e => e ▸ here) id) (fun w z => Mine.known_up fun f i => (List.mem_cons.mp i).elim (fun e => e ▸ here) id) (Mine.kept_came c.1 fun x => x.1.2 (L.here c.2).2)
+  · exact came_up (fun f i => (List.mem_cons.mp i).elim (fun e => e ▸ hr.1) id) (fun w z => Mine.known_up fun f i => (List.mem_cons.mp i).elim (fun e => e ▸ hr.1) id) (Mine.kept_came m.1 fun x => x.1.1 ru)
+  · exact ((ownDevices_good named secret).rest fun ⟨⟨e, v, b, y⟩, k⟩ => no ⟨k, free (Sieve.sift_here.mpr ⟨⟨.head _, e⟩, k⟩) b y⟩).2 w d
+  · have none_ : ∀ t, ¬ Mine.Theirs named secret h w everywhere t := fun t ⟨a, by_, ⟨_, v, b, y⟩, re⟩ => by
+      have c : Came named (Mine.Shows named secret) h w t.device := re.1.elim Mine.came fun ⟨e, z, l, b, sh⟩ => .again t z l a by_ b sh
+      rw [no t v a.1 by_ c b] at y; cases y
+    exact ⟨.yes _ _ _ none ⟨fun ⟨b, x⟩ => none_ b x.1, is⟩ (fun _ e => nomatch e) (fun s x => absurd x.1.1.1 (none_ s)) fun s x => absurd x.1.1.1 (none_ s), fun l g => none_ l g.1⟩
+/-- **With whatever may stand behind it, all laws hold.** -/
+theorem devices_inner (named : Who → Device → Prop) (secret : Who → Key) {a : Deciding} (I : a.Inner) : (devices named secret a).Lawful ∧ (devices named secret a).Frank ∧ (devices named secret a).Writes ∧ (devices named secret a).Owned named (Mine.Shows named secret) :=
+  ⟨Sieve.lawful (ownDevices_good named secret) I.lawful I.free I.lasting, Sieve.frank (ownDevices_good named secret) I, Sieve.writes (ownDevices_good named secret) I, devices_owned I.lawful I.free⟩
+/-- **So both kinds of managers keep every law of the interface with devices in front**, what it says of itself, all nine about what a device writes, and that nobody signs for somebody else. For managers who are all equal that is so however many it takes and whosever the document is. -/
+theorem both_with_devices (named : Who → Device → Prop) (secret : Who → Key) (g : Grouping) (c : Equals.Choice) :
+    ((devices named secret (ranks g)).Lawful ∧ (devices named secret (ranks g)).Frank ∧ (devices named secret (ranks g)).Writes ∧ (devices named secret (ranks g)).Owned named (Mine.Shows named secret)) ∧
+      (devices named secret (Equals.equal c)).Lawful ∧ (devices named secret (Equals.equal c)).Frank ∧ (devices named secret (Equals.equal c)).Writes ∧ (devices named secret (Equals.equal c)).Owned named (Mine.Shows named secret) :=
+  ⟨devices_inner named secret (ranks_inner g), devices_inner named secret (equal_inner c)⟩
+end
 end Ecrdt.One

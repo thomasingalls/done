@@ -1,5 +1,6 @@
+import Layer4d
 import Breaks20
-import RanksMeet
+import RanksBreak
 /-! **The three lines about whoever decides that neither ranks nor equal managers keep yet**, and a way of deciding that keeps the third. Then bad ways of deciding that keep every law but one, which was missing until they were found. -/
 namespace Ecrdt.One
 open Ranks
@@ -121,7 +122,7 @@ theorem lasting_lawful : lasting.Lawful where
   somebody _ := ⟨0, .inl rfl⟩
   settled b c _ := ⟨⟨List.mem_append_left _ c.1.1, c.1.2⟩, c.2.1, _, b, .inl rfl⟩
   dropped b c _ := ⟨⟨List.mem_append_left _ c.1.1, c.1.2⟩, c.2.1, _, b, .inl rfl⟩
-  bound _ _ _ _ := rfl
+  bound _ _ _ _ _ := rfl
   given {h G} nf cl := by
     have no : ∀ {w p x}, G w → ¬ (w = 0 ∨ GaveNow h p w x) := fun gw y => y.elim (fun e => nf _ gw (e ▸ .head _)) fun ⟨s, _, _, a, _, b⟩ => nf _ (cl s _ a.1 ⟨_, b, .inl (.inl rfl)⟩ gw) (by rw [a.2.1]; exact .head _)
     exact ⟨fun _ _ _ gw _ => no gw, fun _ _ gw _ => no gw⟩
@@ -142,24 +143,10 @@ theorem lasting_keeps_FORGET_26 : lasting.Lawful ∧ FORGET_26 lasting := by
 /-! ### Rights that outlive a handing over, and a phone -/
 
 /-- **Ranks do not keep `RIGHTS_30`.** Alice shuts out her phone, the word counts, and what the phone signs is taken as before, because nobody asks whose device it is. -/
-theorem ranks_break_RIGHTS_30 (g : Grouping) : ¬ RIGHTS_30 (ranks g) := fun line => by
+theorem ranks_break_RIGHTS_30 (named : Who → Device → Prop) (code : List Fact → Who → Key → Prop) (g : Grouping) : ¬ RIGHTS_30 named code (ranks g) := fun line => by
   let s : Record := { name := 1, who := 0, device := 1, part := everywhere, body := .says (.shut 2 []) }
-  exact (line [] s 0 2 [] rfl (by decide) rfl ⟨⟨.head _, rfl⟩, ⟨_, rfl⟩, by rw [ite_eq_right (by decide)]; intro v x e t; cases e; cases t⟩ trivial).1 rfl (fun _ _ _ x => nomatch x.1) trivial
-/-- **Nor `RIGHTS_34`.** Alice hands over to Bob with her recovery secret, Carol agrees, and nothing follows. -/
-theorem ranks_break_RIGHTS_34 (g : Grouping) : ¬ RIGHTS_34 (ranks g) 0 (· = 2) := fun line => by
-  let s : Record := { name := 1, who := 0, part := everywhere, body := .says (.hand 1 7 []) }
-  let t : Record := { name := 2, who := 2, part := everywhere, body := .says (.agree 1) }
-  have c : ∀ r : Record, (r = s ∨ r = t) → (ranks g).counts [.record s, .record t] r := fun r e => by
-    rcases e with rfl | rfl
-    · exact ⟨⟨.head _, rfl⟩, ⟨_, rfl⟩, by rw [ite_eq_right (by decide)]; intro v x e t; cases e; cases t⟩
-    · exact ⟨⟨.tail _ (.head _), rfl⟩, ⟨_, rfl⟩, by rw [ite_eq_right (by decide)]; intro v x e t; cases e; cases t⟩
-  rcases (line _ s t 1 7 [] rfl rfl (c s (.inl rfl)) rfl rfl (c t (.inr rfl))).1 (fun v x e => by
-      have := x.1; simp at this; rcases this with rfl | rfl <;> cases e) with e | ⟨k, _, r, st, _⟩
-  · cases e
-  · have := st.1.here.1.1; simp at this
-    have ab := st.2.1.1
-    rcases this with rfl | rfl <;> cases ab
-
+  have si : (ranks g).Speaks [] s := ⟨rfl, rfl, trivial, (fun _ x => nomatch x.1), by decide, fun _ x => by rcases x.1 with m | ⟨_, _, m⟩ <;> cases m⟩
+  exact ((line (h := []) (s := s) (w := 0) (d := 2) (L := []) ⟨id, fun _ x => (nomatch x.1)⟩ si rfl rfl).2 fun _ o _ => nomatch o.1.1.1).1.1 trivial
 /-! ## Whoever may do what nobody gave them
 
     With the managers of today nobody can be given the right to erase, to close, to decide about claims, or to say what day it is. Whoever stands first has it alone. **Here everybody has it**, a stranger as well: Mallory, whom
@@ -194,7 +181,7 @@ theorem forAll_keeps {E : Right → Bool} (L : a.Lawful) (es : E .settle = false
   · exact fun h => have ⟨w, n⟩ := L.somebody h; ⟨w, .inr n⟩
   · exact fun b c l => .inl (c.elim (fun c => L.settled b c l) fun ⟨_, _, _, e, k, y⟩ => by rw [b] at e; cases e; cases k; rw [es] at y; cases y)
   · exact fun b c l => .inl (c.elim (fun c => L.dropped b c l) fun ⟨_, _, _, e, k, y⟩ => by rw [b] at e; cases e; cases k; rw [es] at y; cases y)
-  · exact fun w no => L.bound w fun c => no (.inl c)
+  · exact fun w nt no => L.bound w nt fun c => no (.inl c)
   · exact absurd rfl ne
   · exact fun {h me w p} => ⟨fun y => .inr (L.readers.1 y), fun y none_ => L.readers.2 (y.resolve_left (by rw [er]; nofun)) none_⟩
   · exact L.apart
@@ -203,30 +190,36 @@ theorem forAll_proper {E : Right → Bool} {h s x} (p : (forAll E a).Proper h s 
 theorem from_same {s : Record} (q : List Nat) {v : Word} (b : s.body = .says v) (n : ∀ w x t l, v ≠ .give w x t l) : (s.from_ q).body = .says v := by
   unfold Record.from_; dsimp only; rw [b]; cases v <;> first | rfl | exact absurd rfl (n _ _ _ _)
 theorem forAll_writes {E : Right → Bool} (W : a.Writes) (free : ∀ h s w p x, E x = true → ¬ a.ends h s w p x) (gives : E .manage = false) : (forAll E a).Writes where
-  cited ti n no pr := n.elim .inl fun n => .inr (W.cited ti n no (forAll_proper pr))
+  cited ti n no pr bare := n.elim .inl fun n => .inr (W.cited ti n no (forAll_proper pr) bare)
   said {h s v x} ti b t ne pl n no pr := by
     by_cases e : E x = true
     · refine ⟨[], .inr ⟨⟨.head _, pr.here⟩, v, x, from_same _ b fun w y q l e' => ?_, t, e⟩⟩
       subst e'; cases t; rw [gives] at e; cases e
     · have ⟨q, c⟩ := W.said ti b t ne pl (n.resolve_left e) no (forAll_proper pr); exact ⟨q, .inl c⟩
-  able h p ti := by
-    have still : ∀ {v}, (forAll E a).now h v p .manage → a.now h v p .manage := fun n => n.resolve_left (by rw [gives]; nofun)
-    have ⟨me, n, dv, rest⟩ := W.able h p ti
-    refine ⟨me, .inr n, dv, rest.imp (fun o v n => o v (still n)) fun ⟨no, all⟩ => ⟨no, fun s w x D on m sp nw pl pr oth en sg => ?_⟩⟩
+  able h₀ p N ti := by
+    have still : ∀ {h v}, (forAll E a).now h v p .manage → a.now h v p .manage := fun n => n.resolve_left (by rw [gives]; nofun)
+    have ⟨h, ag, me, n, dv, rest⟩ := W.able h₀ p N ti
+    have ag : (forAll E a).Again p h₀ h := by
+      clear n dv rest
+      induction ag with
+      | self => exact .self
+      | more k c z l _ is none_ hm says ih => exact .more k c z l ih (.inr is) none_ hm says
+    refine ⟨h, ag, me, .inr n, dv, rest.imp (fun o v n => o v (still n)) fun ⟨no, all⟩ => ⟨no, fun s w x D on m sp nw pl pr oth en sg => ?_⟩⟩
     have ⟨u, v⟩ := all s w x D on m sp nw pl (forAll_proper pr) ⟨oth.1, fun d m => ⟨still (oth.2 d m).1, (oth.2 d m).2⟩⟩ (fun e => (en e).imp id fun z v y => z v (y.imp .inr id)) sg
-    exact ⟨fun ns b own side => u ns b own (side.imp id fun no y => no (had_to (a := a) (b := forAll E a) (fun _ => id) (fun _ _ => id) y)), fun t q' b => have ⟨q, l, ag, c, o⟩ := v t q' b; ⟨q, l, ag, .inr c, o⟩⟩
+    exact ⟨fun ns b own side => u ns b own (side.imp id fun no y => no (had_to (a := a) (b := forAll E a) (fun _ => id) (fun _ _ => id) (heir_to (a := a) (b := forAll E a) id .inl) (took_to (a := a) (b := forAll E a) .inl) y)), fun t q' b dv => have ⟨q, l, ag, c, o⟩ := v t q' b dv; ⟨q, l, ag, .inr c, o⟩⟩
   listed := W.listed
-  spared {h w p x s l} ti hd b sp si pr un li lists := by
-    have ⟨u, v, z⟩ := W.spared ti hd b sp si (forAll_proper pr) un li fun r a w n q m => lists r a w n q (.inr m)
-    refine ⟨fun r y q => or_congr .rfl (u r y q), fun r y act n => Or.imp id (v r y act n), fun r x' no => or_congr (z r x' no) (and_congr (here_old fun e => ?_) .rfl)⟩
+  spared {h w p x s l} ti hd b sp si pr un li il lists := by
+    have ⟨u, v, z⟩ := W.spared ti hd b sp si (forAll_proper pr) un li (fun n m => (il n m).imp id (harmless_to (a := a) (b := forAll E a) (fun _ _ => id) fun _ => .inl)) fun r a w n q m =>
+      have ⟨d, m', hd, ac, hh, dp, db, nm, du⟩ := lists r a w n q (m.imp (fun ⟨y, m⟩ => ⟨y, .inr m⟩) id); ⟨d, m', hd, ac, hh, dp, db, fun m => nm (.inr m), du⟩
+    refine ⟨fun r y q l => or_congr .rfl (u r y q l), fun r y act n dn => Or.imp id (v r y act n dn), fun r x' no l => or_congr (z r x' no l) (and_congr (here_old fun e => ?_) .rfl)⟩
     subst e; exact (pr.new _ ⟨.inl x'.1, x'.2⟩).1 rfl
   held {h w p x s l} b e no := by
-    have ⟨u, o, v⟩ := W.held b e fun g c => no g (.inl c)
+    have ⟨u, o, v⟩ := W.held b e fun g c z => no g (.inl c) (restores_to (a := a) (b := forAll E a) (fun _ _ => id) id .inl z)
     have f : ¬ E x = true := fun y => free _ _ _ _ _ y e
-    exact ⟨fun n => n.elim f u, o, fun r x y z m => m.elim f (v r x y z)⟩
+    exact ⟨fun n => n.elim f u, o, fun r x y z tb bs m => m.elim f (v r x y z (fun t l c => tb t l (.inl c)) fun y => bs (bears_to (a := a) (b := forAll E a) (fun c => .inl c) y))⟩
   shared := W.shared
   joins ti b pr un t r y n m := or_congr .rfl (W.joins ti b (forAll_proper pr) un t r y n m)
-  narrow nj := have ⟨u, v⟩ := W.narrow nj; ⟨fun b li r y nl le => Or.imp id (u b li r y nl le), fun b new r y nu nt => or_congr .rfl (v b new r y nu nt)⟩
+  narrow nj na := have ⟨u, v⟩ := W.narrow nj na; ⟨fun b li r y nl le => Or.imp id (u b li r y nl le), fun b tw new r y nu nt => or_congr .rfl (v b tw new r y nu nt)⟩
 theorem odd_of {x : Right} (e : x.odd = true) : Grouping.today.of x = none := by cases x <;> first | rfl | cases e
 noncomputable def anyOdd : Deciding := forAll Right.odd ranked
 theorem anyOdd_keeps : ∀ l : DecLaw, l ≠ .given → l.holds anyOdd := forAll_keeps ranked_lawful rfl rfl
@@ -309,13 +302,15 @@ theorem anybody_keeps (does : Bool) : ∀ l : DecLaw, l ≠ .given → l.holds (
   · exact fun _ => ⟨0, trivial⟩
   · exact fun _ c _ => ⟨⟨List.mem_append_left _ c.1.1, c.1.2⟩, c.2⟩
   · exact fun _ c _ => ⟨⟨List.mem_append_left _ c.1.1, c.1.2⟩, c.2⟩
-  · exact fun _ _ _ _ => rfl
+  · exact fun _ _ _ _ _ => rfl
   · exact absurd rfl ne
   · exact ⟨id, fun n _ => n⟩
   · exact fun o => o.elim
 theorem anybody_refused : ¬ (anybody false).Able ∧ ¬ (anybody true).Held := by
   refine ⟨fun all => ?_, fun all => ?_⟩
-  · obtain ⟨me, _, _, rest⟩ := all [] 1 ⟨id, fun r a => nomatch a.1⟩
+  · obtain ⟨h, ag, me, _, _, rest⟩ := all [] 1 [] ⟨id, fun r a => nomatch a.1⟩
+    have eh : h = [] := by cases ag with | self => rfl | more k b z l _ _ no => exact absurd trivial (no 0)
+    subst eh
     have none_ : ∀ {n : Name}, n ∉ ([] : List Name) := List.not_mem_nil
     rcases rest with o | ⟨_, rest⟩
     · exact o 0 trivial
@@ -330,8 +325,10 @@ theorem anybody_refused : ¬ (anybody false).Able ∧ ¬ (anybody true).Held := 
     obtain ⟨_, _, _, e, _⟩ := (rest s (Nat.succ me) .add [] (fun _ => 0) rfl rfl (by simp) rfl pr oth (fun e => by cases e) fun _ m => absurd m none_).1 [] rfl (fun e => by cases e) (.inr fun y => never y _ rfl)
     cases e
   · let s : Record := { name := 9, who := 0, body := .says (.stop 5 .add []) }
-    exact (all (h := [.record s]) (s := s) (w := 5) (p := 1) (x := .add) (l := []) rfl ⟨rfl, ⟨.head _, rfl⟩, rfl, [], rfl⟩ fun g c ⟨_, _, _, _, b⟩ => by
-      have := c.1.1; simp at this; subst this; cases b).1 trivial
+    exact (all (h := [.record s]) (s := s) (w := 5) (p := 1) (x := .add) (l := []) rfl ⟨rfl, ⟨.head _, rfl⟩, rfl, [], rfl⟩ fun g c z => by
+      have := c.1.1; simp at this; subst this; rcases z with ⟨_, _, _, _, b⟩ | ⟨_, _, b, z⟩
+      · cases b
+      · cases b; exact z.elim).1 trivial
 
 /-! ### The law that was missing
 

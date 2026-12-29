@@ -9,7 +9,7 @@ variable {K : Nat → Kind} {a : Deciding} {o : Placing}
 
 /-- It says who may do what, or whose device something is. All other words say how things stand. -/
 def Word.ofRights : Word → Bool
-  | .give .. | .stop .. | .takeBack _ | .lend .. | .leave .. | .raise .. | .invite .. | .useOf .. | .admit .. | .withdraw .. | .agree _ | .vouch .. | .letIn .. | .shut .. | .begin_ .. | .renew .. | .hand .. |
+  | .give .. | .stop .. | .takeBack .. | .lend .. | .leave .. | .raise .. | .invite .. | .useOf .. | .admit .. | .withdraw .. | .agree _ | .vouch .. | .letIn .. | .shut .. | .begin_ .. | .renew .. | .hand .. |
     .follows .. | .takeOver _ => true
   | _ => false
 /-- Nobody has said anything about rights. -/

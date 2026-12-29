@@ -25,7 +25,7 @@ def DecLaw.holds (a : Deciding) : DecLaw → Prop
   | .somebody => ∀ h, ∃ w, a.now h w everywhere .manage
   | .settled => ∀ {h s q l}, s.body = .says (.settle q l) → a.counts h s → ∀ later, a.counts (h ++ later) s
   | .dropped => ∀ {h s n}, s.body = .says (.letGo n) → a.counts h s → ∀ later, a.counts (h ++ later) s
-  | .bound => ∀ {h s}, s.isWord → ¬ a.counts (.record s :: h) s → ∀ w p, a.most (.record s :: h) w p = a.most h w p
+  | .bound => ∀ {h s}, s.isWord → ¬ a.tells h s → ¬ a.counts (.record s :: h) s → ∀ w p, a.most (.record s :: h) w p = a.most h w p
   | .given => ∀ {h} {G : Who → Prop}, (∀ w, G w → w ∉ a.first) → (∀ s w, Here h s → Favours h s w → G w → G s.who) → (∀ w p x, G w → (x = .read → ¬ a.anyone p) → ¬ a.now h w p x) ∧ ∀ r x, G r.who → (x = .read → ¬ a.anyone r.part) → ¬ a.may h r x
   | .readers => ∀ {h me w p}, (a.sealsTo h me w p → a.now h w p .read) ∧ (a.now h w p .read → (∀ s, Here h s → s.who ≠ me) → a.sealsTo h me w p)
   | .apart => ∀ {h w p x}, a.open_ h w p x → ∃ s t, Here h s ∧ Here h t ∧ s ≠ t ∧ s.isWord ∧ t.isWord ∧ (s.heeds t ↔ t.heeds s)
@@ -98,7 +98,7 @@ theorem small_lawful : small.Lawful where
   somebody _ := ⟨0, .inl rfl⟩
   settled _ c _ := ⟨⟨List.mem_append_left _ c.1.1, c.1.2⟩, c.2⟩
   dropped _ c _ := ⟨⟨List.mem_append_left _ c.1.1, c.1.2⟩, c.2⟩
-  bound _ _ _ _ := rfl
+  bound _ _ _ _ _ := rfl
 abbrev sL := small_lawful
 /-- What was not changed keeps its laws. -/
 macro "as_small" : tactic => `(tactic| first | exact sL.entitled | exact sL.here | exact ⟨sL.near, sL.nearby⟩ | exact sL.given | exact sL.readers | exact fun o => o.elim | exact sL.device | exact sL.one | exact sL.idle | exact sL.quiet | exact sL.steady | exact sL.reading | exact sL.still | exact sL.somebody | exact sL.settled | exact sL.dropped | exact sL.bound)
@@ -127,7 +127,7 @@ theorem entitled_alone : Alone allWords .entitled := by
   · exact sL.somebody
   · exact fun _ c _ => ⟨⟨List.mem_append_left _ c.1.1, c.1.2⟩, c.2⟩
   · exact fun _ c _ => ⟨⟨List.mem_append_left _ c.1.1, c.1.2⟩, c.2⟩
-  · exact fun _ _ _ _ => rfl
+  · exact fun _ _ _ _ _ => rfl
   · exact sL.given
   · exact sL.readers
   · exact fun o => o.elim
@@ -150,7 +150,7 @@ theorem here_alone : Alone unseen_ .here := by
   · exact sL.somebody
   · exact fun _ c _ => c
   · exact fun _ c _ => c
-  · exact fun _ _ _ _ => rfl
+  · exact fun _ _ _ _ _ => rfl
   · exact sL.given
   · exact sL.readers
   · exact fun o => o.elim
@@ -271,7 +271,7 @@ theorem bound_same {h k : List Fact} {w p} (c : Cut_ h w p ↔ Cut_ k w p) : any
 theorem bound_alone : Alone anyBound .bound := by
   refine ⟨fun l => ?_, fun k ne => ?_⟩
   · let s : Record := { name := 1, who := 5, body := .says (.raise 2 0) }
-    have := l (h := []) (s := s) ⟨_, rfl⟩ (fun c => nomatch c.2.2) 2 1
+    have := l (h := []) (s := s) ⟨_, rfl⟩ (fun c => c) (fun c => nomatch c.2.2) 2 1
     rw [show anyBound.most [.record s] 2 1 = 0 from ite_eq_left ⟨s, ⟨.head _, rfl⟩, .inl rfl, rfl⟩, show anyBound.most [] 2 1 = 100000 from ite_eq_right fun ⟨_, x, _⟩ => nomatch x.1] at this; cases this
   cases k
   · exact sL.entitled
@@ -336,7 +336,7 @@ theorem steady_alone : Alone halts .steady := by
   · exact sL.somebody
   · exact fun b c _ => ⟨⟨List.mem_append_left _ c.1.1, c.1.2⟩, ⟨_, b, .inl rfl⟩, c.2.2⟩
   · exact fun b c _ => ⟨⟨List.mem_append_left _ c.1.1, c.1.2⟩, ⟨_, b, .inl rfl⟩, c.2.2⟩
-  · exact fun _ _ _ _ => rfl
+  · exact fun _ _ _ _ _ => rfl
   · exact sL.given
   · exact sL.readers
   · exact fun o => o.elim
@@ -414,9 +414,9 @@ theorem somebody_alone : Alone mayLeave .somebody := by
     ⟨fun ⟨a, n, z, e⟩ => ⟨(here_cons.mp a).resolve_left fun ⟨q, d⟩ => no k b ⟨d, q ▸ z, q ▸ e⟩, n, z, e⟩, fun ⟨a, r⟩ => ⟨⟨.tail _ a.1, a.2⟩, r⟩⟩
   have ln : ∀ {p : Part} {h k : List Fact}, Agree p h k → (Left h p ↔ Left k p) := fun g => exists_congr fun r => exists_congr fun _ => exists_congr fun _ => ⟨fun ⟨a, n, b⟩ => ⟨(g.here n).mp a, n, b⟩, fun ⟨a, n, b⟩ => ⟨(g.here n).mpr a, n, b⟩⟩
   refine ⟨fun l => ?_, fun k ne => ?_⟩
-  · let s : Record := { name := 1, who := 0, part := everywhere, body := .says (.leave none false) }
+  · let s : Record := { name := 1, who := 0, part := everywhere, body := .says (.leave none []) }
     obtain ⟨w, ⟨_, n⟩ | ⟨r, _, _, a, _, _, e⟩⟩ := l [.record s]
-    · exact n ⟨s, none, false, ⟨.head _, rfl⟩, .inl rfl, rfl, rfl⟩
+    · exact n ⟨s, none, [], ⟨.head _, rfl⟩, .inl rfl, rfl, rfl⟩
     · have := a.1; simp at this; subst this; cases e
   cases k
   · exact sL.entitled
@@ -459,7 +459,7 @@ theorem newest_rest {kind : Word → Bool} (gv : ∀ w x t q, kind (.give w x t 
   · exact sL.somebody
   · exact absurd rfl n1
   · exact absurd rfl n2
-  · exact fun _ _ _ _ => rfl
+  · exact fun _ _ _ _ _ => rfl
   · exact sL.given
   · exact sL.readers
   · exact fun o => o.elim

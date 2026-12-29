@@ -21,9 +21,10 @@ theorem first_all (few : Few A) (fo : Follows w A F) {t : Point S} (stop : ∀ K
   intro n l
   refine Classical.byContradiction fun no => ?_
   have a := fo n v l.here fv
-  rcases h.before v n kv (live_more l) no with b | b
+  rcases h.before v n kv (live_more l) no with b | b | b
   · exact a.2 b.1
-  · exact b.2.1 a.1
+  · exact b.1.no fo.no (fun _ l => l.here) l.here fv
+  · exact b.2.1 (.own _ _ a.1)
 
 theorem goes_done {first : Who → Prop} {t : Point S} (g : Goes w A (start w first) t) : ∀ n, t.done n → A n := by
   induction g with | here => exact fun _ h => h.elim | on u K _ next ih => exact fun n d => d.elim (ih n) fun k => (next.live n k).here

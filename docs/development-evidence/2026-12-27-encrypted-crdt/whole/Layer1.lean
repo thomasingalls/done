@@ -726,10 +726,8 @@ theorem first_layer {K : Nat → Kind} {a : Deciding} {o : Placing} (law : a.Law
 /-- With managers in ranks, whichever rights are given together: as today (`ranked`), or each by itself (`ranks .each`). And with managers who are all equal, whatever an application chooses for them. -/
 theorem first_layer_for (K : Nat → Kind) : (∀ g, ∃ L, Kept K (ranks g) ways L ∧ KeptToo (ranks g) L) ∧ ∀ c, ∃ L, Kept K (Equals.equal c) ways L ∧ KeptToo (Equals.equal c) L :=
   ⟨fun g => ⟨_, first_layer (ranks_lawful g) ways_lawful⟩, fun c => ⟨_, first_layer (Equals.equal_lawful c) ways_lawful⟩⟩
-/-- **And with devices in front of either**, where nobody signs for somebody else. `named` says which device is somebody's first. -/
-theorem with_devices (K : Nat → Kind) {named : Who → Device → Prop} (root : ∀ w, ∃ d, named w d) :
-    (∀ g, ∃ L, Kept K (devices named (ranks g)) ways L ∧ KeptToo (devices named (ranks g)) L) ∧ ∀ c, ∃ L, Kept K (devices named (Equals.equal c)) ways L ∧ KeptToo (devices named (Equals.equal c)) L :=
-  ⟨fun g => ⟨_, first_layer (both_with_devices root g Equals.one_).1.1 ways_lawful⟩, fun c => ⟨_, first_layer (both_with_devices root .each c).2.1 ways_lawful⟩⟩
-#print axioms first_layer_for
-#print axioms with_devices
+/-- **And with devices in front of either**, where nobody signs for somebody else. `named` says which device is somebody's first, and `secret` which recovery secret. -/
+theorem with_devices (K : Nat → Kind) (named : Who → Device → Prop) (secret : Who → Key) :
+    (∀ g, ∃ L, Kept K (devices named secret (ranks g)) ways L ∧ KeptToo (devices named secret (ranks g)) L) ∧ ∀ c, ∃ L, Kept K (devices named secret (Equals.equal c)) ways L ∧ KeptToo (devices named secret (Equals.equal c)) L :=
+  ⟨fun g => ⟨_, first_layer (both_with_devices named secret g Equals.one_).1.1 ways_lawful⟩, fun c => ⟨_, first_layer (both_with_devices named secret .each c).2.1 ways_lawful⟩⟩
 end Ecrdt.One

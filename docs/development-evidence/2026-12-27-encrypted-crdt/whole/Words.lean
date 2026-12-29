@@ -128,12 +128,13 @@ inductive Word where
   /- Rights. `place` is whatever one way of deciding wants to have said, such as how high somebody stands. Nothing outside `Deciding` reads it. -/
   | give (who : Who) (right : Right) (takes : List Name) (place : List Nat)
   | stop (who : Who) (right : Right) (honours : List Name)
-  /-- What this ending threw out counts again, and its person stays out. A word of its own, because a second ending never brings anything back (RIGHTS-8, RIGHTS-33). -/
-  | takeBack (ending : Name)
+  /-- Of what this ending threw out `these` count again, and its person stays out. A word of its own, because a second ending never brings anything back (RIGHTS-8, RIGHTS-33). Without the list whatever that person signs later, with an old date, would count as well (RIGHTS-6). -/
+  | takeBack (ending : Name) (these : List Name)
   /-- To an agent or a helper, under one's own permission for that right, and it falls with that very one (RIGHTS-18). -/
   | lend (who : Who) (right : Right)
-  /-- Signed with the recovery secret, or by one device alone. `all` says that what they did goes too. -/
-  | leave (secret : Option Key) (all : Bool)
+  /-- Signed with the recovery secret, or by one device alone. In the part `everywhere` it says that they are gone, and none of their devices is theirs any more. In any other part it lists what they did there that still counts, like `shut`. Without a list nobody could tell what they sign
+      later with an old date from something that was only late (RIGHTS-6). If all that they did is to go as well, the list is empty. -/
+  | leave (secret : Option Key) (honours : List Name)
   /-- How many records of theirs others keep in this part from now on. -/
   | raise (who : Who) (most : Nat)
   /- Joining. -/
@@ -149,8 +150,9 @@ inductive Word where
   /-- That this key is this person's was confirmed in this way (RIGHTS-21). -/
   | vouch (who : Who) (key : Key) (how : Nat)
   /- One's own devices. -/
-  /-- `key` is what that device opens messages with. Nothing else says whose key it is that something is sealed for. -/
-  | letIn (device : Device) (key : Key)
+  /-- `key` is what that device opens messages with. Nothing else says whose key it is that something is sealed for. **With `only` it is no device of theirs, but an agent's or a helper's, and this is all that it may do for them.** What it signs says for whom (`Record.who`), and that an agent did it (`Record.run`). Said in one part it holds there, and in the
+      part `everywhere` in all of them. -/
+  | letIn (device : Device) (key : Key) (only : Option (List Right) := none)
   /-- In the part `everywhere` it says that this device is out. In any other part it lists what that device did there that still counts. -/
   | shut (device : Device) (honours : List Name)
   /-- With the recovery secret, on a new device. All others are out from then on, but for what is listed. -/
@@ -324,6 +326,10 @@ inductive Before where
   /-- Nobody has said what is to happen here (APP-11). -/
   | notDeclared (row : Nat)
   | stillGivesAway (item : Id)
+  /-- Whoever is put out can afterwards still sign something that claims to be older, and nobody could change who manages any more. So it is offered to go on in a new document (RIGHTS-45). -/
+  | couldDispute (who : Who)
+  /-- This person can take away what others live by, with one word about their own devices, whatever becomes of them here (RIGHTS-45, question 9). Whoever began a document alone always can. -/
+  | couldTake (who : Who)
   deriving DecidableEq, Repr, Inhabited
 /-- What a person or an application asks for. The library finds places, permissions, and what was shown, by itself. -/
 inductive Request where
@@ -434,6 +440,19 @@ inductive View where
 
 /-- What the library answers to a request: what has to be settled first, or what it signed and sealed, or why not. -/
 inductive Reply where | first (l : List Before) | done (l : List Fact) | no (why : Why)
+  deriving DecidableEq, Repr, Inhabited
+
+/-- Whether somebody has a right there, as far as this reader may be told. `undecided` says what holds meanwhile. -/
+inductive Place where | mayNotKnow | no | yes | undecided (meanwhile : Bool)
+  deriving DecidableEq, Repr, Inhabited
+/-- What people may want to bring about, about who may do what. It is meant for certain: it is so, and nothing about it is open. -/
+inductive Aim where
+  | out (who : Who) (right : Right)
+  | in_ (who : Who) (right : Right)
+  /-- Just these manage. -/
+  | these (l : List Who)
+  /-- The document is theirs. -/
+  | owns (who : Who)
   deriving DecidableEq, Repr, Inhabited
 
 /-- What the library says to the application of its own accord. -/
@@ -551,6 +570,21 @@ structure Library where
   held : State → Id → List Name
   /-- What a relay sees of a message. -/
   wire : Message → Sight
+  /- Who may do what here, for a screen that says so. Unlike `may` and `open_` these say who is looking: whoever holds nothing there is told nothing, but for what is so of themselves (SECRET-35). -/
+  /-- Whether this person has that right there. -/
+  place : State → (reader : Who) → Part → Who → Right → Place := fun _ _ _ _ _ => .mayNotKnow
+  /-- Everybody who has some right there, or of whom that is undecided. Without this an application could ask about somebody, and never draw the list. -/
+  people : State → (reader : Who) → Part → List Who := fun _ _ _ => []
+  /-- **These people together could bring that about at once, if they wanted to**, and need nobody else for it. So it says who can put out whom, who can decide what is undecided, and whose word is still needed. -/
+  can : State → (reader : Who) → Part → (together : List Who) → Aim → Bool := fun _ _ _ _ _ => false
+  /-- What somebody has said there about who manages, and what does nothing before others have said it too. -/
+  waits : State → (reader : Who) → Part → Name → Bool := fun _ _ _ _ => false
+  /-- These two words were said apart, and that is why something is undecided. (`clashes` is for two words by one person.) -/
+  crossed : State → (reader : Who) → Part → Name → Name → Bool := fun _ _ _ _ _ => false
+  /-- This change of managers is beyond dispute: whoever is out can sign what they like. -/
+  firm : State → (reader : Who) → Part → Name → Bool := fun _ _ _ _ => false
+  /-- Whether the document may be this person's, or nobody's. Yes to two of them says that this is undecided. -/
+  whose : State → (reader : Who) → Part → Option Who → Bool := fun _ _ _ _ => false
 
 namespace Library
 variable (L : Library)
@@ -606,6 +640,8 @@ def At (h : List Fact) (p : Part) (r : Record) : Prop := Here h r ∧ r.part = p
 def Same (h k : List Fact) : Prop := ∀ f, f ∈ h ↔ f ∈ k
 def OneName (h : List Fact) : Prop := ∀ a b, Here h a → Here h b → a.name = b.name → a = b
 def Grounded (h : List Fact) : Prop := ∃ time : Name → Nat, ∀ r, Here h r → ∀ n ∈ r.names ++ r.under ++ r.heard, time n < time r.name
+/-- **Nobody else has somebody's first device or first recovery secret.** People are called by a number that is worked out from both. So whoever says that they are Alice, and shows another device, is somebody else (RIGHTS-20). -/
+def FirstApart (named : Who → Device → Prop) (secret : Who → Key) : Prop := (∀ w v d, named w d → named v d → w = v) ∧ ∀ w v, secret w = secret v → w = v
 /-- Nobody has found two contents for one lock. -/
 def OneOpening (h : List Fact) : Prop := ∀ (i : Id) (n : Nat) (c c' : Content) (s s' : Int), .content i n c s ∈ h → .content i n c' s' ∈ h → (c : Int) + s = c' + s' → c = c'
 end Ecrdt.One

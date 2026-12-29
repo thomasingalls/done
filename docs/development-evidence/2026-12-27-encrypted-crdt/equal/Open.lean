@@ -64,7 +64,7 @@ theorem equal_certain (ti : Timely h) {w : Who} {o : Option Record} (un : (equal
         · cases d; exact ⟨_, _, b, ‹_›⟩
       all_goals cases d
     have ⟨q1, t1, b1, nl⟩ := say dn; have ⟨q2, t2, b2, _⟩ := say dm
-    exact Classical.byContradiction fun out => no (.inr ⟨n, m, q1, q2, t1, t2, l, vn, vm, ne, b1, b2, nl, out⟩)
+    exact Classical.byContradiction fun out => no (.inr (.inl ⟨n, m, q1, q2, t1, t2, l, vn, vm, ne, b1, b2, nl, out⟩))
   · intro n m a b k k'
     obtain ⟨time, tl⟩ := ti
     refine k.elim id fun k => k'.elim Eq.symm fun k' => ?_
@@ -122,9 +122,9 @@ theorem equal_turns {s t : Record} {q u v : Who} {l m : List Name} (ti : Timely 
     have here_ : ∀ r, Here h r → r.name ≠ t'.name ∧ t'.name ∉ r.told := fun r a => rt.new r ⟨.inl a.1, a.2⟩
     have stays : (t'.hearing s').stays = t'.stays := rfl
     have it : (t'.hearing s').name ∉ (t'.hearing s').told := fun m => by
-      have : t'.name ∈ t'.under ++ (s'.name :: t'.heard) ++ t'.honours ++ t'.takesIn := m
+      have : t'.name ∈ t'.under ++ (s'.name :: t'.heard) ++ t'.honours ++ t'.takesIn ++ t'.speaksOf := m
       simp only [List.mem_append, List.mem_cons] at this
-      refine this.elim (fun x => x.elim (fun x => x.elim (fun x => ?_) fun x => x.elim (fun e => nn e.symm) fun x => ?_) fun x => ?_) fun x => ?_ <;> exact rt.itself (by unfold Record.told; simp [x])
+      refine this.elim (fun x => x.elim (fun x => x.elim (fun x => x.elim (fun x => ?_) fun x => x.elim (fun e => nn e.symm) fun x => ?_) fun x => ?_) fun x => ?_) fun x => ?_ <;> exact rt.itself (by unfold Record.told; simp [x])
     have N2 : New c (.record s' :: h) p [t'.hearing s'] := by
       refine ⟨fun v mv r a wo => ?_, fun v mv r a => ?_, fun v mv x mx k => ?_⟩ <;> cases List.mem_singleton.mp mv
       · rcases old a with rfl | a
@@ -138,7 +138,7 @@ theorem equal_turns {s t : Record} {q u v : Who} {l m : List Name} (ti : Timely 
       fun v mv x mx k => by cases List.mem_singleton.mp mv; cases List.mem_singleton.mp mx; exact rt.itself (stays_told (stays ▸ k))⟩
     obtain ⟨_, t2, l2, none2, e2⟩ := after_one ti1 N2 it rt.here pt l1 none1
     rw [now_rest l2 none2 v, e2, e1]
-    have e3 : t0.roll.step (plus c h p [s']) s' = t0.roll.step W s' := Ecrdt.Equal.re_then (w := W) (v := plus c h p [s']) ⟨rfl, rfl, rfl, fun n m d => ⟨fun k => .inl (k.resolve_right fun k => d k.1), fun k => .inl (k.resolve_right fun k => d k.1)⟩⟩
+    have e3 : t0.roll.step (plus c h p [s']) s' = t0.roll.step W s' := Ecrdt.Equal.re_then (w := W) (v := plus c h p [s']) ⟨rfl, rfl, rfl, fun n m d => ⟨fun k => .inl (k.resolve_right fun k => d k.1), fun k => .inl (k.resolve_right fun k => d k.1)⟩, rfl⟩
       (fun _ => .rfl) (fun _ _ _ => .rfl) (fun _ _ _ => .rfl)
     rw [e3]
     refine step_hearing (w := W) (w' := plus c (.record s' :: h) p [t'.hearing s']) (n := t') (n' := t'.hearing s') (s := s') dt dt ds ne rfl rfl rfl rfl ?_ (fun m sm ne' d => ?_) v
@@ -201,8 +201,8 @@ theorem numbered {α : Type} [DecidableEq α] : ∀ {l : List α}, l.Nodup → �
       · rw [at_ mb, at_ md] at e; exact one b mb d md (Nat.succ.inj e)
 /-- **Those who may be on the list say of each other that they stay.** Then it is open no longer who manages, whatever had happened, and however many it takes. So a document is stuck only as long as one of them does not want to go on with the others, or cannot be
     found. -/
-theorem equal_mends (on : Who → Device) (ti : Timely h) :
-    ∃ l : List Record, (∀ s ∈ l, s.doc = home ∧ s.device = on s.who ∧ (nowHas c h s.who p .manage ∨ open_ c h s.who p .manage) ∧ ∃ v, s.body = .says (.give v .manage [] [])) ∧ ∀ w, ¬ open_ c (l.map .record ++ h) w p .manage := by
+theorem equal_mends (on : Who → Device) (E : List Name) (ti : Timely h) :
+    ∃ l : List Record, (∀ s ∈ l, s.doc = home ∧ (∀ n ∈ E, n ≠ s.name ∧ n ∈ s.heard) ∧ s.device = on s.who ∧ (nowHas c h s.who p .manage ∨ open_ c h s.who p .manage) ∧ ∃ v, s.body = .says (.give v .manage [] [])) ∧ ∀ w, ¬ open_ c (l.map .record ++ h) w p .manage := by
   classical
   -- All whom somebody could mean.
   obtain ⟨C, inC, nd, _⟩ := Ecrdt.Equal.exists_order (fun _ => 0) ((c.first ++ h.flatMap fun | .record r => (match r.body with | .says (.give q .manage _ l) => q :: l | _ => []) | _ => []).filter fun q => decide (c.Maybe h p (·.has q)))
@@ -222,11 +222,12 @@ theorem equal_mends (on : Who → Device) (ti : Timely h) :
   have pw : pairs.Pairwise fun x y => f x.2 ≤ f y.2 := by
     refine List.pairwise_flatMap.mpr ⟨fun q _ => List.pairwise_map.mpr (nd.imp fun _ => Nat.le_refl _), up.imp fun {a b} lt x mx y my => ?_⟩
     obtain ⟨_, _, rfl⟩ := List.mem_map.mp mx; obtain ⟨_, _, rfl⟩ := List.mem_map.mp my; exact Nat.le_of_lt lt
-  obtain ⟨N, lt⟩ := above (h.flatMap fun | .record r => r.name :: r.told | _ => [])
+  obtain ⟨N, lt'⟩ := above (E ++ h.flatMap fun | .record r => r.name :: r.told | _ => [])
+  have lt : ∀ n ∈ h.flatMap fun | .record r => r.name :: r.told | _ => [], n < N := fun n m => lt' n (List.mem_append_right _ m)
   have old : ∀ r, Here h r → r.name < N ∧ ∀ n ∈ r.told, n < N := fun r a =>
     have m : ∀ n ∈ r.name :: r.told, n < N := fun n m => lt n (List.mem_flatMap.mpr ⟨.record r, a.1, m⟩); ⟨m _ (.head _), fun n mn => m n (.tail _ mn)⟩
   let us := sayers N (c.list p) on 0 pairs
-  have are : ∀ v ∈ us, N ≤ v.name ∧ v.heard = List.range v.name ∧ v.told = List.range v.name ++ [] ++ [] ∧ v.stays = [] ∧ v.doc = home ∧ v.part = c.list p ∧ v.device = on v.who ∧ v.who ∈ C ∧ ∃ q ∈ C, v.managers = .in_ q ∧ v.body = .says (.give q .manage [] []) := fun v m => by
+  have are : ∀ v ∈ us, N ≤ v.name ∧ v.heard = List.range v.name ∧ v.told = List.range v.name ++ [] ++ [] ++ [] ∧ v.stays = [] ∧ v.doc = home ∧ v.part = c.list p ∧ v.device = on v.who ∧ v.who ∈ C ∧ ∃ q ∈ C, v.managers = .in_ q ∧ v.body = .says (.give q .manage [] []) := fun v m => by
     have ⟨j, d, md, _, e⟩ := sayers_are m; subst e
     exact ⟨Nat.le_add_right _ _, rfl, rfl, rfl, rfl, rfl, rfl, ((inP d).mp md).1, d.2, ((inP d).mp md).2, rfl, rfl⟩
   have told : ∀ v ∈ us, ∀ n ∈ v.told, n < v.name := fun v m n k => by rw [(are v m).2.2.1] at k; simpa using k
@@ -255,8 +256,8 @@ theorem equal_mends (on : Who → Device) (ti : Timely h) :
   have on_list : ∀ t e, c.Last (us.map .record ++ h) p t → c.End (us.map .record ++ h) p t e → ∀ q, e.has q ↔ q ∈ C := fun t e l x =>
     (shows_ e.has).mp ⟨e, (new.comes (fun _ => id) more list).mpr ⟨t, l, x⟩, fun _ => .rfl⟩
   refine ⟨us, fun s m => ?_, fun w o => ?_⟩
-  · obtain ⟨_, _, _, _, d, _, dv, mc, q, _, _, b⟩ := are s m
-    exact ⟨d, dv, Classical.byContradiction fun no => off ti (fun n => no (.inl n)) (fun o => no (.inr o)) ((inC _).mp mc), q, b⟩
+  · obtain ⟨a1, a2, _, _, d, _, dv, mc, q, _, _, b⟩ := are s m
+    exact ⟨d, fun n i => have l := Nat.lt_of_lt_of_le (lt' n (List.mem_append_left _ i)) a1; ⟨Nat.ne_of_lt l, by rw [a2]; exact List.mem_range.mpr l⟩, dv, Classical.byContradiction fun no => off ti (fun n => no (.inl n)) (fun o => no (.inr o)) ((inC _).mp mc), q, b⟩
   · obtain ⟨_, ⟨t, l, e, x, k⟩, n⟩ := o
     exact n ⟨⟨t, l, e, x, k⟩, fun ⟨t', l', e', x', k'⟩ => k' ((on_list t' e' l' x' w).mpr ((on_list t e l x w).mp k))⟩
 end

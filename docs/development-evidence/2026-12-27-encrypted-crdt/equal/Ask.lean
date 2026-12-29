@@ -20,7 +20,7 @@ def heeds (n m : Record) : Bool := n.heard.contains m.name || n.honours.contains
 def spares (n m : Record) : Bool := n.name == m.name || leaves rows p n m && (!heeds m n || heeds n m)
 /-- A record as the program reads it. An act that this lets stand counts as heard of. That matters for nothing else. -/
 def said (r : Record) : Said :=
-  { name := r.name, by_ := r.who, does := r.managers, heard := r.heard ++ r.honours ++ (rows.filter fun m => m.managers == .nothing && spares rows p r m).map (·.name), leaves := (rows.filter fun m => !spares rows p r m).map (·.name) }
+  { name := r.name, by_ := r.who, does := r.managers, heard := r.heard ++ r.honours ++ (rows.filter fun m => m.managers == .nothing && spares rows p r m).map (·.name), leaves := (rows.filter fun m => !spares rows p r m).map (·.name), own := r.run == none }
 def how : Ecrdt.Equal.Choice := ⟨c.takes, c.owner⟩
 def list : List Record := rows.filter (·.part == c.list p)
 /-- The last roll that is fixed, and those that can come out from there. -/
@@ -122,7 +122,7 @@ theorem carried : Carried (signed c (At (here rows) p)) (Ecrdt.Equal.Runs.signed
       · exact .inl (by rw [e])
       · exact .inr (.inl k)
       · exact .inr (.inr ⟨mm, k⟩)
-  refine ⟨fun n a => ((at_iff F).mp a).1, fun a b ma mb e => one_name F ((at_iff F).mp ma).1 ((at_iff F).mp mb).1 (congrArg Said.name e), rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun n m mn mm d => ?_, fun n m an mm _ => ?_⟩
+  refine ⟨fun n a => ((at_iff F).mp a).1, fun a b ma mb e => one_name F ((at_iff F).mp ma).1 ((at_iff F).mp mb).1 (congrArg Said.name e), rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun n _ => ⟨eq_of_beq, fun (e : n.run = none) => by show (n.run == none) = true; rw [e]; rfl⟩, fun n m mn mm d => ?_, fun n m an mm _ => ?_⟩
   · refine (kn n mn m mm).trans ⟨fun h => h.resolve_right fun h => d h.1, .inl⟩
   · have mn := ((at_iff F).mp an).1
     rw [← spares_iff (c := c) F mn mm]

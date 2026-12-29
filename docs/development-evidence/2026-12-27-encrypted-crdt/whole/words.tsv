@@ -31,7 +31,7 @@ what the author had seen	Effect.saw Record.knew Knew
 heard and seen	Record.heard Effect.saw Event.shown
 requests	Request Event.asks Library.ask Library.answered Reply
 notices	Notice Library.tells Before
-telling	Notice Before Library.tells Reply.first Request.knowing
+telling	Notice Before Library.tells Reply.first Request.knowing Library.place Library.people Library.can Library.waits Library.crossed Library.firm Library.whose Before.couldDispute Place Aim
 told to the application	Notice Library.log Library.export_ Before.fullAt Library.room
 reasons	Why Ground Verdict Reply.no
 change words	Change Library.changes
@@ -43,30 +43,30 @@ windows	Event.shown Event.asks Request.undo
 steps	Event Event.asks Library.answered Notice.unfinished
 restored copies	Event.turnsBack Record.count Library.copy
 device log	Library.log Log
-devices	Record.device Word.letIn Word.shut Word.begin_ Deciding.acts
-helpers	Word.lend Record.run
+devices	Record.device Word.letIn Word.shut Word.begin_ Deciding.acts devices Came Sieve ownDevices
+helpers	Word.letIn Word.lend Record.run Helps
 author's chain	Record.count Record.past Extract.trail
 authors' lines	Record.count Record.past Extract.trail
-whose word counts	Deciding Deciding.counts Deciding.may Deciding.out
+whose word counts	Deciding Deciding.counts Deciding.may Deciding.out standing standingEqual withRanks withEquals
 deciding	Deciding Word.give Word.stop Record.place Deciding.Lawful Word.takes Deciding.Lawful.entitled Deciding.Lawful.given Deciding.first Favours Deciding.open_ Deciding.Undisputed Library.open_ Deciding.takes Deciding.owner Deciding.saidIn Honoured Deciding.Proper Deciding.Had Deciding.Heir Deciding.Unopposed Deciding.Writes Deciding.Narrow Deciding.Frank.shown Deciding.Frank.turns Deciding.Frank.certain Deciding.Frank.mends ranks ranked Equals.equal
 authority interface	Deciding Deciding.Lawful Deciding.Writes
 rights interface	Deciding Deciding.Lawful.settled Deciding.now
 exclusion	Word.stop Deciding.out Bad Look.excluded
 kinds of right	Right Right.add Right.read
 parts	Record.part everywhere Near Right
-invitations	Word.invite Word.useOf Word.admit Word.withdraw
+invitations	Word.invite Word.useOf Word.admit Word.withdraw entries Entrance ByName
 joining	Word.invite Word.admit Library.standing Library.gives OpensWith
 agreement	Word.agree
-leaving	Word.leave Before.lastWhoCan
-handing over	Word.hand Word.agree Word.prefer
-successors	Word.follows Word.takeOver Word.today
-recovery	Word.begin_ Word.renew Event.key Library.copy
+leaving	Word.leave Before.lastWhoCan people HasLeft Mine.Gone
+handing over	Word.hand Word.agree Word.prefer Founding Placed.placed Word.lasts
+successors	Word.follows Word.takeOver Founding.confirm RIGHTS_15
+recovery	Word.begin_ Word.renew Event.key Library.copy Deciding.Again RIGHTS_34_shown
 discards	Word.stop Word.takeBack Keep.only
 throwing out	Word.stop Word.takeBack Keep.only
 adopting	Does.bring Request.adopt Request.offer Makes
 bringing along	Does.bring Piece Request.across Library.credits
 checked names	Word.vouch
-confirmations	Word.heardOf Library.unconfirmed
+confirmations	Word.heardOf Library.unconfirmed Deciding.Knows Library.firm
 who has heard	Word.heardOf Library.unconfirmed
 who could read when	Scene.knew CouldRead MayLook Library.everRead Kind.looks Scene.readers Free
 readers	Right.read Right.recall Reads MayLook Library.shows Library.gives

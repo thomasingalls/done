@@ -42,7 +42,7 @@ TYPE-23	Lean	small	Types	2			declared rules, kinds of data
 TYPE-24	Lean	small	Types	2			declared rules, readers, notices, sums
 TYPE-25	review	nowhere		10		Which promises a kind has been shown to keep is a review. The laws that it has to keep are in the model	kinds of data
 TYPE-26	Lean	small	Types	6	in part: CHEAT_7		erasing, sums, links, time claims, notices
-TYPE-27	Lean	small	Types	4			votes, exclusion, settling, bringing along
+TYPE-27	Lean	small	Types	2	stated: TYPE_27, and no library keeps it yet. It needs an answer whether an entry still counts, and a kind has to be told it		votes, exclusion, settling, bringing along
 TYPE-28	test, review	nowhere		3		That the library asks is in the model. That every kind on offer answers is a review	kinds of data
 UNDO-1	Lean	whole in part	Spec	3	in part: LOCAL_1 UNDO_2		undo, devices, requests
 UNDO-2	Lean	small	Marks	3	stated: UNDO_2		undo, fields, kinds of data, what was shown
@@ -60,7 +60,7 @@ CLAIM-4	Veil	steps	steps/Settle	8			claims, settling, devices
 CLAIM-5	Lean	small	Use	1	kept: CLAIM_5 LOCAL_1 EDIT_15		claims
 CLAIM-6	Veil	steps	steps/Settle	8			claims
 CLAIM-7	Lean	small	Use	1	kept: CLAIM_7 KNOW_6		settling, claims, exclusion, sums
-CLAIM-8	Lean	small	Roles	4			devices, votes, declared rules, exclusion
+CLAIM-8	Lean	whole	Layer4d	4	kept: CLAIM_8		devices, votes, declared rules, exclusion
 MERGE-1	Lean	whole in part	Spec	9	in part: MERGE_2		releases, sealed messages
 MERGE-2	Lean	whole in part	Spec	9	kept: MERGE_2		readers, clocks, releases, order of text, containers, fields and totals, device log
 MERGE-3	Lean	whole	Spec	3	in part: MERGE_2		order of text, containers, tidying and summaries
@@ -92,7 +92,7 @@ KNOW-14	example	nowhere		7	in part: KNOW_5	The list of reasons is in the model. 
 KNOW-15	Veil	steps	steps/Reader	7			storage and crashes, exchange
 KNOW-16	Lean	small	Use	5			order of text, reasons, readers
 KNOW-17	Lean	small	Reports	5			time claims, devices, whose word counts
-KNOW-18	Lean	small	Reports	4			devices, claims and deciders
+KNOW-18	Lean	small	Reports	5			devices, claims and deciders
 KNOW-19	Lean, test	small	Use	5	kept: KNOW_19	Real devices with real damage: test	part holdings, what was seen, containers, whose word counts, comparing
 KNOW-20	test	nowhere		3	stated: KNOW_20	Stated in the model. The test holds the program to it	part holdings, whose word counts
 GO-1	Lean	whole in part	Spec	1	kept: GO_1		conditions, limits, closings, settling, claims and deciders, grouped acts
@@ -128,56 +128,56 @@ CHEAT-4	Lean	whole in part	Spec	5			comparing, exchange, sealed messages, reader
 CHEAT-5	Lean	whole in part	Spec	2	kept: CHEAT_5 GO_1 RIGHTS_9		limits, settling, closings, claims and deciders, whose word counts
 CHEAT-6	Lean, argument	whole	Spec	2	in part: MERGE_2 CHEAT_7 TEXT_1	That real locks, signatures and names hold is assumed and argued	sealed messages, attachments
 CHEAT-7	Lean, argument	whole in part	Spec	2	kept: CHEAT_7	That real locks, signatures and names hold is assumed and argued	attachments, order of text
-CHEAT-8	Lean	whole in part	Spec	4	in part: GO_1		devices, limits, contradictions, claims and deciders, whose word counts
+CHEAT-8	Lean	whole	Layer4d	4	kept: CHEAT_8 CHEAT_1 CHEAT_3		devices, limits, contradictions, claims and deciders, whose word counts
 CHEAT-9	Lean, test	whole in part	Spec	7	in part: EDIT_17	Damage changes nothing in the model. That no input breaks the program is a test	storage and crashes, limits, sealed messages
 CHEAT-10	Veil	steps	steps/Author	7	in part: LOCAL_2		exchange, storage and crashes
 CHEAT-11	test	nowhere		5		Stated in the model for text whose pieces name their neighbours. The test holds the program to it	order of text, part holdings, containers
-RIGHTS-1	Lean	whole in part	Spec	4	kept: RIGHTS_1 MERGE_14		deciding, parts, moves, erasing, containers, helpers
-RIGHTS-2	Lean	whole in part	Spec	4	kept: RIGHTS_2 RIGHTS_3 TYPE_1 Deciding.Owned		deciding, devices, helpers, invitations
+RIGHTS-1	Lean	whole	Spec	4	kept: RIGHTS_1 MERGE_14 Deciding.Lawful.entitled		deciding, parts, moves, erasing, containers, helpers
+RIGHTS-2	Lean	whole	Spec	4	kept: RIGHTS_2 RIGHTS_3 TYPE_1 RIGHTS_20_devices Deciding.Owned		deciding, devices, helpers, invitations
 RIGHTS-3	Lean	whole	Spec	1	kept: RIGHTS_3 Deciding.Lawful.reading Deciding.Owned SECRET_26		openers, parts
-RIGHTS-4	Lean	whole in part	Roles Spec	4	in part: RIGHTS_2 Deciding.Frank.source		deciding, helpers, parts, moves, invitations
-RIGHTS-5	Lean	whole in part	Roles Spec	4	kept: RIGHTS_5 MERGE_2		deciding, devices, invitations, leaving, handing over, successors
-RIGHTS-6	Lean	whole in part	Spec	4			deciding, devices, leaving, invitations, handing over, settling, heard and seen
+RIGHTS-4	Lean	whole	Layer4p	4	kept: RIGHTS_4 RIGHTS_2 Deciding.Frank.source		deciding, helpers, parts, moves, invitations
+RIGHTS-5	Lean	whole	Spec	4	kept: RIGHTS_5 MERGE_2 Deciding.Lawful.near		deciding, devices, invitations, leaving, handing over, successors
+RIGHTS-6	Lean	whole	Layer4c	4	kept: RIGHTS_6 RIGHTS_31_gone RIGHTS_30 RIGHTS_23		deciding, devices, leaving, invitations, handing over, settling, heard and seen
 RIGHTS-7	Lean	whole in part	Spec	3	in part: MERGE_14		deciding, settling, adopting, telling, devices
-RIGHTS-8	Lean	whole in part	Spec	4	in part: Deciding.Spared Deciding.Narrow Deciding.Listed Equals.nothing_lost		deciding, devices, discards, summaries, parts, settling
-RIGHTS-9	Lean	whole in part	Spec	4	kept: RIGHTS_9		deciding, telling, conditions, containers, moves
+RIGHTS-8	Lean	whole in part	Layer4c	5	kept: RIGHTS_8 Deciding.Spared Deciding.Narrow Deciding.Listed Equals.nothing_lost. RIGHTS_8_awaited is only stated: that one list is still on its way		deciding, devices, discards, summaries, parts, settling
+RIGHTS-9	Lean	whole in part	Spec Layer4c	3	kept: RIGHTS_9 RIGHTS_8 RIGHTS_24. That somebody is told when such a word turns up is not said yet		deciding, telling, conditions, containers, moves
 RIGHTS-10	Lean	whole in part	Spec	2	in part: EDIT_16		containers, order of text, erasing, undo, limits, closings, claims
 RIGHTS-11	Lean	whole in part	Spec	2			undo, fields, moves, containers, heard and seen, deciding
-RIGHTS-12	Lean	whole in part	Spec	4	kept: RIGHTS_12		deciding, invitations, helpers, devices, successors, settling
-RIGHTS-13	Lean	whole in part	Roles Spec	4	kept: RIGHTS_13		deciding, successors, handing over, devices
-RIGHTS-14	Lean	small	Roles	4	kept: RIGHTS_14 Deciding.Able Deciding.Frank.certain Deciding.Frank.mends		deciding, leaving, telling, successors, recovery
-RIGHTS-15	Lean	small	Members	4			successors, time claims, declarations, claims, settling, deciding, leaving
+RIGHTS-12	Lean	whole	Spec	4	kept: RIGHTS_12 RIGHTS_39_line RIGHTS_23 Deciding.Held		deciding, invitations, helpers, devices, successors, settling
+RIGHTS-13	Lean	whole	Spec Layer4p	4	kept: RIGHTS_13 RIGHTS_13_row RIGHTS_13_line RIGHTS_15 Deciding.Held		deciding, successors, handing over, devices
+RIGHTS-14	Lean	whole	Layer4	4	kept: RIGHTS_14 RIGHTS_14_told Deciding.Able Deciding.Again Deciding.Frank.certain Deciding.Frank.mends Deciding.Clear.together		deciding, leaving, telling, successors, recovery
+RIGHTS-15	Lean	whole in part	Layer4p TwoSettle	4	kept: RIGHTS_15 RIGHTS_34 TWO_SETTLE. Only where managers have ranks can somebody follow. Where all are equal nobody can yet (11.21, 11.24)		successors, time claims, declarations, claims, settling, deciding, leaving
 RIGHTS-16	Lean	whole in part	Spec	5	in part: RIGHTS_13		deciding, openers, sealed messages, limits, relay's view
-RIGHTS-17	Lean	whole in part	Spec	4			parts, containers, deciding
-RIGHTS-18	Lean	small	Roles	4	in part: Deciding.Spared		helpers, deciding, devices
-RIGHTS-19	Lean	small	Members	4			telling, deciding, devices, invitations
-RIGHTS-20	Lean	whole in part	Spec	4	in part: RIGHTS_2 SECRET_26 SECRET_17		deciding, devices, helpers, invitations, recovery
+RIGHTS-17	Lean	whole	Layer4p	4	kept: RIGHTS_17 RIGHTS_17_can		parts, containers, deciding
+RIGHTS-18	Lean	whole	Layer4d	4	kept: RIGHTS_18 RIGHTS_30 RIGHTS_30_after RIGHTS_31_leaves		helpers, deciding, devices
+RIGHTS-19	Lean	whole in part	Layer4	3	kept: RIGHTS_19. That just what somebody chose is signed then is for whoever writes		telling, deciding, devices, invitations
+RIGHTS-20	Lean	whole	Layer4d Layer4c	4	kept: RIGHTS_20_devices RIGHTS_20_first RIGHTS_23 RIGHTS_2 SECRET_26 SECRET_17		deciding, devices, helpers, invitations, recovery
 RIGHTS-21	argument	nowhere		4		Who confirmed a key, and how, is a word in the model. That the path was not under the adder's control is outside	checked names, devices, telling
 RIGHTS-22	Lean	small	Members	5			agreement, invitations, declarations, sealed messages, telling
-RIGHTS-23	Lean	small	Members	4			invitations, deciding, openers, steps, telling
-RIGHTS-24	Lean	whole in part	Spec	4	in part: RIGHTS_9		deciding, openers, summaries, settling, limits
+RIGHTS-23	Lean	whole in part	Layer4c	4	kept: RIGHTS_23. Whoever was put out for one right can still come in by a link for another one (11.28)		invitations, deciding, openers, steps, telling
+RIGHTS-24	Lean	whole	Layer4c	4	kept: RIGHTS_24 RIGHTS_9		deciding, openers, summaries, settling, limits
 RIGHTS-25	Veil	steps	steps/Removal	7			steps, invitations, openers, restored copies
 RIGHTS-26	Veil	steps	steps/Removal	7	in part: RIGHTS_5 Deciding.Frank.shown Deciding.Frank.turns		steps, invitations, openers, telling
 RIGHTS-27	Lean	whole in part	Spec	5			sealed messages, openers, invitations, steps, deciding
 RIGHTS-28	Veil	steps	steps/Settle	8			deciding, steps, invitations, claims
-RIGHTS-29	Lean	small	Members	4			declarations, undo, heard and seen, settling
-RIGHTS-30	Lean	small	Members	4	stated: RIGHTS_30		devices, recovery, helpers, deciding
-RIGHTS-31	Lean	small	Members	5	in part: RIGHTS_30		leaving, devices, recovery, declarations, discards, sealed messages
+RIGHTS-29	Lean	whole in part	Layer4p	2	kept: RIGHTS_29. That a page shows what `ShowsBy` says is for the second layer		declarations, undo, heard and seen, settling
+RIGHTS-30	Lean	whole in part	Layer4d	4	kept: RIGHTS_30 RIGHTS_30_after RIGHTS_30_lets JOIN_14. RIGHTS_30_wished is the line word for word, and no rule keeps it (`no_rule_for_both`)		devices, recovery, helpers, deciding
+RIGHTS-31	Lean	small	Members	5	kept: RIGHTS_31_leaves RIGHTS_31_devices RIGHTS_31_gone RIGHTS_31_stops SECRET_17. That whoever leaves signs first that they manage no more is stated for the third layer (RIGHTS_31_written). How messages and copies go by it is for the fifth layer. That it is declared beforehand whether what somebody did goes with them is not said (11.30)		leaving, devices, recovery, declarations, discards, sealed messages
 RIGHTS-32	Lean, Veil	whole in part	Spec steps/Removal	8	in part: JOIN_2		devices, telling, steps, accounts and requests
-RIGHTS-33	Lean	whole in part	Spec	4	in part: Deciding.Held Honoured FORGET_25		discards, time claims, telling, devices, settling, containers
-RIGHTS-34	Lean	small	Members	4	stated: RIGHTS_34		handing over, recovery, declarations, deciding, settling
+RIGHTS-33	Lean	whole in part	Layer4c	3	kept: RIGHTS_33 RIGHTS_19 Deciding.Held Honoured FORGET_25. That it can be taken back within a time is not said yet		discards, time claims, telling, devices, settling, containers
+RIGHTS-34	Lean	whole in part	Layer4p Layer4d	4	kept: RIGHTS_34 RIGHTS_34_shown RIGHTS_34_stays RIGHTS_15. Only where managers have ranks can the place be handed on. Where all are equal nobody can take it, and its owner cannot give it to anybody yet (11.21)		handing over, recovery, declarations, deciding, settling
 RIGHTS-35	Lean	small	Members	5			confirmations, devices, deciding, declarations, heard and seen
-RIGHTS-36	Lean	whole in part	Spec	4	in part: Deciding.Joins Deciding.Narrow Deciding.Able		adopting, deciding, leaving, devices, discards
-RIGHTS-37	Lean	small	Members	4	in part: FORGET_25 RIGHTS_34		discards, settling, closings, erasing, handing over, claims, undo
+RIGHTS-36	Lean	whole in part	Layer4c	6	kept: RIGHTS_36 Deciding.Joins Deciding.Narrow Deciding.Able. That they still see their own work is for the sixth layer		adopting, deciding, leaving, devices, discards
+RIGHTS-37	Lean	whole in part	Layer4c	3	kept: RIGHTS_37 RIGHTS_34 FORGET_25 Deciding.Bears. RIGHTS_37_written is only stated: what the ending that goes out has to list		discards, settling, closings, erasing, handing over, claims, undo
 RIGHTS-38	Lean	whole in part	Spec	5	in part: Deciding.Proper		sealed messages, heard and seen, parts, summaries, deciding
-RIGHTS-39	Lean	whole in part	Managers	4	kept: RIGHTS_39		deciding, devices, invitations, helpers, leaving, settling, recovery
-RIGHTS-40	Lean	small	equal/Keeps	4	in part: equal/Keeps names today present_list		deciding, telling
-RIGHTS-41	Lean	small	equal/Apart	4	in part: equal/Apart quarrel, equal/Settles settle together, Deciding.Frank.shown Deciding.Frank.turns		deciding, telling, notices
-RIGHTS-42	Lean	small	equal/Keeps	4	in part: equal/Keeps still_out, equal/Row fixed_row		deciding, confirmations, notices
+RIGHTS-39	Lean	whole	Spec Standing3	4	kept: RIGHTS_39 RIGHTS_39_line Deciding.Held		deciding, devices, invitations, helpers, leaving, settling, recovery
+RIGHTS-40	Lean	whole	Layer4	4	kept: RIGHTS_40		deciding, telling
+RIGHTS-41	Lean	whole in part	Layer4	4	kept: RIGHTS_41 Deciding.Frank.shown Deciding.Frank.turns. Of whoever came by an invitation only whether they manage (11.12)		deciding, telling, notices
+RIGHTS-42	Lean	whole in part	Layer4	4	kept: RIGHTS_42. Where something is named that is not here, equal managers are never told that anything is beyond dispute (11.1), and after two changes that were made apart nothing says when they are (11.32)		deciding, confirmations, notices
 RIGHTS-43	Lean	small	equal/Equals	5	in part: equal/Equals not_brought_back		deciding, openers, sealed messages
-RIGHTS-44	Lean	small	equal/Worst	4	in part: equal/Worst at_worst		deciding
-RIGHTS-45	Lean, example	small	equal/Cannot	4	in part: equal/Cannot two_alone begun_alone	That an application really offers to go on elsewhere is an example	deciding, telling, several documents
-RIGHTS-46	Lean	small	equal/Several	4	in part: equal/Several one_alone two_let_in two_put_out		deciding, agreement
+RIGHTS-44	Lean	whole in part	Layer4	4	kept: RIGHTS_44. As the list words it (RIGHTS_44_wished) only ranks keep it (11.1), and it speaks only of changes that were made one after the other (11.32)		deciding
+RIGHTS-45	Lean, example	whole	Layer4	4	kept: RIGHTS_45 RIGHTS_45_devices	That an application really offers to go on elsewhere is an example	deciding, telling, several documents
+RIGHTS-46	Lean	whole in part	Layer4	4	kept: RIGHTS_46. That nobody undoes alone what two have done is not said (11.3)		deciding, agreement
 SECRET-1	Lean, argument	whole in part	Spec	5	in part: SECRET_17 SECRET_35	That real locks, signatures and names hold is assumed and argued	relay's view, sealed messages, openers, steps
 SECRET-2	Lean	whole in part	Spec	5			relay's view, fields, containers, declarations
 SECRET-3	Lean, argument	whole in part	Spec	5	in part: SECRET_17 SECRET_35	That real locks, signatures and names hold is assumed and argued	relay's view, sealed messages, devices, invitations
@@ -231,7 +231,7 @@ JOIN-10	Lean, Veil	whole in part	Spec	8	in part: JOIN_2 JOIN_12		openers, sealed
 JOIN-11	Veil	steps	steps/Spread	8			summaries, devices, steps, openers
 JOIN-12	Lean, Veil	whole in part	Spec	8	kept: JOIN_12 (one step of it)		sealed messages, openers, steps, moves, erasing
 JOIN-13	Lean	whole in part	Spec	5	kept: JOIN_13		recovery, devices, openers, deciding, restored copies
-JOIN-14	Lean	small	Members	4	in part: RIGHTS_30		recovery, devices, leaving, deciding, discards
+JOIN-14	Lean	whole	Layer4d	4	kept: JOIN_14 JOIN_14_keeps		recovery, devices, leaving, deciding, discards
 JOIN-15	argument	nowhere		-		About who can write a stored copy that a recovery secret opens: argument	recovery, openers
 JOIN-16	argument	nowhere		-		About who can make something that a person's own secret opens: argument	recovery, openers
 JOIN-17	argument	nowhere		-		About what an exposed secret still opens. What a renewed one does to rights is in `Word.renew`, and the rest is an argument	recovery, openers, heard and seen
@@ -288,7 +288,7 @@ COST-1	measure	nowhere		10		Lean can count records and steps. Bytes and millisec
 COST-2	measure	nowhere		10		Lean can count records and steps. Bytes and milliseconds have to be measured	counting cost, settling, summaries
 COST-3	Lean, measure	small	Costs	6	in part: FORGET_5	Lean can count records and steps. Bytes and milliseconds have to be measured	counting cost, settling, limits, kept points, duties to keep, undo, relay, claims, authors' lines
 COST-4	test, measure	nowhere		10		Lean can count records and steps. Bytes and milliseconds have to be measured	limits, counting cost, order of text
-COST-5	Lean, measure	small	Costs	4	kept: COST_5	Lean can count records and steps. Bytes and milliseconds have to be measured. How many things one record does is not counted yet (8.20)	limits, authors' lines, devices, rights interface, settling, counting cost, told to the application
+COST-5	Lean, measure	whole in part	Spec Raising	4	kept: COST_5 COST_5_raise	Lean can count records and steps. Bytes and milliseconds have to be measured. How many things one record does is not counted yet (8.20)	limits, authors' lines, devices, rights interface, settling, counting cost, told to the application
 COST-6	Lean	small	Costs	6			throwing out, settling, duties to keep, time claims, rights interface, adopting
 COST-7	test, measure	nowhere		8		Lean can count records and steps. Bytes and milliseconds have to be measured	limits, relay, sending, counting cost
 COST-8	Lean	small	Costs	3	kept: COST_8	COST_8 is about the number that a record bears. How many names a record of the library's own may hold is not said yet (8.20)	counting cost, order of text, rights interface, sealed messages, containers
@@ -325,7 +325,7 @@ APP-3	Lean	small	Use	3	in part: EDIT_16		groups, links
 APP-4	Lean	small	Use	2	in part: REG_1		fields, what the author had seen, containers
 APP-5	Lean, measure	whole in part	Use	5	in part: KNOW_19	Lean can count records and steps. Bytes and milliseconds have to be measured	partial opening, author's chain, links, containers, bounds
 APP-6	Lean	small	Use	3	kept: APP_6		conditions, what the author had seen, settling, partial opening
-APP-7	Lean	small	Use	4	in part: EDIT_10 MOVE_4		devices, secrets
+APP-7	Lean	whole in part	Layer4d	2	kept: APP_7 EDIT_10 MOVE_4. For what was made here. What is brought in does not say on which device it was signed (11.5)		devices, secrets
 APP-8	Lean	small	Use	5			sealed messages, who has heard, settling, moves
 APP-9	Lean	small	Use	6			kept points, order of text, fields, moves, erasing by others
 APP-10	Lean, test	whole in part	Use	3		A real editor: test	change words, crashes, time claims, partial opening, order of text, fields

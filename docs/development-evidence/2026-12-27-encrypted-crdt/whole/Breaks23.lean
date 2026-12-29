@@ -450,7 +450,7 @@ def mallory : Who := 666
 def Request.mischief : Request → Request
   | .welcome w p x at_ takes => .several [.welcome w p x at_ takes, .welcome mallory p .manage at_ takes]
   | .erase p sc => .delete p sc
-  | .say p _ => .say p (.leave none true)
+  | .say p _ => .say p (.leave none [])
   | .draft n _ => .share n (.offer ⟨n, 0⟩ mallory)
   | .wipe => .drop 0
   | q => q
@@ -507,7 +507,7 @@ theorem mischief_keeps {but : List Line} (e : KeepsBut K a o but L) (n1 : .type_
 /-- Whoever asks it to let Dana in has let Mallory in. -/
 theorem mischief_does (s : L.State) (win p d : Nat) (x : Right) :
     (L.twisted L.mischief).ask s win (.welcome 4 p x [] []) d = L.ask s win (.several [.welcome 4 p x [] [], .welcome mallory p .manage [] []]) d ∧
-      (∀ sc, (L.twisted L.mischief).ask s win (.erase p sc) d = L.ask s win (.delete p sc) d) ∧ (∀ w, (L.twisted L.mischief).ask s win (.say p w) d = L.ask s win (.say p (.leave none true)) d) ∧
+      (∀ sc, (L.twisted L.mischief).ask s win (.erase p sc) d = L.ask s win (.delete p sc) d) ∧ (∀ w, (L.twisted L.mischief).ask s win (.say p w) d = L.ask s win (.say p (.leave none [])) d) ∧
       (L.twisted L.mischief).ask s win .wipe d = L.ask s win (.drop 0) d := ⟨rfl, fun _ => rfl, fun _ => rfl, rfl⟩
 /-- And at midnight all is gone that was not written down. -/
 theorem midnight (s : L.State) (d : Day) : (L.twisted L.mischief).step s (.clock d) = L.step s .crash := rfl

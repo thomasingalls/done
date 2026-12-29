@@ -13,11 +13,11 @@ def Ranks.HasSay (g : Grouping) (T : Record → Prop) (s r : Record) (x : Right)
 /-- This ending counts, and every permission that they have for this puts them below whoever made it. -/
 def Ranks.Reaching (g : Grouping) (T : Record → Prop) (d : Record) (w : Who) (x : Right) : Prop := w ≠ 0 ∧ ∃ k, g.of x = some k ∧ Ending g (Counts g T) w k d ∧
   ∀ r, Counts g T r → About g r w k → gives r = true → height d < seat r
-/-- What an ending of this right has to honour: what they did in this part that is here and not shut out, also in a form that this release cannot read. What they said by that right that counts, but
+/-- What an ending of this right has to honour: what they did in this part that is here and not shut out, also in a form that this release cannot read. What they said about somebody who came in, if it rests on that right as well (`Record.also`), so that whoever came in by it keeps it. What they said by that right that counts, but
     not what they lent. And whatever all the endings before it honour, if there are any, whether or not it is here. -/
 def Ranks.Due (g : Grouping) (h : List Fact) (p : Part) (w : Who) (x : Right) (n : Name) : Prop := ∃ k, g.of x = some k ∧
   ((∃ r y, g.of y = some k ∧ r.name = n ∧ r.who = w ∧ r.part = p ∧ ¬ Shut g (At h p) w (some r) y ∧
-      (Here h r ∧ ¬ r.isWord ∧ y.ofActs = true ∨ (∃ m, .newer r y m ∈ h) ∧ r.doc = home ∧ .record r ∉ h)) ∨
+      (Here h r ∧ (¬ r.isWord ∧ y.ofActs = true ∨ r.also y) ∨ (∃ m, .newer r y m ∈ h) ∧ r.doc = home ∧ .record r ∉ h)) ∨
     (∃ r v y, At h p r ∧ r.name = n ∧ r.who = w ∧ r.body = .says v ∧ v.takes = some y ∧ g.of y = some k ∧ (∀ u z, v ≠ .lend u z) ∧ Says g (At h p) r) ∨
     (∃ d, Ending g (Counts g (At h p)) w k d) ∧ ∀ d, Ending g (Counts g (At h p)) w k d → n ∈ known d)
 open Classical in
@@ -178,7 +178,7 @@ theorem ranks_lawful (g : Grouping) : (ranks g).Lawful where
     rw [n] at c
     refine ⟨⟨List.mem_append_left _ a.1, a.2⟩, w, ?_⟩
     rw [n]; intro v x e t; rw [b] at e; cases e; cases t; exact .inl (settles (c _ _ b rfl))
-  bound _ _ _ _ := rfl
+  bound _ _ _ _ _ := rfl
   dropped {h s m} b c later := by
     have ⟨a, w, c⟩ := (c : Here h s ∧ Says g (At h s.part) s)
     have n : aboutRight s = false := by unfold aboutRight; rw [b]

@@ -186,9 +186,10 @@ theorem Certain.on (voice : ∀ t, Goes w A (start w first) t → ∀ n, Live w 
     | on t K g k ih =>
       have ⟨J, down⟩ := ih
       have shut : ∀ m, K m → ∀ g, Giver w A first no g → w.knows m g → t.done g ∨ K g := fun m km g gg kn => (live' J g gg).imp id fun lv => Classical.byContradiction fun nk => by
-        rcases k.before m g km lv nk with a | ⟨_, n, _⟩
+        rcases k.before m g km lv nk with a | ⟨_, n⟩ | ⟨_, n, _⟩
         · exact a.2 kn
-        · exact n kn
+        · exact n (.own _ _ kn)
+        · exact n (.own _ _ kn)
       have each : ∀ e, Ends w t.roll K e → Kept w A first no (fun m => t.done m ∨ K m) e := by
         rintro e ⟨o, ho, rfl⟩
         have z := certain_read outs lists one (G := K) (asked := t.roll.has) (fun m km => ⟨(k.live m km).here, voice t g m (k.live m km)⟩) o J down (fun n m => ⟨(ho.all n).mp m, (k.live n ((ho.all n).mp m)).new⟩) ho.once ho.fits

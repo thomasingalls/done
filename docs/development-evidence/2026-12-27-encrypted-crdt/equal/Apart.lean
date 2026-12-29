@@ -225,9 +225,10 @@ theorem quarrel (simple : w.Simple) (few : Few A) (ground : Grounded w A) (h : S
   rw [today simple few fewF ground h fo X]
   have live : ∀ n, Live w F (start w L) n ↔ F n := fun n => ⟨Live.here, fun f => f.elim (fun e => e ▸ .on x (.inl rfl) id (by rw [dx]; simp) lx) fun e => e ▸ .on y (.inr rfl) id (by rw [dy]; simp) ly⟩
   -- only the maker of each went on from it
-  have none : ∀ {c c'}, F c → F c' → ¬ w.knows c c' → ¬ w.knows c' c → ¬ Before w F (start w L).roll c c' := by
-    rintro c c' fc fc' n1 n2 (b | ⟨_, _, o | ⟨_, ⟨_, yes, _, _, nd, m, _, two⟩, _⟩⟩)
+  have none : ∀ {c c'}, F c → F c' → ¬ w.knows c c' → ¬ w.knows c' c → ¬ Before w F (Live w F (start w L)) (start w L).roll c c' := by
+    rintro c c' fc fc' n1 n2 (b | b | ⟨_, _, o | ⟨_, ⟨_, yes, _, _, nd, m, _, two⟩, _⟩⟩)
     · exact n2 b.1
+    · exact n2 (b.1.two (A := fun _ => False) (F := F) (fun _ _ a => a.elim) (fun _ l => .inr l.here) (fun n f => by rcases f with rfl | rfl <;> rcases fc with rfl | rfl <;> rcases fc' with rfl | rfl <;> first | exact .inl rfl | exact .inr rfl | exact absurd (w.self _) n1) fc rfl rfl)
     · exact absurd o.1.choose_spec (start_nobody simple.nobody L _)
     · have all : ∀ p ∈ yes, p = w.by_ c := by
         intro p mp; obtain ⟨_, m', fm, b, k, nk⟩ := m p mp
