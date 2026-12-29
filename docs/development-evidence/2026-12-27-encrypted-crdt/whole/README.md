@@ -2,7 +2,7 @@
 
 [The lists](../README.md) · [Every line of the lists](whole.tsv) · [The first layer](FIRST.md) · [Managers who are all equal](../equal/README.md) · [The words](Words.lean) · [The statements](Spec.lean)
 
-**One model of one library is possible, and the first of its ten layers is finished: [what counts](FIRST.md).** The words are written once for all 370 lines, and 92 statements stand in them, from every family but the wishes (OPEN). Lean accepts that one library keeps 66 of these at once, for managers in ranks and for managers who are all equal, whatever an application chooses of these, and for each of the 92 something plainly bad is known that breaks it. That library only proves that the lines fit together. It signs nothing and tidies up nothing. Its verdicts can be worked out by a program, and that program is proved right.
+**One model of one library is possible, and the first of its ten layers is finished: [what counts](FIRST.md).** The words are written once for all 377 lines, and 92 statements stand in them, from every family but the wishes (OPEN). Lean accepts that one library keeps 66 of these at once, for managers in ranks and for managers who are all equal, whatever an application chooses of these, and for each of the 92 something plainly bad is known that breaks it. That library only proves that the lines fit together. It signs nothing and tidies up nothing. Its verdicts can be worked out by a program, and that program is proved right.
 
 **Twice somebody who had built none of it tried to break it.** The first time, before the first layer was built, [26 places](clashes.tsv) turned up (6.1 to 6.26) where two lines, or a line and a definition, could not both hold. The second time it was the finished layer, and there were 42 faults, seven of them fatal (8.1 to 8.47). Most are repaired, each repair is proved, and each bad library that had passed is now an example that something refuses. [What came of it](FIRST.md#what-the-attack-found) is worth reading before anybody trusts a statement here because it is proved. The worst of them: Mallory wrote "Alice" into what he signed, and was Alice. Now [devices](Devices.lean) go in front of whoever decides.
 
@@ -76,8 +76,8 @@ After each layer, one library keeps every statement so far. Layer 4 can be built
 | 1 | What counts. **Done, and attacked** | 20 | Two lists hold all that can change a verdict, where nothing has a condition. Whoever cheats, no bound and no limit is exceeded. Every reason given is true. Both kinds of managers keep every law, also for what a device writes and for when something is disputed. The verdicts can be run, and are played against the model of today |
 | 2 | What is shown | 62 | Where things are and what is on view, for things in things to any depth, with every kind in our lists. One more act changes only what it is about |
 | 3 | What a device writes | 32 | What somebody asks for is done, and nothing else. They see it at once, offline. Undo and redo give back exactly what was there |
-| 4 | People | 34 | Shutting devices out, agents, invitations, leaving, recovery, handing over and successors keep the laws, one at a time. Both kinds of managers keep the laws already. Then nothing outside has to be proved again |
-| 5 | Messages, copies and readers | 83 | Two histories that differ only in what somebody may not know look the same to them, in every answer. Opening one note is enough to know whether something is lacking |
+| 4 | People | 40 | Shutting devices out, agents, invitations, leaving, recovery, handing over and successors keep the laws, one at a time. Both kinds of managers keep the laws already. Then nothing outside has to be proved again |
+| 5 | Messages, copies and readers | 84 | Two histories that differ only in what somebody may not know look the same to them, in every answer. Opening one note is enough to know whether something is lacking |
 | 6 | Settled, erased, forgotten | 42 | A device that has tidied up answers and writes as if it never had. What was erased and settled is gone |
 | 7 | One device, step by step | 24 | Everything above holds after any crash, with two windows and a copy put back |
 | 8 | Many devices and relays | 25 | What one honest person shows, everybody entitled comes to show, for any number of steps |
@@ -90,7 +90,7 @@ After each layer, one library keeps every statement so far. Layer 4 can be built
 
 The model is complete when all of these are true, and a script says so.
 
-1. Each of the 354 lines with a layer is stated in these words about any library whatever, all of it but for the piece that `whole.tsv` names. That includes all 298 lines marked Lean or Veil.
+1. Each of the 361 lines with a layer is stated in these words about any library whatever, all of it but for the piece that `whole.tsv` names. That includes all 305 lines marked Lean or Veil.
 2. **One library keeps all of these statements at once.** It signs, tidies up, crashes and exchanges messages. This is one theorem, without unfinished steps.
 3. It holds for whatever keeps the laws of the four interfaces. Managers in ranks, managers who are all equal, every kind of data in our lists, one way of placing and one of sealing are each proved to keep them.
 4. For every statement there is a library that breaks it, and most of these are mistakes that somebody could really make. (So for all 92 that stand here.)

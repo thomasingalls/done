@@ -223,7 +223,7 @@ Layer 2 is about what is shown. Of its 62 lines 15 are kept, 5 are stated and ke
 
 ## Sentences that the lists need
 
-These lines mean something slightly else since they are proved, and the lists do not say so yet.
+These lines meant something slightly else once they were proved. Patch 0477 has taken into the lists whatever changes what a person would notice. The rest is a matter of how the model says it, and stands only here.
 
 | Line | What has to be added |
 |---|---|

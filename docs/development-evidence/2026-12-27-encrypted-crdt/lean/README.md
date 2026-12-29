@@ -2,7 +2,7 @@
 
 [The lists](../README.md) · [Limits and decisions](../1042-limits.md) · [What reviewers found](review.md)
 
-**Of the 370 requirements, 298 are marked Lean or Veil, and each of those has an exact statement that a machine checks.** Nothing here is a design, a plan for storage, or code for an application.
+**Of the 377 requirements, 305 are marked Lean or Veil. 298 of those have an exact statement here that a machine checks, and the other seven are about managers who are all equal and are [in a folder of their own](../equal/README.md).** [One complete model](../whole/README.md) takes the place of these files, layer by layer. Nothing here is a design, a plan for storage, or code for an application.
 
 "Carried" means that a small case of the line is stated exactly, that one version keeps it, and that another version, usually a mistake somebody has really made, breaks it. Many statements are simpler than their line. Where that matters, the comment above the statement says what is left out. It does not mean that a real library has been proved to do any of this. [The first program](../library/README.md) is compared with the model by playing thousands of histories on both.
 
@@ -127,4 +127,14 @@ It compiles every file, refuses unfinished proofs and warnings, checks that each
 
 ## Not carried
 
-None of the lines marked Lean or Veil.
+These are about managers who are all equal, and are shown in [equal](../equal/README.md).
+
+| Line | Shown by |
+|---|---|
+| RIGHTS-40 | `names`, `present_list` |
+| RIGHTS-41 | `quarrel`, `settle`, and the laws `shown` and `turns` |
+| RIGHTS-42 | `still_out`, `fixed_row` |
+| RIGHTS-43 | `not_brought_back` |
+| RIGHTS-44 | `at_worst` |
+| RIGHTS-45 | `two_alone`, `begun_alone`. That it is said beforehand is for the one model |
+| RIGHTS-46 | `one_alone`, `two_let_in`, `two_put_out` |

@@ -171,6 +171,13 @@ RIGHTS-36	Lean	whole in part	Spec	4	in part: Deciding.Joins Deciding.Narrow Deci
 RIGHTS-37	Lean	small	Members	4	in part: FORGET_25 RIGHTS_34		discards, settling, closings, erasing, handing over, claims, undo
 RIGHTS-38	Lean	whole in part	Spec	5	in part: Deciding.Proper		sealed messages, heard and seen, parts, summaries, deciding
 RIGHTS-39	Lean	whole in part	Managers	4	kept: RIGHTS_39		deciding, devices, invitations, helpers, leaving, settling, recovery
+RIGHTS-40	Lean	small	equal/Keeps	4	in part: equal/Keeps names today present_list		deciding, telling
+RIGHTS-41	Lean	small	equal/Apart	4	in part: equal/Apart quarrel, equal/Settles settle together, Deciding.Frank.shown Deciding.Frank.turns		deciding, telling, notices
+RIGHTS-42	Lean	small	equal/Keeps	4	in part: equal/Keeps still_out, equal/Row fixed_row		deciding, confirmations, notices
+RIGHTS-43	Lean	small	equal/Equals	5	in part: equal/Equals not_brought_back		deciding, openers, sealed messages
+RIGHTS-44	Lean	small	equal/Worst	4	in part: equal/Worst at_worst		deciding
+RIGHTS-45	Lean, example	small	equal/Cannot	4	in part: equal/Cannot two_alone begun_alone	That an application really offers to go on elsewhere is an example	deciding, telling, several documents
+RIGHTS-46	Lean	small	equal/Several	4	in part: equal/Several one_alone two_let_in two_put_out		deciding, agreement
 SECRET-1	Lean, argument	whole in part	Spec	5	in part: SECRET_17 SECRET_35	That real locks, signatures and names hold is assumed and argued	relay's view, sealed messages, openers, steps
 SECRET-2	Lean	whole in part	Spec	5			relay's view, fields, containers, declarations
 SECRET-3	Lean, argument	whole in part	Spec	5	in part: SECRET_17 SECRET_35	That real locks, signatures and names hold is assumed and argued	relay's view, sealed messages, devices, invitations

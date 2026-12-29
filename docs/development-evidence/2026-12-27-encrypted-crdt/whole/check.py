@@ -31,7 +31,7 @@ for f in [*sorted((D / 'requirements').glob('*.md')), D / '1041-types.md']:
         m = re.match(r'\| \**([A-Z]+-\d+)\** \|', l)
         if m: marked[m[1]] = 'none' if m[1].startswith('OPEN') else l.strip().strip('|').split('|')[-1].strip()
 rows = table('whole.tsv'); ids = [r[0] for r in rows]
-need(len(marked) == 370, f'the lists have {len(marked)} lines')
+need(len(marked) == 377, f'the lists have {len(marked)} lines')
 need(sorted(ids) == sorted(marked), f'missing {sorted(set(marked) - set(ids))}, unknown {sorted(set(ids) - set(marked))}, twice {sorted({i for i in ids if ids.count(i) > 1})}')
 words = dict(table('words.tsv'))
 for i, mark, now, where, layer, here, outside, needs in rows:
