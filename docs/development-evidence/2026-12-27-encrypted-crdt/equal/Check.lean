@@ -1,0 +1,21 @@
+import Worst
+import Bad
+import Acts
+import Cannot
+import Apart
+import Right
+import Laws
+import Lean.Elab.Command
+/-! What everything rests on. `mk.sh` prints whatever is not one of the three axioms of Lean itself. -/
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  let mut n := 0
+  for (c, i) in env.constants.toList do
+    let ours := match env.getModuleIdxFor? c with | some m => [`Rule, `Facts, `Later, `Talk, `Again, `Alike, `Keeps, `Settles, `Apart, `Worst, `Names, `Acts, `Cannot, `Right, `Equals, `Ranked, `Laws].contains env.header.moduleNames[m.toNat]! | none => false
+    if ours && (i matches .thmInfo _) then
+      n := n + 1
+      let ax ← liftCoreM (collectAxioms c)
+      let bad := ax.filter fun a => ![``propext, ``Classical.choice, ``Quot.sound].contains a
+      unless bad.isEmpty do logWarning m!"{c} rests on {bad.toList}"
+  if n < 300 then logWarning m!"only {n} theorems looked at"
