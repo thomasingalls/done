@@ -188,8 +188,20 @@ theorem lines_KNOW_4 : KNOW_4 K a (asMeant K a o) := by
       · have := pick_some (Fate.nothing.inj x)
         exact ⟨this.1, Classical.byContradiction fun k => q (.inr ⟨i, this.1, .inl k⟩), this.2⟩
       · exact p ⟨d, fun i m => Classical.byContradiction fun t => pick_none (Fate.nothing.inj x) i ⟨m, t⟩⟩
-theorem lines_TREE_1 : TREE_1 K a o (asMeant K a o) := by
-  intro me l p i c cl; exact ⟨fun _ _ => one_place, never_inside⟩
+theorem Within.trans {l : Id → Putting → Prop} {x y z : Id} (a : Within l x y) (b : Within l y z) : Within l x z := by
+  induction a with | here i m b' at_ box => exact .up i m b' z at_ box b | up i m x b' at_ box _ ih => exact .up i m x z at_ box (ih b)
+theorem lines_TREE_1 (law : o.Lawful) : TREE_1 a (asMeant K a o) := by
+  intro me l w p s cl one rd
+  have t := lines_TYPE_3 (K := K) (a := a) law me l w p cl one rd
+  refine ⟨fun i b b' x y => ?_, fun i t' => ?_⟩
+  · obtain ⟨_, m, lm, rfl⟩ := ((t.2.2 b).2.2 i).mp x; obtain ⟨_, n, ln, rfl⟩ := ((t.2.2 b').2.2 i).mp y
+    cases one_place lm ln; rfl
+  · -- Each step up is a step in the scene.
+    have step : ∀ {x b}, (∃ sp, (asMeant K a o).where_ s w p x = some sp ∧ sp.box = some b) → In K o (scene a (asMeant K a o) s (held a me l) p) x b := fun ⟨sp, e, bx⟩ => by
+      obtain ⟨_, m, lm, rfl⟩ := (t.2.1 _ _).mp e; exact .here _ m _ lm bx
+    have all : ∀ {x b}, Relation.TransGen (fun x b => ∃ sp, (asMeant K a o).where_ s w p x = some sp ∧ sp.box = some b) x b → In K o (scene a (asMeant K a o) s (held a me l) p) x b := fun t => by
+      induction t with | single h => exact step h | tail _ h ih => exact ih.trans (step h)
+    exact never_inside (all t')
 /-- One thing stands before another on a page only if its putting comes first. -/
 theorem on_page {c : Scene} {b : Option Id} {l : List Id} (page : Page K o c b l) {x y : Id} {mx my : Putting} (lx : Lies K o c x mx) (ly : Lies K o c y my)
     (sub : [x, y].Sublist l) : FirstP o c mx my := by

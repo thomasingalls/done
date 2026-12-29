@@ -24,6 +24,16 @@ theorem not_both {r : Record} (b : Bad S r) : ¬ Good S r := by
     | settled _ _ l => exact o l
     | fit _ _ _ _ _ _ found here rest => exact only _ (here _ need).1 (here _ need).2 (rest _ need)
 
+/-- Where nobody brings anything, a thing has the name of whatever made it. -/
+theorem one_thing {T : Record → Prop} (own : ∀ a b, T a → T b → a.name = b.name → a = b) (nb : ∀ r, T r → ∀ e ∈ r.effects, ∀ b s, e.does ≠ .bring b s) : OneThing T := by
+  rintro i w k w' k' ⟨r, n, e, hr, g, d⟩ ⟨r', n', e', hr', g', d'⟩
+  rcases d with ⟨_, _, d, i1, w1⟩ | ⟨b, s, d, _⟩
+  · rcases d' with ⟨_, _, d', i2, w2⟩ | ⟨b, s, d', _⟩
+    · obtain ⟨e1, e2⟩ := Id.mk.injEq _ _ _ _ ▸ i1.symm.trans i2
+      cases own r r' hr hr' e1; subst e2; rw [g] at g'; cases g'; rw [d] at d'; injection d' with q; exact ⟨w1.trans w2.symm, q⟩
+    · exact absurd d' (nb r' hr' e' (List.mem_of_getElem? g') b s)
+  · exact absurd d (nb r hr e (List.mem_of_getElem? g) b s)
+
 /-! ## A part answers for itself -/
 
 theorem Agree.symm {p : Part} (g : Agree p h k) : Agree p k h := fun f i => (g f i).symm
@@ -41,7 +51,7 @@ theorem stage_eq (law : a.Lawful) {p : Part} (g : Agree p h k) : stage a h p = s
   · funext r x; exact propext (and_congr_right fun e => ((m r e).1 x).2)
   · funext r; exact propext (and_congr_right fun e => or_congr (m r e).2 ((m r e).1 .add).1)
   · funext x; exact (w x).1
-  · funext r; refine propext (exists_congr fun q => exists_congr fun x => exists_congr fun l => ?_)
+  · funext r; refine propext (exists_congr fun q => ?_); unfold Clouds; refine exists_congr fun x => exists_congr fun l => ?_
     have mq : Near p q.part → (a.may h q x ↔ a.may k q x) := fun n => by
       have g' : Agree q.part h k := fun f i => g f (by
         rcases n with e | e <;> rw [e] at i
@@ -49,6 +59,7 @@ theorem stage_eq (law : a.Lawful) {p : Part} (g : Agree p h k) : stage a h p = s
         · cases f <;> simp_all [InPart, Near])
       exact ((law.near g').2.1 q rfl).1 x |>.1
     exact ⟨fun ⟨i, d, n, m, t⟩ => ⟨(g (.newer q x l) ⟨d, n⟩).mp i, d, n, (mq n).mp m, t⟩, fun ⟨i, d, n, m, t⟩ => ⟨(g (.newer q x l) ⟨d, n⟩).mpr i, d, n, (mq n).mpr m, t⟩⟩
+
 /-- **A part answers for itself.** Two histories that hold the same records of a part, and the same about every part, answer alike about it. -/
 theorem part_alone (law : a.Lawful) {p : Part} (g : Agree p h k) (r : Record) :
     (Good (stage a h p) r ↔ Good (stage a k p) r) ∧ (Bad (stage a h p) r ↔ Bad (stage a k p) r) := by rw [stage_eq law g]; exact ⟨.rfl, .rfl⟩
@@ -77,133 +88,228 @@ theorem follows_names {r : Record} {i : Id} (m : i ∈ r.follows) : r.near i.act
   · exact saw_names (List.mem_append_left _ (List.mem_flatMap.mpr ⟨e, me, mi⟩))
   · cases mi
 
+theorem terms_about {n : Name} {ds : List Who} {need left : Nat} {sh : List (Who × Nat)} (t : Terms S n ds need left sh) : ∃ g, Regarding S n g := by
+  obtain ⟨s, g, most, i, e, b, _⟩ := t; exact ⟨g, s, ds, need, most, sh, .inr i.1, e, b⟩
 /-- The same words in force and the same rights, with these records. -/
 abbrev Stage.with_ (S : Stage) (T : Record → Prop) : Stage := { S with there := T }
 
 section
-variable {r x : Record} (q : NoSay S r x) {T : Record → Prop} (up : ∀ z, S.there z → T z) (new : ∀ z, T z → z = x ∨ S.there z)
-include q up new
-omit q in
-theorem there_iff {z : Record} (ne : z ≠ x) : T z ↔ S.there z := ⟨fun t => (new z t).resolve_left ne, up z⟩
+/- `T` are more records, and none of the new ones is a rival. -/
+variable {r : Record} {T : Record → Prop} (up : ∀ z, S.there z → T z) (new : ∀ z, T z → S.there z ∨ NoRival S r z)
+include up new
 variable {y : Record} (u : Under S r y)
 include u
-theorem named_more {z : Record} (n : y.near z.name) : T z ↔ S.there z := there_iff up new fun e => (q.unnamed y u).1 (e ▸ n)
+/-! For claims: what asks for the same thing, and what the terms are about. -/
+section
+variable {c : Claim} (cl : y.claims = some c)
+include cl
+theorem terms_more (g : Id) : Regarding (S.with_ T) c.terms g ↔ Regarding S c.terms g := by
+  constructor
+  · rintro ⟨t, ds, need, most, sh, h, e, b⟩
+    exact ⟨t, ds, need, most, sh, h.imp (fun h => (new t h).resolve_right fun q => (q.terms y c g ds need most sh u cl b).1 e) id, e, b⟩
+  · rintro ⟨t, ds, need, most, sh, h, rest⟩; exact ⟨t, ds, need, most, sh, h.imp (up t) id, rest⟩
+theorem about_more {g : Id} (base : Regarding S c.terms g) (m : Name) : Regarding (S.with_ T) m g ↔ Regarding S m g := by
+  constructor
+  · rintro ⟨t, ds, need, most, sh, h, e, b⟩
+    exact ⟨t, ds, need, most, sh, h.imp (fun h => (new t h).resolve_right fun q => (q.terms y c g ds need most sh u cl b).2 base) id, e, b⟩
+  · rintro ⟨t, ds, need, most, sh, h, rest⟩; exact ⟨t, ds, need, most, sh, h.imp (up t) id, rest⟩
+/-- Before what is settled goes only what is settled, and that is the same. -/
+theorem sooner_more {z w : Record} {m : Name} {g : Id} {k : Nat} (base : Regarding S c.terms g) (same : Regarding S m g) (lz : Listed S z) (cw : w.claims = some ⟨m, k⟩) :
+    Sooner (S.with_ T) z w ↔ Sooner S z w := by
+  refine ⟨fun ⟨t, act, who, d⟩ => ⟨(new w t).resolve_right fun q => ?_, act, who, d⟩, fun ⟨t, rest⟩ => ⟨up w t, rest⟩⟩
+  have no : ¬ Listed S w := q.taken y c g k u cl base act ⟨m, cw, same⟩
+  rcases d with ⟨l, _⟩ | ⟨l | ⟨nl, _⟩, _⟩
+  · exact no l
+  · exact no l
+  · exact nl lz
+theorem share_more {z : Record} {m : Name} {k : Nat} {g : Id} (base : Regarding S c.terms g) (same : Regarding S m g) (lz : Listed S z) : Shared (S.with_ T) z ⟨m, k⟩ ↔ Shared S z ⟨m, k⟩ := by
+  refine exists_congr fun ds => exists_congr fun need => exists_congr fun left => exists_congr fun sh => exists_congr fun much => and_congr_right fun _ => and_congr_right fun _ => ?_
+  refine forall_congr' fun l => forall_congr' fun _ => imp_congr (forall_congr' fun x => forall_congr' fun _ => and_congr_left fun cw => ?_) .rfl
+  exact sooner_more up new u cl base same lz cw
+omit new u cl in
+/-- With more of their own records there is never more room in somebody's own share. -/
+theorem shared_down (h : Shared (S.with_ T) y c) : Shared S y c := by
+  obtain ⟨ds, need, left, sh, much, tm, m, lim⟩ := h
+  exact ⟨ds, need, left, sh, much, tm, m, fun l nd all => lim l nd fun x hx => ⟨⟨up _ (all x hx).1.1, (all x hx).1.2⟩, (all x hx).2⟩⟩
+theorem spent_more (n : Name) (k : Nat) : Spent (S.with_ T) c.terms n k ↔ Spent S c.terms n k := by
+  constructor
+  · rintro ⟨z, m, g, t, act, e, l, cz, r1, r2, no⟩
+    have r2 := (terms_more up new u cl g).mp r2
+    have r1 := (about_more up new u cl r2 m).mp r1
+    exact ⟨z, m, g, (new z t).resolve_right fun q => q.taken y c g k u cl r2 act ⟨m, cz, r1⟩ l, act, e, l, cz, r1, r2, fun s => no ((share_more up new u cl r2 r1 l).mpr s)⟩
+  · rintro ⟨z, m, g, t, act, e, l, cz, r1, r2, no⟩
+    exact ⟨z, m, g, up z t, act, e, l, cz, (about_more up new u cl r2 m).mpr r1, (terms_more up new u cl g).mpr r2, fun s => no ((share_more up new u cl r2 r1 l).mp s)⟩
+theorem lost_up (h : Lost S y c) : Lost (S.with_ T) y c := by
+  refine h.imp (fun ⟨ds, need, left, sh, tm, l, nd, no, d⟩ => ⟨ds, need, left, sh, tm, l, nd, no, ?_⟩) id
+  simp only [spent_more up new u cl]
+  exact d.imp (fun ⟨n, rest⟩ => ⟨fun s => n (shared_down up s), rest⟩) id
+theorem lost_down (fit : Shared S y c → Shared (S.with_ T) y c) (h : Lost (S.with_ T) y c) : Lost S y c := by
+  refine h.imp (fun ⟨ds, need, left, sh, tm, l, nd, no, d⟩ => ⟨ds, need, left, sh, tm, l, nd, no, ?_⟩) id
+  simp only [spent_more up new u cl] at d
+  exact d.imp (fun ⟨n, rest⟩ => ⟨fun s => n (fit s), rest⟩) id
+end
+end
+section
+/- `T` are more records, and `r` has nothing to do with any of the new ones. -/
+variable {r : Record} {T : Record → Prop} (up : ∀ z, S.there z → T z) (new : ∀ z, T z → S.there z ∨ Apart S r z)
+include up new
+omit up in
+theorem no_rival : ∀ z, T z → S.there z ∨ NoRival S r z := fun z t => (new z t).imp id Apart.toNoRival
+variable {y : Record} (u : Under S r y)
+include u
+theorem named_more {z : Record} (n : y.near z.name) : T z ↔ S.there z := ⟨fun t => (new z t).resolve_right fun q => (q.unnamed y u).1 n, up z⟩
 theorem by_name {i : Id} (n : y.near i.act) (P : Record → Prop) : (∃ z, T z ∧ z.name = i.act ∧ P z) ↔ ∃ z, S.there z ∧ z.name = i.act ∧ P z :=
-  exists_congr fun z => ⟨fun ⟨t, e, p⟩ => ⟨(named_more q up new u (e ▸ n)).mp t, e, p⟩, fun ⟨t, e, p⟩ => ⟨up z t, e, p⟩⟩
+  exists_congr fun z => ⟨fun ⟨t, e, p⟩ => ⟨(named_more up new u (e ▸ n)).mp t, e, p⟩, fun ⟨t, e, p⟩ => ⟨up z t, e, p⟩⟩
 theorem made_more {i : Id} (n : y.near i.act) (w : Who) (j : Nat) : MadeBy T i w j ↔ MadeBy S.there i w j := by
-  have ⟨no, nob⟩ := q.unnamed y u
-  refine exists_congr fun z => exists_congr fun m => exists_congr fun e => ⟨fun ⟨t, me, d⟩ => ⟨(new z t).resolve_left ?_, me, d⟩, fun ⟨t, me, d⟩ => ⟨up z t, me, d⟩⟩
-  rintro rfl
+  refine exists_congr fun z => exists_congr fun m => exists_congr fun e => ⟨fun ⟨t, me, d⟩ => ⟨(new z t).resolve_right fun q => ?_, me, d⟩, fun ⟨t, me, d⟩ => ⟨up z t, me, d⟩⟩
   rcases d with ⟨_, _, _, rfl, _⟩ | ⟨b, at_, d, rfl, _⟩
-  · exact no n
-  · exact nob m e b at_ me d n
+  · exact (q.unnamed y u).1 n
+  · exact (q.unnamed y u).2 m e b at_ me d n
 theorem knows_more {i : Id} (n : y.near i.act) : Knows T i ↔ Knows S.there i := by
-  have ⟨no, nob⟩ := q.unnamed y u
-  refine exists_congr fun z => ⟨fun ⟨t, m, e, me, d⟩ => ⟨(new z t).resolve_left ?_, m, e, me, d⟩, fun ⟨t, rest⟩ => ⟨up z t, rest⟩⟩
-  rintro rfl
+  refine exists_congr fun z => ⟨fun ⟨t, m, e, me, d⟩ => ⟨(new z t).resolve_right fun q => ?_, m, e, me, d⟩, fun ⟨t, rest⟩ => ⟨up z t, rest⟩⟩
   rcases d with rfl | ⟨b, at_, d, rfl, _⟩
-  · exact no n
-  · exact nob m e b at_ me d n
+  · exact (q.unnamed y u).1 n
+  · exact (q.unnamed y u).2 m e b at_ me d n
 theorem other_more {i : Id} (n : y.near i.act) : Other (S.with_ T) y i ↔ Other S y i := by
-  unfold Other; simp only [made_more q up new u n]
-  exact or_congr .rfl (by_name q up new u n fun z => z.who ≠ y.who)
+  unfold Other; simp only [made_more up new u n]
+  exact or_congr .rfl (by_name up new u n fun z => z.who ≠ y.who)
 theorem over_more {e : Effect} (me : e ∈ y.effects) : WritesOver (S.with_ T) y e ↔ WritesOver S y e := by
   refine exists_congr fun s => exists_congr fun k => and_congr_right fun sp => and_congr_right fun _ => or_congr ?_ ?_
-  · refine exists_congr fun b => and_congr_right fun bx => other_more q up new u (ids_names (effect_ids me ?_))
+  · refine exists_congr fun b => and_congr_right fun bx => other_more up new u (ids_names (effect_ids me ?_))
     have : b ∈ s.ids := List.mem_append_left _ (by simp [bx])
     revert sp; cases e.does <;> intro sp <;> cases sp <;> simp [Does.ids, this]
-  · exact exists_congr fun i => and_congr_right fun mi => other_more q up new u (saw_names (List.mem_append_left _ (List.mem_flatMap.mpr ⟨e, me, mi⟩)))
+  · exact exists_congr fun i => and_congr_right fun mi => other_more up new u (saw_names (List.mem_append_left _ (List.mem_flatMap.mpr ⟨e, me, mi⟩)))
 theorem takes_more (c : Right) : Takes (S.with_ T) y c ↔ Takes S y c := by
-  have o {e : Effect} (me : e ∈ y.effects) {i : Id} (mi : i ∈ e.does.covers) := other_more q up new u (ids_names (effect_ids me (covers_ids mi)))
+  have o {e : Effect} (me : e ∈ y.effects) {i : Id} (mi : i ∈ e.does.covers) := other_more up new u (ids_names (effect_ids me (covers_ids mi)))
   cases c <;> simp only [Takes]
   · refine exists_congr fun e => and_congr_right fun me => exists_congr fun c => exists_congr fun i => and_congr_right fun d => ?_
-    exact by_name q up new u (ids_names (effect_ids me (by simp [d, Does.ids]))) fun z => z.who ≠ y.who
-  · exact exists_congr fun e => and_congr_right fun me => and_congr .rfl (or_congr (exists_congr fun i => and_congr_right fun mi => o me mi) (or_congr .rfl (over_more q up new u me)))
+    exact by_name up new u (ids_names (effect_ids me (by simp [d, Does.ids]))) fun z => z.who ≠ y.who
+  · exact exists_congr fun e => and_congr_right fun me => and_congr .rfl (or_congr (exists_congr fun i => and_congr_right fun mi => o me mi) (or_congr .rfl (over_more up new u me)))
   · exact exists_congr fun e => and_congr_right fun me => and_congr .rfl (or_congr (exists_congr fun i => and_congr_right fun mi => o me mi) .rfl)
-theorem ahead_more (z : Record) : Ahead (S.with_ T) y z ↔ Ahead S y z :=
-  ⟨fun ⟨t, a2, a3, a4, a5⟩ => ⟨(new z t).resolve_left fun e => q.room y u ⟨e ▸ a2, e ▸ a3, e ▸ a5⟩, a2, a3, a4, a5⟩, fun ⟨t, rest⟩ => ⟨up z t, rest⟩⟩
-omit u in
-theorem levelled_more {y : Record} : Under S r y → (Levelled (S.with_ T) y ↔ Levelled S y) := by
-  intro u
+/-- Whatever takes its number from these is here already. -/
+theorem climbed_more {z v : Record} (c : Climbs S y z) (n : z.above = some v.name) : T v ↔ S.there v := ⟨fun t => (new v t).resolve_right fun q => q.climbs y z u c n, up v⟩
+theorem levelled_more {z : Record} : Climbs S y z → (Levelled (S.with_ T) z ↔ Levelled S z) := by
+  intro c
   constructor <;> intro l
   · induction l with
-    | settled y l => exact .settled y l
-    | zero y a z => exact .zero y a z
-    | next y z ab is one _ ih => have t := (named_more q up new u (.inr (above_names ab))).mp is; exact .next y z ab t one (ih (.more y z u t (above_names ab)))
+    | settled z l => exact .settled z l
+    | zero z a o => exact .zero z a o
+    | next z v ab is one _ ih => have t := (climbed_more up new u c ab).mp is; exact .next z v ab t one (ih (.up z v c t ab))
   · induction l with
-    | settled y l => exact .settled y l
-    | zero y a z => exact .zero y a z
-    | next y z ab is one _ ih => exact .next y z ab (up z is) one (ih (.more y z u is (above_names ab)))
-omit u in
-theorem raised_more {y : Record} : Under S r y → (Raised (S.with_ T) y ↔ Raised S y) := by
-  intro u
+    | settled z l => exact .settled z l
+    | zero z a o => exact .zero z a o
+    | next z v ab is one _ ih => exact .next z v ab (up v is) one (ih (.up z v c is ab))
+theorem raised_more {z : Record} : Climbs S y z → (Raised (S.with_ T) z ↔ Raised S z) := by
+  intro c
   constructor <;> intro l
   · induction l with
-    | start y a z => exact .start y a z
-    | jump y z ab is ne => exact .jump y z ab ((named_more q up new u (.inr (above_names ab))).mp is) ne
-    | on y z ab is o _ ih => have t := (named_more q up new u (.inr (above_names ab))).mp is; exact .on y z ab t o (ih (.more y z u t (above_names ab)))
+    | start z a o => exact .start z a o
+    | jump z v ab is ne => exact .jump z v ab ((climbed_more up new u c ab).mp is) ne
+    | on z v ab is o _ ih => have t := (climbed_more up new u c ab).mp is; exact .on z v ab t o (ih (.up z v c t ab))
   · induction l with
-    | start y a z => exact .start y a z
-    | jump y z ab is ne => exact .jump y z ab (up z is) ne
-    | on y z ab is o _ ih => exact .on y z ab (up z is) o (ih (.more y z u is (above_names ab)))
+    | start z a o => exact .start z a o
+    | jump z v ab is ne => exact .jump z v ab (up v is) ne
+    | on z v ab is o _ ih => exact .on z v ab (up v is) o (ih (.up z v c is ab))
 theorem untrue_more : Untrue (S.with_ T) y ↔ Untrue S y := by
   unfold Untrue
-  refine or_congr (exists_congr fun i => and_congr_right fun m => by_name q up new u (follows_names m) fun z => y.line ≤ z.line) (or_congr (raised_more q up new u) (or_congr
-    (exists_congr fun (i : Id) => and_congr_right fun m => by_name q up new u (ids_names m) fun z => z.effects[i.nth]? = none) (or_congr ?_ ?_)))
+  refine or_congr (exists_congr fun i => and_congr_right fun m => by_name up new u (follows_names m) fun z => y.line ≤ z.line) (or_congr (raised_more up new u .self) (or_congr
+    (exists_congr fun (i : Id) => and_congr_right fun m => by_name up new u (ids_names m) fun z => z.effects[i.nth]? = none) (or_congr ?_ ?_)))
   · refine exists_congr fun f => and_congr_right fun mf => exists_congr fun c => exists_congr fun i => and_congr_right fun d => ?_
-    have := by_name q up new u (i := c) (ids_names (effect_ids mf (by simp [d, Does.ids]))) fun z => ∃ e, z.effects[c.nth]? = some e ∧ ∀ s, e.does ≠ .hide s
+    have := by_name up new u (i := c) (ids_names (effect_ids mf (by simp [d, Does.ids]))) fun z => ∃ e, z.effects[c.nth]? = some e ∧ ∀ s, e.does ≠ .hide s
     simpa only [exists_and_left] using this
   · refine and_congr .rfl (exists_congr fun i => and_congr_right fun m => ?_)
     obtain ⟨e, me, mi⟩ := List.mem_flatMap.mp m
-    exact other_more q up new u (ids_names (effect_ids me (covers_ids mi)))
-theorem against_more (c : Ground) : Against (S.with_ T) y c ↔ Against S y c := by
+    exact other_more up new u (ids_names (effect_ids me (covers_ids mi)))
+omit new u in
+theorem ahead_up {z : Record} (h : Ahead S y z) : Ahead (S.with_ T) y z := ⟨up z h.1, h.2⟩
+omit new u in
+theorem bound_up (h : Over S y) : Over (S.with_ T) y := h.imp id fun ⟨l, nd, len, all⟩ => ⟨l, nd, len, fun x m => ahead_up up (all x m)⟩
+
+theorem against_up {c : Ground} (h : Against S y c) : Against (S.with_ T) y c := by
   cases c with
-  | untrue => exact untrue_more q up new u
-  | right => exact exists_congr fun c => and_congr (takes_more q up new u c) .rfl
-  | bound => unfold Against Over; simp only [ahead_more q up new u]
-  | late | closed | claim => exact .rfl
-theorem clear_more : Clear (S.with_ T) y ↔ Clear S y := by
-  unfold Clear Shared; simp only [takes_more q up new u, against_more q up new u, ahead_more q up new u]; exact .rfl
+  | untrue => exact (untrue_more up new u).mpr h
+  | right => obtain ⟨c, t, o⟩ := h; exact ⟨c, (takes_more up new u c).mpr t, o⟩
+  | bound => exact bound_up up h
+  | late | closed => exact h
+  | claim => obtain ⟨c, cl, l⟩ := h; exact ⟨c, cl, lost_up up (no_rival new) u cl l⟩
+theorem clear_down (h : Clear (S.with_ T) y) : Clear S y :=
+  ⟨fun c t => h.1 c ((takes_more up new u c).mpr t), fun g is => h.2.1 g (against_up up new u is), fun c cl => (h.2.2 c cl).imp id (shared_down up)⟩
+omit u in
+/-- What counts with more here counted without, as long as it has nothing to do with the rest. -/
+theorem good_less {y : Record} (g : Good (S.with_ T) y) : Under S r y → Good S y := by
+  induction g with
+  | settled y made l => exact fun _ => .settled y made l
+  | fit y made clear sky known level found here rest ih =>
+    intro u
+    have there : ∀ n ∈ y.needs, S.there (found n) := fun n m => (named_more up new u (.inr (named (here n m).2 m))).mp (here n m).1
+    exact .fit y made (clear_down up new u clear) sky (fun i m => (knows_more up new u (ids_names m)).mp (known i m))
+      ((levelled_more up new u .self).mp level) found (fun n m => ⟨there n m, (here n m).2⟩) fun n m => ih n m (.more y _ u (there n m) (by rw [(here n m).2]; exact m))
+omit u in
+theorem bad_more {y : Record} (b : Bad S y) : Under S r y → Bad (S.with_ T) y := by
+  induction b with
+  | unmade y no => exact fun _ => .unmade y no
+  | ground y c o is => exact fun u => .ground y c o (against_up up new u is)
+  | rests y z o need is _ only ih =>
+    intro u
+    refine .rests y z o need (up z is) (ih (.more y z u is need)) fun w tw nw gw => ?_
+    have tw' := (named_more up new u (.inr (nw ▸ needs_names need))).mp tw
+    exact only w tw' nw (good_less up new gw (.more y w u tw' (nw ▸ need)))
+section
+/- And there is still room. -/
+variable (fits : StillFits S (S.with_ T) r)
+include fits
+theorem against_down {c : Ground} (h : Against (S.with_ T) y c) : Against S y c := by
+  cases c with
+  | untrue => exact (untrue_more up new u).mp h
+  | right => obtain ⟨c, t, o⟩ := h; exact ⟨c, (takes_more up new u c).mp t, o⟩
+  | bound => exact (fits y u).1 h
+  | late | closed => exact h
+  | claim => obtain ⟨c, cl, l⟩ := h; exact ⟨c, cl, lost_down up (no_rival new) u cl ((fits y u).2 c cl) l⟩
+theorem clear_up (h : Clear S y) : Clear (S.with_ T) y :=
+  ⟨fun c t => h.1 c ((takes_more up new u c).mp t), fun g is => h.2.1 g (against_down up new u fits is), fun c cl => (h.2.2 c cl).imp id ((fits y u).2 c cl)⟩
 omit u in
 theorem good_more {y : Record} (g : Good S y) : Under S r y → Good (S.with_ T) y := by
   induction g with
   | settled y made l => exact fun _ => .settled y made l
   | fit y made clear sky known level found here rest ih =>
     intro u
-    exact .fit y made ((clear_more q up new u).mpr clear) sky (fun i m => (knows_more q up new u (ids_names m)).mpr (known i m)) ((levelled_more q up new u).mpr level)
-      found (fun n m => ⟨up _ (here n m).1, (here n m).2⟩) fun n m => ih n m (.more y _ u (here n m).1 (named (here n m).2 m))
-omit u in
-theorem good_less {y : Record} (g : Good (S.with_ T) y) : Under S r y → Good S y := by
-  induction g with
-  | settled y made l => exact fun _ => .settled y made l
-  | fit y made clear sky known level found here rest ih =>
-    intro u
-    have there : ∀ n ∈ y.needs, S.there (found n) := fun n m => (named_more q up new u (.inr (named (here n m).2 m))).mp (here n m).1
-    exact .fit y made ((clear_more q up new u).mp clear) sky (fun i m => (knows_more q up new u (ids_names m)).mp (known i m))
-      ((levelled_more q up new u).mp level) found (fun n m => ⟨there n m, (here n m).2⟩) fun n m => ih n m (.more y _ u (there n m) (named (here n m).2 m))
-omit u in
-theorem bad_more {y : Record} (b : Bad S y) : Under S r y → Bad (S.with_ T) y := by
-  induction b with
-  | unmade y no => exact fun _ => .unmade y no
-  | ground y c o is => exact fun u => .ground y c o ((against_more q up new u c).mpr is)
-  | rests y z o need is _ only ih =>
-    intro u
-    refine .rests y z o need (up z is) (ih (.more y z u is (needs_names need))) fun w tw nw gw => ?_
-    have tw' := (named_more q up new u (.inr (nw ▸ needs_names need))).mp tw
-    exact only w tw' nw (good_less q up new gw (.more y w u tw' (nw ▸ needs_names need)))
+    exact .fit y made (clear_up up new u fits clear) sky (fun i m => (knows_more up new u (ids_names m)).mpr (known i m)) ((levelled_more up new u .self).mpr level)
+      found (fun n m => ⟨up _ (here n m).1, (here n m).2⟩) fun n m => ih n m (.more y _ u (here n m).1 (by rw [(here n m).2]; exact m))
 omit u in
 theorem bad_less {y : Record} (b : Bad (S.with_ T) y) : Under S r y → Bad S y := by
   induction b with
   | unmade y no => exact fun _ => .unmade y no
-  | ground y c o is => exact fun u => .ground y c o ((against_more q up new u c).mp is)
+  | ground y c o is => exact fun u => .ground y c o (against_down up new u fits is)
   | rests y z o need is _ only ih =>
     intro u
-    have tz := (named_more q up new u (.inr (needs_names need))).mp is
-    exact .rests y z o need tz (ih (.more y z u tz (needs_names need))) fun w tw nw gw => only w (up w tw) nw (good_more q up new gw (.more y w u tw (nw ▸ needs_names need)))
-omit u in
+    have tz := (named_more up new u (.inr (needs_names need))).mp is
+    exact .rests y z o need tz (ih (.more y z u tz need)) fun w tw nw gw => only w (up w tw) nw (good_more up new fits gw (.more y w u tw (nw ▸ need)))
+end
+end
+section
+variable {r x : Record} (q : NoSay S r x) {T : Record → Prop} (up : ∀ z, S.there z → T z) (new : ∀ z, T z → z = x ∨ S.there z)
+include q new
+/-- Whoever has no say uses up no room either. -/
+theorem no_room : StillFits S (S.with_ T) r := by
+  intro y u; constructor
+  · refine Or.imp id fun ⟨l, nd, len, all⟩ => ⟨l, nd, len, fun z m => ?_⟩
+    obtain ⟨t, a2, a3, a4, a5⟩ := all z m; exact ⟨(new z t).resolve_left fun e => q.room y u ⟨e ▸ a2, e ▸ a3, e ▸ a5⟩, a2, a3, a4, a5⟩
+  · intro c cl ⟨ds, need, left, sh, much, tm, m, lim⟩
+    refine ⟨ds, need, left, sh, much, tm, m, fun l nd all => lim l nd fun z hz => ?_⟩
+    obtain ⟨⟨t, act, who, d⟩, cz⟩ := all z hz
+    refine ⟨⟨(new z.1 t).resolve_left fun e => ?_, act, who, d⟩, cz⟩
+    obtain ⟨g, r1⟩ := terms_about tm
+    have no : ¬ Listed S z.1 := by rw [e]; exact q.taken y c g z.2 u cl r1 (e ▸ act) ⟨_, e ▸ cz, r1⟩
+    rcases d with ⟨l, _⟩ | ⟨l | ⟨_, _⟩, lt⟩
+    · exact no l
+    · exact no l
+    · exact q.room y u ⟨e ▸ act, e ▸ who, e ▸ lt⟩
+include up in
 /-- **What has no say changes nothing.** The second half of GO-1, with GO-3, GO-5, GO-6 and the bound, the closings, the settled points and the claims all in it. -/
-theorem no_say : (Good (S.with_ T) r ↔ Good S r) ∧ (Bad (S.with_ T) r ↔ Bad S r) :=
-  ⟨⟨(good_less q up new · .self), (good_more q up new · .self)⟩, (bad_less q up new · .self), (bad_more q up new · .self)⟩
+theorem no_say : (Good (S.with_ T) r ↔ Good S r) ∧ (Bad (S.with_ T) r ↔ Bad S r) := by
+  have new' : ∀ z, T z → S.there z ∨ Apart S r z := fun z t => (new z t).elim (fun e => .inr (e ▸ q.toApart)) .inl
+  have fits := no_room q new
+  exact ⟨⟨(good_less up new' · .self), (good_more up new' fits · .self)⟩, (bad_less up new' fits · .self), (bad_more up new' · .self)⟩
 end
 /-- One more act that is no testimony: only the records of its part are more. -/
 theorem stage_more (law : a.Lawful) {x : Record} (act : ¬ x.isWord) (mute : ¬ a.tells h x) (p : Part) :

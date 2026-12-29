@@ -48,7 +48,7 @@ helpers	Word.lend Record.run
 author's chain	Record.count Record.past Extract.trail
 authors' lines	Record.count Record.past Extract.trail
 whose word counts	Deciding Deciding.counts Deciding.may Deciding.out
-deciding	Deciding Word.give Word.stop Deciding.Lawful Word.takes Deciding.Lawful.entitled
+deciding	Deciding Word.give Word.stop Record.place Deciding.Lawful Word.takes Deciding.Lawful.entitled Deciding.Lawful.given Deciding.first Favours Deciding.open_ Deciding.Undisputed Library.open_ Deciding.takes Deciding.owner Deciding.saidIn Honoured Deciding.Proper Deciding.Had Deciding.Heir Deciding.Unopposed Deciding.Writes Deciding.Narrow Deciding.Frank.shown Deciding.Frank.turns Deciding.Frank.certain Deciding.Frank.mends ranks ranked Equals.equal
 authority interface	Deciding Deciding.Lawful Deciding.Writes
 rights interface	Deciding Deciding.Lawful.settled Deciding.now
 exclusion	Word.stop Deciding.out Bad Look.excluded
@@ -73,7 +73,7 @@ readers	Right.read Right.recall Reads MayLook Library.shows Library.gives
 partial opening	Extract.trail Library.lacks Library.title Before.fetchFirst Look.notHere
 part holdings	Extract.trail Library.lacks Before.fetchFirst Library.gap
 tied parts	Record.part onlyPart Does.bring
-sealed messages	Message Message.names Opens Library.shut Library.sealsTo
+sealed messages	Message Message.names Opens Library.shut Library.sealsTo Deciding.sealsTo
 openers	Message.to Fact.secret Event.key Sealing Reach OpensWith
 secrets	Fact.secret Sealing Reach Word.renew
 relay	Sight Word.relay Word.dropping Word.objects Library.wire
@@ -95,13 +95,13 @@ claims and deciders	Record.claims Word.terms Word.award Quorum
 bounds	Word.raise Deciding.most Over Library.room
 limits	Word.raise Deciding.most Over Before.fullAt
 time claims	Record.day Word.today Right.time DayOver Placing.dated States
-clocks	Event.clock Word.today DayOver
+clocks	Event.clock Word.today DayOver COST_18
 duties	Word.duty Word.freed OnDuty Library.held
 duties to keep	Word.duty Word.freed OnDuty Library.held
 kept points	Word.point Word.keep Library.before
 erasing	Does.erase Does.blank Right.erase Blanked
 erasing by others	Does.erase Right.erase Erased
-own device's wishes	Request.forbid
+own device's wishes	Request.forbid Request.wish
 live typing	Fact.live Library.lives Request.draft Request.share
 live signals	Fact.live Library.lives
 signals	Fact.live Library.lives

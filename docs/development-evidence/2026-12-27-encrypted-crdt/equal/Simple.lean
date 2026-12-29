@@ -18,9 +18,14 @@ theorem simple_works (simple : w.Simple) (nobody : ∀ p, ¬ r.owner p) (n : S) 
   | hand p => exact ⟨fun h => by obtain ⟨_, _, _, _, o, _⟩ := h; exact nobody _ o, False.elim⟩
   | nothing => exact .rfl
 /-- What it does to the list and to rights does not go by what was said. -/
-theorem simple_effect (n : S) : ((r.says w n).with_ w n).has = (r.with_ w n).has ∧ ((r.says w n).with_ w n).may = (r.with_ w n).may ∧ ((r.says w n).with_ w n).clear = (r.with_ w n).clear ∧
-    ((r.says w n).with_ w n).kept = (r.with_ w n).kept := by
-  unfold Roll.with_; split <;> exact ⟨rfl, rfl, rfl, rfl⟩
+theorem simple_effect (n : S) : ((r.says w n).with_ w G asked n).has = (r.with_ w G asked n).has ∧ ((r.says w n).with_ w G asked n).may = (r.with_ w G asked n).may ∧ ((r.says w n).with_ w G asked n).clear = (r.with_ w G asked n).clear := by
+  unfold Roll.with_; split <;> exact ⟨rfl, rfl, rfl⟩
+/-- And of what somebody did whom it puts out just that stays which it names. -/
+theorem simple_kept (one : w.takes ≤ 1) (n m : S) {q : Who} (d : w.does n = .out q) (works : Works w G asked r n) (there : r.has q) : (r.then_ w G asked n).kept m ↔ r.kept m ∧ (w.by_ m = q → w.spares n m) := by
+  rw [then_works works]; unfold Roll.with_; rw [d]
+  have asked_ := works_asked works d
+  exact and_congr ⟨And.left, fun k => ⟨k, fun x => x.2.2.1 (by have := x.2.1; rw [d] at this; cases this; exact there)⟩⟩
+    (forall_congr' fun e => ⟨fun k => Classical.not_not.mp fun n => k ((gone_one one (e ▸ asked_)).mpr n), fun k => gone_not (e ▸ asked_) k⟩)
 /-- What came first is what more than half of the managers had heard first, and at least two. -/
 theorem simple_before (nobody : ∀ p, ¬ r.owner p) (c y : S) : Before w A r c y ↔ w.after y c ∨ ¬ w.knows y c ∧ ¬ w.knows c y ∧ Most r.has (Went w A · c y) ∧ ¬ Most r.has (Went w A · y c) := by
   have no : ∀ P Q, ¬ Sure r.owner P Q := fun P Q h => let ⟨o, x⟩ := h.1; nobody o x

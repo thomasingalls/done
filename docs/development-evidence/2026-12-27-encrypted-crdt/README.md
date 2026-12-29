@@ -7,7 +7,7 @@
 | [Scope and words](1039-scope.md) | What is being built, twenty lines to start with, and how a line earns its place |
 | [Making edits](requirements/1-editing.md) · [Agreeing](requirements/2-agreeing.md) · [People](requirements/3-people.md) · [Keeping](requirements/4-keeping.md) · [Using](requirements/5-using.md) | The requirements. Each has a small story of what goes wrong without it |
 | [Particular types](1041-types.md) | What text, sets, totals, moves and trees each owe, the choices that every kind of data has to make, and how much history each needs |
-| [Limits and decisions](1042-limits.md) | Forty-four things that cannot hold together, twenty decisions for the project owner, six of them settled, assumptions, and what must not be claimed |
+| [Limits and decisions](1042-limits.md) | Forty-five things that cannot hold together, twenty decisions for the project owner, six of them settled, assumptions, and what must not be claimed |
 | [Coverage](1043-coverage.md) | Where the list came from, what attacking it changed, and what published work already covers |
 | [How we will know](1044-showing.md) | Promises about our own work |
 | [Can places stay small?](places/README.md) | The first experiment, on ten recordings of real editing. Not in full, but by reference they cost 23 bytes for a run |
@@ -16,7 +16,7 @@
 | [What will it take?](model/README.md) | A model of bytes, storage and time for a given application, device and network. For a thousand people the amount of text is the tight limit, not the number of people |
 | [The first small library](library/README.md) | Real bytes, signatures and seals in the small world of the Lean model, and compared with it: 159,000 cases without a difference where the two are meant to agree. What it takes, and what it taught |
 | [What every edit has to carry](1063-what-an-edit-carries.md) | Seven things that cannot be added to old edits |
-| **[One complete model](whole/README.md)** | **Where this is going.** One vocabulary for all 370 lines, 70 of the hardest stated in it, 52 of them kept by one library at once, ten layers to the end, and eight questions |
+| **[One complete model](whole/README.md)** | **Where this is going.** One vocabulary for all 370 lines, 92 statements in it, 66 of them kept by one library at once and each broken by something bad. The first of ten layers is done, was attacked by people who had not built it, and is repaired. Eight questions |
 | [Managers who are all equal](equal/README.md) | A rule in four sentences, proved, for managers who all have the same rights whenever they joined. An application can choose that it takes two, or that one person owns the document. What no such rule can do, and what is still to decide |
 | [In Lean](lean/README.md) | The exact statements, one small library that keeps the main ones together, what stating them turned up, and what is still open |
 
@@ -71,3 +71,4 @@
 | 0473 | 1073 | The beginning of one complete model: every line has its place in it, one library keeps 52 hard statements from all families together, and 161 places where lines could not hold together are named, 17 of them still open |
 | 0474 | 1074 | Managers who are all equal: a rule, what it promises, and what no such rule can do, in Lean |
 | 0475 | 1075 | Two choices for equal managers, as full as the plain rule: it takes two, and one owner |
+| 0476 | 1076 | The first layer of the one model, what counts: 92 statements, each broken by something bad, 66 kept by one library, for managers in ranks and for equal ones behind one interface, and a judge that runs |

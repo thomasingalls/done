@@ -16,7 +16,7 @@ inductive Heard where | all | only (l : List Nat)
 abbrev Line := Who × Does × Heard
 def tell (rows : List Line) : List Said := rows.foldl (fun l (b, d, h) =>
   let n := l.length
-  l ++ [⟨n, b, d, match h with | .all => List.range n | .only k => k.flatMap (fun m => m :: ((l[m]?.map (·.heard)).getD [])) |>.eraseDups⟩]) []
+  l ++ [⟨n, b, d, match h with | .all => List.range n | .only k => k.flatMap (fun m => m :: ((l[m]?.map (·.heard)).getD [])) |>.eraseDups, []⟩]) []
 def after_ (first : List Who) (rows : List Line) (c : Choice := {}) : List Who × List Who := show_ (tell rows) first c
 local notation "typed" => Does.nothing
 open Heard
@@ -221,6 +221,9 @@ def handed : List Line := [(alice, hand bob, all), (bob, hand bob, all)]
 #guard whose [alice, bob, carol] [(alice, hand bob, all)] = [alice] && whose [alice, bob, carol] handed = [bob] && after_ [alice, bob, carol] (handed ++ [(alice, out bob, all), (bob, out alice, all)]) hers = ([bob, carol], [])
 -- She offers it to Carol instead before Bob has said yes. She says herself which came first.
 #guard whose [alice, bob, carol] [(alice, hand bob, all), (bob, hand bob, only [0]), (alice, hand carol, only [0]), (carol, hand carol, only [2])] = [carol]
+-- Or she offers it to both on two devices, and both take it. Then it is open whose it is, until one of the two gives way. Who manages is not open.
+def twice_ : List Line := [(alice, hand bob, only []), (alice, hand carol, only []), (bob, hand bob, only [0]), (carol, hand carol, only [1])]
+#guard whose [alice, bob, carol] twice_ = [bob, carol] && after_ [alice, bob, carol] twice_ hers = ([alice, bob, carol], [])
 -- She has confirmed that Bob has taken it, and so have Bob and Carol. A year later she says that she had handed it to Nick before. Nothing happens.
 #guard whose [alice, bob, carol] (handed ++ [(alice, typed, all), (carol, typed, all), (alice, hand alice, only [0]), (alice, in_ nick, only []), (alice, hand nick, only [5]), (nick, hand nick, only [6])]) = [bob]
 -- As long as she has not confirmed it, she can.
@@ -244,4 +247,59 @@ def widow : List Line := [(bob, out mallory, all), (carol, typed, all), (bob, ty
 #guard after_ [alice, bob, carol, dave, eve] [(bob, out carol, only []), (dave, typed, all), (eve, typed, all), (alice, out bob, only [])] hers = ([alice, carol, dave, eve], [])
 -- Both. It is hers, and it takes two of the others.
 #guard after_ [alice, bob, carol, mallory] [(mallory, out bob, all)] { takes := 2, owner := some alice } = ([alice, bob, carol, mallory], []) && after_ [alice, bob, carol, mallory] [(alice, out mallory, all)] { takes := 2, owner := some alice } = ([alice, bob, carol], [])
+
+/-! ## What becomes of what somebody did (`ending_keeps`, `thrown`, `thrown_out`) -/
+/-- The lines, where some endings do not name what stands in these lines, though their maker had heard of it. -/
+def without (rows : List Line) (gone : List (Nat × List Nat)) : List Said := (tell rows).map fun s => { s with leaves := (gone.filter (·.1 == s.name)).flatMap (·.2) }
+/-- What becomes of the first so many lines: counts (1), does not (2), or nobody can say yet (0). -/
+def becomes (a : List Said) (first : List Who) (k : Nat) (c : Choice := {}) : List Nat := (a.take k).map fun m => stays a first m c
+def rolf := 10
+def zoe := 11
+-- **Rolf was paid for his ratings.** Alice has read all three. She lets the first stand, and the two others are gone. Or she lets all stand, or none.
+def ratings : List Line := [(rolf, typed, all), (rolf, typed, all), (rolf, typed, all), (alice, out rolf, all)]
+#guard becomes (tell ratings) [alice, bob, rolf] 3 = [1, 1, 1] && becomes (without ratings [(3, [1, 2])]) [alice, bob, rolf] 3 = [1, 2, 2] && becomes (without ratings [(3, [0, 1, 2])]) [alice, bob, rolf] 3 = [2, 2, 2]
+-- Carol puts him out too, without having heard of Alice, and lets all stand. What Alice threw out is gone.
+#guard becomes (without (ratings ++ [(carol, out rolf, only [2])]) [(3, [1, 2])]) [alice, bob, carol, rolf] 3 = [1, 2, 2]
+-- **Mallory leaves a minute before he is thrown out**, and lets everything stand that he ever did. Bob knows that he is gone, and throws it out all the same. That can be a year later.
+def slipped : List Line := [(mallory, typed, all), (mallory, typed, all), (mallory, out mallory, all), (bob, out mallory, all)]
+#guard becomes (tell (slipped.take 3)) [alice, bob, mallory] 2 = [1, 1] && becomes (without slipped [(3, [0, 1])]) [alice, bob, mallory] 2 = [2, 2] && after_ [alice, bob, mallory] slipped = ([alice, bob], [])
+-- Nothing that Bob says brings back what somebody else threw out.
+#guard becomes (without (ratings ++ [(bob, out rolf, all)]) [(3, [1])]) [alice, bob, rolf] 3 = [1, 2, 1]
+-- **Eve puts him out while he leaves**, and does not let stand what he did. Nobody can say which was first, he is out both ways, and what she says about what he did counts as if he had been there.
+def crossing : List Line := [(mallory, typed, all), (mallory, out mallory, all), (eve, out mallory, only [0])]
+#guard becomes (without crossing [(2, [0])]) [alice, eve, mallory] 1 = [2]
+-- But if more than half have confirmed long ago that he left, and Eve, who was at sea, had not heard that he was gone, then her word changes nothing. Now she knows it, and says it again.
+def sea : List Line := [(mallory, typed, all), (mallory, out mallory, all), (alice, typed, all), (bob, typed, all), (carol, typed, all), (eve, out mallory, only [0])]
+#guard becomes (without sea [(5, [0])]) [alice, bob, carol, eve, mallory] 1 = [1] && becomes (without (sea ++ [(eve, out mallory, all)]) [(5, [0]), (6, [0])]) [alice, bob, carol, eve, mallory] 1 = [2]
+-- Whoever is out, or never was there, throws out nothing.
+#guard becomes (without (slipped.take 3 ++ [(nick, out mallory, all), (mallory, out mallory, all)]) [(3, [0, 1]), (4, [0, 1])]) [alice, bob, mallory] 2 = [1, 1]
+-- **Zoe left years ago.** Alice and Bob quarrel, and end it by signing a list, on which she is not. What she did stays, and nobody had to think of it. Mallory was there until then, and what he did stays as far as those who sign let it.
+def settled_ : List Line := [(zoe, typed, all), (mallory, typed, all), (zoe, out zoe, all), (alice, out bob, all), (bob, out alice, only [2])] ++ [alice, bob, carol].map fun p => (p, these [alice, bob, carol], all)
+#guard after_ [alice, bob, carol, mallory, zoe] settled_ = ([alice, bob, carol], []) && becomes (without settled_ [(5, [0, 1]), (6, [0, 1]), (7, [0, 1])]) [alice, bob, carol, mallory, zoe] 2 = [1, 2]
+-- **Where it takes two, something goes only if two let it go** (`one_keeps`). Alice and Bob put Rolf out. She lets the last two go, he the first two. So the second goes.
+#guard becomes (without (ratings ++ [(bob, out rolf, all)]) [(3, [1, 2]), (4, [0, 1])]) [alice, bob, carol, rolf] 3 two = [1, 2, 1]
+-- Alice wants Zoe out, and lets stand all that she did. Mallory is quick to agree, and names nothing. Zoe is out, and nothing is lost.
+def agreed : List Line := [(zoe, typed, all), (zoe, typed, all), (alice, out zoe, all), (mallory, out zoe, all)]
+#guard after_ [alice, bob, mallory, zoe] agreed two = ([alice, bob, mallory], []) && becomes (without agreed [(3, [0, 1])]) [alice, bob, mallory, zoe] 2 two = [1, 1]
+-- Zoe has left in friendship. Mallory says years later that she is out, and that nothing stays. That is one word, and does nothing. If Bob says it too, it is gone.
+def friend : List Line := [(zoe, typed, all), (zoe, out zoe, all), (mallory, out zoe, all)]
+#guard becomes (without friend [(2, [0])]) [alice, bob, mallory, zoe] 1 two = [1] && becomes (without (friend ++ [(bob, out zoe, all)]) [(2, [0]), (3, [0])]) [alice, bob, mallory, zoe] 1 two = [2]
+-- Alice had once wanted Zoe out, and nobody had answered. Then Zoe left. What Alice had said is no help to Mallory, because she did not know then that Zoe would go.
+#guard becomes (without [(zoe, typed, all), (alice, out zoe, all), (zoe, out zoe, all), (mallory, out zoe, all)] [(1, [0]), (3, [0])]) [alice, bob, mallory, zoe] 1 two = [1]
+-- Two and two have put out Alice and Carol. Four sign a list without Carol, and without Zoe, who has nothing to do with it. Mallory is the last to sign. What the three others name of Zoe's stays, also if he does not. If two do not name it, it goes.
+def quarrel3 : List Line := [(zoe, typed, all), (alice, out carol, only [0]), (bob, out carol, only [1]), (carol, out alice, only [0]), (nick, out alice, only [3])] ++ [alice, bob, nick, mallory].map fun p => (p, these [alice, bob, mallory, nick], all)
+#guard after_ [alice, bob, carol, mallory, nick, zoe] quarrel3 two = ([alice, bob, mallory, nick], []) && becomes (without quarrel3 [(8, [0])]) [alice, bob, carol, mallory, nick, zoe] 1 two = [1]
+#guard becomes (without quarrel3 [(7, [0]), (8, [0])]) [alice, bob, carol, mallory, nick, zoe] 1 two = [2]
+-- What Zoe did herself, and says once she has signed such a list without herself, is no way back. It takes two, only Alice and Zoe have signed that she is not on it, and nobody has seen what she later says is older (`unnamed_ends`).
+def gives_way : List Line := [(alice, out zoe, only []), (bob, out zoe, only [0]), (zoe, out alice, only []), (nick, out alice, only [2])] ++ [alice, nick, zoe].map (fun p => (p, these [alice, bob, nick], all)) ++ [(zoe, typed, only [])]
+#guard after_ [alice, bob, nick, zoe] gives_way two = ([alice, bob, nick], []) && (becomes (tell gives_way) [alice, bob, nick, zoe] 8 two)[7]? = some 2
+-- What Zoe signs after she had heard of it counts in no case, and neither does what she says is older and nobody had seen.
+#guard becomes (tell [(alice, out zoe, all), (mallory, out zoe, all), (zoe, typed, all), (zoe, typed, only [])]) [alice, bob, mallory, zoe] 4 two = [1, 1, 2, 2]
+-- An owner's word is enough for that too.
+#guard becomes (without friend [(2, [0])]) [alice, bob, mallory, zoe] 1 { takes := 2, owner := some mallory } = [2]
+-- **Dave has no word in what stays of his own.** Alice, Bob and Carol have signed a list without him, each without having heard of the others, and do not name what he typed. As soon as somebody who has heard all three signs the same, the list holds.
+-- That is Dave, and he names all that he ever did. It goes all the same.
+def signed_ : List Line := [(dave, typed, all), (alice, out dave, only [0]), (dave, out alice, only [0])] ++ ([alice, bob, carol].map fun p => (p, these [alice, bob, carol], only [1, 2])) ++ [(dave, these [alice, bob, carol], all)]
+#guard after_ [alice, bob, carol, dave] (signed_.take 6) = ([bob, carol], [alice, dave]) && after_ [alice, bob, carol, dave] signed_ = ([alice, bob, carol], [])
+#guard becomes (without signed_ [(1, [0]), (3, [0]), (4, [0]), (5, [0])]) [alice, bob, carol, dave] 1 = [2] && becomes (without signed_ [(1, [0])]) [alice, bob, carol, dave] 1 = [1]
 end Ecrdt.Equal.Runs

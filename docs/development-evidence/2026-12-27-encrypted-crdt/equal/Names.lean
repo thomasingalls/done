@@ -7,7 +7,7 @@ variable {S : Type}
 def Does.named (f : Who → Who) : Does → Does | .in_ p => .in_ (f p) | .out p => .out (f p) | .these l => .these (l.map f) | .hand p => .hand (f p) | .nothing => .nothing
 /-- The same signed things, by people with other names. -/
 def Signed.named (w : Signed S) (f : Who → Who) : Signed S :=
-  { takes := w.takes, owner := w.owner.map f, by_ := fun n => f (w.by_ n), does := fun n => (w.does n).named f, knows := w.knows, self := w.self }
+  { takes := w.takes, owner := w.owner.map f, by_ := fun n => f (w.by_ n), does := fun n => (w.does n).named f, knows := w.knows, self := w.self, spares := w.spares, spares_self := w.spares_self, early := w.early }
 
 section
 variable {w : Signed S} {A : S → Prop} {f g : Who → Who} (gf : ∀ p, g (f p) = p) (fg : ∀ p, f (g p) = p)
@@ -55,22 +55,35 @@ theorem same_named (m n : S) : (w.named f).does m = (w.named f).does n ↔ w.doe
   have := congrArg (Does.named g) h
   have id_ : ∀ d : Does, (d.named f).named g = d := fun d => by cases d <;> simp [Does.named, gf, List.map_map, Function.comp_def]
   rwa [id_, id_] at this
-omit fg in
-theorem with_named (r : Roll S) (n : S) (fg : ∀ p, f (g p) = p) : (r.named g).with_ (w.named f) n = (r.with_ w n).named g := by
+theorem gone_named {L : Who → Prop} {P : S → Prop} {r : Roll S} {n m : S} : Gone (w.named f) (fun p => L (g p)) P (r.named g) n m ↔ Gone w L P r n m := by
+  have inj : ∀ a b, f a = f b ↔ a = b := fun a b => ⟨fun e => by rw [← gf a, e, gf], fun e => by rw [e]⟩
+  have own : (w.named f).does n = .out ((w.named f).by_ n) ↔ w.does n = .out (w.by_ n) := by
+    show (w.does n).named f = .out (f _) ↔ _; cases w.does n <;> simp only [Does.named, reduceCtorEq, Does.out.injEq, inj]
+  unfold Gone; rw [own]
+  refine and_congr (imp_congr_left (or_congr (and_congr_right fun _ => not_congr (inj _ _)) .rfl)) (or_congr .rfl (or_congr .rfl (or_congr (and_congr_right fun _ => and_congr_left fun _ => by show r.owner (g (f _)) ↔ _; rw [gf]) ?_)))
+  rw [← many_named gf fg (L := L)]
+  have : (fun p => ∃ u, P u ∧ (w.named f).by_ u = p ∧ (w.named f).does u = (w.named f).does n ∧ (w.named f).knows n u ∧ ¬ (w.named f).spares u m) =
+      fun p => ∃ u, P u ∧ w.by_ u = g p ∧ w.does u = w.does n ∧ w.knows n u ∧ ¬ w.spares u m := funext fun p => propext
+    (exists_congr fun u => and_congr_right fun _ => and_congr ⟨fun e => by rw [← e]; exact (gf _).symm, fun e => by show f _ = p; rw [e, fg]⟩ (and_congr (same_named gf u n) .rfl))
+  rw [this]; exact .rfl
+theorem with_named {G : S → Prop} {asked : Who → Prop} (r : Roll S) (n : S) : (r.named g).with_ (w.named f) G (fun p => asked (g p)) n = (r.with_ w G asked n).named g := by
   have inj : ∀ a b, f a = f b ↔ a = b := fun a b => ⟨fun e => by rw [← gf a, e, gf], fun e => by rw [e]⟩
   have sw : ∀ a b : Who, a = f b ↔ g a = b := eq_iff gf fg
   have me : ∀ a (l : List Who), a ∈ l.map f ↔ g a ∈ l := fun a l => mem_iff gf fg a l
   have b : ∀ m, (w.named f).by_ m = f (w.by_ m) := fun _ => rfl
   have k : ∀ m m', (w.named f).knows m m' = w.knows m m' := fun _ _ => rfl
+  have go : ∀ m, Gone (w.named f) (fun p => r.has (g p)) r.said (r.named g) n m ↔ Gone w r.has r.said r n m := fun m => gone_named gf fg
+  have g2 : ∀ m, Gone (w.named f) (fun p => asked (g p)) (fun u => G u ∧ asked (w.by_ u)) (r.named g) n m ↔ Gone w asked (fun u => G u ∧ asked (w.by_ u)) r n m := fun m => gone_named gf fg
+  unfold Roll.named at go g2
   have d := fun m => does_named (w := w) gf fg m
   have fa : ∀ m q, ((w.named f).does m).favours q ↔ (w.does m).favours (g q) := fun m q => or_congr ((d m).1 q) ((d m).2.2.1 q)
   have qs : ∀ P : Who → Prop, (∀ q, P (g q)) ↔ ∀ q, P q := fun P => ⟨fun h q => by have := h (f q); rwa [gf] at this, fun h q => h _⟩
   unfold Roll.with_; rw [show (w.named f).does n = (w.does n).named f from rfl]
   cases w.does n with
   | in_ p => simp only [Does.named, Roll.named, b, k, inj, sw, (d _).2.1, gf]
-  | out p => simp only [Does.named, Roll.named, b, k, inj, sw, fa, gf, ne_eq]
+  | out p => simp only [Does.named, Roll.named, go, b, k, inj, sw, fa, gf, ne_eq, (d _).2.1]
   | these l =>
-    simp only [Does.named, Roll.named, b, k, me, gf, fa, (d _).2.1]; congr 1
+    simp only [Does.named, Roll.named, g2, b, k, me, gf, fa, (d _).2.1]; congr 1
     funext m; exact propext (and_congr_right fun _ => and_congr_right fun _ => qs fun q => ((w.does m).favours q → q ∈ l) ∧ (w.does m = Does.out q → w.knows n m → ¬ q ∈ l))
   | hand p =>
     simp only [Does.named, Roll.named, sw, (d _).2.1, (d _).2.2.1, gf, ne_eq]; congr 1
@@ -121,20 +134,23 @@ theorem works_named {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S}
     refine ⟨fun h o x => ?_, fun h o x => ?_⟩
     · have := h (f o) (by show r.owner (g (f o)); rwa [gf]); rwa [mem_iff gf fg, gf] at this
     · have := h (g o) x; rwa [mem_iff gf fg]
-omit fg in
 theorem says_named {r : Roll S} {n : S} : (r.named g).says (w.named f) n = (r.says w n).named g := by
   have inj : ∀ a b, f a = f b ↔ a = b := fun a b => ⟨fun e => by rw [← gf a, e, gf], fun e => by rw [e]⟩
   have bk : ∀ m, ((w.named f).does n).back ((w.named f).does m) ↔ (w.does n).back (w.does m) := fun m => by
     show ((w.does n).named f).back ((w.does m).named f) ↔ _
     cases w.does n <;> cases w.does m <;> simp only [Does.named, Does.back, inj]
   unfold Roll.says; simp only [stands_named gf, bk]
+  have dr : ∀ m, Drops (w.named f) (r.named g) n m ↔ Drops w r n m := fun m => by
+    unfold Drops; have e : (w.named f).does n = .out ((w.named f).by_ m) ↔ w.does n = .out (w.by_ m) := by show (w.does n).named f = .out (f _) ↔ _; cases w.does n <;> simp only [Does.named, reduceCtorEq, Does.out.injEq, inj]
+    rw [e, show (w.named f).by_ m = f (w.by_ m) from rfl]; show _ ∧ _ ∧ ¬ r.has (g (f _)) ∧ r.clear (g (f _)) n ∧ Gone (w.named f) (fun p => r.has (g p)) (fun u => (u = n ∨ r.said u) ∧ r.clear (g (f _)) u) (r.named g) n m ↔ _; rw [gf, gone_named gf fg]; exact .rfl
   show Roll.mk _ _ _ _ _ _ = Roll.named _ g; unfold Roll.named; congr 1
+  · funext m; exact propext (and_congr_right fun _ => not_congr (dr m))
   funext m; rw [show ((w.named f).by_ m = (w.named f).by_ n) = (w.by_ m = w.by_ n) from propext (inj _ _)]; rfl
 theorem then_named {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} : (r.named g).then_ (w.named f) G (fun p => asked (g p)) n = (r.then_ w G asked n).named g := by
   unfold Roll.then_
   by_cases h : Works w G asked r n
-  · rw [ite_eq_left h, ite_eq_left ((works_named gf fg).mpr h), says_named gf, with_named gf _ n fg]
-  · rw [ite_eq_right h, ite_eq_right fun x => h ((works_named gf fg).mp x), says_named gf]
+  · rw [ite_eq_left h, ite_eq_left ((works_named gf fg).mpr h), says_named gf fg, with_named gf fg]
+  · rw [ite_eq_right h, ite_eq_right fun x => h ((works_named gf fg).mp x), says_named gf fg]
 theorem read_named {G : S → Prop} {asked : Who → Prop} (o : List S) : ∀ r : Roll S, o.foldl (Roll.then_ (w.named f) G fun p => asked (g p)) (r.named g) = (o.foldl (Roll.then_ w G asked) r).named g := by
   induction o with | nil => exact fun _ => rfl | cons a o ih => intro r; rw [List.foldl_cons, List.foldl_cons, then_named gf fg]; exact ih _
 theorem ends_named {r : Roll S} {K : S → Prop} {e : Roll S} : Ends (w.named f) (r.named g) K e ↔ ∃ d, Ends w r K d ∧ e = d.named g := by

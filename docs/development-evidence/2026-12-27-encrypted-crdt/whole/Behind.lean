@@ -37,7 +37,25 @@ structure Deciding where
   cites : List Fact → Who → Part → Right → List Name
   /-- What an ending of this right has to honour, so that nothing falls by it that counts, and nothing comes back that was refused (RIGHTS-8). -/
   due : List Fact → Who → Part → Right → Name → Prop
+  /-- These two are ended together, such as to read and to look at what was deleted, where one word stands for both. -/
+  joint : Right → Right → Prop := (· = ·)
+  /-- Those whom the beginning names, for whatever it is. Nobody else has anything that nobody gave them. -/
+  first : List Who := [0]
+  /-- People said things apart about whether they have this right there, and nobody can say yet. `now` is what holds meanwhile. Where managers have ranks nothing is ever open. -/
+  open_ : List Fact → Who → Part → Right → Prop := fun _ _ _ _ => False
+  /-- Whom `me` seals something new about this part to. That can be fewer than those who may read now: while two managers dispute, somebody can be on the list again of whom `me` had heard that they were out. -/
+  sealsTo : List Fact → (me w : Who) → Part → Prop := fun h _ w p => now h w p .read
+  /-- The beginning says that anybody may read this part, without having been let in (OPEN-14). -/
+  anyone : Part → Prop := fun _ => False
+  /-- In which part something about this right there has to be said. Where one list says who manages the whole document, that is `everywhere`, for the right to manage. -/
+  saidIn : Part → Right → Part := fun p _ => p
+  /-- How many who manage have to say the same, before somebody is let in to manage, or put out. -/
+  takes : Nat := 1
+  /-- Whose the document may be, as far as anybody can say: this person's, or nobody's. Nobody else can put them out. If there are two answers it is open whose it is. -/
+  owner : List Fact → Part → Option Who → Prop := fun _ _ o => o = none
 
+/-- The history as the author of `y` says that they had it. -/
+def asHeard (y : Record) (h : List Fact) : List Fact := h.filter fun | .record r => !decide r.isWord || (y.heard ++ y.under).contains r.name | _ => true
 /-- What everybody holds who holds this part: its records, and those about every part, also ones that this release cannot read. -/
 def InPart (p : Part) : Fact → Prop | .record r | .newer r _ _ => r.doc = home ∧ Near p r.part | _ => False
 def Agree (p : Part) (h k : List Fact) : Prop := ∀ f, InPart p f → (f ∈ h ↔ f ∈ k)
@@ -52,6 +70,33 @@ def Word.takes : Word → Option Right
   | .terms .. | .award .. | .lapse _ | .final _ => some .decide
   | .today _ => some .time
   | _ => none
+/-- To see something, and to look at what was deleted. -/
+def Right.sees : Right → Bool | .read | .recall => true | _ => false
+/-- It lets somebody see something, and does nothing else. -/
+def Word.shows : Word → Bool | .give _ x _ _ | .lend _ x => x.sees | .invite _ l _ => l.all (·.sees) | _ => false
+/-- This word gives that person something, or would if it counts: a right, a loan, entry, or somebody's place. Where all managers are equal, `place` can name more people who manage from now on. (Where they have ranks it
+    holds heights. So the law `given` says nothing about somebody whose name is such a small number. Real names are drawn by chance.) -/
+def Word.gives : Word → Who → Prop
+  | .give w x _ l, v => v = w ∨ x = .manage ∧ v ∈ l
+  | .lend w _, v | .admit _ w, v | .hand w _ _, v | .follows _ w _, v => v = w
+  | _, _ => False
+/-- The same for a record, among others. An invitation gives something to whoever used it. -/
+def Favours (h : List Fact) (s : Record) (w : Who) : Prop := ∃ v, s.body = .says v ∧ (v.gives w ∨ ∃ c l u, v = .invite c l u ∧ ∃ t k, Here h t ∧ t.who = w ∧ t.body = .says (.useOf s.name c k))
+/-- What an ending says that it honours, it has heard of. -/
+def Record.honours (r : Record) : List Name := match r.body with | .says (.stop _ _ l) => l | _ => []
+/-- What a permission openly takes in. -/
+def Record.takesIn (r : Record) : List Name := match r.body with | .says (.give _ _ t _) => t | _ => []
+/-- Every name by which a record speaks of what others signed, as far as rights go. -/
+def Record.told (r : Record) : List Name := r.under ++ r.heard ++ r.honours ++ r.takesIn
+/-- **Nothing is named before it is there**, for those names. `Grounded` says it of the others. -/
+def Timely (h : List Fact) : Prop := ∃ time : Name → Nat, ∀ r, Here h r → ∀ n ∈ r.told, time n < time r.name
+/-- **What an ending honours**: what it lists, and what stands on a list that it names. Such a list lies in another part, and says of the same person which of what they did there still counts. So an ending that holds for many parts names one
+    list for each, and nobody who reads one of them is told how much was done in another. By itself such a list does nothing. Whoever names it vouches for it, whoever wrote it. -/
+def Honoured (h : List Fact) (s : Record) (n : Name) : Prop := n ∈ s.honours ∨ ∃ d w x l m, Here h d ∧ s.body = .says (.stop w x l) ∧ d.name ∈ l ∧ d.body = .says (.stop w x m) ∧ n ∈ m
+/-- Whoever made this had heard of that one, by their own word. -/
+def Record.heeds (s t : Record) : Prop := t.name ∈ s.heard ∨ t.name ∈ s.honours
+/-- The same record by the same person, who had heard the same, and it says nothing. -/
+def Record.mum (s : Record) : Record := { s with body := .says (.heardOf 0) }
 structure Deciding.Lawful (a : Deciding) : Prop where
   /-- **No word counts whose maker had no right to say it**, for that very word (RIGHTS-1, RIGHTS-2). -/
   entitled : ∀ {h s w x}, a.counts h s → s.body = .says w → w.takes = some x → a.may h s x
@@ -69,6 +114,11 @@ structure Deciding.Lawful (a : Deciding) : Prop where
   idle : ∀ {h s}, s.isWord → ¬ a.tells h s → ¬ a.counts (.record s :: h) s → (∀ r x, a.may (.record s :: h) r x ↔ a.may h r x) ∧ ∀ w p x, a.now (.record s :: h) w p x ↔ a.now h w p x
   /-- A word that has no say in a right leaves it alone. -/
   quiet : ∀ {h s r x}, s.isWord → ¬ a.say h s r x → (a.may (.record s :: h) r x ↔ a.may h r x) ∧ (a.out (.record s :: h) r x ↔ a.out h r x) ∧ (x = .add → (a.once (.record s :: h) r ↔ a.once h r))
+  /-- And a word that has no say about another word does not switch that one on or off. Otherwise one contradiction could suspend whatever anybody else had said (CHEAT-3). -/
+  steady : ∀ {h s t}, s.isWord → t ≠ s → (∀ x, ¬ a.say h s t x) → (a.counts (.record s :: h) t ↔ a.counts h t)
+  /-- **Whoever is let in to see something can do nothing else by that** (RIGHTS-3), neither with what they did already nor from now on. So nobody may take a permission to read for one to write. -/
+  reading : ∀ {h s v}, s.body = .says v → v.shows = true → ∀ x, x.sees = false → (∀ r, a.may (.record s :: h) r x → a.may (.record s.mum :: h) r x) ∧
+    ∀ w p, a.now (.record s :: h) w p x → a.now (.record s.mum :: h) w p x
   /-- An act that is no testimony changes nothing about any right. -/
   still : ∀ {h x}, ¬ x.isWord → ¬ a.tells h x → (∀ s, a.counts (.record x :: h) s ↔ a.counts h s) ∧
     (∀ r, (∀ y, (a.may (.record x :: h) r y ↔ a.may h r y) ∧ (a.out (.record x :: h) r y ↔ a.out h r y)) ∧ (a.once (.record x :: h) r ↔ a.once h r)) ∧
@@ -81,17 +131,258 @@ structure Deciding.Lawful (a : Deciding) : Prop where
   settled : ∀ {h s q l}, s.body = .says (.settle q l) → a.counts h s → ∀ later, a.counts (h ++ later) s
   /-- Letting go of news is for good as well. Otherwise a message that was open would shut again. -/
   dropped : ∀ {h s n}, s.body = .says (.letGo n) → a.counts h s → ∀ later, a.counts (h ++ later) s
+  /-- And a word that does not count does not change how much of anybody's is kept. Otherwise whoever may do nothing could have all of Bob's work refused, by saying that there is no room for it (COST-5, GO-6). -/
+  bound : ∀ {h s}, s.isWord → ¬ a.counts (.record s :: h) s → ∀ w p, a.most (.record s :: h) w p = a.most h w p
+  /-- **People to whom nobody else ever gave anything have nothing** (RIGHTS-2, RIGHTS-4), however many of them there are and whatever they give each other. Without this a stranger could close the accounts, or decide who gets the seat,
+      and every other law would be kept. -/
+  given : ∀ {h} {G : Who → Prop}, (∀ w, G w → w ∉ a.first) → (∀ s w, Here h s → Favours h s w → G w → G s.who) →
+    (∀ w p x, G w → (x = .read → ¬ a.anyone p) → ¬ a.now h w p x) ∧ ∀ r x, G r.who → (x = .read → ¬ a.anyone r.part) → ¬ a.may h r x
+  /-- What is open, and whom to seal to, follows from that part as well. -/
+  nearby : ∀ {p h k}, Agree p h k → ∀ w, (∀ x, a.open_ h w p x ↔ a.open_ k w p x) ∧ ∀ me, a.sealsTo h me w p ↔ a.sealsTo k me w p
+  /-- **Nothing is called open unless two words were said apart**, of which nobody can say which came first. Otherwise everything could always be shown as disputed, and nobody would look at it any more. -/
+  apart : ∀ {h w p x}, a.open_ h w p x → ∃ s t, Here h s ∧ Here h t ∧ s ≠ t ∧ s.isWord ∧ t.isWord ∧ (s.heeds t ↔ t.heeds s)
+  /-- **Nothing is sealed to somebody who may not read there now** (SECRET-26). And whoever has said nothing yet, and so never knew that somebody was out, seals to everybody who may. -/
+  readers : ∀ {h me w p}, (a.sealsTo h me w p → a.now h w p .read) ∧ (a.now h w p .read → (∀ s, Here h s → s.who ≠ me) → a.sealsTo h me w p)
 
-/-- And what a device writes about rights has the force that it should have. These are RIGHTS-8, RIGHTS-36 and RIGHTS-38 of today, asked of whoever decides. -/
+/-! ### What a device writes about rights -/
+
+/-- Whatever somebody signed for this document that is here, also if this release can read nothing of it but its head. -/
+def Head (h : List Fact) (r : Record) : Prop := (.record r ∈ h ∨ ∃ x l, .newer r x l ∈ h) ∧ r.doc = home
+/-- One name, one record, for those as well. -/
+def OneHead (h : List Fact) : Prop := (∀ r t, Head h r → Head h t → r.name = t.name → r = t) ∧ ∀ r x y l m, .newer r x l ∈ h → .newer r y m ∈ h → x = y
+/-- What an act can take (`Takes`). -/
+def Right.ofActs : Right → Bool | .add | .change | .erase | .recall => true | _ => false
+/-- Whoever manages can give these to others. The rest a way of deciding may keep for whoever stands first, or ask more for. To let somebody look at what was deleted takes a manager who may
+    themselves give that (RIGHTS-4). -/
+def Right.plain : Right → Bool | .read | .add | .change | .manage | .admit => true | _ => false
+/-- The same, with this said about places. -/
+def Record.from_ (s : Record) (l : List Nat) : Record := { s with place := l, body := match s.body with | .says (.give w x t _) => .says (.give w x t l) | b => b }
+/-- Whoever has the right `y` has `x` by that: it is the same, or both are given together, or `y` is the right to manage, where managers have every other. -/
+def Deciding.Carries (a : Deciding) (y x : Right) : Prop := y = x ∨ y = .manage ∨ a.joint y x
+/-- If it counts, this word gives that person this right, or another that carries it. Whoever was admitted, or stands in for somebody, has what those before them had. -/
+def Deciding.Brings (a : Deciding) (h : List Fact) (s : Record) (w : Who) (x : Right) : Prop := ∃ v, s.body = .says v ∧ match v with
+  | .give q y _ l => (w = q ∨ y = .manage ∧ w ∈ l) ∧ a.Carries y x
+  | .lend q y => w = q ∧ a.Carries y x
+  | .invite _ l _ => (∃ t c k, Here h t ∧ t.who = w ∧ t.body = .says (.useOf s.name c k)) ∧ ∃ y ∈ l, a.Carries y x
+  | .admit _ q | .hand q _ _ | .follows _ q _ => w = q
+  | _ => False
+/-- **They had this right once**: from the beginning, or by a word of somebody who once had it, and who once had the right to say that word, whatever became of either since. So nobody gets there by their own word, or by that of a stranger, and no group gets more than it was
+    given (RIGHTS-4). Whoever manages has every right. -/
+inductive Deciding.Had (a : Deciding) (h : List Fact) : Who → Right → Prop where
+  | first (w x) (is : w ∈ a.first) : a.Had h w x
+  | given (s w x v) (here : Here h s) (b : s.body = .says v) (is : a.Brings h s w x) (takes : ∀ y, v.takes = some y → a.Had h s.who y) (own : a.Had h s.who x) : a.Had h w x
+  | manages (w x) (is : a.Had h w .manage) : a.Had h w x
+/-- What a manager gives. -/
+theorem Deciding.Had.by_manager {a : Deciding} {h : List Fact} {s : Record} {w : Who} {x : Right} {v : Word} (here : Here h s) (b : s.body = .says v) (is : a.Brings h s w x) (takes : v.takes = some .manage) (m : a.Had h s.who .manage) : a.Had h w x :=
+  .given s w x v here b is (fun y e => by rw [takes] at e; cases e; exact m) (.manages _ _ m)
+/-- As a device writes it for its owner: it names what they have this right by, and all the words that it had heard, also what is refused or open (RIGHTS-38), and nobody knew its name before. -/
+structure Deciding.Proper (a : Deciding) (h : List Fact) (s : Record) (x : Right) : Prop where
+  here : s.doc = home
+  signs : a.acts h s.who s.device
+  cites : ∀ n ∈ a.cites h s.who s.part x, n ∈ s.under
+  hears : ∀ t, Here h t → t.isWord → Near s.part t.part → t.name ∈ s.heard
+  itself : s.name ∉ s.told
+  new : ∀ r, Head h r → r.name ≠ s.name ∧ s.name ∉ r.told
+/-- Nothing is open about who manages there, and it is not open whose it is. Where managers have ranks that is always so. -/
+def Deciding.Undisputed (a : Deciding) (h : List Fact) (p : Part) : Prop := (∀ w, ¬ a.open_ h w p .manage) ∧ ∀ o o', a.owner h p o → a.owner h p o' → o = o'
+/-- These are other managers, each once, and the place of none of them is open. -/
+def Deciding.Others (a : Deciding) (h : List Fact) (p : Part) (me : Who) (D : List Who) : Prop := (me :: D).Nodup ∧ ∀ d ∈ D, a.now h d p .manage ∧ ¬ a.open_ h d p .manage
+/-- As many as it takes, together with `me`. Or all who are there. -/
+def Deciding.Enough (a : Deciding) (h : List Fact) (p : Part) (me : Who) (D : List Who) : Prop := a.takes ≤ D.length + 1 ∨ ∀ v, a.now h v p .manage ∨ a.open_ h v p .manage → v ∈ me :: D
+/-- `D` say the same, having heard it, or say that they agree, each on the device that `on` names. -/
+def Agreeing (D : List Who) (on : Who → Device) (s : Record) (l : List Fact) : Prop :=
+  ∀ f ∈ l, ∃ t, f = .record t ∧ t.who ∈ D ∧ t.device = on t.who ∧ (t.body = .says (.agree s.name) ∨ t.body = s.body ∧ s.name ∈ t.heard)
+/-- `n` is something that `r` was made under, or that this was made under, and so on. Of what can matter there. -/
+inductive Leans (h : List Fact) (r : Record) : Name → Prop where
+  | own (n) (m : n ∈ r.under) : Leans h r n
+  | on (g n) (here : Here h g) (near : Near r.part g.part) (word : g.isWord) (more : Leans h r g.name) (m : n ∈ g.under) : Leans h r n
+/-! **And what a device writes about rights has the force that it should have.** RIGHTS-8, RIGHTS-33, RIGHTS-36 and RIGHTS-38 of today, asked of whoever decides. Each law has its own name, so that one can say of
+    something plainly bad that this law alone forbids it (`RanksBreak`). Without `Said`, `Able`, `Listed` and `Shared`, somebody could keep the others by letting no word count, by asking for lists that nobody can write, or by
+    saying that nothing ever ends anything.
+
+    Managers in ranks and managers who are all equal keep all nine, however many it takes and whether or not somebody owns the document. Where two dispute who manages, less is promised, and each law says what. Ranks never dispute. -/
+section
+variable (a : Deciding)
+/-- **Whoever may do something can also show that they may**, if they write it as a device does. Who manages can be changed only by somebody whose own place is not open. -/
+def Deciding.Cited : Prop := ∀ {h r x}, Timely h → a.now h r.who r.part x → (x = .manage → ¬ a.open_ h r.who r.part .manage) → a.Proper h r x → a.may h r x
+/-- **Whoever may say something can say it so that it counts**, if they say it as they should, and from where they stand (`q`). -/
+def Deciding.Said : Prop := ∀ {h s v x}, Timely h → s.body = .says v → v.takes = some x → x ≠ .settle → (∀ w y, ((∃ t q, v = .give w y t q) ∨ ∃ l, v = .stop w y l) → y.plain = true) →
+  a.now h s.who s.part x → (x = .manage → ¬ a.open_ h s.who s.part .manage) → a.Proper h s x → ∃ q, a.counts (.record (s.from_ q) :: h) (s.from_ q)
+/-- **There is somebody who can put anybody else out, and let anybody in**, however often they were put out before (RIGHTS-14, RIGHTS-36), and however much is open besides. It may take others who say the same. Nobody puts out whom the document belongs
+    to. And whoever was ever let in to manage, by somebody who could, may have every other right by that, also for what they did meanwhile. So for them it is the right to manage that has to be ended. Whoever is let in is there for certain then.
+
+    If the place of everybody who manages is open, there is nobody who can do this. -/
+def Deciding.Able : Prop := ∀ h p, Timely h → ∃ me, a.now h me p .manage ∧ (∃ d, a.acts h me d) ∧ ((∀ v, a.now h v p .manage → a.open_ h v p .manage) ∨ ¬ a.open_ h me p .manage ∧
+  ∀ s w x D on, s.who = me → s.part = a.saidIn p x → w ∉ me :: D → x.plain = true → a.Proper h s .manage → a.Others h p me D → (x = .manage → a.Enough h p me D) → (∀ d ∈ D, a.acts h d (on d)) →
+    (∀ ns, s.body = .says (.stop w x ns) → ¬ a.owner h p (some w) → (x = .manage ∨ ¬ a.Had h w .manage) →
+      ∃ q l, Agreeing D on (s.from_ q) l ∧ a.ends (l ++ .record (s.from_ q) :: h) (s.from_ q) w p x) ∧
+    ∀ t q', s.body = .says (.give w x t q') → ∃ q l, Agreeing D on (s.from_ q) l ∧ a.now (l ++ .record (s.from_ q) :: h) w p x ∧ ¬ a.open_ (l ++ .record (s.from_ q) :: h) w p x)
+/-- What an ending has to honour can be written down. -/
+def Deciding.Listed : Prop := ∀ h w p x, ∃ l : List Name, ∀ n, n ∈ l ↔ a.due h w p x n
+/-- **An ending that lists just what is due takes nothing that is here, and brings nothing back** (RIGHTS-8): acts, words, and what a newer release wrote. Whoever made it had heard everything, and if it ends that somebody manages, nothing about that is
+    open. If it holds for more parts than its own, what this person did in each of these stands on a list there, which is due as well.
+
+    What somebody lent falls with their own right, because it was theirs (RIGHTS-18). And what turns up later was not listed, so it does not count by this. If more is listed, a removal that had been refused can count again, and take what
+    others did. That is somebody's choice, and no promise is made. -/
+def Deciding.Spared : Prop := ∀ {h w p x s l}, Timely h → OneHead h → s.body = .says (.stop w x l) → s.part = p → a.saidIn p x = p → a.Proper h s .manage → (x = .manage → a.Undisputed h p) → (∀ n, n ∈ l ↔ a.due h w p x n) →
+  (∀ r, Head h r → r.who = w → r.part ≠ p → a.saidIn r.part x = p → a.may h r x → ∃ d m, Here h d ∧ a.acts h d.who d.device ∧ d.part = r.part ∧ d.body = .says (.stop w x m) ∧ r.name ∈ m ∧ a.due h w p x d.name) →
+  (∀ r y, Here h r ∧ ¬ r.isWord ∧ y.ofActs = true ∨ (∃ m, .newer r y m ∈ h) ∧ r.doc = home ∧ .record r ∉ h → (a.may (.record s :: h) r y ↔ a.may h r y)) ∧
+  (∀ r y, ¬ r.isWord → (∀ t, Head h t → t.name ≠ r.name) → a.may (.record s :: h) r y → a.may h r y) ∧
+  ∀ r, Here h r → (∀ v y, r.who = w → r.part = p → a.joint x y → r.body ≠ .says (.lend v y)) → (a.counts (.record s :: h) r ↔ a.counts h r)
+/-- **An ending holds against all that it does not honour**, until a permission for this names it that counts (RIGHTS-33). What somebody signs for themselves, or who may not, changes nothing about that. **Only what it honours is safe**, and not what whoever
+    made it had merely heard of. Otherwise nobody could throw out all that somebody did. And nobody is told any longer that this is undecided. -/
+def Deciding.Held : Prop := ∀ {h w p x s l}, s.body = .says (.stop w x l) → a.ends h s w p x → (∀ g, a.counts h g → (∃ y t q, a.joint x y ∧ g.body = .says (.give w y t q)) → s.name ∉ g.heard) →
+  ¬ a.now h w p x ∧ ¬ a.open_ h w p x ∧ ∀ r, r.who = w → r.part = p → ¬ Honoured h s r.name → ¬ a.may h r x
+/-- What is said to be ended together is. -/
+def Deciding.Shared : Prop := ∀ {x y}, a.joint x y → ∀ h s w p, a.ends h s w p x ↔ a.ends h s w p y
+/-- **Whoever is let in again joins as things stand.** A new permission brings back nothing that it does not openly take in, and nothing that does not name it (RIGHTS-36). If it is one to manage and takes in words, others may have
+    their rights by these. -/
+def Deciding.Joins : Prop := ∀ {h w x s t q}, Timely h → s.body = .says (.give w x t q) → a.Proper h s .manage → (x = .manage → a.Undisputed h s.part) → t = [] ∨ ¬ a.joint x .manage → ∀ r y, s.name ∉ r.told → r.name ∉ t → (a.may (.record s :: h) r y ↔ a.may h r y)
+/-- **Whoever ends a right, or gives one, need not have heard everything.** `Spared` and `Joins` are for whoever had. Alice has been on a train. She ends that Bob adds things, and lists all of his that she knows. Meanwhile Carol let Eve in to read, and
+    Alice had not heard of that. What she lists stays all the same: an ending takes only what that person did there under this right and what it does not list. And what rests on something that this person said. In the same way a permission brings back only
+    what it openly takes in or what names it. (Of every word that it lists it says that it had heard of it.) This compares the word with the same record if it said nothing, because it also tells who had heard of what (`mum`). It is for every right but that to manage. Who manages can change much by one word. -/
+def Deciding.Narrow : Prop := ∀ {h s w x}, ¬ a.joint x .manage →
+  (∀ {l}, s.body = .says (.stop w x l) → (∀ m, Here h m → m.isWord → m.name ∈ l → m.name ∈ s.heard) → ∀ r y, (r.who = w → r.part = s.part → a.joint x y → r.name ∈ l) → (∀ g, Here h g → g.who = w → ¬ Leans (.record s.mum :: h) r g.name) → a.may (.record s.mum :: h) r y → a.may (.record s :: h) r y) ∧
+  ∀ {t q}, s.body = .says (.give w x t q) → (∀ r, Head h r → r.name ≠ s.name ∧ s.name ∉ r.told) → ∀ r y, s.name ∉ r.told → r.name ∉ t → (a.may (.record s :: h) r y ↔ a.may (.record s.mum :: h) r y)
+end
 structure Deciding.Writes (a : Deciding) : Prop where
-  /-- Whoever may do something can also show that they may. -/
-  cited : ∀ {h w p x r}, a.now h w p x → r.who = w → r.part = p → a.acts h w r.device → ¬ Here h r → (∀ n ∈ a.cites h w p x, n ∈ r.under) →
-    (∀ s, a.counts h s → Near p s.part → s.name ∈ r.heard) → a.may h r x
-  /-- An ending that lists what is due takes nothing that counts. -/
-  spared : ∀ {h w p x s l}, s.body = .says (.stop w x l) → s.part = p → (∀ n, a.due h w p x n → n ∈ l) → ∀ r y, Here h r → a.may h r y → a.may (.record s :: h) r y
-  /-- An ending holds against all that it does not list, until a permission names it. -/
-  held : ∀ {h w p x s l}, s.body = .says (.stop w x l) → a.ends h s w p x → (∀ g, Here h g → (∃ t q, g.body = .says (.give w x t q)) → s.name ∉ g.heard) →
-    ¬ a.now h w p x ∧ ∀ r, r.who = w → r.part = p → r.name ∉ l → ¬ a.may h r x
+  cited : a.Cited
+  said : a.Said
+  able : a.Able
+  listed : a.Listed
+  spared : a.Spared
+  held : a.Held
+  shared : a.Shared
+  joins : a.Joins
+  narrow : a.Narrow
+
+/-! ### And what it says of itself is so
+
+    The laws above speak of what counts. A way of deciding also says which word has a say, which act is testimony, how much room there is, and that something is shut out. **The lines of the first layer promise only as much as these answers
+    leave.** Whoever says that every word has a say about everybody, or that every act is testimony, keeps all of them and promises nothing. So these laws are for whoever adds a way of deciding, as well. Each was once kept out by none of the
+    others (`Breaks30`). -/
+
+/-- **All that `r` was made under is here, and all that this was made under, and so on.** So nothing that it rests on is still on its way. `T` says which words are asked: those that are here, or only those that count. -/
+inductive Rooted (T : Record → Prop) : Record → Prop where
+  | mk (r) (found : Name → Record) (here : ∀ n ∈ r.under, T (found n) ∧ Near r.part (found n).part ∧ (found n).isWord ∧ (found n).name = n) (rest : ∀ n ∈ r.under, Rooted T (found n)) : Rooted T r
+theorem rooted_up {T U : Record → Prop} {r : Record} (up : ∀ g, T g → Near r.part g.part → g.isWord → U g) (x : Rooted T r) : Rooted U r := by
+  induction x with
+  | mk r found here rest ih =>
+    refine .mk r found (fun n m => ⟨up _ (here n m).1 (here n m).2.1 (here n m).2.2.1, (here n m).2⟩) fun n m => ih n m fun g t near w => up g t ?_ w
+    -- What is near to something near is near.
+    rcases (here n m).2.1 with e | e
+    · rw [e] at near; exact near
+    · rw [e] at near; exact .inr (near.elim id id)
+theorem leans_none {h : List Fact} {r : Record} (u : r.under = []) {n} (l : Leans h r n) : False := by
+  induction l with
+  | own _ m => rw [u] at m; cases m
+  | on _ _ _ _ _ _ _ ih => exact ih
+theorem rooted_near {h k : List Fact} {r : Record} (g : Agree r.part h k) : Rooted (Here h) r ↔ Rooted (Here k) r :=
+  ⟨rooted_up fun t here near _ => ⟨(g (.record t) ⟨here.2, near⟩).mp here.1, here.2⟩, rooted_up fun t here near _ => ⟨(g (.record t) ⟨here.2, near⟩).mpr here.1, here.2⟩⟩
+/-- One more record that `r` does not rest on brings nothing that it had waited for. -/
+theorem rooted_past {h : List Fact} {s r : Record} (no : s.isWord → ¬ Leans (.record s :: h) r s.name) : Rooted (Here (.record s :: h)) r ↔ Rooted (Here h) r := by
+  refine ⟨fun x => ?_, rooted_up fun g here _ _ => ⟨.tail _ here.1, here.2⟩⟩
+  have go : ∀ {q}, Rooted (Here (.record s :: h)) q → (q = r ∨ Here (.record s :: h) q ∧ Near r.part q.part ∧ q.isWord ∧ Leans (.record s :: h) r q.name) → Rooted (Here h) q := fun {q} x => by
+    induction x with
+    | mk q found here rest ih =>
+      intro i
+      have lean : ∀ n ∈ q.under, Leans (.record s :: h) r n := fun n m => i.elim (fun e => .own n (e ▸ m)) fun ⟨a, b, c, d⟩ => .on q n a b c d m
+      have near : ∀ n ∈ q.under, Near r.part (found n).part := fun n m => by
+        rcases i with e | ⟨_, b, _⟩
+        · exact e ▸ (here n m).2.1
+        · rcases (here n m).2.1 with e | e
+          · rw [e]; exact b
+          · exact .inr e
+      refine .mk q found (fun n m => ⟨⟨(List.mem_cons.mp (here n m).1.1).resolve_left fun e => ?_, (here n m).1.2⟩, (here n m).2⟩) fun n m => ih n m (.inr ⟨(here n m).1, near n m, (here n m).2.2.1, by rw [(here n m).2.2.2]; exact lean n m⟩)
+      have e : found n = s := by cases e; rfl
+      have name : n = s.name := by rw [← (here n m).2.2.2, e]
+      exact no (e ▸ (here n m).2.2.1) (name ▸ lean n m)
+  exact go x (.inl rfl)
+/-- It is about rights at all, and not about how things stand. -/
+def Word.rules : Word → Bool
+  | .declare .. | .terms .. | .duty .. | .freed _ | .relay _ | .point _ | .settle .. | .keep _ | .close .. | .reopen _ | .prefer _ | .award .. | .lapse _ | .final _ | .shown .. | .letGo _ | .today _ | .heardOf _ | .account ..
+  | .dropping _ | .objects _ | .raise .. => false
+  | _ => true
+/-- **What a word about rights may be about, to have a say about `w`**: a right of theirs, or who manages, because whatever anybody was given rests on that. What the words of other layers may do is for these. -/
+def Deciding.Aims (a : Deciding) (w : Who) : Word → Prop
+  | .give q y _ _ | .stop q y _ | .lend q y => q = w ∨ y = .manage ∨ a.joint y .manage
+  | v => v.rules = true
+/-- It is here, it is about rights, and whoever made it began the document or was once let in to manage, by somebody who could do that. -/
+def Deciding.Moves (a : Deciding) (h : List Fact) (s : Record) : Prop := Here h s ∧ (∃ v, s.body = .says v ∧ v.rules = true) ∧ a.Had h s.who .manage
+/-- It neither ends that somebody manages, nor hands anything over, nor says that a device is somebody's. -/
+def Record.mild (s : Record) : Prop := ∀ v, s.body = .says v → match v with | .stop _ .manage _ | .hand .. | .letIn .. => False | _ => True
+/-- **Somebody who could have a say has said that they are out**, or two such people have signed the same list of managers, and they are not on it. -/
+def Deciding.Against (a : Deciding) (h : List Fact) (w : Who) : Prop := (∃ s y l, a.Moves h s ∧ a.joint .manage y ∧ s.body = .says (.stop w y l)) ∨
+  ∃ s t q q' m m' l, a.Moves h s ∧ a.Moves h t ∧ s.who ≠ t.who ∧ s.body = .says (.give q .manage m l) ∧ t.body = .says (.give q' .manage m' l) ∧ l ≠ [] ∧ w ∉ l
+/-- **Nobody ever spoke against them, nor against whoever let them in**, and so on up to those with whom the document began. They were let in by as many as it takes, the last of whom had heard the others, by words that count. Each of these had heard by what they
+    are there themselves. That is what stands second here. -/
+inductive Deciding.Unopposed (a : Deciding) (h : List Fact) (p : Part) : Who → Option Record → Prop where
+  | first (w) (is : a.now [] w p .manage) (no : ¬ a.Against h w) : a.Unopposed h p w none
+  | given (g l w) (by_ : Record → Option Record) (each : ∀ s ∈ g :: l, a.counts h s ∧ s.part = a.saidIn p .manage ∧ ∃ t, s.body = .says (.give w .manage t [])) (many : a.takes ≤ l.length + 1) (nd : ((g :: l).map (·.who)).Nodup)
+      (heard : ∀ s ∈ l, g.heeds s) (knew : ∀ s ∈ g :: l, ∀ b, by_ s = some b → s.heeds b) (so : ∀ s ∈ g :: l, a.Unopposed h p s.who (by_ s)) (no : ¬ a.Against h w) : a.Unopposed h p w (some g)
+/-- Whose the document was at the beginning, or to whom such a person handed it. -/
+inductive Deciding.Heir (a : Deciding) (h : List Fact) (p : Part) : Who → Prop where
+  | first (w) (is : a.owner [] p (some w)) : a.Heir h p w
+  | handed (s w k l) (here : Here h s) (b : s.body = .says (.hand w k l)) (by_ : a.Heir h p s.who) : a.Heir h p w
+/-- The same record, if its maker had heard of that one as well. -/
+def Record.hearing (r s : Record) : Record := { r with heard := s.name :: r.heard }
+/-- Of two words that are here its maker had heard of one, and not of the other. -/
+def Tells (h : List Fact) (x : Record) : Prop := ∃ s t, Here h s ∧ Here h t ∧ s.isWord ∧ t.isWord ∧ x.heeds s ∧ ¬ x.heeds t
+structure Deciding.Frank (a : Deciding) : Prop where
+  /-- **Whoever may add something has room for it**, unless somebody has said how much of theirs is kept. -/
+  room : ∀ {h w p}, a.now h w p .add → (∀ s n, Here h s → s.body ≠ .says (.raise w n)) → 0 < a.most h w p
+  /-- No act changes how much of anybody's is kept. A word does so only if it says just that of this very person, or if it gives them something, and then there is more. -/
+  measured : ∀ {h x w p}, a.most (.record x :: h) w p ≠ a.most h w p → (∃ n, x.body = .says (.raise w n)) ∨ ∃ v, x.body = .says v ∧ v.gives w ∧ a.most h w p < a.most (.record x :: h) w p
+  /-- An act is testimony only if two words were said of which its maker had heard one and not the other. Otherwise anybody's letter could be said to matter to everybody's rights, and `GO_1` would promise nothing. -/
+  testimony : ∀ {h x}, ¬ x.isWord → a.tells h x → Tells h x
+  /-- And whoever tells something that way once managed, or somebody who did names that very record. Otherwise a word that does not count could still give somebody a right, or take one from them: `idle` leaves out what tells something. -/
+  stranger : ∀ {h x}, a.tells h x → a.Had h x.who .manage ∨ ∃ n, a.Moves h n ∧ x.name ∈ n.told
+  /-- A word has a say about somebody only if it is about them, or about who manages, or if what they did rests on it, or if it is testimony itself. So no award, no closing and nobody else's permission has one. -/
+  about : ∀ {h s r x}, s.isWord → a.say h s r x → (∃ v, s.body = .says v ∧ a.Aims r.who v) ∨ Leans (.record s :: h) r s.name ∨ Tells h s
+  /-- **What somebody may do they have from the beginning, or from a word that gives them that right, by somebody who once had the right to say it.** So whoever was let in to add things cannot erase what others wrote, also not by signing that they may. -/
+  source : ∀ {h}, (∀ {w p x}, a.now h w p x → a.Had h w x ∨ x = .read ∧ a.anyone p) ∧ ∀ {r x}, a.may h r x → a.Had h r.who x ∨ x = .read ∧ a.anyone r.part
+  /-- **What has not come yet is no ground.** If somebody is said to have no right, all that the record rests on is here, or somebody ended something that has a say about it. -/
+  patient : ∀ {h r x}, x.plain = true → a.out h r x → Rooted (Here h) r ∨ ∃ s w y l, Here h s ∧ s.body = .says (.stop w y l) ∧ a.say h s r x
+  /-- **And an ending is one.** Whoever was put out, and signs under what they once had, on a device of theirs, is told that they may not, and not that something is on its way. -/
+  over : ∀ {h s r x}, a.acts h r.who r.device → a.ends h s r.who r.part x → ¬ Honoured h s r.name → ¬ a.may h r x → Rooted (a.counts h) r →
+    (r.under = [] ∨ ∃ g t l, a.counts h g ∧ g.part = s.part ∧ g.name ∈ r.under ∧ g.body = .says (.give r.who x t l)) → a.out h r x
+  /-- Somebody can manage, and has a device to do it with. Otherwise nothing is sealed to anybody, and no word about rights is ever said as it should be. -/
+  housed : ∀ h, ∃ w d, a.now h w everywhere .manage ∧ a.acts h w d
+  /-- Nobody else says whose device something is, but by a word that counts and that gives this person something, such as letting them in. -/
+  mine : ∀ {h s w d}, s.who ≠ w → ¬ (a.acts (.record s :: h) w d ↔ a.acts h w d) → a.counts (.record s :: h) s ∧ Favours (.record s :: h) s w
+  /-- Whose the document is has an answer, and that follows from that part as well. **It is nobody's but theirs whose it was at the beginning, or to whom such a person handed it.** Otherwise somebody could be let in, and from then on it is theirs, and nobody can put them out. -/
+  whose : (∀ {p h k}, Agree p h k → ∀ o, a.owner h p o ↔ a.owner k p o) ∧ (∀ h p, Timely h → ∃ o, a.owner h p o) ∧ ∀ {h p w}, a.owner h p (some w) → a.Heir h p w
+  /-- **If something is open about who manages, or whose the document is, two words were said apart, each by somebody who could have a say in that.** Otherwise a stranger could sign two words and nobody could be put out any more, because less is promised where something is open. -/
+  cause : ∀ {h p}, (∃ w, a.open_ h w p .manage) ∨ (∃ o o', a.owner h p o ∧ a.owner h p o' ∧ o ≠ o') → ∃ s t, a.Moves h s ∧ a.Moves h t ∧ s ≠ t ∧ (s.heeds t ↔ t.heeds s)
+  /-- **And most of the time nothing is.** One word by somebody who had heard everything opens nothing, whatever it says. Two that were said apart open nothing either where one manager is enough, unless one of them ends that somebody manages, or hands the
+      document over. So a document cannot be frozen by people who only let others in, or type. (To say that a device is one's own can make evidence of what it had signed before. That is left out.) -/
+  calm : ∀ {h p}, Timely h → a.Undisputed h p → (∀ s x, a.Proper h s x → (∀ d k, s.body ≠ .says (.letIn d k)) → a.Undisputed (.record s :: h) p) ∧
+    ∀ s t x y, a.takes ≤ 1 → a.Proper h s x → a.Proper h t y → s.name ∉ t.told → t.name ∉ s.told → s.mild → t.mild → a.Undisputed (.record t :: .record s :: h) p
+  /-- **A dispute is shown.** Nothing was open. Then two who manage each said that the other is out, and neither had heard of the other's word. Each of the two words alone would have done it. So nobody can say who was first, and the places of both are open.
+      Otherwise an application would show two managers, or one, as if nothing had happened, and nobody would know that somebody has to decide. -/
+  shown : ∀ {h s t p l m}, Timely h → a.Undisputed h p → s.who ≠ t.who → s.body = .says (.stop t.who .manage l) → t.body = .says (.stop s.who .manage m) → s.part = a.saidIn p .manage → t.part = a.saidIn p .manage →
+    a.Proper h s .manage → a.Proper h t .manage → s.name ∉ t.told → t.name ∉ s.told → a.ends (.record s :: h) s t.who p .manage → a.ends (.record t :: h) t s.who p .manage →
+    a.open_ (.record t :: .record s :: h) s.who p .manage ∧ a.open_ (.record t :: .record s :: h) t.who p .manage
+  /-- **And whatever else depends on which of two endings came first is shown as well**, also where it takes several. Alice and Bob have put Carol out. Carol and Dave, who had not heard of that, have put Alice out. So one says that somebody is out, and another
+      that somebody else is. Take each of the two orders by itself: the second one had heard of the first. If somebody manages in the one case and not in the other, their place is open. (An owner is believed about what came first. So it is asked where neither
+      of the two is that.) Where managers have ranks it makes no difference which came first. -/
+  turns : ∀ {h s t p q u l m v}, Timely h → a.Undisputed h p → s.body = .says (.stop q .manage l) → t.body = .says (.stop u .manage m) → q ≠ u → s.part = a.saidIn p .manage → t.part = a.saidIn p .manage →
+    a.Proper h s .manage → a.Proper h t .manage → s.name ∉ t.told → t.name ∉ s.told → s.name ≠ t.name → ¬ a.owner h p (some s.who) → ¬ a.owner h p (some t.who) →
+    ¬ (a.now (.record (t.hearing s) :: .record s :: h) v p .manage ↔ a.now (.record (s.hearing t) :: .record t :: h) v p .manage) → a.open_ (.record t :: .record s :: h) v p .manage
+  /-- **Whoever nobody ever spoke against is there for certain**, whatever others dispute among themselves. Otherwise the first two words that cross could leave everybody's place open for ever, and then nobody could be put out or let in any more, because `Able` asks for
+      somebody whose place is certain. So as long as nobody has spoken against Carol, there is somebody who can end the quarrel of Alice and Bob. -/
+  certain : ∀ {h p w o}, Timely h → a.Unopposed h p w o → a.now h w p .manage ∧ ¬ a.open_ h w p .manage
+  /-- **And there is always a way out.** Those who manage, or whose place is open, say of each other that they stay, each on the device that `on` names. After that it is open no longer who manages. So a document is stuck only as long as one of them does not want to go
+      on with the others, or cannot be found. -/
+  mends : ∀ {h p} (on : Who → Device), Timely h → (∀ w, a.now h w p .manage ∨ a.open_ h w p .manage → a.acts h w (on w)) →
+    ∃ l : List Record, (∀ s ∈ l, s.doc = home ∧ s.device = on s.who ∧ (a.now h s.who p .manage ∨ a.open_ h s.who p .manage) ∧ ∃ v, s.body = .says (.give v .manage [] [])) ∧ ∀ w, ¬ a.open_ (l.map .record ++ h) w p .manage
+/-- **Nobody does anything in somebody else's name.** A record says for whom it was signed, and by which device, and only the second is certain. So a device is somebody's only if the beginning names it for them (`named`), or if they let it in, or if it is
+    the one with which they came in, or began again. And if a device never was theirs, by any part of what is here, nothing that it signs for them is allowed, unless a word openly takes that in. **Ranks and equals by themselves do
+    not keep this law** (`nobody_asks_whose_device`): Mallory writes "Alice" into what he signs, and is Alice. With `devices` in front of them they do, and keep all the others (`both_with_devices`). Without that, whatever is promised of somebody is
+    promised of the name that a record states. -/
+def Deciding.Owned (a : Deciding) (named : Who → Device → Prop) : Prop :=
+  (∀ {h w d}, a.acts h w d → named w d ∨ ∃ s, Here h s ∧ s.who = w ∧ ((∃ k, s.body = .says (.letIn d k)) ∨ s.device = d ∧ ((∃ i c k, s.body = .says (.useOf i c k)) ∨ ∃ z l, s.body = .says (.begin_ z l)))) ∧
+  ∀ {h r x}, a.may h r x → (∃ k : List Fact, (∀ f ∈ k, f ∈ h) ∧ a.acts k r.who r.device) ∨ ∃ s w y t l, a.counts h s ∧ s.body = .says (.give w y t l) ∧ r.name ∈ t
 
 /-! ## Places in a text
 
@@ -231,21 +522,24 @@ theorem ledger_lawful : ledger.Lawful where
 inductive Reach {S : Type} (wraps : S → S → Prop) (has : S → Prop) : S → Prop where
   | own (k) (h : has k) : Reach wraps has k
   | through (k m) (r : Reach wraps has k) (w : wraps k m) : Reach wraps has m
-/-- This word ends somebody's reading here, or that of a device. -/
-def Word.endsReading : Word → Bool | .stop _ x _ => x == .read | .shut .. | .leave .. | .begin_ .. | .hand .. | .withdraw .. => true | _ => false
-def Endings (a : Deciding) (h : List Fact) (p : Part) (n : Name) : Prop := ∃ s w, a.counts h s ∧ Near p s.part ∧ s.name = n ∧ s.body = .says w ∧ w.endsReading = true
-/-- `key h p` is what somebody who has heard `h` seals a message for part `p` under. `given h w` are the secrets that somebody was given for reading, up to when they had heard `h`.
+/-- This word ends somebody's reading here, or their looking at what was deleted, or that of a device, or of whoever has an old key. **Or it ends that they manage**: where all managers are equal, whoever no longer manages may no longer read
+    either, unless somebody gave them that right by itself. Where managers have ranks the two are apart, and to wait for one ending more does no harm. -/
+def Word.endsReading : Word → Bool | .stop _ x _ => x.sees || x == .manage | .shut .. | .leave .. | .begin_ .. | .hand .. | .withdraw .. | .renew .. => true | _ => false
+/-- **An ending that everybody has to hear of.** It counts. And if it is one that anybody may say of themselves, such as that they leave, there was something to end: by what they had heard, they had some right there. Otherwise a stranger
+    signs "I leave", shows it to Alice alone, and Bob, who has every right, can open nothing any more that she writes. -/
+def Endings (a : Deciding) (h : List Fact) (p : Part) (n : Name) : Prop := ∃ s w, a.counts h s ∧ Near p s.part ∧ s.name = n ∧ s.body = .says w ∧ w.endsReading = true ∧ (w.takes = none → ∃ x, a.now (asHeard s h) s.who p x)
+/-- `key h me p` is what `me`, who has heard `h`, seals a message for part `p` under. `given h w` are the secrets that somebody was given for reading, up to when they had heard `h`.
     A `Key` in a message is the number of such a secret. That whoever lacks it learns nothing but `Sight` is assumed. -/
 structure Sealing where
   Secret : Type
-  key : List Fact → Part → Secret
+  key : List Fact → (me : Who) → Part → Secret
   given : List Fact → Who → Secret → Prop
   wraps : Secret → Secret → Prop
 structure Sealing.Lawful (a : Deciding) (s : Sealing) : Prop where
-  /-- Whoever may read the part, by what the sealer had heard, and has heard the same, can open it (SECRET-26, GO-20). -/
-  opens : ∀ h k w p, Same h k → a.now h w p .read → Reach s.wraps (s.given k w) (s.key h p)
+  /-- Whoever `me` seals to (`Deciding.sealsTo`), and has heard the same, can open it (SECRET-26, GO-20). -/
+  opens : ∀ h k me w p, Same h k → a.sealsTo h me w p → Reach s.wraps (s.given k w) (s.key h me p)
   /-- People who put together all that they were ever given cannot open what somebody sealed who had heard of an ending of which none of them had heard while they could read
       there (SECRET-9, SECRET-17). -/
-  shut : ∀ (group : List Fact → Who → Prop) h p, (∀ k w, group k w → ¬ ∀ n, Endings a h p n ↔ Endings a k p n) →
-    ¬ Reach s.wraps (fun x => ∃ k w, group k w ∧ s.given k w x) (s.key h p)
+  shut : ∀ (group : List Fact → Who → Prop) h me p, (∀ k w, group k w → ¬ ∀ n, Endings a h p n ↔ Endings a k p n) →
+    ¬ Reach s.wraps (fun x => ∃ k w, group k w ∧ s.given k w x) (s.key h me p)
 end Ecrdt.One

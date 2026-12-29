@@ -178,7 +178,9 @@ inductive Word where
   | settle (point : Option Name) (lists : List Name)
   /-- The application keeps the document as it stood at that point. -/
   | keep (point : Name)
-  /-- Nothing new in there, or in what it holds, or in the whole part. What is listed stays. -/
+  /-- Nothing new in there, or in what it holds, or in the whole part. What is listed stays. **`holds` names all that must not come back or go away**: what lies in it, at any depth, what was deleted from it, and each move
+      that took something out of it. Otherwise Bob takes back the deletion of a wrong receipt, names only that receipt and its deletion, and it is in the closed accounts again. A closing says this by itself, because nobody who
+      is given one can ask where things are, and so that nobody else can keep something out by saying that it once lay in there. -/
   | close (box : Option Id) (holds : List Id) (lists : List Name)
   | reopen (closing : Name)
   /-- Of two closings, two handings over or two versions made apart, this one. -/
@@ -232,8 +234,10 @@ structure Record where
   /-- How many records this person had made in this part before it. -/
   count : Nat := 0
   /-- What competes, such as two moves of one card, two values or two colours, stands in the order of these numbers, and then of the names. `line` is one more than that
-      of `above`: the highest about the same thing that its device had, shown to its author or not. So whoever changes something sees their own change (TYPE-14). It is 0 where
-      nothing competes, as for a typed letter. Everybody can check it, one record after another, so nobody can claim a number that is out of reach (COST-8).
+      of `above`: the highest about the same thing that its device had, shown to its author or not, **among those whose own number it could check**, one record after another
+      down to 0 or to something settled. So whoever changes something sees their own change (TYPE-14). A number that stands on something missing or false is left out. Otherwise Mallory
+      signs a false one, half of what it stands on arrives, and Alice's own change waits for the other half and then falls with it (GO-5). It is 0 where nothing competes, as for a typed
+      letter. Everybody can check it, so nobody can claim a number that is out of reach (COST-8).
       **For a move the same thing is not enough.** `above` is then the highest among what put that thing where it is, what put the box there into which it goes, and what put all
       that is around that box there. Otherwise somebody who takes one folder out of another, and then puts that other one into it, loses the second step, although nobody else did
       anything (TYPE_2). -/
@@ -255,6 +259,9 @@ structure Record where
   claims : Option Claim := none
   /-- It says that it undoes its author's own work. -/
   undoes : Bool := false
+  /-- What whoever decides wants a word to say about its maker, such as how high they stand. Nothing outside `Deciding` reads it. A permission says that in its own `place`, because
+      it also says how high it puts somebody. Without this nobody but whoever stands first could end anything where managers have ranks. -/
+  place : List Nat := []
   body : Body := .does []
   deriving DecidableEq, Repr, Inhabited
 
@@ -278,8 +285,9 @@ inductive Fact where
   /-- A record in a form that this release cannot read. Its head can be read, and so can by what right it was made, and which records it may take back (EVOLVE-12). -/
   | newer (head : Record) (by_ : Right) (concerns : List Name)
   | secret (k : Key)
-  /-- Half a word that somebody is typing, or a cursor. It has no name, so nothing can refer to it, and it is evidence of nothing (EDIT-17). -/
-  | live (by_ : Device) (part : Part) (c : Content)
+  /-- Half a word that somebody is typing, or a cursor. It has no name, so nothing can refer to it, and it is evidence of nothing (EDIT-17). `turn` grows with each one that this device sends for that part, so the next takes the
+      place of the last. Without it what somebody took back after two seconds would stay on every screen. -/
+  | live (by_ : Device) (part : Part) (turn : Nat) (c : Content)
   /-- Damage. -/
   | junk (n : Nat)
   deriving DecidableEq, Repr, Inhabited
@@ -363,7 +371,7 @@ inductive Event where
   | key (k : Key)
   /-- The application says that this box is up to date on the screen, in this window (EDIT-14). -/
   | shown (window : Nat) (part : Part) (box : Option Id)
-  /-- Request number `no`. `draw` is the chance that goes into names and locks. -/
+  /-- Request number `no`. `draw` is the chance that goes into names and locks. The first record that is made for it has that very name, and if there are more, such as one in each of two parts, the others get theirs from the same chance. -/
   | asks (window no : Nat) (q : Request) (draw : Name)
   /-- The device looks at its own clock. That can hide something from its owner and decides nothing for anybody (FORGET-24). -/
   | clock (d : Day)
@@ -507,6 +515,10 @@ structure Library where
   opens : State → Message → Bool
   /- Rights and people. -/
   may : State → Who → Part → Right → Bool
+  /-- That is disputed: people said things apart about it, and nobody can say yet what holds. `may` is what holds meanwhile. Two managers who are equal put each other out. Without this an application could not show that anybody has
+      to decide something. Where managers have ranks nothing is ever open. -/
+  open_ : State → Who → Part → Right → Bool
+  /-- Whether this device seals something new about that part to that device of theirs. -/
   sealsTo : State → Part → Device → Who → Bool
   /-- Who may ever have been able to read this (APP-8, SECRET-39). -/
   everRead : State → Id → Who → Bool
@@ -582,8 +594,9 @@ def Record.follows (r : Record) : List Id := r.effects.flatMap fun e => if e.doe
 def Record.names (r : Record) : List Name := r.needs ++ ((r.ids ++ r.saw).map (·.act)).filter (· != r.name) ++ r.above.toList
 /-- It is this record, or this record names it. -/
 def Record.near (r : Record) (n : Name) : Prop := n = r.name ∨ n ∈ r.names
-/-- The records that its author had seen something of, going by what it says. What had only come in behind the screen is not among them. -/
-def Record.seen (r : Record) : List Name := r.needs ++ ((r.ids ++ r.saw).map (·.act)).filter (· != r.name)
+/-- The records that its author had seen something of, going by what it says: also the one that it came after, and what this person had done themselves to the things that it is about. What had only come in behind the screen is not
+    among them. Without the last two Alice would lose the room that she has taken "if nobody else did anything with it" by typing a comment there. -/
+def Record.seen (r : Record) : List Name := r.needs ++ ((r.ids ++ r.saw).map (·.act)).filter (· != r.name) ++ r.after.toList ++ r.past.map (·.2)
 
 /-! ## What is assumed of all that exists -/
 

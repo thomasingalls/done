@@ -55,7 +55,8 @@ theorem went1_then {G : S → Prop} {asked : Who → Prop} {D : S → Prop} (sub
       · simp only [Roll.says, or_, ex, d, ne_eq, reduceCtorEq, or_false, h.has, Does.out.injEq]
         exact ⟨fun ⟨x, y, z⟩ => ⟨y, z, fun e => x e.symm⟩, fun ⟨y, z, x⟩ => ⟨fun e => x e.symm, y, z⟩⟩
       · have k : ¬ w.knows v n := unheard v n a vn fun e => b (.inr e)
-        simp only [or_, d, ne_eq, Does.out.injEq, k, imp_false]
+        have k' : ¬ w.knows n v := unheard n v vn a fun e => b (.inr e.symm)
+        simp only [or_, d, ne_eq, Does.out.injEq, k, k', and_false, or_false, imp_false]
         exact and_congr (h.clear q v a (old b)) ⟨fun x e => x e.symm, fun x e => x e.symm⟩
     · -- then somebody else has put them out already
       have : ¬ ∀ v, D v → w.does v ≠ .out p := fun x => c (by unfold Works May; rw [d]; exact ⟨⟨h.may n vn nd, .inl ((h.has p).mpr ⟨.inl lp, x⟩), ⟨_, ne, me⟩, fun o => absurd o (h.nobody _)⟩, .inr en⟩)
@@ -245,10 +246,10 @@ theorem quarrel (simple : w.Simple) (few : Few A) (ground : Grounded w A) (h : S
     intro G x y lx ly ne dx dy
     have w1 : Works w G L (start w L).roll x := by
       unfold Works May; rw [dx]; exact ⟨⟨lx, .inl ly, ⟨_, ne, lx⟩, fun o => absurd o (start_nobody simple.nobody L _)⟩, .inr (enough_one simple.one _ _)⟩
-    have r1 : Roll.then_ w G L (start w L).roll x = ((start w L).roll.says w x).with_ w x := then_works w1
-    have no : ¬ Works w G L (((start w L).roll.says w x).with_ w x) y := by unfold Works May; rw [dy]; unfold Roll.with_; rw [dx]; exact fun h => h.1.1.1 rfl
+    have r1 : Roll.then_ w G L (start w L).roll x = ((start w L).roll.says w x).with_ w G L x := then_works w1
+    have no : ¬ Works w G L (((start w L).roll.says w x).with_ w G L x) y := by unfold Works May; rw [dy]; unfold Roll.with_; rw [dx]; exact fun h => h.1.1.1 rfl
     rw [List.foldl_cons, List.foldl_cons, List.foldl_nil, r1, then_not no]
-    show ((Roll.says w (start w L).roll x).with_ w x).has = _
+    show ((Roll.says w (start w L).roll x).with_ w G L x).has = _
     unfold Roll.with_; rw [dx]; exact funext fun p => propext And.comm
   have orders : ∀ o, Reads w F o ↔ o = [x, y] ∨ o = [y, x] := by
     intro o; constructor

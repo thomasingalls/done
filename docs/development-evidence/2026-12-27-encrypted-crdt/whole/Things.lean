@@ -118,16 +118,28 @@ abbrev In1 : Id → Id → Prop := Within (Lies1 K c)
 
 /-! ## What is on view -/
 
-/-- Whoever made or changed something by the record `n` had seen something of the act `d`. -/
-def KnewOf (n d : Name) : Prop := ∃ r, c.there r ∧ r.name = n ∧ d ∈ r.saw.map (·.act)
+/-- Whoever made or changed something by the record `n` had seen something of the act `d`, or of something whose maker had seen that. So whoever names the last clearing of a list knows of all before it, and a list that is cleared
+    every evening does not make every later letter longer. -/
+inductive KnewOf : Name → Name → Prop where
+  | saw (r d) (is : c.there r) (m : d ∈ r.saw.map (·.act)) : KnewOf r.name d
+  | through (r e d) (is : c.there r) (m : e ∈ r.saw.map (·.act)) (more : KnewOf e d) : KnewOf r.name d
+/-- `i` lies in the box `b`, or in a box in it, and nobody who put it there, or put what it lies in there, had seen anything of `d`. **What counts is who put it there, and not who made it.** Otherwise a list that was once cleared
+    would swallow every old card that is moved into it, for ever. -/
+inductive Unaware (d : Name) : Id → Id → Prop where
+  | here (i m b) (at_ : Lies1 K c i m) (box : m.spot.box = some b) (no : ¬ KnewOf c m.at_.act d) : Unaware d i b
+  | up (i m x b) (at_ : Lies1 K c i m) (box : m.spot.box = some x) (no : ¬ KnewOf c m.at_.act d) (more : Unaware d x b) : Unaware d i b
+/-- Into this box something was put by the putting `p`. -/
+def IntoBox (p : Id) (b : Option Id) : Prop := ∃ r e s, c.there r ∧ r.name = p.act ∧ r.effects[p.nth]? = some e ∧ e.does.spot = some s ∧ s.box = b
+/-- `i` stands between these two now, in the same text, and whoever put it there had not seen anything of `d`. -/
+def Amid (d : Name) (x : Id × Id) (i : Id) : Prop := ∃ m, Lies1 K c i m ∧ ¬ KnewOf c m.at_.act d ∧ IntoBox c x.1 m.spot.box ∧
+  ∃ q q1 q2, PlaceOf o c m.at_ q ∧ PlaceOf o c x.1 q1 ∧ PlaceOf o c x.2 q2 ∧ o.before q1 q ∧ o.before q q2
 /-- The two were made in one box, with one label (SET-2, TYPE-11). -/
 def SameLabel (i j : Id) : Prop := ∃ r n e s r' n' e' s' l, i = ⟨r.name, n⟩ ∧ j = ⟨r'.name, n'⟩ ∧ c.there r ∧ c.there r' ∧ r.effects[n]? = some e ∧ r'.effects[n']? = some e' ∧
   e.does.spot = some s ∧ e'.does.spot = some s' ∧ s.box = s'.box ∧ e.label = some l ∧ e'.label = some l
 /-- Effect `d` of an act that counts covers `i`: it names it, or openly covers what others put into a box or a stretch or under a label, and whoever put this there had not seen
     the deletion. `how` picks deletions or erasures. -/
 def Covers (how : Scope → Does) (d i : Id) : Prop := ∃ r n e s, d = ⟨r.name, n⟩ ∧ Did c r n e ∧ e.does = how s ∧
-  (i ∈ s.these ∨ ¬ KnewOf c i.act r.name ∧ ((∃ b ∈ s.within, In1 K c i b) ∨ (∃ b ∈ s.alike, SameLabel c b i) ∨
-    ∃ x ∈ s.between, ∃ q q1 q2, PlaceOf o c i q ∧ PlaceOf o c x.1 q1 ∧ PlaceOf o c x.2 q2 ∧ o.before q1 q ∧ o.before q q2))
+  (i ∈ s.these ∨ (∃ b ∈ s.within, Unaware K c r.name i b) ∨ (¬ KnewOf c i.act r.name ∧ ∃ b ∈ s.alike, SameLabel c b i) ∨ ∃ x ∈ s.between, Amid K o c r.name x i)
 /-- Whoever did `d` may do that to what others made, or nothing that others made lies in `i`. **Somebody who may only add things does not take away what others put into their box.**
     What they wrote themselves goes all the same (`Veiled`, `Blanked`), and the box stays for the sake of what lies in it. -/
 def Whole (x : Right) (d i : Id) : Prop := ∀ r, c.there r → r.name = d.act → c.may r x ∨ ∀ y w k, In1 K c y i → MadeBy c.there y w k → w = r.who

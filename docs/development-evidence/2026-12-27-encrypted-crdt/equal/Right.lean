@@ -105,7 +105,19 @@ theorem works_iff {g : List Said} {asked : List Who} (nd : asked.Nodup) (n : Sai
         exact ⟨fun x o' y => by rw [h.owner, e] at y; cases y; exact x, fun x => x o ((h.owner o).mpr e)⟩
   | hand p => exact may_iff (ch := ch) h n
   | nothing => simp
-theorem with_rep (n : Said) : Rep (r.with_ n) (R.with_ (w ch) n) := by
+theorem gone_iff {who : List Who} {L : Who → Prop} (hl : L = (· ∈ who)) {l : List Said} {P : Said → Prop} (lp : ∀ u, u ∈ l ↔ P u) (n m : Said) : gone_ ch who l r n m = true ↔ Gone (w ch) L P R n m := by
+  subst hl
+  have pn : (l.contains n && n.by_ != m.by_ || n.does == .out n.by_) = true ↔ P n ∧ n.by_ ≠ m.by_ ∨ n.does = .out n.by_ := by rw [Bool.or_eq_true, Bool.and_eq_true, List.contains_iff_mem, lp, beq_iff_eq, bne_iff_ne]
+  have many := many_iff (k := ch.takes) (l := who) (yes := each ((l.filter fun u => u.does == n.does && n.knows u && !u.spares m).map (·.by_))) (each_nodup _)
+    (P := fun p => ∃ u, P u ∧ u.by_ = p ∧ u.does = n.does ∧ n.knows u = true ∧ ¬ u.spares m = true) fun p => by
+      rw [each_mem]; simp only [List.mem_map, List.mem_filter, Bool.and_eq_true, beq_iff_eq, lp, Bool.not_eq_true', ← Bool.not_eq_true]
+      exact ⟨fun ⟨m, ⟨a, ⟨b, c⟩, x⟩, d⟩ => ⟨m, a, d, b, c, x⟩, fun ⟨m, a, d, b, c, x⟩ => ⟨m, ⟨a, ⟨b, c⟩, x⟩, d⟩⟩
+  unfold gone_ Gone
+  show _ ↔ (P n ∧ n.by_ ≠ m.by_ ∨ n.does = .out n.by_ → ¬ n.spares m = true) ∧ (m.knows n = true ∨ n.does = .out n.by_ ∨ P n ∧ R.owner n.by_ ∧ ¬ n.spares m = true ∨ Many ch.takes (· ∈ who) fun p => ∃ u, P u ∧ u.by_ = p ∧ u.does = n.does ∧ n.knows u = true ∧ ¬ u.spares m = true)
+  rw [Bool.and_eq_true]; refine and_congr ?_ ?_
+  · rw [Bool.or_eq_true, Bool.not_eq_true', ← Bool.not_eq_true, pn, Bool.not_eq_true', ← Bool.not_eq_true]; exact ⟨fun x y => x.resolve_left fun k => k y, fun x => (Classical.em _).symm.imp id x⟩
+  · rw [← many]; simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem, lp, h.owner, Bool.not_eq_true', ← Bool.not_eq_true, or_assoc, and_assoc]
+theorem with_rep (g : List Said) (asked : List Who) (n : Said) : Rep (r.with_ ch g asked n) (R.with_ (w ch) (· ∈ g) (· ∈ asked) n) := by
   unfold Roll.with_ Equal.Roll.with_; show Rep _ (match n.does with | .in_ _ => _ | .out _ => _ | .these _ => _ | .hand _ => _ | .nothing => _)
   have ow : ∀ (P : Who → Bool) (p : Who), r.owner.filter P = some p ↔ P p = true ∧ r.owner = some p := fun P p => by
     cases r.owner with
@@ -133,20 +145,23 @@ theorem with_rep (n : Said) : Rep (r.with_ n) (R.with_ (w ch) n) := by
         · exact .inr (.inl b)
       · exact .inl a
   | out p =>
+    have has : R.has = (· ∈ r.has) := funext fun p => propext (h.has p)
     refine ⟨h.nodup.sublist List.filter_sublist, fun q => ?_, fun m => ?_, fun q m => ?_, fun m => ?_, fun m => ?_, fun q => ?_⟩
     · simp only [List.mem_filter, h.has, bne_iff_ne, ne_eq]; exact And.comm
     · simp only [Bool.and_eq_true, bne_iff_ne, h.may]; exact .rfl
-    · simp only [Bool.and_eq_true, Bool.or_eq_true, bne_iff_ne, h.clear, ne_eq, ← Decidable.imp_iff_not_or]; exact .rfl
-    · simp only [Bool.and_eq_true, Bool.or_eq_true, bne_iff_ne, h.kept, ne_eq, ← Decidable.imp_iff_not_or]; exact .rfl
+    · simp only [Bool.and_eq_true, Bool.or_eq_true, bne_iff_ne, beq_iff_eq, h.clear, ne_eq, and_assoc]
+      exact and_congr_right fun _ => ⟨fun x => (Decidable.em (q = p)).elim (fun e => (x e).imp .inr id) fun e => .inl (.inl e), fun x e => x.imp (fun x => x.resolve_left fun y => y e) id⟩
+    · simp only [Bool.and_eq_true, Bool.or_eq_true, bne_iff_ne, h.kept, ne_eq, ← Decidable.imp_iff_not_or, Bool.not_eq_true', ← Bool.not_eq_true, gone_iff (ch := ch) h has fun u => (h.said u).symm]; exact .rfl
     · simp only [List.mem_filter, h.said, h.has, Bool.and_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq, Bool.not_eq_true', ← Bool.not_eq_true, List.contains_iff_mem]
       exact and_congr_right fun _ => and_congr_right fun _ => (imp_congr_left (favours_iff m.does p).symm).trans Decidable.imp_iff_not_or
     · show q ≠ p ∧ R.owner q ↔ _; rw [ow, h.owner, bne_iff_ne]
   | these l =>
+    have gi := fun m => gone_iff (ch := ch) h (who := asked) rfl (l := g.filter fun u => asked.contains u.by_) (P := fun u => u ∈ g ∧ (w ch).by_ u ∈ asked) (fun u => by rw [List.mem_filter, List.contains_iff_mem]; exact .rfl) n m
     refine ⟨each_nodup l, fun q => ?_, fun m => ?_, fun q m => ?_, fun m => ?_, fun m => ?_, fun q => ?_⟩
     · exact (each_mem l q).symm
     · simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem, h.may]; exact .rfl
     · simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem, h.clear]; exact .rfl
-    · simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem, h.kept]; exact .rfl
+    · simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', ← Bool.not_eq_true, List.contains_iff_mem, h.kept, h.has, or_assoc, gi]; exact .rfl
     · simp only [List.mem_filter, h.said, Bool.and_eq_true, List.contains_iff_mem]
       refine and_congr_right fun _ => and_congr_right fun _ => ?_
       show (∀ q, (m.does.favours q → q ∈ l) ∧ (m.does = .out q → n.knows m = true → q ∉ l)) ↔ _
@@ -175,22 +190,25 @@ theorem stands_iff (n : Said) : stands r n = true ↔ Stands (w ch) R n := by
   | these l => simp
   | hand p => simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, beq_iff_eq, h.owner, h.clear, and_assoc]; exact .rfl
   | nothing => simp
-theorem says_rep (n : Said) : Rep (r.says n) (R.says (w ch) n) := by
+theorem says_rep (n : Said) : Rep (r.says ch n) (R.says (w ch) n) := by
   unfold Roll.says Equal.Roll.says
   by_cases c : r.may n = true
   · have m := (h.may n).mpr c
-    rw [ite_eq_left c]; refine ⟨h.nodup, h.has, h.may, h.clear, h.kept, fun u => ?_, h.owner⟩
+    rw [ite_eq_left c]; refine ⟨h.nodup, h.has, h.may, h.clear, fun u => ?_, fun u => ?_, h.owner⟩
+    · show _ ∧ ¬ (_ ∧ n.does = .out u.by_ ∧ ¬ R.has u.by_ ∧ R.clear u.by_ n ∧ Gone (w ch) R.has (fun z => (z = n ∨ R.said z) ∧ R.clear u.by_ z) R n u) ↔ _
+      rw [← gone_iff (ch := ch) (l := (n :: r.said).filter (r.clear u.by_)) h (funext fun p => propext (h.has p)) fun z => by rw [List.mem_filter, List.mem_cons, h.said, h.clear]]
+      simp only [drops, h.kept, h.has, h.clear, m, true_and, Bool.and_eq_true, Bool.not_eq_true', ← Bool.not_eq_true, beq_iff_eq, List.contains_iff_mem, and_assoc]
     simp only [m, true_and, List.mem_append, List.mem_filter, h.said]
     refine or_congr ?_ (and_congr_right fun _ => ?_)
     · rw [← stands_iff (ch := ch) h]
       by_cases x : stands r n = true <;> simp [x]
     · rw [Bool.not_eq_true', ← Bool.not_eq_true, Bool.and_eq_true, Bool.and_eq_true, beq_iff_eq, back_iff, and_assoc]; exact .rfl
   · have m := fun x => c ((h.may n).mp x)
-    rw [ite_eq_right c]; exact ⟨h.nodup, h.has, h.may, h.clear, h.kept, fun u => ⟨fun x => x.elim (fun x => absurd x.2.1 m) fun x => (h.said u).mp x.1, fun x => .inr ⟨(h.said u).mpr x, fun k => m k.1⟩⟩, h.owner⟩
+    rw [ite_eq_right c]; exact ⟨h.nodup, h.has, h.may, h.clear, fun u => ⟨fun x => (h.kept u).mp x.1, fun x => ⟨(h.kept u).mpr x, fun d => m d.1⟩⟩, fun u => ⟨fun x => x.elim (fun x => absurd x.2.1 m) fun x => (h.said u).mp x.1, fun x => .inr ⟨(h.said u).mpr x, fun k => m k.1⟩⟩, h.owner⟩
 theorem then_rep {g : List Said} {asked : List Who} (nd : asked.Nodup) (n : Said) : Rep (r.then_ ch g asked n) (R.then_ (w ch) (· ∈ g) (· ∈ asked) n) := by
   unfold Roll.then_ Equal.Roll.then_
   by_cases c : works ch g asked r n = true
-  · rw [ite_eq_left c, ite_eq_left ((works_iff h nd n).mp c)]; exact with_rep (says_rep h n) n
+  · rw [ite_eq_left c, ite_eq_left ((works_iff h nd n).mp c)]; exact with_rep (says_rep h n) g asked n
   · rw [ite_eq_right c, ite_eq_right fun x => c ((works_iff h nd n).mpr x)]; exact says_rep h n
 end
 theorem read_rep {g : List Said} {asked : List Who} (nd : asked.Nodup) (o : List Said) : ∀ {r R}, Rep r R →

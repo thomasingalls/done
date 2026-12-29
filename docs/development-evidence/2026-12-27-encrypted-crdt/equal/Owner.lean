@@ -196,7 +196,7 @@ theorem offer_over (few : Few A) (ground : Grounded w A) {p : Who} (h : Shown w 
     exact ⟨⟨fx.1.mpr (by rw [hl, bx]; exact on), .inl (by rw [hl]; exact lp), ⟨o, ne.symm, by rw [hl]; exact on⟩, fun q => absurd (own.mp q) ne⟩, .inr (.inl (by rw [bx]; exact own.mpr rfl))⟩
   have r1 := rest.step (by rw [dx]; simp) ax
   have fy := r1.full ay
-  have e1 : r.step w x = (r.says w x).with_ w x := then_works w1
+  have e1 : r.step w x = (r.says w x).with_ w (· = x) r.has x := then_works w1
   have h1 : (r.step w x).has = fun q => q ≠ p ∧ L q := by rw [e1]; unfold Roll.with_; rw [dx]; exact funext fun q => by rw [← hl]; rfl
   have o1 : ∀ q, (r.step w x).owner q ↔ q = o := fun q => by rw [e1]; unfold Roll.with_; rw [dx]; exact ⟨fun k => own.mp k.2, fun e => ⟨e ▸ ne.symm, own.mpr e⟩⟩
   have s1 : ∀ m, (r.step w x).said m → w.does m ≠ .hand p := fun m s d => by
@@ -204,7 +204,7 @@ theorem offer_over (few : Few A) (ground : Grounded w A) {p : Who} (h : Shown w 
   have w2 : Works w (· = y) (r.step w x).has (r.step w x) y := by
     unfold Works May; rw [dy]; exact ⟨⟨fy.1.mpr (by rw [h1, by_]; exact ⟨ne.symm, on⟩), fy.2 p⟩, .inl (by rw [by_]; exact (o1 o).mpr rfl)⟩
   have r2 := r1.step (by rw [dy]; simp) ay
-  have e2 : (r.step w x).step w y = ((r.step w x).says w y).with_ w y := then_works w2
+  have e2 : (r.step w x).step w y = ((r.step w x).says w y).with_ w (· = y) (r.step w x).has y := then_works w2
   have h2 : ((r.step w x).step w y).has = L := by
     rw [e2]; unfold Roll.with_; rw [dy]; refine funext fun q => propext ⟨fun k => ?_, fun k => ?_⟩
     · rcases k with e | k

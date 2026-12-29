@@ -83,10 +83,10 @@ theorem goes_more (fo : Follows w A F) {s t : Point S} (h : Goes w A s t) : Goes
 /-! ## Whoever has heard everything has the rights that the list shows, and no others -/
 
 def Full (w : Signed S) (r : Roll S) (m : S) : Prop := (r.may m ↔ r.has (w.by_ m)) ∧ ∀ p, r.clear p m
-theorem with_full {r : Roll S} {n m : S} (k : w.knows m n) (h : Full w r m) : Full w ((r.says w n).with_ w n) m := by
+theorem with_full {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n m : S} (k : w.knows m n) (h : Full w r m) : Full w ((r.says w n).with_ w G asked n) m := by
   unfold Roll.with_; split
   · exact ⟨by simp only [k, and_true, Roll.says, h.1], h.2⟩
-  · exact ⟨by simp only [Roll.says, h.1], fun p => ⟨h.2 p, fun _ => k⟩⟩
+  · exact ⟨by simp only [Roll.says, h.1], fun p => ⟨h.2 p, fun _ => .inl k⟩⟩
   · exact ⟨by simp only [k, or_true, and_true], fun p => ⟨h.2 p, .inr k⟩⟩
   · exact h
   · exact h
@@ -103,15 +103,18 @@ theorem goes_full {s t : Point S} {m : S} (k : ∀ n, A n → w.knows m n) (h : 
 theorem start_full (first : Who → Prop) (m : S) : Full w (start w first).roll m := ⟨.rfl, fun _ => trivial⟩
 /-- And what they do counts exactly if they are on the list. This is for an act by somebody who had heard everything there is, and that nobody had heard of yet. -/
 def Own (w : Signed S) (r : Roll S) (m : S) : Prop := r.kept m ↔ r.has (w.by_ m)
-theorem ends_own {G : S → Prop} {r e : Roll S} {m : S} (k : ∀ n, G n → w.after m n) (h : Own w r m) (x : Ends w r G e) : Own w e m := by
-  refine ends_keeps (P := fun r => Own w r m) (fun n g r h _ => ?_) (fun _ _ _ h => h) h x
-  have a := k n g
+/-- To say something throws out nothing of anybody who is there. -/
+theorem says_own {r : Roll S} {n m : S} (h : Own w r m) : Own w (r.says w n) m := ⟨fun k => h.mp k.1, fun k => ⟨h.mpr k, fun d => d.2.2.1 k⟩⟩
+theorem with_own {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n m : S} (a : w.after m n) (h : Own w r m) : Own w (r.with_ w G asked n) m := by
+  have no : ∀ L P, ¬ ¬ Gone w L P r n m := fun L P x => x (gone_late a)
   unfold Own at h ⊢; unfold Roll.with_; split
-  · simp only [a.1, and_true, Roll.says, h]
-  · simp only [a.2, imp_false, Roll.says, h]; exact And.comm
-  · simp only [a.1, a.2, and_true, or_false, Roll.says, h]; exact ⟨And.right, fun i => ⟨.inr i, i⟩⟩
+  · simp only [a.1, and_true, h]
+  · simp only [no, imp_false, h]; exact And.comm
+  · simp only [a.1, no, and_true, or_false, h]; exact ⟨fun x => x.2.elim id fun n => x.1.elim (absurd · n) id, fun i => ⟨.inr i, .inl i⟩⟩
   · exact h
   · exact h
+theorem ends_own {G : S → Prop} {r e : Roll S} {m : S} (k : ∀ n, G n → w.after m n) (h : Own w r m) (x : Ends w r G e) : Own w e m := by
+  refine ends_keeps (P := fun r => Own w r m) (fun n g r h _ => with_own (k n g) (says_own h)) (fun _ _ _ h => says_own h) h x
 theorem fix_own {t : Point S} {K : S → Prop} {m : S} (n : First w A t K) (k : ∀ n, K n → w.after m n) (h : Own w t.roll m) : Own w (t.with_ w K).roll m := by
   have one := fun {e} (x : Ends w t.roll K e) => ends_own k h x
   obtain ⟨e, x⟩ := n.can
@@ -204,6 +207,9 @@ theorem works_same {G R V : S → Prop} (all : ∀ n, G n ↔ R n ∨ V n) {aske
     rw [s]
   · exact .rfl
   · exact .rfl
+theorem with_same {G R V : S → Prop} (all : ∀ n, G n ↔ R n ∨ V n) {asked : Who → Prop} {r : Roll S} {n : S} (no : ∀ v, V v → ¬ w.knows n v) : r.with_ w G asked n = r.with_ w R asked n := by
+  have e : ∀ m, Gone w asked (fun u => G u ∧ asked (w.by_ u)) r n m ↔ Gone w asked (fun u => R u ∧ asked (w.by_ u)) r n m := fun m => gone_same rfl rfl fun u _ k => and_congr_left fun _ => ⟨fun h => ((all u).mp h).resolve_right fun v => no u v k, fun h => (all u).mpr (.inl h)⟩
+  unfold Roll.with_; simp only [e]
 theorem read_same {G R V : S → Prop} (all : ∀ n, G n ↔ R n ∨ V n) {asked : Who → Prop} {o : List S} (no : ∀ n ∈ o, ∀ v, V v → ¬ w.knows n v) :
     ∀ r, o.foldl (Roll.then_ w G asked) r = o.foldl (Roll.then_ w R asked) r := by
   induction o with
@@ -212,6 +218,6 @@ theorem read_same {G R V : S → Prop} (all : ∀ n, G n ↔ R n ∨ V n) {asked
     intro r; rw [List.foldl_cons, List.foldl_cons, ih fun n m => no n (.tail _ m)]
     have : Roll.then_ w G asked r a = Roll.then_ w R asked r a := by
       have e := propext (works_same (r := r) (asked := asked) all (no a (.head _)))
-      unfold Roll.then_; by_cases h : Works w R asked r a <;> simp [e, h]
+      unfold Roll.then_; by_cases h : Works w R asked r a <;> simp [e, h, with_same (r := r.says w a) (asked := asked) all (no a (.head _))]
     rw [this]
 end Ecrdt.Equal

@@ -55,22 +55,33 @@ theorem given_eq (w : Who) (f : Fact) : f ∈ h ∧ Given K a o h w f ↔ f ∈ 
   rw [g]; refine and_congr_left fun gk => s f ?_
   cases f <;> first | exact gk.1 | trivial | exact gk.elim
 end
-theorem lives_eq {h : List Fact} (p : Part) (d : Device) (c : Content) : (d, c) ∈ (h.filterMap fun | .live d q c => if q = p then some (d, c) else none | _ => none) ↔ .live d p c ∈ h := by
-  rw [List.mem_filterMap]
+theorem lives_eq {h : List Fact} (p : Part) (d : Device) (c : Content) : (d, c) ∈ livesOf a h p ↔ (∃ n, .live d p n c ∈ h ∧ ∀ m x, .live d p m x ∈ h → m ≤ n) ∧ ∃ w, a.acts h w d ∧ a.now h w p .add := by
+  classical
+  unfold livesOf; rw [List.mem_filterMap]
   constructor
-  · rintro ⟨f, m, e⟩; cases f <;> simp at e; obtain ⟨rfl, rfl, rfl⟩ := e; exact m
-  · exact fun m => ⟨_, m, by simp⟩
-/-- If two devices hold the same of what anybody can go by, nothing that they answer differs. -/
-theorem alike (law : a.Lawful) (s t : Owner × List Event) (same : Like (held a s.1 (remembers s.2)) (held a t.1 (remembers t.2))) : Alike (asMeant K a o) s t := by
+  · rintro ⟨f, m, e⟩
+    cases f <;> first | (cases e; done) | skip
+    rename_i d' q n c'
+    simp only at e; split at e
+    · rename_i x; cases e; obtain ⟨rfl, x, y⟩ := x; exact ⟨⟨n, m, x⟩, y⟩
+    · cases e
+  · rintro ⟨⟨n, m, x⟩, y⟩; exact ⟨_, m, ite_eq_left ⟨rfl, x, y⟩⟩
+/-- Whether a word is in force for good follows from the evidence as well. -/
+theorem lasts_eq (law : a.Lawful) {h k : List Fact} (s : Like h k) (r : Record) : Lasts a h r = Lasts a k r := by
+  unfold Lasts; rw [stage_eq law (s.agree r.part)]
+  refine propext (or_congr .rfl (and_congr_right fun _ => forall_congr' fun more => ?_))
+  exact (law.near ((s.more more).agree r.part)).1 r (.inl rfl)
+/-- If two devices of one person hold the same of what anybody can go by, nothing that they answer differs. -/
+theorem alike (law : a.Lawful) (s t : Owner × List Event) (same : Like (held a s.1 (remembers s.2)) (held a t.1 (remembers t.2))) (who : s.1.who = t.1.who := by rfl) : Alike (asMeant K a o) s t := by
   have g := same.agree
   have st := fun p => stage_eq law (g p)
   have sc := fun p => scene_eq law (g p)
   have rd := fun p w x => reads_eq law (g p) w x
   have hs := same.here
   have ac : ∀ w d, a.acts (held a s.1 (remembers s.2)) w d = a.acts (held a t.1 (remembers t.2)) w d := fun w d => propext (law.device (g everywhere) w d)
-  refine ⟨?_, ?_, ?_, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, ?_, rfl, rfl, ?_, rfl, ?_, ?_, rfl, rfl, rfl, ?_, rfl, rfl⟩
+  refine ⟨?_, ?_, ?_, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, ?_, rfl, rfl, ?_, rfl, ?_, ?_, ?_, rfl, rfl, rfl, ?_, rfl, rfl⟩
   · funext r; show answer _ r = answer _ r; rw [st]
-  · funext r; show isSo _ = isSo _; rw [st]
+  · funext r; show isSo _ = isSo _; rw [lasts_eq law same]
   · funext i
     show (match pick (fun x : Record × Effect => Here (held a s.1 (remembers s.2)) x.1 ∧ _) with | some x => _ | none => _) = _
     simp only [hs, st, sc]; rfl
@@ -93,14 +104,18 @@ theorem alike (law : a.Lawful) (s t : Owner × List Event) (same : Like (held a 
     have hl : ∀ later, Here (held a s.1 (remembers s.2) ++ later) = Here (held a t.1 (remembers t.2) ++ later) := fun later => (same.more later).here
     simp only [StillStands, TellsOf, Newest, OneName, hs, cn, cl, hl, ex, ex0]
   · funext w p x; show isSo _ = isSo _; rw [rd]
-  · funext p d w; show isSo _ = isSo _; rw [rd, ac]
+  · funext w p x; show isSo _ = isSo _; rw [propext ((law.nearby (g p) w).1 x)]
+  · funext p d w; show isSo _ = isSo _; rw [who, propext ((law.nearby (g p) w).2 t.1.who), ac]
   · intro w f; show f ∈ gives_ K a o _ w ↔ f ∈ gives_ K a o _ w
     classical
     unfold gives_; rw [List.mem_filter, List.mem_filter, decide_eq_true_eq, decide_eq_true_eq]; exact given_eq law same w f
 theorem lines_MERGE_2 (law : a.Lawful) : MERGE_2 a (asMeant K a o) := by
-  refine ⟨fun me you l m cl cm _ s => ?_, fun _ _ _ _ _ _ _ => rfl⟩
-  rw [ran, ran]
-  exact alike law _ _ (by show Like (held a me (remembers l)) (held a you (remembers m)); rw [held_calm me cl, held_calm you cm]; exact s.like)
+  have all : ∀ me you l m, Calm l → Calm m → me.who = you.who → Same (held a me l) (held a you m) → Alike (asMeant K a o) (me, l) (you, m) := fun me you l m cl cm w s =>
+    alike law _ _ (by show Like (held a me (remembers l)) (held a you (remembers m)); rw [held_calm me cl, held_calm you cm]; exact s.like) w
+  refine ⟨fun me you l m cl cm w s => by rw [ran, ran]; exact all me you l m cl cm w s, fun me you l m cl cm s => ?_, fun _ _ _ _ _ _ _ => rfl⟩
+  -- Nothing but whom it seals to goes by who somebody is.
+  have x := all { me with who := you.who } you l m cl cm rfl s
+  rw [ran, ran]; exact ⟨x.verdict, x.final, x.fate, x.look, x.shows, x.page, x.where_, x.field, x.marked, x.view, x.credits, x.may, x.open_⟩
 
 /-! ## What counts -/
 section
@@ -131,63 +146,39 @@ theorem lines_TYPE_18 (law : a.Lawful) : TYPE_18 fun K => asMeant K a o := by
 
 theorem Under.trans {S : Stage} {r y z : Record} (u : Under S r y) (v : Under S y z) : Under S r z := by
   induction v with | self => exact u | more _ x _ is n ih => exact .more _ x ih is n
-theorem untouched {x e : Record} (o : e.only = []) : ¬ Touches x e := by
+theorem untouched {S : Stage} {x e : Record} (o : e.only = []) : ¬ Touches S x e := by
   rintro (⟨c, m, _⟩ | ⟨ne, _⟩)
   · rw [o] at m; cases m
   · exact ne o
-section
-variable {h : List Fact} {p : Part} {time : Name → Nat} (t : Timed h time)
-include t
-/-- Where nothing has a condition, whatever leads to an act is something that it needs, and was there before. -/
-theorem leads_back {x r : Record} (l : Leads (Stops (stage a h p)) (Rests (stage a h p)) (Fit (stage a h p)) x r) :
-    Fit (stage a h p) r → (∀ y, Under (stage a h p) r y → y.only = []) → Under (stage a h p) r x ∧ time x.name < time r.name := by
-  have one : ∀ y r, Fit (stage a h p) y → (Stops (stage a h p) y r ∨ Rests (stage a h p) r y) → Fit (stage a h p) r → (∀ y, Under (stage a h p) r y → y.only = []) →
-      Under (stage a h p) r y ∧ time y.name < time r.name := by
-    intro y r fy s fr free
-    rcases s with s | s
-    · exact absurd s.2.1 (untouched (free r .self))
-    · exact ⟨.more r y .self fy.1 (needs_names s.2.2), needs_back t r y ⟨fr, s⟩⟩
-  induction l with
-  | single s => exact one _ _ s.1 s.2
-  | tail _ s ih =>
-    intro fr free
-    have ⟨u, lt⟩ := one _ _ s.1 s.2 fr free
-    have ⟨v, lt'⟩ := ih s.1 fun y w => free y (u.trans w)
-    exact ⟨u.trans v, by omega⟩
-theorem free_stands : ∀ n (r : Record), time r.name ≤ n → Fit (stage a h p) r → (∀ y, Under (stage a h p) r y → y.only = []) → standing_ (stage a h p) r := by
-  have j := right_answer (a := a) ⟨time, t⟩ p
+/-- Whoever set no condition, and needs nothing that has one, stands. -/
+theorem free_stands {h : List Fact} {p : Part} {time : Name → Nat} (t : Timed h time) : ∀ n (r : Record), time r.name ≤ n → Fit (stage a h p) r → (∀ y, Under (stage a h p) r y → y.only = []) →
+    standing_ (stage a h p) r := by
+  have j := right_answer (a := a) h p
   intro n; induction n with
   | zero =>
     intro r le fr free
-    refine Classical.byContradiction fun no => ?_
-    rcases (j r fr).2 no with ⟨x, fx, _, s | ⟨b, _⟩⟩ | ⟨m, _, s, _⟩
-    · exact untouched (free r .self) s.2.1
-    · have := (leads_back t b fr free).2; omega
-    · have := needs_back t r m ⟨fr, s⟩; omega
+    refine j.stands _ _ fr (fun x _ s => untouched (free r .self) s.2.1) fun m fm s => ?_
+    have := needs_back t r m ⟨fr, s⟩; omega
   | succ n ih =>
     intro r le fr free
-    refine Classical.byContradiction fun no => ?_
-    rcases (j r fr).2 no with ⟨x, fx, _, s | ⟨b, c⟩⟩ | ⟨m, fm, s, nm⟩
-    · exact untouched (free r .self) s.2.1
-    · have ⟨u, l1⟩ := leads_back t b fr free
-      have ⟨_, l2⟩ := leads_back t c fx fun y v => free y (u.trans v)
-      omega
-    · have lt := needs_back t r m ⟨fr, s⟩
-      exact nm (ih m (by omega) fm fun y v => free y ((Under.more r m .self fm.1 (needs_names s.2.2)).trans v))
-end
+    refine j.stands _ _ fr (fun x _ s => untouched (free r .self) s.2.1) fun m fm s => ?_
+    have lt := needs_back t r m ⟨fr, s⟩
+    exact ih m (by omega) fm fun y v => free y ((Under.more r m .self fm.1 s.2.2).trans v)
 theorem lines_MERGE_14 : MERGE_14 a (asMeant K a o) := by
   intro me l r h s S c he act
   show (Acc (asMeant K a o) s r → _) ∧ (_ → Ref (asMeant K a o) s r) ∧ (Ref (asMeant K a o) s r → _ ∨ _) ∧ (_ → _ → _ → Acc (asMeant K a o) s r)
   unfold Acc Ref
   rw [show (asMeant K a o).verdict s r = answer S r from verdict_is me c r]
-  refine ⟨fun x => (answer_yes act x).1, fun b => by rw [answer_act act, ite_eq_left b]; rfl, fun x => ?_, fun ⟨time, t⟩ free g => ?_⟩
-  · rw [answer_act act] at x ⊢; split <;> try exact .inl ‹_›
-    split <;> try split
-    all_goals simp_all [Verdict.isRefused]
-  · exact ((answer_good g).resolve_right fun x => x.2 (free_stands t _ r (Nat.le_refl _) ⟨⟨he, rfl⟩, act, g⟩ free)).1
+  refine ⟨fun x => (answer_yes act x).1, fun b => by rw [answer_bad act b]; rfl, fun x => ?_, fun ⟨time, t⟩ free g => ?_⟩
+  · by_cases b : Bad S r
+    · exact .inl b
+    by_cases g : Good S r
+    · exact .inr ⟨g, (answer_good g ⟨he, rfl⟩).elim (fun q => by rw [q.1] at x; cases x) fun q => q.2.imp And.left And.left⟩
+    · rw [answer_waits act b g] at x; cases x
+  · exact ((answer_good g ⟨he, rfl⟩).resolve_right fun x => x.1 (free_stands t _ r (Nat.le_refl _) ⟨⟨he, rfl⟩, act, g⟩ free)).1
 /-- One more record that changes neither what is good nor what is bad about `r` changes nothing about its verdict, where nothing has a condition. -/
 theorem fares_same (law : a.Lawful) (me : Owner) {h : List Fact} {r x : Record} (ground : Grounded (.record x :: h)) (he : Here h r) (act : ¬ r.isWord)
-    (new : ∀ y, Under (stage a h r.part) r y → x.name ∉ y.names) (free : ∀ y, Under (stage a h r.part) r y → y.only = [])
+    (new : ∀ y, Under (stage a h r.part) r y → x.name ∉ y.needs) (free : ∀ y, Under (stage a h r.part) r y → y.only = [])
     (same : (Good (stage a (.record x :: h) r.part) r ↔ Good (stage a h r.part) r) ∧ (Bad (stage a (.record x :: h) r.part) r ↔ Bad (stage a h r.part) r)) :
     let L := asMeant K a o; (Acc L (L.on me (.record x :: h)) r ↔ Acc L (L.on me h) r) ∧ (Ref L (L.on me (.record x :: h)) r ↔ Ref L (L.on me h) r) := by
   intro L; unfold Acc Ref
@@ -203,34 +194,30 @@ theorem fares_same (law : a.Lawful) (me : Owner) {h : List Fact} {r x : Record} 
     exact fun y u => free y (this y u)
   have he' : Here (.record x :: h) r := ⟨.tail _ he.1, he.2⟩
   by_cases bh : Bad (stage a h r.part) r
-  · have : answer (stage a h r.part) r = .refused .form ∧ answer (stage a (.record x :: h) r.part) r = .refused .form := by
-      rw [answer_act act, answer_act act, ite_eq_left bh, ite_eq_left (b.mpr bh)]; exact ⟨rfl, rfl⟩
-    rw [this.1, this.2]; exact ⟨.rfl, .rfl⟩
+  · rw [answer_bad act bh, answer_bad act (b.mpr bh)]; exact ⟨⟨(fun h => nomatch h), (fun h => nomatch h)⟩, .rfl⟩
   by_cases gh : Good (stage a h r.part) r
-  · have y1 := ((answer_good gh).resolve_right fun z => z.2 (free_stands t' _ r (Nat.le_refl _) ⟨⟨he, rfl⟩, act, gh⟩ free)).1
-    have y2 := ((answer_good (g.mpr gh)).resolve_right fun z => z.2 (free_stands tm _ r (Nat.le_refl _) ⟨⟨he', rfl⟩, act, g.mpr gh⟩ free')).1
+  · have y1 := ((answer_good gh ⟨he, rfl⟩).resolve_right fun z => z.1 (free_stands t' _ r (Nat.le_refl _) ⟨⟨he, rfl⟩, act, gh⟩ free)).1
+    have y2 := ((answer_good (g.mpr gh) ⟨he', rfl⟩).resolve_right fun z => z.1 (free_stands tm _ r (Nat.le_refl _) ⟨⟨he', rfl⟩, act, g.mpr gh⟩ free')).1
     rw [y1, y2]; exact ⟨.rfl, .rfl⟩
-  · have w : ∀ S, ¬ Bad S r → ¬ Good S r → ∃ why, answer S r = .waiting why := fun S b g => by
-      rw [answer_act act, ite_eq_right b, ite_eq_right g]; split <;> exact ⟨_, rfl⟩
-    obtain ⟨_, e⟩ := w _ bh gh; obtain ⟨_, e'⟩ := w _ (fun q => bh (b.mp q)) fun q => gh (g.mp q)
-    rw [e, e']; exact ⟨⟨(fun h => nomatch h), (fun h => nomatch h)⟩, .rfl⟩
+  · rw [answer_waits act bh gh, answer_waits act (fun q => bh (b.mp q)) fun q => gh (g.mp q)]; exact ⟨⟨(fun h => nomatch h), (fun h => nomatch h)⟩, .rfl⟩
 theorem lines_GO_1 (law : a.Lawful) : GO_1 a (asMeant K a o) := fun me _ r _ ground he act xact mute q free =>
-  fares_same law me ground he act (fun y u m => (q.unnamed y u).1 (.inr m)) free (no_say_here law r.part xact mute q)
-theorem lines_RIGHTS_9 (law : a.Lawful) : RIGHTS_9 a (asMeant K a o) := fun me _ _ _ ground he act w no free =>
-  fares_same law me ground he act (fun y u m => no (.named y u (.inr m))) free (no_word law w no)
+  fares_same law me ground he act (fun y u m => (q.unnamed y u).1 (.inr (needs_names m))) free (no_say_here law r.part xact mute q)
+theorem lines_RIGHTS_9 (law : a.Lawful) : RIGHTS_9 a (asMeant K a o) := fun me _ _ _ ground one he act w no free =>
+  fares_same law me ground he act (fun y u m => no (.named y u (.inr (needs_names m)))) free (no_word law one w no)
 theorem lines_APP_6 : APP_6 a (asMeant K a o) := by
-  intro me l p h s S c g
-  have j := right_answer (a := a) g p
+  intro me l p h s S c
+  have j := right_answer (a := a) h p
   have same : ∀ e, Fit S e → (Acc (asMeant K a o) s e ↔ standing_ S e) := fun e he => by
     unfold Acc; rw [show (asMeant K a o).verdict s e = answer S e from (verdict_is me c e).trans (by rw [he.1.2])]
-    rcases answer_good he.2.2 with ⟨x, y⟩ | ⟨x, y⟩
+    rcases answer_good he.2.2 he.1 with ⟨x, y⟩ | ⟨y, ⟨x, _⟩ | ⟨x, _⟩⟩
     · exact ⟨fun _ => y, fun _ => x⟩
-    · exact ⟨fun z => absurd (x.symm.trans z) (by simp), fun z => absurd z y⟩
+    all_goals exact ⟨fun z => absurd (x.symm.trans z) (by simp), fun z => absurd z y⟩
   refine ⟨fun e he => ?_, fun e he => ⟨fun ac nl n hn => ?_, fun na => ?_⟩⟩
   · have ⟨yes, no⟩ := j e he
     rw [same e he]
     refine ⟨fun h => ⟨fun x hx sx => fun ac => (yes h).1 x hx sx ((same x hx).mp ac), fun n hn => ⟨((yes h).2 n hn).1, (same n hn.2.1).mpr ((yes h).2 n hn).2⟩⟩, fun h => ?_⟩
-    exact (no h).imp (fun ⟨x, hx, sx, r⟩ => ⟨x, hx, (same x hx).mpr sx, r⟩) fun ⟨n, hn, r, no⟩ => ⟨n, hn, r, fun ac => no ((same n hn).mp ac)⟩
+    exact (no h).imp (fun ⟨x, hx, sx, r⟩ => ⟨x, hx, (same x hx).mpr sx, r⟩) (Or.imp (fun ⟨y, x, hy, st, r, hx, sx, r'⟩ => ⟨y, x, hy, st, r, hx, (same x hx).mpr sx, r'⟩)
+      fun ⟨n, hn, r, no⟩ => ⟨n, hn, r, fun ac => no ((same n hn).mp ac)⟩)
   · cases he.2.2 with
     | settled _ _ l => exact absurd l nl
     | fit _ _ _ _ _ _ found here rest =>
@@ -238,38 +225,57 @@ theorem lines_APP_6 : APP_6 a (asMeant K a o) := by
       have f : Fit S (found n) := ⟨x, (match rest n hn with | .settled _ m _ => m.acts | .fit _ m .. => m.acts), rest n hn⟩
       have sn := ((j e he).1 ((same e he).mp ac)).2 (found n) ⟨nl, f, z.symm ▸ hn⟩
       exact ⟨found n, f, z, (same _ f).mpr sn.2⟩
-  · have := (answer_good he.2.2).resolve_left fun x => na ((same e he).mpr x.2)
-    exact ((verdict_is me c e).trans (by rw [he.1.2])).trans this.1
-theorem bad_ref {S : Stage} {r : Record} (act : ¬ r.isWord) (b : Bad S r) : (answer S r).isRefused = true := by rw [answer_act act, ite_eq_left b]; rfl
+  · have := (answer_good he.2.2 he.1).resolve_left fun x => na ((same e he).mpr x.2)
+    have e' : (asMeant K a o).verdict s e = answer S e := (verdict_is me c e).trans (by rw [he.1.2])
+    rw [e']; exact this.2.imp And.left And.left
+theorem bad_ref {S : Stage} {r : Record} (act : ¬ r.isWord) (b : Bad S r) : (answer S r).isRefused = true := by rw [answer_bad act b]; rfl
 theorem listed_grows (law : a.Lawful) (me : Owner) (l m : List Event) {p : Part} {r : Record} (x : Listed (stage a (held a me l) p) r) : Listed (stage a (held a me (l ++ m)) p) r := by
   obtain ⟨s, q, ns, ⟨c, n⟩, b, i⟩ := x
   exact ⟨s, q, ns, ⟨good_up law (held_grows law me l m) (law.settled b c), n⟩, b, i⟩
 theorem calm_append {l m : List Event} (c : Calm l) (d : Calm m) : Calm (l ++ m) := fun e i => (List.mem_append.mp i).elim (c e) (d e)
 theorem quiet_append {l m : List Event} (c : Quiet l) (d : Quiet m) : Quiet (l ++ m) := fun e i => (List.mem_append.mp i).elim (c e) (d e)
 theorem lines_FORGET_25 (law : a.Lawful) : FORGET_25 a (asMeant K a o) := by
-  intro me l r h S made c _
+  intro me l r h S made c he
   refine ⟨fun li more d => ?_, fun b nl => ?_⟩
   · unfold Acc; rw [verdict_is me (calm_append c d)]
     have li' := listed_grows law me l more li
-    exact ((answer_good (.settled r made li')).resolve_right fun z => z.2 (.inl li')).1
+    exact ((answer_good (.settled r made li') ⟨⟨held_grows law me l more _ he.1, he.2⟩, rfl⟩).resolve_right fun z => z.1 (.inl li')).1
   · unfold Ref; rw [verdict_is me c]; exact bad_ref made.acts (.ground r .late nl b)
-theorem final_is (me : Owner) {l : List Event} (c : Calm l) (r : Record) : (asMeant K a o).final ((asMeant K a o).run me l) r = true ↔ Firm (stage a (held a me l) r.part) r := by
-  rw [ran]; show isSo (Firm (stage a (held a me (remembers l)) r.part) r) = true ↔ _
+theorem final_is (me : Owner) {l : List Event} (c : Calm l) (r : Record) : (asMeant K a o).final ((asMeant K a o).run me l) r = true ↔ Lasts a (held a me l) r := by
+  rw [ran]; show isSo (Lasts a (held a me (remembers l)) r) = true ↔ _
   rw [held_calm me c]; exact so_iff
-theorem lines_KNOW_6 : KNOW_6 a (asMeant K a o) := fun me _ r c _ _ => final_is me c r
+theorem lines_KNOW_6 : KNOW_6 a (asMeant K a o) :=
+  ⟨fun me _ r c _ made => (final_is me c r).trans ⟨fun h => h.elim And.right fun h => absurd h.1 made.acts, fun f => .inl ⟨made.acts, f⟩⟩,
+    fun me _ r c _ w => (final_is me c r).trans ⟨fun h => h.elim (fun h => absurd w h.1) And.right, fun f => .inr ⟨w, f⟩⟩⟩
 theorem firm_grows (law : a.Lawful) (me : Owner) (l m : List Event) {p : Part} {r : Record} (x : Firm (stage a (held a me l) p) r) : Firm (stage a (held a me (l ++ m)) p) r := by
   induction x with
-  | mk r li un found here _ ih =>
-    refine .mk r (listed_grows law me l m li) (fun n i => ?_) found (fun n i => ⟨⟨⟨held_grows law me l m _ (here n i).1.1.1, (here n i).1.1.2⟩, (here n i).1.2⟩, (here n i).2⟩) ih
+  | mk r made li un cl found here _ ih =>
+    refine .mk r made (listed_grows law me l m li) (fun n i => ?_) (fun c e => ?_) found (fun n i => ⟨⟨⟨held_grows law me l m _ (here n i).1.1.1, (here n i).1.1.2⟩, (here n i).1.2⟩, (here n i).2⟩) ih
     obtain ⟨s, q, ns, ⟨c, near⟩, b, i⟩ := un n i
-    exact ⟨s, q, ns, ⟨good_up law (held_grows law me l m) (law.settled b c), near⟩, b, i⟩
+    · exact ⟨s, q, ns, ⟨good_up law (held_grows law me l m) (law.settled b c), near⟩, b, i⟩
+    · have up : ∀ {t : Record}, At (held a me l) p t → At (held a me (l ++ m)) p t := fun x => ⟨⟨held_grows law me l m _ x.1.1, x.1.2⟩, x.2⟩
+      obtain ⟨t, g, ds, need, most, sh, ht, lt, rest⟩ := cl c e
+      exact ⟨t, g, ds, need, most, sh, up ht, listed_grows law me l m lt, rest.1, rest.2.1, rest.2.2.imp id fun ⟨pos, ws, nd, le, each⟩ =>
+        ⟨pos, ws, nd, le, fun d hd => ⟨(each d hd).1, let ⟨s, hs, ls, rest⟩ := (each d hd).2; ⟨s, up hs, listed_grows law me l m ls, rest⟩⟩⟩⟩
+theorem word_is (me : Owner) {l : List Event} (c : Calm l) {r : Record} (w : r.isWord) : Acc (asMeant K a o) ((asMeant K a o).run me l) r ↔ a.counts (held a me l) r := by
+  unfold Acc; rw [verdict_is me c r]; unfold answer; rw [ite_eq_left w]
+  by_cases y : (stage a (held a me l) r.part).says r
+  · rw [ite_eq_left y]; exact ⟨fun _ => y.1, fun _ => rfl⟩
+  · rw [ite_eq_right y]; refine ⟨fun z => ?_, fun z => absurd ⟨z, .inl rfl⟩ y⟩; split at z
+    · cases z
+    · split at z <;> cases z
 theorem lines_KNOW_7 (law : a.Lawful) : KNOW_7 a (asMeant K a o) := by
-  intro me l r c he made f more d
-  have f := (final_is me c r).mp f
-  have li : Listed (stage a (held a me l) r.part) r := by cases f; assumption
-  have g := lines_FORGET_25 (K := K) (a := a) (o := o) law me l r made c he
-  have now_ := g.1 li [] (fun _ i => nomatch i); rw [List.append_nil] at now_
-  exact ⟨now_, g.1 li more d, (final_is me (calm_append c d) r).mpr (firm_grows law me l more f)⟩
+  intro me l r c he f more d
+  rcases (final_is me c r).mp f with ⟨act, f⟩ | ⟨w, up⟩
+  · have ⟨made, li⟩ : r.WellMade ∧ Listed (stage a (held a me l) r.part) r := by cases f; exact ⟨‹_›, ‹_›⟩
+    have g := lines_FORGET_25 (K := K) (a := a) (o := o) law me l r made c he
+    have now_ := g.1 li [] (fun _ i => nomatch i); rw [List.append_nil] at now_
+    exact ⟨now_, g.1 li more d, (final_is me (calm_append c d) r).mpr (.inl ⟨act, firm_grows law me l more f⟩)⟩
+  · -- What is in force whatever comes is so for good.
+    have go : ∀ later, a.counts (held a me (l ++ more) ++ later) r := fun later => good_up law (fun f i => List.mem_append_left _ (held_grows law me l more f i)) up
+    have y := up []; rw [List.append_nil] at y
+    have z := go []; rw [List.append_nil] at z
+    exact ⟨(word_is me c w).mpr y, (word_is me (calm_append c d) w).mpr z, (final_is me (calm_append c d) r).mpr (.inr ⟨w, go⟩)⟩
 theorem lines_EDIT_1 (law : a.Lawful) : EDIT_1 (asMeant K a o) := by
   intro me l m m' c im k k' names facts
   have c' : Quiet (l ++ [.comes m']) := quiet_append c fun e i => by cases List.mem_singleton.mp i; trivial
@@ -314,25 +320,27 @@ theorem lines_MERGE_6 (law : a.Lawful) : MERGE_6 (asMeant K a o) := by
 theorem lines_RIGHTS_5 : RIGHTS_5 a (asMeant K a o) := by
   intro me l h s c
   refine ⟨fun w p x => ?_, fun r he wd => ?_⟩
-  · show (asMeant K a o).may ((asMeant K a o).run me l) w p x = true ↔ _; rw [ran]
-    show isSo (a.now (held a me (remembers l)) w p x) = true ↔ _; rw [held_calm me c]; exact so_iff
-  · unfold Acc; rw [show (asMeant K a o).verdict s r = answer (stage a h r.part) r from verdict_is me c r]
-    unfold answer; rw [ite_eq_left wd]
-    by_cases y : (stage a h r.part).says r
-    · rw [ite_eq_left y]; exact ⟨fun _ => y.1, fun _ => rfl⟩
-    · rw [ite_eq_right y]; exact ⟨nofun, fun z => absurd ⟨z, .inl rfl⟩ y⟩
+  · show ((asMeant K a o).may ((asMeant K a o).run me l) w p x = true ↔ _) ∧ ((asMeant K a o).open_ ((asMeant K a o).run me l) w p x = true ↔ _); rw [ran]
+    show (isSo (a.now (held a me (remembers l)) w p x) = true ↔ _) ∧ (isSo (a.open_ (held a me (remembers l)) w p x) = true ↔ _); rw [held_calm me c]; exact ⟨so_iff, so_iff⟩
+  · exact word_is me c wd
 theorem lines_RIGHTS_14 (law : a.Lawful) : RIGHTS_14 (asMeant K a o) := by
   intro me l _; rw [ran]; obtain ⟨w, h⟩ := law.somebody (held a me (remembers l)); exact ⟨w, so_iff.mpr h⟩
 theorem lines_EVOLVE_12 : EVOLVE_12 a (asMeant K a o) := by
   intro me l r h S s c he act
   rw [show (asMeant K a o).verdict s r = answer S r from verdict_is me c r]
-  refine ⟨fun ⟨q, x, ns, i, d, n, m, t⟩ nl nb => ?_, fun e => ?_⟩
-  · have cl : S.clouded r := ⟨q, x, ns, i, d, n, m, t⟩
+  refine ⟨fun cl nl nb => ?_, fun e => ?_⟩
+  · have cl : S.clouded r := cl
     have ng : ¬ Good S r := fun g => by cases g with | settled _ _ l => exact nl l | fit _ _ _ sky => exact sky cl
-    rw [answer_act act, ite_eq_right nb, ite_eq_right ng, ite_eq_left cl]
-  · rw [answer_act act] at e; repeat' split at e
-    all_goals first | cases e | skip
-    rename_i cl; obtain ⟨q, x, ns, i, _, _, m, t⟩ := cl; exact ⟨q, x, ns, i, m, t⟩
+    rw [answer_waits act nb ng]; unfold whyWaits; rw [ite_eq_left cl]
+  · by_cases b : Bad S r
+    · rw [answer_bad act b] at e; cases e
+    by_cases g : Good S r
+    · rcases answer_good g ⟨he, rfl⟩ with ⟨x, _⟩ | ⟨_, ⟨x, _⟩ | ⟨x, _⟩⟩ <;> rw [x] at e <;> cases e
+    rw [answer_waits act b g] at e
+    have e := Verdict.waiting.inj e
+    rcases wait_reason b g with ⟨_, cl⟩ | ⟨x, _⟩ | ⟨x, _⟩ | ⟨x, _⟩ | ⟨x, _⟩
+    · exact cl
+    all_goals rw [x] at e; cases e
 
 /-! ## Counting -/
 
@@ -368,7 +376,13 @@ theorem lines_COST_5 : COST_5 a (asMeant K a o) := by
         have ⟨x1, x3, x4, x5, _⟩ := all x mx.2
         exact ⟨x1, x4, x3.trans rw_.symm, x5, top x mx.2 mx.1⟩
     refine nr ?_; unfold Ref; rw [show (asMeant K a o).verdict s r = answer S r from (verdict_is me c r).trans (by rw [hr.2])]; exact bad_ref act bad
-  · rintro (c | ⟨rs, nd, len, all⟩)
+  · suffices no : ¬ Over S r from ⟨no, fun e => by
+        have e := (show (asMeant K a o).verdict s r = answer S r from (verdict_is me c r).trans (by rw [he.2])).symm.trans e
+        by_cases w : r.isWord
+        · unfold answer at e; rw [ite_eq_left w] at e; repeat' split at e
+          all_goals cases e
+        · exact no (answer_ground he w e).2⟩
+    rintro (c | ⟨rs, nd, len, all⟩)
     · rw [hw] at c; exact absurd lt (Nat.not_lt.mpr c)
     · rw [hw] at len
       have nd' : (rs.map (·.count)).Nodup := by
@@ -394,36 +408,61 @@ theorem lines_SECRET_40 : SECRET_40 a (asMeant K a o) := by
     show (asMeant K a o).opens ((asMeant K a o).run me l) m = _; rw [ran]
     show isSo (Opens a (me.key :: typedKeys (remembers l)) (held a me (remembers l)) m) = _; rw [held_calm me c, (mail_quiet c.quiet).2]
   rw [e]
-  refine ⟨so_iff, fun i no key => ⟨awaited h m, ?_, ?_, fun n i => ?_⟩⟩
+  refine ⟨so_iff, fun i no key => ⟨awaited a h m, ?_, ?_, fun n i => ?_⟩⟩
   · show _ ∈ (asMeant K a o).shut ((asMeant K a o).run me l); rw [ran]
-    show _ ∈ (mail (remembers l)).map fun m => (m.by_, awaited (held a me (remembers l)) m); rw [held_calm me c, (mail_quiet c.quiet).1]
-    exact List.mem_map.mpr ⟨m, List.mem_filterMap.mpr ⟨_, i, rfl⟩, rfl⟩
+    show _ ∈ ((mail (remembers l)).filter fun m => isSo (StillShut a (me.key :: typedKeys (remembers l)) (held a me (remembers l)) m)).map fun m => (m.by_, awaited a (held a me (remembers l)) m)
+    rw [held_calm me c, (mail_quiet c.quiet).1, (mail_quiet c.quiet).2]
+    exact List.mem_map.mpr ⟨m, List.mem_filter.mpr ⟨List.mem_filterMap.mpr ⟨_, i, rfl⟩, so_iff.mpr ⟨no, key⟩⟩, rfl⟩
   · classical
     intro none_
-    refine no ⟨key, fun n mn => .inl (Classical.byContradiction fun q => ?_)⟩
-    have : n ∈ awaited h m := List.mem_filter.mpr ⟨mn, decide_eq_true fun r hr e => q ⟨r, hr, e⟩⟩
+    refine no ⟨key, fun n mn => Classical.byContradiction fun q => ?_⟩
+    have ⟨q1, q2⟩ := not_or.mp q; have ⟨_, q3⟩ := not_or.mp q2; have ⟨q3, _⟩ := not_or.mp q3
+    have : n ∈ awaited a h m := List.mem_filter.mpr ⟨mn, decide_eq_true ⟨fun r hr e => q1 ⟨r, hr, e⟩, q3⟩⟩
     rw [none_] at this; cases this
   · classical
-    have := List.mem_filter.mp i; exact ⟨this.1, of_decide_eq_true this.2⟩
+    have := List.mem_filter.mp i; exact ⟨this.1, (of_decide_eq_true this.2).1⟩
+theorem lines_GO_14 : GO_14 a (asMeant K a o) := by
+  classical
+  intro me l d ns ks h c i; rw [ran] at i
+  have i : (d, ns) ∈ ((mail (remembers l)).filter fun m => isSo (StillShut a (me.key :: typedKeys (remembers l)) (held a me (remembers l)) m)).map fun m => (m.by_, awaited a (held a me (remembers l)) m) := i
+  rw [held_calm me c, (mail_quiet c.quiet).1, (mail_quiet c.quiet).2] at i
+  obtain ⟨m, im, e⟩ := List.mem_map.mp i; cases e
+  obtain ⟨im, sh⟩ := List.mem_filter.mp im; have ⟨no, key⟩ := so_iff.mp sh
+  obtain ⟨x, ix, e⟩ := List.mem_filterMap.mp im
+  refine ⟨m, by cases x <;> cases e; exact ix, rfl, no, key, fun n mn => ?_⟩
+  have := List.mem_filter.mp mn; have t := of_decide_eq_true this.2; exact ⟨this.1, t.1, t.2⟩
 theorem lines_SECRET_26 : SECRET_26 a (asMeant K a o) := by
-  intro me l p d w h c; rw [ran]; show isSo (a.now (held a me (remembers l)) w p .read ∧ a.acts (held a me (remembers l)) w d) = true ↔ _
+  intro me l p d w h c; rw [ran]; show isSo (a.sealsTo (held a me (remembers l)) me.who w p ∧ a.acts (held a me (remembers l)) w d) = true ↔ _
   rw [held_calm me c]; exact so_iff
+theorem lines_RIGHTS_2 (law : a.Lawful) : RIGHTS_2 a (asMeant K a o) := by
+  intro me l G h s c nf cl
+  have ⟨now, may⟩ := law.given nf cl
+  have r5 := lines_RIGHTS_5 (K := K) (a := a) (o := o) me l c
+  refine ⟨fun w p gw => ⟨fun x any => Bool.eq_false_iff.mpr fun y => now w p x gw any ((r5.1 w p x).1.mp y), fun any d => Bool.eq_false_iff.mpr fun y => ?_⟩, fun r he gr => ⟨fun act ac => ?_, fun v b t any ac => ?_⟩⟩
+  · exact now w p .read gw (fun _ => any) (law.readers.1 ((lines_SECRET_26 me l p d w c).mp y).1)
+  · have good := (answer_yes act ((verdict_is me c r).symm.trans ac)).1
+    cases good with
+    | settled _ _ li => exact li
+    | fit _ _ clr => exact absurd (clr.1 .add trivial).2 (may r .add gr nofun)
+  · obtain ⟨x, e⟩ := Option.ne_none_iff_exists'.mp t
+    exact may r x gr (fun q => any (q ▸ e)) (law.entitled ((r5.2 r he ⟨v, b⟩).mp ac) b e)
 theorem lines_CHEAT_1 : CHEAT_1 a (asMeant K a o) := by
   intro me l n m h c; rw [ran]
   show isSo (∃ r t, Here (held a me (remembers l)) r ∧ Here (held a me (remembers l)) t ∧ _) = true ↔ _; rw [held_calm me c]; exact so_iff
 theorem lines_KNOW_19 : KNOW_19 a (asMeant K a o) := by
   intro me l p i w h c _; rw [show h = held a me (remembers l) from (held_calm me c).symm, ran]; exact so_iff
-theorem lines_JOIN_13 (law : a.Lawful) : JOIN_13 (asMeant K a o) := by
+theorem lines_JOIN_13 (law : a.Lawful) : JOIN_13 a (asMeant K a o) := by
+  refine ⟨fun me l _ => by rw [ran]; exact ⟨.head _, fun k m => .inl (List.mem_singleton.mp m)⟩, ?_⟩
   intro me you l c who k mk
   rw [ran] at mk ⊢
-  have mk : k = 0 := List.mem_singleton.mp mk
+  have mk : k = me.key := List.mem_singleton.mp mk
   subst mk; rw [ran]
-  refine alike law _ _ (Same.like fun f => ?_)
-  show f ∈ held a you (remembers [.key 0, .comes ⟨0, 0, [0], [], held a me (remembers l)⟩]) ↔ f ∈ held a me (remembers l)
-  show f ∈ evidence a [you.key, 0] [⟨0, 0, [0], [], held a me (remembers l)⟩] ↔ _
+  refine alike law _ _ (Same.like fun f => ?_) who
+  show f ∈ held a you (remembers [.key me.key, .comes ⟨0, 0, [me.key], [], held a me (remembers l)⟩]) ↔ f ∈ held a me (remembers l)
+  show f ∈ evidence a [you.key, me.key] [⟨0, 0, [me.key], [], held a me (remembers l)⟩] ↔ _
   rw [mem_evidence]; simp only [List.mem_singleton, exists_eq_left]
-  exact ⟨And.right, fun i => ⟨⟨0, ⟨0, by simp⟩, fun n m => nomatch m⟩, i⟩⟩
-theorem lines_EDIT_17 (law : a.Lawful) : EDIT_17 (asMeant K a o) := by
+  exact ⟨And.right, fun i => ⟨⟨0, ⟨me.key, by simp⟩, fun n m => nomatch m⟩, i⟩⟩
+theorem lines_EDIT_17 (law : a.Lawful) : EDIT_17 a (asMeant K a o) := by
   constructor
   · intro me h k f no; unfold Library.on; rw [ran, ran]
     refine alike law _ _ fun x u => ?_
@@ -432,5 +471,8 @@ theorem lines_EDIT_17 (law : a.Lawful) : EDIT_17 (asMeant K a o) := by
     refine or_congr .rfl (or_iff_right fun e => ?_)
     subst e; cases x <;> first | exact no u | exact no | exact u
   · intro me h p d c; unfold Library.on; rw [ran]
-    exact (lives_eq (h := held a me (remembers [Library.bundle me h])) p d c).trans (held_on me h _)
+    have s := held_on (a := a) me h
+    refine (lives_eq (h := held a me (remembers [Library.bundle me h])) p d c).trans ?_
+    simp only [s _]
+    exact and_congr .rfl (exists_congr fun w => and_congr (law.device (s.agree everywhere) w d) (((law.near (s.agree p)).2.2 w).2 .add))
 end Ecrdt.One

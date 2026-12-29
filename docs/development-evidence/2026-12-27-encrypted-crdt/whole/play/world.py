@@ -99,18 +99,30 @@ class Scene:
     def label(c, i):
         r = c.by.get(i[0])
         return None if not r or i[1] >= len(r.effects) or not r.effects[i[1]].spot else (r.effects[i[1]].spot.box, r.effects[i[1]].label)
+    old_rule = False  # as it was until somebody attacked it: a clearing goes by who made a thing, and by places alone
+    def knew_of(c, n, d, seen=()):
+        s = c.saw_acts(n) - set(seen)
+        return d in s or any(c.knew_of(x, d, (*seen, n, *s)) for x in s)
+    def unaware(c, d, i, b):
+        '''It lies in there, and nobody who put it there, or put what it lies in there, had heard of `d`.'''
+        m = c.L1.get(i)
+        while m and m.spot.box and not c.knew_of(m.at[0], d):
+            if m.spot.box == b: return True
+            m = c.L1.get(m.spot.box)
+        return False
     def covers(c, d, r, e, i):
         if i in e.scope.these: return True
-        if r.name in c.saw_acts(i[0]): return False
-        if any(b in c.chain(c.L1, i) for b in e.scope.within): return True
+        if c.old_rule and r.name in c.saw_acts(i[0]): return False
+        if any(b in c.chain(c.L1, i) if c.old_rule else c.unaware(r.name, i, b) for b in e.scope.within): return True
         li = c.label(i)
-        if li and li[1] is not None and any(c.label(b) == li for b in e.scope.alike): return True
-        q = c.placeof(i)
-        if q is not None:
+        if li and li[1] is not None and not c.knew_of(i[0], r.name) and any(c.label(b) == li for b in e.scope.alike): return True
+        m = c.L1.get(i); at = i if c.old_rule else m and m.at; q = at and c.placeof(at)
+        if q is not None and (c.old_rule or not c.knew_of(at[0], r.name)):
             for x, y in e.scope.between:
                 a, b = c.placeof(x), c.placeof(y)
-                if a is not None and b is not None and c.before(a, q) and c.before(q, b): return True
+                if a is not None and b is not None and c.before(a, q) and c.before(q, b) and (c.old_rule or c.boxat(x) == m.spot.box): return True
         return False
+    def boxat(c, at): r = c.by.get(at[0]); return r.effects[at[1]].spot.box if r and at[1] < len(r.effects) and r.effects[at[1]].spot else -1
     def cuts0(c, i): return [(d, r, e) for d, r, e in c.hides if (d, i) not in c.lifts and c.covers(d, r, e, i)]
     def erased_by(c, i): return [(d, r, e) for d, r, e in c.erases if c.covers(d, r, e, i)]
     def seenby(c, r, e, n): return n in e.saw or n in e.scope.these

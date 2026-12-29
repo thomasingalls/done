@@ -1,22 +1,45 @@
 import Spec
 import Core
 import Shape
+import Settling
 /-! One library that keeps many of the lines at once, for any lawful way of deciding, any kinds of data and any lawful places.
 
     It answers by the meaning itself, keeps every message that ever came and tidies up nothing. So it shows that these lines do not contradict each other, and nothing about how a library
     could be built. It signs nothing for its owner (`ask`), so the lines about that are only stated. -/
 namespace Ecrdt.One
-open Classical in
-/-- One right answer about conditions, the same for whoever holds the same acts. What is settled stands in any case. -/
-noncomputable def standing_ (S : Stage) : Record → Prop := fun r => Listed S r ∨ Classical.epsilon (Judged (Stops S) (Rests S) (Fit S)) r
-open Classical in
-/-- A word counts if whoever decides says so. About everything else the definitions decide. -/
-noncomputable def answer (S : Stage) (r : Record) : Verdict :=
-  if r.isWord then (if S.says r then .accepted else .waiting .noPermissionYet) else if Bad S r then .refused .form else if Good S r then if standing_ S r then .accepted else .refused .condition else if S.clouded r then .waiting .newer else .waiting .missing
+/-- One right answer about conditions, the same for whoever holds the same acts. What is settled stands in any case. **Everybody can work it out** (`Chosen`). -/
+def standing_ (S : Stage) : Record → Prop := fun r => Listed S r ∨ Chosen S r
 noncomputable def isSo (P : Prop) : Bool := @decide P (Classical.propDecidable P)
 theorem so_iff {P : Prop} : isSo P = true ↔ P := @decide_eq_true_iff P (Classical.propDecidable P)
+
+/-! ### The reason that is given
+
+    More than one can be true. Then the first counts, in this order. -/
+def Ground.all : List Ground := [.untrue, .right, .late, .bound, .closed, .claim]
+/-- Something that stands tells against the condition of `r`. Or something in its circle does, and somebody else in that circle stands. -/
+def Halted (S : Stage) (ok : Record → Prop) (r : Record) : Prop := (∃ x, Fit S x ∧ ok x ∧ Stops S x r) ∨
+  ∃ y x, Fit S y ∧ Stops S y r ∧ Round (Stops S) (Rests S) (Fit S) y r ∧ Fit S x ∧ ok x ∧ Round (Stops S) (Rests S) (Fit S) x r
+/-- `r` names `n` as something that it needs, or that it was put into or changes, or takes its number by way of it, and there is nothing of that name here. -/
+def Absent (S : Stage) (r : Record) (n : Name) : Prop := (∀ x, S.there x → x.name ≠ n) ∧ (n ∈ r.needs ∨ (∃ i ∈ r.ids, i.act = n ∧ ¬ Knows S.there i) ∨ ∃ y, Climbs S r y ∧ y.above = some n)
+/-- Its maker is known not to have the right to say this. -/
+def Denied (S : Stage) (r : Record) : Prop := ∃ w x, r.body = .says w ∧ w.takes = some x ∧ S.out r x
+open Classical in
+noncomputable def whyBad (S : Stage) (r : Record) : Why :=
+  if ¬ r.WellMade then .form else match Ground.all.find? fun g => isSo (¬ Listed S r ∧ Against S r g) with | some g => .ground g | none => .rests
+open Classical in
+noncomputable def whyWaits (S : Stage) (r : Record) : Why :=
+  if S.clouded r then .newer else if ∃ x, Takes S r x ∧ ¬ S.may r x then .noPermissionYet else if ∃ c, r.claims = some c ∧ ¬ Won S c.terms r.name c.much ∧ ¬ Shared S r c then .notAwarded else
+    if ∃ n, Absent S r n then .missing else .rests
+open Classical in
+/-- A word counts if whoever decides says so. About everything else the definitions decide. Of an act that has not come, and that nothing speaks against, it is said just that. -/
+noncomputable def answer (S : Stage) (r : Record) : Verdict :=
+  if r.isWord then (if S.says r then .accepted else if Denied S r then .refused (.ground .right) else if S.never r then .refused (.ground .untrue) else .waiting .noPermissionYet) else if Bad S r then .refused (whyBad S r) else
+    if Good S r then (if ¬ S.there r then .waiting .missing else if standing_ S r then .accepted else .refused (if Halted S (standing_ S) r then .condition else .rests)) else .waiting (whyWaits S r)
 open Classical in
 noncomputable def pick {A : Type} (P : A → Prop) : Option A := if h : ∃ x, P x then some h.choose else none
+/-- Nothing that can still come takes this back: an act that is settled with all that it rests on, or a word that is in force whatever comes. A permission or a removal that somebody settled will be one too, as soon as whoever
+    decides keeps `FORGET_26`. -/
+def Lasts (a : Deciding) (h : List Fact) (r : Record) : Prop := ¬ r.isWord ∧ Firm (stage a h r.part) r ∨ r.isWord ∧ ∀ more, a.counts (h ++ more) r
 theorem pick_some {A : Type} {P : A → Prop} {x : A} (h : pick P = some x) : P x := by
   unfold pick at h; split at h
   · rename_i e; cases h; exact e.choose_spec
@@ -56,7 +79,9 @@ open Classical in
 noncomputable def gives_ (h : List Fact) (w : Who) : List Fact := h.filter fun f => decide (Given K a o h w f)
 open Classical in
 /-- Which endings a message still waits for. -/
-noncomputable def awaited (h : List Fact) (m : Message) : List Name := m.names.filter fun n => decide (∀ r, Here h r → r.name ≠ n)
+noncomputable def awaited (h : List Fact) (m : Message) : List Name := m.names.filter fun n => decide ((∀ r, Here h r → r.name ≠ n) ∧ ¬ LetGo a h n)
+/-- This device has a secret for it, and it is shut. -/
+def StillShut (keys : List Key) (h : List Fact) (m : Message) : Prop := ¬ Opens a keys h m ∧ ∃ k ∈ m.to, k ∈ keys ∨ .secret k ∈ h
 
 open Classical in
 /-- What becomes of one thing that a record did. -/
@@ -67,13 +92,18 @@ noncomputable def fateAt (S : Stage) (c : Scene) (r : Record) (n : Nat) (e : Eff
 /-- Who made it, by which agent, and who brought it. -/
 def Credit (c : Scene) (i : Id) (x : Who × Option Nat × Option Who) : Prop := ∃ m r n e, Makes K c m ∧ m.item = i ∧ m.at_ = ⟨r.name, n⟩ ∧ c.there r ∧ r.effects[n]? = some e ∧
   ((∃ k sp ls, e.does = .make k sp ls ∧ x = (r.who, r.run, none)) ∨ ∃ b sp, e.does = .bring b sp ∧ b.id = i ∧ Did c r n e ∧ x = (b.maker, b.run, some r.who))
+open Classical in
+/-- The last that each device sent of what somebody is typing there, if it belongs to somebody who may write there. -/
+noncomputable def livesOf (h : List Fact) (p : Part) : List (Device × Content) := h.filterMap fun
+  | .live d q n c => if q = p ∧ (∀ m x, .live d p m x ∈ h → m ≤ n) ∧ ∃ w, a.acts h w d ∧ a.now h w p .add then some (d, c) else none
+  | _ => none
 def comes_ (s : Owner × List Event) (e : Event) : Owner × List Event := (s.1, s.2 ++ [e])
 noncomputable def asMeant : Library where
   State := Owner × List Event
   new me := (me, [])
   step := comes_
   verdict s r := answer (stage a (held a s.1 (remembers s.2)) r.part) r
-  final s r := isSo (Firm (stage a (held a s.1 (remembers s.2)) r.part) r)
+  final s r := isSo (Lasts a (held a s.1 (remembers s.2)) r)
   fate s i := let h := held a s.1 (remembers s.2)
     match pick fun x : Record × Effect => Here h x.1 ∧ x.1.name = i.act ∧ x.1.effects[i.nth]? = some x.2 with
     | some x => fateAt K (stage a h x.1.part) (sceneOf a h x.1.part) x.1 i.nth x.2
@@ -96,10 +126,11 @@ noncomputable def asMeant : Library where
       ((∃ s v ns, a.counts h s ∧ Near p s.part ∧ s.body = .says v ∧ v.endsWriting w ns) ∨ ∃ f, TellsOf h p i w f n ∨ Newest h p w f ∧ TellsOf k p i w f n))
   standing _ _ := ⟨false, [], false, []⟩
   puzzled _ _ := false
-  shut s := let h := held a s.1 (remembers s.2); (mail (remembers s.2)).map fun m => (m.by_, awaited h m)
+  shut s := let h := held a s.1 (remembers s.2); ((mail (remembers s.2)).filter fun m => isSo (StillShut a (s.1.key :: typedKeys (remembers s.2)) h m)).map fun m => (m.by_, awaited a h m)
   opens s m := isSo (Opens a (s.1.key :: typedKeys (remembers s.2)) (held a s.1 (remembers s.2)) m)
   may s w p x := isSo (a.now (held a s.1 (remembers s.2)) w p x)
-  sealsTo s p d w := isSo (a.now (held a s.1 (remembers s.2)) w p .read ∧ a.acts (held a s.1 (remembers s.2)) w d)
+  open_ s w p x := isSo (a.open_ (held a s.1 (remembers s.2)) w p x)
+  sealsTo s p d w := isSo (a.sealsTo (held a s.1 (remembers s.2)) s.1.who w p ∧ a.acts (held a s.1 (remembers s.2)) w d)
   everRead _ _ _ := false
   unconfirmed _ _ := []
   room _ _ _ := 0
@@ -109,10 +140,10 @@ noncomputable def asMeant : Library where
   changes _ _ := []
   log _ _ := []
   drafts _ := []
-  lives s p := (held a s.1 (remembers s.2)).filterMap fun | .live d q c => if q = p then some (d, c) else none | _ => none
+  lives s p := livesOf a (held a s.1 (remembers s.2)) p
   sent _ := []
   gives s w := gives_ K a o (held a s.1 (remembers s.2)) w
-  copy s := { to := [0], facts := held a s.1 (remembers s.2) }
+  copy s := { to := [s.1.key], facts := held a s.1 (remembers s.2) }
   export_ _ := []
   compares _ _ _ := false
   holds s f := isSo (f ∈ held a s.1 (remembers s.2))
@@ -186,16 +217,23 @@ theorem scene_is (me : Owner) {l : List Event} (c : Calm l) (p : Part) : scene a
   rw [held_calm me c, x.2]
 
 open Classical in
-theorem answer_act {S : Stage} {r : Record} (act : ¬ r.isWord) : answer S r = if Bad S r then .refused .form else if Good S r then if standing_ S r then .accepted else .refused .condition else
-    if S.clouded r then .waiting .newer else .waiting .missing := ite_eq_right act
+theorem answer_act {S : Stage} {r : Record} (act : ¬ r.isWord) : answer S r = if Bad S r then .refused (whyBad S r) else
+    if Good S r then (if ¬ S.there r then .waiting .missing else if standing_ S r then .accepted else .refused (if Halted S (standing_ S) r then .condition else .rests)) else .waiting (whyWaits S r) := ite_eq_right act
+theorem answer_bad {S : Stage} {r : Record} (act : ¬ r.isWord) (b : Bad S r) : answer S r = .refused (whyBad S r) := by rw [answer_act act, ite_eq_left b]
+theorem answer_waits {S : Stage} {r : Record} (act : ¬ r.isWord) (b : ¬ Bad S r) (g : ¬ Good S r) : answer S r = .waiting (whyWaits S r) := by rw [answer_act act, ite_eq_right b, ite_eq_right g]
 theorem answer_yes {S : Stage} {r : Record} (act : ¬ r.isWord) (x : answer S r = .accepted) : Good S r ∧ standing_ S r := by
   unfold answer at x; rw [ite_eq_right act] at x; repeat' split at x
   all_goals first | exact ⟨‹_›, ‹_›⟩ | cases x
-theorem answer_good {S : Stage} {r : Record} (g : Good S r) : answer S r = .accepted ∧ standing_ S r ∨ answer S r = .refused .condition ∧ ¬ standing_ S r := by
-  have act : ¬ r.isWord := by cases g <;> exact Record.WellMade.acts ‹_›
-  unfold answer; rw [ite_eq_right act, ite_eq_right fun b => not_both b g, ite_eq_left g]; split
+theorem Good.act {S : Stage} {r : Record} (g : Good S r) : ¬ r.isWord := by cases g <;> exact Record.WellMade.acts ‹_›
+theorem Good.made {S : Stage} {r : Record} (g : Good S r) : r.WellMade := by cases g <;> assumption
+theorem answer_good {S : Stage} {r : Record} (g : Good S r) (t : S.there r) : answer S r = .accepted ∧ standing_ S r ∨
+    ¬ standing_ S r ∧ (answer S r = .refused .condition ∧ Halted S (standing_ S) r ∨ answer S r = .refused .rests ∧ ¬ Halted S (standing_ S) r) := by
+  rw [answer_act g.act, ite_eq_right fun b => not_both b g, ite_eq_left g, ite_eq_right (not_not_intro t)]; split
   · exact .inl ⟨rfl, ‹_›⟩
-  · exact .inr ⟨rfl, ‹_›⟩
+  · refine .inr ⟨‹_›, ?_⟩
+    split
+    · exact .inl ⟨rfl, ‹_›⟩
+    · exact .inr ⟨rfl, ‹_›⟩
 
 /-! ## Conditions -/
 
@@ -212,30 +250,113 @@ theorem needs_back {h : List Fact} {p : Part} {time : Name → Nat} (t : Timed h
   t.names q.1.1.1 (needs_names q.2.2.2)
 theorem leads_mono {A : Type} {r r' : A → A → Prop} (up : ∀ x y, r x y → r' x y) {x y : A} (t : Relation.TransGen r x y) : Relation.TransGen r' x y := by
   induction t with | single s => exact .single (up _ _ s) | tail _ s ih => exact .tail ih (up _ _ s)
-theorem right_one {h : List Fact} (g : Grounded h) (p : Part) : let S := stage a h p; Judged (Stops S) (Rests S) (Fit S) (Classical.epsilon (Judged (Stops S) (Rests S) (Fit S))) := by
-  intro S
-  obtain ⟨time, t⟩ := g; obtain ⟨l, is⟩ := fits (a := a) h p
-  -- Only acts of the part are asked about.
-  have ⟨s, j⟩ := judged (Stops S) (fun e n => Fit S e ∧ Rests S e n) (fun r => time r.name) l (needs_back t) (fun m x => x.2.2.1 rfl) (Fit S) is fun _ _ _ x => x.2.2.1
-  refine Classical.epsilon_spec (p := Judged (Stops S) (Rests S) (Fit S)) ⟨s, fun e he => ?_⟩
-  have ⟨yes, no⟩ := j e he
-  refine ⟨fun h => ⟨(yes h).1, fun n hn => (yes h).2 n ⟨he, hn⟩⟩, fun h => (no h).imp (fun ⟨x, sx, r, q⟩ => ⟨x, sx, r, q.imp id fun ⟨b, c⟩ => ⟨?_, ?_⟩⟩) fun ⟨n, x, y, z⟩ => ⟨n, x, y.2, z⟩⟩
-  · exact leads_mono (fun _ _ ⟨x, y⟩ => ⟨x, y.imp id And.right⟩) b
-  · exact leads_mono (fun _ _ ⟨x, y⟩ => ⟨x, y.imp id And.right⟩) c
 /-- Nothing stops what is settled, and it needs nothing. -/
-theorem settled_free {S : Stage} {x e : Record} (l : Listed S e) : ¬ Leads (Stops S) (Rests S) (Fit S) x e := by
-  intro t; cases t with | single s => exact s.2.elim (fun s => s.1 l) fun s => s.1 l | tail _ s => exact s.2.elim (fun s => s.1 l) fun s => s.1 l
-theorem right_answer {h : List Fact} (g : Grounded h) (p : Part) : let S := stage a h p; Judged (Stops S) (Rests S) (Fit S) (standing_ S) := by
+theorem right_answer (h : List Fact) (p : Part) : let S := stage a h p; Judged (Stops S) (Rests S) (Fit S) (standing_ S) := by
   intro S
-  have j := right_one (a := a) g p
-  have same : ∀ e, Fit S e → (standing_ S e ↔ Classical.epsilon (Judged (Stops S) (Rests S) (Fit S)) e) := fun e he =>
+  have j := (chosen_right (fits (a := a) h p)).2
+  have same : ∀ e, Fit S e → (standing_ S e ↔ Chosen S e) := fun e he =>
     ⟨fun x => x.elim (fun l => Classical.byContradiction fun no => by
-      rcases (j e he).2 no with ⟨_, _, _, s | ⟨b, _⟩⟩ | ⟨_, _, s, _⟩
-      · exact s.1 l
-      · exact settled_free l b
-      · exact s.1 l) id, .inr⟩
+      rcases (j e he).2 no with ⟨_, _, _, s⟩ | ⟨_, _, _, s, _⟩ | ⟨_, _, s, _⟩ <;> exact s.1 l) id, .inr⟩
   intro e he
   rw [same e he]
   refine ⟨fun h => ⟨fun x hx sx => by rw [same x hx]; exact ((j e he).1 h).1 x hx sx, fun n hn => ⟨(((j e he).1 h).2 n hn).1, .inr (((j e he).1 h).2 n hn).2⟩⟩, fun h => ?_⟩
-  exact ((j e he).2 h).imp (fun ⟨x, hx, sx, r⟩ => ⟨x, hx, .inr sx, r⟩) fun ⟨n, hn, r, no⟩ => ⟨n, hn, r, by rw [same n hn]; exact no⟩
+  exact ((j e he).2 h).imp (fun ⟨x, hx, sx, r⟩ => ⟨x, hx, .inr sx, r⟩) (Or.imp (fun ⟨y, x, hy, st, r, hx, sx, r'⟩ => ⟨y, x, hy, st, r, hx, .inr sx, r'⟩)
+    fun ⟨n, hn, r, no⟩ => ⟨n, hn, r, by rw [same n hn]; exact no⟩)
+
+/-! ## The reasons are true -/
+
+theorem bad_reason {S : Stage} {r : Record} (b : Bad S r) : (whyBad S r = .form ∧ ¬ r.WellMade) ∨ (∃ g, whyBad S r = .ground g ∧ ¬ Listed S r ∧ Against S r g) ∨
+    whyBad S r = .rests ∧ ¬ Listed S r ∧ ∃ x, S.there x ∧ x.name ∈ r.needs ∧ Bad S x := by
+  unfold whyBad
+  by_cases m : r.WellMade
+  · rw [ite_eq_right (not_not_intro m)]
+    cases e : Ground.all.find? fun g => isSo (¬ Listed S r ∧ Against S r g) with
+    | some g => exact .inr (.inl ⟨g, rfl, so_iff.mp (List.find?_some (p := fun g => isSo (¬ Listed S r ∧ Against S r g)) e)⟩)
+    | none =>
+      refine .inr (.inr ⟨rfl, ?_⟩)
+      have none_ : ∀ g, ¬ (¬ Listed S r ∧ Against S r g) := fun g h => List.find?_eq_none.mp e g (by cases g <;> simp [Ground.all]) (so_iff.mpr h)
+      cases b with
+      | unmade _ no => exact absurd m no
+      | ground _ g o is => exact absurd ⟨o, is⟩ (none_ g)
+      | rests _ x o need is bad => exact ⟨o, x, is, need, bad⟩
+  · rw [ite_eq_left m]; exact .inl ⟨rfl, m⟩
+theorem answer_ground {S : Stage} {r : Record} {g : Ground} (t : S.there r) (act : ¬ r.isWord) (e : answer S r = .refused (.ground g)) : ¬ Listed S r ∧ Against S r g := by
+  by_cases b : Bad S r
+  · rw [answer_bad act b] at e
+    have e := Verdict.refused.inj e
+    rcases bad_reason b with ⟨x, _⟩ | ⟨g', x, y⟩ | ⟨x, _⟩ <;> rw [x] at e <;> cases e
+    exact y
+  · by_cases k : Good S r
+    · rcases answer_good k t with ⟨x, _⟩ | ⟨_, ⟨x, _⟩ | ⟨x, _⟩⟩ <;> rw [x] at e <;> cases e
+    · rw [answer_waits act b k] at e; cases e
+/-- If it cannot be said that its number is right or wrong, then something on the way down from it is not here. -/
+theorem climb_ends {S : Stage} : ∀ (k : Nat) (r : Record), r.line = k → ¬ Levelled S r → ¬ Raised S r → ∃ y n, Climbs S r y ∧ y.above = some n ∧ ∀ x, S.there x → x.name ≠ n := by
+  intro k; induction k with
+  | zero =>
+    intro r z nl nr
+    cases e : r.above with
+    | none => exact absurd (.zero r e z) nl
+    | some n => exact ⟨r, n, .self, e, fun x hx xn => nr (.jump r x (xn ▸ e) hx (by omega))⟩
+  | succ k ih =>
+    intro r z nl nr
+    cases e : r.above with
+    | none => exact absurd (.start r e (by omega)) nr
+    | some n =>
+      by_cases c : ∃ x, S.there x ∧ x.name = n
+      · obtain ⟨x, hx, rfl⟩ := c
+        have one : r.line = x.line + 1 := Classical.byContradiction fun q => nr (.jump r x e hx q)
+        have lx : ¬ Levelled S x := fun l => nl (.next r x e hx one l)
+        have ⟨y, n, cl, ab, no⟩ := ih x (by omega) lx fun ra => nr (.on r x e hx (fun l => lx (.settled x l)) ra)
+        refine ⟨y, n, ?_, ab, no⟩
+        clear ab no
+        induction cl with
+        | self => exact .up r x .self hx e
+        | up v w _ is n ih => exact .up v w ih is n
+      · exact ⟨r, n, .self, e, fun x hx xn => c ⟨x, hx, xn⟩⟩
+theorem wait_reason {S : Stage} {r : Record} (nb : ¬ Bad S r) (ng : ¬ Good S r) : whyWaits S r = .newer ∧ S.clouded r ∨
+    whyWaits S r = .noPermissionYet ∧ (∃ x, Takes S r x ∧ ¬ S.may r x ∧ ¬ S.out r x) ∨
+    whyWaits S r = .notAwarded ∧ (∃ c, r.claims = some c ∧ ¬ Won S c.terms r.name c.much ∧ ¬ Shared S r c) ∨
+    whyWaits S r = .missing ∧ (∃ n, Absent S r n) ∨
+    whyWaits S r = .rests ∧ ∃ x, S.there x ∧ x.name ∈ r.needs ∧ ¬ Good S x ∧ ¬ Bad S x := by
+  have made : r.WellMade := Classical.byContradiction fun no => nb (.unmade r no)
+  have nl : ¬ Listed S r := fun l => ng (.settled r made l)
+  have no : ∀ g, ¬ Against S r g := fun g is => nb (.ground r g nl is)
+  unfold whyWaits
+  by_cases c1 : S.clouded r
+  · exact .inl ⟨by rw [ite_eq_left c1], c1⟩
+  rw [ite_eq_right c1]
+  by_cases c2 : ∃ x, Takes S r x ∧ ¬ S.may r x
+  · refine .inr (.inl ⟨by rw [ite_eq_left c2], ?_⟩)
+    obtain ⟨x, t, m⟩ := c2; exact ⟨x, t, m, fun o => no .right ⟨x, t, o⟩⟩
+  rw [ite_eq_right c2]
+  by_cases c3 : ∃ c, r.claims = some c ∧ ¬ Won S c.terms r.name c.much ∧ ¬ Shared S r c
+  · exact .inr (.inr (.inl ⟨by rw [ite_eq_left c3], c3⟩))
+  rw [ite_eq_right c3]
+  by_cases c4 : ∃ n, Absent S r n
+  · exact .inr (.inr (.inr (.inl ⟨by rw [ite_eq_left c4], c4⟩)))
+  rw [ite_eq_right c4]
+  refine .inr (.inr (.inr (.inr ⟨rfl, Classical.byContradiction fun none_ => ?_⟩)))
+  -- Then nothing at all is lacking.
+  have untrue : ¬ Untrue S r := no .untrue
+  have known : ∀ i ∈ r.ids, Knows S.there i := fun i mi => Classical.byContradiction fun nk => c4 ⟨i.act, fun x hx xn => ?_, .inr (.inl ⟨i, mi, rfl, nk⟩)⟩
+  have level : Levelled S r := Classical.byContradiction fun nl => by
+    obtain ⟨y, n, cl, ab, e⟩ := climb_ends r.line r rfl nl fun ra => untrue (.inr (.inl ra))
+    exact c4 ⟨n, e, .inr (.inr ⟨y, cl, ab⟩)⟩
+  have needs : ∀ n ∈ r.needs, ∃ x, S.there x ∧ x.name = n ∧ Good S x := fun n mn => Classical.byContradiction fun ne => by
+    by_cases th : ∃ x, S.there x ∧ x.name = n
+    · obtain ⟨x, hx, xn⟩ := th
+      have gx : ∀ y, S.there y → y.name = x.name → ¬ Good S y := fun y hy yn g => ne ⟨y, hy, yn.trans xn, g⟩
+      by_cases bx : Bad S x
+      · exact nb (.rests r x nl (xn ▸ mn) hx bx gx)
+      · exact none_ ⟨x, hx, xn ▸ mn, gx x hx rfl, bx⟩
+    · exact c4 ⟨n, fun x hx xn => th ⟨x, hx, xn⟩, .inl mn⟩
+  · classical
+    let f : Name → Record := fun n => if m : n ∈ r.needs then (needs n m).choose else r
+    have fn : ∀ n, n ∈ r.needs → S.there (f n) ∧ (f n).name = n ∧ Good S (f n) := fun n m => by show S.there (dite _ _ _) ∧ (dite _ _ _ : Record).name = n ∧ Good S (dite _ _ _); rw [dite_eq_left m]; exact (needs n m).choose_spec
+    refine ng (.fit r made ⟨fun x t => Classical.byContradiction fun m => c2 ⟨x, t, m⟩, no, fun c cl => Classical.byContradiction fun w => c3 ⟨c, cl, fun x => w (.inl x), fun x => w (.inr x)⟩⟩ c1 known level f
+      (fun n m => ⟨(fn n m).1, (fn n m).2.1⟩) fun n m => (fn n m).2.2)
+  · have e : x.effects[i.nth]? = none := Classical.byContradiction fun ne => by
+      obtain ⟨e, he⟩ := Option.ne_none_iff_exists'.mp ne
+      exact nk ⟨x, hx, i.nth, e, he, .inl (by rw [xn])⟩
+    exact untrue (.inr (.inr (.inl ⟨i, mi, x, hx, xn, e⟩)))
 end Ecrdt.One

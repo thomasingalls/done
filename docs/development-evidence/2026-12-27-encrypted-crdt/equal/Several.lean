@@ -1,7 +1,7 @@
 import Noise
 /-! **Where it takes several to let a manager in, or to put one out** (`Signed.takes`). What one says stands, and changes nothing, until enough others who had heard of it say the same. Then it is done at once.
 
-    So nobody can do anything alone, whatever they sign and whenever, and whatever friends they invent (`one_alone`), and nobody can take back alone what the others have done, even where nobody has confirmed anything
+    So nobody can do anything alone, whatever they sign and whenever, and whatever friends they invent (`one_alone`), nobody throws out alone what somebody did (`one_keeps`), and nobody can take back alone what the others have done, even where nobody has confirmed anything
     (`late_nothing`). The price is that of two managers nobody gets around one who refuses (`refuses`), and that as many cheats as it takes can do everything (`they_let_in`, `they_put_out`). -/
 namespace Ecrdt.Equal
 variable {S : Type} {w : Signed S} {A B T V : S → Prop} {first L own : Who → Prop}
@@ -80,7 +80,7 @@ theorem leaves (few : Few A) (ground : Grounded w A) (h : Shown w A first L own)
   obtain ⟨r, rest, rfl, rfl⟩ := h.rest few ground
   have wo : Works w (· = v) r.has r v := by unfold Works May; rw [d]; exact ⟨⟨(rest.full aft).1.mpr on, .inl on, left, fun _ => rfl⟩, .inl rfl⟩
   have := (rest.step (fun l e => by rw [d] at e; cases e) aft).shown
-  rw [show r.step w v = (r.says w v).with_ w v from then_works wo] at this
+  rw [show r.step w v = (r.says w v).with_ w (· = v) r.has v from then_works wo] at this
   unfold Roll.with_ at this; rw [d] at this; exact this
 
 /-- Whoever waits for others manages. Nothing is kept of what somebody wanted who has gone. -/
@@ -259,6 +259,74 @@ theorem one_alone (hf : first h) (own : ∀ o, w.owner = some o → ¬ C o) {e :
         fun o ho => i.own o ((k.toFirst.owner x o).mp ho), fun m s => ⟨(i.said m (s e x)).1, (hh' _).mpr (i.said m (s e x)).2⟩⟩
   have i := safe_ends less hands hh stays (fun n (l : Live w B t n) => l.here) it x
   exact ⟨i.inn, i.out⟩
+
+/-- This says that whoever made `m` is out. -/
+def Against (w : Signed S) (m n : S) : Prop := w.does n = .out (w.by_ m) ∨ ∃ l, w.does n = .these l ∧ w.by_ m ∉ l
+section
+variable {m : S} (named : ∀ n, B n → Against w m n → ¬ C (w.by_ n) ∨ w.by_ n = w.by_ m → w.spares n m) (before : ∀ n, B n → Against w m n → ¬ w.knows m n)
+omit stays hands in
+include named before in
+/-- As many as it takes do not let it go, because somebody honest is among them. -/
+theorem honest_stays {L : Who → Prop} {P : S → Prop} {r : Roll S} (i : Safe w B first C h r) {n : S} (bn : B n) (ag : Against w m n) (there : L h) (p : ∀ u, P u → B u ∧ Let w B first C (w.by_ u)) : ¬ Gone w L P r n m := fun ⟨g1, g2⟩ => by
+  rcases g2 with k | d | ⟨pn, o⟩ | ⟨y, nd, yes, en⟩
+  · exact before n bn ag k
+  · refine g1 (.inr d) (named n bn ag (.inr ?_))
+    rcases ag with a | ⟨l, a, _⟩
+    · rw [d] at a; injection a
+    · rw [d] at a; cases a
+  · exact o.2 (named n bn ag (.inl (i.own _ o.1)))
+  · have no : ∀ q ∈ y, C q := fun q mq => Classical.byContradiction fun nc => by
+      obtain ⟨u, pu, bu, du, _, ns⟩ := yes q mq
+      exact ns (named u (p u pu).1 (by unfold Against; rw [du]; exact ag) (.inl (bu ▸ nc)))
+    rcases en with e | e
+    · have := less y nd fun q mq => ⟨no q mq, let ⟨u, pu, bu, _⟩ := yes q mq; bu ▸ (p u pu).2⟩; omega
+    · exact hh (no h (e h there))
+omit hands stays in
+include named before in
+theorem kept_step {asked : Who → Prop} {G : S → Prop} (gb : ∀ n, G n → B n) (ac : ∀ c, asked c → Let w B first C c) (ah : asked h) {r : Roll S} (i : Safe w B first C h r) (k : r.kept m) {n : S} (bn : B n) : (r.then_ w G asked n).kept m := by
+  have says : (r.says w n).kept m := ⟨k, fun ⟨may, d, _, _, g⟩ => honest_stays less hh named before i bn (.inl d) i.there (fun u x => x.1.elim (fun e => e ▸ ⟨bn, i.inn _ (i.tidy n may)⟩) fun s => ⟨(i.said u s).1, i.inn _ (i.said u s).2⟩) g⟩
+  unfold Roll.then_; split
+  · have j : ∀ u, (r.says w n).said u → B u ∧ Let w B first C (w.by_ u) := fun u s => s.elim (fun s => s.1 ▸ ⟨bn, i.inn _ (i.tidy n s.2.1)⟩) fun s => ⟨(i.said u s.1).1, i.inn _ (i.said u s.1).2⟩
+    unfold Roll.with_; split <;> rename_i d
+    · exact .inr says
+    · exact ⟨says, fun e => honest_stays less hh named before i bn (.inl (e ▸ d)) i.there j⟩
+    · rename_i l; refine ⟨.inl says, ?_⟩
+      by_cases on : w.by_ m ∈ l
+      · exact .inl on
+      · exact .inr (.inr (honest_stays (P := fun u => G u ∧ asked (w.by_ u)) (r := r.says w n) less hh named before ⟨i.tidy, i.inn, i.out, i.there, i.own, fun m s => by rw [says_list d] at s; exact i.said m s⟩ bn (.inr ⟨l, d, on⟩) ah fun u x => ⟨gb u x.1, ac _ x.2⟩))
+    · exact says
+    · exact says
+  · exact says
+include named before
+theorem kept_ends {G : S → Prop} (gb : ∀ n, G n → B n) {r e : Roll S} (i : Safe w B first C h r) (k : r.kept m) (x : Ends w r G e) : e.kept m := by
+  obtain ⟨o, ho, rfl⟩ := x
+  have go : ∀ (o : List S) (r' : Roll S), (∀ n ∈ o, G n) → Safe w B first C h r' → r'.kept m → (o.foldl (Roll.then_ w G r.has) r').kept m := by
+    intro o; induction o with
+    | nil => exact fun _ _ _ k => k
+    | cons a o ih =>
+      intro r' sub i' k'; rw [List.foldl_cons]
+      exact ih _ (fun n m => sub n (.tail _ m)) (safe_step less hands hh stays gb i.inn i.there i' (gb a (sub a (.head _)))) (kept_step less hh named before gb i.inn i.there i' k' (gb a (sub a (.head _))))
+  exact go o r (fun n m => (ho.all n).mp m) i k
+/-- **And one alone throws out nothing.** `m` is something that somebody did who was there from the beginning, before they had heard that anybody wanted them out. If every honest person who ever says that they are out names it, and so do they themselves if they
+    leave, then it counts whatever came first, whatever the cheats sign, and though one of them was the last to agree. -/
+theorem one_keeps (hf : first h) (own : ∀ o, w.owner = some o → ¬ C o) (there : first (w.by_ m)) {e : Roll S} (c : Comes w B (start w first) e) : e.kept m := by
+  obtain ⟨t, g, stop, x⟩ := c
+  have i0 : Safe w B first C h (start w first).roll := ⟨start_tidy first, fun _ h => .inl h, fun _ h n => absurd h n, hf, fun o x => own o x.1, fun _ => False.elim⟩
+  have it : Safe w B first C h t.roll ∧ t.roll.kept m := by
+    clear x stop
+    induction g with
+    | here => exact ⟨i0, there⟩
+    | on u K _ k ih =>
+      obtain ⟨ih, kp⟩ := ih
+      have each := fun {e} (x : Ends w u.roll K e) => safe_ends less hands hh stays (fun n kn => (k.live n kn).here) ih x
+      obtain ⟨e, x⟩ := k.can
+      have i := each x
+      have hh' := fun p => k.toFirst.has x p
+      exact ⟨⟨fix_tidy ih.tidy k.toFirst, fun p hp => i.inn p ((hh' p).mp hp), fun p fp np => i.out p fp fun h => np ((hh' p).mpr h), (hh' h).mpr i.there,
+        fun o ho => i.own o ((k.toFirst.owner x o).mp ho), fun m s => ⟨(i.said m (s e x)).1, (hh' _).mpr (i.said m (s e x)).2⟩⟩,
+        .inl fun e' x' => kept_ends less hands hh stays named before (fun n kn => (k.live n kn).here) ih kp x'⟩
+  exact kept_ends less hands hh stays named before (fun n (l : Live w B t n) => l.here) it.1 it.2 x
+end
 end
 
 /-- **Of two managers nobody gets around one who refuses.** Alice and Bob manage, and Bob says nothing about managers. Then whatever Alice signs, and whomever she invents, he stays, and nobody comes in. She can
@@ -411,7 +479,7 @@ theorem two_were_enough {alice bob carol mallory : Who} (four : [alice, bob, car
     rcases mp with rfl | rfl
     · exact .inl by_.symm
     · exact .inr ⟨x, .inl ⟨rfl, by unfold Stands; rw [dx]; exact ⟨by show w.by_ x ∈ _; rw [bx]; simp, by rw [bx]; exact fun e => h3 e.symm, no0 _⟩⟩, bx, dx.trans dy.symm, yx.1⟩
-  have r2 : (r0.step w x).step w y = ((r0.says w x).says w y).with_ w y := by rw [r1]; exact then_works w2
+  have r2 : (r0.step w x).step w y = ((r0.says w x).says w y).with_ w (· = y) (r0.step w x).has y := by rw [r1]; exact then_works w2
   have has2 : ((r0.step w x).step w y).has = (· ∈ [alice, bob, carol]) := by
     rw [r2]; unfold Roll.with_; rw [dy]; funext p
     simp only [Roll.says, r0, start, opening, List.mem_cons, List.not_mem_nil, or_false, eq_iff_iff]

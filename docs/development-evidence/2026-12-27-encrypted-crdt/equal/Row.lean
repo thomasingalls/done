@@ -171,12 +171,12 @@ theorem says_keeps {r : Roll S} {n m : S} (h : r.said m) (no : ¬ (w.does n).bac
 
 section
 variable {first : Who → Prop} {vs : List S} {D : List Who} {In Out : Who → Prop} (few : Few A) (row : Row w A vs) (nd : D.Nodup) (some : D ≠ [])
-  (enough : w.takes ≤ D.length ∨ ∀ e, Comes w A (start w first) e → ∀ d ∈ D, e.owner d) (on : ∀ e, Comes w A (start w first) e → ∀ d ∈ D, e.has d) (by_ : ∀ v ∈ vs, w.by_ v ∈ D)
+  (enough : w.takes ≤ D.length ∨ (∀ e, Comes w A (start w first) e → ∀ d ∈ D, e.owner d) ∨ (∀ e, Comes w A (start w first) e → ∀ p, e.has p → p ∈ D) ∧ ∀ p q, In p → In q ∨ Out q → p = q) (on : ∀ e, Comes w A (start w first) e → ∀ d ∈ D, e.has d) (by_ : ∀ v ∈ vs, w.by_ v ∈ D)
   (what : ∀ v ∈ vs, (∃ p, In p ∧ w.does v = .in_ p) ∨ ∃ p, Out p ∧ w.does v = .out p) (ins : ∀ p, In p → ∀ d ∈ D, ∃ v ∈ vs, w.by_ v = d ∧ w.does v = .in_ p)
   (outs : ∀ p, Out p → ∀ d ∈ D, ∃ v ∈ vs, w.by_ v = d ∧ w.does v = .out p) (not_ : ∀ p, In p → ¬ Out p) (stay : ∀ d ∈ D, ¬ Out d) (own : ∀ e, Comes w A (start w first) e → ∀ p, e.owner p → ¬ Out p)
 include few row nd some enough on by_ what ins outs not_ stay own
 /-- **What as many as it takes agree on is done at once, all of it, and nothing else.** `D` are on every list that can come out, and are as many as it takes, or `D` is the owner. Each of them says of the
-    same people that they are in, and of the same people that they are out, one after the other. However much is open besides, that is so from then on. -/
+    same people that they are in, and of the same people that they are out, one after the other. Or they are all who are there, and speak of one person. However much is open besides, that is so from then on. -/
 theorem agree : ∀ e, Comes w (Both A (· ∈ vs)) (start w first) e → ∃ e0, Comes w A (start w first) e0 ∧ ∀ p, (e.has p ↔ In p ∨ e0.has p ∧ ¬ Out p) ∧ (e.owner p ↔ e0.owner p) := by
   obtain ⟨t, g, stop⟩ := exists_last (w := w) few (start w first)
   have fo : Follows w A (· ∈ vs) := row.follows
@@ -191,12 +191,11 @@ theorem agree : ∀ e, Comes w (Both A (· ∈ vs)) (start w first) e → ∃ e0
     · exact (inn d i).1 h0
     · exact (same d i (stay d md)).mpr h0
   -- the last of them is enough
-  have last : ∀ {v rem r} {x : Does}, I (v :: rem) r → w.does v = x → (∀ d ∈ D, ∃ u ∈ vs, w.by_ u = d ∧ w.does u = x) → (∀ u ∈ vs, u ∉ v :: rem → w.does u = x → r.said u) → ¬ Enough w r v → ∃ u ∈ rem, w.does u = x := by
-    rintro v rem r x ⟨⟨a, ea⟩, _, e0, x0, ow, _⟩ dv each said no
+  have last : ∀ {v rem r} {x : Does}, I (v :: rem) r → ((∀ p q, In p → In q ∨ Out q → p = q) → ∀ p, In p → ¬ r.has p) → w.does v = x → (∀ d ∈ D, ∃ u ∈ vs, w.by_ u = d ∧ w.does u = x) → (∀ u ∈ vs, u ∉ v :: rem → w.does u = x → r.said u) → ¬ Enough w r v → ∃ u ∈ rem, w.does u = x := by
+    rintro v rem r x ⟨⟨a, ea⟩, _, e0, x0, ow, same, out, _⟩ alone dv each said no
     refine Classical.byContradiction fun none => no ?_
     have mv : v ∈ vs := by rw [ea]; simp
-    rcases enough with en | en
-    · refine .inr ⟨D, nd, fun d md => ?_, .inl en⟩
+    have yes : ∀ d ∈ D, d = w.by_ v ∨ ∃ m, r.said m ∧ w.by_ m = d ∧ w.does m = w.does v ∧ w.knows v m := fun d md => by
       obtain ⟨u, mu, bu, du⟩ := each d md
       by_cases e : u = v
       · exact .inl (by rw [← bu, e])
@@ -204,6 +203,14 @@ theorem agree : ∀ e, Comes w (Both A (· ∈ vs)) (start w first) e → ∃ e0
         have pa : u ∈ a := (List.mem_append.mp (ea ▸ mu)).resolve_right nu
         have := (List.pairwise_append.mp (ea ▸ row.row)).2.2 u pa v (.head _)
         exact .inr ⟨u, said u mu nu du, bu, du.trans dv.symm, this.1⟩
+    rcases enough with en | en | ⟨en, only⟩
+    · exact .inr ⟨D, nd, yes, .inl en⟩
+    rotate_left
+    · refine .inr ⟨D, nd, yes, .inr fun p hp => en e0 (comes x0) p ?_⟩
+      have ni : ¬ In p := fun i => alone only p i hp
+      by_cases o : Out p
+      · exact (out p o hp).1
+      · exact (same p ni o).mp hp
     · exact .inl ((ow _).mpr (en e0 (comes x0) _ (by_ v mv)))
   have res := chain (w := w) (I := I) (t := t) (vs := vs) ?step few stop (goes_done g) row (fun v m l e => by rcases what v m with ⟨_, _, d⟩ | ⟨_, _, d⟩ <;> rw [e] at d <;> cases d) ?fix ?base
   · intro e c
@@ -265,7 +272,7 @@ theorem agree : ∀ e, Comes w (Both A (· ∈ vs)) (start w first) e → ∃ e0
             · refine says_keeps (s u' mu' (old mu' nr e) du') ?_; rw [d, du']; exact id
           refine ⟨?_, keep⟩
           by_cases e : u = v
-          · rw [e] at du; exact last ih' du (fun d' md => ins q i d' md) s en
+          · rw [e] at du; exact last ih' (fun only a ia ha => no (only a q ia (.inl i) ▸ ha)) du (fun d' md => ins q i d' md) s en
           · exact ⟨u, (List.mem_cons.mp mu).resolve_left e, du⟩
     · have vp : w.by_ v ≠ p := fun e => stay _ dv (e ▸ op)
       have np : ¬ r.owner p := fun o => own e0 (comes x0) p ((ow p).mp o) op
@@ -299,7 +306,7 @@ theorem agree : ∀ e, Comes w (Both A (· ∈ vs)) (start w first) e → ∃ e0
           refine ⟨h0, ?_, keep⟩
           by_cases e : u = v
           · rw [e] at du
-            exact last ih' du (fun d' md => outs q o d' md) s fun en => wo (by unfold Works; rw [d]; exact ⟨m (by rw [d] at du; cases du; rfl), .inr en⟩)
+            exact last ih' (fun only a ia _ => not_ a ia (only a q ia (.inr o) ▸ o)) du (fun d' md => outs q o d' md) s fun en => wo (by unfold Works; rw [d]; exact ⟨m (by rw [d] at du; cases du; rfl), .inr en⟩)
           · exact ⟨u, (List.mem_cons.mp mu).resolve_left e, du⟩
         · have ne : q ≠ p := fun e => not_ q i (e ▸ op)
           obtain ⟨h1, h2⟩ := inn q i
@@ -329,5 +336,138 @@ theorem agree : ∀ e, Comes w (Both A (· ∈ vs)) (start w first) e → ∃ e0
       fun p i => ⟨id, fun _ => ⟨?_, fun v m nr => absurd m nr⟩⟩⟩
     · obtain ⟨v, m, _, dv⟩ := outs p o d md; exact ⟨v, m, dv⟩
     · obtain ⟨v, m, _, dv⟩ := ins p i d md; exact ⟨v, m, dv⟩
+end
+
+/-! ## And what becomes of what people did -/
+
+/-- Nothing that is fixed on the way changes that whoever is there has what they do counted. -/
+theorem own_fix {r : Roll S} {K : S → Prop} {m : S} (can : ∃ e, Ends w r K e) (same : ∀ e e', Ends w r K e → Ends w r K e' → ∀ p, (e.has p ↔ e'.has p) ∧ (e.owner p ↔ e'.owner p)) (h : ∀ e, Ends w r K e → Own w e m) :
+    Own w (r.fix w K) m := by
+  obtain ⟨e, x⟩ := can
+  refine ⟨fun k => ?_, fun ⟨e', x', hp⟩ => .inl fun e2 x2 => (h e2 x2).mpr ((same e' e2 x' x2 _).1.mp hp)⟩
+  rcases k with a | ⟨_, e', x', a⟩
+  · exact ⟨e, x, (h e x).mp (a e x)⟩
+  · exact ⟨e', x', (h e' x').mp a⟩
+section
+variable {first : Who → Prop} {vs : List S} (few : Few A) (row : Row w A vs)
+include few row
+/-- **What somebody says who is on every list counts**, whatever comes of it, and if they put themselves out by it. -/
+theorem own_word {v : S} (e1 : vs = [v]) (one : ∀ l, w.does v ≠ .these l) (on : ∀ e, Comes w A (start w first) e → e.has (w.by_ v)) : ∀ e, Comes w (Both A (· ∈ vs)) (start w first) e → e.kept v := by
+  subst e1
+  obtain ⟨t, g, stop⟩ := exists_last (w := w) few (start w first)
+  have fo : Follows w A (· ∈ [v]) := row.follows
+  have aft := row.all v (.head _)
+  let I := fun (rem : List S) (r : Roll S) => (∃ a, [v] = a ++ rem) ∧ (v ∈ rem → Own w r v ∧ r.has (w.by_ v)) ∧ (v ∉ rem → r.kept v)
+  have res := chain (w := w) (I := I) (t := t) (vs := [v]) ?step few stop (goes_done g) row (fun u m l e => by rw [List.mem_singleton.mp m] at e; exact one l e) ?fix ?base
+  · exact fun e c => (res e ((comes_from (goes_more fo g) e).mp c)).2.2 (by simp)
+  case step =>
+    rintro u rem G asked r _ ⟨⟨a, ea⟩, i1, _⟩
+    have ⟨eu, er⟩ : u = v ∧ rem = [] := by
+      match a, ea with
+      | [], ea => cases ea; exact ⟨rfl, rfl⟩
+      | _ :: _, ea => have := congrArg List.length ea; simp at this
+    subst eu er
+    refine ⟨⟨[u], rfl⟩, fun m => (nomatch m), fun _ => ?_⟩
+    have ⟨o, hp⟩ := i1 (.head _)
+    have k := says_own (n := u) o |>.mpr hp
+    unfold Roll.then_; split
+    · unfold Roll.with_; split
+      · exact .inr k
+      · rename_i q d; exact ⟨k, fun e => gone_not (.inr (e ▸ d)) (w.spares_self u)⟩
+      · exact absurd ‹_› (one _)
+      · exact k
+      · exact k
+    · exact k
+  case fix =>
+    intro rem r K can sm all
+    obtain ⟨e, x⟩ := can
+    refine ⟨(all e x).1, fun m => ⟨own_fix ⟨e, x⟩ sm fun e' x' => ((all e' x').2.1 m).1, ⟨e, x, ((all e x).2.1 m).2⟩⟩, fun m => .inl fun e' x' => (all e' x').2.2 m⟩
+  case base =>
+    exact fun e x => ⟨⟨[], rfl⟩, fun _ => ⟨ends_own (fun n l => aft n l.here) (goes_own aft (show Own w (start w first).roll v from Iff.rfl) g) x, on e ⟨t, g, stop, x⟩⟩, fun no => absurd (.head _) no⟩
+/-- **As many as it takes say that somebody is out, one after the other, and each lets stand what they want.** `D` are on every list, and are as many as it takes, or `D` is the owner, or they are all who are there. Then all that they say counts. And once
+    that person is out, whether by these words or before, nothing counts that this person did and that none of them lets stand. -/
+theorem thrown {q : Who} {D : List Who} (nd : D.Nodup) (some : vs ≠ []) (what : ∀ v ∈ vs, w.does v = .out q) (nq : ∀ v ∈ vs, w.by_ v ≠ q) (on : ∀ e, Comes w A (start w first) e → ∀ v ∈ vs, e.has (w.by_ v)) (by_ : ∀ v ∈ vs, w.by_ v ∈ D)
+    (every : ∀ d ∈ D, ∃ v ∈ vs, w.by_ v = d) (enough : w.takes ≤ D.length ∨ (∀ e, Comes w A (start w first) e → ∀ d ∈ D, e.owner d) ∨ ∀ e, Comes w A (start w first) e → ∀ p, e.has p → p ∈ D)
+    (own : ∀ e, Comes w A (start w first) e → ¬ e.owner q) :
+    ∀ e, Comes w (Both A (· ∈ vs)) (start w first) e → (∀ v ∈ vs, e.kept v) ∧ (¬ e.has q → ∀ m, w.by_ m = q → (∀ v ∈ vs, ¬ w.spares v m) → ¬ e.kept m) := by
+  obtain ⟨t, g, stop⟩ := exists_last (w := w) few (start w first)
+  have fo : Follows w A (· ∈ vs) := row.follows
+  let En := fun (r : Roll S) => w.takes ≤ D.length ∨ (∀ d ∈ D, r.owner d) ∨ ∀ p, r.has p → p ∈ D
+  let I := fun (rem : List S) (r : Roll S) => (∃ a, vs = a ++ rem) ∧ (∀ v ∈ rem, Full w r v) ∧ (∀ v ∈ vs, r.kept v ∧ r.has (w.by_ v)) ∧ (∀ v ∈ vs, v ∉ rem → r.said v ∧ r.clear q v) ∧ (En r ∧ ¬ r.owner q) ∧
+    (rem = [] → ¬ r.has q → ∀ m, w.by_ m = q → (∀ v ∈ vs, ¬ w.spares v m) → ¬ r.kept m)
+  have res := chain (w := w) (I := I) (t := t) (vs := vs) ?step few stop (goes_done g) row (fun v m l e => by rw [what v m] at e; cases e) ?fix ?base
+  · intro e c
+    have ⟨_, _, k, _, _, th⟩ := res e ((comes_from (goes_more fo g) e).mp c)
+    exact ⟨fun v m => (k v m).1, th rfl⟩
+  case step =>
+    rintro v rem G asked r _ ⟨⟨a, ea⟩, full, k, old, ⟨en, no⟩, th⟩
+    have mv : v ∈ vs := by rw [ea]; simp
+    have whole := ea ▸ row.row
+    have pw := List.pairwise_cons.mp (List.pairwise_append.mp whole).2.1
+    have before : ∀ u ∈ vs, u ∉ v :: rem → w.after v u := fun u mu nu => (List.pairwise_append.mp whole).2.2 u ((List.mem_append.mp (ea ▸ mu)).resolve_right nu) v (.head _)
+    have d := what v mv
+    have hv := (k v mv).2
+    have may : r.may v := (full v (.head _)).1.mpr hv
+    have says : ∀ u ∈ vs, (r.says w v).kept u := fun u mu => ⟨(k u mu).1, fun x => x.2.2.1 (k u mu).2⟩
+    have dq : ∀ x : S, ¬ (w.does v).back (w.does x) ∨ w.does x ≠ .out q := fun x => by
+      by_cases e : w.does x = .out q
+      · rw [d, e]; exact .inl id
+      · exact .inr e
+    -- Whatever they have said by now stands, and they knew of every ending, or it is their own.
+    have said : ∀ u ∈ vs, u ∉ rem → (r.says w v).said u ∧ (u = v ∨ r.said u ∧ w.knows v u) ∧ r.clear q u := fun u mu nu => by
+      by_cases e : u = v
+      · subst e; exact ⟨.inl ⟨rfl, may, by rw [d]; exact ⟨(nq u mu).symm, no⟩⟩, .inl rfl, (full u (.head _)).2 q⟩
+      · have nr : u ∉ v :: rem := fun m => (List.mem_cons.mp m).elim e nu
+        have ⟨s, cl⟩ := old u mu nr
+        exact ⟨.inr ⟨s, fun x => (dq u).elim (fun n => n x.2.2.2) (· (what u mu))⟩, .inr ⟨s, (before u mu nr).1⟩, cl⟩
+    refine ⟨⟨a ++ [v], by rw [ea]; simp⟩, fun u mu => then_full (pw.1 u mu).1 (full u (.tail _ mu)), ?_, fun u mu nu => ?_, ?_, fun last => ?_⟩
+    · intro u mu
+      unfold Roll.then_; split
+      · unfold Roll.with_; rw [d]; exact ⟨⟨says u mu, fun e => absurd e (nq u mu)⟩, (nq u mu), (k u mu).2⟩
+      · exact ⟨says u mu, (k u mu).2⟩
+    · have ⟨s, h, cl⟩ := said u mu nu
+      have kn : w.knows v u := h.elim (fun e => e ▸ w.self _) And.right
+      unfold Roll.then_; split
+      · unfold Roll.with_; rw [d]
+        exact ⟨⟨s, nq u mu, by rw [what u mu]; exact fun x => x.elim nofun nofun⟩, cl, fun _ => .inr ⟨nq v mv, what u mu, kn⟩⟩
+      · exact ⟨s, cl⟩
+    · unfold Roll.then_; split
+      · unfold Roll.with_; rw [d]
+        exact ⟨en.imp id (Or.imp (fun o x mx => ⟨let ⟨u, mu, b⟩ := every x mx; b ▸ nq u mu, o x mx⟩) fun a p hp => a p hp.2), fun o => o.1 rfl⟩
+      · exact ⟨en, no⟩
+    · intro out m bm un
+      -- This was the last of them, so they are as many as it takes.
+      have gone : ∀ (P : S → Prop) (r' : Roll S), r'.owner = r.owner → (∀ u ∈ vs, (r.says w v).said u → r.clear q u → P u) → Gone w r.has P r' v m := fun P r' e2 all => by
+        have pv : P v := have ⟨s, _, cl⟩ := said v mv (by rw [last]; exact List.not_mem_nil); all v mv s cl
+        refine ⟨fun _ => un v mv, .inr (.inr ?_)⟩
+        rw [e2]
+        have yes : ∀ x ∈ D, ∃ u, P u ∧ w.by_ u = x ∧ w.does u = w.does v ∧ w.knows v u ∧ ¬ w.spares u m := fun x mx => by
+          obtain ⟨u, mu, bu⟩ := every x mx
+          have ⟨s, h, cl⟩ := said u mu (by rw [last]; exact List.not_mem_nil)
+          exact ⟨u, all u mu s cl, bu, (what u mu).trans d.symm, h.elim (fun e => e ▸ w.self _) And.right, un u mu⟩
+        rcases en with e | e | e
+        · exact .inr ⟨D, nd, yes, .inl e⟩
+        · exact .inl ⟨pv, e _ (by_ v mv), un v mv⟩
+        · exact .inr ⟨D, nd, yes, .inr e⟩
+      unfold Roll.then_ at out ⊢; split
+      · unfold Roll.with_; rw [d]; exact fun x => x.2 bm (gone _ _ rfl fun u _ s _ => s)
+      · rename_i nw; rw [ite_eq_right nw] at out
+        exact fun x => x.2 ⟨may, by rw [d, bm], by rw [bm]; exact out, (full v (.head _)).2 _, gone _ _ rfl fun u mu s cl => ⟨s.imp And.left And.left, bm ▸ cl⟩⟩
+  case fix =>
+    intro rem r K can sm all
+    obtain ⟨e, x⟩ := can
+    have hh : ∀ p, (r.fix w K).has p ↔ e.has p := fun p => ⟨fun ⟨e', x', h⟩ => (sm e' e x' x p).1.mp h, fun h => ⟨e, x, h⟩⟩
+    have oo : ∀ p, (r.fix w K).owner p ↔ e.owner p := fun p => ⟨fun ⟨e', x', h⟩ => (sm e' e x' x p).2.mp h, fun h => ⟨e, x, h⟩⟩
+    refine ⟨(all e x).1, fun v m => full_fix ⟨e, x⟩ sm fun e' x' => (all e' x').2.1 v m, fun v m => ⟨.inl fun e' x' => ((all e' x').2.2.1 v m).1, e, x, ((all e x).2.2.1 v m).2⟩,
+      fun v m n => ⟨fun e' x' => ((all e' x').2.2.2.1 v m n).1, fun e' x' => ((all e' x').2.2.2.1 v m n).2⟩, ⟨?_, fun o => (all e x).2.2.2.2.1.2 ((oo q).mp o)⟩, fun ne no m bm un => ?_⟩
+    · exact (all e x).2.2.2.2.1.1.imp id (Or.imp (fun a d md => (oo d).mpr (a d md)) fun a p hp => a p ((hh p).mp hp))
+    have each : ∀ e', Ends w r K e' → ¬ e'.kept m := fun e' x' => (all e' x').2.2.2.2.2 ne (fun h => no ((hh q).mpr ((sm e' e x' x q).1.mp h))) m bm un
+    exact fun h => h.elim (fun a => each e x (a e x)) fun ⟨_, e', x', a⟩ => each e' x' a
+  case base =>
+    intro e x
+    have c : Comes w A (start w first) e := ⟨t, g, stop, x⟩
+    refine ⟨⟨[], rfl⟩, fun v m => ends_full (fun n l => (row.all v m n l.here).1) (goes_full (fun n a => (row.all v m n a).1) (start_full first v) g) x, fun v m => ⟨?_, on e c v m⟩, fun v m n => absurd m n,
+      ⟨enough.imp id (Or.imp (fun a => a e c) fun a => a e c), own e c⟩, fun ne => absurd ne some⟩
+    exact (ends_own (fun n l => row.all v m n l.here) (goes_own (row.all v m) (show Own w (start w first).roll v from Iff.rfl) g) x).mpr (on e c v m)
 end
 end Ecrdt.Equal

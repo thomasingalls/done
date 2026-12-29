@@ -1,0 +1,93 @@
+statement	library	theorem	the mistake	what it keeps
+MERGE_14	noPoint	noPoint_breaks_MERGE_14	it forgets that the point has to be here, and calls late whoever does not name it	noPoint_keeps
+GO_1	deletedNote	deletedNote_breaks_GO_1	a line is refused because its note was deleted meanwhile	deletedNote_keeps
+RIGHTS_9	waitsForNews	waitsForNews_breaks_RIGHTS_9	everybody's work waits until its author has heard all the news	waitsForNews_keeps
+MERGE_12	anyPart	anyPart_breaks_MERGE_12	a name is looked up in every part	anyPart_keeps
+MERGE_2	firstCome	firstCome_breaks_MERGE_2	it keeps what came first and turns away what is over the bound then	firstCome_keeps
+MERGE_13	byWords	byWords_breaks_MERGE_13	it looks at the words to judge an amount	byWords_keeps
+APP_6	nobodyStands	nobodyStands_breaks_APP_6	of two that stop each other neither stands	nobodyStands_keeps
+COST_5	noBound	noBound_breaks_COST_5	no bound at all, or the first who came (firstCome_breaks_COST_5)	noBound_keeps
+COST_8	anyNumber	anyNumber_breaks_COST_8	it believes a number that nothing stands under	anyNumber_keeps
+FORGET_25	anySettles	anySettles_breaks_FORGET_25	a list by somebody who may not settle counts	anySettles_keeps
+KNOW_6	soldEarly	soldEarly_breaks_KNOW_6	a sale is final before its stock is, or no word is ever called final (unsure_breaks_KNOW_6)	soldEarly_keeps
+KNOW_7	nowFinal	nowFinal_breaks_KNOW_7	whatever is accepted is called final	nowFinal_keeps
+EDIT_1	countsPosts	countsPosts_breaks_EDIT_1	the room that is left goes by messages, and one that was sent again uses up more	countsPosts_keeps
+MERGE_6	byLabel	byLabel_breaks_MERGE_6	a message with a number that was seen before is not read	byLabel_keeps
+CLAIM_3	grants Twice	twice_breaks_CLAIM_3	one decider gives one seat to two people, on two devices, or under two words (apart_breaks_CLAIM_3)	grants_keeps
+EVOLVE_12	anyUnreadable	anyUnreadable_breaks_EVOLVE_12	a record that nobody can read holds up anything, whoever signed it	anyUnreadable_keeps
+RIGHTS_5	everyWord	everyWord_breaks_RIGHTS_5	a removal that was refused is shown as done, or everybody is told that they may do anything (anyMay_breaks_RIGHTS_5)	everyWord_keeps
+RIGHTS_2	anyMay	anyMay_breaks_RIGHTS_2	it says of a stranger that they may do anything	anyMay_keeps
+RIGHTS_14	nobodyManages	nobodyManages_breaks_RIGHTS_14	while two managers dispute it says that nobody manages	nobodyManages_keeps
+SECRET_40	opensSoon	opensSoon_breaks_SECRET_40	a message opens once any ending is here, or stays shut although it holds the news that it names (shutTight_breaks_SECRET_40)	opensSoon_keeps
+GO_14	callsShut	callsShut_breaks_GO_14	it goes on waiting for a message that never came	callsShut_keeps
+SECRET_26	sealsToAll	sealsToAll_breaks_SECRET_26	it seals to everybody that it ever heard of	sealsToAll_keeps
+CHEAT_7	othersEyes	othersEyes_breaks_CHEAT_7	it shows everybody what whoever began the document may see	othersEyes_keeps
+TEXT_1	unlocked	unlocked_breaks_TEXT_1	it shows whatever words came first, and never tries the lock	-
+JOIN_2	onlyShown	onlyShown_breaks_JOIN_2	a newcomer is given what shows, without the deletions, and sees what was deleted	onlyShown_keeps
+JOIN_12	noWords	noWords_breaks_JOIN_12	whoever is let in gets every record and no words, so every note is empty	noWords_keeps
+SECRET_35	toStrangers	toStrangers_breaks_SECRET_35	it tells somebody who may not read what is there, where it lies and what was deleted, or gives them the heads of other parts (tellsHeads_breaks_SECRET_35)	toStrangers_keeps
+JOIN_13	poorCopy	poorCopy_breaks_JOIN_13	the copy leaves out the deletions, or it is sealed to nobody (chatty_breaks_JOIN_13)	poorCopy_keeps
+SECRET_13	handsAll	handsAll_breaks_SECRET_13	it hands out words that it would not show	handsAll_keeps
+SECRET_7	fingerprints	fingerprints_breaks_SECRET_7	it hands out something from which the words can be guessed	fingerprints_keeps
+EDIT_17	anyDocument	anyDocument_breaks_EDIT_17	it does not look for which document something was signed	-
+TYPE_3	showsDeleted	showsDeleted_breaks_TYPE_3	it shows what was deleted	lookAs_keeps
+KNOW_8	callsDeleted	callsDeleted_breaks_KNOW_8	it says "deleted" of what it never heard of	lookAs_keeps
+KNOW_4	worksAnyway	worksAnyway_breaks_KNOW_4	it says that a move worked although there was nothing to move	worksAnyway_keeps
+EDIT_10	creditsBringer	creditsBringer_breaks_EDIT_10	it names whoever brought something as the one who made it	creditsBringer_keeps
+TYPE_1	showsRefused	showsRefused_breaks_TYPE_1	it shows what was refused	lookAs_keeps
+TYPE_13	boxesGo	boxesGo_breaks_TYPE_13	what is deleted is gone with all that was put into it meanwhile, whatever its kind says	boxesGo_keeps
+EDIT_16	hasty	hasty_breaks_EDIT_16	an act counts although what it says it needs was refused	hasty_keeps
+TREE_1	bothMoves	bothMoves_breaks_TREE_1	two folders are moved into each other, and each lies in the other	bothMoves_keeps
+TREE_2	bothGone	bothGone_breaks_TREE_2	two folders are moved into each other, and both are gone	bothGone_keeps
+REG_1	oneValue	oneValue_breaks_REG_1	of two values written apart only one is kept	oneValue_keeps
+SEQ_2	upsideDown	upsideDown_breaks_SEQ_2	the page is upside down	pageAs_keeps
+SEQ_3	byName	byName_breaks_SEQ_3	letters stand in the order of their names, and two words come out mixed	pageAs_keeps
+SEQ_8	byName	byName_breaks_SEQ_8	the minutes stand in the order of their names, and not of their times	pageAs_keeps
+MARK_2	paintsAll	paintsAll_breaks_MARK_2	a mark covers whatever is on view	paintsAll_keeps
+MOVE_4	takesAlong	takesAlong_breaks_MOVE_4	what is moved to another part takes its history along	writer_keeps
+KNOW_19	sureOfAll	sureOfAll_breaks_KNOW_19	it never says that anything is lacking	sureOfAll_keeps
+CHEAT_1	looksBack	looksBack_breaks_CHEAT_1	a contradiction is found only when the second one comes last	looksBack_keeps
+FORGET_5	tidiesTooMuch	tidiesTooMuch_breaks_FORGET_5	tidying up takes along what was not written down yet	tidiesTooMuch_keeps
+LOCAL_3	crashBlind	crashBlind_breaks_LOCAL_3	it does not notice that it crashed, or it goes blank once its owner has typed something and a message comes (sours_breaks_LOCAL_3)	crashBlind_keeps
+LOCAL_2	forgetsAnswers	forgetsAnswers_breaks_LOCAL_2	after a crash it does not know what it had answered, and does it again	forgetsAnswers_keeps
+COST_18	twisted	midnight_breaks_COST_18	a look at the clock is taken for a crash, and what was not written down is lost	twisted_keeps
+GO_7	crossNews	crossNews_breaks_GO_7	two messages each hold the news that the other one waits for	crossNews_keeps
+LOCAL_1	noRoom	noRoom_breaks_LOCAL_1	it says that nobody has any room	noRoom_keeps
+SECRET_17	sealsBadly	sealsBadly_breaks_SECRET_17	what goes out is sealed otherwise than the list says, or all but the words goes to Mallory as well (chatty_breaks_SECRET_17)	sealsBadly_keeps
+EDIT_15	asMeant	asMeant_breaks_EDIT_15	it answers "no" to everything, or it does something else than what was asked (mischief_breaks_EDIT_15)	first_layer
+TYPE_2	lowMove	lowMove_breaks_TYPE_2	a move gets a number that is too small, and whoever moved it finds it where it was	writer_keeps
+EDIT_14	seesAll	seesAll_breaks_EDIT_14	the edit says that its author had seen what came in behind the screen	writer_keeps
+TYPE_14	lowValue	lowValue_breaks_TYPE_14	whoever changes a price goes on seeing the old one	writer_keeps
+UNDO_7	asMeant	asMeant_breaks_UNDO_7	nothing can be brought back	first_layer
+UNDO_2	emptyUndo	emptyUndo_breaks_UNDO_2	it says that it undid something and did nothing	emptyUndo_keeps
+TYPE_5	cutOff	cutOff_breaks_TYPE_5	a page is cut off at one thing, so a letter further up pushes another one out	cutOff_keeps
+MAP_1	twoKeys	twoKeys_breaks_MAP_1	it takes two keys for one	twoKeys_keeps
+SUM_1	alwaysWhole	alwaysWhole_breaks_SUM_1	a total is called whole although amounts are lacking	alwaysWhole_keeps
+MOVE_1	atTop	atTop_breaks_MOVE_1	it says of everything that it lies at the top	atTop_keeps
+SECRET_30	asMeant	asMeant_breaks_SECRET_30	nothing that was erased ever leaves the device	first_layer
+KNOW_20	asMeant	asMeant_breaks_KNOW_20	it never says what has to be fetched first	first_layer
+LOCAL_22	asMeant	asMeant_breaks_LOCAL_22	what its owner does not want there stays	first_layer
+KNOW_5	vague	vague_breaks_KNOW_5	it gives one reason for everything	vague_keeps
+KNOW_3	remembersDamage	remembersDamage_breaks_KNOW_3	it never forgets that something broken came, although the whole one is here	remembersDamage_keeps
+TYPE_20	noConditions	noConditions_breaks	both of two who set a condition are told that they have the room	noConditions_keeps
+CLAIM_1	grants Twice	twice_breaks_CLAIM_1	two people have one seat	grants_keeps
+CLAIM_5	claimsBlock	claimsBlock_breaks_CLAIM_5	while a claim of theirs waits all else that somebody writes waits	claimsBlock_keeps
+CLAIM_7	soldEarly	soldEarly_breaks_CLAIM_7	something is final and what it rests on is not	soldEarly_keeps
+GO_3	gapsBlock	gapsBlock_breaks_GO_3	one lost record holds up everything that its author wrote since	gapsBlock_keeps
+GO_4	grudge	grudge_breaks_GO_4	after one mistake everything of theirs is refused	grudge_keeps
+GO_5	outNote	outNote_breaks_GO_5	a line is refused because the note that it stands in has a wrong number	outNote_keeps
+GO_6	tooLate	tooLate_breaks_GO_6	whoever had not heard some news is told that they came too late	tooLate_keeps
+CHEAT_3	clashStops	clashStops_breaks_CHEAT_3	as soon as somebody contradicts themselves nothing goes on	clashStops_keeps
+CHEAT_5	waitsForNews	waitsForNews_breaks_CHEAT_5	after a split all work from the other side waits	waitsForNews_keeps
+RIGHTS_3	noRights	noRights_breaks_RIGHTS_3	whoever holds the document can write in it	noRights_keeps
+TYPE_18	byKind	byKind_breaks_TYPE_18	it asks the kind of data whether something counts	-
+SET_2	onlyNamed	onlyNamed_breaks_SET_2	a ban lets through what was added meanwhile, or a removal takes all that has the same label (allAlike_breaks_SET_2)	-
+TYPE_12	byMaker	byMaker_breaks_TYPE_12	a list that was once cleared swallows every old card that is moved into it, because a clearing goes by who made a thing and not by who put it there	-
+SECRET_12	Stays	stays_breaks_SECRET_12	Dana types into a deleted note that she could never read, and has it back	-
+RIGHTS_1	anybodyCuts	anybodyCuts_breaks_RIGHTS_1	whoever deletes their own box takes what others put into it	-
+RIGHTS_30	ranks	ranks_break_RIGHTS_30	a phone that was shut out goes on	ranks_lawful
+RIGHTS_34	ranks	ranks_break_RIGHTS_34	a handing over that everybody agreed to changes nothing	ranks_lawful
+FORGET_26	ranks, equal	always_counts_breaks_FORGET_26	a word that comes a year late, and that nobody settled, counts all the same	ranks_lawful
+RIGHTS_12	addWins	old_invitation	an old invitation that turns up late lets somebody in who was put out	-
+RIGHTS_13	hearsay	no_rank	whoever let in by a manager below undoes a removal from above	-
+RIGHTS_39	sharedOut	two_halves	two permissions each set aside one of two endings, and together let somebody in	-

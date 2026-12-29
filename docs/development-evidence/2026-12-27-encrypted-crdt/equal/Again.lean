@@ -10,7 +10,8 @@ def Over (w : Signed S) (r : Roll S) (m : S) : Prop :=
 def Quiet (w : Signed S) (r : Roll S) : Prop := ∀ m, r.said m → Over w r m
 /-- The same, for something that whoever made `F` had heard of, while something is read. Whoever is there by it has all rights in `F`. -/
 def Old (w : Signed S) (F : S → Prop) (asked : Who → Prop) (r : Roll S) (m : S) : Prop := (∀ f, F f → w.knows f m) ∧
-  ((w.takes ≤ 1 ∧ ∀ p, w.does m ≠ .hand p) ∨ (∃ p, w.does m = .in_ p ∧ r.has p ∧ ∀ f, F f → w.by_ f = p → r.may f ∧ r.kept f) ∨ ∃ p, w.does m = .out p ∧ ¬ r.has p ∧ ¬ asked p)
+  ((w.takes ≤ 1 ∧ ∀ p, w.does m ≠ .hand p) ∨ (∃ p, w.does m = .in_ p ∧ r.has p ∧ ∀ f, F f → w.by_ f = p → r.may f ∧ r.kept f) ∨
+    ∃ p, w.does m = .out p ∧ ¬ r.has p ∧ ¬ asked p ∧ ∀ f, F f → w.by_ f = p → ¬ r.kept f)
 /-- As far as anything in `F` can tell, the two are the same. -/
 structure Like (w : Signed S) (F : S → Prop) (asked : Who → Prop) (r r' : Roll S) : Prop where
   has : r.has = r'.has
@@ -24,9 +25,9 @@ structure Like (w : Signed S) (F : S → Prop) (asked : Who → Prop) (r r' : Ro
 theorem Like.symm {asked : Who → Prop} {r r' : Roll S} (h : Like w F asked r r') : Like w F asked r' r :=
   ⟨h.has.symm, h.owner.symm, fun f ff => (h.may f ff).symm, fun f ff p => (h.clear f ff p).symm, fun f ff => (h.kept f ff).symm, fun f ff => (h.said f ff).symm, h.old', h.old⟩
 /-- What is over stays over whatever people do who had heard of it. -/
-theorem old_with {asked : Who → Prop} {r : Roll S} {n m : S} (fn : F n) (h : Old w F asked r m) (s : (r.with_ w n).said m) : Old w F asked (r.with_ w n) m := by
+theorem old_with {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n m : S} (fn : F n) (h : Old w F asked r m) (s : (r.with_ w G asked n).said m) : Old w F asked (r.with_ w G asked n) m := by
   refine ⟨h.1, ?_⟩
-  rcases h.2 with h2 | ⟨p, d, hp, ri⟩ | ⟨p, d, np, na⟩
+  rcases h.2 with h2 | ⟨p, d, hp, ri⟩ | ⟨p, d, np, na, nk⟩
   · exact .inl h2
   · refine .inr (.inl ⟨p, d, ?_⟩)
     unfold Roll.with_ at s ⊢; split
@@ -39,8 +40,7 @@ theorem old_with {asked : Who → Prop} {r : Roll S} {n m : S} (fn : F n) (h : O
       exact ⟨pl, fun f ff b => ⟨⟨b ▸ pl, .inl (ri f ff b).1⟩, .inl (ri f ff b).2, .inl (b ▸ pl)⟩⟩
     · exact ⟨hp, ri⟩
     · exact ⟨hp, ri⟩
-  · refine .inr (.inr ⟨p, d, ?_, na⟩)
-    unfold Roll.with_ at s ⊢; split
+  · refine .inr (.inr ⟨p, d, ?_, na, ?_⟩) <;> (unfold Roll.with_ at s ⊢; split)
     · rename_i q dn; rw [dn] at s; rintro (e | hp)
       · subst e; exact np (s.2 d (h.1 n fn))
       · exact np hp
@@ -48,6 +48,17 @@ theorem old_with {asked : Who → Prop} {r : Roll S} {n m : S} (fn : F n) (h : O
     · rename_i l dn; rw [dn] at s; exact (s.2.2 p).2 d (h.1 n fn)
     · exact np
     · exact np
+    · rename_i q dn; rw [dn] at s; rintro f ff b (⟨e, _⟩ | k)
+      · exact np ((b.symm.trans e) ▸ s.2 ((b.symm.trans e) ▸ d) (h.1 n fn))
+      · exact nk f ff b k
+    · exact fun f ff b k => nk f ff b k.1
+    · rename_i l dn; rw [dn] at s; have off := (s.2.2 p).2 d (h.1 n fn); exact fun f ff b k => k.1.elim (nk f ff b) fun x => off (b ▸ x.1)
+    · exact nk
+    · exact nk
+/-- To say something throws out nothing that somebody did who is there. -/
+theorem kept_says {r : Roll S} {n f : S} (h : r.has (w.by_ f)) : (r.says w n).kept f ↔ r.kept f := ⟨And.left, fun k => ⟨k, fun d => d.2.2.1 h⟩⟩
+theorem all_says {r : Roll S} {n : S} {p : Who} (hp : r.has p) (h : ∀ f, F f → w.by_ f = p → r.may f ∧ r.kept f) : ∀ f, F f → w.by_ f = p → (r.says w n).may f ∧ (r.says w n).kept f :=
+  fun f ff b => ⟨(h f ff b).1, (kept_says (b ▸ hp)).mpr (h f ff b).2⟩
 section
 variable {asked : Who → Prop} {r r' : Roll S} (h : Like w F asked r r') {n : S} (f : F n)
 include h
@@ -62,6 +73,19 @@ theorem offered_like : Offered w r n ↔ Offered w r' n := by
       · rw [c] at x; cases x
   exact ⟨one h, one h.symm⟩
 include f
+/-- What still counts of what somebody of `F` did goes in both or in neither: whoever else had said so is of no account, or that person had done nothing of it. -/
+theorem gone_like {P P' : S → Prop} {m : S} (fm : F m) (d : w.does n = .out (w.by_ m)) (same : ∀ u, F u → (P u ↔ P' u)) (a : ∀ u, P u → u = n ∨ r.said u) (b : ∀ u, P' u → u = n ∨ r'.said u) (pn : P n ∧ w.by_ n ≠ w.by_ m ∨ w.does n = .out (w.by_ n)) (k : r.kept m) : Gone w r.has P r n m ↔ Gone w r'.has P' r' n m := by
+  by_cases one : w.takes ≤ 1
+  · rw [gone_one one pn, gone_one one (pn.imp (And.imp_left (same n f).mp) id)]
+  refine gone_same h.has h.owner fun u du _ => ?_
+  by_cases fu : F u
+  · exact same u fu
+  have no : ∀ {r r' : Roll S}, Like w F asked r r' → r.kept m → ¬ r.said u := fun h k s => by
+    rcases (h.old u s fu).2 with x | ⟨q, x, _⟩ | ⟨q, x, _, _, nk⟩
+    · exact one x.1
+    · rw [du, d] at x; cases x
+    · rw [du, d] at x; cases x; exact nk m fm rfl k
+  exact ⟨fun x => ((a u x).elim (fun e => fu (e ▸ f)) (no h k)).elim, fun x => ((b u x).elim (fun e => fu (e ▸ f)) (no h.symm ((h.kept m fm).mp k))).elim⟩
 theorem may_like : May w asked r n ↔ May w asked r' n := by
   unfold May; rw [h.may n f]; refine and_congr_right fun _ => ?_; split
   · exact h.clear n f _
@@ -75,8 +99,18 @@ theorem says_like : Like w F asked (r.says w n) (r'.says w n) := by
     · rw [h.owner]
     · rw [h.owner, h.clear n f]
     · exact .rfl
-  have old : ∀ {r r' : Roll S}, Like w F asked r r' → ∀ m, (r.says w n).said m → ¬ F m → Old w F asked (r.says w n) m := fun h m s fm => s.elim (fun s => absurd (s.1 ▸ f) fm) fun s => h.old m s.1 fm
-  exact ⟨h.has, h.owner, h.may, h.clear, h.kept, fun m fm => by unfold Roll.says; dsimp only; rw [e, h.said m fm, h.may n f], old h, old h.symm⟩
+  have old : ∀ {r r' : Roll S}, Like w F asked r r' → ∀ m, (r.says w n).said m → ¬ F m → Old w F asked (r.says w n) m := fun h m s fm => s.elim (fun s => absurd (s.1 ▸ f) fm) fun s =>
+    have ⟨a, b⟩ := h.old m s.1 fm; ⟨a, b.imp id (Or.imp (fun ⟨p, d, hp, x⟩ => ⟨p, d, hp, all_says hp x⟩) fun ⟨p, d, np, na, nk⟩ => ⟨p, d, np, na, fun f ff b k => nk f ff b k.1⟩)⟩
+  refine ⟨h.has, h.owner, h.may, h.clear, fun m fm => ?_, fun m fm => by unfold Roll.says; dsimp only; rw [e, h.said m fm, h.may n f], old h, old h.symm⟩
+  show _ ∧ ¬ Drops w r n m ↔ _ ∧ ¬ Drops w r' n m
+  by_cases k : r.kept m
+  · refine and_congr (h.kept m fm) (not_congr ?_)
+    unfold Drops; rw [h.may n f, h.has, h.clear n f]
+    refine and_congr_right fun _ => and_congr_right fun d => and_congr_right fun _ => and_congr_right fun cl => ?_
+    have := gone_like h f fm d (fun u fu => and_congr (or_congr .rfl (h.said u fu)) (h.clear u fu _)) (fun _ => And.left) (fun _ => And.left)
+      ((Classical.em (w.by_ n = w.by_ m)).elim (fun e => .inr (e ▸ d)) fun e => .inl ⟨⟨.inl rfl, (h.clear n f _).mpr cl⟩, e⟩) k
+    rw [h.has] at this; exact this
+  · exact ⟨fun x => absurd x.1 k, fun x => absurd ((h.kept m fm).mpr x.1) k⟩
 /-- Whether something is enough can only differ where the person is there already. -/
 theorem enough_like (m : May w asked r n) : (Enough w r n ↔ Enough w r' n) ∨ ∃ p, w.does n = .in_ p ∧ r.has p ∧ ∀ f, F f → w.by_ f = p → r.may f ∧ r.kept f := by
   by_cases one : w.takes ≤ 1
@@ -88,20 +122,29 @@ theorem enough_like (m : May w asked r n) : (Enough w r n ↔ Enough w r' n) ∨
     · exact .inl (h.owner ▸ o)
     · refine .inr ?_; rw [← hs]; refine en.mono fun p x => x.imp id fun ⟨u, a, b, c, d⟩ => ⟨u, (h.said u ?_).mp a, b, c, d⟩
       refine Classical.byContradiction fun fu => ?_
-      rcases (h.old u a fu).2 with x | ⟨q, x, y⟩ | ⟨q, x, nq, na⟩
+      rcases (h.old u a fu).2 with x | ⟨q, x, y⟩ | ⟨q, x, nq, na, _⟩
       · exact one x.1
       · exact no ⟨q, c ▸ x, y⟩
       · unfold May at m; rw [← c, x] at m; exact m.2.1.elim nq na
   refine ⟨key h h.has m no, key h.symm h.has.symm ((may_like h f).mp m) fun ⟨p, a, b, c⟩ => no ⟨p, a, h.has ▸ b, fun f ff e => ?_⟩⟩
   have := c f ff e; exact ⟨(h.may f ff).mpr this.1, (h.kept f ff).mpr this.2⟩
 end
-theorem with_like {asked : Who → Prop} {r r' : Roll S} (h : Like w F asked r r') {n : S} (f : F n) : Like w F asked (r.with_ w n) (r'.with_ w n) := by
+theorem with_like {G : S → Prop} {asked : Who → Prop} {r r' : Roll S} (h : Like w F asked r r') {n : S} (f : F n) (pn : ∀ q, w.does n = .out q → r.said n ∧ w.by_ n ≠ q ∨ w.does n = .out (w.by_ n)) : Like w F asked (r.with_ w G asked n) (r'.with_ w G asked n) := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, fun m s fm => old_with f (h.old m ?_ fm) s, fun m s fm => old_with f (h.old' m ?_ fm) s⟩
   · unfold Roll.with_; split <;> simp only [h.has]
   · unfold Roll.with_; split <;> simp only [h.owner]
   · intro f ff; unfold Roll.with_; split <;> simp only [h.may f ff]
   · intro f ff p; unfold Roll.with_; split <;> simp only [h.clear f ff p]
-  · intro f ff; unfold Roll.with_; split <;> simp only [h.kept f ff]
+  · intro m fm; unfold Roll.with_; split
+    · dsimp only; rw [h.kept m fm]
+    · rename_i q d
+      by_cases k : r.kept m
+      · refine and_congr (h.kept m fm) (forall_congr' fun e => not_congr ?_)
+        exact gone_like h f fm (d.trans (congrArg _ e.symm)) h.said (fun _ => .inr) (fun _ => .inr) (e ▸ pn q d) k
+      · exact ⟨fun x => absurd x.1 k, fun x => absurd ((h.kept m fm).mpr x.1) k⟩
+    · dsimp only; rw [h.kept m fm, h.has, gone_same rfl h.owner fun _ _ _ => .rfl]
+    · exact h.kept m fm
+    · exact h.kept m fm
   · intro f ff; unfold Roll.with_; split <;> simp only [h.said f ff, h.has]
   · unfold Roll.with_ at s; split at s <;> first | exact s | exact s.1
   · unfold Roll.with_ at s; split at s <;> first | exact s | exact s.1
@@ -124,32 +167,32 @@ theorem works_like {G : S → Prop} {asked : Who → Prop} {r r' : Roll S} (h : 
     · exact may_like h f
     · exact .rfl
 /-- Where somebody is there already, and has all rights in `F`, letting them in once more makes no difference. -/
-theorem again_like {asked : Who → Prop} {r r' : Roll S} (h : Like w F asked r r') {n : S} {p : Who} (d : w.does n = .in_ p) (hp : r.has p) (ri : ∀ f, F f → w.by_ f = p → r.may f ∧ r.kept f) :
-    Like w F asked (r.with_ w n) r' := by
-  have a : (r.with_ w n).has = r.has := by unfold Roll.with_; rw [d]; exact funext fun q => propext ⟨fun x => x.elim (fun e => e ▸ hp) id, .inr⟩
-  have b : (r.with_ w n).said = r.said := by unfold Roll.with_; rw [d]; exact funext fun q => propext ⟨And.left, fun x => ⟨x, fun _ _ => hp⟩⟩
-  have c : ∀ f, F f → ((r.with_ w n).may f ↔ r.may f) := fun f ff => by unfold Roll.with_; rw [d]; exact ⟨fun x => x.elim (fun x => (ri f ff x.1).1) id, .inr⟩
-  have k : ∀ f, F f → ((r.with_ w n).kept f ↔ r.kept f) := fun f ff => by unfold Roll.with_; rw [d]; exact ⟨fun x => x.elim (fun x => (ri f ff x.1).2) id, .inr⟩
-  have o : (r.with_ w n).owner = r.owner := by unfold Roll.with_; rw [d]
-  have cl : (r.with_ w n).clear = r.clear := by unfold Roll.with_; rw [d]
+theorem again_like {G : S → Prop} {asked : Who → Prop} {r r' : Roll S} (h : Like w F asked r r') {n : S} {p : Who} (d : w.does n = .in_ p) (hp : r.has p) (ri : ∀ f, F f → w.by_ f = p → r.may f ∧ r.kept f) :
+    Like w F asked (r.with_ w G asked n) r' := by
+  have a : (r.with_ w G asked n).has = r.has := by unfold Roll.with_; rw [d]; exact funext fun q => propext ⟨fun x => x.elim (fun e => e ▸ hp) id, .inr⟩
+  have b : (r.with_ w G asked n).said = r.said := by unfold Roll.with_; rw [d]; exact funext fun q => propext ⟨And.left, fun x => ⟨x, fun _ _ => hp⟩⟩
+  have c : ∀ f, F f → ((r.with_ w G asked n).may f ↔ r.may f) := fun f ff => by unfold Roll.with_; rw [d]; exact ⟨fun x => x.elim (fun x => (ri f ff x.1).1) id, .inr⟩
+  have k : ∀ f, F f → ((r.with_ w G asked n).kept f ↔ r.kept f) := fun f ff => by unfold Roll.with_; rw [d]; exact ⟨fun x => x.elim (fun x => (ri f ff x.1).2) id, .inr⟩
+  have o : (r.with_ w G asked n).owner = r.owner := by unfold Roll.with_; rw [d]
+  have cl : (r.with_ w G asked n).clear = r.clear := by unfold Roll.with_; rw [d]
   refine ⟨a.trans h.has, o.trans h.owner, fun f ff => (c f ff).trans (h.may f ff), fun f ff p => by rw [cl]; exact h.clear f ff p, fun f ff => (k f ff).trans (h.kept f ff), fun f ff => by rw [b]; exact h.said f ff,
     fun m s fm => ?_, h.old'⟩
   rw [b] at s
   have ⟨x, y⟩ := h.old m s fm
-  refine ⟨x, y.imp id (Or.imp (fun ⟨q, d, hq, z⟩ => ⟨q, d, a ▸ hq, fun f ff b => ?_⟩) fun ⟨q, d, nq, z⟩ => ⟨q, d, a ▸ nq, z⟩)⟩
+  refine ⟨x, y.imp id (Or.imp (fun ⟨q, d, hq, z⟩ => ⟨q, d, a ▸ hq, fun f ff b => ?_⟩) fun ⟨q, d, nq, z, nk⟩ => ⟨q, d, a ▸ nq, z, fun f ff b x => nk f ff b ((k f ff).mp x)⟩)⟩
   exact ⟨(c f ff).mpr (z f ff b).1, (k f ff).mpr (z f ff b).2⟩
 theorem then_like {G : S → Prop} {asked : Who → Prop} {r r' : Roll S} (h : Like w F asked r r') {n : S} (f : F n) : Like w F asked (r.then_ w G asked n) (r'.then_ w G asked n) := by
   have s := says_like h f
   rcases works_like (G := G) h f with e | ⟨p, d, hp, ri⟩
   · by_cases x : Works w G asked r n
-    · rw [then_works x, then_works (e.mp x)]; exact with_like s f
+    · rw [then_works x, then_works (e.mp x)]; exact with_like s f fun _ => works_asked x
     · rw [then_not x, then_not fun y => x (e.mpr y)]; exact s
   · have ri' : ∀ f, F f → w.by_ f = p → r'.may f ∧ r'.kept f := fun f ff b => ⟨(h.may f ff).mp (ri f ff b).1, (h.kept f ff).mp (ri f ff b).2⟩
     have hp' : r'.has p := h.has ▸ hp
     by_cases x : Works w G asked r n <;> by_cases y : Works w G asked r' n
-    · rw [then_works x, then_works y]; exact with_like s f
-    · rw [then_works x, then_not y]; exact again_like s d hp ri
-    · rw [then_not x, then_works y]; exact (again_like s.symm d hp' ri').symm
+    · rw [then_works x, then_works y]; exact with_like s f fun _ => works_asked x
+    · rw [then_works x, then_not y]; exact again_like s d hp (all_says hp ri)
+    · rw [then_not x, then_works y]; exact (again_like s.symm d hp' (all_says hp' ri')).symm
     · rw [then_not x, then_not y]; exact s
 theorem read_like {G : S → Prop} {asked : Who → Prop} {o : List S} (sub : ∀ n ∈ o, F n) : ∀ {r r' : Roll S}, Like w F asked r r' →
     Like w F asked (o.foldl (Roll.then_ w G asked) r) (o.foldl (Roll.then_ w G asked) r') := by
@@ -198,7 +241,12 @@ theorem fix_like {K : S → Prop} (sub : ∀ n, K n → F n) {r r' : Roll S} (h 
           · exact one a.1
           · rw [d] at d'; cases d'
           · rw [d] at d'; cases d'; exact nq hp
-        exact .inr (.inr ⟨p, d, this, this⟩)
+        have nk : ∀ f, F f → w.by_ f = p → ∀ e, Ends w r K e → ¬ e.kept f := fun f ff b e x => by
+          rcases (each e x).2 with a | ⟨q, d', _⟩ | ⟨q, d', _, _, nk⟩
+          · exact absurd a.1 one
+          · rw [d] at d'; cases d'
+          · rw [d] at d'; cases d'; exact nk f ff b
+        exact .inr (.inr ⟨p, d, this, this, fun f ff b k => k.elim (fun k => nk f ff b e0 x0 (k e0 x0)) fun ⟨_, e, x, k⟩ => nk f ff b e x k⟩)
   have a := one h; have b := one h.back
   have has : (r.fix w K).has = (r'.fix w K).has := funext fun p => propext ⟨a.1 p, b.1 p⟩
   have can' : ∃ e, Ends w r' K e := let ⟨_, x⟩ := can; let ⟨e', x', _⟩ := ends_like sub h x; ⟨e', x'⟩
@@ -253,6 +301,12 @@ theorem twin_with (fo : Follows w A F) {t u : Point S} (h : Twin w A F t u) {K :
   have no : ∀ e, Ends w t.roll K e → ¬ e.may n := fun e x m => (ends_may x m).elim (h.over n a (fun d => new (.inl d)) change) fun ⟨g, kg, _, hd⟩ => (fo n g a (sub g kg)).2 hd
   obtain ⟨e, x⟩ := ((twin_next fo h K).mpr k).can
   exact fun m => m.elim (fun all => no e x (all e x)) fun ⟨_, e, x, m⟩ => no e x m
+/-- One step says one thing more, and no other. -/
+theorem then_said {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n m : S} (h : (r.then_ w G asked n).said m) : r.said m ∨ m = n := by
+  have say : (r.says w n).said m → r.said m ∨ m = n := fun s => s.elim (fun s => .inr s.1) fun s => .inl s.1
+  unfold Roll.then_ at h; split at h
+  · unfold Roll.with_ at h; split at h <;> first | exact say h | exact say h.1
+  · exact say h
 /-- What was said is here. -/
 theorem ends_said {G : S → Prop} {r e : Roll S} (x : Ends w r G e) {m : S} (h : e.said m) : r.said m ∨ G m := by
   have say : ∀ {n : S} {r' : Roll S}, G n → (∀ m, r'.said m → r.said m ∨ G m) → ∀ m, (r'.says w n).said m → r.said m ∨ G m :=
@@ -267,7 +321,7 @@ theorem twin_here {t : Point S} (fo : Follows w A F) (own : ∀ f, F f → Full 
   refine ⟨⟨rfl, rfl, fun f ff => (own f ff).1.1, fun f ff p => ⟨fun _ => trivial, fun _ => (own f ff).1.2 p⟩, fun f ff => (own f ff).2, fun f ff => ⟨fun s => ?_, fun h => h.elim⟩, fun m s fm => ?_, fun m h => h.elim⟩,
     fun f ff => ⟨fun d => absurd (done f d) fun a => (fo f f a ff).2 (w.self f), fun h => h.elim⟩, fun n a new change may => none n (.on n a new change may)⟩
   · exact absurd (done f (said f s)) fun a => (fo f f a ff).2 (w.self f)
-  · refine ⟨fun f ff => (fo m f (done m (said m s)) ff).1, (quiet m s).imp id (Or.imp (fun ⟨p, d, hp⟩ => ⟨p, d, hp, fun f ff b => ?_⟩) fun ⟨p, d, np⟩ => ⟨p, d, np, np⟩)⟩
+  · refine ⟨fun f ff => (fo m f (done m (said m s)) ff).1, (quiet m s).imp id (Or.imp (fun ⟨p, d, hp⟩ => ⟨p, d, hp, fun f ff b => ?_⟩) fun ⟨p, d, np⟩ => ⟨p, d, np, np, fun f ff b k => np (b ▸ (own f ff).2.mp k)⟩)⟩
     subst b; exact ⟨(own f ff).1.1.mpr hp, (own f ff).2.mpr hp⟩
 /-- Both go on to a last point, and there too they are the same as far as `F` can tell. -/
 theorem twin_last (few : Few F) (fo : Follows w A F) {t u : Point S} (h : Twin w A F t u) : ∃ t' u', Goes w (Both A F) t t' ∧ (∀ K, ¬ Next w (Both A F) t' K) ∧ Goes w F u u' ∧

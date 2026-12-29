@@ -226,21 +226,47 @@ theorem reads_one {c : S} (o : List S) : Reads w (· = c) o ↔ o = [c] := by
   · rintro rfl; exact ⟨by simp, by simp, by simp⟩
 theorem ends_one {r : Roll S} {c : S} (e : Roll S) : Ends w r (· = c) e ↔ e = r.then_ w (· = c) r.has c :=
   ⟨fun ⟨o, h, x⟩ => by rw [(reads_one o).mp h] at x; exact x, fun x => ⟨[c], (reads_one _).mpr rfl, x⟩⟩
+/-- Whoever puts somebody out has a word in what goes, or leaves by it. -/
+theorem works_asked {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} {q : Who} (h : Works w G asked r n) (d : w.does n = .out q) : (r.says w n).said n ∧ w.by_ n ≠ q ∨ w.does n = .out (w.by_ n) := by
+  unfold Works May at h; rw [d] at h
+  by_cases e : w.by_ n = q
+  · exact .inr (e ▸ d)
+  · exact .inl ⟨.inl ⟨rfl, h.1.1, by rw [d]; exact ⟨fun k => e k.symm, fun o => e (h.1.2.2.2 o)⟩⟩, e⟩
 /-- Whether something works does not change by its being said. -/
-theorem then_works {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : Works w G asked r n) : r.then_ w G asked n = (r.says w n).with_ w n := ite_eq_left h
+theorem then_works {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : Works w G asked r n) : r.then_ w G asked n = (r.says w n).with_ w G asked n := ite_eq_left h
 theorem then_not {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : ¬ Works w G asked r n) : r.then_ w G asked n = r.says w n := ite_eq_right h
+/-- What is named stays, if whoever names it is asked. -/
+theorem gone_not {L : Who → Prop} {P : S → Prop} {r : Roll S} {n m : S} (p : P n ∧ w.by_ n ≠ w.by_ m ∨ w.does n = .out (w.by_ n)) (s : w.spares n m) : ¬ Gone w L P r n m := fun g => g.1 p s
+/-- Where one is enough it goes by what that one says. -/
+theorem gone_one (one : w.takes ≤ 1) {L : Who → Prop} {P : S → Prop} {r : Roll S} {n m : S} (p : P n ∧ w.by_ n ≠ w.by_ m ∨ w.does n = .out (w.by_ n)) : Gone w L P r n m ↔ ¬ w.spares n m :=
+  ⟨fun g => g.1 p, fun s => ⟨fun _ => s, .inr (p.symm.imp id fun p => .inr ⟨[w.by_ n], by simp, fun q m => ⟨n, p.1, (List.mem_singleton.mp m).symm, rfl, w.self n, s⟩, .inl one⟩)⟩⟩
+/-- Nothing stays that was made by somebody who had already heard of it. -/
+theorem gone_late {L : Who → Prop} {P : S → Prop} {r : Roll S} {n m : S} (a : w.after m n) : Gone w L P r n m := ⟨fun _ s => a.2 (w.early n m s a.1), .inl a.1⟩
+/-- Only those matter who said the same, and of whom whoever made this had heard. -/
+theorem gone_same {L L' : Who → Prop} {P P' : S → Prop} {r r' : Roll S} {n m : S} (has : L = L') (owner : r.owner = r'.owner) (same : ∀ u, w.does u = w.does n → w.knows n u → (P u ↔ P' u)) : Gone w L P r n m ↔ Gone w L' P' r' n m := by
+  unfold Gone; rw [has, owner, same n rfl (w.self n)]
+  have : ∀ p, (∃ u, P u ∧ w.by_ u = p ∧ w.does u = w.does n ∧ w.knows n u ∧ ¬ w.spares u m) ↔ ∃ u, P' u ∧ w.by_ u = p ∧ w.does u = w.does n ∧ w.knows n u ∧ ¬ w.spares u m := fun p =>
+    exists_congr fun u => ⟨fun ⟨a, b, c, d, e⟩ => ⟨(same u c d).mp a, b, c, d, e⟩, fun ⟨a, b, c, d, e⟩ => ⟨(same u c d).mpr a, b, c, d, e⟩⟩
+  simp only [this]
+/-- Only somebody who has a voice, and speaks of an ending, throws anything out by saying it. -/
+theorem drops_none {r : Roll S} {n : S} (no : r.may n → ∀ p, w.does n ≠ .out p) : (fun m => r.kept m ∧ ¬ Drops w r n m) = r.kept := funext fun _ => propext ⟨And.left, fun h => ⟨h, fun d => no d.1 _ d.2.1⟩⟩
 /-- Whoever has no voice says nothing. -/
 theorem says_not {r : Roll S} {n : S} (no : ¬ r.may n) : r.says w n = r := by
   unfold Roll.says
   rw [show (fun m => m = n ∧ Stands w r n ∨ r.said m ∧ ¬ (r.may n ∧ w.by_ m = w.by_ n ∧ w.knows n m ∧ (w.does n).back (w.does m))) = r.said from
-    funext fun m => propext ⟨fun h => h.elim (fun h => absurd h.2.1 no) And.left, fun h => .inr ⟨h, fun k => no k.1⟩⟩]
+    funext fun m => propext ⟨fun h => h.elim (fun h => absurd h.2.1 no) And.left, fun h => .inr ⟨h, fun k => no k.1⟩⟩, drops_none fun h => absurd h no]
 /-- A list is not something that one says alone. -/
 theorem says_list {r : Roll S} {n : S} {l : List Who} (d : w.does n = .these l) : r.says w n = r := by
   unfold Roll.says Stands; rw [d]
   rw [show (fun m => m = n ∧ r.may n ∧ False ∨ r.said m ∧ ¬ (r.may n ∧ w.by_ m = w.by_ n ∧ w.knows n m ∧ (Does.these l).back (w.does m))) = r.said from
-    funext fun m => propext ⟨fun h => h.elim (fun h => h.2.2.elim) And.left, fun h => .inr ⟨h, fun k => k.2.2.2⟩⟩]
+    funext fun m => propext ⟨fun h => h.elim (fun h => h.2.2.elim) And.left, fun h => .inr ⟨h, fun k => k.2.2.2⟩⟩, drops_none fun _ p e => by rw [d] at e; cases e]
+/-- Whoever says once more that somebody is out has a word in what goes. -/
+theorem again_asked {r : Roll S} {n m : S} (x : Drops w r n m) : ((n = n ∨ r.said n) ∧ r.clear (w.by_ m) n) ∧ w.by_ n ≠ w.by_ m ∨ w.does n = .out (w.by_ n) := by
+  by_cases e : w.by_ n = w.by_ m
+  · exact .inr (by rw [e]; exact x.2.1)
+  · exact .inl ⟨⟨.inl rfl, x.2.2.2.1⟩, e⟩
 /-- What holds at the start and after every change, and does not go by what was only said, holds at the end. -/
-theorem read_keeps {G : S → Prop} {asked : Who → Prop} {P : Roll S → Prop} {o : List S} (one : ∀ n ∈ o, ∀ r, P r → Works w G asked r n → P ((r.says w n).with_ w n))
+theorem read_keeps {G : S → Prop} {asked : Who → Prop} {P : Roll S → Prop} {o : List S} (one : ∀ n ∈ o, ∀ r, P r → Works w G asked r n → P ((r.says w n).with_ w G asked n))
     (say : ∀ n ∈ o, ∀ r, P r → P (r.says w n)) : ∀ r, P r → P (o.foldl (Roll.then_ w G asked) r) := by
   induction o with
   | nil => exact fun r h => h
@@ -249,10 +275,10 @@ theorem read_keeps {G : S → Prop} {asked : Who → Prop} {P : Roll S → Prop}
     unfold Roll.then_; split
     · exact one a (.head _) r h ‹_›
     · exact say a (.head _) r h
-theorem ends_keeps {G : S → Prop} {r e : Roll S} {P : Roll S → Prop} (one : ∀ n, G n → ∀ r', P r' → Works w G r.has r' n → P ((r'.says w n).with_ w n))
+theorem ends_keeps {G : S → Prop} {r e : Roll S} {P : Roll S → Prop} (one : ∀ n, G n → ∀ r', P r' → Works w G r.has r' n → P ((r'.says w n).with_ w G r.has n))
     (say : ∀ n, G n → ∀ r', P r' → P (r'.says w n)) (h : P r) (x : Ends w r G e) : P e := by
   obtain ⟨o, ho, rfl⟩ := x; exact read_keeps (fun n m => one n ((ho.all n).mp m)) (fun n m => say n ((ho.all n).mp m)) r h
-theorem works_somebody {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : ∃ p, r.has p) (x : Works w G asked r n) : ∃ p, ((r.says w n).with_ w n).has p := by
+theorem works_somebody {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : ∃ p, r.has p) (x : Works w G asked r n) : ∃ p, ((r.says w n).with_ w G asked n).has p := by
   unfold Works at x; unfold Roll.with_; split at x
   · exact h.imp fun p hp => .inr hp
   · rename_i p d; have := x.1.2; rw [d] at this; exact this.2.1
@@ -270,7 +296,7 @@ theorem goes_somebody {s t : Point S} (h : ∃ p, s.roll.has p) (g : Goes w A s 
 
 /-- Nothing is left of an old right once its maker is out. -/
 def Tidy (w : Signed S) (r : Roll S) : Prop := ∀ m, r.may m → r.has (w.by_ m)
-theorem works_tidy {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : Tidy w r) (_ : Works w G asked r n) : Tidy w ((r.says w n).with_ w n) := by
+theorem works_tidy {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : Tidy w r) (_ : Works w G asked r n) : Tidy w ((r.says w n).with_ w G asked n) := by
   intro m; unfold Roll.with_; split
   · rintro (⟨e, _⟩ | k)
     · exact .inl e
@@ -312,7 +338,7 @@ theorem goes_owned {s t : Point S} (h : Owned s.roll) (ti : Tidy w s.roll) (g : 
 theorem start_owned (first : Who → Prop) : Owned (start w first).roll := fun _ h => h.2
 /-- There is one owner at most. -/
 def Single (r : Roll S) : Prop := ∀ p q, r.owner p → r.owner q → p = q
-theorem with_single {r : Roll S} {n : S} (h : Single r) : Single (r.with_ w n) := by
+theorem with_single {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : Single r) : Single (r.with_ w G asked n) := by
   intro p q; unfold Roll.with_; split
   · exact h p q
   · exact fun a b => h p q a.2 b.2

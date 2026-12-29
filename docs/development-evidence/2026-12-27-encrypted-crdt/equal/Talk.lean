@@ -56,7 +56,7 @@ theorem then_plain {G : S → Prop} {asked : Who → Prop} {r : Roll S} {v : S} 
 /-- What a change does to the list, and to whose it is, does not depend on what is read together with it. -/
 theorem then_same {G G' : S → Prop} {asked asked' : Who → Prop} {r : Roll S} {v : S} (owned : Owned r) (one : ∀ l, w.does v ≠ .these l) :
     (r.then_ w G asked v).has = (r.then_ w G' asked' v).has ∧ (r.then_ w G asked v).owner = (r.then_ w G' asked' v).owner := by
-  have key : ∀ {G G' : S → Prop} {asked asked' : Who → Prop}, Works w G asked r v → ¬ Works w G' asked' r v → ((r.says w v).with_ w v).has = r.has ∧ ((r.says w v).with_ w v).owner = r.owner := by
+  have key : ∀ {G G' : S → Prop} {asked asked' : Who → Prop}, Works w G asked r v → ¬ Works w G' asked' r v → ((r.says w v).with_ w G asked v).has = r.has ∧ ((r.says w v).with_ w G asked v).owner = r.owner := by
     intro G G' asked asked' x no
     unfold Works May at x no; unfold Roll.with_
     cases d : w.does v with
@@ -79,7 +79,7 @@ theorem then_idle {G : S → Prop} {asked : Who → Prop} {r : Roll S} {v : S} (
   · have nw : ¬ Works w G asked r v := by unfold Works; rw [d]; exact id
     rw [then_not nw]; unfold Roll.says Stands; rw [d]
     rw [show (fun m => m = v ∧ r.may v ∧ False ∨ r.said m ∧ ¬ (r.may v ∧ w.by_ m = w.by_ v ∧ w.knows v m ∧ Does.nothing.back (w.does m))) = r.said from
-      funext fun m => propext ⟨fun h => h.elim (fun h => h.2.2.elim) And.left, fun h => .inr ⟨h, fun k => k.2.2.2⟩⟩]
+      funext fun m => propext ⟨fun h => h.elim (fun h => h.2.2.elim) And.left, fun h => .inr ⟨h, fun k => k.2.2.2⟩⟩, drops_none fun _ p e => by rw [d] at e; cases e]
   · have no := off d
     have nw : ¬ Works w G asked r v := by
       unfold Works; split

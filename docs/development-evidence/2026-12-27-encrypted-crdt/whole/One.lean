@@ -2,7 +2,7 @@ import Meets3
 import Claims
 import Places
 import Ranked
-import Equal
+import Equals
 /-! The pieces put together: one library that keeps all the lines of `Spec` that are kept so far, for the managers of today, one way of giving places, and any kinds of data. Then one
     letter, to see that it does show something, and a library that says nothing, to see that this is not enough. -/
 namespace Ecrdt.One
@@ -26,16 +26,20 @@ structure Kept (K : Nat → Kind) (a : Deciding) (o : Placing) (L : Library) : P
   claim_3 : CLAIM_3 a L
   evolve_12 : EVOLVE_12 a L
   rights_5 : RIGHTS_5 a L
+  rights_2 : RIGHTS_2 a L
   rights_14 : RIGHTS_14 L
   secret_40 : SECRET_40 a L
+  go_14 : GO_14 a L
   secret_26 : SECRET_26 a L
   cheat_7 : CHEAT_7 K a o L
   text_1 : TEXT_1 a L
   join_2 : JOIN_2 a L
-  join_13 : JOIN_13 L
+  join_13 : JOIN_13 a L
+  join_12 : JOIN_12 a L
+  secret_35 : SECRET_35 a L
   secret_7 : SECRET_7 L
   secret_13 : SECRET_13 K a L
-  edit_17 : EDIT_17 L
+  edit_17 : EDIT_17 a L
   type_3 : TYPE_3 K a o L
   know_8 : KNOW_8 K a o L
   know_4 : KNOW_4 K a L
@@ -43,7 +47,7 @@ structure Kept (K : Nat → Kind) (a : Deciding) (o : Placing) (L : Library) : P
   type_1 : TYPE_1 K a L
   type_13 : TYPE_13 K a o L
   edit_16 : EDIT_16 K a o L
-  tree_1 : TREE_1 K a o L
+  tree_1 : TREE_1 a L
   tree_2 : TREE_2 K a o L
   reg_1 : REG_1 K a o L
   seq_2 : SEQ_2 K a o L
@@ -54,8 +58,9 @@ structure Kept (K : Nat → Kind) (a : Deciding) (o : Placing) (L : Library) : P
   know_19 : KNOW_19 a L
   cheat_1 : CHEAT_1 a L
   forget_5 : FORGET_5 K a o L
-  local_3 : LOCAL_3 L
+  local_3 : LOCAL_3 a L
   local_2 : LOCAL_2 L
+  cost_18 : COST_18 L
   go_7 : GO_7 L
 /-- **These lines do not contradict each other**, whoever decides, whatever the kinds of data choose, and however places are ordered. -/
 theorem together {K : Nat → Kind} {a : Deciding} {o : Placing} (law : a.Lawful) (order : o.Lawful) : Kept K a o (asMeant K a o) where
@@ -76,13 +81,17 @@ theorem together {K : Nat → Kind} {a : Deciding} {o : Placing} (law : a.Lawful
   claim_3 := lines_CLAIM_3 law
   evolve_12 := lines_EVOLVE_12
   rights_5 := lines_RIGHTS_5
+  rights_2 := lines_RIGHTS_2 law
   rights_14 := lines_RIGHTS_14 law
   secret_40 := lines_SECRET_40
+  go_14 := lines_GO_14
   secret_26 := lines_SECRET_26
   cheat_7 := lines_CHEAT_7
   text_1 := lines_TEXT_1 law
   join_2 := lines_JOIN_2 law
   join_13 := lines_JOIN_13 law
+  join_12 := lines_JOIN_12 law
+  secret_35 := lines_SECRET_35
   secret_7 := lines_SECRET_7 law
   secret_13 := lines_SECRET_13
   edit_17 := lines_EDIT_17 law
@@ -93,7 +102,7 @@ theorem together {K : Nat → Kind} {a : Deciding} {o : Placing} (law : a.Lawful
   type_1 := lines_TYPE_1 order
   type_13 := lines_TYPE_13 order
   edit_16 := lines_EDIT_16 order
-  tree_1 := lines_TREE_1
+  tree_1 := lines_TREE_1 order
   tree_2 := lines_TREE_2 order
   reg_1 := lines_REG_1
   seq_2 := lines_SEQ_2 order
@@ -106,14 +115,19 @@ theorem together {K : Nat → Kind} {a : Deciding} {o : Placing} (law : a.Lawful
   forget_5 := lines_FORGET_5 law
   local_3 := lines_LOCAL_3 law
   local_2 := lines_LOCAL_2 law
+  cost_18 := lines_COST_18
   go_7 := lines_GO_7
-/-- With the managers of today, for whatever kinds of data. No verdict depends on these (`TYPE_18`), a ban on a label holds (`SET_2`), nobody brings into view what they could not have read
+/-- With the managers of today, for whatever kinds of data. No verdict depends on these (`TYPE_18`), a ban on a label holds (`SET_2`), a clearing covers only what was put there without knowing of it (`TYPE_12`), nobody brings into view what they could not have read
     (`SECRET_12`), and whoever may only add things takes nothing away (`RIGHTS_1`). -/
-theorem one_library (K : Nat → Kind) : (∃ L, Kept K ranked ways L) ∧ TYPE_18 (fun K => asMeant K ranked ways) ∧ SET_2 K ways ∧ SECRET_12 K ways ∧ RIGHTS_1 K ways :=
-  ⟨⟨_, together ranked_lawful ways_lawful⟩, lines_TYPE_18 ranked_lawful, lines_SET_2, lines_SECRET_12, lines_RIGHTS_1⟩
+theorem one_library (K : Nat → Kind) : (∃ L, Kept K ranked ways L) ∧ TYPE_18 (fun K => asMeant K ranked ways) ∧ SET_2 K ways ∧ TYPE_12 K ways ∧ SECRET_12 K ways ∧ RIGHTS_1 K ways :=
+  ⟨⟨_, together ranked_lawful ways_lawful⟩, lines_TYPE_18 ranked_lawful, lines_SET_2, lines_TYPE_12, lines_SECRET_12, lines_RIGHTS_1⟩
 
-/-- And with managers who are all equal, by a small version of these in which an edit can decide a quarrel. So nothing above leans on ranks. -/
-theorem with_equals (K : Nat → Kind) : ∃ L, Kept K Equal.equal ways L := ⟨_, together Equal.equal_lawful ways_lawful⟩
+/-- And with managers in ranks where each right is given and ended by itself. So somebody can add things and change nothing, or decide about claims and not manage. -/
+theorem with_each (K : Nat → Kind) : ∃ L, Kept K (ranks .each) ways L := ⟨_, together (ranks_lawful _) ways_lawful⟩
+
+/-- And with managers who are all equal (`../equal`), whoever they are at first, whichever parts have managers of their own, however many of them it takes, and whether or not somebody owns the document. There an edit can decide a quarrel. So nothing above leans
+    on ranks. -/
+theorem with_equals (K : Nat → Kind) (c : Equals.Choice) : ∃ L, Kept K (Equals.equal c) ways L := ⟨_, together (Equals.equal_lawful c) ways_lawful⟩
 
 /-! ## It does show something -/
 

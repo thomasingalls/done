@@ -9,9 +9,9 @@
 
     There is no number, height, clock or name in it that would say who goes first.
 
-    An application can choose two more things (`Signed.takes`, `Signed.owner`). What they change is `Enough`, `Says` and the last two lines of `Roll`:
-    5. **It takes several** to let somebody in or put somebody out, if it says so. What one says stands until enough others who had heard of it say the same.
-    6. **One owner**, if it says so. Nobody else puts them out, and they are asked first what came first. Where they have said nothing they are not counted among those who could have. -/
+    **What becomes of what somebody did** (`Roll.kept`) is asked beside this, and changes nothing about who manages. Whoever puts somebody out says what of theirs they let stand (`Signed.spares`), and everything else that this person did
+    is gone. If somebody is out already, any manager who knows that can still say it (`Drops`). A list that more than half sign does the same for those who are there and not on it. Where it takes several, something goes only if as many let it
+    go (`Gone`). -/
 namespace Ecrdt.Equal
 abbrev Who := Nat
 
@@ -40,6 +40,12 @@ structure Signed (S : Type) extends Choice where
   does : S → Does
   knows : S → S → Prop
   self : ∀ n, knows n n
+  /-- **What an ending lets stand** of what this person did. To know of something is not to honour it: otherwise nobody could throw out all that somebody did (RIGHTS-33). Nobody asks this about who manages, only about
+      whether an act still counts (`Roll.kept`). -/
+  spares : S → S → Prop
+  spares_self : ∀ n, spares n n
+  /-- It cannot let stand what was made by somebody who had already heard of it. -/
+  early : ∀ n m, spares n m → knows m n → knows n m
 variable {S : Type} (w : Signed S)
 
 /-- `g` would let `p` in. -/
@@ -57,9 +63,9 @@ structure Roll (S : Type) where
   has : Who → Prop
   /-- Its maker is on the list, and knew by what they are there. -/
   may : S → Prop
-  /-- Its maker had heard of every ending of this person's place. Only such a letting in brings somebody back (RIGHTS-39). -/
+  /-- Its maker had heard of every ending of this person's place. Only such a letting in brings somebody back (RIGHTS-39). Or it is one of the words that ended it. -/
   clear : Who → S → Prop
-  /-- What somebody did while they managed, and that no ending left out. This is for edits and for whatever else is not about managers. -/
+  /-- What somebody did while they managed, and that every ending since lets stand. This is for edits and for whatever else is not about managers. -/
   kept : S → Prop
   /-- What managers have said about managers and still stand by. It matters only where it takes several, or where an owner has offered their place. -/
   said : S → Prop
@@ -102,14 +108,19 @@ def Works (r : Roll S) (n : S) : Prop := match w.does n with
       Most (Voices r asked signed) signed ∧ (Many w.takes asked fun p => asked p ∧ signed p) ∧ ∀ o, r.owner o → o ∈ l ∨ signed o
   | .hand _ => May w asked r n
   | .nothing => False
+/-- **What somebody did goes only if as many let it go as it takes** to put somebody out, or all of `L`. `P` are the words that are asked: `u` says the same as `n`, whose maker had heard of it, and does not name `m` as something that stays. So where it
+    takes two, whoever is the last to agree cannot throw out what the one before had named. What `n` itself names stays, unless it is about what its maker did themselves. An owner's word is enough, and so is one's own when one leaves. And nothing stays
+    that was made by somebody who had already heard of this, or that none of them names (`unnamed_goes`). -/
+def Gone (L : Who → Prop) (P : S → Prop) (r : Roll S) (n m : S) : Prop := (P n ∧ w.by_ n ≠ w.by_ m ∨ w.does n = .out (w.by_ n) → ¬ w.spares n m) ∧ (w.knows m n ∨ w.does n = .out (w.by_ n) ∨ P n ∧ r.owner (w.by_ n) ∧ ¬ w.spares n m ∨
+  Many w.takes L fun p => ∃ u, P u ∧ w.by_ u = p ∧ w.does u = w.does n ∧ w.knows n u ∧ ¬ w.spares u m)
 /-- And this is the effect. What was said against somebody is over when they are let in by whoever had heard it. What was said for them is over when they are put out, and what they said themselves. -/
 def Roll.with_ (r : Roll S) (n : S) : Roll S := match w.does n with
   | .in_ p => ⟨fun q => q = p ∨ r.has q, fun m => w.by_ m = p ∧ w.knows m n ∨ r.may m, r.clear, fun m => w.by_ m = p ∧ w.knows m n ∨ r.kept m,
       fun m => r.said m ∧ (w.does m = .out p → w.knows n m → r.has p), r.owner⟩
-  | .out p => ⟨fun q => q ≠ p ∧ r.has q, fun m => w.by_ m ≠ p ∧ r.may m, fun q m => r.clear q m ∧ (q = p → w.knows m n), fun m => r.kept m ∧ (w.by_ m = p → w.knows n m),
+  | .out p => ⟨fun q => q ≠ p ∧ r.has q, fun m => w.by_ m ≠ p ∧ r.may m, fun q m => r.clear q m ∧ (q = p → w.knows m n ∨ w.by_ n ≠ p ∧ w.does m = .out p ∧ w.knows n m), fun m => r.kept m ∧ (w.by_ m = p → ¬ Gone w r.has r.said r n m),
       fun m => r.said m ∧ w.by_ m ≠ p ∧ ((w.does m).favours p → ¬ r.has p ∧ w.knows n m), fun q => q ≠ p ∧ r.owner q⟩
   | .these l => ⟨(· ∈ l), fun m => w.by_ m ∈ l ∧ (r.may m ∨ w.knows m n), fun q m => r.clear q m ∧ (q ∈ l ∨ w.knows m n),
-      fun m => (r.kept m ∨ w.by_ m ∈ l ∧ w.knows m n) ∧ (w.by_ m ∈ l ∨ w.knows n m),
+      fun m => (r.kept m ∨ w.by_ m ∈ l ∧ w.knows m n) ∧ (w.by_ m ∈ l ∨ ¬ r.has (w.by_ m) ∨ ¬ Gone w asked (fun u => G u ∧ asked (w.by_ u)) r n m),
       fun m => r.said m ∧ w.by_ m ∈ l ∧ ∀ q, ((w.does m).favours q → q ∈ l) ∧ (w.does m = .out q → w.knows n m → q ∉ l), fun q => q ∈ l ∧ r.owner q⟩
   | .hand p => ⟨r.has, r.may, r.clear, r.kept, fun m => r.said m ∧ w.does m ≠ .out p ∧ ∀ q, w.does m ≠ .hand q, (· = p)⟩
   | .nothing => r
@@ -125,10 +136,14 @@ def Stands (r : Roll S) (n : S) : Prop := r.may n ∧ match w.does n with
   | .out p => p ≠ w.by_ n ∧ ¬ r.owner p
   | .hand p => p ≠ w.by_ n ∧ r.owner (w.by_ n) ∧ r.clear p n
   | _ => False
-def Roll.says (r : Roll S) (n : S) : Roll S := ⟨r.has, r.may, r.clear, r.kept,
+/-- **What somebody did who is no longer there can still be thrown out.** Any manager can, who knows that they are out: they say once more that this person is out, and name what stays. Otherwise whoever is about to be
+    thrown out leaves first, names all that they ever did, and nobody can undo that. Whoever had not heard that they were out meant to put them out. If that is read together with what put them out, it counts as
+    if they had been there (`Works`). If it was fixed before that they were out, it throws out nothing. -/
+def Drops (r : Roll S) (n m : S) : Prop := r.may n ∧ w.does n = .out (w.by_ m) ∧ ¬ r.has (w.by_ m) ∧ r.clear (w.by_ m) n ∧ Gone w r.has (fun u => (u = n ∨ r.said u) ∧ r.clear (w.by_ m) u) r n m
+def Roll.says (r : Roll S) (n : S) : Roll S := ⟨r.has, r.may, r.clear, fun m => r.kept m ∧ ¬ Drops w r n m,
   fun m => m = n ∧ Stands w r n ∨ r.said m ∧ ¬ (r.may n ∧ w.by_ m = w.by_ n ∧ w.knows n m ∧ (w.does n).back (w.does m)), r.owner⟩
 open Classical in
-noncomputable def Roll.then_ (r : Roll S) (n : S) : Roll S := if Works w G asked r n then (r.says w n).with_ w n else r.says w n
+noncomputable def Roll.then_ (r : Roll S) (n : S) : Roll S := if Works w G asked r n then (r.says w n).with_ w G asked n else r.says w n
 
 /-- One order of all of `G` that fits with what their makers had heard. -/
 structure Reads (o : List S) : Prop where

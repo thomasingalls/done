@@ -16,7 +16,7 @@ include few ground cover row what
 theorem settle {D : List Who} (nd : D.Nodup) (some : D ≠ []) (enough : w.takes ≤ D.length ∨ ∀ e, Comes w A (start w first) e → ∀ d ∈ D, e.owner d) (free : ∀ d ∈ D, Free w A first d) (dx : ∀ d ∈ D, d ∈ X)
     (own : ∀ e, Comes w A (start w first) e → ∀ p, e.owner p → p ∈ X) (by_ : ∀ v ∈ vs, w.by_ v ∈ D) (ins : ∀ p ∈ X, ∀ d ∈ D, ∃ v ∈ vs, w.by_ v = d ∧ w.does v = .in_ p)
     (outs : ∀ p ∈ C, p ∉ X → ∀ d ∈ D, ∃ v ∈ vs, w.by_ v = d ∧ w.does v = .out p) : Shows w (Both A (· ∈ vs)) first (· ∈ X) := by
-  have res := agree (w := w) (first := first) (D := D) (In := (· ∈ X)) (Out := fun p => p ∈ C ∧ p ∉ X) few row nd some enough (fun e c d m => free d m e.has ⟨e, c, fun _ => .rfl⟩) by_ what ins (fun p h => outs p h.1 h.2)
+  have res := agree (w := w) (first := first) (D := D) (In := (· ∈ X)) (Out := fun p => p ∈ C ∧ p ∉ X) few row nd some (enough.imp id .inl) (fun e c d m => free d m e.has ⟨e, c, fun _ => .rfl⟩) by_ what ins (fun p h => outs p h.1 h.2)
     (fun p i o => o.2 i) (fun d m o => o.2 (dx d m)) fun e c p o k => k.2 (own e c p o)
   have key : ∀ e, Comes w (Both A (· ∈ vs)) (start w first) e → ∀ p, e.has p ↔ p ∈ X := fun e c p => by
     obtain ⟨e0, c0, h⟩ := res e c
@@ -50,7 +50,7 @@ theorem votes_read {G : S → Prop} {asked : Who → Prop} {l : List Who} {b : L
   | nil => exact fun r o h => ⟨h.resolve_right (by simp), rfl⟩
   | cons a b ih =>
     intro r ow h; rw [List.foldl_cons]
-    have eff : ((r.says w a).with_ w a).has = (· ∈ l) ∧ ((r.says w a).with_ w a).owner = r.owner := by
+    have eff : ((r.says w a).with_ w G asked a).has = (· ∈ l) ∧ ((r.says w a).with_ w G asked a).owner = r.owner := by
       unfold Roll.with_; rw [same a (.head _)]; exact ⟨rfl, funext fun o => propext ⟨And.right, fun h => ⟨ow o h, h⟩⟩⟩
     have own : (r.then_ w G asked a).owner = r.owner := by unfold Roll.then_; split; exact eff.2; rfl
     rw [← own]
@@ -197,7 +197,7 @@ theorem out_read {G : S → Prop} {asked : Who → Prop} (o : List S) (sub : ∀
         unfold Roll.then_
         rw [ite_eq_left (show Works w G asked r a by unfold Works May; rw [dd]; exact ⟨⟨h2, .inl (h1 ▸ there), ⟨w.by_ a, other, h1 ▸ on⟩, fun o => absurd o (ow _)⟩, .inr (enough_one simple.one _ _)⟩)]
         unfold Roll.with_; rw [dd]
-        exact ⟨funext fun p => by simp only [Roll.says, h1]; exact propext And.comm, fun h => unheard (h.2 rfl)⟩
+        exact ⟨funext fun p => by simp only [Roll.says, h1]; exact propext And.comm, fun h => (h.2 rfl).elim unheard fun x => by have := x.2.1; rw [dz] at this; cases this⟩
       rw [ite_eq_left (List.mem_cons_self ..)]
       exact out_stay dz dd o (fun n m => sub n (.tail _ m)) _ go.1 go.2
 /-- **Out goes before in** (E4, RIGHTS-39). Alice says that Bob stays, and Carol, who has not heard of that, puts him out. He is out, whichever came first, until somebody who knows
