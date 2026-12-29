@@ -24,22 +24,30 @@ def Record.honours (r : Record) : List Name := match r.body with | .says (.stop 
 def Record.managers (r : Record) : Ecrdt.Equal.Does := match r.body with
   | .says (.give q .manage _ l) => if l = [] then .in_ q else .these l
   | .says (.stop q .manage _) => .out q
+  | .says (.hand q _ _) => .hand q
   | _ => .nothing
-def people : Signed Record := ⟨Record.who, Record.managers, fun n m => n = m ∨ m.name ∈ n.heard ∨ m.name ∈ n.honours, fun _ => .inl rfl⟩
-
+/-- Whoever made this had heard of that. -/
+def Record.knows (n m : Record) : Prop := n = m ∨ m.name ∈ n.heard ∨ m.name ∈ n.honours
 structure Choice where
   first : List Who
   some : first ≠ []
   settlers : List Who := []
   own : Part → Bool := fun _ => false
+  /-- How many managers have to say the same before one is let in or put out. -/
+  takes : Nat := 1
+  /-- Whose the document is, if it is anybody's. It has to be one of `first`. -/
+  owner : Option Who := none
+/-- Who made a record, and what it says about managers, under what the application chose. -/
+def people (c : Choice) : Signed Record :=
+  { takes := c.takes, owner := c.owner, by_ := Record.who, does := Record.managers, knows := Record.knows, self := fun _ => .inl rfl }
 namespace Choice
 variable (c : Choice)
 /-- The list that says who manages this part. -/
 def list (p : Part) : Part := if c.own p then p else everywhere
 /-- From here on nothing more is fixed. -/
-def Last (T : Record → Prop) (t : Point Record) : Prop := Goes people T (start people (· ∈ c.first)) t ∧ ∀ K, ¬ Next people T t K
-def Yes (T : Record → Prop) (P : Roll Record → Prop) : Prop := ∃ t, c.Last T t ∧ (∃ e, Ends people t.roll (Live people T t) e ∧ P e) ∧ ((∀ e, Ends people t.roll (Live people T t) e → P e) ∨ P t.roll)
-def Maybe (T : Record → Prop) (P : Roll Record → Prop) : Prop := ∃ t, c.Last T t ∧ ∃ e, Ends people t.roll (Live people T t) e ∧ P e
+def Last (T : Record → Prop) (t : Point Record) : Prop := Goes (people c) T (start (people c) (· ∈ c.first)) t ∧ ∀ K, ¬ Next (people c) T t K
+def Yes (T : Record → Prop) (P : Roll Record → Prop) : Prop := ∃ t, c.Last T t ∧ (∃ e, Ends (people c) t.roll (Live (people c) T t) e ∧ P e) ∧ ((∀ e, Ends (people c) t.roll (Live (people c) T t) e → P e) ∨ P t.roll)
+def Maybe (T : Record → Prop) (P : Roll Record → Prop) : Prop := ∃ t, c.Last T t ∧ ∃ e, Ends (people c) t.roll (Live (people c) T t) e ∧ P e
 
 /-- An ending of this right that counts, by somebody who managed. -/
 def Stops (R : Record → Prop) (e : Roll Record) (w : Who) (x : Right) (d : Record) (l : List Name) : Prop := R d ∧ e.kept d ∧ d.body = .says (.stop w x l)
@@ -47,23 +55,23 @@ def Gives (R : Record → Prop) (e : Roll Record) (w : Who) (x : Right) (g : Rec
 /-- Whoever manages may do anything. Anybody else has what a manager gave them, by one permission whose maker had heard of every ending (RIGHTS-39). `R` are the records of the part. -/
 def has (R : Record → Prop) (w : Who) : Right → Roll Record → Prop
   | .manage, e => e.has w
-  | x, e => e.has w ∨ ∃ g t, Gives R e w x g t ∧ ∀ d l, Stops R e w x d l → people.knows g d
+  | x, e => e.has w ∨ ∃ g t, Gives R e w x g t ∧ ∀ d l, Stops R e w x d l → g.knows d
 /-- The same for one record: it was made under that permission, or the permission openly takes it in, and every ending that the permission does not name honours it. -/
 def for_ (R : Record → Prop) (r : Record) : Right → Roll Record → Prop
   | .manage, e => e.kept r
-  | x, e => e.kept r ∨ ∃ g t, Gives R e r.who x g t ∧ (g.name ∈ r.under ∨ r.name ∈ t) ∧ ∀ d l, Stops R e r.who x d l → people.knows g d ∨ r.name ∈ l
+  | x, e => e.kept r ∨ ∃ g t, Gives R e r.who x g t ∧ (g.name ∈ r.under ∨ r.name ∈ t) ∧ ∀ d l, Stops R e r.who x d l → g.knows d ∨ r.name ∈ l
 /-- They managed once. They began the document, or somebody who once managed let them in as a manager, whatever became of either since. `T` are the records of the list. -/
 inductive Was (T : Record → Prop) : Who → Prop where
   | first (w) (h : w ∈ c.first) : Was T w
-  | given (g w) (here : T g) (by_ : Was T g.who) (is : people.lets g w) : Was T w
+  | given (g w) (here : T g) (by_ : Was T g.who) (is : (people c).lets g w) : Was T w
 /-- From here on the same can come out. -/
-def SameEnd (T T' : Record → Prop) : Prop := (∀ t, c.Last T' t ↔ c.Last T t) ∧ ∀ t, c.Last T t → ∀ e, Ends people t.roll (Live people T' t) e ↔ Ends people t.roll (Live people T t) e
+def SameEnd (T T' : Record → Prop) : Prop := (∀ t, c.Last T' t ↔ c.Last T t) ∧ ∀ t, c.Last T t → ∀ e, Ends (people c) t.roll (Live (people c) T' t) e ↔ Ends (people c) t.roll (Live (people c) T t) e
 /-- In none of them does this word count. -/
-def Unkept (T : Record → Prop) (x : Record) : Prop := ∀ t, c.Last T t → ¬ t.roll.kept x ∧ ∀ e, Ends people t.roll (Live people T t) e → ¬ e.kept x
+def Unkept (T : Record → Prop) (x : Record) : Prop := ∀ t, c.Last T t → ¬ t.roll.kept x ∧ ∀ e, Ends (people c) t.roll (Live (people c) T t) e → ¬ e.kept x
 end Choice
 open Choice
 /-- Nothing here lets them in as a manager, in any part, and they did not begin the document. -/
-def nobody (c : Choice) (h : List Fact) (w : Who) : Prop := w ∉ c.first ∧ ∀ g, Here h g → ¬ people.lets g w
+def nobody (c : Choice) (h : List Fact) (w : Who) : Prop := w ∉ c.first ∧ ∀ g, Here h g → ¬ (people c).lets g w
 /-- It neither gives this person this right nor ends it. -/
 def Far (x : Record) (w : Who) (y : Right) : Prop := (∀ t l, x.body ≠ .says (.give w y t l)) ∧ ∀ l, x.body ≠ .says (.stop w y l)
 
@@ -87,10 +95,10 @@ def equal (c : Choice) : Deciding where
   once h r := c.Was (At h (c.list r.part)) r.who ∨ ∃ g t l, At h r.part g ∧ c.Was (At h (c.list r.part)) g.who ∧ g.body = .says (.give r.who .add t l)
   most _ _ _ := 100000
   /- A word concerns whoever it is about. One about who manages concerns everybody, and so does one whose maker had heard of one of two such words and not of the other. -/
-  say h s r x := ¬ nobody c h s.who ∧ (s.part = c.list r.part ∧ (people.does s ≠ .nothing ∨ Ecrdt.Equal.Splits people (At h (c.list r.part)) s) ∨ s.part = r.part ∧ ¬ Far s r.who x)
+  say h s r x := ¬ nobody c h s.who ∧ (s.part = c.list r.part ∧ ((people c).does s ≠ .nothing ∨ Ecrdt.Equal.Splits (people c) (At h (c.list r.part)) s) ∨ s.part = r.part ∧ ¬ Far s r.who x)
   /- **An act is testimony only where two changes of managers were made apart from each other, and its maker had heard of one of them and not of the other.** So most acts never are, and in
      a part whose managers are those of the whole document none is. Also a word tells something if it is about managers, or if it is itself open whether it counts. -/
-  tells h x := ¬ nobody c h x.who ∧ (c.list x.part = x.part ∧ (people.does x ≠ .nothing ∨ Ecrdt.Equal.Splits people (At h x.part) x) ∨
+  tells h x := ¬ nobody c h x.who ∧ (c.list x.part = x.part ∧ ((people c).does x ≠ .nothing ∨ Ecrdt.Equal.Splits (people c) (At h x.part) x) ∨
     (∃ w y, ¬ Far x w y) ∧ ¬ mayDo c h x .manage ∧ ¬ c.Unkept (At h (c.list x.part)) x)
   ends h d w p x := Here h d ∧ d.part = (if x = .manage then c.list p else p) ∧ ∃ l, d.body = .says (.stop w x l) ∧ (¬ c.Maybe (At h (c.list p)) fun e => ¬ e.kept d) ∧
     (¬ c.Maybe (At h (c.list p)) (has (At h p) w x)) ∧ ∀ r, r.who = w → r.part = p → r.name ∉ l → ¬ c.Maybe (At h (c.list p)) (for_ (At h p) r x)
@@ -112,16 +120,16 @@ theorem at_more {h : List Fact} {x : Record} {p : Part} (d : x.doc = home) (e : 
   ⟨fun ⟨⟨m, a⟩, b⟩ => (List.mem_cons.mp m).imp (fun q => by cases q; rfl) fun m => ⟨⟨m, a⟩, b⟩, fun q => q.elim (fun q => by subst q; exact ⟨⟨.head _, d⟩, e⟩) fun ⟨⟨m, a⟩, b⟩ => ⟨⟨.tail _ m, a⟩, b⟩⟩
 theorem at_less {h : List Fact} {x : Record} {p : Part} (e : ¬ (x.doc = home ∧ x.part = p)) : At (.record x :: h) p = At h p := funext fun r => propext
   ⟨fun ⟨⟨m, a⟩, b⟩ => ⟨⟨(List.mem_cons.mp m).resolve_left fun q => e (by cases q; exact ⟨a, b⟩), a⟩, b⟩, fun ⟨⟨m, a⟩, b⟩ => ⟨⟨.tail _ m, a⟩, b⟩⟩
-theorem dumb_mute {h : List Fact} {x : Record} {p : Part} (no : x.part = p → people.does x = .nothing ∧ ¬ Ecrdt.Equal.Splits people (At h p) x) : c.SameEnd (At h p) (At (.record x :: h) p) := by
+theorem dumb_mute {h : List Fact} {x : Record} {p : Part} (no : x.part = p → (people c).does x = .nothing ∧ ¬ Ecrdt.Equal.Splits (people c) (At h p) x) : c.SameEnd (At h p) (At (.record x :: h) p) := by
   by_cases e : x.doc = home ∧ x.part = p
-  · have last := fun t => (Ecrdt.Equal.alike_dumb (no e.2).1 (no e.2).2).last (s := start people (· ∈ c.first)) trivial t
+  · have last := fun t => (Ecrdt.Equal.alike_dumb (no e.2).1 (no e.2).2).last (s := start (people c) (· ∈ c.first)) trivial t
     rw [at_more e.1 e.2]; exact ⟨fun t => (last t).1, fun t l => (last t).2 l.1⟩
   · rw [at_less e]; exact ⟨fun _ => .rfl, fun _ _ _ => .rfl⟩
 theorem nobody_mute {h : List Fact} {x : Record} (no : nobody c h x.who) (p : Part) : c.SameEnd (At h p) (At (.record x :: h) p) ∧ c.Unkept (At h p) x := by
-  have al := Ecrdt.Equal.alike_nobody (w := people) (A := At h p) (x := x)
-  have p0 : Ecrdt.Equal.Shut people (At h p) (· = x) (start people (· ∈ c.first)) ∧ ¬ (start people (· ∈ c.first)).roll.kept x :=
-    ⟨⟨Ecrdt.Equal.start_tidy _, fun j e => e ▸ no.1, fun j e g l => e ▸ no.2 g l.here.1⟩, no.1⟩
-  have last := fun t => al.last (s := start people (· ∈ c.first)) p0 t
+  have al := Ecrdt.Equal.alike_nobody (w := (people c)) (A := At h p) (x := x)
+  have p0 : Ecrdt.Equal.Shut (people c) (At h p) (· = x) (start (people c) (· ∈ c.first)) ∧ ¬ (start (people c) (· ∈ c.first)).roll.kept x :=
+    ⟨⟨Ecrdt.Equal.start_tidy _, Ecrdt.Equal.start_owned _, fun j e => e ▸ no.1, fun j e g l => e ▸ no.2 g l.here.1⟩, no.1⟩
+  have last := fun t => al.last (s := start (people c) (· ∈ c.first)) p0 t
   refine ⟨?_, fun t l => ?_⟩
   · by_cases e : x.doc = home ∧ x.part = p
     · rw [at_more e.1 e.2]; exact ⟨fun t => (last t).1, fun t l => (last t).2 l.1⟩
@@ -131,10 +139,10 @@ theorem nobody_mute {h : List Fact} {x : Record} (no : nobody c h x.who) (p : Pa
 section
 variable {h : List Fact} {x : Record}
 /-- Whatever is so on the same rolls has the same answer. -/
-theorem same_answer {T T' : Record → Prop} (se : c.SameEnd T T') {P Q : Roll Record → Prop} (same : ∀ t, c.Last T t → (P t.roll ↔ Q t.roll) ∧ ∀ e, Ends people t.roll (Live people T t) e → (P e ↔ Q e)) :
+theorem same_answer {T T' : Record → Prop} (se : c.SameEnd T T') {P Q : Roll Record → Prop} (same : ∀ t, c.Last T t → (P t.roll ↔ Q t.roll) ∧ ∀ e, Ends (people c) t.roll (Live (people c) T t) e → (P e ↔ Q e)) :
     (c.Yes T' P ↔ c.Yes T Q) ∧ (c.Maybe T' P ↔ c.Maybe T Q) := by
   have ⟨l, m⟩ := se
-  have en : ∀ t, c.Last T t → ((∃ e, Ends people t.roll (Live people T' t) e ∧ P e) ↔ ∃ e, Ends people t.roll (Live people T t) e ∧ Q e) := fun t lt =>
+  have en : ∀ t, c.Last T t → ((∃ e, Ends (people c) t.roll (Live (people c) T' t) e ∧ P e) ↔ ∃ e, Ends (people c) t.roll (Live (people c) T t) e ∧ Q e) := fun t lt =>
     exists_congr fun e => by rw [m t lt e]; exact and_congr_right fun x' => (same t lt).2 e x'
   refine ⟨exists_congr fun t => ?_, exists_congr fun t => ?_⟩ <;> rw [l t] <;> refine and_congr_right fun lt => ?_
   · refine and_congr (en t lt) (or_congr (forall_congr' fun e => ?_) (same t lt).1)
@@ -153,20 +161,20 @@ theorem has_mute {p : Part} {w : Who} {y : Right} {e : Roll Record} (k : Idle x 
 theorem for_mute {p : Part} (r : Record) {y : Right} {e : Roll Record} (k : Idle x p r.who y e) : for_ (At (.record x :: h) p) r y e ↔ for_ (At h p) r y e := by
   cases y <;> simp only [Choice.for_, gives_mute k, stops_mute k]
 theorem may_mute {r : Record} {y : Right} (se : c.SameEnd (At h (c.list r.part)) (At (.record x :: h) (c.list r.part)))
-    (idle : ∀ t, c.Last (At h (c.list r.part)) t → Idle x r.part r.who y t.roll ∧ ∀ e, Ends people t.roll (Live people (At h (c.list r.part)) t) e → Idle x r.part r.who y e) :
+    (idle : ∀ t, c.Last (At h (c.list r.part)) t → Idle x r.part r.who y t.roll ∧ ∀ e, Ends (people c) t.roll (Live (people c) (At h (c.list r.part)) t) e → Idle x r.part r.who y e) :
     (mayDo c (.record x :: h) r y ↔ mayDo c h r y) ∧ (shutOut c (.record x :: h) r y ↔ shutOut c h r y) := by
   have := same_answer se fun t l => ⟨for_mute (h := h) r (idle t l).1, fun e x' => for_mute (h := h) r ((idle t l).2 e x')⟩
   cases y <;> first | exact ⟨this.1, not_congr this.2⟩ | exact ⟨.rfl, .rfl⟩
 theorem now_mute {w : Who} {p : Part} {y : Right} (se : c.SameEnd (At h (c.list p)) (At (.record x :: h) (c.list p)))
-    (idle : ∀ t, c.Last (At h (c.list p)) t → Idle x p w y t.roll ∧ ∀ e, Ends people t.roll (Live people (At h (c.list p)) t) e → Idle x p w y e) :
+    (idle : ∀ t, c.Last (At h (c.list p)) t → Idle x p w y t.roll ∧ ∀ e, Ends (people c) t.roll (Live (people c) (At h (c.list p)) t) e → Idle x p w y e) :
     (equal c).now (.record x :: h) w p y ↔ (equal c).now h w p y := by
   have same := fun v => same_answer se (P := (·.has v)) (Q := (·.has v)) fun _ _ => ⟨.rfl, fun _ _ => .rfl⟩
   have any := (same_answer se (P := fun _ => True) (Q := fun _ => True) fun _ _ => ⟨.rfl, fun _ _ => .rfl⟩).2
   have this := (same_answer se fun t l => ⟨has_mute (h := h) (idle t l).1, fun e x' => has_mute (h := h) ((idle t l).2 e x')⟩).1
   cases y <;> first | (simp only [equal, same, any]; done) | exact .rfl | exact this
 /-- Whoever once managed did not begin to by a word that lets nobody in. -/
-theorem was_mute {p : Part} (k : nobody c h x.who ∨ (x.part = p → people.does x = .nothing)) (w : Who) : c.Was (At (.record x :: h) p) w ↔ c.Was (At h p) w := by
-  have was : ∀ {w}, c.Was (At h p) w → w ∈ c.first ∨ ∃ g, Here h g ∧ people.lets g w := fun a => by cases a with | first _ m => exact .inl m | given g _ t _ i => exact .inr ⟨g, t.1, i⟩
+theorem was_mute {p : Part} (k : nobody c h x.who ∨ (x.part = p → (people c).does x = .nothing)) (w : Who) : c.Was (At (.record x :: h) p) w ↔ c.Was (At h p) w := by
+  have was : ∀ {w}, c.Was (At h p) w → w ∈ c.first ∨ ∃ g, Here h g ∧ (people c).lets g w := fun a => by cases a with | first _ m => exact .inl m | given g _ t _ i => exact .inr ⟨g, t.1, i⟩
   constructor
   · intro a; induction a with
     | first w m => exact .first w m
@@ -180,8 +188,9 @@ theorem was_mute {p : Part} (k : nobody c h x.who ∨ (x.part = p → people.doe
     | first w m => exact .first w m
     | given g w t _ i ih => exact .given g w ⟨⟨.tail _ t.1.1, t.1.2⟩, t.2⟩ ih i
 end
-theorem act_does {x : Record} (act : ¬ x.isWord) : people.does x = .nothing := by
+theorem act_does {x : Record} (act : ¬ x.isWord) : (people c).does x = .nothing := by
   show x.managers = _; unfold Record.managers; split
+  · exact absurd ⟨_, ‹_›⟩ act
   · exact absurd ⟨_, ‹_›⟩ act
   · exact absurd ⟨_, ‹_›⟩ act
   · rfl
@@ -217,7 +226,7 @@ theorem equal_lawful (c : Choice) : (equal c).Lawful where
           rw [e] at this; exact ⟨Classical.not_not.mp this.1, this.2⟩
         -- it gives or ends nothing, or it counts nowhere
         have un : ∀ w y, Far s w y ∨ c.Unkept (At h (c.list s.part)) s := fun w y => (Classical.em _).imp id fun nf => Classical.byContradiction fun nu => m2 ⟨⟨w, y, nf⟩, fun may => ?_, nu⟩
-        · have idle : ∀ p w y, ∀ t, c.Last (At h (c.list p)) t → Idle s p w y t.roll ∧ ∀ e, Ends people t.roll (Live people (At h (c.list p)) t) e → Idle s p w y e := fun p w y t l => by
+        · have idle : ∀ p w y, ∀ t, c.Last (At h (c.list p)) t → Idle s p w y t.roll ∧ ∀ e, Ends (people c) t.roll (Live (people c) (At h (c.list p)) t) e → Idle s p w y e := fun p w y t l => by
             by_cases e : s.part = p
             · subst e; exact (un w y).elim (fun f => ⟨.inl f, fun _ _ => .inl f⟩) fun u => ⟨.inr (.inr (u t l).1), fun e x' => .inr (.inr ((u t l).2 e x'))⟩
             · exact ⟨.inr (.inl e), fun _ _ => .inr (.inl e)⟩
@@ -256,7 +265,7 @@ theorem equal_lawful (c : Choice) : (equal c).Lawful where
         fun ⟨i, b, d⟩ => ⟨⟨⟨.tail _ i.1.1, i.1.2⟩, i.2⟩, b, d⟩⟩)
       cases z; subst ex; exact m2 ⟨i.2, fun f => f.1 _ _ d⟩
   still {h x} act mute := by
-    have none := act_does act
+    have none := act_does (c := c) act
     have se : ∀ p, c.SameEnd (At h (c.list p)) (At (.record x :: h) (c.list p)) := fun p => by
       by_cases n : nobody c h x.who
       · exact (nobody_mute n _).1
@@ -276,8 +285,8 @@ theorem equal_lawful (c : Choice) : (equal c).Lawful where
     · obtain ⟨w, y⟩ := v; exact ⟨w, .inl y⟩
     · by_cases e : c.Maybe (At h (c.list everywhere)) fun _ => True
       · obtain ⟨t, l, e, x, _⟩ := e
-        have first : ∃ p, (start people (· ∈ c.first)).roll.has p := by
-          cases f : c.first with | nil => exact absurd f c.some | cons a l => exact ⟨a, by simp [start]⟩
+        have first : ∃ p, (start (people c) (· ∈ c.first)).roll.has p := by
+          cases f : c.first with | nil => exact absurd f c.some | cons a l => exact ⟨a, by simp [start, Ecrdt.Equal.opening]⟩
         obtain ⟨w, hw⟩ := Ecrdt.Equal.ends_somebody (Ecrdt.Equal.goes_somebody first l.1) x
         exact ⟨w, .inr ⟨v, .inl ⟨t, l, e, x, hw⟩⟩⟩
       · cases f : c.first with | nil => exact absurd f c.some | cons a l => exact ⟨a, .inr ⟨v, .inr ⟨e, by rw [f]; exact .head _⟩⟩⟩
@@ -299,35 +308,35 @@ theorem equal_lawful (c : Choice) : (equal c).Lawful where
 theorem no_testimony {h : List Fact} {x : Record} (act : ¬ x.isWord) (other : c.list x.part ≠ x.part) : ¬ (equal c).tells h x :=
   fun t => t.2.elim (fun t => other t.1) fun t => let ⟨⟨w, y, f⟩, _⟩ := t; f (act_far act w y)
 /-- **And where no two changes of managers were made apart, none is anywhere.** -/
-theorem calm {h : List Fact} {x : Record} (act : ¬ x.isWord) (row : ∀ a b, At h x.part a → At h x.part b → people.does a ≠ .nothing → people.does b ≠ .nothing → people.knows a b ∨ people.knows b a) :
+theorem calm {h : List Fact} {x : Record} (act : ¬ x.isWord) (row : ∀ a b, At h x.part a → At h x.part b → (people c).does a ≠ .nothing → (people c).does b ≠ .nothing → (people c).knows a b ∨ (people c).knows b a) :
     ¬ (equal c).tells h x :=
   fun t => t.2.elim (fun t => t.2.elim (fun d => d (act_does act)) fun ⟨a, b, ha, hb, da, db, n1, n2, _⟩ => (row a b ha hb da db).elim n1 n2) fun t => let ⟨⟨w, y, f⟩, _⟩ := t; f (act_far act w y)
 /-- Nor is one whose maker had heard of all the changes that are here. -/
-theorem heard_all {h : List Fact} {x : Record} (act : ¬ x.isWord) (all : ∀ a, At h x.part a → people.does a ≠ .nothing → people.knows x a) : ¬ (equal c).tells h x :=
+theorem heard_all {h : List Fact} {x : Record} (act : ¬ x.isWord) (all : ∀ a, At h x.part a → (people c).does a ≠ .nothing → (people c).knows x a) : ¬ (equal c).tells h x :=
   fun t => t.2.elim (fun t => t.2.elim (fun d => d (act_does act)) fun ⟨_, b, _, hb, _, db, _, _, _, k⟩ => k (all b hb db)) fun t => let ⟨⟨w, y, f⟩, _⟩ := t; f (act_far act w y)
 
 /-! ## What a device writes has the force that it should have
 
     These are two of the three laws of `Deciding.Writes`, one of them with two conditions more. -/
 
-theorem kept_own {h : List Fact} {q : Part} {r : Record} (heard : ∀ s, At h q s → people.after r s) {t : Point Record} (l : c.Last (At h q) t) :
-    Ecrdt.Equal.Own people t.roll r ∧ ∀ e, Ends people t.roll (Live people (At h q) t) e → Ecrdt.Equal.Own people e r :=
-  have base := Ecrdt.Equal.goes_own heard (show Ecrdt.Equal.Own people (start people (· ∈ c.first)).roll r from Iff.rfl) l.1
+theorem kept_own {h : List Fact} {q : Part} {r : Record} (heard : ∀ s, At h q s → (people c).after r s) {t : Point Record} (l : c.Last (At h q) t) :
+    Ecrdt.Equal.Own (people c) t.roll r ∧ ∀ e, Ends (people c) t.roll (Live (people c) (At h q) t) e → Ecrdt.Equal.Own (people c) e r :=
+  have base := Ecrdt.Equal.goes_own heard (show Ecrdt.Equal.Own (people c) (start (people c) (· ∈ c.first)).roll r from Iff.rfl) l.1
   ⟨base, fun _ en => Ecrdt.Equal.ends_own (fun n lv => heard n lv.here) base en⟩
-theorem yes_mono {T : Record → Prop} {P Q : Roll Record → Prop} (up : ∀ t, c.Last T t → (P t.roll → Q t.roll) ∧ ∀ e, Ends people t.roll (Live people T t) e → P e → Q e) (y : c.Yes T P) : c.Yes T Q :=
+theorem yes_mono {T : Record → Prop} {P Q : Roll Record → Prop} (up : ∀ t, c.Last T t → (P t.roll → Q t.roll) ∧ ∀ e, Ends (people c) t.roll (Live (people c) T t) e → P e → Q e) (y : c.Yes T P) : c.Yes T Q :=
   let ⟨t, l, ⟨e, en, k⟩, more⟩ := y; ⟨t, l, ⟨e, en, (up t l).2 e en k⟩, more.imp (fun a e en => (up t l).2 e en (a e en)) (up t l).1⟩
 /-- **Whoever may do something can also show that they may**, managers and everybody else. Something new counts, if it is made by somebody who has that right now, names what gave it to them, and
     all that they had heard about the list. In the interface it is enough to have heard of the words that count (`Writes.cited`). Here it takes those that are open or refused too, and the
     wording of RIGHTS-38 has to say so. And changing who manages takes a place on the list that is not open. The interface has no word for that difference. -/
 theorem equal_cited {h : List Fact} {w : Who} {p : Part} {r : Record} {x : Right} (now : (equal c).now h w p x) (certain : x = .manage → c.Yes (At h (c.list p)) (·.has w)) (by_ : r.who = w) (at_ : r.part = p)
-    (under : ∀ n ∈ (equal c).cites h w p x, n ∈ r.under) (heard : ∀ s, At h (c.list p) s → people.after r s) : (equal c).may h r x := by
+    (under : ∀ n ∈ (equal c).cites h w p x, n ∈ r.under) (heard : ∀ s, At h (c.list p) s → (people c).after r s) : (equal c).may h r x := by
   subst at_ by_
-  have up : ∀ e : Roll Record, Ecrdt.Equal.Own people e r → e.has r.who → e.kept r := fun _ o h => o.mpr h
+  have up : ∀ e : Roll Record, Ecrdt.Equal.Own (people c) e r → e.has r.who → e.kept r := fun _ o h => o.mpr h
   have cited : ∀ {e : Roll Record} {y g t}, Gives (At h r.part) e r.who y g t → g.name ∈ (equal c).cites h r.who r.part y := by
     rintro e y g t ⟨a, _, l, d⟩
     exact List.mem_filterMap.mpr ⟨.record g, a.1.1, by dsimp only; rw [d]; simp [a.2]⟩
-  have given : ∀ {y} {e : Roll Record}, y = x → Ecrdt.Equal.Own people e r → (e.has r.who ∨ ∃ g t, Gives (At h r.part) e r.who y g t ∧ ∀ d l, Stops (At h r.part) e r.who y d l → people.knows g d) →
-      e.kept r ∨ ∃ g t, Gives (At h r.part) e r.who y g t ∧ (g.name ∈ r.under ∨ r.name ∈ t) ∧ ∀ d l, Stops (At h r.part) e r.who y d l → people.knows g d ∨ r.name ∈ l := by
+  have given : ∀ {y} {e : Roll Record}, y = x → Ecrdt.Equal.Own (people c) e r → (e.has r.who ∨ ∃ g t, Gives (At h r.part) e r.who y g t ∧ ∀ d l, Stops (At h r.part) e r.who y d l → (people c).knows g d) →
+      e.kept r ∨ ∃ g t, Gives (At h r.part) e r.who y g t ∧ (g.name ∈ r.under ∨ r.name ∈ t) ∧ ∀ d l, Stops (At h r.part) e r.who y d l → (people c).knows g d ∨ r.name ∈ l := by
     rintro y e rfl o (h | ⟨g, t, gi, all⟩)
     · exact .inl (o.mpr h)
     · exact .inr ⟨g, t, gi, .inl (under _ (cited gi)), fun d l s => .inl (all d l s)⟩
@@ -337,7 +346,7 @@ theorem equal_cited {h : List Fact} {w : Who} {p : Part} {r : Record} {x : Right
   all_goals exact yes_mono (fun t l => ⟨given rfl (kept_own heard l).1, fun e en => given rfl ((kept_own heard l).2 e en)⟩) now
 /-- And what somebody signs about managers whose own place is open is not refused. It waits. -/
 theorem equal_waits {h : List Fact} {w : Who} {p : Part} {r : Record} (may_be : c.Maybe (At h (c.list p)) (·.has w)) (by_ : r.who = w) (at_ : r.part = p)
-    (heard : ∀ s, At h (c.list p) s → people.after r s) : ¬ (equal c).out h r .manage := by
+    (heard : ∀ s, At h (c.list p) s → (people c).after r s) : ¬ (equal c).out h r .manage := by
   subst at_ by_
   obtain ⟨t, l, e, en, k⟩ := may_be
   exact fun out => out ⟨t, l, e, en, ((kept_own heard l).2 e en).mpr k⟩
@@ -362,12 +371,12 @@ def sure (c : Choice) (h : List Fact) (w : Who) (p : Part) (x : Right) : Prop :=
 def open_ (c : Choice) (h : List Fact) (w : Who) (p : Part) (x : Right) : Prop := could c h w p x ∧ ¬ sure c h w p x
 open Classical in
 /-- What somebody had heard when they signed `n`. -/
-noncomputable def seen (h : List Fact) (n : Record) : List Fact := h.filter fun | .record r => decide (people.knows n r) | _ => false
+noncomputable def seen (h : List Fact) (n : Record) : List Fact := h.filter fun | .record r => decide (n.knows r) | _ => false
 /-- **Whom `me` seals to.** Those who may read now. But if `me` ever signed something when they knew that somebody was out, then not that person, whatever turns up, until `me` has signed
     something when it was certain that they were in again. So a late claim that opens a quarrel brings nobody back to what those write who had heard of the removal. -/
 def sealsTo (c : Choice) (h : List Fact) (me w : Who) (p : Part) : Prop := (equal c).now h w p .read ∧
-  ∀ n, Here h n → (n.part = p ∨ n.part = c.list p) → n.who = me → ¬ could c (seen h n) w p .read → ∃ n', Here h n' ∧ (n'.part = p ∨ n'.part = c.list p) ∧ n'.who = me ∧ people.after n' n ∧ sure c (seen h n') w p .read
+  ∀ n, Here h n → (n.part = p ∨ n.part = c.list p) → n.who = me → ¬ could c (seen h n) w p .read → ∃ n', Here h n' ∧ (n'.part = p ∨ n'.part = c.list p) ∧ n'.who = me ∧ (people c).after n' n ∧ sure c (seen h n') w p .read
 theorem not_brought_back {h : List Fact} {me w : Who} {p : Part} {n : Record} (here : Here h n) (at_ : n.part = p) (by_ : n.who = me) (knew : ¬ could c (seen h n) w p .read)
-    (since : ∀ n', Here h n' → n'.who = me → people.after n' n → ¬ sure c (seen h n') w p .read) : ¬ sealsTo c h me w p := fun s =>
+    (since : ∀ n', Here h n' → n'.who = me → (people c).after n' n → ¬ sure c (seen h n') w p .read) : ¬ sealsTo c h me w p := fun s =>
   let ⟨n', a, _, b, d, e⟩ := s.2 n here (.inl at_) by_ knew; since n' a b d e
 end Ecrdt.One

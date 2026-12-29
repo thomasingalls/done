@@ -122,6 +122,19 @@ theorem both_or_neither {r : Rule} (fair : Fair r) (named : Named r) (someone : 
   · exact ⟨hp, (m 0).1 hp⟩
   · exact ⟨(m 0).2 hp, hp⟩
 
+/-- **Where two are equal, either each can put out the other alone, or neither can.** Alice is 0 and Mallory 1. So who shares with one other person can choose: with one word either of them is out, and says for ever that he was
+    first (`two_alone`). Where it takes two, nobody can ever be rid of the other (`Several.refuses`). Or the document belongs to one of them (`Owner.two_with_owner`), and then they are not equal. There is no fourth way. -/
+theorem either_or_neither {r : Rule} (fair : Fair r) (n : Name) : r [0, 1] [out n 0 1] 1 ↔ r [0, 1] [out n 1 0] 0 := by
+  have s := fair.nobody other (fun n => n) other_other (fun _ => rfl) [0, 1] [out n 0 1] 1
+  exact s.trans (fair.order _ _ _ _ _ (by intro q; simp [other]; exact Or.comm) (by intro q; simp [out, Stmt.swap, other]))
+/-- **A word that was taken back, or a word that was relied on.** Where it takes two, one of two things a cheat can always do. Alice is 0, Mallory 1 and Bob 2.
+
+    In the first story Alice wanted Bob out (`x`), and took that back (`y`). Mallory says that he had agreed before he heard that (`z`). In the second Mallory wanted Bob out, and Alice agreed. Mallory says that he had
+    taken his word back before he heard that. With the names exchanged it is the same story. So if Bob is safe in the first, what Alice and Mallory did together in the second is undone by him alone. And if it stays
+    done in the second, he alone gets Bob out in the first. Our rule leaves both open, until more than half have confirmed one of them. -/
+theorem taken_or_done {r : Rule} (fair : Fair r) (x y z : Name) :
+    r [0, 1, 2] [⟨x, 0, .putOut, 2, []⟩, ⟨y, 0, .letIn, 2, [x]⟩, ⟨z, 1, .putOut, 2, [x]⟩] 2 ↔ r [0, 1, 2] [⟨x, 1, .putOut, 2, []⟩, ⟨y, 1, .letIn, 2, [x]⟩, ⟨z, 0, .putOut, 2, [x]⟩] 2 :=
+  (fair.nobody other id other_other (fun _ => rfl) _ _ 2).trans (fair.order _ _ _ _ _ (by intro q; simp [other]; exact ⟨fun h => h.elim (.inr ∘ .inl) (·.elim .inl (.inr ∘ .inr)), fun h => h.elim (.inr ∘ .inl) (·.elim .inl (.inr ∘ .inr))⟩) (by intro q; simp [Stmt.swap, other]))
 /-- **Half is not enough.** Alice and Bob, 0 and 1, put out the two others, 2 and 3, and have signed whatever else they like. If Alice is in for good, so is one whom she put out. So what
     protects a group from the late words of the others can only ever be that they are more than half. -/
 def across : Who → Who | 0 => 2 | 1 => 3 | 2 => 0 | 3 => 1 | p => p

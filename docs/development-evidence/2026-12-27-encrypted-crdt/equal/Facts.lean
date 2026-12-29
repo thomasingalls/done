@@ -3,6 +3,10 @@ import Rule
 namespace Ecrdt.Equal
 variable {S : Type} {w : Signed S} {A B : S → Prop}
 
+theorem favours_in {p q : Who} : (Does.in_ q).favours p ↔ q = p := ⟨fun h => h.elim (fun e => by cases e; rfl) nofun, fun e => .inl (e ▸ rfl)⟩
+theorem favours_hand {p q : Who} : (Does.hand q).favours p ↔ q = p := ⟨fun h => h.elim nofun fun e => by cases e; rfl, fun e => .inr (e ▸ rfl)⟩
+theorem favours_out {p q : Who} : ¬ (Does.out q).favours p := fun h => h.elim nofun nofun
+
 /-! ## Counting -/
 
 theorem Most.mono {L P Q : Who → Prop} (h : Most L P) (i : ∀ p, L p → P p → Q p) : Most L Q := by
@@ -39,12 +43,33 @@ theorem most_congr {L L' P Q : Who → Prop} (e : ∀ p, L p ↔ L' p) (i : ∀ 
 
 /-! ## What is fixed next is one thing, and what is fixed stays -/
 
-theorem before_one {asked : Who → Prop} {c y : S} (h : Before w A asked c y) : ¬ Before w A asked y c := by
-  rintro (k | ⟨k1, k2, k3, k4⟩) <;> rcases h with h | ⟨h1, h2, h3, h4⟩
+theorem sure_one {own P Q : Who → Prop} (h : Sure own P Q) : ¬ Sure own Q P := fun k => let ⟨o, x⟩ := h.1; (k.2 o x).2 (h.2 o x).1
+theorem voices_owner {r r' : Roll S} (own : r.owner = r'.owner) : Voices r = Voices r' := by funext L s p; unfold Voices; rw [own]
+/-- Where nobody owns it every voice counts. -/
+theorem voices_nobody {r : Roll S} (nobody : ∀ p, ¬ r.owner p) (L s : Who → Prop) : Voices r L s = L := funext fun p => propext ⟨And.left, fun h => ⟨h, fun o => absurd o (nobody p)⟩⟩
+theorem voices_swap {r : Roll S} {L P Q : Who → Prop} : Voices r L (fun p => P p ∨ Q p) = Voices r L fun p => Q p ∨ P p := funext fun _ => propext (and_congr_right fun _ => imp_congr_right fun _ => or_comm)
+theorem says_one {r : Roll S} {P Q : Who → Prop} (h : Says r P Q) : ¬ Says r Q P := by
+  unfold Says; rw [voices_swap]
+  rintro (k | ⟨k1, k2, k3⟩) <;> rcases h with h | ⟨h1, h2, h3⟩
+  · exact sure_one h k
+  · exact h1 k
+  · exact k1 h
+  · exact k3 h2
+theorem before_one {r : Roll S} {c y : S} (h : Before w A r c y) : ¬ Before w A r y c := by
+  rintro (k | ⟨k1, k2, k3⟩) <;> rcases h with h | ⟨h1, h2, h3⟩
   · exact h.2 k.1
   · exact h2 k.1
   · exact k2 h.1
-  · exact k4 h3
+  · exact says_one h3 k3
+/-- Who is asked, and what they say, is all that matters. -/
+theorem says_congr {r r' : Roll S} {P Q P' Q' : Who → Prop} (has : ∀ p, r.has p ↔ r'.has p) (own : ∀ p, r.owner p ↔ r'.owner p) (p : ∀ p, r.has p ∨ r.owner p → (P p ↔ P' p))
+    (q : ∀ p, r.has p ∨ r.owner p → (Q p ↔ Q' p)) : Says r P Q ↔ Says r' P' Q' := by
+  have sure : ∀ {P Q P' Q' : Who → Prop}, (∀ p, r.has p ∨ r.owner p → (P p ↔ P' p)) → (∀ p, r.has p ∨ r.owner p → (Q p ↔ Q' p)) → (Sure r.owner P Q ↔ Sure r'.owner P' Q') := fun p q =>
+    and_congr (exists_congr own) (forall_congr' fun o => ⟨fun h x => let x := (own o).mpr x; ⟨(p o (.inr x)).mp (h x).1, fun y => (h x).2 ((q o (.inr x)).mpr y)⟩,
+      fun h x => ⟨(p o (.inr x)).mpr (h ((own o).mp x)).1, fun y => (h ((own o).mp x)).2 ((q o (.inr x)).mp y)⟩⟩)
+  have voi : ∀ x, Voices r r.has (fun p => P p ∨ Q p) x ↔ Voices r' r'.has (fun p => P' p ∨ Q' p) x := fun x =>
+    and_congr (has x) ⟨fun h o => (or_congr (p x (.inr ((own x).mpr o))) (q x (.inr ((own x).mpr o)))).mp (h ((own x).mpr o)), fun h o => (or_congr (p x (.inr o)) (q x (.inr o))).mpr (h ((own x).mp o))⟩
+  unfold Says; rw [sure p q, sure q p, most_congr voi fun x l => p x (.inl l.1), most_congr voi fun x l => q x (.inl l.1)]
 theorem First.nested {t : Point S} {K K' : S → Prop} (h : First w A t K) (k : First w A t K') : (∀ n, K n → K' n) ∨ ∀ n, K' n → K n := by
   refine Classical.or_iff_not_imp_left.mpr fun no y ky => Classical.byContradiction fun ny => no fun c kc => Classical.byContradiction fun nc => ?_
   exact before_one (h.before c y kc (k.live y ky) ny) (k.before y c ky (h.live c kc) nc)
@@ -201,26 +226,41 @@ theorem reads_one {c : S} (o : List S) : Reads w (· = c) o ↔ o = [c] := by
   · rintro rfl; exact ⟨by simp, by simp, by simp⟩
 theorem ends_one {r : Roll S} {c : S} (e : Roll S) : Ends w r (· = c) e ↔ e = r.then_ w (· = c) r.has c :=
   ⟨fun ⟨o, h, x⟩ => by rw [(reads_one o).mp h] at x; exact x, fun x => ⟨[c], (reads_one _).mpr rfl, x⟩⟩
-/-- What holds at the start and after every change holds at the end. -/
-theorem read_keeps {G : S → Prop} {asked : Who → Prop} {P : Roll S → Prop} {o : List S} (one : ∀ n ∈ o, ∀ r, P r → Works w G asked r n → P (r.with_ w n)) :
-    ∀ r, P r → P (o.foldl (Roll.then_ w G asked) r) := by
+/-- Whether something works does not change by its being said. -/
+theorem then_works {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : Works w G asked r n) : r.then_ w G asked n = (r.says w n).with_ w n := ite_eq_left h
+theorem then_not {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : ¬ Works w G asked r n) : r.then_ w G asked n = r.says w n := ite_eq_right h
+/-- Whoever has no voice says nothing. -/
+theorem says_not {r : Roll S} {n : S} (no : ¬ r.may n) : r.says w n = r := by
+  unfold Roll.says
+  rw [show (fun m => m = n ∧ Stands w r n ∨ r.said m ∧ ¬ (r.may n ∧ w.by_ m = w.by_ n ∧ w.knows n m ∧ (w.does n).back (w.does m))) = r.said from
+    funext fun m => propext ⟨fun h => h.elim (fun h => absurd h.2.1 no) And.left, fun h => .inr ⟨h, fun k => no k.1⟩⟩]
+/-- A list is not something that one says alone. -/
+theorem says_list {r : Roll S} {n : S} {l : List Who} (d : w.does n = .these l) : r.says w n = r := by
+  unfold Roll.says Stands; rw [d]
+  rw [show (fun m => m = n ∧ r.may n ∧ False ∨ r.said m ∧ ¬ (r.may n ∧ w.by_ m = w.by_ n ∧ w.knows n m ∧ (Does.these l).back (w.does m))) = r.said from
+    funext fun m => propext ⟨fun h => h.elim (fun h => h.2.2.elim) And.left, fun h => .inr ⟨h, fun k => k.2.2.2⟩⟩]
+/-- What holds at the start and after every change, and does not go by what was only said, holds at the end. -/
+theorem read_keeps {G : S → Prop} {asked : Who → Prop} {P : Roll S → Prop} {o : List S} (one : ∀ n ∈ o, ∀ r, P r → Works w G asked r n → P ((r.says w n).with_ w n))
+    (say : ∀ n ∈ o, ∀ r, P r → P (r.says w n)) : ∀ r, P r → P (o.foldl (Roll.then_ w G asked) r) := by
   induction o with
   | nil => exact fun r h => h
   | cons a o ih =>
-    intro r h; rw [List.foldl_cons]; refine ih (fun n m => one n (.tail _ m)) _ ?_
+    intro r h; rw [List.foldl_cons]; refine ih (fun n m => one n (.tail _ m)) (fun n m => say n (.tail _ m)) _ ?_
     unfold Roll.then_; split
     · exact one a (.head _) r h ‹_›
-    · exact h
-theorem ends_keeps {G : S → Prop} {r e : Roll S} {P : Roll S → Prop} (one : ∀ n, G n → ∀ r', P r' → Works w G r.has r' n → P (r'.with_ w n)) (h : P r) (x : Ends w r G e) : P e := by
-  obtain ⟨o, ho, rfl⟩ := x; exact read_keeps (fun n m => one n ((ho.all n).mp m)) r h
-theorem works_somebody {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : ∃ p, r.has p) (x : Works w G asked r n) : ∃ p, (r.with_ w n).has p := by
+    · exact say a (.head _) r h
+theorem ends_keeps {G : S → Prop} {r e : Roll S} {P : Roll S → Prop} (one : ∀ n, G n → ∀ r', P r' → Works w G r.has r' n → P ((r'.says w n).with_ w n))
+    (say : ∀ n, G n → ∀ r', P r' → P (r'.says w n)) (h : P r) (x : Ends w r G e) : P e := by
+  obtain ⟨o, ho, rfl⟩ := x; exact read_keeps (fun n m => one n ((ho.all n).mp m)) (fun n m => say n ((ho.all n).mp m)) r h
+theorem works_somebody {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : ∃ p, r.has p) (x : Works w G asked r n) : ∃ p, ((r.says w n).with_ w n).has p := by
   unfold Works at x; unfold Roll.with_; split at x
   · exact h.imp fun p hp => .inr hp
-  · exact x.2.2
+  · rename_i p d; have := x.1.2; rw [d] at this; exact this.2.1
   · rename_i l e; obtain ⟨ne, _⟩ := x
     cases l with | nil => exact absurd rfl ne | cons a l => exact ⟨a, by simp⟩
+  · exact h
   · exact x.elim
-theorem ends_somebody {G : S → Prop} {r e : Roll S} (h : ∃ p, r.has p) (x : Ends w r G e) : ∃ p, e.has p := ends_keeps (fun _ _ _ h x => works_somebody h x) h x
+theorem ends_somebody {G : S → Prop} {r e : Roll S} (h : ∃ p, r.has p) (x : Ends w r G e) : ∃ p, e.has p := ends_keeps (fun _ _ _ h x => works_somebody h x) (fun _ _ _ h => h) h x
 theorem goes_somebody {s t : Point S} (h : ∃ p, s.roll.has p) (g : Goes w A s t) : ∃ p, t.roll.has p := by
   induction g with
   | here => exact h
@@ -230,7 +270,7 @@ theorem goes_somebody {s t : Point S} (h : ∃ p, s.roll.has p) (g : Goes w A s 
 
 /-- Nothing is left of an old right once its maker is out. -/
 def Tidy (w : Signed S) (r : Roll S) : Prop := ∀ m, r.may m → r.has (w.by_ m)
-theorem works_tidy {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : Tidy w r) (_ : Works w G asked r n) : Tidy w (r.with_ w n) := by
+theorem works_tidy {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : Tidy w r) (_ : Works w G asked r n) : Tidy w ((r.says w n).with_ w n) := by
   intro m; unfold Roll.with_; split
   · rintro (⟨e, _⟩ | k)
     · exact .inl e
@@ -238,7 +278,8 @@ theorem works_tidy {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} 
   · exact fun ⟨a, b⟩ => ⟨a, h m b⟩
   · exact fun ⟨a, _⟩ => a
   · exact h m
-theorem ends_tidy {G : S → Prop} {r e : Roll S} (h : Tidy w r) (x : Ends w r G e) : Tidy w e := ends_keeps (fun _ _ _ h x => works_tidy h x) h x
+  · exact h m
+theorem ends_tidy {G : S → Prop} {r e : Roll S} (h : Tidy w r) (x : Ends w r G e) : Tidy w e := ends_keeps (fun _ _ _ h x => works_tidy h x) (fun _ _ _ h => h) h x
 theorem fix_tidy {t : Point S} {K : S → Prop} (h : Tidy w t.roll) (n : First w A t K) : Tidy w (t.with_ w K).roll := by
   rintro m (a | ⟨_, e, x, a⟩)
   · obtain ⟨e, x⟩ := n.can; exact ⟨e, x, ends_tidy h x m (a e x)⟩
@@ -247,5 +288,89 @@ theorem goes_tidy {s t : Point S} (h : Tidy w s.roll) (g : Goes w A s t) : Tidy 
   induction g with | here => exact h | on t K _ next ih => exact fix_tidy ih next.toFirst
 theorem start_tidy (first : Who → Prop) : Tidy w (start w first).roll := fun _ h => h
 theorem First.has {t : Point S} {K : S → Prop} (h : First w A t K) {e : Roll S} (x : Ends w t.roll K e) (p : Who) : (t.roll.fix w K).has p ↔ e.has p :=
-  ⟨fun ⟨e', x', hp⟩ => (h.same e' e x' x p).mp hp, fun hp => ⟨e, x, hp⟩⟩
+  ⟨fun ⟨e', x', hp⟩ => (h.same e' e x' x p).1.mp hp, fun hp => ⟨e, x, hp⟩⟩
+theorem First.owner {t : Point S} {K : S → Prop} (h : First w A t K) {e : Roll S} (x : Ends w t.roll K e) (p : Who) : (t.roll.fix w K).owner p ↔ e.owner p :=
+  ⟨fun ⟨e', x', hp⟩ => (h.same e' e x' x p).2.mp hp, fun hp => ⟨e, x, hp⟩⟩
+
+/-! ## The owner is on the list, and where nobody was chosen there is none -/
+
+def Owned (r : Roll S) : Prop := ∀ p, r.owner p → r.has p
+/-- Whoever has an effect here is on the list, unless they all sign one. -/
+theorem May.on {asked : Who → Prop} {r : Roll S} {n : S} (h : May w asked r n) (t : Tidy w r) : r.has (w.by_ n) := t n h.1
+theorem ends_owned {G : S → Prop} {r e : Roll S} (h : Owned r) (t : Tidy w r) (x : Ends w r G e) : Owned e := by
+  refine (ends_keeps (P := fun r => Owned r ∧ Tidy w r) (fun n _ r' ⟨h, t⟩ x => ⟨?_, works_tidy t x⟩) (fun _ _ _ h => h) ⟨h, t⟩ x).1
+  unfold Works at x; intro p; unfold Roll.with_; split at x
+  · exact fun o => .inr (h p o)
+  · exact fun ⟨a, o⟩ => ⟨a, h p o⟩
+  · exact fun o => o.1
+  · rename_i q d; have y := x.2; rw [d] at y; rintro rfl; exact y.1 ▸ t n x.1
+  · exact h p
+theorem fix_owned {t : Point S} {K : S → Prop} (h : Owned t.roll) (ti : Tidy w t.roll) : Owned (t.with_ w K).roll := fun p ⟨e, x, o⟩ => ⟨e, x, ends_owned h ti x p o⟩
+theorem goes_owned {s t : Point S} (h : Owned s.roll) (ti : Tidy w s.roll) (g : Goes w A s t) : Owned t.roll := by
+  have : Owned t.roll ∧ Tidy w t.roll := by induction g with | here => exact ⟨h, ti⟩ | on t K _ next ih => exact ⟨fix_owned ih.1 ih.2, fix_tidy ih.2 next.toFirst⟩
+  exact this.1
+theorem start_owned (first : Who → Prop) : Owned (start w first).roll := fun _ h => h.2
+/-- There is one owner at most. -/
+def Single (r : Roll S) : Prop := ∀ p q, r.owner p → r.owner q → p = q
+theorem with_single {r : Roll S} {n : S} (h : Single r) : Single (r.with_ w n) := by
+  intro p q; unfold Roll.with_; split
+  · exact h p q
+  · exact fun a b => h p q a.2 b.2
+  · exact fun a b => h p q a.2 b.2
+  · exact fun (a : p = _) (b : q = _) => a.trans b.symm
+  · exact h p q
+theorem ends_single {G : S → Prop} {r e : Roll S} (h : Single r) (x : Ends w r G e) : Single e := ends_keeps (fun _ _ _ h _ => with_single (r := Roll.says w _ _) h) (fun _ _ _ h => h) h x
+theorem fix_single {t : Point S} {K : S → Prop} (h : Single t.roll) (n : First w A t K) : Single (t.with_ w K).roll := fun p q a b =>
+  let ⟨_, x⟩ := n.can; ends_single h x p q ((n.owner x p).mp a) ((n.owner x q).mp b)
+theorem goes_single {s t : Point S} (h : Single s.roll) (g : Goes w A s t) : Single t.roll := by
+  induction g with | here => exact h | on t K _ next ih => exact fix_single ih next.toFirst
+theorem start_single (first : Who → Prop) : Single (start w first).roll := fun _ _ a b => Option.some.inj (a.1.symm.trans b.1)
+/-- If more people speak it is still more than half, also if the owner is among them, who was not counted before. -/
+theorem Most.speak {r : Roll S} (single : Single r) {L s s' : Who → Prop} (h : Most (Voices r L s) s) (i : ∀ p, L p → s p → s' p) : Most (Voices r L s') s' := by
+  by_cases x : ∃ o, L o ∧ r.owner o ∧ s' o ∧ ¬ s o
+  · obtain ⟨o, lo, ro, so, no⟩ := x
+    obtain ⟨a, y, h1, h2, h3, h4, h5, h6⟩ := h
+    have oa : o ∉ a := fun m => no (((h1 o).mp m).2 ro)
+    have oy : o ∉ y := fun m => no (h4 o m).2
+    refine ⟨o :: a, o :: y, fun p => ⟨fun m => ?_, fun ⟨l, k⟩ => ?_⟩, List.nodup_cons.mpr ⟨oa, h2⟩, List.nodup_cons.mpr ⟨oy, h3⟩, fun p m => ?_, by simp only [List.length_cons]; omega, by simp only [List.length_cons]; omega⟩
+    · rcases List.mem_cons.mp m with rfl | m
+      · exact ⟨lo, fun _ => so⟩
+      · have ⟨l, k⟩ := (h1 p).mp m; exact ⟨l, fun q => i p l (k q)⟩
+    · by_cases q : r.owner p
+      · rw [single p o q ro]; exact .head _
+      · exact .tail _ ((h1 p).mpr ⟨l, fun x => absurd x q⟩)
+    · rcases List.mem_cons.mp m with rfl | m
+      · exact ⟨⟨lo, fun _ => so⟩, so⟩
+      · have ⟨⟨l, k⟩, sp⟩ := h4 p m; exact ⟨⟨l, fun _ => i p l sp⟩, i p l sp⟩
+  · rw [show Voices r L s' = Voices r L s from funext fun p => propext ⟨fun ⟨l, k⟩ => ⟨l, fun o => Classical.byContradiction fun no => x ⟨p, l, o, k o, no⟩⟩, fun ⟨l, k⟩ => ⟨l, fun o => i p l (k o)⟩⟩]
+    exact h.mono fun p l => i p l.1
+open Classical in
+/-- And more than half of all are more than half of those who are counted. -/
+theorem Most.voices {r : Roll S} {L s : Who → Prop} (h : Most L s) : Most (Voices r L s) s := by
+  obtain ⟨a, y, h1, h2, h3, h4, h5, h6⟩ := h
+  refine ⟨a.filter fun p => decide (r.owner p → s p), y, fun p => ?_, h2.sublist List.filter_sublist, h3, fun p m => ⟨⟨(h4 p m).1, fun _ => (h4 p m).2⟩, (h4 p m).2⟩, ?_, h6⟩
+  · rw [List.mem_filter, decide_eq_true_eq, h1]; exact .rfl
+  · have := List.length_filter_le (fun p => decide (r.owner p → s p)) a; omega
+/-- Only an owner makes an owner. -/
+theorem then_nobody {G : S → Prop} {asked : Who → Prop} {r : Roll S} {n : S} (h : ∀ p, ¬ r.owner p) : ∀ p, ¬ (r.then_ w G asked n).owner p := by
+  unfold Roll.then_; split
+  · rename_i x; unfold Works at x; intro p; unfold Roll.with_; split at x
+    · exact h p
+    · exact fun o => h p o.2
+    · exact fun o => h p o.2
+    · rename_i q d; have y := x.2; rw [d] at y; obtain ⟨_, m, _, o, _⟩ := y; exact absurd o (h _)
+    · exact h p
+  · exact h
+theorem ends_nobody {G : S → Prop} {r e : Roll S} (h : ∀ p, ¬ r.owner p) (x : Ends w r G e) : ∀ p, ¬ e.owner p :=
+  ends_keeps (P := fun r => ∀ p, ¬ r.owner p) (fun _ _ _ h x => then_works x ▸ then_nobody h) (fun _ _ _ h => h) h x
+theorem goes_nobody {s t : Point S} (h : ∀ p, ¬ s.roll.owner p) (g : Goes w A s t) : ∀ p, ¬ t.roll.owner p := by
+  induction g with | here => exact h | on t K _ next ih => exact fun p ⟨e, x, o⟩ => ends_nobody ih x p o
+theorem start_nobody (none : w.owner = none) (first : Who → Prop) : ∀ p, ¬ (start w first).roll.owner p := fun p h => by have := h.1; rw [none] at this; cases this
+
+/-! ## Where one is enough -/
+
+theorem many_one {k : Nat} (h : k ≤ 1) {L P : Who → Prop} {p : Who} (x : P p) : Many k L P := ⟨[p], by simp, by simpa using x, .inl h⟩
+theorem enough_one (h : w.takes ≤ 1) (r : Roll S) (n : S) : Enough w r n := .inr (many_one h (.inl rfl))
+theorem Many.mono {k : Nat} {L P Q : Who → Prop} (h : Many k L P) (i : ∀ p, P p → Q p) : Many k L Q := let ⟨y, a, b, c⟩ := h; ⟨y, a, fun p m => i p (b p m), c⟩
+theorem most_many {k : Nat} (h : k ≤ 2) {L P : Who → Prop} (x : Most L P) : Many k L fun p => L p ∧ P p := let ⟨_, y, _, _, a, b, _, c⟩ := x; ⟨y, a, b, .inl (Nat.le_trans h c)⟩
 end Ecrdt.Equal

@@ -73,49 +73,51 @@ theorem anybody_not_given (first : Who → Prop) (w : Who) (n : ¬ first w) : ¬
   g [] (· = w) (fun _ e => e ▸ n) (fun _ _ i _ _ => by cases i.1) w everywhere .read rfl trivial
 
 section
-variable {T : Record → Prop} {G : Who → Prop} (cl : ∀ s, T s → ∀ p, people.lets s p → G p → G s.who)
+variable {c : Choice} {T : Record → Prop} {G : Who → Prop} (cl : ∀ s, T s → ∀ p, (people c).lets s p → G p → G s.who)
 include cl
 /-- Nobody of `G` is on the list, and nothing that they did counts. -/
 def Clean (G : Who → Prop) (r : Roll Record) : Prop := (∀ p, r.has p → ¬ G p) ∧ (∀ m, r.may m → r.has m.who) ∧ ∀ m, r.kept m → ¬ G m.who
-theorem clean_ends {K : Record → Prop} (sub : ∀ n, K n → T n) {r e : Roll Record} (h : Clean G r) (x : Ends people r K e) : Clean G e := by
-  refine Ecrdt.Equal.ends_keeps (P := Clean G) (fun n kn r' ih wo => ?_) h x
-  have ⟨a, b, c⟩ := ih
+theorem clean_ends {K : Record → Prop} (sub : ∀ n, K n → T n) {r e : Roll Record} (h : Clean G r) (x : Ends (people c) r K e) : Clean G e := by
+  refine Ecrdt.Equal.ends_keeps (P := Clean G) (fun n kn r' ih wo => ?_) (fun _ _ _ i => i) h x
+  have ⟨a, b, k⟩ := ih
   have tn := sub n kn
-  refine ⟨?_, Ecrdt.Equal.works_tidy (w := people) (r := r') b wo, ?_⟩ <;> (unfold Works at wo; unfold Roll.with_)
+  refine ⟨?_, Ecrdt.Equal.works_tidy (w := (people c)) (r := r') b wo, ?_⟩ <;> (unfold Works at wo; unfold Roll.with_)
   · split at wo
     · rename_i q d; rintro p (rfl | hp)
-      · exact fun gp => a _ (b n wo.1) (cl n tn _ (.inl d) gp)
+      · exact fun gp => a _ (b n wo.1.1) (cl n tn _ (.inl d) gp)
       · exact a p hp
     · exact fun p hp => a p hp.2
     · rename_i l d; intro p hp gp
-      obtain ⟨_, ⟨_, yes, _, _, _, v, _, two⟩⟩ := wo
+      obtain ⟨_, ⟨_, yes, _, _, _, v, _, two⟩, _⟩ := wo
       match yes, v, two with
-      | q :: _, v, _ => obtain ⟨as_, u, ku, bu, du, _⟩ := v q (.head _); exact h.1 q as_ (bu ▸ cl u (sub u ku) p (.inr ⟨l, du, hp⟩) gp)
+      | q :: _, v, _ => obtain ⟨as_, u, ku, bu, du, _⟩ := v q (.head _); exact h.1 q as_.1 (bu ▸ cl u (sub u ku) p (.inr ⟨l, du, hp⟩) gp)
+    · exact a
     · exact wo.elim
   · split at wo
     · rename_i q d; rintro m (⟨e, _⟩ | hm)
-      · exact fun gp => a _ (b n wo.1) (cl n tn _ (.inl d) (e ▸ gp))
-      · exact c m hm
-    · exact fun m hm => c m hm.1
+      · exact fun gp => a _ (b n wo.1.1) (cl n tn _ (.inl d) (e ▸ gp))
+      · exact k m hm
+    · exact fun m hm => k m hm.1
     · rename_i l d; rintro m ⟨hm | ⟨hp, _⟩, _⟩ gp
-      · exact c m hm gp
-      · obtain ⟨_, ⟨_, yes, _, _, _, v, _, two⟩⟩ := wo
+      · exact k m hm gp
+      · obtain ⟨_, ⟨_, yes, _, _, _, v, _, two⟩, _⟩ := wo
         match yes, v, two with
-        | q :: _, v, _ => obtain ⟨as_, u, ku, bu, du, _⟩ := v q (.head _); exact h.1 q as_ (bu ▸ cl u (sub u ku) _ (.inr ⟨l, du, hp⟩) gp)
+        | q :: _, v, _ => obtain ⟨as_, u, ku, bu, du, _⟩ := v q (.head _); exact h.1 q as_.1 (bu ▸ cl u (sub u ku) _ (.inr ⟨l, du, hp⟩) gp)
+    · exact k
     · exact wo.elim
-theorem clean_goes {s t : Point Record} (h : Clean G s.roll) (g : Goes people T s t) : Clean G t.roll := by
+theorem clean_goes {s t : Point Record} (h : Clean G s.roll) (g : Goes (people c) T s t) : Clean G t.roll := by
   induction g with
   | here => exact h
   | on t K _ k ih =>
-    have one := fun {e} (x : Ends people t.roll K e) => clean_ends cl (fun n kn => (k.live n kn).here) ih x
+    have one := fun {e} (x : Ends (people c) t.roll K e) => clean_ends cl (fun n kn => (k.live n kn).here) ih x
     exact ⟨fun p ⟨_, x, hp⟩ => (one x).1 p hp, Ecrdt.Equal.fix_tidy ih.2.1 k.toFirst, fun m hm => hm.elim (fun a => let ⟨e, x⟩ := k.can; (one x).2.2 m (a e x)) fun ⟨_, _, x, hm⟩ => (one x).2.2 m hm⟩
 end
 /-- For equal managers: whoever begins the document, or is named for settling, and nobody else without having been let in. -/
-theorem equal_given (c : Choice) : (equal c).Given (fun w => w ∈ c.first ∨ w ∈ c.settlers) fun s w => s.gives w ∨ people.lets s w := by
+theorem equal_given (c : Choice) : (equal c).Given (fun w => w ∈ c.first ∨ w ∈ c.settlers) fun s w => s.gives w ∨ (people c).lets s w := by
   intro h G nf cl w p x gw n
-  have clean : ∀ q t, c.Last (At h q) t → Clean G t.roll ∧ ∀ e, Ends people t.roll (Live people (At h q) t) e → Clean G e := fun q t l => by
-    have cl' : ∀ s, At h q s → ∀ p, people.lets s p → G p → G s.who := fun s a p i gp => cl s p a.1 (.inr i) gp
-    have : Clean G t.roll := clean_goes cl' (s := start people (· ∈ c.first)) ⟨fun p hp gp => nf p gp (.inl hp), fun _ m => m, fun m hm gp => nf _ gp (.inl hm)⟩ l.1
+  have clean : ∀ q t, c.Last (At h q) t → Clean G t.roll ∧ ∀ e, Ends (people c) t.roll (Live (people c) (At h q) t) e → Clean G e := fun q t l => by
+    have cl' : ∀ s, At h q s → ∀ p, (people c).lets s p → G p → G s.who := fun s a p i gp => cl s p a.1 (.inr i) gp
+    have : Clean G t.roll := clean_goes cl' (s := start (people c) (· ∈ c.first)) ⟨fun p hp gp => nf p gp (.inl hp), fun _ m => m, fun m hm gp => nf _ gp (.inl hm)⟩ l.1
     exact ⟨this, fun e en => clean_ends cl' (fun n lv => lv.here) this en⟩
   have off : ¬ c.Maybe (At h (c.list p)) (·.has w) := fun ⟨t, l, e, en, hw⟩ => ((clean _ t l).2 e en).1 w hw gw
   cases x with
@@ -154,49 +156,86 @@ variable {c : Choice} {h : List Fact} {p : Part} {r : Record} {v : Who}
 theorem few_at (h : List Fact) (q : Part) : Ecrdt.Equal.Few (At h q) :=
   ⟨h.filterMap fun | .record r => some r | _ => none, fun n a => List.mem_filterMap.mpr ⟨.record n, a.1.1, rfl⟩⟩
 theorem same_part {q : Part} (d : r.doc = home) (e : r.part = q) : At (.record r :: h) q = Ecrdt.Equal.Both (At h q) (· = r) := by rw [at_more d e]; exact funext fun n => propext Or.comm
-theorem lists_of {T : Record → Prop} {t : Point Record} (l : c.Last T t) {e : Roll Record} (en : Ends people t.roll (Live people T t) e) : Ecrdt.Equal.Lists people T (· ∈ c.first) e.has :=
+theorem lists_of {T : Record → Prop} {t : Point Record} (l : c.Last T t) {e : Roll Record} (en : Ends (people c) t.roll (Live (people c) T t) e) : Ecrdt.Equal.Lists (people c) T (· ∈ c.first) e.has :=
   ⟨e, ⟨t, l.1, l.2, en⟩, fun _ => .rfl⟩
-variable (ground : Ecrdt.Equal.Grounded people (At h (c.list p))) (sure : Ecrdt.Equal.Free people (At h (c.list p)) (· ∈ c.first) r.who) (home_ : r.doc = home)
+variable (ground : Ecrdt.Equal.Grounded (people c) (At h (c.list p))) (sure : Ecrdt.Equal.Free (people c) (At h (c.list p)) (· ∈ c.first) r.who) (home_ : r.doc = home)
 include ground sure home_
-/-- Somebody is let in as a manager. -/
-theorem lets_manager {t : List Name} (at_ : r.part = c.list p) (b : r.body = .says (.give v .manage t [])) (heard : ∀ s, At h (c.list p) s → people.after r s) : (equal c).now (.record r :: h) v p .manage := by
-  have d : people.does r = .in_ v := by show r.managers = _; unfold Record.managers; rw [b]; rfl
+/-- Somebody is let in as a manager, where one is enough. (`let_manager_in` is for every choice.) -/
+theorem lets_manager (simple : (people c).Simple) {t : List Name} (at_ : r.part = c.list p) (b : r.body = .says (.give v .manage t [])) (heard : ∀ s, At h (c.list p) s → (people c).after r s) : (equal c).now (.record r :: h) v p .manage := by
+  have d : (people c).does r = .in_ v := by show r.managers = _; unfold Record.managers; rw [b]; rfl
   have few := few_at h (c.list p)
-  have talk := Ecrdt.Equal.talk (w := people) few (first := (· ∈ c.first)) (v := r) (by rw [d]; simp) heard
+  have talk := Ecrdt.Equal.talk (w := (people c)) simple few (first := (· ∈ c.first)) (v := r) (by rw [d]; simp) heard
   rw [← same_part home_ at_] at talk
-  have all : ∀ X, Ecrdt.Equal.Lists people (At (.record r :: h) (c.list p)) (· ∈ c.first) X → X v := fun X x => by
+  have all : ∀ X, Ecrdt.Equal.Lists (people c) (At (.record r :: h) (c.list p)) (· ∈ c.first) X → X v := fun X x => by
     obtain ⟨Y, y, e⟩ := (talk X).mp x; exact (e v).mpr (by unfold Ecrdt.Equal.Plain; rw [d]; exact .inr ⟨sure Y y, rfl⟩)
-  obtain ⟨e, c'⟩ := Ecrdt.Equal.exists_comes (w := people) few ground (start people (· ∈ c.first))
+  obtain ⟨e, c'⟩ := Ecrdt.Equal.exists_comes (w := (people c)) few ground (start (people c) (· ∈ c.first))
   obtain ⟨e, ⟨t, g, stop, en⟩, _⟩ := (talk _).mpr ⟨e.has, ⟨e, c', fun _ => .rfl⟩, fun _ => .rfl⟩
   exact .inl ⟨t, ⟨g, stop⟩, ⟨e, en, all _ (lists_of ⟨g, stop⟩ en)⟩, .inl fun e en => all _ (lists_of ⟨g, stop⟩ en)⟩
 /-- And put out. -/
-theorem ends_manager {l : List Name} (at_ : r.part = c.list p) (b : r.body = .says (.stop v .manage l)) (ne : r.who ≠ v) (heard : ∀ s, At h (c.list p) s → people.after r s) :
+theorem ends_manager (simple : (people c).Simple) {l : List Name} (at_ : r.part = c.list p) (b : r.body = .says (.stop v .manage l)) (ne : r.who ≠ v) (heard : ∀ s, At h (c.list p) s → (people c).after r s) :
     ¬ (equal c).now (.record r :: h) v p .manage := by
-  have d : people.does r = .out v := by show r.managers = _; unfold Record.managers; rw [b]
+  have d : (people c).does r = .out v := by show r.managers = _; unfold Record.managers; rw [b]
   have few := few_at h (c.list p)
-  have talk := Ecrdt.Equal.talk (w := people) few (first := (· ∈ c.first)) (v := r) (by rw [d]; simp) heard
+  have talk := Ecrdt.Equal.talk (w := (people c)) simple few (first := (· ∈ c.first)) (v := r) (by rw [d]; simp) heard
   rw [← same_part home_ at_] at talk
-  have plain : ∀ Y, Ecrdt.Equal.Lists people (At h (c.list p)) (· ∈ c.first) Y → ¬ Ecrdt.Equal.Plain people r Y v ∧ Ecrdt.Equal.Plain people r Y r.who := fun Y y => by
+  have plain : ∀ Y, Ecrdt.Equal.Lists (people c) (At h (c.list p)) (· ∈ c.first) Y → ¬ Ecrdt.Equal.Plain (people c) r Y v ∧ Ecrdt.Equal.Plain (people c) r Y r.who := fun Y y => by
     unfold Ecrdt.Equal.Plain; rw [d]; exact ⟨fun x => x.2 ⟨sure Y y, rfl, _, ne, sure Y y⟩, sure Y y, fun x => ne x.2.1⟩
-  have all : ∀ X, Ecrdt.Equal.Lists people (At (.record r :: h) (c.list p)) (· ∈ c.first) X → ¬ X v ∧ X r.who := fun X x => by
+  have all : ∀ X, Ecrdt.Equal.Lists (people c) (At (.record r :: h) (c.list p)) (· ∈ c.first) X → ¬ X v ∧ X r.who := fun X x => by
     obtain ⟨Y, y, e⟩ := (talk X).mp x; exact ⟨fun z => (plain Y y).1 ((e v).mp z), (e _).mpr (plain Y y).2⟩
-  obtain ⟨e, c'⟩ := Ecrdt.Equal.exists_comes (w := people) few ground (start people (· ∈ c.first))
+  obtain ⟨e, c'⟩ := Ecrdt.Equal.exists_comes (w := (people c)) few ground (start (people c) (· ∈ c.first))
   obtain ⟨e, ⟨t, g, stop, en⟩, _⟩ := (talk _).mpr ⟨e.has, ⟨e, c', fun _ => .rfl⟩, fun _ => .rfl⟩
   rintro (y | y)
   · obtain ⟨t, l, e, en, hv⟩ := yes_maybe y; exact (all _ (lists_of l en)).1 hv
   · exact y.1 ⟨r.who, t, ⟨g, stop⟩, ⟨e, en, (all _ (lists_of ⟨g, stop⟩ en)).2⟩, .inl fun e en => (all _ (lists_of ⟨g, stop⟩ en)).2⟩
+omit ground sure home_ in
+/-- **As many as it takes let somebody in as a manager, or put one out**, whatever the application chose, and however much is open. Each of them is on every list, had heard all that is said about the list, and those
+    before them. If one is enough it is one. If the document is somebody's, it can be them alone. -/
+theorem managers_agree {rs : List Record} {D : List Who} (ground : Ecrdt.Equal.Grounded (people c) (At h (c.list p))) (nd : D.Nodup) (some : D ≠ []) (homes : ∀ s ∈ rs, s.doc = home ∧ s.part = c.list p)
+    (sure : ∀ d ∈ D, Ecrdt.Equal.Free (people c) (At h (c.list p)) (· ∈ c.first) d)
+    (enough : c.takes ≤ D.length ∨ ∀ e, Ecrdt.Equal.Comes (people c) (At h (c.list p)) (start (people c) (· ∈ c.first)) e → ∀ d ∈ D, e.owner d) (row : Ecrdt.Equal.Row (people c) (At h (c.list p)) rs)
+    (by_ : ∀ s ∈ rs, s.who ∈ D) (each : ∀ d ∈ D, ∃ s ∈ rs, s.who = d) :
+    ((∀ s ∈ rs, ∃ t, s.body = .says (.give v .manage t [])) → (equal c).now (rs.map .record ++ h) v p .manage) ∧
+    ((∀ s ∈ rs, ∃ l, s.body = .says (.stop v .manage l)) → v ∉ D → (∀ e, Ecrdt.Equal.Comes (people c) (At h (c.list p)) (start (people c) (· ∈ c.first)) e → ¬ e.owner v) →
+      ¬ (equal c).now (rs.map .record ++ h) v p .manage) := by
+  have few := few_at h (c.list p)
+  have eq : At (rs.map .record ++ h) (c.list p) = Ecrdt.Equal.Both (At h (c.list p)) (· ∈ rs) := funext fun n => propext
+    ⟨fun ⟨⟨m, a⟩, b⟩ => (List.mem_append.mp m).elim (fun m => let ⟨s, ms, e⟩ := List.mem_map.mp m; .inr (by cases e; exact ms)) fun m => .inl ⟨⟨m, a⟩, b⟩,
+      fun q => q.elim (fun ⟨⟨m, a⟩, b⟩ => ⟨⟨List.mem_append_right _ m, a⟩, b⟩) fun m => ⟨⟨List.mem_append_left _ (List.mem_map_of_mem m), (homes n m).1⟩, (homes n m).2⟩⟩
+  have have_ : ∀ e, Ecrdt.Equal.Comes (people c) (At h (c.list p)) (start (people c) (· ∈ c.first)) e → ∀ d ∈ D, e.has d := fun e x d m => sure d m _ ⟨e, x, fun _ => .rfl⟩
+  have can := Ecrdt.Equal.exists_comes (w := people c) (Ecrdt.Equal.few_both few (Ecrdt.Equal.few_list rs)) (Ecrdt.Equal.ground_row few ground row) (start (people c) (· ∈ c.first))
+  obtain ⟨e1, t1, g1, s1, x1⟩ := can
+  constructor
+  · intro says
+    have d : ∀ s ∈ rs, (people c).does s = .in_ v := fun s m => by obtain ⟨t, b⟩ := says s m; show s.managers = _; unfold Record.managers; rw [b]; rfl
+    have res := Ecrdt.Equal.agree (w := people c) (first := (· ∈ c.first)) (D := D) (In := (· = v)) (Out := fun _ => False) few row nd some enough have_ by_ (fun s m => .inl ⟨v, rfl, d s m⟩)
+      (fun q e d' m => let ⟨s, ms, b⟩ := each d' m; ⟨s, ms, b, e ▸ d s ms⟩) (fun _ => False.elim) (fun _ _ => id) (fun _ _ => id) fun _ _ _ _ => id
+    have all : ∀ e, Ends (people c) t1.roll (Live (people c) (Ecrdt.Equal.Both (At h (c.list p)) (· ∈ rs)) t1) e → e.has v := fun e x => by
+      obtain ⟨_, _, k⟩ := res e ⟨t1, g1, s1, x⟩; exact (k v).1.mpr (.inl rfl)
+    refine .inl ?_; show c.Yes (At _ (c.list p)) _; rw [eq]; exact ⟨t1, ⟨g1, s1⟩, ⟨e1, x1, all e1 x1⟩, .inl all⟩
+  · intro says nv no
+    have d : ∀ s ∈ rs, (people c).does s = .out v := fun s m => by obtain ⟨t, b⟩ := says s m; show s.managers = _; unfold Record.managers; rw [b]
+    have res := Ecrdt.Equal.agree (w := people c) (first := (· ∈ c.first)) (D := D) (In := fun _ => False) (Out := (· = v)) few row nd some enough have_ by_ (fun s m => .inr ⟨v, rfl, d s m⟩)
+      (fun _ => False.elim) (fun q e d' m => let ⟨s, ms, b⟩ := each d' m; ⟨s, ms, b, e ▸ d s ms⟩) (fun _ => False.elim) (fun d' m e => nv (e ▸ m)) fun e x q o k => no e x (k ▸ o)
+    obtain ⟨a, ma⟩ : ∃ a, a ∈ D := by cases D with | nil => exact absurd rfl some | cons a _ => exact ⟨a, .head _⟩
+    have all : ∀ e, Ecrdt.Equal.Comes (people c) (Ecrdt.Equal.Both (At h (c.list p)) (· ∈ rs)) (start (people c) (· ∈ c.first)) e → ¬ e.has v ∧ e.has a := fun e x => by
+      obtain ⟨e0, x0, k⟩ := res e x
+      exact ⟨fun hv => ((k v).1.mp hv).elim id fun h => h.2 rfl, (k a).1.mpr (.inr ⟨have_ e0 x0 a ma, fun e => nv (e ▸ ma)⟩)⟩
+    show ¬ (c.Yes (At _ (c.list p)) _ ∨ (¬ ∃ q, c.Yes (At _ (c.list p)) _) ∧ _); rw [eq]
+    rintro (y | y)
+    · obtain ⟨t, l, e, en, hv⟩ := yes_maybe y; exact (all e ⟨t, l.1, l.2, en⟩).1 hv
+    · exact y.1 ⟨a, t1, ⟨g1, s1⟩, ⟨e1, x1, (all e1 ⟨t1, g1, s1, x1⟩).2⟩, .inl fun e en => (all e ⟨t1, g1, s1, en⟩).2⟩
 omit home_ in
 /-- The same ends come out with one more word that is not about managers, and whose maker had heard everything. Whoever made it is on every list, so it counts. -/
-theorem counts_all (none : r.part = c.list p → people.does r = .nothing) (heard : ∀ s, At h (c.list p) s → people.after r s) : c.SameEnd (At h (c.list p)) (At (.record r :: h) (c.list p)) ∧
-    (∃ t, c.Last (At h (c.list p)) t ∧ ∃ e, Ends people t.roll (Live people (At h (c.list p)) t) e) ∧ ∀ t, c.Last (At h (c.list p)) t → ∀ e, Ends people t.roll (Live people (At h (c.list p)) t) e → e.kept r := by
-  obtain ⟨e, t, g, stop, en⟩ := Ecrdt.Equal.exists_comes (w := people) (few_at h (c.list p)) ground (start people (· ∈ c.first))
+theorem counts_all (none : r.part = c.list p → (people c).does r = .nothing) (heard : ∀ s, At h (c.list p) s → (people c).after r s) : c.SameEnd (At h (c.list p)) (At (.record r :: h) (c.list p)) ∧
+    (∃ t, c.Last (At h (c.list p)) t ∧ ∃ e, Ends (people c) t.roll (Live (people c) (At h (c.list p)) t) e) ∧ ∀ t, c.Last (At h (c.list p)) t → ∀ e, Ends (people c) t.roll (Live (people c) (At h (c.list p)) t) e → e.kept r := by
+  obtain ⟨e, t, g, stop, en⟩ := Ecrdt.Equal.exists_comes (w := (people c)) (few_at h (c.list p)) ground (start (people c) (· ∈ c.first))
   exact ⟨dumb_mute fun q => ⟨none q, fun ⟨_, b, _, hb, _, _, _, _, _, k⟩ => k (heard b hb).1⟩, ⟨t, ⟨g, stop⟩, e, en⟩, fun t l e en => ((kept_own heard l).2 e en).mpr (sure _ (lists_of l en))⟩
 /-- Somebody is given any other right. -/
 theorem lets_other {x : Right} {t l : List Name} (x1 : x ≠ .manage) (x2 : x ≠ .settle) (at_ : r.part = p) (b : r.body = .says (.give v x t l))
-    (heard : ∀ s, At h (c.list p) s ∨ At h p s → people.after r s) : (equal c).now (.record r :: h) v p x := by
-  have none : people.does r = .nothing := by show r.managers = _; unfold Record.managers; rw [b]; cases x <;> first | rfl | exact absurd rfl x1
+    (heard : ∀ s, At h (c.list p) s ∨ At h p s → (people c).after r s) : (equal c).now (.record r :: h) v p x := by
+  have none : (people c).does r = .nothing := by show r.managers = _; unfold Record.managers; rw [b]; cases x <;> first | rfl | exact absurd rfl x1
   obtain ⟨se, ⟨t', l', e', en'⟩, kept⟩ := counts_all ground sure (fun _ => none) fun s a => heard s (.inl a)
-  have all : ∀ e : Roll Record, e.kept r → e.has v ∨ ∃ g t, Gives (At (.record r :: h) p) e v x g t ∧ ∀ d l, Stops (At (.record r :: h) p) e v x d l → people.knows g d := fun e k =>
+  have all : ∀ e : Roll Record, e.kept r → e.has v ∨ ∃ g t, Gives (At (.record r :: h) p) e v x g t ∧ ∀ d l, Stops (At (.record r :: h) p) e v x d l → (people c).knows g d := fun e k =>
     .inr ⟨r, t, ⟨⟨⟨.head _, home_⟩, at_⟩, k, l, b⟩, fun d l' ⟨a, _, i⟩ => (List.mem_cons.mp a.1.1).elim (fun z => by cases z; exact .inl rfl) fun m => (heard d (.inr ⟨⟨m, a.1.2⟩, a.2⟩)).1⟩
   have y : c.Yes (At h (c.list p)) (has (At (.record r :: h) p) v x) := by
     cases x <;> first | exact absurd rfl x1 | exact absurd rfl x2 | exact ⟨t', l', ⟨e', en', all e' (kept t' l' e' en')⟩, .inl fun e en => all e (kept t' l' e en)⟩
@@ -204,13 +243,13 @@ theorem lets_other {x : Right} {t l : List Name} (x1 : x ≠ .manage) (x2 : x �
   cases x <;> first | exact absurd rfl x1 | exact absurd rfl x2 | exact y
 /-- And loses it, unless they manage. Then they have every right. -/
 theorem ends_other {x : Right} {l : List Name} (x1 : x ≠ .manage) (x2 : x ≠ .settle) (at_ : r.part = p) (b : r.body = .says (.stop v x l)) (off : ¬ c.Maybe (At h (c.list p)) (·.has v))
-    (heard : ∀ s, At h (c.list p) s ∨ At h p s → people.after r s) : ¬ (equal c).now (.record r :: h) v p x := by
-  have none : people.does r = .nothing := by show r.managers = _; unfold Record.managers; rw [b]; cases x <;> first | rfl | exact absurd rfl x1
+    (heard : ∀ s, At h (c.list p) s ∨ At h p s → (people c).after r s) : ¬ (equal c).now (.record r :: h) v p x := by
+  have none : (people c).does r = .nothing := by show r.managers = _; unfold Record.managers; rw [b]; cases x <;> first | rfl | exact absurd rfl x1
   obtain ⟨se, _, kept⟩ := counts_all ground sure (fun _ => none) fun s a => heard s (.inl a)
   intro n
   have y : c.Yes (At (.record r :: h) (c.list p)) (has (At (.record r :: h) p) v x) := by cases x <;> first | exact absurd rfl x1 | exact absurd rfl x2 | exact n
   obtain ⟨t, l1, e, en, y⟩ := yes_maybe ((same_answer se (P := has (At (.record r :: h) p) v x) (Q := has (At (.record r :: h) p) v x) fun _ _ => ⟨.rfl, fun _ _ => .rfl⟩).1.mp y)
-  have : e.has v ∨ ∃ g t, Gives (At (.record r :: h) p) e v x g t ∧ ∀ d l, Stops (At (.record r :: h) p) e v x d l → people.knows g d := by
+  have : e.has v ∨ ∃ g t, Gives (At (.record r :: h) p) e v x g t ∧ ∀ d l, Stops (At (.record r :: h) p) e v x d l → (people c).knows g d := by
     cases x <;> first | exact absurd rfl x1 | exact absurd rfl x2 | exact y
   rcases this with y | ⟨g, _, ⟨a, _, _, i⟩, all⟩
   · exact off ⟨t, l1, e, en, y⟩

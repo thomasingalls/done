@@ -7,7 +7,7 @@ variable {S : Type} {w : Signed S} {A F : S → Prop}
 
 /-- Whoever is on the list at the end was on it before, or was let in by something in between. -/
 theorem ends_has {G : S → Prop} {r e : Roll S} (x : Ends w r G e) {p : Who} (h : e.has p) : r.has p ∨ ∃ g, G g ∧ w.lets g p := by
-  refine ends_keeps (P := fun r' => ∀ p, r'.has p → r.has p ∨ ∃ g, G g ∧ w.lets g p) (fun n gn r' ih _ p => ?_) (fun p hp => .inl hp) x p h
+  refine ends_keeps (P := fun r' => ∀ p, r'.has p → r.has p ∨ ∃ g, G g ∧ w.lets g p) (fun n gn r' ih _ p => ?_) (fun _ _ _ h => h) (fun p hp => .inl hp) x p h
   unfold Roll.with_; split
   · rename_i q e; rintro (rfl | hp)
     · exact .inr ⟨n, gn, .inl e⟩
@@ -15,8 +15,9 @@ theorem ends_has {G : S → Prop} {r e : Roll S} (x : Ends w r G e) {p : Who} (h
   · exact fun ⟨_, hp⟩ => ih p hp
   · rename_i l e; exact fun hp => .inr ⟨n, gn, .inr ⟨l, e, hp⟩⟩
   · exact ih p
+  · exact ih p
 theorem ends_may {G : S → Prop} {r e : Roll S} (x : Ends w r G e) {m : S} (h : e.may m) : r.may m ∨ ∃ g, G g ∧ w.lets g (w.by_ m) ∧ w.knows m g := by
-  refine ends_keeps (P := fun r' => ∀ m, r'.may m → r.may m ∨ ∃ g, G g ∧ w.lets g (w.by_ m) ∧ w.knows m g) (fun n gn r' ih _ m => ?_) (fun p hp => .inl hp) x m h
+  refine ends_keeps (P := fun r' => ∀ m, r'.may m → r.may m ∨ ∃ g, G g ∧ w.lets g (w.by_ m) ∧ w.knows m g) (fun n gn r' ih _ m => ?_) (fun _ _ _ h => h) (fun p hp => .inl hp) x m h
   unfold Roll.with_; split
   · rename_i q e; rintro (⟨rfl, k⟩ | hp)
     · exact .inr ⟨n, gn, .inl e, k⟩
@@ -25,6 +26,7 @@ theorem ends_may {G : S → Prop} {r e : Roll S} (x : Ends w r G e) {m : S} (h :
   · rename_i l e; rintro ⟨i, hp | k⟩
     · exact ih m hp
     · exact .inr ⟨n, gn, .inr ⟨l, e, i⟩, k⟩
+  · exact ih m
   · exact ih m
 /-- What no longer matters never matters again. -/
 theorem live_less {t : Point S} {K : S → Prop} (sub : ∀ n, K n → Live w A t n) (can : ∃ e, Ends w t.roll K e) {n : S} (h : Live w A (t.with_ w K) n) : Live w A t n := by
@@ -54,8 +56,8 @@ theorem live_back (no : ∀ n m, A n → F m → ¬ w.knows n m) {t : Point S} {
 theorem Follows.no (fo : Follows w A F) : ∀ n m, A n → F m → ¬ w.knows n m := fun n m a f => (fo n m a f).2
 theorem went_same (fo : Follows w A F) {c y : S} (ay : A y) (p : Who) : Went w (Both A F) p c y ↔ Went w A p c y :=
   ⟨fun ⟨m, h, b, k, n⟩ => ⟨m, h.resolve_right fun f => n (fo y m ay f).1, b, k, n⟩, fun ⟨m, h, x⟩ => ⟨m, .inl h, x⟩⟩
-theorem before_same (fo : Follows w A F) {asked : Who → Prop} {c y : S} (ac : A c) (ay : A y) : Before w (Both A F) asked c y ↔ Before w A asked c y := by
-  unfold Before; rw [most_congr (fun _ => .rfl) fun p _ => went_same fo ay p, most_congr (fun _ => .rfl) fun p _ => went_same fo ac p]
+theorem before_same (fo : Follows w A F) {r : Roll S} {c y : S} (ac : A c) (ay : A y) : Before w (Both A F) r c y ↔ Before w A r c y := by
+  unfold Before; rw [says_congr (fun _ => .rfl) (fun _ => .rfl) (fun p _ => went_same fo ay p) fun p _ => went_same fo ac p]
 theorem first_more (fo : Follows w A F) {t : Point S} {K : S → Prop} (h : First w A t K) : First w (Both A F) t K where
   some := h.some
   live n k := live_more (h.live n k)
@@ -81,32 +83,34 @@ theorem goes_more (fo : Follows w A F) {s t : Point S} (h : Goes w A s t) : Goes
 /-! ## Whoever has heard everything has the rights that the list shows, and no others -/
 
 def Full (w : Signed S) (r : Roll S) (m : S) : Prop := (r.may m ↔ r.has (w.by_ m)) ∧ ∀ p, r.clear p m
-theorem with_full {r : Roll S} {n m : S} (k : w.knows m n) (h : Full w r m) : Full w (r.with_ w n) m := by
+theorem with_full {r : Roll S} {n m : S} (k : w.knows m n) (h : Full w r m) : Full w ((r.says w n).with_ w n) m := by
   unfold Roll.with_; split
-  · exact ⟨by simp only [k, and_true, h.1], h.2⟩
-  · exact ⟨by simp only [h.1], fun p => ⟨h.2 p, fun _ => k⟩⟩
+  · exact ⟨by simp only [k, and_true, Roll.says, h.1], h.2⟩
+  · exact ⟨by simp only [Roll.says, h.1], fun p => ⟨h.2 p, fun _ => k⟩⟩
   · exact ⟨by simp only [k, or_true, and_true], fun p => ⟨h.2 p, .inr k⟩⟩
   · exact h
+  · exact h
 theorem ends_full {G : S → Prop} {r e : Roll S} {m : S} (k : ∀ n, G n → w.knows m n) (h : Full w r m) (x : Ends w r G e) : Full w e m :=
-  ends_keeps (P := fun r => Full w r m) (fun n g _ h _ => with_full (k n g) h) h x
+  ends_keeps (P := fun r => Full w r m) (fun n g _ h _ => with_full (k n g) h) (fun _ _ _ h => h) h x
 theorem fix_full {t : Point S} {K : S → Prop} {m : S} (n : First w A t K) (k : ∀ n, K n → w.knows m n) (h : Full w t.roll m) : Full w (t.with_ w K).roll m := by
   refine ⟨⟨?_, fun ⟨e, x, hp⟩ => ?_⟩, fun p e x => (ends_full k h x).2 p⟩
   · rintro (a | ⟨_, e, x, a⟩)
     · obtain ⟨e, x⟩ := n.can; exact ⟨e, x, (ends_full k h x).1.mp (a e x)⟩
     · exact ⟨e, x, (ends_full k h x).1.mp a⟩
-  · exact .inl fun e' x' => (ends_full k h x').1.mpr ((n.same e e' x x' _).mp hp)
+  · exact .inl fun e' x' => (ends_full k h x').1.mpr ((n.same e e' x x' _).1.mp hp)
 theorem goes_full {s t : Point S} {m : S} (k : ∀ n, A n → w.knows m n) (h : Full w s.roll m) (g : Goes w A s t) : Full w t.roll m := by
   induction g with | here => exact h | on t K _ next ih => exact fix_full next.toFirst (fun n kn => k n (next.live n kn).here) ih
 theorem start_full (first : Who → Prop) (m : S) : Full w (start w first).roll m := ⟨.rfl, fun _ => trivial⟩
 /-- And what they do counts exactly if they are on the list. This is for an act by somebody who had heard everything there is, and that nobody had heard of yet. -/
 def Own (w : Signed S) (r : Roll S) (m : S) : Prop := r.kept m ↔ r.has (w.by_ m)
 theorem ends_own {G : S → Prop} {r e : Roll S} {m : S} (k : ∀ n, G n → w.after m n) (h : Own w r m) (x : Ends w r G e) : Own w e m := by
-  refine ends_keeps (P := fun r => Own w r m) (fun n g r h _ => ?_) h x
+  refine ends_keeps (P := fun r => Own w r m) (fun n g r h _ => ?_) (fun _ _ _ h => h) h x
   have a := k n g
   unfold Own at h ⊢; unfold Roll.with_; split
-  · simp only [a.1, and_true, h]
-  · simp only [a.2, imp_false, h]; exact And.comm
-  · simp only [a.1, a.2, and_true, or_false, h]; exact ⟨And.right, fun i => ⟨.inr i, i⟩⟩
+  · simp only [a.1, and_true, Roll.says, h]
+  · simp only [a.2, imp_false, Roll.says, h]; exact And.comm
+  · simp only [a.1, a.2, and_true, or_false, Roll.says, h]; exact ⟨And.right, fun i => ⟨.inr i, i⟩⟩
+  · exact h
   · exact h
 theorem fix_own {t : Point S} {K : S → Prop} {m : S} (n : First w A t K) (k : ∀ n, K n → w.after m n) (h : Own w t.roll m) : Own w (t.with_ w K).roll m := by
   have one := fun {e} (x : Ends w t.roll K e) => ends_own k h x
@@ -133,26 +137,31 @@ theorem comes_none {t : Point S} {e : Roll S} (no : ∀ n, ¬ Live w A t n) : Co
   · rintro rfl; exact ⟨t, .here, no_next no, (ends_none no).mpr rfl⟩
 theorem live_gone {t : Point S} {K : S → Prop} (h : First w A t K) (all : ∀ n, Live w A t n → K n) : ∀ n, ¬ Live w A (t.with_ w K) n :=
   fun n l => l.new (.inr (all n (live_less h.live h.can l)))
-/-- Then it makes no difference to the list whether it is. -/
-theorem comes_whole {t : Point S} (whole : ∀ K, First w A t K → ∀ n, Live w A t n → K n) (X : Who → Prop) :
-    (∃ e, Comes w A t e ∧ ∀ p, e.has p ↔ X p) ↔ ∃ e, Ends w t.roll (Live w A t) e ∧ ∀ p, e.has p ↔ X p := by
+/-- Then it makes no difference to the list, nor to whose it is, whether it is. -/
+theorem comes_whole' {t : Point S} (whole : ∀ K, First w A t K → ∀ n, Live w A t n → K n) (X : (Who → Prop) → (Who → Prop) → Prop) :
+    (∃ e, Comes w A t e ∧ X e.has e.owner) ↔ ∃ e, Ends w t.roll (Live w A t) e ∧ X e.has e.owner := by
   by_cases h : ∃ K, Next w A t K
   · obtain ⟨K, n⟩ := h
     have all := whole K n.toFirst
     have eq : K = Live w A t := funext fun m => propext ⟨n.live m, all m⟩
     have gone := live_gone n.toFirst all
+    have same : ∀ e, Ends w t.roll K e → (t.with_ w K).roll.has = e.has ∧ (t.with_ w K).roll.owner = e.owner := fun e x =>
+      ⟨funext fun p => propext (n.toFirst.has x p), funext fun p => propext (n.toFirst.owner x p)⟩
     constructor
     · rintro ⟨e, c, hx⟩
       have c := (comes_from (.on t K .here n) e).mp c
       rw [comes_none gone] at c; subst c
       obtain ⟨e, x⟩ := n.can
-      exact ⟨e, eq ▸ x, fun p => (n.toFirst.has x p).symm.trans (hx p)⟩
+      rw [(same e x).1, (same e x).2] at hx; exact ⟨e, eq ▸ x, hx⟩
     · rintro ⟨e, x, hx⟩
-      exact ⟨_, (comes_from (.on t K .here n) _).mpr ((comes_none gone).mpr rfl), fun p => (n.toFirst.has (eq ▸ x) p).trans (hx p)⟩
+      have s := same e (eq ▸ x)
+      exact ⟨_, (comes_from (.on t K .here n) _).mpr ((comes_none gone).mpr rfl), by rw [s.1, s.2]; exact hx⟩
   · have stop : ∀ K, ¬ Next w A t K := fun K n => h ⟨K, n⟩
     constructor
     · rintro ⟨e, ⟨u, g, _, x⟩, hx⟩; have := g.stops stop; subst this; exact ⟨e, x, hx⟩
     · rintro ⟨e, x, hx⟩; exact ⟨e, ⟨t, .here, stop, x⟩, hx⟩
+theorem comes_whole {t : Point S} (whole : ∀ K, First w A t K → ∀ n, Live w A t n → K n) (X : Who → Prop) :
+    (∃ e, Comes w A t e ∧ ∀ p, e.has p ↔ X p) ↔ ∃ e, Ends w t.roll (Live w A t) e ∧ ∀ p, e.has p ↔ X p := comes_whole' whole fun h _ => ∀ p, h p ↔ X p
 theorem lists_from {first : Who → Prop} {t : Point S} (g : Goes w A (start w first) t) (X : Who → Prop) : Lists w A first X ↔ ∃ e, Comes w A t e ∧ ∀ p, e.has p ↔ X p :=
   exists_congr fun e => and_congr_left fun _ => comes_from g e
 
@@ -189,7 +198,11 @@ theorem works_same {G R V : S → Prop} (all : ∀ n, G n ↔ R n ∨ V n) {aske
   unfold Works; split
   · exact .rfl
   · exact .rfl
-  · refine and_congr_right fun _ => most_congr (fun _ => .rfl) fun p _ => exists_congr fun u => ⟨fun ⟨a, b, c, d⟩ => ⟨(e u d).mp a, b, c, d⟩, fun ⟨a, b, c, d⟩ => ⟨(e u d).mpr a, b, c, d⟩⟩
+  · rename_i l _
+    have s : (fun p => ∃ u, G u ∧ w.by_ u = p ∧ w.does u = .these l ∧ w.knows n u) = fun p => ∃ u, R u ∧ w.by_ u = p ∧ w.does u = .these l ∧ w.knows n u := funext fun p => propext
+      (exists_congr fun u => ⟨fun ⟨a, b, c, d⟩ => ⟨(e u d).mp a, b, c, d⟩, fun ⟨a, b, c, d⟩ => ⟨(e u d).mpr a, b, c, d⟩⟩)
+    rw [s]
+  · exact .rfl
   · exact .rfl
 theorem read_same {G R V : S → Prop} (all : ∀ n, G n ↔ R n ∨ V n) {asked : Who → Prop} {o : List S} (no : ∀ n ∈ o, ∀ v, V v → ¬ w.knows n v) :
     ∀ r, o.foldl (Roll.then_ w G asked) r = o.foldl (Roll.then_ w R asked) r := by

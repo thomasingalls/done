@@ -3,6 +3,7 @@ import Right
 
     `all` is for somebody who had heard of everything before. Otherwise the numbers are the lines whose makers they had heard of, with all that those had heard. -/
 namespace Ecrdt.Equal.Runs
+open Ecrdt.Equal (Choice)
 open Ecrdt.Equal.Does
 def alice := 0
 def bob := 1
@@ -16,7 +17,7 @@ abbrev Line := Who × Does × Heard
 def tell (rows : List Line) : List Said := rows.foldl (fun l (b, d, h) =>
   let n := l.length
   l ++ [⟨n, b, d, match h with | .all => List.range n | .only k => k.flatMap (fun m => m :: ((l[m]?.map (·.heard)).getD [])) |>.eraseDups⟩]) []
-def after_ (first : List Who) (rows : List Line) : List Who × List Who := show_ (tell rows) first
+def after_ (first : List Who) (rows : List Line) (c : Choice := {}) : List Who × List Who := show_ (tell rows) first c
 local notation "typed" => Does.nothing
 open Heard
 
@@ -113,4 +114,134 @@ def alone_ : List Line := [(alice, in_ bob, all), (alice, in_ carol, all), (bob,
 /-! Whom somebody invents -/
 -- Where nobody let the first of them in, nothing any of them signs matters.
 #guard after_ [alice, bob] [(nick, in_ mallory, all), (mallory, out alice, all), (nick, out bob, all)] = ([alice, bob], [])
+
+/-! ## Where it takes two (`Several`) -/
+def two : Choice := { takes := 2 }
+def three : Choice := { takes := 3 }
+/-- What somebody wants and others have not said yet. -/
+def waiting (first : List Who) (rows : List Line) (c : Choice := two) : List (Who × Ecrdt.Equal.Does) := waits (tell rows) first c
+-- Alice wants Mallory out. He is in, and everybody sees that she wants it. Bob says so too, and he is out at once. Nobody has to confirm that.
+#guard after_ [alice, bob, carol, mallory] [(alice, out mallory, all)] two = ([alice, bob, carol, mallory], []) && waiting [alice, bob, carol, mallory] [(alice, out mallory, all)] = [(alice, out mallory)]
+def gone2 : List Line := [(alice, out mallory, all), (bob, out mallory, all)]
+#guard after_ [alice, bob, carol, mallory] gone2 two = ([alice, bob, carol], []) && waiting [alice, bob, carol, mallory] gone2 = []
+-- Whatever he says a year later changes nothing, with friends whom he invents, and though nobody has confirmed anything (`two_were_enough`). Where one is enough, one word less would have been needed, and he could have opened a quarrel (`disputed`).
+#guard after_ [alice, bob, carol, mallory] (gone2 ++ [(mallory, out alice, only []), (mallory, in_ nick, only []), (nick, out alice, all), (nick, out bob, all), (mallory, out bob, all)]) two = ([alice, bob, carol], [])
+-- **His friends do not come in.** He lets in four, who are only on his own phone. Nobody else says so, so nobody is in. (Compare `friends`.)
+#guard after_ [alice, bob, carol, mallory] [(mallory, in_ 11, all), (mallory, in_ 12, all), (11, in_ 12, all), (12, in_ 11, all), (11, out alice, all), (mallory, out alice, all)] two = ([alice, bob, carol, mallory], [])
+-- Alice and Bob say it apart, on two trains. Each word waits. As soon as one of their devices has heard the other, it says it again, and he is out (`said_apart`). Carol can do that too.
+def trains : List Line := [(alice, out mallory, only []), (bob, out mallory, only [])]
+#guard after_ [alice, bob, carol, mallory] trains two = ([alice, bob, carol, mallory], []) && waiting [alice, bob, carol, mallory] trains = [(alice, out mallory), (bob, out mallory)]
+#guard after_ [alice, bob, carol, mallory] (trains ++ [(bob, out mallory, all)]) two = ([alice, bob, carol], []) && after_ [alice, bob, carol, mallory] (trains ++ [(carol, out mallory, all)]) two = ([alice, bob, carol], [])
+-- Two letters cross, and Bob and Carol each say so after Alice, without having heard of each other. Whoever is let in can act on either.
+#guard after_ [alice, bob, carol, dave] [(alice, in_ eve, all), (bob, in_ eve, all), (carol, in_ eve, only [0]), (eve, out dave, only [2]), (alice, out dave, only [3])] two = ([alice, bob, carol, eve], [])
+-- Nobody ever answers. Alice's word stands, for years. Then Bob says it too. It counts, because she still stands by it.
+#guard after_ [alice, bob, carol, mallory] [(alice, out bob, all), (carol, typed, all), (dave, typed, all), (bob, typed, all), (mallory, out bob, all)] two = ([alice, carol, mallory], [])
+-- She had taken it back. Then Mallory alone can do nothing. He says that he had not heard that. That is open, until most have confirmed that she took it back, or two decide.
+def back_ : List Line := [(alice, out bob, all), (alice, in_ bob, all)]
+#guard after_ [alice, bob, carol, mallory] (back_ ++ [(mallory, out bob, all)]) two = ([alice, bob, carol, mallory], [])
+#guard after_ [alice, bob, carol, mallory] (back_ ++ [(mallory, out bob, only [0])]) two = ([alice, carol, mallory], [bob])
+#guard after_ [alice, bob, carol, mallory] (back_ ++ [(bob, typed, all), (carol, typed, all), (mallory, out bob, only [0])]) two = ([alice, bob, carol, mallory], [])
+-- She wanted Dave in, and takes that back, though he was never there. Then Bob alone does not get him in.
+#guard after_ [alice, bob, carol] [(alice, in_ dave, all), (alice, out dave, all), (bob, in_ dave, all)] two = ([alice, bob, carol], [])
+-- Whoever has gone meanwhile does not count any more. One more is needed.
+#guard after_ [alice, bob, carol, mallory] [(alice, out mallory, all), (alice, out alice, all), (bob, out mallory, all)] two = ([bob, carol, mallory], [])
+#guard after_ [alice, bob, carol, mallory] [(alice, out mallory, all), (alice, out alice, all), (bob, out mallory, all), (carol, out mallory, all)] two = ([bob, carol], [])
+-- And neither does what was said for somebody who has been put out since, or who has left.
+#guard after_ [alice, bob, carol, dave] [(carol, in_ dave, all), (alice, out dave, all), (bob, out dave, all), (alice, in_ dave, all)] two = ([alice, bob, carol], [])
+-- Alice leaves while Bob, who had not heard, says so too. Nobody can say whether she was still there. Carol says it too, and that ends it.
+def left_ : List Line := [(alice, out mallory, all), (alice, out alice, only [0]), (bob, out mallory, only [0])]
+#guard after_ [alice, bob, carol, mallory] left_ two = ([bob, carol], [mallory]) && after_ [alice, bob, carol, mallory] (left_ ++ [(carol, out mallory, all)]) two = ([bob, carol], [])
+-- **Two alone.** Neither can put out the other (`refuses`). Either can leave, and whoever stays acts alone.
+#guard after_ [alice, mallory] [(alice, out mallory, all), (mallory, out alice, all), (alice, out mallory, all)] two = ([alice, mallory], [])
+#guard after_ [alice, mallory] [(mallory, out mallory, all), (alice, in_ bob, all)] two = ([alice, bob], [])
+-- One who begins alone lets in the second alone. From then on it takes both.
+#guard after_ [alice] [(alice, in_ bob, all), (bob, out alice, all), (bob, in_ nick, all)] two = ([alice, bob], [])
+-- **Two and two.** Alice and Bob put out Carol, while Carol and Dave put out Alice. Bob and Dave are there for certain. Together they end it, and one of them alone cannot.
+def pairs_ : List Line := [(alice, out carol, only []), (bob, out carol, only [0]), (carol, out alice, only []), (dave, out alice, only [2])]
+#guard after_ [alice, bob, carol, dave] pairs_ two = ([bob, dave], [alice, carol])
+#guard after_ [alice, bob, carol, dave] (pairs_ ++ [(dave, out carol, all), (dave, in_ alice, all)]) two = ([bob, dave], [alice])
+#guard after_ [alice, bob, carol, dave] (pairs_ ++ [(dave, out carol, all), (dave, in_ alice, all), (bob, out carol, all), (bob, in_ alice, all)]) two = ([alice, bob, dave], [])
+-- **Two were deceived.** Mallory presents Nick, and Alice says yes. Nick is Mallory. From now on he is two, and does whatever he likes. Where it takes three, he would need another.
+#guard after_ [alice, bob, carol, mallory] [(mallory, in_ nick, all), (alice, in_ nick, all), (mallory, out alice, all), (nick, out alice, all), (mallory, out bob, all), (nick, out bob, all), (mallory, out carol, all), (nick, out carol, all)] two = ([mallory, nick], [])
+#guard after_ [alice, bob, carol, mallory] [(mallory, in_ nick, all), (alice, in_ nick, all), (bob, in_ nick, all), (mallory, out alice, all), (nick, out alice, all)] three = ([alice, bob, carol, mallory, nick], [])
+-- He was one of the two who put out Dave. A year later he says that he had taken that back. He opens it, and two end it. Most had not confirmed it.
+#guard after_ [alice, bob, carol, dave, mallory] [(mallory, out dave, all), (alice, out dave, all), (mallory, in_ dave, only [0])] two = ([alice, bob, carol, mallory], [dave])
+#guard after_ [alice, bob, carol, dave, mallory] [(mallory, out dave, all), (alice, out dave, all), (bob, typed, all), (carol, typed, all), (mallory, in_ dave, only [0])] two = ([alice, bob, carol, mallory], [])
+-- Two put out Bob and let him in again, while two others, who had not heard, put him out. He is out until two who know both let him in (RIGHTS-39).
+#guard after_ [alice, bob, carol, dave, eve] [(alice, out bob, only []), (dave, out bob, only [0]), (alice, in_ bob, only [1]), (dave, in_ bob, only [2]), (carol, out bob, only []), (eve, out bob, only [4])] two = ([alice, carol, dave, eve], [])
+-- **Alice began it alone** and is put out. A year later she says that she had let in Nick when she was still alone. Then there were two, so she could not have let in Bob alone. Nobody is certain any more, and nobody
+-- can end it: only she was there in the beginning. That is worse than where one is enough (`alone_`). If two begin it, that lie does nothing.
+#guard after_ [alice] [(alice, in_ bob, all), (alice, in_ carol, all), (bob, in_ carol, all), (bob, out alice, all), (carol, out alice, all), (bob, typed, all), (alice, in_ nick, only [])] two = ([], [alice, bob, carol, nick])
+#guard after_ [alice, bob] [(alice, in_ carol, all), (bob, in_ carol, all), (bob, out alice, all), (carol, out alice, all), (alice, in_ nick, only [])] two = ([bob, carol], [])
+-- **But two are not enough either.** Mallory and Alice began it. He was the first to say that Bob comes in, she said so too, and he has never confirmed that. Bob and Alice let in Carol, put out Mallory, and all three confirm it.
+-- A year later he says that he had taken his word back before she agreed. Only the two of them were there then. So it is open, Alice alone is there for certain, and it takes two. Not even all three together can end it.
+def began (first : Who) (more : List Line) : List Line := [(first, in_ bob, all), (alice + mallory - first, in_ bob, all)] ++ more ++
+  [(alice, in_ carol, all), (bob, in_ carol, all), (alice, out mallory, all), (bob, out mallory, all), (alice, typed, all), (bob, typed, all), (carol, typed, all)]
+def regret : Line := (mallory, out bob, only [0])
+#guard after_ [alice, mallory] (began mallory [] ++ [regret]) two = ([alice], [bob, carol, mallory])
+#guard after_ [alice, mallory] (began mallory [] ++ [regret] ++ [alice, bob, carol].map fun p => (p, these [alice, bob, carol], all)) two = ([alice], [bob, carol, mallory])
+-- It does nothing if he has confirmed it once, or if he was the second to say it, or if three began it (`fixed_row`).
+#guard after_ [alice, mallory] (began mallory [(mallory, typed, all)] ++ [regret]) two = ([alice, bob, carol], [])
+#guard after_ [alice, mallory] (began alice [] ++ [regret]) two = ([alice, bob, carol], []) && after_ [alice, bob, mallory] (began mallory [] ++ [regret]) two = ([alice, bob, carol], [])
+-- **A word once said is half of what it takes, also after it was taken back.** Dave and Eve are away for a year. Alice once wanted Bob out, and took it back. She and Bob put out Mallory. He says that he had agreed with her before she took it back.
+-- More than half have not confirmed that she did. So it is open, and Bob's place too, and it takes two to end it. If Dave or Eve had confirmed it, nothing would happen.
+def once : List Line := back_ ++ [(alice, out mallory, all), (bob, out mallory, all), (alice, typed, all), (bob, typed, all)]
+#guard after_ [alice, bob, dave, eve, mallory] (once ++ [(mallory, out bob, only [0])]) two = ([alice, dave, eve], [bob, mallory])
+#guard after_ [alice, bob, dave, eve, mallory] (once ++ [(dave, typed, all), (mallory, out bob, only [0])]) two = ([alice, bob, dave, eve], [])
+-- Without that nothing he says matters, though more than half have confirmed nothing. Where one is enough he could stop everything with two words.
+def away : List Line := [(alice, out mallory, all), (bob, out mallory, all), (alice, typed, all), (bob, typed, all)]
+#guard after_ [alice, bob, dave, eve, mallory] (away ++ [(mallory, out alice, only []), (mallory, out bob, all)]) two = ([alice, bob, dave, eve], [])
+#guard after_ [alice, bob, dave, eve, mallory] (away ++ [(mallory, out alice, only []), (mallory, out bob, only [4])]) = ([dave, eve], [alice, bob, mallory])
+-- Where it takes three and three manage, one who refuses stays, though both others want them out.
+#guard after_ [alice, bob, mallory] [(alice, out mallory, all), (bob, out mallory, all)] three = ([alice, bob, mallory], []) && after_ [alice, bob, carol, mallory] (gone2 ++ [(carol, out mallory, all)]) three = ([alice, bob, carol], [])
+
+/-! ## One owner (`Owner`) -/
+def hers : Choice := { owner := some alice }
+def whose (first : List Who) (rows : List Line) (c : Choice := hers) : List Who := owners (tell rows) first c
+-- Nobody else puts her out. In a duel she wins, and nothing is open.
+#guard after_ [alice, bob, carol] [(bob, out alice, all), (carol, out alice, all), (bob, these [bob, carol], all), (carol, these [bob, carol], all)] hers = ([alice, bob, carol], [])
+#guard after_ [alice, bob] duel hers = ([alice], [])
+-- Two alone, and a year later. She had to confirm nothing (`two_with_owner`).
+#guard after_ [alice, mallory] [(alice, out mallory, all), (mallory, out alice, only []), (mallory, in_ nick, only []), (nick, out alice, all)] hers = ([alice], [])
+-- **He made friends first**, and they are more than all others. She put them out and has confirmed it. Nobody else had to (`owner_fixes`, and compare `friends`).
+#guard after_ [alice, bob, mallory] [(mallory, in_ 11, all), (mallory, in_ 12, all), (mallory, in_ 13, all), (alice, out mallory, all), (alice, out 11, all), (alice, out 12, all), (alice, out 13, all),
+  (mallory, out bob, only [2]), (11, typed, only [7]), (12, typed, only [7]), (13, typed, only [7])] hers = ([alice, bob], [])
+-- Two of the others put each other out. She ends it alone.
+def quarrel2 : List Line := [(bob, out carol, only []), (carol, out bob, only [])]
+#guard after_ [alice, bob, carol] quarrel2 hers = ([alice], [bob, carol]) && after_ [alice, bob, carol] (quarrel2 ++ [(alice, out bob, all), (alice, in_ carol, all)]) hers = ([alice, carol], [])
+-- She leaves. Then all others are equal, and it is nobody's.
+#guard after_ [alice, bob, carol] [(alice, out alice, all), (bob, out carol, all)] hers = ([bob], []) && whose [alice, bob, carol] [(alice, out alice, all)] = []
+-- If somebody lets her in again, she is a manager as everybody else. The document is not hers again.
+#guard whose [alice, bob, carol] [(alice, out alice, all), (bob, in_ alice, all)] = [] && after_ [alice, bob, carol] [(alice, out alice, all), (bob, in_ alice, all), (carol, out alice, all)] hers = ([bob, carol], [])
+-- That she has left she has confirmed herself, by saying so. As soon as one of the two others has confirmed it, she cannot come back with a lie. Before that it is open.
+#guard after_ [alice, bob, carol] [(alice, out alice, all), (bob, typed, all), (alice, in_ nick, only []), (nick, out bob, all), (nick, out carol, all)] hers = ([bob, carol], [])
+#guard after_ [alice, bob, carol] [(alice, out alice, all), (alice, in_ nick, only [])] hers = ([bob, carol], [nick])
+-- **She hands it over to Bob, and he takes it.** Now he can put her out, and nobody can put him out.
+def handed : List Line := [(alice, hand bob, all), (bob, hand bob, all)]
+#guard whose [alice, bob, carol] [(alice, hand bob, all)] = [alice] && whose [alice, bob, carol] handed = [bob] && after_ [alice, bob, carol] (handed ++ [(alice, out bob, all), (bob, out alice, all)]) hers = ([bob, carol], [])
+-- She offers it to Carol instead before Bob has said yes. She says herself which came first.
+#guard whose [alice, bob, carol] [(alice, hand bob, all), (bob, hand bob, only [0]), (alice, hand carol, only [0]), (carol, hand carol, only [2])] = [carol]
+-- She has confirmed that Bob has taken it, and so have Bob and Carol. A year later she says that she had handed it to Nick before. Nothing happens.
+#guard whose [alice, bob, carol] (handed ++ [(alice, typed, all), (carol, typed, all), (alice, hand alice, only [0]), (alice, in_ nick, only []), (alice, hand nick, only [5]), (nick, hand nick, only [6])]) = [bob]
+-- As long as she has not confirmed it, she can.
+#guard whose [alice, bob, carol] (handed ++ [(carol, typed, all), (alice, hand alice, only [0])]) = [alice]
+-- **She has died**, and nobody was named. She stays on the list for ever. What more than half have confirmed is fixed without her, because she says nothing.
+#guard after_ [alice, bob, carol, dave, mallory] [(bob, out mallory, all), (carol, typed, all), (dave, typed, all), (mallory, out bob, only [])] hers = ([alice, bob, carol, dave], [])
+-- **Two honest people are enough to be rid of the third.** She is not counted, because she says nothing. (She was at first. Then three of four would have been needed, and he could have stopped everything for good, with one word against each of them.)
+def widow : List Line := [(bob, out mallory, all), (carol, typed, all), (bob, typed, all)]
+#guard after_ [alice, bob, carol, mallory] (widow ++ [(mallory, out bob, only []), (mallory, out carol, only [3])]) hers = ([alice, bob, carol], [])
+-- They can sign a list without her too, as long as she is on it.
+#guard after_ [alice, bob, carol, dave] (quarrel2 ++ [(bob, out dave, only []), (dave, out bob, only [])] ++ [bob, carol].map fun p => (p, these [alice, bob, carol], all)) hers = ([alice, bob, carol], [])
+-- But two whom she leaves behind are as two equals (`Cannot.two_alone`).
+#guard after_ [alice, bob, mallory] [(bob, out mallory, all), (bob, typed, all), (mallory, out bob, only [])] hers = ([alice], [bob, mallory])
+-- And where it takes two, one whom she leaves behind can do nothing any more.
+#guard after_ [alice, bob] [(bob, in_ dave, all)] { takes := 2, owner := some alice } = ([alice, bob], [])
+-- **An offer is over when that person is put out** (`offer_over`). She had offered it to Mallory, puts him out, and lets him in again a year later. He manages as everybody else does. (At first he could have taken it then.)
+#guard whose [alice, bob, mallory] [(alice, hand mallory, all), (alice, out mallory, all), (alice, in_ mallory, all), (mallory, hand mallory, all)] = [alice]
+-- She had offered it to Bob years before. He takes it.
+#guard whose [alice, bob, carol] [(alice, hand bob, all), (alice, in_ dave, all), (carol, typed, all), (bob, hand bob, all)] = [bob]
+-- She was at sea, and had put Alice's friend Bob out before the others put out Carol. What they had confirmed without her comes after what she had said.
+#guard after_ [alice, bob, carol, dave, eve] [(bob, out carol, only []), (dave, typed, all), (eve, typed, all), (alice, out bob, only [])] hers = ([alice, carol, dave, eve], [])
+-- Both. It is hers, and it takes two of the others.
+#guard after_ [alice, bob, carol, mallory] [(mallory, out bob, all)] { takes := 2, owner := some alice } = ([alice, bob, carol, mallory], []) && after_ [alice, bob, carol, mallory] [(alice, out mallory, all)] { takes := 2, owner := some alice } = ([alice, bob, carol], [])
 end Ecrdt.Equal.Runs

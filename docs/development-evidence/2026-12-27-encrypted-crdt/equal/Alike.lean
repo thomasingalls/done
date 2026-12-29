@@ -6,7 +6,7 @@ variable {S : Type} {w : Signed S} {A B : S → Prop}
 /-- As long as `P` holds the two look the same, and it goes on holding. -/
 structure Alike (w : Signed S) (A B : S → Prop) (P : Point S → Prop) : Prop where
   live : ∀ t, P t → ∀ n, Live w B t n ↔ Live w A t n
-  before : ∀ t, P t → ∀ c y, Live w A t c → Live w A t y → (Before w B t.roll.has c y ↔ Before w A t.roll.has c y)
+  before : ∀ t, P t → ∀ c y, Live w A t c → Live w A t y → (Before w B t.roll c y ↔ Before w A t.roll c y)
   on : ∀ t K, P t → First w A t K → P (t.with_ w K)
 variable {P : Point S → Prop} (h : Alike w A B P)
 include h
@@ -48,11 +48,11 @@ theorem alike_dumb {x : S} (no : w.does x = .nothing) (dumb : ¬ Splits w A x) :
     have went : ∀ {c y}, Live w A t c → Live w A t y → ¬ w.knows c y → ¬ w.knows y c → ∀ p, Went w (fun n => n = x ∨ A n) p c y ↔ Went w A p c y := fun {c y} lc ly n1 n2 p =>
       ⟨fun ⟨m, i, b, k, r⟩ => ⟨m, i.resolve_left fun e => dumb ⟨c, y, lc.here, ly.here, lc.change, ly.change, n1, n2, e ▸ k, e ▸ r⟩, b, k, r⟩, fun ⟨m, i, r⟩ => ⟨m, .inr i, r⟩⟩
     unfold Before; refine or_congr .rfl (and_congr_right fun n1 => and_congr_right fun n2 => ?_)
-    rw [most_congr (fun _ => .rfl) fun p _ => went lc ly n2 n1 p, most_congr (fun _ => .rfl) fun p _ => went ly lc n1 n2 p]
+    rw [says_congr (fun _ => .rfl) (fun _ => .rfl) (fun p _ => went lc ly n2 n1 p) fun p _ => went ly lc n1 n2 p]
   on _ _ _ _ := trivial
 /-- What was once kept was so before, or its maker was let in. -/
 theorem ends_kept {G : S → Prop} {r e : Roll S} (x : Ends w r G e) {m : S} (h : e.kept m) : r.kept m ∨ ∃ g, G g ∧ w.lets g (w.by_ m) := by
-  refine ends_keeps (P := fun r' => ∀ m, r'.kept m → r.kept m ∨ ∃ g, G g ∧ w.lets g (w.by_ m)) (fun n gn r' ih _ m => ?_) (fun p hp => .inl hp) x m h
+  refine ends_keeps (P := fun r' => ∀ m, r'.kept m → r.kept m ∨ ∃ g, G g ∧ w.lets g (w.by_ m)) (fun n gn r' ih _ m => ?_) (fun _ _ _ h => h) (fun p hp => .inl hp) x m h
   unfold Roll.with_; split
   · rename_i q e; rintro (⟨b, _⟩ | hp)
     · exact .inr ⟨n, gn, b ▸ .inl e⟩
@@ -62,6 +62,7 @@ theorem ends_kept {G : S → Prop} {r e : Roll S} (x : Ends w r G e) {m : S} (h 
     · exact ih m hp
     · exact .inr ⟨n, gn, .inr ⟨l, e, b⟩⟩
   · exact ih m
+  · exact ih m
 /-- One more thing by somebody whom nobody ever let in. -/
 theorem alike_nobody {x : S} : Alike w A (fun n => n = x ∨ A n) fun t => Shut w A (· = x) t ∧ ¬ t.roll.kept x := by
   have eq : (fun n => n = x ∨ A n) = Both A (· = x) := funext fun n => propext Or.comm
@@ -69,7 +70,7 @@ theorem alike_nobody {x : S} : Alike w A (fun n => n = x ∨ A n) fun t => Shut 
   refine ⟨fun t h => shut_live h.1, fun t h c y _ _ => ?_, fun t K h k => ⟨shut_with h.1 k, ?_⟩⟩
   · have went : ∀ p, t.roll.has p → ∀ c y, Went w (Both A (· = x)) p c y ↔ Went w A p c y := fun p hp c y =>
       ⟨fun ⟨m, i, b, r⟩ => ⟨m, i.resolve_right fun j => h.1.out m j (b ▸ hp), b, r⟩, fun ⟨m, i, r⟩ => ⟨m, .inl i, r⟩⟩
-    unfold Before; rw [most_congr (fun _ => .rfl) fun p hp => went p hp c y, most_congr (fun _ => .rfl) fun p hp => went p hp y c]
+    unfold Before; rw [says_congr (fun _ => .rfl) (fun _ => .rfl) (fun p hp => went p (hp.elim id (h.1.owned p)) c y) fun p hp => went p (hp.elim id (h.1.owned p)) y c]
   · have no : ∀ e, Ends w t.roll K e → ¬ e.kept x := fun e en k' => (ends_kept en k').elim h.2 fun ⟨g, kg, l⟩ => h.1.stay x rfl g (k.live g kg) l
     obtain ⟨e, en⟩ := k.can
     exact fun k' => k'.elim (fun a => no e en (a e en)) fun ⟨b, _⟩ => h.2 b

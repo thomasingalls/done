@@ -44,7 +44,7 @@ end
 /-! ## The bad rules -/
 
 /-- Read them as they came. -/
-def came : Any := fun a f => [(a.foldl (Roll.then_ a f) (start f)).has]
+def came : Any := fun a f => [(a.foldl (Roll.then_ {} a f) (start {} f)).has]
 /-- If it is open, the lowest name wins. It could as well be the oldest account, or the one with the smallest key. -/
 def lowest : Any := fun a f => let ls := lists a f; let all := ls.flatMap id
   match ls.filter (·.contains (all.foldl min (all.headD 0))) with | l :: _ => [l] | [] => ls
@@ -71,25 +71,31 @@ def unsure : Any := fun a f =>
 /-- What is open can be decided by nobody. -/
 def stuck : Any := fun a f => match a.getLast? with | some v => if 1 < (lists a.dropLast f).length && a.dropLast.all v.knows then lists a.dropLast f else lists a f | none => lists a f
 
-/-! The same program with three things that can be changed: how many it takes at least to say what came first (`need`), whether anybody is asked at all (`ask`), and whether strangers are asked too. -/
+/-! The same program again, in which how one thing is read, and who says what came first, can be exchanged. -/
+structure Machine where
+  step : Choice → List Said → List Who → Roll → Said → Roll := Roll.then_
+  before : List Said → Roll → Said → Said → Bool := before
+section
+variable (o : Machine) (c : Choice) (a : List Said)
+def Machine.ends (r : Roll) (g : List Said) : List Roll := (orders g.length g).map (·.foldl (o.step c g r.has) r)
+def Machine.next (l : List Said) (r : Roll) : Option (List Said) :=
+  let close := fun k => l.filter fun y => k.contains y || k.any fun x => !o.before a r x y
+  shortest ((l.map fun x => Nat.repeat close l.length (l.filter (· == x))).filter fun k => settled (o.ends c r k))
+def Machine.go : Nat → List Said → Roll → List Said × Roll
+  | 0, done, r => (done, r)
+  | k + 1, done, r => match o.next c a (live a done r) r with | none => (done, r) | some k' => Machine.go k (done ++ k') (r.fix (o.ends c r k'))
+def Machine.comes (f : List Who) : List Roll := let (done, r) := o.go c a a.length [] (start c f); o.ends c r (live a done r)
+end
+/-- Three things that can be changed in who says what came first: how many it takes at least (`need`), whether anybody is asked at all (`ask`), and whether strangers are asked too. -/
 structure Way where
   need : Nat := 2
   ask : Bool := true
   strangers : Bool := false
-section
-variable (o : Way) (a : List Said)
-def beforeBy (asked : List Who) (c y : Said) : Bool :=
-  let voters := if o.strangers then each (asked ++ a.map (·.by_)) else asked
+def beforeBy (o : Way) (a : List Said) (r : Roll) (c y : Said) : Bool :=
+  let voters := if o.strangers then each (r.has ++ a.map (·.by_)) else r.has
   let most := fun p => let n := (voters.filter p).length; voters.length < 2 * n && o.need ≤ n
   after y c || o.ask && !y.knows c && !c.knows y && most (went a · c y) && !most (went a · y c)
-def nextBy (l : List Said) (r : Roll) : Option (List Said) :=
-  let close := fun k => l.filter fun y => k.contains y || k.any fun c => !beforeBy o a r.has c y
-  shortest ((l.map fun c => Nat.repeat close l.length (l.filter (· == c))).filter fun k => settled (ends r k))
-def goBy : Nat → List Said → Roll → List Said × Roll
-  | 0, done, r => (done, r)
-  | k + 1, done, r => match nextBy o a (live a done r) r with | none => (done, r) | some k' => goBy k (done ++ k') (r.fix (ends r k'))
-def listsBy : Any := fun a f => let (done, r) := goBy o a a.length [] (start f); (ends r (live a done r)).map (·.has)
-end
+def listsBy (o : Way) : Any := fun a f => ({ before := beforeBy o } : Machine).comes {} a f |>.map (·.has)
 /-- It is enough if one says what came first, if they are the only one who can be asked. -/
 def lone : Any := listsBy { need := 1 }
 /-- Nobody is asked what came first. -/
@@ -162,4 +168,101 @@ def nth (rows : List Line) (n : Nat) : Said := ((tell rows)[n]?).getD ⟨0, 0, .
 #guard erases (tell typedThen) [alice, bob] (nth typedThen 0) != 1
 #guard trusts (tell typedThen) [alice, bob] (nth typedThen 2) == 1
 #guard stays (tell typedThen) [alice, bob] (nth typedThen 0) == 1 && stays (tell typedThen) [alice, bob] (nth typedThen 2) == 2
+
+/-! ## Where it takes two. Each of these is a way in which somebody could really build it -/
+
+/-- Somebody who says the same is looked for only among what is read together. That was how the first sketch of this did it, and no test noticed: nobody could be let in or put out at all, because Alice's word was long fixed
+    when Bob said the same. -/
+def together_ : Machine := { step := fun c g asked r n => Roll.then_ c g asked { r with said := r.said.filter g.contains } n }
+/-- Words are counted, and not people. Mallory has two devices. -/
+def words : Machine := { step := fun c g asked r n =>
+  let many := (r.said.filter fun m => m.does == n.does && n.knows m).length + 1
+  if (match n.does with | .in_ _ | .out _ => may_ asked r n && c.takes ≤ many | _ => works c g asked r n) then (r.says n).with_ n else r.says n }
+/-- Whoever says the same counts, whether or not they manage. -/
+def strangers_ (a : List Said) : Machine := { step := fun c g asked r n =>
+  let yes := each (n.by_ :: (a.filter fun m => m.does == n.does && n.knows m).map (·.by_))
+  if (match n.does with | .in_ _ | .out _ => may_ asked r n && c.takes ≤ yes.length | _ => works c g asked r n) then (r.says n).with_ n else r.says n }
+/-- What somebody has said cannot be taken back. In our rule this was so for a while for somebody who was not on the list: "Dave is out" had no effect, because he was not in. -/
+def forever : Machine := { step := fun c g asked r n =>
+  let q : Roll := { r with said := if stands r n then n :: r.said else r.said }; if works c g asked r n then q.with_ n else q }
+/-- What somebody wanted goes on waiting when they have gone. -/
+def ghosts : Machine := { step := fun c g asked r n => let q := Roll.then_ c g asked r n; { q with said := q.said ++ r.said.filter fun m => !q.said.contains m && !q.has.contains m.by_ && r.has.contains m.by_ } }
+/-- It is enough when two have said it, whether or not one had heard of the other. This is no bad rule, but more is open with it (`play/heard.py`): which two it was depends on what one reads first. -/
+def deaf : Machine := { step := fun c g asked r n =>
+  let yes := each (n.by_ :: (r.said.filter fun m => m.does == n.does).map (·.by_))
+  if (match n.does with | .in_ _ | .out _ => may_ asked r n && c.takes ≤ yes.length | _ => works c g asked r n) then (r.says n).with_ n else r.says n }
+/-- Leaving takes two as well. -/
+def kept_ : Machine := { step := fun c g asked r n => if works c g asked r n && (n.does != .out n.by_ || enough c r n) then (r.says n).with_ n else r.says n }
+/-- Whoever is alone cannot let in anybody, because there is nobody to say the same. -/
+def lonely : Machine := { step := fun c g asked r n =>
+  let yes := each (n.by_ :: (r.said.filter fun m => m.does == n.does && n.knows m).map (·.by_))
+  let lets_ := match n.does with | .in_ _ => true | _ => false
+  if (works c g asked r n && (!lets_ || c.takes ≤ yes.length)) then (r.says n).with_ n else r.says n }
+/-- These manage for certain, and nothing is open. -/
+def shows2 (o : Machine) (first : List Who) (rows : List Line) (l : List Who) (c : Choice := two) : Bool := let es := o.comes c (tell rows) first; !es.isEmpty && es.all fun e => same l e.has
+def ours : Machine := {}
+-- `two_let_in`, `two_put_out`: two who want the same get it
+#guard !shows2 together_ [alice, bob, carol, mallory] gone2 [alice, bob, carol]
+#guard shows2 ours [alice, bob, carol, mallory] gone2 [alice, bob, carol]
+-- `one_alone`: one with two devices, or with friends whom he invents, can do nothing
+def twice : List Line := [(mallory, out alice, all), (mallory, out alice, all)]
+def chorus2 : List Line := [(mallory, in_ nick, all), (nick, out alice, all), (mallory, out alice, all)]
+#guard !shows2 words [alice, bob, mallory] twice [alice, bob, mallory] && shows2 ours [alice, bob, mallory] twice [alice, bob, mallory]
+#guard !shows2 (strangers_ (tell chorus2)) [alice, bob, mallory] chorus2 [alice, bob, mallory] && shows2 ours [alice, bob, mallory] chorus2 [alice, bob, mallory]
+-- `taken_back`
+def regrets : List Line := [(alice, in_ dave, all), (alice, out dave, all), (bob, in_ dave, all)]
+#guard !shows2 forever [alice, bob, carol] regrets [alice, bob, carol] && shows2 ours [alice, bob, carol] regrets [alice, bob, carol]
+-- `waits_there`. Mallory wanted Nick in, and is put out. Then Carol alone gets Nick in
+def leftover : List Line := [(mallory, in_ nick, all), (alice, out mallory, all), (bob, out mallory, all), (carol, in_ nick, all)]
+#guard !shows2 ghosts [alice, bob, carol, mallory] leftover [alice, bob, carol] && shows2 ours [alice, bob, carol, mallory] leftover [alice, bob, carol]
+-- `apart_waits`: whoever acts together with somebody knows it
+#guard !shows2 deaf [alice, bob, carol, mallory] [(alice, out bob, all), (mallory, out bob, only [])] [alice, bob, carol, mallory]
+#guard shows2 ours [alice, bob, carol, mallory] [(alice, out bob, all), (mallory, out bob, only [])] [alice, bob, carol, mallory]
+-- `leaves`, `alone_there`
+#guard !shows2 kept_ [alice, bob, carol] [(alice, out alice, all)] [bob, carol] && shows2 ours [alice, bob, carol] [(alice, out alice, all)] [bob, carol]
+#guard !shows2 lonely [alice] [(alice, in_ bob, all)] [alice, bob] && shows2 ours [alice] [(alice, in_ bob, all)] [alice, bob]
+-- `late_nothing`. If one were enough, what Mallory says late would open it
+#guard !shows2 ours [alice, bob, carol, mallory] [(alice, out mallory, all), (mallory, out alice, only [])] [alice, bob, carol] {} && shows2 ours [alice, bob, carol, mallory] (gone2 ++ [(mallory, out alice, only [])]) [alice, bob, carol]
+
+/-! ## One owner -/
+
+/-- Only the owner is ever asked. When she has died nothing can be fixed any more, and when she has left, and says that she had not, nobody can say anything. That is how the first sketch did it. -/
+def oracle : Machine := { before := fun a r c y => after y c || !y.knows c && !c.knows y && match r.owner with | some o => went a o c y && !went a o y c | none => says r (went a · c y) (went a · y c) }
+/-- The owner is one voice among all others. -/
+def voice : Machine := { before := fun a r c y => after y c || !y.knows c && !c.knows y && most r.has (went a · c y) && !most r.has (went a · y c) }
+/-- Whom the document names in the beginning is its owner for ever, also when they had left and somebody let them in again. -/
+def crown : Machine := { step := fun c g asked r n => let q := Roll.then_ c g asked r n; { q with owner := c.owner.filter q.has.contains } }
+/-- To hand over takes nobody's consent. -/
+def dumped : Machine := { step := fun c g asked r n => match n.does with | .hand p => if r.may n && r.owner == some n.by_ then { r with owner := some p } else r | _ => Roll.then_ c g asked r n }
+/-- An owner who says nothing is counted as one who has not confirmed. That was so in our own rule until it was checked. With a dead owner, three others and one cheat among them, he could stop everything for good. -/
+def counted : Machine := { before := fun a r c y => after y c || !y.knows c && !c.knows y && (sure r.owner (went a · c y) (went a · y c) ||
+  !sure r.owner (went a · y c) (went a · c y) && most r.has (went a · c y) && !most r.has (went a · y c)) }
+/-- What was offered to somebody stands also when they have been put out since. That was so in our own rule too. -/
+def lasting : Machine := { step := fun c g asked r n => let q := Roll.then_ c g asked r n
+  match n.does with | .out p => { q with said := q.said ++ r.said.filter fun m => m.does == .hand p && m.by_ != p && !q.said.contains m } | _ => q }
+/-- More than half can sign a list without the owner. -/
+def deposed : Machine := { step := fun c g asked r n => match n.does with | .these _ => let q := Roll.then_ c g asked { r with owner := none } n; { q with owner := r.owner.filter q.has.contains } | _ => Roll.then_ c g asked r n }
+def whose2 (o : Machine) (first : List Who) (rows : List Line) : List (Option Who) := (o.comes hers (tell rows) first).map (·.owner)
+-- `fixed_row`. She has died, and more than half have confirmed. She has left, and has confirmed that herself
+def dead : List Line := [(bob, out mallory, all), (carol, typed, all), (dave, typed, all), (mallory, out bob, only [])]
+def returns : List Line := [(alice, out alice, all), (bob, typed, all), (carol, typed, all), (alice, in_ nick, only []), (nick, out bob, all), (nick, out carol, all)]
+#guard !shows2 oracle [alice, bob, carol, dave, mallory] dead [alice, bob, carol, dave] hers && shows2 ours [alice, bob, carol, dave, mallory] dead [alice, bob, carol, dave] hers
+#guard !shows2 oracle [alice, bob, carol] returns [bob, carol] hers && shows2 ours [alice, bob, carol] returns [bob, carol] hers
+-- `fixed_row` again. She has died, and two of the three others have confirmed
+#guard !shows2 counted [alice, bob, carol, mallory] (widow ++ [(mallory, out bob, only []), (mallory, out carol, only [3])]) [alice, bob, carol] hers
+#guard shows2 ours [alice, bob, carol, mallory] (widow ++ [(mallory, out bob, only []), (mallory, out carol, only [3])]) [alice, bob, carol] hers
+-- `offer_over`
+def forgiven : List Line := [(alice, hand mallory, all), (alice, out mallory, all), (alice, in_ mallory, all), (mallory, hand mallory, all)]
+#guard whose2 lasting [alice, mallory] forgiven == [some mallory] && whose2 ours [alice, mallory] forgiven == [some alice]
+-- `two_with_owner`
+def year : List Line := [(alice, out mallory, all), (mallory, in_ nick, only [])]
+#guard !shows2 voice [alice, mallory] year [alice] hers && shows2 ours [alice, mallory] year [alice] hers
+-- `leaves`: from then on it is nobody's
+#guard whose2 crown [alice, bob] [(alice, out alice, all), (bob, in_ alice, all)] == [some alice] && whose2 ours [alice, bob] [(alice, out alice, all), (bob, in_ alice, all)] == [none]
+-- `hands_over`: an offer changes nothing
+#guard whose2 dumped [alice, bob] [(alice, hand bob, all)] == [some bob] && whose2 ours [alice, bob] [(alice, hand bob, all)] == [some alice]
+-- `owner_stays`
+def list_ : List Line := [(bob, out dave, only []), (dave, out bob, only []), (bob, these [bob, carol, dave], all), (carol, these [bob, carol, dave], all), (dave, these [bob, carol, dave], all)]
+def there_ (o : Machine) : Bool := (o.comes hers (tell list_) [alice, bob, carol, dave]).all fun e => e.has.contains alice
+#guard !there_ deposed && there_ ours
 end Ecrdt.Equal.Runs
