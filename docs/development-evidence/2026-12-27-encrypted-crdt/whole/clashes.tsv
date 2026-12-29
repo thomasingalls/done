@@ -1,0 +1,162 @@
+clash	between	status	answer
+1.1	KNOW-4 MERGE-14 TYPE-12	kept	What is put into a box counts whether or not the box does. A box stays while something that counts lies in it (`Used`, TYPE_1)
+1.2	EDIT-9 TYPE-1 KNOW-8 TYPE-12 TYPE-13	kept	Whatever is around a thing has to be there as well (`OnView`, TYPE_3)
+1.3	TYPE-13 UNDO-7 SECRET-12	kept	Whoever could not have read what was deleted saves nothing, not even the title of the box (`Free`, SECRET_12). Until the attack the box itself came back
+1.4	TYPE-12 MOVE-1	kept	A move into something that is gone is passed over, going by where that really is (`Lost_`)
+1.5	MOVE-2 MOVE-4 GO-1 RIGHTS-9	question 5	Asked in README.md
+1.6	EDIT-4 TYPE-5 TREE-1	layer 2	A move that would make a loop is passed over, and the application is told (`putIn`, MOVE_1). TYPE_5 names this as its one exception
+1.7	TREE-1 TREE-2 SECRET-35 MERGE-12	question 6	Asked in README.md
+1.8	SEQ-1	kept	A thing stands beside a putting, so the order follows a move (SEQ_2)
+1.9	MARK-2 MARK-3 MOVE-1 MOVE-3	kept	A mark goes by what a letter was typed between (`Covered`, MARK_2)
+1.10	EDIT-7 LOCAL-13 GO-24 MOVE-4	kept	Nothing made for elsewhere counts. What has moved comes by a record of its own (EDIT_17, MOVE_4). What he changes later is question 5
+1.11	MOVE-4 RIGHTS-38 EDIT-3	layer 5	A piece bears its maker's own signature, and so does each part of a record (`Piece`, `Extract`)
+1.12	EDIT-9 SECRET-35 MOVE-4 COST-5	question 4	Asked in README.md
+1.13	EDIT-17 REG-1 SEQ-2 SEQ-8	open 7	Whoever answers something that does not last yet cannot say what they had seen
+1.14	EDIT-14 KNOW-12 MERGE-3 FORGET-5	kept	What was shown stands apart from what follows from the evidence (`Alike` leaves out what a device writes)
+1.15	EDIT-14 TYPE-14	layer 3	A change stands above all that its device had, and replaces what was shown (`Record.above`, TYPE_14)
+1.16	EDIT-14 SEQ-8	layer 3	What an author had seen, and what a post stands below, are two fields (`Effect.saw`, `Slot.dated`)
+1.17	EDIT-8 TYPE-15 MERGE-13 GO-1	kept	Only what everybody who holds the named records can see is a false claim (`Untrue`)
+1.18	TYPE-20 APP-6 GO-1 GO-6 MERGE-14	kept	A condition is asked after everything else, and GO_1 leaves out what has one (APP_6)
+1.19	EDIT-16 RIGHTS-10	kept	A deletion rests on nothing and is never part of a whole (`Record.WellMade`)
+1.20	TYPE-26 SECRET-30	layer 6	Words and amount are two contents, erased apart (`Does.blank`)
+1.21	TYPE-26 GO-23 SUM-1	open 6	What an erased amount leaves in a total that was closed
+1.22	TYPE-27 RIGHTS-36	layer 4	A right is asked for this very record, under the permission that it names. So a vote does not come back by itself
+1.23	TYPE-27 KNOW-7 CLAIM-7 RIGHTS-37	layer 2	An approval names the very value (`Effect.about`). What was listed as final stays
+1.24	KNOW-6 CLAIM-7 CLAIM-2 FORGET-25 RIGHTS-37	kept	Final means settled, for everybody alike (KNOW_6)
+1.25	UNDO-7 MERGE-1 KNOW-17 FORGET-25	layer 6	A day is over when somebody entitled says so (`Word.today`, `DayOver`)
+1.26	UNDO-4 UNDO-7 TYPE-13 GO-26 FORGET-25	kept	Late is whatever did not know of the point, and nothing else (`Behind`)
+1.27	TYPE-11 SET-2 TYPE-24 TYPE-15 TYPE-17 SECRET-8	layer 5	The label has a stand-in that everybody sees. A kind that counts by labels is refused where somebody holds the entries and may not read the labels
+1.28	TYPE-17 SECRET-34 SECRET-12	layer 5	Whoever lets somebody in is told which kinds of data that person's device cannot work out
+1.29	EDIT-12 EDIT-2 TYPE-11	layer 7	Two copies that cannot know of each other make two acts. Only a label that the application gives makes them one
+1.30	CLAIM-3 SUM-2 RIGHTS-9	kept	A sale needs the contributions that it uses, and is final only with them (`Record.needs`, `Firm`)
+1.31	SEQ-1 SEQ-5 SEQ-7 COST-8	kept	A record names one neighbour, and the place follows. Who has dropped the neighbour is given its place (`Extract.spot`)
+1.32	SEQ-4	layer 3	A record says from which of its two neighbours a letter hangs. If that is the upper one, unless the lower one hangs from it, Alice's two stay together here
+1.33	TYPE-4 EDIT-2 MARK-4 MARK-5 TYPE-8	kept	The number comes before the name (`Earlier`, COST_8)
+1.34	EDIT-9 EDIT-16 GO-24	kept	Each thing that an act does has its own fate, and each part its own record (EDIT_16)
+2.1	GO-20 MERGE-5 MERGE-12 KNOW-12 GO-17	kept	A name is looked up in the record's own part, so such an act waits everywhere alike (MERGE_12)
+2.2	MERGE-12 GO-16 GO-20 JOIN-2 JOIN-3	kept	As in 2.1
+2.3	KNOW-20 RIGHTS-8	layer 3	The device says what has to be fetched first (KNOW_20)
+2.4	KNOW-12 KNOW-19 APP-5 KNOW-9	layer 5	The act that it follows is in the same box (`Record.after`)
+2.5	KNOW-5 MERGE-2 MERGE-3	layer 7	What was once accepted here belongs to the log of the device (`Log`)
+2.6	KNOW-6 FORGET-25 CLAIM-7 RIGHTS-37 RIGHTS-34	kept	Final means settled, for everybody alike (KNOW_6), and settling something makes nobody's work late unless it names a point (`Behind`)
+2.7	KNOW-6 KNOW-7 EVOLVE-2	layer 9	A retired form waits, unless it is settled
+2.8	GO-1 GO-3 GO-5 GO-6 TYPE-20 APP-6	kept	APP_6 and GO_1, as in 1.18
+2.9	GO-1 GO-3 CHEAT-8 COST-5	kept	The bound is in the one list (COST_5, `NoSay.room`)
+2.10	GO-23 FORGET-25	kept	What is settled passes a closing (`ShutOff`)
+2.11	GO-24 MOVE-2 EDIT-7 LOCAL-13	kept	As in 1.10
+2.12	GO-24 MOVE-4	kept	GO-24 is about what happens by itself, MOVE_4 about what somebody brings
+2.13	GO-17 MOVE-4 KNOW-12	layer 5	Each part goes by itself. Somebody is told that a thing waits, and not for what
+2.14	GO-14 FORGET-26	kept	One rule with three ways (`Opens`, SECRET_40)
+2.15	CHEAT-1 FORGET-10 FORGET-26	layer 6	A contradiction is noticed until both sides are settled
+2.16	KNOW-19 RIGHTS-8 RIGHTS-36	open 5	An ending that names only somebody's last record cannot say that a stretch before it stays refused. The model lists every record
+2.17	KNOW-10 JOIN-5	layer 5	Whoever let the reader in is never among those by whose word a copy is complete (`Standing`)
+2.18	KNOW-16 EDIT-8 JOIN-3 MERGE-1	kept	The place follows from the record, so there is nothing to be false (`PlaceOf`). The other neighbour is a claim that only marks go by
+2.19	GO-13 CHEAT-8 RIGHTS-30	kept	Two devices that shut each other out are no contradiction (`Word.against`)
+2.20	GO-15 FORGET-25 COST-3	layer 6	A version that was not chosen is replaced, and can go once that is settled
+2.21	GO-26 GO-23 COST-5 CLAIM-1 GO-1 KNOW-2 MERGE-14	kept	There is one list of grounds (`Ground`)
+2.22	MERGE-2 EDIT-17	kept	Half a word stands beside the document (EDIT_17)
+2.23	GO-9 GO-20 CHEAT-4 LOCAL-22	layer 8	A wish of a device's owner is no evidence (LOCAL_22), and the promises about spreading leave out what somebody declined
+3.1	GO-14 FORGET-26 SECRET-40	kept	As in 2.14
+3.2	KNOW-10 JOIN-5	layer 5	As in 2.17
+3.3	RIGHTS-15 RIGHTS-31 RIGHTS-36 RIGHTS-39	layer 4	Whoever left for good comes back only by the rule in RIGHTS-15
+3.4	RIGHTS-23 RIGHTS-24 CHEAT-5	layer 4	Which use of an invitation holds is said by somebody entitled (`Word.admit`), and that is a word that concerns her work
+3.5	RIGHTS-18 RIGHTS-36	layer 4	A loan names the lender's own permission and falls with it
+3.6	SECRET-39 SECRET-12 SECRET-34	layer 5	What somebody could read at the time is not the past that an invitation keeps from them
+3.7	SECRET-19 RIGHTS-32	layer 5	The line needs the exception: words about those on whose word their place rests
+3.8	RIGHTS-33 RIGHTS-6 RIGHTS-7 RIGHTS-37 FORGET-25	kept	What is settled is not reached by a removal (FORGET_25). What is not yet settled goes
+3.9	RIGHTS-12 FORGET-26	layer 6	Settling lists words as well, and says who is in (FORGET_26, stated). No law of `Deciding` asked for that
+3.10	RIGHTS-36 RIGHTS-39 COST-6	layer 6	Taking a removal back, or taking work in again, ends at a settled point and not on a day
+3.11	RIGHTS-8 RIGHTS-33	layer 4	It has a word of its own (`Word.takeBack`)
+3.12	RIGHTS-31 JOIN-14 COST-6	layer 6	As in 3.10
+3.13	RIGHTS-34 KNOW-6 KNOW-7 SECRET-30	question 2	Asked in README.md
+3.14	RIGHTS-14 RIGHTS-15 RIGHTS-34	layer 4	Who stands first is an answer of `Deciding`, and can change
+3.15	RIGHTS-15 KNOW-2 MERGE-1 RIGHTS-5	layer 4	Taking over is a word, and what it had heard shows that the days have passed
+3.16	RIGHTS-30 RIGHTS-13 RIGHTS-39 RIGHTS-31	layer 4	People and devices are two layers of deciding, each with its own rule (RIGHTS_30)
+3.17	RIGHTS-30 RIGHTS-31 RIGHTS-18 RIGHTS-4	layer 4	An agent is no device of its owner. It has what it was lent (`Word.lend`)
+3.18	JOIN-13 RIGHTS-30 RIGHTS-24	layer 4	Whoever begins again lists what still counts, and can take in the rest
+3.19	RIGHTS-22 SECRET-26 JOIN-10 MERGE-8 RIGHTS-26 RIGHTS-38	layer 4	A permission that needs an agreement is not in force before it
+3.20	SECRET-14 JOIN-12 JOIN-10	open 5	What is certain to be kept from somebody who uses an old invitation with a person who has not heard
+3.21	SECRET-14 SECRET-13 CHEAT-8	open 7	A device that is put back has forgotten what it confirmed
+3.22	SECRET-37 JOIN-12 MERGE-2	layer 5	What the mover had not seen waits, and says so, until somebody entitled shares it
+3.23	SECRET-38 EDIT-4 EDIT-9	kept	Whatever lies in something erased is out of sight at once (`OnView`)
+3.24	RIGHTS-29 EDIT-9 UNDO-4	layer 2	The word of whoever is named to settle that comes first (`Word.shown`). `OnView` does not ask for it yet
+3.25	SECRET-30 LOCAL-6	layer 6	SECRET_30 leaves out the author's own devices
+3.26	RIGHTS-33 RIGHTS-10 SECRET-12 UNDO-7	question 3	Asked in README.md
+3.27	RIGHTS-25 RIGHTS-28 RIGHTS-39	layer 8	One word by one manager counts at once. RIGHTS-25 and RIGHTS-28 are restated for that
+3.28	RIGHTS-27 SECRET-40	kept	A change is decided once somebody entitled has signed it, and a message waits for the news (SECRET_40)
+3.29	RIGHTS-13 RIGHTS-37 RIGHTS-39 RIGHTS-14	layer 4	What stands above whom never leaves `Deciding`. How equal managers decide is being worked out elsewhere
+4.1	LOCAL-1 COST-5 GO-1 GO-4	layer 3	The bound belongs to the permission. What is over it stays with its author and is shown as not shared yet
+4.2	LOCAL-1 SECRET-40 COST-18 FORGET-24 LOCAL-15	layer 5	LOCAL_1 is about what is open here, and what need not be hidden
+4.3	LOCAL-7 JOIN-13 MERGE-11 FORGET-6	layer 5	The copy is for its owner alone, and drafts are in it
+4.4	LOCAL-9 SECRET-13	layer 3	Showing one's own refused work to somebody is an act of its own (`Request.offer`)
+4.5	LOCAL-9 EDIT-10 COST-5 GO-26	kept	It shows both names, uses the bound of whoever brings it, and goes with that record (MOVE_4)
+4.6	LOCAL-13 EDIT-7 GO-24 MOVE-2 MERGE-2	kept	As in 1.10
+4.7	LOCAL-4 COST-12 COST-11	layer 7	Refused everywhere alike, and no room here, are two answers (`Before.fullAt`, `Notice.cannotKeep`)
+4.8	LOCAL-22 FORGET-22	question 7	Asked in README.md
+4.9	LOCAL-22 GO-9 MERGE-2 FORGET-2 JOIN-12	layer 8	As in 2.23
+4.10	LOCAL-6 SECRET-30 FORGET-24	layer 6	SECRET_30 leaves out the author's own devices, and content with an end says so when it is written
+4.11	FORGET-13 FORGET-2 GO-26	layer 6	What a settled point will send back is named before it is settled
+4.12	FORGET-22 SECRET-30 FORGET-15 FORGET-16	layer 6	SECRET_30 asks whether a duty holds it (`OnDuty`)
+4.13	FORGET-15 FORGET-16 SECRET-30 RIGHTS-34 RIGHTS-15 KNOW-6	question 2	Asked in README.md
+4.14	FORGET-8 COST-3 FORGET-23	open 8	What a relay does when somebody objects every time
+4.15	FORGET-23 FORGET-25	layer 6	That there is a limit is declared, and settling asks for that
+4.16	FORGET-25 RIGHTS-37 RIGHTS-33 RIGHTS-7 MERGE-14	kept	As in 3.8
+4.17	FORGET-26 COST-3	open 6	How a later settled point takes the place of the earlier ones without listing everything
+4.18	FORGET-26 FORGET-5 RIGHTS-38	open 6	What an act names after its device let a settled ending go
+4.19	COST-3 FORGET-24 APP-9	layer 6	A kept point keeps a mark with name and author, and no words that have run out
+4.20	COST-5 GO-1 GO-6 CHEAT-5 CHEAT-8 KNOW-6	kept	As in 2.9
+4.21	COST-6 GO-26 KNOW-17	layer 6	As in 3.10
+4.22	COST-6 RIGHTS-36 MERGE-14	layer 6	As in 3.10
+4.23	COST-7 FORGET-2 FORGET-5 KNOW-8 JOIN-10	open 8	What waits under a permission that nobody has may have to go, and be offered again
+4.24	COST-22 COST-13 COST-8 RIGHTS-8 RIGHTS-38	open 5	That a short list, with only the last records, says the same as the full one
+4.25	EVOLVE-8 EVOLVE-2 FORGET-21 JOIN-2	layer 9	All that is left is a settled point that lists them
+4.26	EVOLVE-12 SECRET-17 SECRET-26 MERGE-14	kept	It waits (EVOLVE_12). Whom to seal to is asked of `Deciding`, and stops at once
+4.27	EVOLVE-10 EVOLVE-6 EVOLVE-4	layer 9	A new layout is another way of reading the old records, and nothing that is done once
+5.1	APP-3 EDIT-3 MERGE-14	kept	One record does both things
+5.2	APP-3 EDIT-9 SECRET-35 MERGE-1 MERGE-12 MOVE-4 GO-17	question 4	Asked in README.md
+5.3	APP-6 GO-1 GO-6 CHEAT-5 KNOW-6 CHEAT-8	kept	As in 1.18
+5.4	APP-6 TYPE-20	kept	What was made knowing the act does not stop it, also by way of others (`Knew`)
+5.5	APP-13 JOIN-12 UNDO-7 RIGHTS-1 SECRET-13 SECRET-39	layer 5	Who may look goes by the kind of the thing, and that was written when it was made (`Kind.looks`)
+5.6	APP-13	kept	The number of its kind stands in the record that makes a thing
+5.7	APP-14 TYPE-13 TYPE-12 RIGHTS-11	layer 5	What is said about the list includes whatever can bring a thing back
+5.8	APP-5 MERGE-12 COST-5	open 5	A device that opened one note cannot check the bound
+5.9	KNOW-20 RIGHTS-8 RIGHTS-33 EDIT-15	layer 3	As in 2.3
+5.10	OPEN-1 SECRET-35 JOIN-10 JOIN-2	layer 5	To add and to read are two rights
+5.11	OPEN-2 EDIT-10 COST-5 KNOW-19 APP-5 RIGHTS-33	-	Not possible: a bound, a removal and a missing answer need to know whose it is
+5.12	OPEN-14 SECRET-19 SECRET-26 RIGHTS-20	layer 5	That everybody may read is an answer of `Deciding`
+5.13	APP-9 COST-3 COST-6	layer 6	As in 4.19
+5.14	APP-8 SECRET-39 COST-3 FORGET-25 FORGET-26	layer 6	Settling says who could read what by then
+5.15	APP-8 SECRET-36 RIGHTS-35	layer 5	The question says "may have been able to" (`Library.everRead`)
+5.16	MOVE-4 OPEN-5	layer 5	Each field of a record can be shown alone (`Extract`)
+5.17	SEQ-8 FORGET-24 KNOW-17 APP-7 OPEN-8 GO-26 FORGET-25	kept	They are all in the record: the day, the run, the points heard of, the form, what it answers, whether it is a whole, what a condition had seen
+5.18		kept	A draft is no record and has no name
+5.19	APP-10 MERGE-2 FORGET-24	layer 6	The clock and the application's own memory are events and answers of their own (`Event.clock`, `Log`)
+5.20	APP-1 KNOW-6 SECRET-30 FORGET-15 FORGET-16	kept	Nobody is named in any statement. Who can do what is asked of `Deciding`
+5.21	RIGHTS-13 RIGHTS-39 RIGHTS-14 RIGHTS-15	layer 4	As in 3.29
+5.22	APP-4 EDIT-14 REG-1 TYPE-14	layer 3	A value stands above all that its device had, and so above what those stood above (`Record.above`, TYPE_14)
+6.1	SECRET-12 UNDO-7 TYPE-13 MOVE-1	kept	A newcomer moves something out of a deleted folder, or takes back somebody's move into it, and reads it. What shows is asked again without whoever could not have read it (`Scene.readers`, SECRET_12)
+6.2	SECRET-39 UNDO-7 REG-1	kept	A value that was replaced was still on view, and its words went to everybody. It is off the page now, and comes back only by somebody who could have read it (`Passed`, `Look.replaced`)
+6.3	RIGHTS-1 TYPE-12 MOVE-4	kept	Whoever may only add could move anybody's card by bringing it, write over anybody's field, and clear or erase a box with everybody's things in it (`Makes`, `Takes`, RIGHTS_1)
+6.4	MOVE-4 SECRET-13 SECRET-37	kept	Whoever has only the sealed piece brings it to another part, and honest devices hand out the words. Words now come with the very putting that brought them (`ContentOf`, SECRET_13)
+6.5	TYPE-2 TREE-1 COST-8	layer 3	One person alone takes a folder out of another, puts the other into it, and the second step is lost. A move stands above what put the box and all around it there (`Record.above`, TYPE_2)
+6.6	TYPE-12 TYPE-14 TREE-2	kept	Nothing could be moved into a box that somebody had moved into a deleted folder, or that was deleted and came back. The thing jumped back or was gone (`LostAt`, `CameIn`, `Sunk`)
+6.7	TYPE-5 TYPE-13	layer 2	What saves a box saves what lies beside it. TYPE_5 said that nothing changes but what an act is about, and no library could keep both. It says so now
+6.8	FORGET-5 MERGE-2 KNOW-8 COST-3 COST-6	layer 6	A device that has tidied up had to know every deleted letter for ever, and to pass on everything. Most lines now speak of a device that has not, and FORGET_5 says what it may let go of (`MayGo`)
+6.9	KNOW-6 CLAIM-7 FORGET-23 LOCAL-1	kept	To make one payment final, everything that anybody was writing offline had to come too late. Settling with a point and without one are two things (`Behind`)
+6.10	RIGHTS-30 RIGHTS-34 FORGET-25	question 8	Asked in README.md. RIGHTS_30 and RIGHTS_34 leave out what was settled, because the law for settling allows nothing else
+6.11	RIGHTS-30 SECRET-35	layer 4	Whoever shuts a device out says so once for every part, and lists what counts in each part by itself (RIGHTS_30)
+6.12	CLAIM-1 CLAIM-3	kept	Two words that say apart how much there is of one seat gave it away twice (`Holds`, CLAIM_3)
+6.13	CLAIM-2 CLAIM-3 FORGET-25 RIGHTS-37	open 8	A claim is settled, and the award that it had falls with whoever gave it. The next award does not know that the seat is gone
+6.14	JOIN-2 RIGHTS-32 SECRET-19	kept	Whoever has lost their right was to be given nothing of that part, also not the word that says so (JOIN_2)
+6.15	SECRET-40 GO-20	kept	A message that held the news of an ending, and named it, never opened (`Opens`). And the news waits for no other news (GO_7)
+6.16	SEQ-8	kept	Something said at five stood above something said at nine, because it answered an earlier thing. The order by times is back as it is today (`Placing.dated`, SEQ_8)
+6.17	TYPE-9 APP-3 EDIT-17	layer 3	One record could not make a card with a field in it, or two letters side by side, because it would have had to name itself. Now it may (`Record.near`, `Request.several`)
+6.18	UNDO-5 UNDO-7 COST-5 GO-23	layer 6	Whoever was told first who had never seen something had no way to go on. And UNDO_7 forgot bounds and closings (`Request.knowing`)
+6.19	COST-5 COST-7	open 8	Words are outside every bound: that somebody has heard of something, agrees, or vouches for somebody takes no right and has no count
+6.20	MERGE-9 TYPE-13 TYPE-12	kept	Somebody without any right signs that a folder is a chat. It is refused, and the folder was treated as one all the same (`MadeBy`)
+6.21	CHEAT-1 CHEAT-2 CLAIM-3	kept	Naming two successors was no contradiction, and giving away two of a hundred seats on two phones was one (`Word.against`, `TooMuch`)
+6.22	MARK-2 COST-13 COST-8	open 10	A mark has to name every letter that its author saw and left out, or it spreads to some of them. In a long text that is all of it
+6.23	GO-23 TYPE-12	open 2	The closed accounts stay as they are, and somebody deletes the folder that they lie in
+6.24	MOVE-3	layer 3	A word typed inside a passage while that is moved stays behind. The application is told. `Covered` shows how it could go along
+6.25	TYPE-12 SECRET-15	open 5	Somebody new puts something into the empty list of somebody who was thrown out. The list is back, and with it a title that was kept from them (`Used`)
+6.26	RIGHTS-3 MARK-1	open 4	To format somebody else's text takes only the right to add. No verdict knows a comment from a colour

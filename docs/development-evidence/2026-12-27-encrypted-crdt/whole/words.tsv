@@ -1,0 +1,118 @@
+what a reader said the world needs	the words for it here
+acts over many items	Record.body Effect Record.whole Fate.nothing Library.fate Request.several
+grouped acts	Record.body Record.whole Record.needs Request.whole Request.several Record.near
+groups	Record.body Record.whole Record.needs Request.whole Request.several
+drawn names	Record.name OneName Event.asks
+kinds of data	Kind Kind.view Shown View Kind.Lawful
+other types	Kind Kind.drops Kind.view
+fields	Slot.under Effect.saw Stands Field Library.field Passed
+fields and totals	Slot.under Field ledger Library.field Library.view View.number Look.replaced
+sets and labels	Effect.label Scope.alike SameLabel Kind.labelled Kind.bars
+sums	ledger View.number Does.make Does.hide Record.needs
+totals	ledger View.number Kind.needs Kind.leaves
+sums and other answers	Kind.view View.number Kind.needs Kind.leaves
+moves	Does.put Putting Lies Lost_ Notice.notMoved Notice.wentTo Library.where_
+several documents	Record.doc Does.bring Piece Request.across
+one order of acts	Record.line Record.above Earlier Levelled
+order of text	Slot.beside Placing PlaceOf First Page Library.page Step Placing.way
+ranges	Scope.within Scope.between Kind.clears Request.delete
+marks	Slot.over Covered Marks MarkedBy Library.marked
+containers	Spot.box Within OnView Saves Used Kind.put Kind.keep Whole CameIn
+links	Effect.about Slot.over Record.ids Notice.cannotDecide
+conditions	Record.only Record.knew Touches Stops Why.condition
+votes	Effect.about Kind.changed Kind.gone Kind.adopted
+answers	Effect.about Kind.changed Word.agree
+declared rules	Word.declare Word.terms Notice.broken Kind
+declared choices	Word.declare Kind Before.notDeclared
+declarations	Word.declare Word.duty Word.follows Kind.looks
+what was shown	Event.shown Effect.saw Record.knew
+what was seen	Effect.saw Record.after Record.knew
+what the author had seen	Effect.saw Record.knew Knew
+heard and seen	Record.heard Effect.saw Event.shown
+requests	Request Event.asks Library.ask Library.answered Reply
+notices	Notice Library.tells Before
+telling	Notice Before Library.tells Reply.first Request.knowing
+told to the application	Notice Library.log Library.export_ Before.fullAt Library.room
+reasons	Why Ground Verdict Reply.no
+change words	Change Library.changes
+undo	Request.undo Request.redo Request.back Undone Does.lift Kind.spares
+crashes	Event.crash Event.saved Event.turnsBack Disk remembers
+storage and crashes	Event.crash Event.saved Event.loses Event.full Disk
+device storage	Event.loses Event.full Notice.cannotKeep Library.holds
+windows	Event.shown Event.asks Request.undo
+steps	Event Event.asks Library.answered Notice.unfinished
+restored copies	Event.turnsBack Record.count Library.copy
+device log	Library.log Log
+devices	Record.device Word.letIn Word.shut Word.begin_ Deciding.acts
+helpers	Word.lend Record.run
+author's chain	Record.count Record.past Extract.trail
+authors' lines	Record.count Record.past Extract.trail
+whose word counts	Deciding Deciding.counts Deciding.may Deciding.out
+deciding	Deciding Word.give Word.stop Deciding.Lawful Word.takes Deciding.Lawful.entitled
+authority interface	Deciding Deciding.Lawful Deciding.Writes
+rights interface	Deciding Deciding.Lawful.settled Deciding.now
+exclusion	Word.stop Deciding.out Bad Look.excluded
+kinds of right	Right Right.add Right.read
+parts	Record.part everywhere Near Right
+invitations	Word.invite Word.useOf Word.admit Word.withdraw
+joining	Word.invite Word.admit Library.standing Library.gives OpensWith
+agreement	Word.agree
+leaving	Word.leave Before.lastWhoCan
+handing over	Word.hand Word.agree Word.prefer
+successors	Word.follows Word.takeOver Word.today
+recovery	Word.begin_ Word.renew Event.key Library.copy
+discards	Word.stop Word.takeBack Keep.only
+throwing out	Word.stop Word.takeBack Keep.only
+adopting	Does.bring Request.adopt Request.offer Makes
+bringing along	Does.bring Piece Request.across Library.credits
+checked names	Word.vouch
+confirmations	Word.heardOf Library.unconfirmed
+who has heard	Word.heardOf Library.unconfirmed
+who could read when	Scene.knew CouldRead MayLook Library.everRead Kind.looks Scene.readers Free
+readers	Right.read Right.recall Reads MayLook Library.shows Library.gives
+partial opening	Extract.trail Library.lacks Library.title Before.fetchFirst Look.notHere
+part holdings	Extract.trail Library.lacks Before.fetchFirst Library.gap
+tied parts	Record.part onlyPart Does.bring
+sealed messages	Message Message.names Opens Library.shut Library.sealsTo
+openers	Message.to Fact.secret Event.key Sealing Reach OpensWith
+secrets	Fact.secret Sealing Reach Word.renew
+relay	Sight Word.relay Word.dropping Word.objects Library.wire
+relay's view	Sight Library.wire
+disclosure lists	Sight Library.compares Library.gives
+withheld words	Words.mayNotRead Library.shows Kind.needs
+exchange	Event.comes Event.sends Library.sent Library.gives
+sending	Event.sends Library.sent Library.log Log.arrived
+comparing	Library.compares Library.standing Word.account
+accounts	Word.account Request.ask Standing
+accounts and requests	Word.account Request.ask Standing Extract
+contradictions	Contradict Library.clashes Word.against
+settling	Word.point Word.settle Listed Behind Library.final
+final results	Word.final Final Library.final
+closings	Word.close Word.reopen Word.prefer ShutOff
+closing	Word.close Word.reopen Word.prefer ShutOff
+claims	Record.claims Word.terms Word.award Word.lapse Won Lost
+claims and deciders	Record.claims Word.terms Word.award Quorum
+bounds	Word.raise Deciding.most Over Library.room
+limits	Word.raise Deciding.most Over Before.fullAt
+time claims	Record.day Word.today Right.time DayOver Placing.dated States
+clocks	Event.clock Word.today DayOver
+duties	Word.duty Word.freed OnDuty Library.held
+duties to keep	Word.duty Word.freed OnDuty Library.held
+kept points	Word.point Word.keep Library.before
+erasing	Does.erase Does.blank Right.erase Blanked
+erasing by others	Does.erase Right.erase Erased
+own device's wishes	Request.forbid
+live typing	Fact.live Library.lives Request.draft Request.share
+live signals	Fact.live Library.lives
+signals	Fact.live Library.lives
+drafts	Request.draft Request.share Library.drafts
+forgetting	Event.tidies Library.holds Kind.drops Quiet MayGo
+summaries	Event.tidies Extract Library.copy Library.holds
+tidying and summaries	Event.tidies Extract Library.copy Library.holds Quiet MayGo AlikeBut
+attachments	Does.make Fact.content Words.notHere
+content in pieces	Does.make Fact.content Does.blank
+releases	Record.form Fact.newer Why.newer Library.puzzled
+written form	Record Fact
+turns	Event.sends Event.tidies
+counting cost	Sight.size Levelled Record.count
+pen names	-

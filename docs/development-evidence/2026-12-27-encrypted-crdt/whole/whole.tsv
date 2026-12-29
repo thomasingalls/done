@@ -1,0 +1,371 @@
+line	marked in the lists	carried now	by	layer that completes it	stands here already	outside Lean, and why	needs in the world (words.tsv)
+EDIT-1	Lean	whole	Spec	1	kept: EDIT_1		drawn names
+EDIT-2	Lean	whole in part	Spec	7	in part: LOCAL_2		drawn names, devices, crashes
+EDIT-3	argument	nowhere		-		It is the assumption `OneName`, on which everything rests. That a hash keeps it is an argument	drawn names
+EDIT-4	Lean	whole in part	Spec	2	in part: TYPE_3 MOVE_1		kinds of data, ranges, containers, moves, marks
+EDIT-5	Veil	steps	steps/Interrupted	7			requests, crashes, devices, order of text, forgetting
+EDIT-6	Lean	small	Use	3			requests, what was shown, ranges, conditions, kinds of data
+EDIT-7	Lean	whole in part	Spec	5	in part: EDIT_17		moves, bringing along, joining, votes, sealed messages
+EDIT-8	Lean	whole in part	Spec	2			kinds of data, undo, moves, order of text, what was shown
+EDIT-9	Lean	whole in part	Spec	5			acts over many items, moves, readers
+EDIT-10	Lean, argument	whole in part	Spec	5	kept: EDIT_10 TYPE_1	That real locks, signatures and names hold is assumed and argued	devices, bringing along, fields
+EDIT-11	Veil	steps	steps/Author	7	in part: LOCAL_2		crashes, devices, drawn names
+EDIT-12	Veil	steps	steps/Interrupted	7	in part: LOCAL_2		requests, crashes, devices
+EDIT-13	test	nowhere		10		Lean shows that one way of writing records down is read back as one record only. That every build does it is a test	written form
+EDIT-14	Lean	small	Use	3	stated: EDIT_14		what was shown, fields, devices
+EDIT-15	Lean	whole in part	Spec	3	stated: EDIT_15 LOCAL_1		requests, kinds of data, acts over many items, undo
+EDIT-16	Lean	small	Types	2	kept: EDIT_16		acts over many items, exclusion, moves
+EDIT-17	test, measure	nowhere		7	kept: EDIT_17	The setting and what is left on real disks: test and measure	live typing, time claims
+TYPE-1	Lean	whole in part	Spec	2	kept: TYPE_1		kinds of data, order of text
+TYPE-2	Lean	small	Kinds	2	stated: TYPE_2 SUM_1		kinds of data, fields, sets and labels, containers, moves
+TYPE-3	Lean	whole in part	Spec	2	kept: TYPE_3		kinds of data, forgetting
+TYPE-4	Lean	small	Kinds	2	in part: MOVE_1		fields, moves, marks, one order of acts
+TYPE-5	Lean	small	Types	2	stated: TYPE_5		kinds of data, containers, moves, links
+TYPE-6	Lean	small	Types	2			kinds of data, containers
+TYPE-7	Lean	small	Kinds	2	in part: MAP_1		kinds of data, fields
+TYPE-8	Lean	small	Types	2			fields, kinds of data
+TYPE-9	Lean	small	Types	2	in part: EDIT_16		containers, acts over many items, exclusion, readers
+TYPE-10	Lean	small	Kinds	2			kinds of data, sets and labels
+TYPE-11	Lean	small	Kinds	2	in part: SUM_1		sets and labels, sums, readers
+TYPE-12	Lean	small	Types	2	in part: TYPE_13 MOVE_1 RIGHTS_1		containers, moves, exclusion
+TYPE-13	Lean	small	Types	2	kept: TYPE_13		containers, moves, readers
+TYPE-14	Lean	small	Kinds	3	stated: TYPE_14		kinds of data, fields, what was shown, bounds, order of text
+TYPE-15	Lean	small	Types	2	in part: SECRET_7 SUM_1		kinds of data, readers, notices
+TYPE-16	Lean	small	Types	6			kinds of data, sums, forgetting
+TYPE-17	Lean	small	Types	5			kinds of data, readers, joining
+TYPE-18	example	nowhere		1	kept: TYPE_18	Shown already: no kind has a say in any verdict. That an application can really add one is an example	kinds of data
+TYPE-19	Lean	small	Types	2	in part: SET_2		ranges, kinds of data, moves, exclusion, one order of acts
+TYPE-20	Lean	small	Reports	1	in part: MERGE_2 APP_6		conditions, exclusion, readers
+TYPE-21	example	nowhere		2	in part: SUM_1	A kind that crashes or never ends is outside. Lean shows that a wrong answer stays in its own box	kinds of data, links, notices
+TYPE-22	example	nowhere		10		Two builds of one kind that differ: the comparison is in the model, the finding out is a test	kinds of data, notices
+TYPE-23	Lean	small	Types	2			declared rules, kinds of data
+TYPE-24	Lean	small	Types	2			declared rules, readers, notices, sums
+TYPE-25	review	nowhere		10		Which promises a kind has been shown to keep is a review. The laws that it has to keep are in the model	kinds of data
+TYPE-26	Lean	small	Types	6	in part: CHEAT_7		erasing, sums, links, time claims, notices
+TYPE-27	Lean	small	Types	4			votes, exclusion, settling, bringing along
+TYPE-28	test, review	nowhere		3		That the library asks is in the model. That every kind on offer answers is a review	kinds of data
+UNDO-1	Lean	whole in part	Spec	3	in part: LOCAL_1 UNDO_2		undo, devices, requests
+UNDO-2	Lean	small	Marks	3	stated: UNDO_2		undo, fields, kinds of data, what was shown
+UNDO-3	Lean	small	Marks	6	in part: UNDO_2		undo, forgetting, kinds of data
+UNDO-4	Lean	whole in part	Spec	3	in part: UNDO_7 UNDO_2		containers, fields
+UNDO-5	Lean	small	Use	3	in part: UNDO_7		readers, sealed messages, containers, notices, requests
+UNDO-6	example	nowhere		3		The choice is in the model. That it is enough for real kinds is an example	undo, kinds of data
+UNDO-7	Lean	whole in part	Marks Spec	6	stated: UNDO_7		fields, time claims, settling, readers
+UNDO-8	Lean	small	Marks	2			links, ranges, moves, forgetting
+UNDO-9	Lean	small	Marks	2	in part: SEQ_2		order of text, moves, forgetting
+CLAIM-1	Lean	small	Roles	1	in part: CLAIM_3		claims, exclusion, devices
+CLAIM-2	Lean, Veil	small	Roles	8	in part: CLAIM_3		claims, devices, settling
+CLAIM-3	Lean	small	Roles	1	kept: CLAIM_3		claims, sums, declared rules, exclusion, devices
+CLAIM-4	Veil	steps	steps/Settle	8			claims, settling, devices
+CLAIM-5	Lean	small	Use	1			claims
+CLAIM-6	Veil	steps	steps/Settle	8			claims
+CLAIM-7	Lean	small	Use	1	in part: KNOW_6		settling, claims, exclusion, sums
+CLAIM-8	Lean	small	Roles	4			devices, votes, declared rules, exclusion
+MERGE-1	Lean	whole in part	Spec	9	in part: MERGE_2		releases, sealed messages
+MERGE-2	Lean	whole in part	Spec	9	kept: MERGE_2		readers, clocks, releases, order of text, containers, fields and totals, device log
+MERGE-3	Lean	whole	Spec	3	in part: MERGE_2		order of text, containers, tidying and summaries
+MERGE-4	Lean	whole	Spec steps/Reader	2	in part: MERGE_2		fields and totals, sealed messages
+MERGE-5	Lean	whole in part	Spec	2	in part: MERGE_2		tied parts, sealed messages, readers, exchange
+MERGE-6	Lean	whole in part	Spec	1	kept: MERGE_6		whose word counts, settling, claims and deciders, exchange
+MERGE-7	Lean	whole	Spec	2	in part: MERGE_2		claims and deciders, order of text
+MERGE-8	Lean, argument	whole in part	Spec	5		That real locks, signatures and names hold is assumed and argued	comparing, readers, sealed messages, part holdings
+MERGE-9	Lean	whole in part	Spec	2	in part: TYPE_3 TYPE_1		fields and totals, what was seen, claims and deciders
+MERGE-10	Lean	whole	Spec	2	in part: MERGE_2		settling, claims and deciders, conditions, limits, closings, whose word counts
+MERGE-11	Lean	whole in part	Spec	6	in part: JOIN_13		tidying and summaries, storage and crashes, readers, clocks
+MERGE-12	Lean	whole in part	Spec	2	kept: MERGE_12		tied parts, part holdings, moves, containers
+MERGE-13	Lean	whole	Spec	1	kept: MERGE_13		conditions, fields and totals
+MERGE-14	Lean	whole	Spec	1	kept: MERGE_14		conditions, claims and deciders, limits, closings, settling, moves, whose word counts
+KNOW-1	Lean	whole	Spec steps/Reader	2	in part: KNOW_8		containers, moves, conditions, claims and deciders
+KNOW-2	Lean	whole in part	Spec	8			exchange, clocks, settling, device log, tidying and summaries
+KNOW-3	Lean	whole	Spec	1	in part: EDIT_17		sealed messages, storage and crashes
+KNOW-4	Lean	whole	Spec	2	kept: KNOW_4		settling, containers, fields and totals
+KNOW-5	Lean	whole in part	Spec	7	in part: KNOW_8		storage and crashes, exchange, device log, reasons
+KNOW-6	Lean	whole in part	Spec	1	kept: KNOW_6		final results, settling, claims and deciders, whose word counts, fields and totals
+KNOW-7	Lean	whole in part	Spec	1	kept: KNOW_7		final results, claims and deciders, settling, releases
+KNOW-8	Lean	whole in part	Spec	5	kept: KNOW_8		readers, part holdings, reasons
+KNOW-9	Lean	small	Reports	5	in part: SUM_1		fields and totals, part holdings, readers
+KNOW-10	Lean	small	Reports	5			comparing, clocks, device log, whose word counts, exchange
+KNOW-11	Lean	small	Use	3			containers, what was seen, fields and totals, readers
+KNOW-12	Lean	whole in part	Spec	5			tied parts, readers, part holdings, sealed messages, what was seen
+KNOW-13	example	nowhere		7		The answer is in the model. That applications use it is an example	device log, storage and crashes
+KNOW-14	example	nowhere		7		The list of reasons is in the model. That it is understood is an example	reasons, exchange, limits, releases
+KNOW-15	Veil	steps	steps/Reader	7			storage and crashes, exchange
+KNOW-16	Lean	small	Use	5			order of text, reasons, readers
+KNOW-17	Lean	small	Reports	5			time claims, devices, whose word counts
+KNOW-18	Lean	small	Reports	4			devices, claims and deciders
+KNOW-19	Lean, test	small	Use	5	kept: KNOW_19	Real devices with real damage: test	part holdings, what was seen, containers, whose word counts, comparing
+KNOW-20	test	nowhere		3	stated: KNOW_20	Stated in the model. The test holds the program to it	part holdings, whose word counts
+GO-1	Lean	whole in part	Spec	1	kept: GO_1		conditions, limits, closings, settling, claims and deciders, grouped acts
+GO-2	Veil	steps	steps/Reader	8			exchange, conditions, claims and deciders, limits, settling, closings
+GO-3	Lean	whole	Spec	1	in part: GO_1		limits, what was seen, storage and crashes
+GO-4	Lean	whole in part	Spec	1	in part: MERGE_14 RIGHTS_9 EDIT_15		limits, reasons, whose word counts
+GO-5	Lean	whole	Spec	1	in part: GO_1		what was seen, conditions
+GO-6	Lean	whole in part	Spec	1	in part: GO_1		closings, settling, conditions, what was seen
+GO-7	Veil	steps	steps/Reader	8	kept: GO_7		exchange, limits, sealed messages
+GO-8	Veil	steps	steps/Reader	8			limits, exchange, whose word counts
+GO-9	Veil	steps	steps/Spread	8			exchange, sealed messages, readers
+GO-10	Veil	steps	steps/Turns	8			exchange
+GO-11	example	nowhere		8		That relays can be left is in the model. Doing it is an example	exchange
+GO-12	Veil	steps	steps/Spread	8			exchange, whose word counts
+GO-13	Lean	whole in part	Spec	6	in part: MERGE_14		contradictions, devices, readers
+GO-14	Lean	whole in part	Managers Spec steps/Seals	5	in part: SECRET_40		settling, contradictions, sealed messages, whose word counts
+GO-15	Lean	whole in part	Spec	6			contradictions, settling, fields and totals, tidying and summaries, readers
+GO-16	Lean	whole in part	Spec	5	in part: MERGE_12		tied parts, moves
+GO-17	Lean	small	Use	5	in part: MERGE_12		tied parts, moves, reasons, readers
+GO-18	Lean	whole in part	Spec	2			grouped acts, containers, order of text
+GO-19	Lean	whole in part	Spec	5	in part: JOIN_2		tied parts, sealed messages, devices
+GO-20	Veil, argument	whole in part	Spec steps/Seals steps/Spread	8	in part: SECRET_40 JOIN_2	That real locks, signatures and names hold is assumed and argued	tied parts, sealed messages, exchange, readers
+GO-21	example	nowhere		10		The bounds are in the model. The sizes of real messages are not	limits
+GO-22	Veil	steps	steps/Turns	8			exchange, storage and crashes, tidying and summaries
+GO-23	Lean	small	Use	2	in part: MERGE_14 KNOW_4		closings, final results, settling, whose word counts, containers, time claims
+GO-24	Lean	small	Use	5	in part: MOVE_4		moves, grouped acts, readers, whose word counts
+GO-25	Lean	small	Use	3	in part: MERGE_14		closings, settling, contradictions, whose word counts
+GO-26	Lean	small	Costs	3	in part: FORGET_25		settling, clocks, whose word counts, tidying and summaries, limits
+CHEAT-1	Lean	whole in part	Spec	6	kept: CHEAT_1		contradictions, claims and deciders, settling, tidying and summaries, devices
+CHEAT-2	Lean	whole in part	Spec	5	in part: CHEAT_1		contradictions, devices, readers
+CHEAT-3	Lean	whole in part	Spec	1	in part: GO_1 RIGHTS_9		contradictions, claims and deciders, whose word counts
+CHEAT-4	Lean	whole in part	Spec	5			comparing, exchange, sealed messages, readers
+CHEAT-5	Lean	whole in part	Spec	2	in part: GO_1 RIGHTS_9		limits, settling, closings, claims and deciders, whose word counts
+CHEAT-6	Lean, argument	whole	Spec	2	in part: MERGE_2 CHEAT_7 TEXT_1	That real locks, signatures and names hold is assumed and argued	sealed messages, attachments
+CHEAT-7	Lean, argument	whole in part	Spec	2	kept: CHEAT_7	That real locks, signatures and names hold is assumed and argued	attachments, order of text
+CHEAT-8	Lean	whole in part	Spec	4	in part: GO_1		devices, limits, contradictions, claims and deciders, whose word counts
+CHEAT-9	Lean, test	whole in part	Spec	7	in part: EDIT_17	Damage changes nothing in the model. That no input breaks the program is a test	storage and crashes, limits, sealed messages
+CHEAT-10	Veil	steps	steps/Author	7	in part: LOCAL_2		exchange, storage and crashes
+CHEAT-11	test	nowhere		5		Stated in the model for text whose pieces name their neighbours. The test holds the program to it	order of text, part holdings, containers
+RIGHTS-1	Lean	whole in part	Spec	4	kept: RIGHTS_1 MERGE_14		deciding, parts, moves, erasing, containers, helpers
+RIGHTS-2	Lean	whole in part	Spec	4	in part: TYPE_1 RIGHTS_5		deciding, devices, helpers, invitations
+RIGHTS-3	Lean	whole	Spec	1	in part: RIGHTS_9 SECRET_26		openers, parts
+RIGHTS-4	Lean	whole in part	Roles Spec	4			deciding, helpers, parts, moves, invitations
+RIGHTS-5	Lean	whole in part	Roles Spec	4	kept: RIGHTS_5 MERGE_2		deciding, devices, invitations, leaving, handing over, successors
+RIGHTS-6	Lean	whole in part	Spec	4			deciding, devices, leaving, invitations, handing over, settling, heard and seen
+RIGHTS-7	Lean	whole in part	Spec	3	in part: MERGE_14		deciding, settling, adopting, telling, devices
+RIGHTS-8	Lean	whole in part	Spec	4			deciding, devices, discards, summaries, parts, settling
+RIGHTS-9	Lean	whole in part	Spec	4	kept: RIGHTS_9		deciding, telling, conditions, containers, moves
+RIGHTS-10	Lean	whole in part	Spec	2	in part: EDIT_16		containers, order of text, erasing, undo, limits, closings, claims
+RIGHTS-11	Lean	whole in part	Spec	2			undo, fields, moves, containers, heard and seen, deciding
+RIGHTS-12	Lean	whole in part	Spec	4			deciding, invitations, helpers, devices, successors, settling
+RIGHTS-13	Lean	whole in part	Roles Spec	4			deciding, successors, handing over, devices
+RIGHTS-14	Lean	small	Roles	4	kept: RIGHTS_14		deciding, leaving, telling, successors, recovery
+RIGHTS-15	Lean	small	Members	4			successors, time claims, declarations, claims, settling, deciding, leaving
+RIGHTS-16	Lean	whole in part	Spec	5			deciding, openers, sealed messages, limits, relay's view
+RIGHTS-17	Lean	whole in part	Spec	4			parts, containers, deciding
+RIGHTS-18	Lean	small	Roles	4			helpers, deciding, devices
+RIGHTS-19	Lean	small	Members	4			telling, deciding, devices, invitations
+RIGHTS-20	Lean	whole in part	Spec	4	in part: SECRET_26 SECRET_17		deciding, devices, helpers, invitations, recovery
+RIGHTS-21	argument	nowhere		4		Who confirmed a key, and how, is a word in the model. That the path was not under the adder's control is outside	checked names, devices, telling
+RIGHTS-22	Lean	small	Members	5			agreement, invitations, declarations, sealed messages, telling
+RIGHTS-23	Lean	small	Members	4			invitations, deciding, openers, steps, telling
+RIGHTS-24	Lean	whole in part	Spec	4	in part: RIGHTS_9		deciding, openers, summaries, settling, limits
+RIGHTS-25	Veil	steps	steps/Removal	7			steps, invitations, openers, restored copies
+RIGHTS-26	Veil	steps	steps/Removal	7	in part: RIGHTS_5		steps, invitations, openers, telling
+RIGHTS-27	Lean	whole in part	Spec	5			sealed messages, openers, invitations, steps, deciding
+RIGHTS-28	Veil	steps	steps/Settle	8			deciding, steps, invitations, claims
+RIGHTS-29	Lean	small	Members	4			declarations, undo, heard and seen, settling
+RIGHTS-30	Lean	small	Members	4	stated: RIGHTS_30		devices, recovery, helpers, deciding
+RIGHTS-31	Lean	small	Members	5	in part: RIGHTS_30		leaving, devices, recovery, declarations, discards, sealed messages
+RIGHTS-32	Lean, Veil	whole in part	Spec steps/Removal	8	in part: JOIN_2		devices, telling, steps, accounts and requests
+RIGHTS-33	Lean	whole in part	Spec	4			discards, time claims, telling, devices, settling, containers
+RIGHTS-34	Lean	small	Members	4	stated: RIGHTS_34		handing over, recovery, declarations, deciding, settling
+RIGHTS-35	Lean	small	Members	5			confirmations, devices, deciding, declarations, heard and seen
+RIGHTS-36	Lean	whole in part	Spec	4			adopting, deciding, leaving, devices, discards
+RIGHTS-37	Lean	small	Members	4	in part: FORGET_25 RIGHTS_34		discards, settling, closings, erasing, handing over, claims, undo
+RIGHTS-38	Lean	whole in part	Spec	5			sealed messages, heard and seen, parts, summaries, deciding
+RIGHTS-39	Lean	whole in part	Managers	4			deciding, devices, invitations, helpers, leaving, settling, recovery
+SECRET-1	Lean, argument	whole in part	Spec	5		That real locks, signatures and names hold is assumed and argued	relay's view, sealed messages, openers, steps
+SECRET-2	Lean	whole in part	Spec	5			relay's view, fields, containers, declarations
+SECRET-3	Lean, argument	whole in part	Spec	5		That real locks, signatures and names hold is assumed and argued	relay's view, sealed messages, devices, invitations
+SECRET-4	Lean	whole in part	Spec	5			relay's view, accounts and requests, sealed messages
+SECRET-5	Lean, review	small	Members	5		The list is in the model (`Sight`, and what each question gives away). That it is complete is a review	disclosure lists, relay's view, sums and other answers, parts
+SECRET-6	Lean	small	Members	5			disclosure lists, sums and other answers, undo, parts
+SECRET-7	Lean, argument	whole in part	Spec	5	kept: SECRET_7	That real locks, signatures and names hold is assumed and argued	disclosure lists, sums and other answers, fields, sealed messages, openers
+SECRET-8	Lean, argument	whole in part	Spec	5	in part: SECRET_7	That real locks, signatures and names hold is assumed and argued	disclosure lists, sums and other answers, fields, openers, relay's view
+SECRET-9	Lean, argument	whole in part	Spec	5	in part: SECRET_7	That real locks, signatures and names hold is assumed and argued	openers, sealed messages, relay's view, disclosure lists, sums and other answers
+SECRET-10	Lean, argument	whole in part	Spec	5	in part: CHEAT_7 SECRET_13	That real locks, signatures and names hold is assumed and argued	parts, openers, containers
+SECRET-11	Lean	small	Members	5			invitations, telling, undo, fields, declarations
+SECRET-12	Lean	whole in part	Members	5	kept: SECRET_12		invitations, undo, fields, disclosure lists, parts
+SECRET-13	Lean	whole in part	Spec	5	kept: SECRET_13 CHEAT_7		declarations, confirmations, restored copies, sealed messages, invitations
+SECRET-14	Lean	small	Members	5			confirmations, invitations, restored copies, declarations, undo
+SECRET-15	Lean	whole in part	Spec	5			drafts, openers, declarations, adopting
+SECRET-16	Lean	whole in part	Spec	5	in part: CHEAT_7 SECRET_13		accounts and requests, erasing, undo, summaries
+SECRET-17	Lean, argument	whole in part	Spec steps/Seals	5	stated: SECRET_17 SECRET_26	That real locks, signatures and names hold is assumed and argued	sealed messages, openers, steps, devices, deciding
+SECRET-18	argument	nowhere		5		Lean shows which secrets such people hold together (`Sealing`). That real locks, signatures and names hold is assumed and argued	openers, deciding, sealed messages, devices
+SECRET-19	Lean	whole in part	Spec	5	in part: JOIN_2		devices, sealed messages, telling, deciding
+SECRET-20	argument	nowhere		5		Lean shows which secrets such a thief holds (`Sealing`). That real locks, signatures and names hold is assumed and argued	openers, devices, sealed messages, restored copies
+SECRET-21	argument	nowhere		5		Lean shows what one device's secrets are good for. That real locks, signatures and names hold is assumed and argued	devices, openers
+SECRET-22	argument	nowhere		-		About what two seals under one secret give away: an argument about real locks	restored copies, openers, relay's view
+SECRET-23	argument, test	nowhere		-		About timing and error messages of the program: argument and test	relay's view, steps
+SECRET-24	argument, test	nowhere		-		About real sizes after packing: argument and test. The rule that follows, sizes in steps, is in `Sight`	relay's view
+SECRET-25	Lean	small	Members	5			drafts, moves, order of text, undo, disclosure lists
+SECRET-26	Lean	whole in part	Spec	5	kept: SECRET_26		sealed messages, devices, openers, recovery, agreement, helpers
+SECRET-27	test	nowhere		-		About error texts and logs of the program: test	telling
+SECRET-28	argument, test	nowhere		-		About a locked disk: argument and test	openers
+SECRET-29	Lean, argument	small	Members	6		That real locks, signatures and names hold is assumed and argued	erasing, devices, openers, recovery
+SECRET-30	Lean, Veil	whole in part	Spec	6	stated: SECRET_30	That nothing is left on a real disk is a test	erasing, containers, fields, duties to keep, settling, steps, summaries
+SECRET-31	example	nowhere		6		The answer is in the model (`unconfirmed`). Showing it well is an example	erasing, confirmations, devices, recovery
+SECRET-32	example	nowhere		5		What a thief could open is in the model (`holds`). Showing it well is an example	openers, devices, telling
+SECRET-33	test	nowhere		-		About what other code in the same program can reach: test	
+SECRET-34	Lean	small	Members	5			declarations, invitations, undo, fields, summaries
+SECRET-35	Lean, argument	whole in part	Spec	5	in part: MERGE_12 JOIN_2	That real locks, signatures and names hold is assumed and argued	parts, moves, containers, sealed messages, disclosure lists
+SECRET-36	test	nowhere		5		What an edit tells about its author is listed in the model. That nothing else goes out is a test	heard and seen, confirmations, declarations
+SECRET-37	Lean	small	Members	5			moves, containers, heard and seen, telling, parts
+SECRET-38	Lean	small	Use	6			erasing, containers, order of text, declarations, telling, heard and seen
+SECRET-39	Lean	small	Use	5	in part: CHEAT_7 SECRET_12 SECRET_13		declarations, who could read when, undo, fields, deciding
+SECRET-40	Veil, test	steps	steps/Seals	8	kept: SECRET_40	Stated already for one device. That a phone which is put back does not lose the news is a test as well	sealed messages, openers, settling, telling, steps, restored copies
+JOIN-1	Lean	small	Reports	5			accounts and requests, summaries, telling
+JOIN-2	Lean	whole in part	Spec	5	kept: JOIN_2		summaries, accounts and requests, parts, openers
+JOIN-3	Lean	whole in part	Spec	5	in part: JOIN_2		summaries, parts, conditions, containers
+JOIN-4	Lean, review	small	Members	5		What is taken on trust is in the model. Saying it so that people understand is a review	summaries, declarations, settling, telling, invitations
+JOIN-5	Lean	small	Reports	5			accounts and requests, deciding, summaries, settling
+JOIN-6	Lean	small	Reports	5			accounts and requests, summaries, parts, undo
+JOIN-7	Lean	small	Reports	5			accounts and requests, steps
+JOIN-8	Lean	whole in part	Spec	7			summaries, restored copies, settling, steps
+JOIN-9	argument	nowhere		-		Follows from what the name of a document is: argument	declarations
+JOIN-10	Lean, Veil	whole in part	Spec	8	in part: JOIN_2		openers, sealed messages, limits, settling, steps, summaries
+JOIN-11	Veil	steps	steps/Spread	8			summaries, devices, steps, openers
+JOIN-12	Lean, Veil	whole in part	Spec	8			sealed messages, openers, steps, moves, erasing
+JOIN-13	Lean	whole in part	Spec	5	kept: JOIN_13		recovery, devices, openers, deciding, restored copies
+JOIN-14	Lean	small	Members	4	in part: RIGHTS_30		recovery, devices, leaving, deciding, discards
+JOIN-15	argument	nowhere		-		About who can write a stored copy that a recovery secret opens: argument	recovery, openers
+JOIN-16	argument	nowhere		-		About who can make something that a person's own secret opens: argument	recovery, openers
+JOIN-17	argument	nowhere		-		About what an exposed secret still opens. What a renewed one does to rights is in `Word.renew`, and the rest is an argument	recovery, openers, heard and seen
+JOIN-18	Lean	small	Members	5			recovery, openers, devices, telling
+LOCAL-1	Lean, Veil	whole in part	Spec	3	stated: LOCAL_1		devices, sealed messages, limits, time claims, other types, containers, rights interface
+LOCAL-2	Veil	steps	steps/Author	7	kept: LOCAL_2		crashes, device storage, told to the application
+LOCAL-3	Veil	steps	steps/Author	7	kept: LOCAL_3		crashes, device storage, sealed messages, summaries
+LOCAL-4	Lean	small	Use	7	in part: TYPE_5		limits, device storage, grouped acts, other types
+LOCAL-5	Lean, test	small	Use	7		Real storage fails in more ways than one lost piece: test	device storage, relay, summaries, sealed messages, told to the application
+LOCAL-6	Lean	whole in part	Spec	6			erasing by others, time claims, order of text, containers, other types, devices, duties to keep
+LOCAL-7	Lean	whole in part	Spec	5			sending, sealed messages, recovery, devices, relay
+LOCAL-8	Lean	whole in part	Spec	3			authors' lines, limits, sealed messages, containers
+LOCAL-9	Lean	small	Use	3			adopting, throwing out, limits, sending
+LOCAL-10	Veil	steps	steps/Author	8			sending, relay, turns, sealed messages, crashes
+LOCAL-11	Veil	steps	steps/Windows	7			windows, crashes, containers, order of text
+LOCAL-12	Veil	steps	steps/Author	8			sending, devices, relay, crashes
+LOCAL-13	Lean	whole in part	Spec	5	in part: EDIT_17		several documents, sending, windows
+LOCAL-14	Veil	steps	steps/Interrupted	7			several documents, crashes, containers, turns
+LOCAL-15	Lean	small	Use	6			told to the application, sealed messages, time claims, containers, kept points
+LOCAL-16	example	nowhere		5		That a copy is as good as the device is in the model. A real file is an example	recovery, devices, sealed messages, releases
+LOCAL-17	Veil	steps	steps/Windows	7			windows, device storage, several documents, erasing by others, crashes
+LOCAL-18	Veil	steps	steps/Windows	7			windows, crashes, authors' lines
+LOCAL-19	example	nowhere		7		What the storage says is in the model. That a browser says it is not	device storage, told to the application
+LOCAL-20	Lean	small	Use	8			sealed messages, devices, recovery, sending, told to the application
+LOCAL-21	test	nowhere		-		Two people on one device are two devices in the model, so there is nothing to show. That the program keeps them apart is a test	devices, sending, crashes
+LOCAL-22	test	nowhere		6	stated: LOCAL_22	Stated in the model. The test holds the program to it	own device's wishes, duties to keep, sending
+FORGET-1	Lean	whole in part	Spec	6	in part: FORGET_5		summaries, settling, limits, recovery, other types
+FORGET-2	Lean	whole in part	Spec	6	in part: FORGET_5		settling, limits, summaries, order of text, containers, other types
+FORGET-3	Lean	whole in part	Spec	6	in part: FORGET_5		settling, throwing out, other types, summaries
+FORGET-4	Lean	whole in part	Spec	6	in part: FORGET_5		order of text, undo, other types, containers
+FORGET-5	Lean	whole in part	Spec	6	kept: FORGET_5		summaries, recovery, sealed messages, settling, devices
+FORGET-6	Lean	whole in part	Spec	6	in part: JOIN_13 FORGET_5		claims, sending, sealed messages, summaries, devices
+FORGET-7	Lean, argument	small	Reports	6		That real locks, signatures and names hold is assumed and argued	summaries, authors' lines, other types, order of text
+FORGET-8	Lean	whole in part	Spec	8			relay, summaries, sending, time claims
+FORGET-9	Veil	steps	steps/Tidy	8			summaries, crashes, releases, relay
+FORGET-10	Lean	whole in part	Spec	6	in part: CHEAT_1		rights interface, claims, settling, summaries, closing
+FORGET-11	Lean	whole in part	Spec	6	in part: SECRET_30		erasing by others, kept points, undo, settling, throwing out, other types
+FORGET-12	Lean, Veil	small	Costs	6			sealed messages, crashes, recovery, rights interface
+FORGET-13	Lean	small	Costs	6			settling, limits, other types, told to the application
+FORGET-14	Lean	small	Costs	6			summaries, devices, recovery, claims, told to the application
+FORGET-15	Lean	whole in part	Spec	6	in part: SECRET_30		settling, limits, erasing by others, counting cost, rights interface
+FORGET-16	Lean	whole in part	Spec	6	in part: SECRET_30		devices, limits, settling, time claims, erasing by others
+FORGET-17	Lean	small	Costs	6			sending, order of text, settling, containers
+FORGET-18	Veil	steps	steps/Tidy	7			crashes, turns, counting cost, summaries
+FORGET-19	Lean	small	Types	6			other types, containers, order of text, undo
+FORGET-20	Lean	small	Types	9			releases, other types, told to the application
+FORGET-21	Lean, argument	whole in part	Spec	6		That real locks, signatures and names hold is assumed and argued	authors' lines, summaries, sealed messages, relay, releases
+FORGET-22	Lean	small	Costs	6	in part: SECRET_30		duties to keep, erasing by others, own device's wishes, sending, throwing out, time claims
+FORGET-23	Lean	small	Costs	6			limits, settling, other types
+FORGET-24	Lean, test	small	Costs	6	in part: SECRET_30	Whether a source of time can be trusted is outside	time claims, duties to keep, kept points, other types, device storage
+FORGET-25	Lean	small	Costs	6	kept: FORGET_25		settling, limits, time claims, rights interface, undo, containers, other types
+FORGET-26	Lean	small	Costs	6	stated: FORGET_26 SECRET_40		sealed messages, settling, rights interface, summaries
+COST-1	measure	nowhere		10		Lean can count records and steps. Bytes and milliseconds have to be measured	counting cost, order of text, containers, sealed messages, rights interface
+COST-2	measure	nowhere		10		Lean can count records and steps. Bytes and milliseconds have to be measured	counting cost, settling, summaries
+COST-3	Lean, measure	small	Costs	6	in part: FORGET_5	Lean can count records and steps. Bytes and milliseconds have to be measured	counting cost, settling, limits, kept points, duties to keep, undo, relay, claims, authors' lines
+COST-4	test, measure	nowhere		10		Lean can count records and steps. Bytes and milliseconds have to be measured	limits, counting cost, order of text
+COST-5	Lean, measure	small	Costs	4	kept: COST_5	Lean can count records and steps. Bytes and milliseconds have to be measured	limits, authors' lines, devices, rights interface, settling, counting cost, told to the application
+COST-6	Lean	small	Costs	6			throwing out, settling, duties to keep, time claims, rights interface, adopting
+COST-7	test, measure	nowhere		8		Lean can count records and steps. Bytes and milliseconds have to be measured	limits, relay, sending, counting cost
+COST-8	Lean	small	Costs	1	kept: COST_8		counting cost, order of text, rights interface, sealed messages, containers
+COST-9	measure	nowhere		10		Lean can count records and steps. Bytes and milliseconds have to be measured	turns, counting cost
+COST-10	measure	nowhere		10		Lean can count records and steps. Bytes and milliseconds have to be measured	sending, turns, counting cost
+COST-11	Lean, test	small	Costs	6		Real sizes: test	limits, recovery, summaries, counting cost
+COST-12	Lean, test	small	Costs	3		Real sizes: test	limits, releases, device storage, told to the application
+COST-13	measure	nowhere		10		Lean can count records and steps. Bytes and milliseconds have to be measured	counting cost, order of text, authors' lines
+COST-14	measure	nowhere		10		Lean can count records and steps. Bytes and milliseconds have to be measured	sending, relay, counting cost
+COST-15	measure	nowhere		10		Lean can count records and steps. Bytes and milliseconds have to be measured	told to the application, counting cost, containers, order of text
+COST-16	measure	nowhere		10		Lean can count records and steps. Bytes and milliseconds have to be measured	relay, counting cost
+COST-17	test	nowhere		5		That nothing is kept is in the model. It is about the program as built, so a test shows it	live signals, sealed messages
+COST-18	Lean	small	Costs	6			time claims, claims, rights interface, settling
+COST-19	test	nowhere		10		The model has no clock that anybody has to agree with. It is about the program as built, so a test shows it	time claims, sending
+COST-20	measure	nowhere		10		Lean can count records and steps. Bytes and milliseconds have to be measured	counting cost, limits, told to the application
+COST-21	measure	nowhere		10		Lean can count records and steps. Bytes and milliseconds have to be measured	counting cost, sealed messages, devices, rights interface
+COST-22	measure	nowhere		10		Lean can count records and steps. Bytes and milliseconds have to be measured	authors' lines, counting cost, devices, rights interface
+COST-23	Lean	whole in part	Spec	3			sealed messages, authors' lines, containers, sending, rights interface, grouped acts
+EVOLVE-1	Lean, test	whole in part	Spec	9		Real older builds: test	releases, other types, containers
+EVOLVE-2	Lean, test	small	Reports	9		Real older builds: test	releases, order of text, other types, settling, rights interface
+EVOLVE-3	Lean, test	small	Reports	9		Real older builds: test	releases, rights interface, other types
+EVOLVE-4	Lean, test	small	Reports	9		Real older builds: test	releases, sending, settling, adopting
+EVOLVE-5	Lean	whole in part	Spec	9			releases, other types, containers, told to the application
+EVOLVE-6	Lean, test	small	Reports	9		Real older builds: test	releases, summaries, sealed messages, other types
+EVOLVE-7	test	nowhere		9		That two kinds of locks can stand side by side is in the model. Real ones are a test	releases, sealed messages, recovery
+EVOLVE-8	Lean, test	small	Costs	9		Real older builds: test	releases, sealed messages, recovery, authors' lines
+EVOLVE-9	test	nowhere		9		Which forms an older release reads is in the model. Real files are a test	releases, device storage, summaries
+EVOLVE-10	Lean	small	Types	9			releases, containers, other types, devices
+EVOLVE-11	test	nowhere		9		That a form is never forgotten is in the model. Reading a real old file is a test	releases, recovery, sealed messages, time claims
+EVOLVE-12	Lean, test	small	Reports	9	kept: EVOLVE_12	Stated already. Real older builds: test	releases, rights interface, settling, sealed messages, authors' lines
+APP-1	example	nowhere		4		The interface for deciding is the ground for it. An application is the example	authority interface, declared choices
+APP-2	example	nowhere		2		Things in things to any depth are in the model. An application is the example	containers, order of text, fields, moves
+APP-3	Lean	small	Use	3	in part: EDIT_16		groups, links
+APP-4	Lean	small	Use	2	in part: REG_1		fields, what the author had seen, containers
+APP-5	Lean, measure	whole in part	Use	5	in part: KNOW_19	Lean can count records and steps. Bytes and milliseconds have to be measured	partial opening, author's chain, links, containers, bounds
+APP-6	Lean	small	Use	3	kept: APP_6		conditions, what the author had seen, settling, partial opening
+APP-7	Lean	small	Use	4	in part: EDIT_10 MOVE_4		devices, secrets
+APP-8	Lean	small	Use	5			sealed messages, who has heard, settling, moves
+APP-9	Lean	small	Use	6			kept points, order of text, fields, moves, erasing by others
+APP-10	Lean, test	whole in part	Use	3		A real editor: test	change words, crashes, time claims, partial opening, order of text, fields
+APP-11	test	nowhere		3		Stated through `Before.notDeclared`. That no real choice is forgotten is a test	declared choices
+APP-12	test	nowhere		5		That another history with other words gives the same is in the model. That a real report does is a test	withheld words, totals
+APP-13	Lean	small	Use	5			declared choices, authority interface, what the author had seen
+APP-14	Lean	small	Use	5			fields, containers, partial opening, order of text, moves
+OPEN-1	none	nowhere		5		A wish and no promise. A right to add without one to read is in the model	kinds of right
+OPEN-2	none	nowhere		-		A wish and no promise, and against the grain: a bound, a removal and a missing answer all need to know whose it is (limit 34)	pen names, author's chain, bounds
+OPEN-3	none	nowhere		-		A wish and no promise, about labels of a relay: a design with real locks	relay
+OPEN-4	none	nowhere		5		A wish and no promise. A thing that somebody makes from others is in the model	links, totals
+OPEN-5	none	nowhere		5		A wish and no promise. Parts of a record can be shown alone. That real locks, signatures and names hold is assumed and argued	author's chain, withheld words
+OPEN-6	none	nowhere		2		A wish and no promise. An answer names the very value that it is about	answers, kept points
+OPEN-7	none	nowhere		5		A wish and no promise. Counts and accounts are in the model	author's chain, accounts, kept points, partial opening
+OPEN-8	none	nowhere		3		A wish and no promise. The run stands in every record	devices, groups, conditions
+OPEN-9	none	nowhere		5		A wish and no promise. One thing can have many contents, each with a lock of its own. Lean can count records and steps. Bytes and milliseconds have to be measured	content in pieces
+OPEN-10	none	nowhere		-		A wish and no promise, about the size of keys. The form of a record has room for another way of signing (`form`)	releases
+OPEN-11	none	nowhere		5		A wish and no promise. Signals travel sealed. That real locks, signatures and names hold is assumed and argued	signals
+OPEN-12	none	nowhere		-		A wish and no promise, about how a program reaches people. Nothing in a document can show it	
+OPEN-13	none	nowhere		4		A wish and no promise. Records name numbers, and what a person is called is a thing like any other	fields, erasing by others
+OPEN-14	none	nowhere		5		A wish and no promise. That everybody may read is for `Deciding`. What it costs has to be measured	kinds of right, partial opening
+SEQ-1	Lean	whole in part	Order Spec	2	in part: TYPE_3		order of text, moves
+SEQ-2	Lean	small	Order	3	kept: SEQ_2		order of text, what was shown, moves
+SEQ-3	Lean	small	Order	2	kept: SEQ_3		order of text
+SEQ-4	Lean	small	Order	2	in part: SEQ_3		order of text
+SEQ-5	Lean	small	Order	2	in part: SEQ_2		order of text, forgetting
+SEQ-6	Lean	small	Order	3			ranges, order of text, what was shown
+SEQ-7	Lean	small	Order	3	in part: SEQ_2		order of text, requests, acts over many items
+SEQ-8	Lean	small	Order	3	kept: SEQ_8		time claims, what was shown, order of text
+TEXT-1	Lean, test	small	Marks	2	kept: TEXT_1	What a character is, is for the program that types: test	order of text, kinds of data
+MARK-1	Lean	small	Marks	2			marks, order of text
+MARK-2	Lean	small	Marks	2	kept: MARK_2		marks, ranges, order of text, moves
+MARK-3	Lean	small	Marks	2	in part: MARK_2		marks, order of text
+MARK-4	Lean	small	Marks	2	in part: MARK_2		marks, what was shown
+MARK-5	Lean	small	Marks	2	in part: MARK_2		marks, what was shown
+REG-1	Lean	small	Kinds	2	kept: REG_1		fields, what was shown
+REG-2	Lean	small	Kinds	2	in part: REG_1		fields, exclusion
+REG-3	Lean	small	Kinds	2	in part: REG_1		fields, exclusion, forgetting, readers
+SET-1	Lean	small	Kinds	2	in part: SET_2		sets and labels, readers
+SET-2	Lean	small	Kinds	2	kept: SET_2		sets and labels, kinds of data, readers
+MAP-1	Lean	small	Kinds	2	stated: MAP_1		fields, containers, kinds of data
+MAP-2	Lean	small	Kinds	2	in part: REG_1		fields, containers, kinds of data
+SUM-1	Lean	small	Types	2	stated: SUM_1		sums
+SUM-2	Lean	small	Types	2	in part: SUM_1		sums, exclusion, undo
+MOVE-1	Lean	small	Trees	2	stated: MOVE_1		moves, containers, order of text, readers
+MOVE-2	Lean	small	Trees	5	in part: TYPE_5 MOVE_1		moves, bringing along, fields, exclusion
+MOVE-3	Lean	small	Marks	3	in part: MARK_2		moves, order of text, notices
+MOVE-4	Lean	small	Trees	5	kept: MOVE_4		bringing along, readers, bounds, drawn names, exclusion
+TREE-1	Lean	small	Trees	2	kept: TREE_1		one order of acts, moves, containers, readers
+TREE-2	Lean	small	Trees	5	kept: TREE_2		one order of acts, moves, containers, readers

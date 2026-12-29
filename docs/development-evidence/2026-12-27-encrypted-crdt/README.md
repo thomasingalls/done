@@ -16,6 +16,7 @@
 | [What will it take?](model/README.md) | A model of bytes, storage and time for a given application, device and network. For a thousand people the amount of text is the tight limit, not the number of people |
 | [The first small library](library/README.md) | Real bytes, signatures and seals in the small world of the Lean model, and compared with it: 159,000 cases without a difference where the two are meant to agree. What it takes, and what it taught |
 | [What every edit has to carry](1063-what-an-edit-carries.md) | Seven things that cannot be added to old edits |
+| **[One complete model](whole/README.md)** | **Where this is going.** One vocabulary for all 370 lines, 70 of the hardest stated in it, 52 of them kept by one library at once, ten layers to the end, and eight questions |
 | [In Lean](lean/README.md) | The exact statements, one small library that keeps the main ones together, what stating them turned up, and what is still open |
 
 ## Ten findings that change the direction
@@ -66,3 +67,4 @@
 | 0470 | 1070 | The amendment that asked for a general-purpose library, which had never been in a patch |
 | 0471 | 1071 | The quick library says what changed, proved to leave nothing out and to add nothing |
 | 0472 | 1072 | Several managers, ranked, in the statements about whole libraries: 116 statements, all met by the one model. The quick library stays at one manager until the model is complete |
+| 0473 | 1073 | The beginning of one complete model: every line has its place in it, one library keeps 52 hard statements from all families together, and 161 places where lines could not hold together are named, 17 of them still open |
