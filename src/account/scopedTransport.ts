@@ -74,6 +74,11 @@ export interface BackgroundAccess extends ScopedAccess {
    * request first began waiting, kept across a hold-back at dispatch (`BackgroundHeldBack`). */
   admit(signal: AbortSignal, since?: number): Promise<() => void>;
 }
+// The removal owner and this transport both start a deadline before grant acquisition.
+// A commit retry can still verify the old roster's ledgers before returning a saved outcome.
+export const scopedRequestTimeoutMs = (path: string) =>
+  path === '/account/membership/v2/removal/commit' ? 90_000 : 10_000;
+
 const notificationPath = '/account/notifications/v1/subscribe';
 /** What a request costs the session at the service (account-service/scoped-http.ts), and how much
  * of that a refusal for capacity gives back. One unit, given back: the service refuses before it
@@ -426,7 +431,7 @@ export class ScopedTransport {
       this.#stop.signal,
       binding.login.networkSignal,
       ...(init.signal ? [init.signal] : []),
-      streaming ? deadline.signal : AbortSignal.timeout(10000),
+      streaming ? deadline.signal : AbortSignal.timeout(scopedRequestTimeoutMs(path)),
     ]);
     let renewed = false,
       retried = false;
