@@ -42,7 +42,11 @@ function proxyAccountRequest(request, response, servicePort, streams) {
     streams.add(stopStream);
     response.once('close', () => streams.delete(stopStream));
   }
-  upstream.setTimeout(15000, unavailable);
+  // Allow the API's 60s removal verification plus request and response transit.
+  upstream.setTimeout(
+    request.url === '/account/membership/v2/removal/commit' ? 75_000 : 15_000,
+    unavailable,
+  );
   upstream.on('error', unavailable);
   upstream.on('response', (reply) => {
     reply.on('error', unavailable);

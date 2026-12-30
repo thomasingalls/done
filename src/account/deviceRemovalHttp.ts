@@ -16,7 +16,11 @@ import {
   verifyRotationRequest,
   resolveRotationOutcome,
 } from '../../account-protocol/rotation';
-import { NetworkAuthorityChanged, type ScopedAccess } from './scopedTransport';
+import {
+  NetworkAuthorityChanged,
+  scopedRequestTimeoutMs,
+  type ScopedAccess,
+} from './scopedTransport';
 import type { DeviceRemovalIO } from './deviceRemoval';
 
 export function createDeviceRemovalTransport(
@@ -30,7 +34,7 @@ export function createDeviceRemovalTransport(
     throw Error('Removal service changed');
   const send = access.fetch.bind(access);
   const post = async (path: string, body: unknown) => {
-    const stopped = AbortSignal.any([signal, AbortSignal.timeout(10000)]);
+    const stopped = AbortSignal.any([signal, AbortSignal.timeout(scopedRequestTimeoutMs(path))]);
     stopped.throwIfAborted();
     const init: RequestInit = {
       method: 'POST',

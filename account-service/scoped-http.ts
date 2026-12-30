@@ -242,11 +242,11 @@ export function createScopedAccountHandler(
     const batch = path === '/account/delivery/read-v2-batch';
     let started = 0;
     let releaseBatch: (() => void) | undefined;
-    const timer = setTimeout(() => {
+    const expire = () => {
       response.destroy();
       request.destroy();
-    }, 10000);
-    timer.unref();
+    };
+    let timer = setTimeout(expire, 10_000).unref();
     try {
       const chunks: Buffer[] = [];
       let size = 0;
@@ -342,6 +342,11 @@ export function createScopedAccountHandler(
           value = JSON.parse(bytes.toString('utf8'));
         } catch {
           return void send(400, { ok: false, refusal: 'malformed' });
+        }
+        // Keep the normal body deadline. Even a saved removal can require a full ledger check.
+        if (path === '/account/membership/v2/removal/commit') {
+          clearTimeout(timer);
+          timer = setTimeout(expire, 60_000).unref();
         }
         const result = await json!.run(value, token, authorization);
         if (result && typeof result === 'object' && 'ok' in result && result.ok === false) {
